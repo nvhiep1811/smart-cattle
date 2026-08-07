@@ -1,0 +1,24 @@
+[project]
+name = "ai-service"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "nvhiep1811", email = "22707701.hiep@student.iuh.edu.vn" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "boto3>=1.43.66",
+    "fastapi[standard]>=0.141.1",
+    "opencv-python>=5.0.0.93",
+    "pillow>=12.3.0",
+    "pydantic-settings>=2.15.0",
+    "python-multipart>=0.0.32",
+]
+
+[project.scripts]
+ai-service = "ai_service:main"
+
+[build-system]
+requires = ["uv_build>=0.12.1,<0.13.0"]
+build-backend = "uv_build"
