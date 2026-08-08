@@ -1,3 +1,39 @@
 spring:
   application:
     name: core-service
+  config:
+    import:
+      - optional:file:./.env[.properties]
+      - optional:file:../../.env[.properties]
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:smartcattle_db}}
+    username: ${POSTGRES_USER:smartcattle}
+    password: ${POSTGRES_PASSWORD:postgres_password}
+    driver-class-name: org.postgresql.Driver
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    repair-on-error: true
+
+webauthn:
+  rp:
+    id: ${WEBAUTHN_RP_ID:localhost}
+    name: ${WEBAUTHN_RP_NAME:SmartCattle}
+    origin: ${WEBAUTHN_RP_ORIGIN:http://localhost:5173}
+
+jwt:
+  secret: ${JWT_SECRET:smartcattle_super_secret_jwt_key_smartcattle_2026_smartcattle}
+  expiration-ms: ${JWT_EXPIRATION:86400000}
+  refresh-expiration-ms: ${JWT_REFRESH_EXPIRATION:604800000}
