@@ -1,0 +1,3 @@
+"""
+SmartCattle AI Service Package
+"""
