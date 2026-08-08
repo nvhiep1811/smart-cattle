@@ -1,3 +1,8 @@
+server:
+  port: ${APP_PORT:8080}
+  servlet:
+    context-path: /api/${API_VERSION:v1}
+
 spring:
   application:
     name: core-service
