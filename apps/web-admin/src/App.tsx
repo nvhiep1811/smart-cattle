@@ -1,102 +1,555 @@
-import { useState } from 'react';
-import reactLogo from './assets/react.svg';
-import viteLogo from './assets/vite.svg';
-import heroImg from './assets/hero.png';
+import React, { useState, useEffect } from 'react';
+import { startRegistration, startAuthentication } from '@simplewebauthn/browser';
 import './App.css';
 
-function App() {
-  const [count, setCount] = useState(0);
+const API_BASE_URL = import.meta.env.VITE_API_URL || '/api/v1';
 
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button type="button" className="counter" onClick={() => setCount((count) => count + 1)}>
-          Count is {count}
-        </button>
-      </section>
+// Hoist static header producer to module scope (Vercel server-hoist-static-io rule)
+const GET_CLIENT_HEADERS = () => ({
+  'X-Client-Host': window.location.hostname,
+  'X-Client-Origin': window.location.origin,
+});
 
-      <div className="ticks"></div>
+const parseJsonResponse = async (res: Response) => {
+  const text = await res.text();
+  if (!text || text.trim() === '') {
+    throw new Error(`Server returned empty response (HTTP ${res.status} ${res.statusText || 'Error'}). Please check if Backend & PostgreSQL DB are running.`);
+  }
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error(`Server response is not valid JSON (HTTP ${res.status}): ${text.substring(0, 100)}`);
+  }
+};
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg className="button-icon" role="presentation" aria-hidden="true">
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg className="button-icon" role="presentation" aria-hidden="true">
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg className="button-icon" role="presentation" aria-hidden="true">
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg className="button-icon" role="presentation" aria-hidden="true">
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  );
+interface User {
+  id: string;
+  username: string;
+  email: string;
+  displayName: string;
+  hasPasskey: boolean;
 }
 
-export default App;
+interface LogEntry {
+  id: string;
+  timestamp: string;
+  type: 'info' | 'success' | 'error' | 'request';
+  message: string;
+  details?: any;
+}
+
+export default function App() {
+  // Auth state
+  const [token, setToken] = useState<string | null>(localStorage.getItem('sc_token'));
+  const [user, setUser] = useState<User | null>(null);
+
+  // Form states
+  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [loginMethod, setLoginMethod] = useState<'password' | 'passkey'>('password');
+
+  // Input fields
+  const [usernameOrEmail, setUsernameOrEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [regUsername, setRegUsername] = useState('');
+  const [regEmail, setRegEmail] = useState('');
+  const [regPassword, setRegPassword] = useState('');
+  const [regDisplayName, setRegDisplayName] = useState('');
+
+  // UI feedback
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  // Debug logs
+  const [logs, setLogs] = useState<LogEntry[]>([]);
+
+  const addLog = (type: LogEntry['type'], message: string, details?: any) => {
+    const entry: LogEntry = {
+      id: crypto.randomUUID(),
+      timestamp: new Date().toLocaleTimeString('vi-VN'),
+      type,
+      message,
+      details,
+    };
+    setLogs((prev) => [entry, ...prev]);
+  };
+
+  // Fetch current user if token exists
+  useEffect(() => {
+    if (token) {
+      fetchCurrentUser(token);
+    }
+  }, [token]);
+
+  const fetchCurrentUser = async (authToken: string) => {
+    try {
+      addLog('request', 'Gửi request /api/v1/auth/me để lấy thông tin phiên đăng nhập...');
+      const res = await fetch(`${API_BASE_URL}/auth/me`, {
+        headers: {
+          Authorization: `Bearer ${authToken}`,
+          ...GET_CLIENT_HEADERS(),
+        },
+      });
+      const data = await parseJsonResponse(res);
+      if (data.success) {
+        setUser(data.data);
+        addLog('success', 'Tải thông tin người dùng thành công', data.data);
+      } else {
+        addLog('error', 'Phiên làm việc hết hạn hoặc token không hợp lệ');
+        logout();
+      }
+    } catch (err: any) {
+      addLog('error', 'Lỗi kết nối tới Server API core-service', err.message);
+    }
+  };
+
+  const logout = () => {
+    localStorage.removeItem('sc_token');
+    setToken(null);
+    setUser(null);
+    addLog('info', 'Đã đăng xuất tài khoản');
+  };
+
+  // 1. Password Registration
+  const handleRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    setLoading(true);
+
+    try {
+      addLog('request', 'Đang đăng ký tài khoản mới...', { username: regUsername, email: regEmail });
+      const res = await fetch(`${API_BASE_URL}/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...GET_CLIENT_HEADERS() },
+        body: JSON.stringify({
+          username: regUsername,
+          email: regEmail,
+          password: regPassword,
+          displayName: regDisplayName || regUsername,
+        }),
+      });
+
+      const data = await parseJsonResponse(res);
+      if (!data.success) throw new Error(data.message);
+
+      localStorage.setItem('sc_token', data.data.token);
+      setToken(data.data.token);
+      setUser(data.data.user);
+      setSuccessMsg('Đăng ký tài khoản thành công!');
+      addLog('success', 'Đăng ký thành công và nhận JWT Token', data.data);
+    } catch (err: any) {
+      setErrorMsg(err.message);
+      addLog('error', 'Đăng ký thất bại', err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // 2. Password Login
+  const handlePasswordLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    setLoading(true);
+
+    try {
+      addLog('request', 'Đang đăng nhập bằng Mật khẩu...', { usernameOrEmail });
+      const res = await fetch(`${API_BASE_URL}/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...GET_CLIENT_HEADERS() },
+        body: JSON.stringify({ usernameOrEmail, password }),
+      });
+
+      const data = await parseJsonResponse(res);
+      if (!data.success) throw new Error(data.message);
+
+      localStorage.setItem('sc_token', data.data.token);
+      setToken(data.data.token);
+      setUser(data.data.user);
+      setSuccessMsg('Đăng nhập bằng mật khẩu thành công!');
+      addLog('success', 'Đăng nhập mật khẩu thành công', data.data);
+    } catch (err: any) {
+      setErrorMsg(err.message);
+      addLog('error', 'Đăng nhập thất bại', err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // 3. Register Passkey (for logged-in user)
+  const handleEnablePasskey = async () => {
+    if (!token) return;
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    setLoading(true);
+
+    try {
+      addLog('request', 'Bước 1: Yêu cầu Challenge Đăng ký Passkey từ Backend...');
+      const optRes = await fetch(`${API_BASE_URL}/auth/passkey/register-options`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, ...GET_CLIENT_HEADERS() },
+      });
+      const optData = await parseJsonResponse(optRes);
+      if (!optData.success) throw new Error(optData.message);
+
+      const parsedOptions = JSON.parse(optData.data.optionsJson);
+      const options = parsedOptions.publicKey || parsedOptions;
+      addLog('info', 'Bước 2: Nhận Challenge & mở hộp thoại WebAuthn sinh trắc học...', options);
+
+      // Call browser WebAuthn API
+      const attestationResponse = await startRegistration({ optionsJSON: options });
+      addLog('info', 'Bước 3: Thu thập Attestation từ thiết bị thành công', attestationResponse);
+
+      addLog('request', 'Bước 4: Gửi Attestation lên Backend để xác minh & lưu trữ...');
+      const verifyRes = await fetch(`${API_BASE_URL}/auth/passkey/register-verify`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+          ...GET_CLIENT_HEADERS(),
+        },
+        body: JSON.stringify({
+          registrationId: optData.data.registrationId,
+          credentialJson: JSON.stringify(attestationResponse),
+          credentialName: 'Passkey ' + (navigator.platform || 'Device'),
+        }),
+      });
+
+      const verifyData = await parseJsonResponse(verifyRes);
+      if (!verifyData.success) throw new Error(verifyData.message);
+
+      setUser(verifyData.data);
+      setSuccessMsg('🎉 Kích hoạt Passkey thành công! Giờ đây bạn có thể đăng nhập bằng sinh trắc học.');
+      addLog('success', 'Passkey đã được lưu an toàn vào database!', verifyData.data);
+    } catch (err: any) {
+      console.error(err);
+      setErrorMsg('Kích hoạt Passkey thất bại: ' + (err.message || err.name));
+      addLog('error', 'Lỗi kích hoạt Passkey', err.message || err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // 4. Login with Passkey
+  const handlePasskeyLogin = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    setLoading(true);
+
+    try {
+      addLog('request', 'Bước 1: Yêu cầu Assertion Challenge cho Passkey Login...', { usernameOrEmail });
+      const optRes = await fetch(`${API_BASE_URL}/auth/passkey/login-options`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...GET_CLIENT_HEADERS() },
+        body: JSON.stringify({ usernameOrEmail }),
+      });
+      const optData = await parseJsonResponse(optRes);
+      if (!optData.success) throw new Error(optData.message);
+
+      const parsedOptions = JSON.parse(optData.data.optionsJson);
+      const options = parsedOptions.publicKey || parsedOptions;
+      addLog('info', 'Bước 2: Mở hộp thoại sinh trắc học / Passkey của trình duyệt...', options);
+
+      // Call browser WebAuthn API
+      const assertionResponse = await startAuthentication({ optionsJSON: options });
+      addLog('info', 'Bước 3: Người dùng đã xác thực sinh trắc học thành công!', assertionResponse);
+
+      addLog('request', 'Bước 4: Gửi Assertion signature lên Backend xác minh...');
+      const verifyRes = await fetch(`${API_BASE_URL}/auth/passkey/login-verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...GET_CLIENT_HEADERS() },
+        body: JSON.stringify({
+          assertionId: optData.data.assertionId,
+          credentialJson: JSON.stringify(assertionResponse),
+        }),
+      });
+
+      const verifyData = await parseJsonResponse(verifyRes);
+      if (!verifyData.success) throw new Error(verifyData.message);
+
+      localStorage.setItem('sc_token', verifyData.data.token);
+      setToken(verifyData.data.token);
+      setUser(verifyData.data.user);
+      setSuccessMsg('⚡ Đăng nhập bằng Passkey thành công!');
+      addLog('success', 'Đăng nhập bằng Passkey hoàn tất, cấp JWT Token', verifyData.data);
+    } catch (err: any) {
+      console.error(err);
+      setErrorMsg('Đăng nhập bằng Passkey không thành công: ' + (err.message || err.name));
+      addLog('error', 'Lỗi đăng nhập Passkey', err.message || err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="app-container">
+      {/* Header */}
+      <header className="app-header">
+        <div className="brand">
+          <span className="logo-icon">🐄</span>
+          <div>
+            <h1>SmartCattle Authentication</h1>
+            <p className="subtitle">Hệ thống Quản lý Trang trại • Demo Passkey (WebAuthn / FIDO2)</p>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content Grid */}
+      <main className="main-content">
+        {/* Left Column: Auth Forms or User Dashboard */}
+        <section className="auth-section">
+          {errorMsg && <div className="alert alert-error">⚠️ {errorMsg}</div>}
+          {successMsg && <div className="alert alert-success">✅ {successMsg}</div>}
+
+          {token && user ? (
+            /* User Dashboard View */
+            <div className="card user-card">
+              <div className="user-header">
+                <div className="user-avatar">{user.displayName ? user.displayName.charAt(0).toUpperCase() : 'U'}</div>
+                <div>
+                  <h2>Xin chào, {user.displayName}!</h2>
+                  <p className="user-email">@{user.username} • {user.email}</p>
+                </div>
+              </div>
+
+              <div className="passkey-status-box">
+                <div className="status-header">
+                  <span>Trạng thái Passkey</span>
+                  {user.hasPasskey ? (
+                    <span className="badge badge-success">🟢 Đã kích hoạt</span>
+                  ) : (
+                    <span className="badge badge-warning">🟠 Chưa bật Passkey</span>
+                  )}
+                </div>
+
+                {!user.hasPasskey ? (
+                  <div className="passkey-enable-prompt">
+                    <p>
+                      🔒 <strong>Kích hoạt Passkey cho thiết bị này:</strong> Giúp bạn đăng nhập cực nhanh bằng
+                      vân tay (Touch ID), khuôn mặt (Face ID / Windows Hello) mà không cần nhớ hay nhập mật khẩu.
+                    </p>
+                    <button
+                      className="btn btn-primary btn-block"
+                      onClick={handleEnablePasskey}
+                      disabled={loading}
+                    >
+                      {loading ? 'Đang xác thực WebAuthn...' : '🔑 Kích hoạt Passkey ngay'}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="passkey-active-info">
+                    <p>
+                      ✨ Bạn đã thiết lập Passkey! Lần tới đăng nhập, bạn có thể chọn nút <strong>"Đăng nhập bằng Passkey"</strong> để vào trực tiếp.
+                    </p>
+                    <button
+                      className="btn btn-secondary btn-sm"
+                      onClick={handleEnablePasskey}
+                      disabled={loading}
+                    >
+                      ➕ Thêm Passkey cho thiết bị mới
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div className="user-actions">
+                <button className="btn btn-outline" onClick={logout}>
+                  🚪 Đăng xuất
+                </button>
+              </div>
+            </div>
+          ) : (
+            /* Auth Login / Register Forms */
+            <div className="card auth-card">
+              {/* Tab Navigation */}
+              <div className="tab-buttons">
+                <button
+                  className={`tab-btn ${mode === 'login' ? 'active' : ''}`}
+                  onClick={() => setMode('login')}
+                >
+                  Đăng nhập
+                </button>
+                <button
+                  className={`tab-btn ${mode === 'register' ? 'active' : ''}`}
+                  onClick={() => setMode('register')}
+                >
+                  Tạo tài khoản
+                </button>
+              </div>
+
+              {mode === 'login' ? (
+                <div>
+                  {/* Login Sub-methods */}
+                  <div className="method-switcher">
+                    <button
+                      type="button"
+                      className={`sub-tab ${loginMethod === 'password' ? 'active' : ''}`}
+                      onClick={() => setLoginMethod('password')}
+                    >
+                      🔑 Mật khẩu
+                    </button>
+                    <button
+                      type="button"
+                      className={`sub-tab ${loginMethod === 'passkey' ? 'active' : ''}`}
+                      onClick={() => setLoginMethod('passkey')}
+                    >
+                      ⚡ Passkey (Sinh trắc học)
+                    </button>
+                  </div>
+
+                  {loginMethod === 'password' ? (
+                    <form onSubmit={handlePasswordLogin} className="form">
+                      <div className="form-group">
+                        <label>Tên đăng nhập hoặc Email</label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="Nhập username hoặc email"
+                          value={usernameOrEmail}
+                          onChange={(e) => setUsernameOrEmail(e.target.value)}
+                        />
+                      </div>
+
+                      <div className="form-group">
+                        <label>Mật khẩu</label>
+                        <input
+                          type="password"
+                          required
+                          placeholder="••••••••"
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                        />
+                      </div>
+
+                      <button type="submit" className="btn btn-primary btn-block" disabled={loading}>
+                        {loading ? 'Đang xử lý...' : 'Đăng nhập'}
+                      </button>
+
+                      <div className="divider">HOẶC</div>
+
+                      <button
+                        type="button"
+                        className="btn btn-passkey btn-block"
+                        onClick={() => handlePasskeyLogin()}
+                        disabled={loading}
+                      >
+                        ⚡ Đăng nhập nhanh với Passkey
+                      </button>
+                    </form>
+                  ) : (
+                    <form onSubmit={handlePasskeyLogin} className="form">
+                      <p className="form-help">
+                        Đăng nhập an toàn không cần mật khẩu bằng vân tay, khuôn mặt hoặc mã PIN thiết bị.
+                      </p>
+                      <div className="form-group">
+                        <label>Tên đăng nhập (Tùy chọn)</label>
+                        <input
+                          type="text"
+                          placeholder="Nhập username để lọc Passkey (nếu có)"
+                          value={usernameOrEmail}
+                          onChange={(e) => setUsernameOrEmail(e.target.value)}
+                        />
+                      </div>
+
+                      <button type="submit" className="btn btn-passkey btn-block btn-lg" disabled={loading}>
+                        {loading ? 'Đang chờ sinh trắc học...' : '🔐 Đăng nhập bằng Passkey thiết bị'}
+                      </button>
+                    </form>
+                  )}
+                </div>
+              ) : (
+                /* Registration Form */
+                <form onSubmit={handleRegister} className="form">
+                  <div className="form-group">
+                    <label>Tên đăng nhập *</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="ví dụ: hiepnv"
+                      value={regUsername}
+                      onChange={(e) => setRegUsername(e.target.value)}
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <label>Địa chỉ Email *</label>
+                    <input
+                      type="email"
+                      required
+                      placeholder="user@smartcattle.com"
+                      value={regEmail}
+                      onChange={(e) => setRegEmail(e.target.value)}
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <label>Họ và tên / Hiển thị</label>
+                    <input
+                      type="text"
+                      placeholder="Nguyễn Võ Hiệp"
+                      value={regDisplayName}
+                      onChange={(e) => setRegDisplayName(e.target.value)}
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <label>Mật khẩu *</label>
+                    <input
+                      type="password"
+                      required
+                      placeholder="Tối thiểu 6 ký tự"
+                      value={regPassword}
+                      onChange={(e) => setRegPassword(e.target.value)}
+                    />
+                  </div>
+
+                  <button type="submit" className="btn btn-primary btn-block" disabled={loading}>
+                    {loading ? 'Đang tạo tài khoản...' : 'Đăng ký tài khoản mới'}
+                  </button>
+                </form>
+              )}
+            </div>
+          )}
+        </section>
+
+        {/* Right Column: Console Log Window */}
+        <section className="console-section">
+          <div className="card console-card">
+            <div className="console-header">
+              <h3>📡 WebAuthn & API Live Logs</h3>
+              <button className="btn btn-sm btn-outline" onClick={() => setLogs([])}>
+                Xóa log
+              </button>
+            </div>
+            <div className="console-body">
+              {logs.length === 0 ? (
+                <div className="console-empty">
+                  Chưa có thao tác nào. Hãy thực hiện Đăng ký hoặc Đăng nhập để theo dõi quá trình giao tiếp giữa WebAuthn Browser API và Backend Spring Boot.
+                </div>
+              ) : (
+                logs.map((log) => (
+                  <div key={log.id} className={`log-entry log-${log.type}`}>
+                    <div className="log-meta">
+                      <span className="log-time">[{log.timestamp}]</span>
+                      <span className="log-tag">{log.type.toUpperCase()}</span>
+                      <span className="log-msg">{log.message}</span>
+                    </div>
+                    {log.details && (
+                      <pre className="log-details">
+                        {typeof log.details === 'string'
+                          ? log.details
+                          : JSON.stringify(log.details, null, 2)}
+                      </pre>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  );
+}
