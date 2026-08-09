@@ -39,6 +39,16 @@ interface LogEntry {
 }
 
 export default function App() {
+  // Theme state (System / Light / Dark)
+  const [theme, setTheme] = useState<'system' | 'light' | 'dark'>(() => {
+    return (localStorage.getItem('sc_theme') as 'system' | 'light' | 'dark') || 'system';
+  });
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('sc_theme', theme);
+  }, [theme]);
+
   // Auth state
   const [token, setToken] = useState<string | null>(localStorage.getItem('sc_token'));
   const [user, setUser] = useState<User | null>(null);
@@ -285,16 +295,84 @@ export default function App() {
 
   return (
     <div className="app-container">
-      {/* Header */}
+      {/* Operations Dashboard Header */}
       <header className="app-header">
         <div className="brand">
           <span className="logo-icon">🐄</span>
           <div>
-            <h1>SmartCattle Authentication</h1>
-            <p className="subtitle">Hệ thống Quản lý Trang trại • Demo Passkey (WebAuthn / FIDO2)</p>
+            <h1>SmartCattle Ops Admin</h1>
+            <p className="subtitle">Hệ thống Quản lý Trang trại Bò Thịt & Phân Tích AI Bệnh Ngoài Da</p>
           </div>
         </div>
+        <div className="header-status">
+          {/* Theme Switcher (System / Light / Dark) */}
+          <div className="theme-switcher" title="Tùy chỉnh Giao diện Nền">
+            <button
+              type="button"
+              className={`theme-btn ${theme === 'system' ? 'active' : ''}`}
+              onClick={() => setTheme('system')}
+            >
+              🖥️ Hệ thống
+            </button>
+            <button
+              type="button"
+              className={`theme-btn ${theme === 'light' ? 'active' : ''}`}
+              onClick={() => setTheme('light')}
+            >
+              ☀️ Sáng
+            </button>
+            <button
+              type="button"
+              className={`theme-btn ${theme === 'dark' ? 'active' : ''}`}
+              onClick={() => setTheme('dark')}
+            >
+              🌙 Tối
+            </button>
+          </div>
+
+          <span className="badge badge-success">🌐 NGINX Gateway Online</span>
+          <span className="system-time">10/08/2026</span>
+        </div>
       </header>
+
+      {/* Farm Telemetry Metrics Cards */}
+      <section className="telemetry-grid">
+        <div className="telemetry-card">
+          <div className="telemetry-icon">🐄</div>
+          <div className="telemetry-info">
+            <span className="telemetry-label">Tổng Đàn Bò Thịt</span>
+            <span className="telemetry-value">248 <small>con</small></span>
+            <span className="telemetry-sub">12 Chuồng hoạt động</span>
+          </div>
+        </div>
+
+        <div className="telemetry-card">
+          <div className="telemetry-icon">🛡️</div>
+          <div className="telemetry-info">
+            <span className="telemetry-label">Chỉ Số Sức Khỏe</span>
+            <span className="telemetry-value text-success">98.4%</span>
+            <span className="telemetry-sub">Đạt chuẩn chăn nuôi</span>
+          </div>
+        </div>
+
+        <div className="telemetry-card">
+          <div className="telemetry-icon">🩺</div>
+          <div className="telemetry-info">
+            <span className="telemetry-label">Cảnh Báo AI Bệnh Da</span>
+            <span className="telemetry-value text-warning">01 <small>nghi ngờ</small></span>
+            <span className="telemetry-sub">Phát hiện nấm da nhẹ</span>
+          </div>
+        </div>
+
+        <div className="telemetry-card">
+          <div className="telemetry-icon">💉</div>
+          <div className="telemetry-info">
+            <span className="telemetry-label">Lịch Tiêm Phòng</span>
+            <span className="telemetry-value">03 <small>liều</small></span>
+            <span className="telemetry-sub">Đến hạn tuần này</span>
+          </div>
+        </div>
+      </section>
 
       {/* Main Content Grid */}
       <main className="main-content">
