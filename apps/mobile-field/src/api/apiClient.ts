@@ -13,10 +13,10 @@ const TOKEN_KEY = 'smartcattle_access_token';
 const REFRESH_TOKEN_KEY = 'smartcattle_refresh_token';
 
 let isRefreshing = false;
-let failedQueue: Array<{
+let failedQueue: {
   resolve: (value?: unknown) => void;
-  reject: (reason?: any) => void;
-}> = [];
+  reject: (reason?: unknown) => void;
+}[] = [];
 
 const processQueue = (error: Error | null) => {
   failedQueue.forEach((promise) => {
@@ -53,7 +53,8 @@ export const removeStorageItem = async (key: string): Promise<void> => {
 };
 
 export const getStoredToken = async (): Promise<string | null> => getStorageItem(TOKEN_KEY);
-export const getStoredRefreshToken = async (): Promise<string | null> => getStorageItem(REFRESH_TOKEN_KEY);
+export const getStoredRefreshToken = async (): Promise<string | null> =>
+  getStorageItem(REFRESH_TOKEN_KEY);
 
 export const setAuthSession = async (token: string, refreshToken?: string) => {
   await setStorageItem(TOKEN_KEY, token);
@@ -85,7 +86,9 @@ const refreshAuthTokens = async (serverUrl: string): Promise<string> => {
     throw new Error('No refresh token available');
   }
 
-  const refreshEndpoint = serverUrl.endsWith('/auth') ? `${serverUrl}/refresh` : `${serverUrl}/auth/refresh`;
+  const refreshEndpoint = serverUrl.endsWith('/auth')
+    ? `${serverUrl}/refresh`
+    : `${serverUrl}/auth/refresh`;
   const response = await fetch(refreshEndpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -106,7 +109,7 @@ const refreshAuthTokens = async (serverUrl: string): Promise<string> => {
 export const fetchWithAuth = async (
   serverUrl: string,
   endpoint: string,
-  options: RequestInit = {}
+  options: RequestInit = {},
 ): Promise<Response> => {
   const token = await getStoredToken();
   const headers: Record<string, string> = {
@@ -117,7 +120,9 @@ export const fetchWithAuth = async (
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  const fullUrl = endpoint.startsWith('http') ? endpoint : `${serverUrl}${endpoint.startsWith('/') ? '' : '/'}${endpoint}`;
+  const fullUrl = endpoint.startsWith('http')
+    ? endpoint
+    : `${serverUrl}${endpoint.startsWith('/') ? '' : '/'}${endpoint}`;
   let response = await fetch(fullUrl, { ...options, headers });
 
   if (response.status === 401 && (await getStoredRefreshToken())) {

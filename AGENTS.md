@@ -64,3 +64,10 @@ This project is indexed by GitNexus as **smart-cattle** (738 symbols, 1346 relat
 - Follow Vercel React Best Practices detailed in [.agents/skills/react-best-practices/SKILL.md](file:///d:/KLTN/smart-cattle/.agents/skills/react-best-practices/SKILL.md).
 - Minimize re-renders with local state and `useCallback`/`useMemo`.
 - Avoid data fetching waterfalls; use parallel `Promise.all` or SWR/React Query.
+
+## 🛡️ Security Standard (OWASP API Security Top 10)
+- Follow OWASP API Security Top 10 standards detailed in [.agents/skills/owasp-api-security/SKILL.md](file:///d:/KLTN/smart-cattle/.agents/skills/owasp-api-security/SKILL.md).
+- Enforce strict multi-tenant BOLA checks (`farmId` validation) on every domain query.
+- Use explicit DTOs for all request/response mapping; never expose JPA `@Entity` or SQLModel objects directly.
+- Protect endpoints with Redis `@RateLimit` sliding window throttling and enforce internal S3 perimeters to prevent SSRF.
+

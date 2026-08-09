@@ -6,24 +6,24 @@
 
 :root {
   /* UI/UX Pro Max - Organic Biophilic Color Palette */
-  --color-primary: #15803D;
-  --color-on-primary: #FFFFFF;
-  --color-secondary: #22C55E;
-  --color-accent: #A16207;
-  --color-background: #F0FDF4;
-  --color-foreground: #14532D;
-  --color-muted: #E8F0F1;
-  --color-border: #BBF7D0;
-  --color-destructive: #DC2626;
-  --color-ring: #15803D;
+  --color-primary: #15803d;
+  --color-on-primary: #ffffff;
+  --color-secondary: #22c55e;
+  --color-accent: #a16207;
+  --color-background: #f0fdf4;
+  --color-foreground: #14532d;
+  --color-muted: #e8f0f1;
+  --color-border: #bbf7d0;
+  --color-destructive: #dc2626;
+  --color-ring: #15803d;
 
-  --text: #14532D;
-  --text-h: #052E16;
-  --bg: #F0FDF4;
-  --card-bg: #FFFFFF;
-  --border: #BBF7D0;
-  --code-bg: #DCFCE7;
-  --accent: #A16207;
+  --text: #14532d;
+  --text-h: #052e16;
+  --bg: #f0fdf4;
+  --card-bg: #ffffff;
+  --border: #bbf7d0;
+  --code-bg: #dcfce7;
+  --accent: #a16207;
   --accent-bg: rgba(161, 98, 7, 0.1);
   --accent-border: rgba(161, 98, 7, 0.4);
   --shadow: 0 4px 6px -1px rgba(21, 128, 61, 0.08), 0 2px 4px -2px rgba(21, 128, 61, 0.05);
@@ -46,15 +46,15 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --color-background: #052E16;
-    --color-foreground: #F0FDF4;
-    --text: #DCFCE7;
-    --text-h: #FFFFFF;
-    --bg: #052E16;
-    --card-bg: #14532D;
-    --border: #15803D;
+    --color-background: #052e16;
+    --color-foreground: #f0fdf4;
+    --text: #dcfce7;
+    --text-h: #ffffff;
+    --bg: #052e16;
+    --card-bg: #14532d;
+    --border: #15803d;
     --code-bg: #166534;
-    --accent: #EAB308;
+    --accent: #eab308;
     --accent-bg: rgba(234, 179, 8, 0.15);
     --accent-border: rgba(234, 179, 8, 0.5);
     --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.4), 0 2px 4px -2px rgba(0, 0, 0, 0.3);

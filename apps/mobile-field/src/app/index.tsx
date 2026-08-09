@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Text,
   View,
@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   Platform,
 } from 'react-native';
+import '../../global.css';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as SecureStore from 'expo-secure-store';
@@ -30,7 +31,7 @@ interface LogEntry {
   timestamp: string;
   type: 'info' | 'success' | 'error' | 'request';
   message: string;
-  details?: string;
+  details?: unknown;
 }
 
 const SECURE_KEY_BIOMETRIC_ACCOUNT = 'smartcattle_biometric_acc';
@@ -73,7 +74,7 @@ export default function App() {
   // Server Config
   const [serverUrl, setServerUrl] = useState(
     process.env.EXPO_PUBLIC_API_URL ||
-    (Platform.OS === 'web' ? 'http://localhost/api/v1' : 'http://192.168.1.5/api/v1')
+      (Platform.OS === 'web' ? 'http://localhost/api/v1' : 'http://192.168.1.5/api/v1'),
   );
 
   // Active Session State
@@ -81,7 +82,9 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null);
 
   // Saved Biometric Account on device (Persists after Logout for quick unlock)
-  const [savedBiometricAccount, setSavedBiometricAccount] = useState<SavedBiometricAccount | null>(null);
+  const [savedBiometricAccount, setSavedBiometricAccount] = useState<SavedBiometricAccount | null>(
+    null,
+  );
 
   // Form Mode
   const [mode, setMode] = useState<'login' | 'register'>('login');
@@ -104,33 +107,39 @@ export default function App() {
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [logs, setLogs] = useState<LogEntry[]>([]);
 
-  const addLog = (type: LogEntry['type'], message: string, details?: any) => {
+  const addLog = useCallback((type: LogEntry['type'], message: string, details?: unknown) => {
     const entry: LogEntry = {
       id: Math.random().toString(36).substring(2, 9),
       timestamp: new Date().toLocaleTimeString('vi-VN'),
       type,
       message,
-      details: details ? (typeof details === 'string' ? details : JSON.stringify(details, null, 2)) : undefined,
+      details: details
+        ? typeof details === 'string'
+          ? details
+          : JSON.stringify(details, null, 2)
+        : undefined,
     };
     setLogs((prev) => [entry, ...prev]);
-  };
+  }, []);
 
   // Check hardware biometrics & load saved biometric account from SecureStore on mount
   useEffect(() => {
     (async () => {
       try {
+        let label = 'Sinh trắc học';
         // 1. Check Hardware Biometrics
         const compatible = await LocalAuthentication.hasHardwareAsync();
         setIsBiometricSupported(compatible);
         if (compatible) {
           const types = await LocalAuthentication.supportedAuthenticationTypesAsync();
           if (types.includes(LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION)) {
-            setBiometricType('Face ID');
+            label = 'Face ID';
           } else if (types.includes(LocalAuthentication.AuthenticationType.FINGERPRINT)) {
-            setBiometricType('Vân tay');
+            label = 'Vân tay';
           } else {
-            setBiometricType('Sinh trắc học');
+            label = 'Sinh trắc học';
           }
+          setBiometricType(label);
         }
 
         // 2. Load Saved Biometric Account from SecureStore
@@ -138,13 +147,13 @@ export default function App() {
         if (storedData) {
           const parsed: SavedBiometricAccount = JSON.parse(storedData);
           setSavedBiometricAccount(parsed);
-          addLog('info', `Thiết bị có sẵn khóa ${biometricType} của tài khoản @${parsed.user.username}`);
+          addLog('info', `Thiết bị có sẵn khóa ${label} của tài khoản @${parsed.user.username}`);
         }
-      } catch (e: any) {
+      } catch (e: unknown) {
         console.log('Error initializing biometrics/store:', e);
       }
     })();
-  }, []);
+  }, [addLog]);
 
   // 1. Password Registration
   const handleRegister = async () => {
@@ -158,7 +167,11 @@ export default function App() {
 
     try {
       const deviceId = await getOrCreateDeviceId();
-      addLog('request', `POST ${serverUrl}/auth/register`, { username: regUsername, email: regEmail, deviceId });
+      addLog('request', `POST ${serverUrl}/auth/register`, {
+        username: regUsername,
+        email: regEmail,
+        deviceId,
+      });
       const res = await fetch(`${serverUrl}/auth/register`, {
         method: 'POST',
         headers: {
@@ -186,9 +199,10 @@ export default function App() {
 
       setSuccessMsg('Đăng ký tài khoản thành công!');
       addLog('success', 'Đăng ký thành công và đã đăng nhập', data.data);
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Đăng ký thất bại');
-      addLog('error', 'Lỗi đăng ký', err.message);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Đăng ký thất bại';
+      setErrorMsg(msg);
+      addLog('error', 'Lỗi đăng ký', msg);
     } finally {
       setLoading(false);
     }
@@ -223,17 +237,24 @@ export default function App() {
       setUser(data.data.user);
 
       // Auto-purge old biometric link if a DIFFERENT user logs into this device
-      if (savedBiometricAccount && savedBiometricAccount.user.username !== data.data.user.username) {
+      if (
+        savedBiometricAccount &&
+        savedBiometricAccount.user.username !== data.data.user.username
+      ) {
         await removeStorageItem(SECURE_KEY_BIOMETRIC_ACCOUNT);
         setSavedBiometricAccount(null);
-        addLog('info', `Tự động hủy liên kết Vân tay/Passkey cũ của @${savedBiometricAccount.user.username} do @${data.data.user.username} vừa đăng nhập.`);
+        addLog(
+          'info',
+          `Tự động hủy liên kết Vân tay/Passkey cũ của @${savedBiometricAccount.user.username} do @${data.data.user.username} vừa đăng nhập.`,
+        );
       }
 
       setSuccessMsg(`Đăng nhập mật khẩu thành công (@${data.data.user.username})!`);
       addLog('success', 'Đăng nhập mật khẩu thành công', data.data);
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Đăng nhập thất bại');
-      addLog('error', 'Lỗi đăng nhập', err.message);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Đăng nhập thất bại';
+      setErrorMsg(msg);
+      addLog('error', 'Lỗi đăng nhập', msg);
     } finally {
       setLoading(false);
     }
@@ -268,11 +289,14 @@ export default function App() {
       setSavedBiometricAccount(biometricData);
       setUser(updatedUser);
 
-      setSuccessMsg(`🎉 Đã bật ${biometricType} cho tài khoản @${user.username}! Lần sau Đăng xuất bạn có thể mở app 1 chạm.`);
+      setSuccessMsg(
+        `🎉 Đã bật ${biometricType} cho tài khoản @${user.username}! Lần sau Đăng xuất bạn có thể mở app 1 chạm.`,
+      );
       addLog('success', `Đã lưu khóa bảo mật ${biometricType} thiết bị cho @${user.username}`);
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Kích hoạt thất bại');
-      addLog('error', 'Lỗi kích hoạt', err.message);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Kích hoạt thất bại';
+      setErrorMsg(msg);
+      addLog('error', 'Lỗi kích hoạt', msg);
     } finally {
       setLoading(false);
     }
@@ -289,7 +313,10 @@ export default function App() {
     setLoading(true);
 
     try {
-      addLog('request', `Bật cảm biến quét ${biometricType} cho @${savedBiometricAccount.user.username}...`);
+      addLog(
+        'request',
+        `Bật cảm biến quét ${biometricType} cho @${savedBiometricAccount.user.username}...`,
+      );
       const auth = await LocalAuthentication.authenticateAsync({
         promptMessage: `Đăng nhập SmartCattle bằng ${biometricType} (@${savedBiometricAccount.user.username})`,
         fallbackLabel: 'Nhập Mật khẩu',
@@ -316,22 +343,29 @@ export default function App() {
         if (data.success) {
           setToken(savedBiometricAccount.token);
           setUser(data.data);
-          setSuccessMsg(`⚡ Đăng nhập bằng ${biometricType} thành công! Welcome back @${data.data.username}`);
+          setSuccessMsg(
+            `⚡ Đăng nhập bằng ${biometricType} thành công! Welcome back @${data.data.username}`,
+          );
           addLog('success', `Đã khôi phục phiên làm việc qua ${biometricType}!`, data.data);
         } else {
           setToken(savedBiometricAccount.token);
           setUser(savedBiometricAccount.user);
-          setSuccessMsg(`⚡ Đăng nhập bằng ${biometricType} thành công! Welcome back @${savedBiometricAccount.user.username}`);
+          setSuccessMsg(
+            `⚡ Đăng nhập bằng ${biometricType} thành công! Welcome back @${savedBiometricAccount.user.username}`,
+          );
           addLog('success', `Đăng nhập sinh trắc học hoàn tất!`);
         }
-      } catch (apiErr) {
+      } catch {
         setToken(savedBiometricAccount.token);
         setUser(savedBiometricAccount.user);
-        setSuccessMsg(`⚡ Đăng nhập bằng ${biometricType} thành công! Welcome back @${savedBiometricAccount.user.username}`);
+        setSuccessMsg(
+          `⚡ Đăng nhập bằng ${biometricType} thành công! Welcome back @${savedBiometricAccount.user.username}`,
+        );
       }
-    } catch (err: any) {
-      setErrorMsg(err.message || 'Xác thực sinh trắc học thất bại');
-      addLog('error', 'Lỗi đăng nhập sinh trắc học', err.message);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Xác thực sinh trắc học thất bại';
+      setErrorMsg(msg);
+      addLog('error', 'Lỗi đăng nhập sinh trắc học', msg);
     } finally {
       setLoading(false);
     }
@@ -358,26 +392,28 @@ export default function App() {
   };
 
   // Check if current logged-in user is the owner of the saved biometric account
-  const isCurrentBioOwner = savedBiometricAccount && user && savedBiometricAccount.user.username === user.username;
+  const isCurrentBioOwner =
+    savedBiometricAccount && user && savedBiometricAccount.user.username === user.username;
 
   return (
     <SafeAreaView className="flex-1 bg-emerald-50/70">
       <ScrollView contentContainerStyle={{ padding: 16, gap: 14 }}>
         {/* App Header */}
-        <View className="items-center my-3">
+        <View className="items-center my-2">
           <Text className="text-2xl font-extrabold text-emerald-800">🐄 SmartCattle Mobile</Text>
-          <Text className="text-xs text-slate-500 mt-1">Xác thực Mật khẩu & Sinh trắc học (Passkey)</Text>
+          <Text className="text-xs text-slate-500 mt-1">
+            Xác thực Mật khẩu & Sinh trắc học (Passkey)
+          </Text>
         </View>
 
         {/* Server Endpoint Config */}
-        <View className="bg-white p-3.5 rounded-2xl border border-emerald-200 shadow-sm">
-          <Text className="text-xs font-semibold text-slate-600 mb-1.5">📡 Server API Endpoint:</Text>
+        <View className="bg-white p-4 rounded-2xl border border-emerald-200 shadow-sm gap-2">
+          <Text className="text-xs font-semibold text-slate-600 mb-1">📡 Server API Endpoint:</Text>
           <TextInput
-            className="bg-slate-50 color-emerald-950 p-2.5 rounded-xl text-xs border border-slate-200"
+            className="bg-slate-50 text-slate-950 p-2.5 rounded-xl text-xs border border-slate-200 placeholder:text-slate-400"
             value={serverUrl}
             onChangeText={setServerUrl}
             placeholder="http://192.168.1.x:8080/api/v1"
-            placeholderTextColor="#94a3b8"
           />
         </View>
 
@@ -398,119 +434,190 @@ export default function App() {
           /* ==================== 1. LOGGED IN DASHBOARD ==================== */
           <View className="bg-white rounded-2xl p-5 border border-emerald-200 shadow-sm gap-4">
             <View className="flex-row items-center gap-3">
-              <View className="w-13 h-13 rounded-full bg-emerald-600 items-center justify-center shadow-md">
-                <Text className="text-xl font-bold text-white">{user.username.charAt(0).toUpperCase()}</Text>
+              <View className="w-12 h-12 rounded-full bg-emerald-600 items-center justify-center shadow-md">
+                <Text className="text-xl font-bold text-white">
+                  {user.username.charAt(0).toUpperCase()}
+                </Text>
               </View>
               <View className="flex-1">
-                <Text className="text-lg font-bold text-slate-900">{user.displayName || user.username}</Text>
-                <Text className="text-xs text-slate-500">@{user.username} • {user.email}</Text>
+                <Text className="text-lg font-bold text-slate-900">
+                  {user.displayName || user.username}
+                </Text>
+                <Text className="text-xs text-slate-500">
+                  @{user.username} • {user.email}
+                </Text>
               </View>
             </View>
 
             {/* Passkey / Biometric Card */}
-            <View className="bg-slate-50 border border-slate-200 rounded-xl p-4 gap-3">
-              <View className="flex-row justify-between items-center">
-                <Text className="text-xs font-bold text-slate-800">Đăng nhập Vân tay / Passkey:</Text>
-                <View className={`px-2.5 py-1 rounded-full border ${isCurrentBioOwner ? 'bg-emerald-100 border-emerald-300' : 'bg-amber-100 border-amber-300'}`}>
-                  <Text className={`text-[10px] font-bold ${isCurrentBioOwner ? 'text-emerald-800' : 'text-amber-800'}`}>
-                    {isCurrentBioOwner ? '🟢 Đã bật cho @' + user.username : '🟠 Chưa bật cho @' + user.username}
+            <View className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 gap-2.5 mt-2">
+              <View className="flex-row justify-between items-center mb-1">
+                <Text className="text-xs font-bold text-slate-800">
+                  Đăng nhập Vân tay / Passkey:
+                </Text>
+                <View
+                  className={`px-2.5 py-1 rounded-xl border ${
+                    isCurrentBioOwner
+                      ? 'bg-emerald-100 border-emerald-300'
+                      : 'bg-amber-100 border-amber-200'
+                  }`}
+                >
+                  <Text
+                    className={`text-[10px] font-bold ${
+                      isCurrentBioOwner ? 'text-emerald-800' : 'text-amber-800'
+                    }`}
+                  >
+                    {isCurrentBioOwner
+                      ? '🟢 Đã bật cho @' + user.username
+                      : '🟠 Chưa bật cho @' + user.username}
                   </Text>
                 </View>
               </View>
 
               {isCurrentBioOwner ? (
                 /* Case A: Current logged in user is the owner of device biometrics */
-                <View className="gap-3">
-                  <Text className="text-xs text-slate-600 leading-5">
-                    ✨ Điện thoại này đang bật Đăng nhập nhanh bằng {biometricType} cho tài khoản <Text className="font-bold">@{user.username}</Text>. Khi bạn bấm Đăng xuất, màn hình Login sẽ tự động hiển thị nút Đăng nhập bằng {biometricType}!
+                <View className="gap-2.5">
+                  <Text className="text-xs text-slate-700 leading-5">
+                    ✨ Điện thoại này đang bật Đăng nhập nhanh bằng {biometricType} cho tài khoản{' '}
+                    <Text className="font-bold">@{user.username}</Text>. Khi bạn bấm Đăng xuất, màn
+                    hình Login sẽ tự động hiển thị nút Đăng nhập bằng {biometricType}!
                   </Text>
-                  <TouchableOpacity className="border border-red-300 bg-red-50 p-3 rounded-xl items-center" onPress={handleRemoveBiometricLink}>
-                    <Text className="text-xs font-bold text-red-700">🗑️ Tắt / Hủy liên kết {biometricType}</Text>
+                  <TouchableOpacity
+                    className="border border-red-300 bg-red-50 py-2.5 rounded-xl items-center"
+                    onPress={handleRemoveBiometricLink}
+                  >
+                    <Text className="text-xs text-red-800 font-semibold">
+                      🗑️ Tắt / Hủy liên kết {biometricType}
+                    </Text>
                   </TouchableOpacity>
                 </View>
               ) : savedBiometricAccount ? (
                 /* Case B: Device biometrics currently assigned to a DIFFERENT user -> Allows 1-tap instant takeover/switch! */
-                <View className="gap-3">
-                  <Text className="text-xs text-slate-600 leading-5">
-                    💡 {biometricType} trên máy này hiện đang được gán cho tài khoản cũ <Text className="font-bold">@{savedBiometricAccount.user.username}</Text>. Bạn có thể bấm nút bên dưới để chuyển {biometricType} sang cho <Text className="font-bold">@{user.username}</Text>!
+                <View className="gap-2.5">
+                  <Text className="text-xs text-slate-700 leading-5">
+                    💡 {biometricType} trên máy này hiện đang được gán cho tài khoản cũ{' '}
+                    <Text className="font-bold">@{savedBiometricAccount.user.username}</Text>. Bạn
+                    có thể bấm nút bên dưới để chuyển {biometricType} sang cho{' '}
+                    <Text className="font-bold">@{user.username}</Text>!
                   </Text>
-                  <TouchableOpacity className="bg-emerald-600 p-3.5 rounded-xl items-center shadow-md" onPress={handleEnableBiometrics} disabled={loading}>
+                  <TouchableOpacity
+                    className="bg-emerald-600 py-3 rounded-xl items-center"
+                    onPress={handleEnableBiometrics}
+                    disabled={loading}
+                  >
                     {loading ? (
-                      <ActivityIndicator color="#fff" />
+                      <ActivityIndicator className="text-white" />
                     ) : (
-                      <Text className="text-xs font-bold text-white">🔄 Chuyển {biometricType} sang @{user.username}</Text>
+                      <Text className="text-sm text-white font-bold">
+                        🔄 Chuyển {biometricType} sang @{user.username}
+                      </Text>
                     )}
                   </TouchableOpacity>
                 </View>
               ) : (
                 /* Case C: No biometrics linked yet on this device */
-                <View className="gap-3">
-                  <Text className="text-xs text-slate-600 leading-5">
-                    🔒 Kích hoạt {biometricType} cho điện thoại này để khi Đăng xuất, bạn có thể bấm 1 chạm để Đăng nhập lại ngay lập tức mà không cần gõ lại mật khẩu!
+                <View className="gap-2.5">
+                  <Text className="text-xs text-slate-700 leading-5">
+                    🔒 Kích hoạt {biometricType} cho điện thoại này để khi Đăng xuất, bạn có thể bấm
+                    1 chạm để Đăng nhập lại ngay lập tức mà không cần gõ lại mật khẩu!
                   </Text>
-                  <TouchableOpacity className="bg-emerald-600 p-3.5 rounded-xl items-center shadow-md" onPress={handleEnableBiometrics} disabled={loading}>
+                  <TouchableOpacity
+                    className="bg-emerald-600 py-3 rounded-xl items-center"
+                    onPress={handleEnableBiometrics}
+                    disabled={loading}
+                  >
                     {loading ? (
-                      <ActivityIndicator color="#fff" />
+                      <ActivityIndicator className="text-white" />
                     ) : (
-                      <Text className="text-xs font-bold text-white">🔑 Kích hoạt {biometricType} cho @{user.username}</Text>
+                      <Text className="text-sm text-white font-bold">
+                        🔑 Kích hoạt {biometricType} cho @{user.username}
+                      </Text>
                     )}
                   </TouchableOpacity>
                 </View>
               )}
             </View>
 
-            <TouchableOpacity className="border border-slate-300 p-3.5 rounded-xl items-center" onPress={handleLogout}>
-              <Text className="text-xs font-bold text-slate-700">🚪 Đăng xuất tài khoản</Text>
+            <TouchableOpacity
+              className="border border-slate-300 py-3 rounded-xl items-center mt-2"
+              onPress={handleLogout}
+            >
+              <Text className="text-[13px] text-slate-700 font-semibold">
+                🚪 Đăng xuất tài khoản
+              </Text>
             </TouchableOpacity>
           </View>
         ) : (
           /* ==================== 2. LOGGED OUT LOGIN SCREEN ==================== */
           <View className="bg-white rounded-2xl p-5 border border-emerald-200 shadow-sm gap-4">
             {/* Mode Switcher: Login / Register */}
-            <View className="flex-row bg-slate-100 p-1 rounded-xl">
+            <View className="flex-row bg-slate-100 p-1 rounded-xl mb-1">
               <TouchableOpacity
-                className={`flex-1 py-2.5 items-center rounded-lg ${mode === 'login' ? 'bg-white shadow-sm' : ''}`}
+                className={`flex-1 py-2.5 items-center rounded-lg ${
+                  mode === 'login' ? 'bg-white' : 'bg-transparent'
+                }`}
                 onPress={() => setMode('login')}
               >
-                <Text className={`text-xs font-bold ${mode === 'login' ? 'text-emerald-700' : 'text-slate-500'}`}>Đăng nhập</Text>
+                <Text
+                  className={`text-sm ${
+                    mode === 'login' ? 'text-emerald-700 font-bold' : 'text-slate-500 font-semibold'
+                  }`}
+                >
+                  Đăng nhập
+                </Text>
               </TouchableOpacity>
               <TouchableOpacity
-                className={`flex-1 py-2.5 items-center rounded-lg ${mode === 'register' ? 'bg-white shadow-sm' : ''}`}
+                className={`flex-1 py-2.5 items-center rounded-lg ${
+                  mode === 'register' ? 'bg-white' : 'bg-transparent'
+                }`}
                 onPress={() => setMode('register')}
               >
-                <Text className={`text-xs font-bold ${mode === 'register' ? 'text-emerald-700' : 'text-slate-500'}`}>Đăng ký</Text>
+                <Text
+                  className={`text-sm ${
+                    mode === 'register'
+                      ? 'text-emerald-700 font-bold'
+                      : 'text-slate-500 font-semibold'
+                  }`}
+                >
+                  Đăng ký
+                </Text>
               </TouchableOpacity>
             </View>
 
             {mode === 'login' ? (
-              <View className="gap-4">
+              <View className="gap-3.5">
                 {/* PROMINENT QUICK BIOMETRIC LOGIN CARD */}
                 {savedBiometricAccount && isBiometricSupported && (
-                  <View className="bg-emerald-50 border border-emerald-200 p-4 rounded-xl items-center gap-2">
-                    <Text className="text-base font-extrabold text-slate-900">👋 Welcome back!</Text>
-                    <Text className="text-xs font-bold text-emerald-800">
-                      {savedBiometricAccount.user.displayName || savedBiometricAccount.user.username} (@{savedBiometricAccount.user.username})
+                  <View className="bg-emerald-50 p-4 rounded-xl border border-emerald-300 mb-2 items-center gap-2">
+                    <Text className="text-lg font-extrabold text-slate-900">👋 Welcome back!</Text>
+                    <Text className="text-sm font-bold text-emerald-800">
+                      {savedBiometricAccount.user.displayName ||
+                        savedBiometricAccount.user.username}{' '}
+                      (@{savedBiometricAccount.user.username})
                     </Text>
-                    <Text className="text-[11px] text-slate-500 text-center mb-1">
-                      Tài khoản @{savedBiometricAccount.user.username} đã bật {biometricType} trên thiết bị này.
+                    <Text className="text-xs text-slate-600 text-center mb-1">
+                      Tài khoản @{savedBiometricAccount.user.username} đã bật {biometricType} trên
+                      thiết bị này.
                     </Text>
 
                     <TouchableOpacity
-                      className="bg-emerald-600 py-3.5 px-5 rounded-xl w-full items-center shadow-md"
+                      className="bg-emerald-600 py-3.5 px-5 rounded-xl w-full items-center"
                       onPress={handleBiometricLoginFromLoggedOut}
                       disabled={loading}
                     >
                       {loading ? (
-                        <ActivityIndicator color="#fff" />
+                        <ActivityIndicator className="text-white" />
                       ) : (
-                        <Text className="text-xs font-extrabold text-white">
+                        <Text className="text-[15px] text-white font-extrabold">
                           ⚡ Đăng nhập bằng {biometricType}
                         </Text>
                       )}
                     </TouchableOpacity>
 
-                    <View className="w-full pt-3 border-t border-emerald-200/60 items-center mt-1">
-                      <Text className="text-[9px] font-bold text-slate-400 tracking-wider">HOẶC ĐĂNG NHẬP MẬT KHẨU TÀI KHOẢN KHÁC</Text>
+                    <View className="mt-3 pt-2.5 border-t border-slate-300 w-full items-center">
+                      <Text className="text-[10px] font-bold text-slate-400 tracking-wide">
+                        HOẶC ĐĂNG NHẬP MẬT KHẨU TÀI KHOẢN KHÁC
+                      </Text>
                     </View>
                   </View>
                 )}
@@ -518,13 +625,14 @@ export default function App() {
                 {/* TRADITIONAL PASSWORD LOGIN FORM */}
                 <View className="gap-3">
                   <View className="gap-1">
-                    <Text className="text-xs font-semibold text-slate-700">Tên đăng nhập / Email</Text>
+                    <Text className="text-xs font-semibold text-slate-700">
+                      Tên đăng nhập / Email
+                    </Text>
                     <TextInput
-                      className="bg-slate-50 border border-slate-200 p-3 rounded-xl text-xs color-slate-900"
+                      className="bg-slate-50 text-slate-900 p-3 rounded-xl text-[13px] border border-slate-300 placeholder:text-slate-400"
                       value={usernameOrEmail}
                       onChangeText={setUsernameOrEmail}
                       placeholder="Username hoặc email"
-                      placeholderTextColor="#94a3b8"
                       autoCapitalize="none"
                     />
                   </View>
@@ -532,20 +640,23 @@ export default function App() {
                   <View className="gap-1">
                     <Text className="text-xs font-semibold text-slate-700">Mật khẩu</Text>
                     <TextInput
-                      className="bg-slate-50 border border-slate-200 p-3 rounded-xl text-xs color-slate-900"
+                      className="bg-slate-50 text-slate-900 p-3 rounded-xl text-[13px] border border-slate-300 placeholder:text-slate-400"
                       value={password}
                       onChangeText={setPassword}
                       placeholder="••••••••"
-                      placeholderTextColor="#94a3b8"
                       secureTextEntry
                     />
                   </View>
 
-                  <TouchableOpacity className="bg-emerald-700 p-3.5 rounded-xl items-center shadow-md mt-1" onPress={handlePasswordLogin} disabled={loading}>
+                  <TouchableOpacity
+                    className="bg-emerald-700 py-3.5 rounded-xl items-center mt-1.5"
+                    onPress={handlePasswordLogin}
+                    disabled={loading}
+                  >
                     {loading ? (
-                      <ActivityIndicator color="#fff" />
+                      <ActivityIndicator className="text-white" />
                     ) : (
-                      <Text className="text-xs font-bold text-white">Đăng nhập Mật khẩu</Text>
+                      <Text className="text-sm text-white font-bold">Đăng nhập Mật khẩu</Text>
                     )}
                   </TouchableOpacity>
                 </View>
@@ -556,11 +667,10 @@ export default function App() {
                 <View className="gap-1">
                   <Text className="text-xs font-semibold text-slate-700">Tên đăng nhập *</Text>
                   <TextInput
-                    className="bg-slate-50 border border-slate-200 p-3 rounded-xl text-xs color-slate-900"
+                    className="bg-slate-50 text-slate-900 p-3 rounded-xl text-[13px] border border-slate-300 placeholder:text-slate-400"
                     value={regUsername}
                     onChangeText={setRegUsername}
                     placeholder="hiepnv"
-                    placeholderTextColor="#94a3b8"
                     autoCapitalize="none"
                   />
                 </View>
@@ -568,11 +678,10 @@ export default function App() {
                 <View className="gap-1">
                   <Text className="text-xs font-semibold text-slate-700">Email *</Text>
                   <TextInput
-                    className="bg-slate-50 border border-slate-200 p-3 rounded-xl text-xs color-slate-900"
+                    className="bg-slate-50 text-slate-900 p-3 rounded-xl text-[13px] border border-slate-300 placeholder:text-slate-400"
                     value={regEmail}
                     onChangeText={setRegEmail}
                     placeholder="user@smartcattle.com"
-                    placeholderTextColor="#94a3b8"
                     keyboardType="email-address"
                     autoCapitalize="none"
                   />
@@ -581,31 +690,33 @@ export default function App() {
                 <View className="gap-1">
                   <Text className="text-xs font-semibold text-slate-700">Họ và tên</Text>
                   <TextInput
-                    className="bg-slate-50 border border-slate-200 p-3 rounded-xl text-xs color-slate-900"
+                    className="bg-slate-50 text-slate-900 p-3 rounded-xl text-[13px] border border-slate-300 placeholder:text-slate-400"
                     value={regDisplayName}
                     onChangeText={setRegDisplayName}
                     placeholder="Nguyễn Võ Hiệp"
-                    placeholderTextColor="#94a3b8"
                   />
                 </View>
 
                 <View className="gap-1">
                   <Text className="text-xs font-semibold text-slate-700">Mật khẩu *</Text>
                   <TextInput
-                    className="bg-slate-50 border border-slate-200 p-3 rounded-xl text-xs color-slate-900"
+                    className="bg-slate-50 text-slate-900 p-3 rounded-xl text-[13px] border border-slate-300 placeholder:text-slate-400"
                     value={regPassword}
                     onChangeText={setRegPassword}
                     placeholder="••••••••"
-                    placeholderTextColor="#94a3b8"
                     secureTextEntry
                   />
                 </View>
 
-                <TouchableOpacity className="bg-emerald-700 p-3.5 rounded-xl items-center shadow-md mt-1" onPress={handleRegister} disabled={loading}>
+                <TouchableOpacity
+                  className="bg-emerald-700 py-3.5 rounded-xl items-center mt-1.5"
+                  onPress={handleRegister}
+                  disabled={loading}
+                >
                   {loading ? (
-                    <ActivityIndicator color="#fff" />
+                    <ActivityIndicator className="text-white" />
                   ) : (
-                    <Text className="text-xs font-bold text-white">Tạo tài khoản mới</Text>
+                    <Text className="text-sm text-white font-bold">Tạo tài khoản mới</Text>
                   )}
                 </TouchableOpacity>
               </View>
@@ -614,23 +725,31 @@ export default function App() {
         )}
 
         {/* Live Debug Logs Window */}
-        <View className="bg-slate-900 rounded-2xl p-4 border border-slate-800 h-80">
-          <View className="flex-row justify-between items-center mb-3 pb-2 border-b border-slate-800">
-            <Text className="text-xs font-bold text-emerald-400">📡 Mobile Realtime Logs</Text>
+        <View className="bg-slate-900 rounded-2xl p-4 h-80 mt-1 gap-2">
+          <View className="flex-row justify-between items-center pb-2 border-b border-slate-800">
+            <Text className="text-xs font-bold text-green-400">📡 Mobile Realtime Logs</Text>
             <TouchableOpacity onPress={() => setLogs([])}>
               <Text className="text-[11px] text-slate-400">Xóa log</Text>
             </TouchableOpacity>
           </View>
           <ScrollView className="flex-1">
             {logs.length === 0 ? (
-              <Text className="text-xs text-slate-500 text-center my-auto">Chưa có log. Thực hiện Đăng nhập / Đăng xuất để theo dõi.</Text>
+              <Text className="text-xs text-slate-500 text-center mt-8">
+                Chưa có log. Thực hiện Đăng nhập / Đăng xuất để theo dõi.
+              </Text>
             ) : (
               logs.map((log) => (
-                <View key={log.id} className="mb-2 p-2 rounded bg-slate-950/60">
-                  <Text className="text-[11px] text-slate-300 font-mono">
+                <View key={log.id} className="mb-2 p-2 rounded-md bg-white/[0.04]">
+                  <Text className="text-[11px] text-slate-200 font-mono">
                     [{log.timestamp}] {log.type.toUpperCase()}: {log.message}
                   </Text>
-                  {log.details && <Text className="text-[10px] text-emerald-300 font-mono mt-1">{log.details}</Text>}
+                  {Boolean(log.details) && (
+                    <Text className="text-[10px] text-emerald-200 mt-1 font-mono">
+                      {typeof log.details === 'string'
+                        ? log.details
+                        : JSON.stringify(log.details, null, 2)}
+                    </Text>
+                  )}
                 </View>
               ))
             )}

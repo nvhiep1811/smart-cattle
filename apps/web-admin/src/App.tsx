@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { startRegistration, startAuthentication } from '@simplewebauthn/browser';
 import './App.css';
 
@@ -13,12 +13,16 @@ const GET_CLIENT_HEADERS = () => ({
 const parseJsonResponse = async (res: Response) => {
   const text = await res.text();
   if (!text || text.trim() === '') {
-    throw new Error(`Server returned empty response (HTTP ${res.status} ${res.statusText || 'Error'}). Please check if Backend & PostgreSQL DB are running.`);
+    throw new Error(
+      `Server returned empty response (HTTP ${res.status} ${res.statusText || 'Error'}). Please check if Backend & PostgreSQL DB are running.`,
+    );
   }
   try {
     return JSON.parse(text);
   } catch {
-    throw new Error(`Server response is not valid JSON (HTTP ${res.status}): ${text.substring(0, 100)}`);
+    throw new Error(
+      `Server response is not valid JSON (HTTP ${res.status}): ${text.substring(0, 100)}`,
+    );
   }
 };
 
@@ -35,7 +39,7 @@ interface LogEntry {
   timestamp: string;
   type: 'info' | 'success' | 'error' | 'request';
   message: string;
-  details?: any;
+  details?: unknown;
 }
 
 export default function App() {
@@ -73,7 +77,7 @@ export default function App() {
   // Debug logs
   const [logs, setLogs] = useState<LogEntry[]>([]);
 
-  const addLog = (type: LogEntry['type'], message: string, details?: any) => {
+  const addLog = useCallback((type: LogEntry['type'], message: string, details?: unknown) => {
     const entry: LogEntry = {
       id: crypto.randomUUID(),
       timestamp: new Date().toLocaleTimeString('vi-VN'),
@@ -82,43 +86,52 @@ export default function App() {
       details,
     };
     setLogs((prev) => [entry, ...prev]);
-  };
+  }, []);
 
-  // Fetch current user if token exists
-  useEffect(() => {
-    if (token) {
-      fetchCurrentUser(token);
-    }
-  }, [token]);
-
-  const fetchCurrentUser = async (authToken: string) => {
-    try {
-      addLog('request', 'Gửi request /api/v1/auth/me để lấy thông tin phiên đăng nhập...');
-      const res = await fetch(`${API_BASE_URL}/auth/me`, {
-        headers: {
-          Authorization: `Bearer ${authToken}`,
-          ...GET_CLIENT_HEADERS(),
-        },
-      });
-      const data = await parseJsonResponse(res);
-      if (data.success) {
-        setUser(data.data);
-        addLog('success', 'Tải thông tin người dùng thành công', data.data);
-      } else {
-        addLog('error', 'Phiên làm việc hết hạn hoặc token không hợp lệ');
-        logout();
-      }
-    } catch (err: any) {
-      addLog('error', 'Lỗi kết nối tới Server API core-service', err.message);
-    }
-  };
-
-  const logout = () => {
+  const logout = useCallback(() => {
     localStorage.removeItem('sc_token');
     setToken(null);
     setUser(null);
     addLog('info', 'Đã đăng xuất tài khoản');
-  };
+  }, [addLog]);
+
+  // Fetch current user if token exists
+  useEffect(() => {
+    if (!token) return;
+    let isSubscribed = true;
+
+    const loadUser = async () => {
+      try {
+        addLog('request', 'Gửi request /api/v1/auth/me để lấy thông tin phiên đăng nhập...');
+        const res = await fetch(`${API_BASE_URL}/auth/me`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            ...GET_CLIENT_HEADERS(),
+          },
+        });
+        const data = await parseJsonResponse(res);
+        if (!isSubscribed) return;
+
+        if (data.success) {
+          setUser(data.data);
+          addLog('success', 'Tải thông tin người dùng thành công', data.data);
+        } else {
+          addLog('error', 'Phiên làm việc hết hạn hoặc token không hợp lệ');
+          logout();
+        }
+      } catch (err: unknown) {
+        if (!isSubscribed) return;
+        const msg = err instanceof Error ? err.message : String(err);
+        addLog('error', 'Lỗi kết nối tới Server API core-service', msg);
+      }
+    };
+
+    void loadUser();
+
+    return () => {
+      isSubscribed = false;
+    };
+  }, [token, addLog, logout]);
 
   // 1. Password Registration
   const handleRegister = async (e: React.FormEvent) => {
@@ -128,7 +141,10 @@ export default function App() {
     setLoading(true);
 
     try {
-      addLog('request', 'Đang đăng ký tài khoản mới...', { username: regUsername, email: regEmail });
+      addLog('request', 'Đang đăng ký tài khoản mới...', {
+        username: regUsername,
+        email: regEmail,
+      });
       const res = await fetch(`${API_BASE_URL}/auth/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...GET_CLIENT_HEADERS() },
@@ -148,9 +164,10 @@ export default function App() {
       setUser(data.data.user);
       setSuccessMsg('Đăng ký tài khoản thành công!');
       addLog('success', 'Đăng ký thành công và nhận JWT Token', data.data);
-    } catch (err: any) {
-      setErrorMsg(err.message);
-      addLog('error', 'Đăng ký thất bại', err.message);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setErrorMsg(msg);
+      addLog('error', 'Đăng ký thất bại', msg);
     } finally {
       setLoading(false);
     }
@@ -179,9 +196,10 @@ export default function App() {
       setUser(data.data.user);
       setSuccessMsg('Đăng nhập bằng mật khẩu thành công!');
       addLog('success', 'Đăng nhập mật khẩu thành công', data.data);
-    } catch (err: any) {
-      setErrorMsg(err.message);
-      addLog('error', 'Đăng nhập thất bại', err.message);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setErrorMsg(msg);
+      addLog('error', 'Đăng nhập thất bại', msg);
     } finally {
       setLoading(false);
     }
@@ -230,12 +248,15 @@ export default function App() {
       if (!verifyData.success) throw new Error(verifyData.message);
 
       setUser(verifyData.data);
-      setSuccessMsg('🎉 Kích hoạt Passkey thành công! Giờ đây bạn có thể đăng nhập bằng sinh trắc học.');
+      setSuccessMsg(
+        '🎉 Kích hoạt Passkey thành công! Giờ đây bạn có thể đăng nhập bằng sinh trắc học.',
+      );
       addLog('success', 'Passkey đã được lưu an toàn vào database!', verifyData.data);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err);
-      setErrorMsg('Kích hoạt Passkey thất bại: ' + (err.message || err.name));
-      addLog('error', 'Lỗi kích hoạt Passkey', err.message || err);
+      const msg = err instanceof Error ? err.message : String(err);
+      setErrorMsg('Kích hoạt Passkey thất bại: ' + msg);
+      addLog('error', 'Lỗi kích hoạt Passkey', msg);
     } finally {
       setLoading(false);
     }
@@ -249,7 +270,9 @@ export default function App() {
     setLoading(true);
 
     try {
-      addLog('request', 'Bước 1: Yêu cầu Assertion Challenge cho Passkey Login...', { usernameOrEmail });
+      addLog('request', 'Bước 1: Yêu cầu Assertion Challenge cho Passkey Login...', {
+        usernameOrEmail,
+      });
       const optRes = await fetch(`${API_BASE_URL}/auth/passkey/login-options`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...GET_CLIENT_HEADERS() },
@@ -284,10 +307,11 @@ export default function App() {
       setUser(verifyData.data.user);
       setSuccessMsg('⚡ Đăng nhập bằng Passkey thành công!');
       addLog('success', 'Đăng nhập bằng Passkey hoàn tất, cấp JWT Token', verifyData.data);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err);
-      setErrorMsg('Đăng nhập bằng Passkey không thành công: ' + (err.message || err.name));
-      addLog('error', 'Lỗi đăng nhập Passkey', err.message || err);
+      const msg = err instanceof Error ? err.message : String(err);
+      setErrorMsg('Đăng nhập bằng Passkey không thành công: ' + msg);
+      addLog('error', 'Lỗi đăng nhập Passkey', msg);
     } finally {
       setLoading(false);
     }
@@ -301,7 +325,9 @@ export default function App() {
           <span className="logo-icon">🐄</span>
           <div>
             <h1>SmartCattle Ops Admin</h1>
-            <p className="subtitle">Hệ thống Quản lý Trang trại Bò Thịt & Phân Tích AI Bệnh Ngoài Da</p>
+            <p className="subtitle">
+              Hệ thống Quản lý Trang trại Bò Thịt & Phân Tích AI Bệnh Ngoài Da
+            </p>
           </div>
         </div>
         <div className="header-status">
@@ -341,7 +367,9 @@ export default function App() {
           <div className="telemetry-icon">🐄</div>
           <div className="telemetry-info">
             <span className="telemetry-label">Tổng Đàn Bò Thịt</span>
-            <span className="telemetry-value">248 <small>con</small></span>
+            <span className="telemetry-value">
+              248 <small>con</small>
+            </span>
             <span className="telemetry-sub">12 Chuồng hoạt động</span>
           </div>
         </div>
@@ -359,7 +387,9 @@ export default function App() {
           <div className="telemetry-icon">🩺</div>
           <div className="telemetry-info">
             <span className="telemetry-label">Cảnh Báo AI Bệnh Da</span>
-            <span className="telemetry-value text-warning">01 <small>nghi ngờ</small></span>
+            <span className="telemetry-value text-warning">
+              01 <small>nghi ngờ</small>
+            </span>
             <span className="telemetry-sub">Phát hiện nấm da nhẹ</span>
           </div>
         </div>
@@ -368,7 +398,9 @@ export default function App() {
           <div className="telemetry-icon">💉</div>
           <div className="telemetry-info">
             <span className="telemetry-label">Lịch Tiêm Phòng</span>
-            <span className="telemetry-value">03 <small>liều</small></span>
+            <span className="telemetry-value">
+              03 <small>liều</small>
+            </span>
             <span className="telemetry-sub">Đến hạn tuần này</span>
           </div>
         </div>
@@ -385,10 +417,14 @@ export default function App() {
             /* User Dashboard View */
             <div className="card user-card">
               <div className="user-header">
-                <div className="user-avatar">{user.displayName ? user.displayName.charAt(0).toUpperCase() : 'U'}</div>
+                <div className="user-avatar">
+                  {user.displayName ? user.displayName.charAt(0).toUpperCase() : 'U'}
+                </div>
                 <div>
                   <h2>Xin chào, {user.displayName}!</h2>
-                  <p className="user-email">@{user.username} • {user.email}</p>
+                  <p className="user-email">
+                    @{user.username} • {user.email}
+                  </p>
                 </div>
               </div>
 
@@ -405,8 +441,9 @@ export default function App() {
                 {!user.hasPasskey ? (
                   <div className="passkey-enable-prompt">
                     <p>
-                      🔒 <strong>Kích hoạt Passkey cho thiết bị này:</strong> Giúp bạn đăng nhập cực nhanh bằng
-                      vân tay (Touch ID), khuôn mặt (Face ID / Windows Hello) mà không cần nhớ hay nhập mật khẩu.
+                      🔒 <strong>Kích hoạt Passkey cho thiết bị này:</strong> Giúp bạn đăng nhập cực
+                      nhanh bằng vân tay (Touch ID), khuôn mặt (Face ID / Windows Hello) mà không
+                      cần nhớ hay nhập mật khẩu.
                     </p>
                     <button
                       className="btn btn-primary btn-block"
@@ -419,7 +456,8 @@ export default function App() {
                 ) : (
                   <div className="passkey-active-info">
                     <p>
-                      ✨ Bạn đã thiết lập Passkey! Lần tới đăng nhập, bạn có thể chọn nút <strong>"Đăng nhập bằng Passkey"</strong> để vào trực tiếp.
+                      ✨ Bạn đã thiết lập Passkey! Lần tới đăng nhập, bạn có thể chọn nút{' '}
+                      <strong>"Đăng nhập bằng Passkey"</strong> để vào trực tiếp.
                     </p>
                     <button
                       className="btn btn-secondary btn-sm"
@@ -501,7 +539,11 @@ export default function App() {
                         />
                       </div>
 
-                      <button type="submit" className="btn btn-primary btn-block" disabled={loading}>
+                      <button
+                        type="submit"
+                        className="btn btn-primary btn-block"
+                        disabled={loading}
+                      >
                         {loading ? 'Đang xử lý...' : 'Đăng nhập'}
                       </button>
 
@@ -519,7 +561,8 @@ export default function App() {
                   ) : (
                     <form onSubmit={handlePasskeyLogin} className="form">
                       <p className="form-help">
-                        Đăng nhập an toàn không cần mật khẩu bằng vân tay, khuôn mặt hoặc mã PIN thiết bị.
+                        Đăng nhập an toàn không cần mật khẩu bằng vân tay, khuôn mặt hoặc mã PIN
+                        thiết bị.
                       </p>
                       <div className="form-group">
                         <label>Tên đăng nhập (Tùy chọn)</label>
@@ -531,8 +574,14 @@ export default function App() {
                         />
                       </div>
 
-                      <button type="submit" className="btn btn-passkey btn-block btn-lg" disabled={loading}>
-                        {loading ? 'Đang chờ sinh trắc học...' : '🔐 Đăng nhập bằng Passkey thiết bị'}
+                      <button
+                        type="submit"
+                        className="btn btn-passkey btn-block btn-lg"
+                        disabled={loading}
+                      >
+                        {loading
+                          ? 'Đang chờ sinh trắc học...'
+                          : '🔐 Đăng nhập bằng Passkey thiết bị'}
                       </button>
                     </form>
                   )}
@@ -604,7 +653,8 @@ export default function App() {
             <div className="console-body">
               {logs.length === 0 ? (
                 <div className="console-empty">
-                  Chưa có thao tác nào. Hãy thực hiện Đăng ký hoặc Đăng nhập để theo dõi quá trình giao tiếp giữa WebAuthn Browser API và Backend Spring Boot.
+                  Chưa có thao tác nào. Hãy thực hiện Đăng ký hoặc Đăng nhập để theo dõi quá trình
+                  giao tiếp giữa WebAuthn Browser API và Backend Spring Boot.
                 </div>
               ) : (
                 logs.map((log) => (
@@ -614,7 +664,7 @@ export default function App() {
                       <span className="log-tag">{log.type.toUpperCase()}</span>
                       <span className="log-msg">{log.message}</span>
                     </div>
-                    {log.details && (
+                    {Boolean(log.details) && (
                       <pre className="log-details">
                         {typeof log.details === 'string'
                           ? log.details

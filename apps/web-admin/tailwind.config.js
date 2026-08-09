@@ -1,9 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 export default {
-  content: [
-    "./index.html",
-    "./src/**/*.{js,ts,jsx,tsx}",
-  ],
+  content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     extend: {
       colors: {
@@ -24,13 +21,13 @@ export default {
           500: '#f59e0b',
           600: '#d97706',
           700: '#b45309',
-        }
+        },
       },
       fontFamily: {
         sans: ['Fira Sans', 'system-ui', 'sans-serif'],
         mono: ['Fira Code', 'monospace'],
-      }
+      },
     },
   },
   plugins: [],
-}
+};

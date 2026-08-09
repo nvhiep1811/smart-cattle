@@ -16,7 +16,7 @@ const REFRESH_TOKEN_KEY = 'sc_refresh_token';
 let isRefreshing = false;
 let failedQueue: Array<{
   resolve: (value?: unknown) => void;
-  reject: (reason?: any) => void;
+  reject: (reason?: unknown) => void;
 }> = [];
 
 const processQueue = (error: Error | null) => {
@@ -57,13 +57,15 @@ export const parseJsonResponse = async (res: Response) => {
   const text = await res.text();
   if (!text || text.trim() === '') {
     throw new Error(
-      `Server returned empty response (HTTP ${res.status} ${res.statusText || 'Error'}). Please check backend services.`
+      `Server returned empty response (HTTP ${res.status} ${res.statusText || 'Error'}). Please check backend services.`,
     );
   }
   try {
     return JSON.parse(text);
   } catch {
-    throw new Error(`Server response is not valid JSON (HTTP ${res.status}): ${text.substring(0, 100)}`);
+    throw new Error(
+      `Server response is not valid JSON (HTTP ${res.status}): ${text.substring(0, 100)}`,
+    );
   }
 };
 
@@ -99,7 +101,10 @@ const refreshAuthTokens = async (): Promise<string> => {
 /**
  * Core Authenticated Fetch Method with Interceptor & Retry Queue
  */
-export const fetchWithAuth = async (endpoint: string, options: RequestInit = {}): Promise<Response> => {
+export const fetchWithAuth = async (
+  endpoint: string,
+  options: RequestInit = {},
+): Promise<Response> => {
   const token = getStoredToken();
   const headers: Record<string, string> = {
     ...getClientHeaders(),
@@ -111,7 +116,7 @@ export const fetchWithAuth = async (endpoint: string, options: RequestInit = {})
   }
 
   const url = endpoint.startsWith('http') ? endpoint : `${API_BASE_URL}${endpoint}`;
-  let response = await fetch(url, { ...options, headers });
+  const response = await fetch(url, { ...options, headers });
 
   // Handle 401 Unauthorized (AccessToken Expired)
   if (response.status === 401 && getStoredRefreshToken()) {
@@ -136,12 +141,13 @@ export const fetchWithAuth = async (endpoint: string, options: RequestInit = {})
       // Retry the original request with new token
       headers['Authorization'] = `Bearer ${newToken}`;
       return await fetch(url, { ...options, headers });
-    } catch (refreshErr: any) {
+    } catch (refreshErr: unknown) {
       isRefreshing = false;
-      processQueue(refreshErr);
+      const errorObj = refreshErr instanceof Error ? refreshErr : new Error(String(refreshErr));
+      processQueue(errorObj);
       clearAuthSession();
       window.dispatchEvent(new Event('auth:session_expired'));
-      throw new Error('Session expired. Please log in again.');
+      throw new Error('Session expired. Please log in again.', { cause: refreshErr });
     }
   }
 
