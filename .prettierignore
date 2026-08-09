@@ -7,6 +7,9 @@ coverage/
 web-build/
 pnpm-lock.yaml
 
+# Expo auto-generated types
+**/*expo-env.d.ts
+
 services/
 infrastructure/
 docs/thesis/
