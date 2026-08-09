@@ -1,21 +1,40 @@
+@import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Fira+Sans:wght@300;400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
 :root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow: rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+  /* UI/UX Pro Max - Organic Biophilic Color Palette */
+  --color-primary: #15803D;
+  --color-on-primary: #FFFFFF;
+  --color-secondary: #22C55E;
+  --color-accent: #A16207;
+  --color-background: #F0FDF4;
+  --color-foreground: #14532D;
+  --color-muted: #E8F0F1;
+  --color-border: #BBF7D0;
+  --color-destructive: #DC2626;
+  --color-ring: #15803D;
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
+  --text: #14532D;
+  --text-h: #052E16;
+  --bg: #F0FDF4;
+  --card-bg: #FFFFFF;
+  --border: #BBF7D0;
+  --code-bg: #DCFCE7;
+  --accent: #A16207;
+  --accent-bg: rgba(161, 98, 7, 0.1);
+  --accent-border: rgba(161, 98, 7, 0.4);
+  --shadow: 0 4px 6px -1px rgba(21, 128, 61, 0.08), 0 2px 4px -2px rgba(21, 128, 61, 0.05);
+  --shadow-hover: 0 10px 15px -3px rgba(21, 128, 61, 0.12), 0 4px 6px -4px rgba(21, 128, 61, 0.08);
 
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
+  --sans: 'Fira Sans', system-ui, -apple-system, sans-serif;
+  --heading: 'Fira Sans', system-ui, -apple-system, sans-serif;
+  --mono: 'Fira Code', ui-monospace, Consolas, monospace;
+
+  font: 16px/150% var(--sans);
+  letter-spacing: 0.15px;
   color-scheme: light dark;
   color: var(--text);
   background: var(--bg);
@@ -23,28 +42,23 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-
-  @media (max-width: 1024px) {
-    font-size: 16px;
-  }
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow: rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
-
-  #social .button-icon {
-    filter: invert(1) brightness(2);
+    --color-background: #052E16;
+    --color-foreground: #F0FDF4;
+    --text: #DCFCE7;
+    --text-h: #FFFFFF;
+    --bg: #052E16;
+    --card-bg: #14532D;
+    --border: #15803D;
+    --code-bg: #166534;
+    --accent: #EAB308;
+    --accent-bg: rgba(234, 179, 8, 0.15);
+    --accent-border: rgba(234, 179, 8, 0.5);
+    --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.4), 0 2px 4px -2px rgba(0, 0, 0, 0.3);
+    --shadow-hover: 0 10px 15px -3px rgba(0, 0, 0, 0.5), 0 4px 6px -4px rgba(0, 0, 0, 0.4);
   }
 }
 
