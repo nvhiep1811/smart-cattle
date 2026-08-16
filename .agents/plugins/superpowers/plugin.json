@@ -1,0 +1,22 @@
+{
+  "name": "superpowers",
+  "description": "Core software engineering skills library: TDD, systematic debugging, structured planning, brainstorming, and code review verification.",
+  "version": "6.3.0",
+  "author": {
+    "name": "Jesse Vincent (obra)",
+    "email": "jesse@fsck.com"
+  },
+  "homepage": "https://github.com/obra/superpowers",
+  "repository": "https://github.com/obra/superpowers",
+  "license": "MIT",
+  "keywords": [
+    "skills",
+    "tdd",
+    "debugging",
+    "collaboration",
+    "best-practices",
+    "workflows",
+    "planning",
+    "verification"
+  ]
+}

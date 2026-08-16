@@ -42,3 +42,73 @@ This project is indexed by GitNexus as **smart-cattle** (738 symbols, 1346 relat
 | Index, status, clean, wiki CLI commands | `.claude/skills/gitnexus/gitnexus-cli/SKILL.md` |
 
 <!-- gitnexus:end -->
+
+# SmartCattle Architectural & Engineering Standards
+
+## 🕒 Date & Time Standard (java.time)
+- **System Audit & Tokens (`createdAt`, `updatedAt`, `expiryDate`, `issuedAt`)**: Always use `java.time.Instant` (UTC timestamp).
+- **User / Business Events (Vaccination dates, medical events, insemination)**: Use `java.time.LocalDateTime`.
+- **Daily Recurring Schedules (Feeding time, milking shifts)**: Use `java.time.LocalTime`.
+- **Pure Dates (Birth date, entry date, lactation start)**: Use `java.time.LocalDate`.
+
+## 🌐 API Response & i18n Standard
+- Always wrap controller outputs in `ApiResponse<T>` with `code` (Machine-readable ErrorCode), `message` (Default English/Vietnamese text), and `data`.
+- Handle exceptions centrally via `GlobalExceptionHandler` with unified error payload structure.
+
+## ☕ Backend Spring Boot 3x Standard
+- Detailed in `.agents/skills/spring-boot-best-practices/SKILL.md`.
+- Use constructor injection (`private final` + `@RequiredArgsConstructor`).
+- Enforce API versioning (`/api/v1/...`) and stateless JWT & Redis TTL caching.
+- Separate domain layers strictly: `Controller` -> `Service` -> `Repository` -> `DTO`. Never expose JPA `@Entity` directly.
+
+## 🐍 AI Computer Vision & FastAPI Standard (Cattle Skin Disease)
+- Detailed in `.agents/skills/fastapi-pytorch-vision-best-practices/SKILL.md`.
+- Lightweight Python 3.12 + FastAPI + PyTorch 2.5 + TorchVision + OpenCV stack.
+- Single model load on container startup via FastAPI `lifespan` pattern.
+- Output contract format: `disease_name`, `confidence` (%), `description`, `is_healthy`.
+- Keep stack lean: Avoid bloated dependencies (MediaPipe, DeepStream, heavy YOLO tracking) unless explicitly required.
+
+## ⚛️ Frontend React & Performance Standard
+- Detailed in `.agents/skills/react-best-practices/SKILL.md`.
+- Minimize re-renders with local state and `useCallback`/`useMemo`.
+- Avoid data fetching waterfalls; use parallel `Promise.all` or SWR/React Query.
+- Responsive design supporting mobile viewfinders and desktop management dashboards.
+
+## 🛡️ Security Standard (OWASP API Security Top 10)
+- Detailed in `.agents/skills/owasp-api-security/SKILL.md`.
+- Enforce strict multi-tenant BOLA checks (`farmId` validation) on every domain query.
+- Protect endpoints with Redis `@RateLimit` sliding window throttling.
+- Isolate S3/MinIO bucket access perimeters to prevent SSRF.
+
+## 🎨 UI/UX & Design System Standards
+- UI/UX Intelligence: `.agents/skills/ui-ux-pro-max/SKILL.md` & `.agents/skills/ui-styling/SKILL.md`.
+- Token Architecture & Brand: `.agents/skills/design-system/SKILL.md` & `.agents/skills/brand/SKILL.md`.
+- Never use raw emojis as icons (use clean SVGs: Lucide / Heroicons).
+- Ensure minimum contrast ratio 4.5:1 (WCAG 2.2 AA) and clear focus rings for accessibility.
+
+---
+
+## 📚 Project Skills Registry (`.agents/skills/`)
+
+| Skill Name | Purpose | Location |
+| :--- | :--- | :--- |
+| **`fastapi-pytorch-vision-best-practices`** | AI Skin Disease Classification (PyTorch/OpenCV) | `.agents/skills/fastapi-pytorch-vision-best-practices/SKILL.md` |
+| **`spring-boot-best-practices`** | Enterprise Spring Boot 3x, Java 21 & REST Standards | `.agents/skills/spring-boot-best-practices/SKILL.md` |
+| **`react-best-practices`** | React, Next.js & Frontend Performance (Vercel Rules) | `.agents/skills/react-best-practices/SKILL.md` |
+| **`owasp-api-security`** | OWASP Top 10 API Security & Multi-Tenant BOLA Rules | `.agents/skills/owasp-api-security/SKILL.md` |
+| **`ui-ux-pro-max`** | UI/UX Design Intelligence (BM25 search, 84 styles) | `.agents/skills/ui-ux-pro-max/SKILL.md` |
+| **`ui-styling`** | Shadcn/UI, Tailwind CSS & Accessible Component Specs | `.agents/skills/ui-styling/SKILL.md` |
+| **`design-system`** | 3-Layer Design Tokens (Primitive -> Semantic -> Component) | `.agents/skills/design-system/SKILL.md` |
+| **`brand`** | Brand Identity, Voice, Colors & Visual Guidelines | `.agents/skills/brand/SKILL.md` |
+| **`design`** | Comprehensive Graphic, Logo, Mockup & Presentation Specs | `.agents/skills/design/SKILL.md` |
+| **`banner-design`** | Creative Social, Display & Hero Banner Design | `.agents/skills/banner-design/SKILL.md` |
+| **`slides`** | Strategic Presentation Slides (Chart.js & Layout Tokens) | `.agents/skills/slides/SKILL.md` |
+
+---
+
+## ⚡ Project Plugins (`.agents/plugins/`)
+
+| Plugin Name | Purpose & Capabilities | Location |
+| :--- | :--- | :--- |
+| **`superpowers`** (obra) | Full Engineering Methodology: TDD, Brainstorming, Planning, Systematic Debugging, Worktrees, Verification | `.agents/plugins/superpowers/` |
+
