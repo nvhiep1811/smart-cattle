@@ -5,10 +5,11 @@ FROM maven:3.9.9-eclipse-temurin-21-alpine AS builder
 
 WORKDIR /app
 
-# Copy pom.xml and source code to build production JAR
+# Copy project files and reuse Maven's local repository across BuildKit builds
 COPY pom.xml .
 COPY src ./src
-RUN mvn clean package -DskipTests -B
+RUN --mount=type=cache,target=/root/.m2 \
+    mvn package -DskipTests -B
 
 # ==================================================
 # Stage 2: Ultra-lightweight JRE 21 Production Runtime

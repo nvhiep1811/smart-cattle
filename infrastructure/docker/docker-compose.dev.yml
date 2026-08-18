@@ -3,6 +3,7 @@ services:
     image: postgres:16-alpine
     container_name: smartcattle-db
     restart: unless-stopped
+    stop_grace_period: 30s
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-smartcattle_db}
       POSTGRES_USER: ${POSTGRES_USER:-smartcattle}
@@ -18,6 +19,11 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "3"
 
   redis:
     image: redis:7.4-alpine
@@ -33,43 +39,11 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-
-  minio:
-    image: minio/minio:RELEASE.2025-09-07T16-13-09Z
-    container_name: smartcattle-minio
-    restart: unless-stopped
-    command: server /data --console-address ":9001"
-    environment:
-      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
-      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-minioadmin}
-    ports:
-      - "9000:9000"
-      - "9001:9001"
-    volumes:
-      - minio_data:/data
-    healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 10s
-
-  minio-init:
-    image: minio/mc:latest
-    container_name: smartcattle-minio-init
-    restart: "no"
-    depends_on:
-      minio:
-        condition: service_healthy
-    entrypoint: >
-      /bin/sh -c "
-      /usr/bin/mc alias set myminio http://minio:9000 ${MINIO_ACCESS_KEY:-minioadmin} ${MINIO_SECRET_KEY:-minioadmin};
-      /usr/bin/mc mb myminio/cattle-images --ignore-existing;
-      /usr/bin/mc mb myminio/cattle-videos --ignore-existing;
-      /usr/bin/mc mb myminio/medical-docs --ignore-existing;
-      /usr/bin/mc anonymous set download myminio/cattle-images;
-      echo 'MinIO buckets created successfully.';
-      "
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "3"
 
   core-service:
     build:
@@ -77,6 +51,7 @@ services:
       dockerfile: Dockerfile
     container_name: smartcattle-core
     restart: unless-stopped
+    stop_grace_period: 30s
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-smartcattle_db}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-smartcattle}
@@ -84,6 +59,12 @@ services:
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: 6379
       JWT_SECRET: ${JWT_SECRET:-smartcattle_super_secret_jwt_key_smartcattle_2026_smartcattle}
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY}
+      R2_BUCKET_NAME: ${R2_BUCKET_NAME:-smartcattle-images}
+      R2_ENDPOINT_URL: ${R2_ENDPOINT_URL}
+      R2_PUBLIC_DOMAIN: ${R2_PUBLIC_DOMAIN}
     ports:
       - "8080:8080"
     depends_on:
@@ -97,11 +78,15 @@ services:
       timeout: 5s
       retries: 5
       start_period: 30s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "3"
     develop:
       watch:
-        - action: sync+restart
+        - action: rebuild
           path: ../../services/core-service/src
-          target: /app/src
 
   ai-service:
     build:
@@ -109,10 +94,17 @@ services:
       dockerfile: Dockerfile
     container_name: smartcattle-ai
     restart: unless-stopped
+    init: true
     volumes:
       - ../../services/ai-service/src:/app/src
     environment:
       PORT: 8000
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY}
+      R2_BUCKET_NAME: ${R2_BUCKET_NAME:-smartcattle-images}
+      R2_ENDPOINT_URL: ${R2_ENDPOINT_URL}
+      R2_PUBLIC_DOMAIN: ${R2_PUBLIC_DOMAIN}
     ports:
       - "8000:8000"
     command: uvicorn ai_service.main:app --host 0.0.0.0 --port 8000 --reload
@@ -122,6 +114,11 @@ services:
       timeout: 5s
       retries: 3
       start_period: 15s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "3"
     develop:
       watch:
         - action: sync
@@ -143,10 +140,12 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      minio:
-        condition: service_healthy
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "3"
 
 volumes:
   postgres_data:
   redis_data:
-  minio_data:

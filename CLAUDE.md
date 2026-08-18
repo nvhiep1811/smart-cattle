@@ -78,7 +78,7 @@ This project is indexed by GitNexus as **smart-cattle** (738 symbols, 1346 relat
 - Detailed in `.agents/skills/owasp-api-security/SKILL.md`.
 - Enforce strict multi-tenant BOLA checks (`farmId` validation) on every domain query.
 - Protect endpoints with Redis `@RateLimit` sliding window throttling.
-- Isolate S3/MinIO bucket access perimeters to prevent SSRF.
+- Isolate S3 / Cloudflare R2 bucket access perimeters to prevent SSRF.
 
 ## 🎨 UI/UX & Design System Standards
 - UI/UX Intelligence: `.agents/skills/ui-ux-pro-max/SKILL.md` & `.agents/skills/ui-styling/SKILL.md`.

@@ -52,7 +52,7 @@ Hệ thống tiên phong áp dụng các chuẩn an ninh hiện đại bao gồm
 
 ### Hạ tầng & API Gateway
 - **NGINX Reverse Proxy / Gateway**: Cân bằng tải, SSL/TLS Termination, Rate Limiting & Security Headers (`X-Client-Host`, `X-Client-Origin`).
-- **MinIO Object Storage**: Lưu trữ ảnh gốc và dữ liệu hình ảnh tổn thương da bò.
+- **Cloudflare R2 Object Storage**: Lưu trữ đám mây chuẩn S3-Compatible cho ảnh gốc và dữ liệu hình ảnh tổn thương da bò với chi phí băng thông $0 (Zero Egress Fee) và tích hợp Global CDN.
 - **Docker Compose**: Containerization toàn bộ phân hệ dịch vụ hạ tầng.
 
 ---
@@ -69,7 +69,6 @@ smart-cattle/
 │   └── ai-service/             # AI Computer Vision Service (Python 3.12, FastAPI, PyTorch)
 ├── infrastructure/
 │   ├── docker/                 # File Docker Compose dev/prod
-│   ├── minio/                  # Cấu hình MinIO Object Storage
 │   ├── nginx/                  # Cấu hình NGINX API Gateway
 │   └── postgres/               # Script khởi tạo CSDL PostgreSQL 16
 ├── docs/                       # Tài liệu báo cáo & tài liệu kỹ thuật
@@ -120,14 +119,15 @@ pnpm format:check   # Kiểm tra tính tuân thủ định dạng Prettier
 | **Spring Boot Core API** | `http://localhost:8080/api/v1` | Server Backend xử lý nghiệp vụ chính |
 | **FastAPI AI Service** | `http://localhost:8000` | Dịch vụ AI chẩn đoán bệnh da bò |
 | **FastAPI Swagger Docs** | `http://localhost:8000/docs` | Tài liệu API tương tác AI Service |
-| **MinIO Console** | `http://localhost:9001` | Trang quản trị lưu trữ hình ảnh |
 | **PostgreSQL Database** | `localhost:5432` | CSDL Quan hệ PostgreSQL 16 |
+| **Redis In-Memory DB** | `localhost:6379` | Bộ đệm Rate Limit & Session Token |
+| **Cloudflare R2 Dashboard** | `https://dash.cloudflare.com` | Quản trị Object Storage & CDN Bucket |
 
 ---
 
 ## 🔒 7. Bảo mật & Quy chuẩn Phát triển
 
-1. **Tuyệt đối không commit file `.env`**: Mọi thông tin nhạy cảm (`JWT_SECRET`, Mật khẩu CSDL, Chìa khóa MinIO) bắt buộc cấu hình qua biến môi trường.
+1. **Tuyệt đối không commit file `.env`**: Mọi thông tin nhạy cảm (`JWT_SECRET`, Mật khẩu CSDL, Chìa khóa Cloudflare R2) bắt buộc cấu hình qua biến môi trường.
 2. **Tuân thủ Kiểm tra Pre-commit**: Luôn chạy `pnpm check:all` đảm bảo **0 Lỗi ESLint, 0 Lỗi TypeScript và 100% Khớp Prettier** trước khi push code lên Git.
 3. **Quy tắc Commit (Conventional Commits)**:
    - `feat(ui)`: Cập nhật tính năng giao diện mới.

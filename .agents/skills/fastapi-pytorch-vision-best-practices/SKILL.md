@@ -20,7 +20,7 @@ torch==2.5.*            # PyTorch Inference Engine
 torchvision==0.20.*     # Image Transforms (ResNet/MobileNet)
 opencv-python-headless  # Preprocessing ảnh (resize 224x224, BGR->RGB)
 pillow                  # PIL Image helper
-minio                   # Tải & Lưu ảnh từ MinIO Storage
+boto3                   # Tải & Lưu ảnh từ Cloudflare R2 / S3 Storage
 pydantic==2.*           # DTO Request/Response validation
 ```
 

@@ -1,6 +1,6 @@
 ---
 name: owasp-api-security
-description: "Enterprise API security standards based on OWASP API Security Top 10 (2023) and Google Developer Security Best Practices, covering Spring Boot 3x, Java 21, FastAPI Python 3.12, Redis, and MinIO in the SmartCattle project."
+description: "Enterprise API security standards based on OWASP API Security Top 10 (2023) and Google Developer Security Best Practices, covering Spring Boot 3x, Java 21, FastAPI Python 3.12, Redis, and Cloudflare R2 / S3 in the SmartCattle project."
 ---
 
 # OWASP API Security Top 10 (2023) — Enterprise Implementation Standards
@@ -117,20 +117,20 @@ public ResponseEntity<ApiResponse<StaffResponse>> registerStaffAccount(
 
 ## 7. API7:2023 — Server-Side Request Forgery (SSRF)
 * **Threat:** An attacker supplies a malicious image URL causing the backend or AI service to make internal HTTP requests to VPC metadata services or local ports.
-* **Core Rule (Google Cloud VPC Security Perimeter pattern):**
+* **Core Rule (Google Cloud Storage Security Perimeter pattern):**
   - The `ai-service` must **NEVER** accept arbitrary public HTTP/HTTPS URLs from client payloads.
-  - Images must be uploaded directly to internal **MinIO S3 storage**, and the AI service receives only verified bucket object keys (`objectName`).
+  - Images must be uploaded directly to **Cloudflare R2 Object Storage** via secure S3 Presigned URLs, and the AI service receives only verified bucket object keys (`objectName`).
 
 ```python
-# ✅ FastAPI: Process internal MinIO object keys only — NO arbitrary remote URLs
+# ✅ FastAPI: Process internal Cloudflare R2 / S3 object keys only — NO arbitrary remote URLs
 @router.post("/predict-from-storage", response_model=CattlePredictionResponse)
-async def predict_from_minio(object_name: str = Body(..., embed=True)):
+async def predict_from_r2(object_name: str = Body(..., embed=True)):
     # Validate object_name format against path traversal
     if ".." in object_name or object_name.startswith("/"):
         raise HTTPException(status_code=400, detail="Invalid object path")
     
-    # Internal MinIO fetch within secure network perimeter
-    image_bytes = await minio_service.get_object_bytes(object_name)
+    # Secure S3/R2 fetch within dedicated bucket perimeter
+    image_bytes = await s3_service.get_object_bytes(object_name)
     return predict_cattle_skin(image_bytes)
 ```
 
@@ -172,7 +172,7 @@ async def predict_from_minio(object_name: str = Body(..., embed=True)):
 | **API4: Resource Consumption** | Redis `@RateLimit` Aspect + 5MB Image Payload Limit | ✅ Enforced |
 | **API5: BFLA** | Spring Security `@PreAuthorize("hasRole('ADMIN')")` | ✅ Enforced |
 | **API6: Business Flows** | Audit logging in `skin_disease_checks` table | ✅ Enforced |
-| **API7: SSRF** | Internal MinIO Object Key exchange only (No external URLs) | ✅ Enforced |
+| **API7: SSRF** | Cloudflare R2 Object Key exchange only (No external URLs) | ✅ Enforced |
 | **API8: Misconfiguration** | Sanitized `GlobalExceptionHandler` + Explicit CORS | ✅ Enforced |
 | **API9: Inventory** | Versioned `/api/v1` routes + OpenAPI auto-generation | ✅ Enforced |
 | **API10: Unsafe Consumption** | Strict client-side validation of AI prediction responses | ✅ Enforced |

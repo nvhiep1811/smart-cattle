@@ -3,20 +3,19 @@
 # ==================================================
 FROM node:22-alpine AS builder
 
-# Enable pnpm
-RUN corepack enable && corepack prepare pnpm@latest --activate
+# Enable the package-manager version declared by the workspace
+RUN corepack enable && corepack install --global pnpm@11.22.0
 
 WORKDIR /app
 
 # Copy root workspace files for PNPM Monorepo support
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
-COPY apps/web-admin/package.json ./apps/web-admin/
+COPY apps/web-admin ./apps/web-admin
 
 # Install workspace dependencies
-RUN pnpm install --frozen-lockfile --filter web-admin...
+RUN pnpm install --frozen-lockfile --prod=false --filter web-admin...
 
-# Copy source code and build
-COPY apps/web-admin ./apps/web-admin
+# Build the web application
 RUN pnpm --filter web-admin build
 
 # ==================================================

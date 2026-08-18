@@ -11,17 +11,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
-# Install uv package manager
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /uv
+# Install a fixed uv version for reproducible builds
+COPY --from=ghcr.io/astral-sh/uv:0.12.5 /uv /uv
 
 # Copy dependency files
-COPY pyproject.toml uv.lock ./
+COPY pyproject.toml uv.lock README.md ./
 COPY src ./src
 
-# Create virtual environment and install packages
-RUN /uv venv /app/.venv && \
-    . /app/.venv/bin/activate && \
-    /uv pip install --no-cache -r pyproject.toml
+# Install exactly the dependency graph recorded in uv.lock
+RUN /uv sync --frozen --no-dev --no-editable --no-cache
 
 # ==================================================
 # Stage 2: Production Runtime

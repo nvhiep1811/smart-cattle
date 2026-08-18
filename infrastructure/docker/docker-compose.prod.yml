@@ -3,12 +3,16 @@ services:
     image: postgres:16-alpine
     container_name: smartcattle-db
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 30s
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-smartcattle_db}
       POSTGRES_USER: ${POSTGRES_USER:-smartcattle}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres_password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in production}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      # Bound strictly to localhost in production to prevent public database scanning
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ../postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
@@ -18,14 +22,28 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 1024M
+        reservations:
+          memory: 256M
 
   redis:
     image: redis:7.4-alpine
     container_name: smartcattle-redis
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     command: redis-server --appendonly yes
     ports:
-      - "${REDIS_PORT:-6379}:6379"
+      # Bound strictly to localhost in production
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     volumes:
       - redis_data:/data
     healthcheck:
@@ -33,43 +51,17 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-
-  minio:
-    image: minio/minio:RELEASE.2025-09-07T16-13-09Z
-    container_name: smartcattle-minio
-    restart: unless-stopped
-    command: server /data --console-address ":9001"
-    environment:
-      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
-      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-minioadmin}
-    ports:
-      - "9000:9000"
-      - "9001:9001"
-    volumes:
-      - minio_data:/data
-    healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 10s
-
-  minio-init:
-    image: minio/mc:latest
-    container_name: smartcattle-minio-init
-    restart: "no"
-    depends_on:
-      minio:
-        condition: service_healthy
-    entrypoint: >
-      /bin/sh -c "
-      /usr/bin/mc alias set myminio http://minio:9000 ${MINIO_ACCESS_KEY:-minioadmin} ${MINIO_SECRET_KEY:-minioadmin};
-      /usr/bin/mc mb myminio/cattle-images --ignore-existing;
-      /usr/bin/mc mb myminio/cattle-videos --ignore-existing;
-      /usr/bin/mc mb myminio/medical-docs --ignore-existing;
-      /usr/bin/mc anonymous set download myminio/cattle-images;
-      echo 'MinIO buckets created successfully.';
-      "
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+        reservations:
+          memory: 128M
 
   core-service:
     build:
@@ -77,13 +69,22 @@ services:
       dockerfile: Dockerfile
     container_name: smartcattle-core
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 30s
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-smartcattle_db}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-smartcattle}
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-postgres_password}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in production}
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: 6379
-      JWT_SECRET: ${JWT_SECRET:-smartcattle_super_secret_jwt_key_smartcattle_2026_smartcattle}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in production}
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:?R2_ACCOUNT_ID must be set in production}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:?R2_ACCESS_KEY_ID must be set in production}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:?R2_SECRET_ACCESS_KEY must be set in production}
+      R2_BUCKET_NAME: ${R2_BUCKET_NAME:-smartcattle-images}
+      R2_ENDPOINT_URL: ${R2_ENDPOINT_URL:?R2_ENDPOINT_URL must be set in production}
+      R2_PUBLIC_DOMAIN: ${R2_PUBLIC_DOMAIN:?R2_PUBLIC_DOMAIN must be set in production}
     depends_on:
       postgres:
         condition: service_healthy
@@ -95,6 +96,17 @@ services:
       timeout: 5s
       retries: 5
       start_period: 30s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 1536M
+        reservations:
+          memory: 512M
 
   ai-service:
     build:
@@ -102,48 +114,86 @@ services:
       dockerfile: Dockerfile
     container_name: smartcattle-ai
     restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
     environment:
       PORT: 8000
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:?R2_ACCOUNT_ID must be set in production}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:?R2_ACCESS_KEY_ID must be set in production}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:?R2_SECRET_ACCESS_KEY must be set in production}
+      R2_BUCKET_NAME: ${R2_BUCKET_NAME:-smartcattle-images}
+      R2_ENDPOINT_URL: ${R2_ENDPOINT_URL:?R2_ENDPOINT_URL must be set in production}
+      R2_PUBLIC_DOMAIN: ${R2_PUBLIC_DOMAIN:?R2_PUBLIC_DOMAIN must be set in production}
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/ai/health"]
       interval: 15s
       timeout: 5s
       retries: 3
       start_period: 15s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 2048M
+        reservations:
+          memory: 512M
 
   web-admin-builder:
     build:
       context: ../..
       dockerfile: apps/web-admin/Dockerfile
+      target: builder
     container_name: smartcattle-web-builder
     restart: "no"
+    command: sh -c "cp -r /app/apps/web-admin/dist/. /output/"
+    volumes:
+      - web_static_data:/output
 
   gateway:
     image: nginx:1.27-alpine
     container_name: smartcattle-gateway
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     ports:
       - "80:80"
     volumes:
       - ../nginx/nginx.prod.conf:/etc/nginx/nginx.conf:ro
+      - web_static_data:/usr/share/nginx/html:ro
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
-      minio:
-        condition: service_healthy
       core-service:
         condition: service_healthy
       ai-service:
         condition: service_healthy
+      web-admin-builder:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1/health"]
       interval: 15s
       timeout: 5s
       retries: 3
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+        reservations:
+          memory: 64M
 
 volumes:
   postgres_data:
   redis_data:
-  minio_data:
+  web_static_data:
