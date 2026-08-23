@@ -2,7 +2,9 @@ packages:
   - 'apps/*'
 
 allowBuilds:
+  esbuild: true
   unrs-resolver: true
+  workerd: true
 
 overrides:
   postcss: '>=8.5.23'

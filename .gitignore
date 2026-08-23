@@ -21,6 +21,7 @@ build/
 coverage/
 .nyc_output/
 out/
+.wrangler/
 
 # ==================================================
 # Expo / React Native / EAS
