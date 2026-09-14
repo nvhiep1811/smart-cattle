@@ -1,6 +1,6 @@
 package com.smartcattle.core_service.config;
 
-import com.smartcattle.core_service.domain.auth.service.WebAuthnCredentialRepositoryImpl;
+import com.smartcattle.core_service.domain.auth.service.WebAuthnCredentialAdapter;
 import com.yubico.webauthn.RelyingParty;
 import com.yubico.webauthn.data.RelyingPartyIdentity;
 import org.springframework.beans.factory.annotation.Value;
@@ -22,7 +22,7 @@ public class WebAuthnConfig {
     private String rpOrigin;
 
     @Bean
-    public RelyingParty relyingParty(WebAuthnCredentialRepositoryImpl credentialRepository) {
+    public RelyingParty relyingParty(WebAuthnCredentialAdapter credentialRepository) {
         RelyingPartyIdentity identity = RelyingPartyIdentity.builder()
                 .id(rpId)
                 .name(rpName)

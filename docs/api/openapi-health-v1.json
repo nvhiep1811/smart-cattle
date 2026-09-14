@@ -1,0 +1,2497 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "SmartCattle Health and Vaccination API",
+    "version": "1.0.0",
+    "description": "Phase 1D.2 implemented and integration-tested, with scoped review accepted. Full Core API verification passed on 2026-09-11. Not deployed to a shared environment."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8080/api/v1"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Health",
+      "description": "User-recorded cattle health and veterinary medicine use."
+    },
+    {
+      "name": "Vaccination",
+      "description": "Snapshot-based schedules, assigned work and actual vaccination records."
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "paths": {
+    "/medications": {
+      "parameters": [
+        {
+          "$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"
+        }
+      ],
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "operationId": "listMedication",
+        "summary": "List Medication",
+        "description": "Active farm members; selected farm only.",
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/Page"
+          },
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/Size"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MedicationPageEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Health"
+        ],
+        "operationId": "createMedication",
+        "summary": "Create Medication",
+        "description": "Farm owner only.",
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MedicationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MedicationEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/medications/{id}": {
+      "parameters": [
+        {
+          "$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"
+        },
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "operationId": "getMedication",
+        "summary": "Get Medication",
+        "description": "Active farm members; other-farm records are hidden.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MedicationEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Health"
+        ],
+        "operationId": "updateMedication",
+        "summary": "Update Medication",
+        "description": "Farm owner only.",
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MedicationPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MedicationEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/health-records": {
+      "parameters": [
+        {
+          "$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"
+        }
+      ],
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "operationId": "listHealthRecord",
+        "summary": "List HealthRecord",
+        "description": "Active farm members; selected farm only.",
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/Page"
+          },
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/Size"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthRecordPageEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Health"
+        ],
+        "operationId": "createHealthRecord",
+        "summary": "Create HealthRecord",
+        "description": "Active farm member. Cattle must be active; references must belong to this farm and the same cattle when applicable.",
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HealthRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthRecordEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/health-records/{id}": {
+      "parameters": [
+        {
+          "$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"
+        },
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "operationId": "getHealthRecord",
+        "summary": "Get HealthRecord",
+        "description": "Active farm members; other-farm records are hidden.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthRecordEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/treatment-records": {
+      "parameters": [
+        {
+          "$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"
+        }
+      ],
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "operationId": "listTreatmentRecord",
+        "summary": "List TreatmentRecord",
+        "description": "Active farm members; selected farm only.",
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/Page"
+          },
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/Size"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TreatmentRecordPageEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Health"
+        ],
+        "operationId": "createTreatmentRecord",
+        "summary": "Create TreatmentRecord",
+        "description": "Active farm member. Cattle must be active; references must belong to this farm and the same cattle when applicable.",
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TreatmentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TreatmentRecordEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/treatment-records/{id}": {
+      "parameters": [
+        {
+          "$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"
+        },
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "operationId": "getTreatmentRecord",
+        "summary": "Get TreatmentRecord",
+        "description": "Active farm members; other-farm records are hidden.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TreatmentRecordEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/vaccination-schedules": {
+      "parameters": [
+        {
+          "$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"
+        }
+      ],
+      "get": {
+        "tags": [
+          "Vaccination"
+        ],
+        "operationId": "listVaccinationSchedule",
+        "summary": "list Vaccination Schedule",
+        "description": "Owner manages farm schedules; worker reads only schedules assigned to their active membership.",
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/Page"
+          },
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/Size"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VaccinationSchedulePageEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Vaccination"
+        ],
+        "operationId": "createVaccinationSchedule",
+        "summary": "create Vaccination Schedule",
+        "description": "Owner manages farm schedules; worker reads only schedules assigned to their active membership.",
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VaccinationScheduleRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VaccinationScheduleEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/vaccination-schedules/{id}": {
+      "parameters": [
+        {
+          "$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"
+        },
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Vaccination"
+        ],
+        "operationId": "getVaccinationSchedule",
+        "summary": "get Vaccination Schedule",
+        "description": "Owner manages farm schedules; worker reads only schedules assigned to their active membership.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VaccinationScheduleEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Vaccination"
+        ],
+        "operationId": "patchVaccinationSchedule",
+        "summary": "patch Vaccination Schedule",
+        "description": "Owner only; preserve completed history and derive aggregate progression.",
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VaccinationSchedulePatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VaccinationScheduleEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/vaccination-records": {
+      "parameters": [
+        {
+          "$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"
+        }
+      ],
+      "get": {
+        "tags": [
+          "Vaccination"
+        ],
+        "operationId": "listVaccinationRecord",
+        "summary": "list Vaccination Record",
+        "description": "Active farm members; scheduled writes additionally require owner or assigned worker. Actual record, target/work progression, audit and retry receipt are atomic.",
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/Page"
+          },
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/Size"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VaccinationRecordPageEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Vaccination"
+        ],
+        "operationId": "createVaccinationRecord",
+        "summary": "create Vaccination Record",
+        "description": "Active farm members; scheduled writes additionally require owner or assigned worker. Actual record, target/work progression, audit and retry receipt are atomic.",
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VaccinationRecordRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VaccinationRecordEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/vaccination-records/{id}": {
+      "parameters": [
+        {
+          "$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"
+        },
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Vaccination"
+        ],
+        "operationId": "getVaccinationRecord",
+        "summary": "get Vaccination Record",
+        "description": "Active farm members; scheduled writes additionally require owner or assigned worker. Actual record, target/work progression, audit and retry receipt are atomic.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VaccinationRecordEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/vaccination-schedules/{id}/targets": {
+      "parameters": [
+        {
+          "$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"
+        },
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Vaccination"
+        ],
+        "operationId": "listVaccinationTargets",
+        "summary": "list Vaccination Targets",
+        "description": "Owner or assigned worker; bounded pagination over the saved snapshot.",
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/Page"
+          },
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/Size"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VaccinationTargetPageEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/vaccination-schedules/{id}/targets/{targetId}": {
+      "parameters": [
+        {
+          "$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"
+        },
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "targetId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "patch": {
+        "tags": [
+          "Vaccination"
+        ],
+        "operationId": "patchVaccinationTarget",
+        "summary": "patch Vaccination Target",
+        "description": "Owner or assigned worker; terminal completion is controlled by recording, not this endpoint.",
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VaccinationTargetPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VaccinationTargetEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "MedicationRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 150,
+            "minLength": 1
+          },
+          "dosageForm": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1
+          },
+          "unit": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1
+          },
+          "basicInstructions": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1
+          },
+          "withdrawalPeriodDays": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "referencePrice": {
+            "type": "number",
+            "minimum": 0
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "dosageForm",
+          "unit",
+          "basicInstructions",
+          "withdrawalPeriodDays",
+          "referencePrice"
+        ]
+      },
+      "MedicationPatch": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 150,
+            "minLength": 1
+          },
+          "dosageForm": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1
+          },
+          "unit": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1
+          },
+          "basicInstructions": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1
+          },
+          "withdrawalPeriodDays": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "referencePrice": {
+            "type": "number",
+            "minimum": 0
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE"
+            ]
+          }
+        },
+        "description": "Partial update; null or omission retains the value. Past treatment snapshots never change."
+      },
+      "Medication": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 150,
+            "minLength": 1
+          },
+          "dosageForm": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1
+          },
+          "unit": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1
+          },
+          "basicInstructions": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1
+          },
+          "withdrawalPeriodDays": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "referencePrice": {
+            "type": "number",
+            "minimum": 0
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "farmId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "name",
+          "dosageForm",
+          "unit",
+          "basicInstructions",
+          "withdrawalPeriodDays",
+          "referencePrice",
+          "status"
+        ]
+      },
+      "HealthRequest": {
+        "type": "object",
+        "properties": {
+          "cattleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "observedAt": {
+            "type": "string",
+            "description": "Local business date-time in configured operations zone, without UTC offset.",
+            "example": "2026-01-02T08:00:00"
+          },
+          "symptoms": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1
+          },
+          "temperature": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "MILD",
+              "MODERATE",
+              "SEVERE"
+            ]
+          },
+          "followUp": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "cattleId",
+          "observedAt",
+          "symptoms",
+          "severity"
+        ]
+      },
+      "HealthRecord": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "farmId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cattleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "observedAt": {
+            "type": "string",
+            "description": "Local business date-time in configured operations zone, without UTC offset.",
+            "example": "2026-01-02T08:00:00"
+          },
+          "symptoms": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1
+          },
+          "temperature": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "MILD",
+              "MODERATE",
+              "SEVERE"
+            ]
+          },
+          "followUp": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "TreatmentRequest": {
+        "type": "object",
+        "properties": {
+          "cattleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "healthRecordId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "medicationId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "conditionDescription": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1
+          },
+          "dosage": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1
+          },
+          "startedAt": {
+            "type": "string",
+            "description": "Local business date-time in configured operations zone, without UTC offset.",
+            "example": "2026-01-02T08:00:00"
+          },
+          "endedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Local business date-time in configured operations zone, without UTC offset.",
+                "example": "2026-01-02T08:00:00"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "result": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quantityUsed": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unitPrice": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "cattleId",
+          "conditionDescription",
+          "dosage",
+          "startedAt"
+        ],
+        "description": "A medication requires positive quantityUsed; omitted unitPrice uses its current reference price. Without medication, quantityUsed/unitPrice are not accepted and cost remains null. All actual times must be at/after intake and no later than current business time."
+      },
+      "TreatmentRecord": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "farmId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cattleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "healthRecordId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "medicationId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "conditionDescription": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1
+          },
+          "dosage": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1
+          },
+          "startedAt": {
+            "type": "string",
+            "description": "Local business date-time in configured operations zone, without UTC offset.",
+            "example": "2026-01-02T08:00:00"
+          },
+          "endedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Local business date-time in configured operations zone, without UTC offset.",
+                "example": "2026-01-02T08:00:00"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "result": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quantityUsed": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unitPrice": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "costAmount": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "medicationName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 150
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "medicationUnit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dosageForm": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "basicInstructions": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "withdrawalPeriodDays": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "MedicationEnvelope": {
+        "allOf": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/schemas/ApiResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/Medication"
+              }
+            },
+            "required": [
+              "data"
+            ]
+          }
+        ]
+      },
+      "MedicationPageEnvelope": {
+        "allOf": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/schemas/ApiResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/Medication"
+                    }
+                  },
+                  "page": {
+                    "$ref": "./openapi-core-v1.yaml#/components/schemas/PageMetadata"
+                  }
+                },
+                "required": [
+                  "items",
+                  "page"
+                ]
+              }
+            },
+            "required": [
+              "data"
+            ]
+          }
+        ]
+      },
+      "HealthRecordEnvelope": {
+        "allOf": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/schemas/ApiResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/HealthRecord"
+              }
+            },
+            "required": [
+              "data"
+            ]
+          }
+        ]
+      },
+      "HealthRecordPageEnvelope": {
+        "allOf": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/schemas/ApiResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/HealthRecord"
+                    }
+                  },
+                  "page": {
+                    "$ref": "./openapi-core-v1.yaml#/components/schemas/PageMetadata"
+                  }
+                },
+                "required": [
+                  "items",
+                  "page"
+                ]
+              }
+            },
+            "required": [
+              "data"
+            ]
+          }
+        ]
+      },
+      "TreatmentRecordEnvelope": {
+        "allOf": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/schemas/ApiResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/TreatmentRecord"
+              }
+            },
+            "required": [
+              "data"
+            ]
+          }
+        ]
+      },
+      "TreatmentRecordPageEnvelope": {
+        "allOf": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/schemas/ApiResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/TreatmentRecord"
+                    }
+                  },
+                  "page": {
+                    "$ref": "./openapi-core-v1.yaml#/components/schemas/PageMetadata"
+                  }
+                },
+                "required": [
+                  "items",
+                  "page"
+                ]
+              }
+            },
+            "required": [
+              "data"
+            ]
+          }
+        ]
+      },
+      "VaccinationScheduleRequest": {
+        "type": "object",
+        "properties": {
+          "targetScope": {
+            "type": "string",
+            "enum": [
+              "FARM",
+              "BARN",
+              "CATTLE"
+            ]
+          },
+          "barnId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cattleIds": {
+            "type": "array",
+            "maxItems": 500,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "vaccineName": {
+            "type": "string",
+            "maxLength": 150,
+            "minLength": 1
+          },
+          "preventedDisease": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1
+          },
+          "plannedDosage": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1
+          },
+          "scheduledDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "assignedMembershipId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PLANNED"
+            ],
+            "default": "PLANNED"
+          }
+        },
+        "required": [
+          "targetScope",
+          "vaccineName",
+          "preventedDisease",
+          "plannedDosage",
+          "scheduledDate"
+        ],
+        "description": "Owner only. FARM has no barn/cattle selection; BARN requires barnId; CATTLE requires a nonempty unique cattleIds list. Resolve an active-cattle snapshot; reject an empty set. Completion is derived, not client-selected."
+      },
+      "VaccinationSchedulePatch": {
+        "type": "object",
+        "properties": {
+          "targetScope": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "FARM",
+                  "BARN",
+                  "CATTLE"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "barnId": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cattleIds": {
+            "anyOf": [
+              {
+                "type": "array",
+                "maxItems": 500,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "vaccineName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 150,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "preventedDisease": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plannedDosage": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scheduledDate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assignedMembershipId": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "CANCELLED"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only cancellation is client-controlled; completion is derived from target states."
+          },
+          "refreshTargets": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "removalReason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "description": "Owner only; omitted/null values retain existing values. Explicit target refresh preserves completed target identities and results; removed unperformed targets are skipped with a reason. Adding pending targets may reopen aggregate progress. Performed vaccine definition cannot change. Reassignment revalidates targets; removing unperformed targets requires removalReason. Cancelled schedules cannot be edited."
+      },
+      "VaccinationSchedule": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "farmId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "targetScope": {
+            "type": "string",
+            "enum": [
+              "FARM",
+              "BARN",
+              "CATTLE"
+            ]
+          },
+          "barnId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "vaccineName": {
+            "type": "string"
+          },
+          "preventedDisease": {
+            "type": "string"
+          },
+          "plannedDosage": {
+            "type": "string"
+          },
+          "scheduledDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "assignedMembershipId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PLANNED",
+              "IN_PROGRESS",
+              "COMPLETED",
+              "CANCELLED"
+            ]
+          },
+          "createdBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "farmId",
+          "targetScope",
+          "vaccineName",
+          "preventedDisease",
+          "plannedDosage",
+          "scheduledDate",
+          "status"
+        ]
+      },
+      "VaccinationTargetPatch": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "POSTPONED",
+              "SKIPPED"
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "description": "Owner or assigned worker. POSTPONED/SKIPPED require a nonblank reason; COMPLETED is set only by an actual record and cannot be reset. Undo SKIPPED explicitly to PENDING before recording. A removed target must first be reselected by the owner before it can return to PENDING."
+      },
+      "VaccinationTarget": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "farmId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "scheduleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cattleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "selected": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "POSTPONED",
+              "SKIPPED",
+              "COMPLETED"
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "farmId",
+          "scheduleId",
+          "cattleId",
+          "selected",
+          "status"
+        ]
+      },
+      "VaccinationRecordRequest": {
+        "type": "object",
+        "properties": {
+          "cattleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "scheduleId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "targetId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "vaccineName": {
+            "type": "string",
+            "maxLength": 150,
+            "minLength": 1
+          },
+          "dosage": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1
+          },
+          "vaccinatedAt": {
+            "type": "string",
+            "description": "Business local date and time in Asia/Ho_Chi_Minh, without UTC offset.",
+            "example": "2026-09-09T08:00:00"
+          },
+          "vaccineLot": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reaction": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "cattleId",
+          "vaccineName",
+          "dosage",
+          "vaccinatedAt"
+        ],
+        "description": "scheduleId and targetId are an optional pair and must match the selected farm and cattle. Direct member recording is permitted. Scheduled recording requires owner or assigned worker. Active cattle, intake lower bound and nonfuture actual time are rechecked. Duplicate target records conflict even with a new idempotency key."
+      },
+      "VaccinationRecord": {
+        "type": "object",
+        "properties": {
+          "cattleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "scheduleId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "targetId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "vaccineName": {
+            "type": "string",
+            "maxLength": 150,
+            "minLength": 1
+          },
+          "dosage": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1
+          },
+          "vaccinatedAt": {
+            "type": "string",
+            "description": "Business local date and time in Asia/Ho_Chi_Minh, without UTC offset.",
+            "example": "2026-09-09T08:00:00"
+          },
+          "vaccineLot": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reaction": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "farmId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "farmId",
+          "cattleId",
+          "vaccineName",
+          "dosage",
+          "vaccinatedAt"
+        ]
+      },
+      "VaccinationScheduleEnvelope": {
+        "allOf": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/schemas/ApiResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/VaccinationSchedule"
+              }
+            },
+            "required": [
+              "data"
+            ]
+          }
+        ]
+      },
+      "VaccinationSchedulePageEnvelope": {
+        "allOf": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/schemas/ApiResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/VaccinationSchedule"
+                    }
+                  },
+                  "page": {
+                    "$ref": "./openapi-core-v1.yaml#/components/schemas/PageMetadata"
+                  }
+                },
+                "required": [
+                  "items",
+                  "page"
+                ]
+              }
+            },
+            "required": [
+              "data"
+            ]
+          }
+        ]
+      },
+      "VaccinationTargetEnvelope": {
+        "allOf": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/schemas/ApiResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/VaccinationTarget"
+              }
+            },
+            "required": [
+              "data"
+            ]
+          }
+        ]
+      },
+      "VaccinationTargetPageEnvelope": {
+        "allOf": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/schemas/ApiResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/VaccinationTarget"
+                    }
+                  },
+                  "page": {
+                    "$ref": "./openapi-core-v1.yaml#/components/schemas/PageMetadata"
+                  }
+                },
+                "required": [
+                  "items",
+                  "page"
+                ]
+              }
+            },
+            "required": [
+              "data"
+            ]
+          }
+        ]
+      },
+      "VaccinationRecordEnvelope": {
+        "allOf": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/schemas/ApiResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/VaccinationRecord"
+              }
+            },
+            "required": [
+              "data"
+            ]
+          }
+        ]
+      },
+      "VaccinationRecordPageEnvelope": {
+        "allOf": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/schemas/ApiResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/VaccinationRecord"
+                    }
+                  },
+                  "page": {
+                    "$ref": "./openapi-core-v1.yaml#/components/schemas/PageMetadata"
+                  }
+                },
+                "required": [
+                  "items",
+                  "page"
+                ]
+              }
+            },
+            "required": [
+              "data"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

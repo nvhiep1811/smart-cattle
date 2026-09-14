@@ -1,0 +1,385 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "SmartCattle FCR API",
+    "version": "1.0.0",
+    "description": "Current implemented contract; final Phase1D review remains pending."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8080/api/v1"
+    }
+  ],
+  "tags": [
+    {
+      "name": "FCR",
+      "description": "Batch-scoped feed completeness and growth assessment."
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "paths": {
+    "/production-batches/{batchId}/feed-completeness-confirmations": {
+      "parameters": [
+        {
+          "$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"
+        },
+        {
+          "name": "batchId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "FCR"
+        ],
+        "operationId": "confirmBatchFeedCompleteness",
+        "summary": "Confirm batch feed completeness",
+        "description": "Owner only. Historical [from,to) interval, maximum 366 days. Source mutations inside the period invalidate the confirmation. Replaying the key returns the same ID with live current/invalidatedAt, never renews it. Source revision is batch-wide; outside-period changes alone do not invalidate this period.",
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedConfirmationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedConfirmationEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/production-batches/{batchId}/fcr": {
+      "parameters": [
+        {
+          "$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"
+        },
+        {
+          "name": "batchId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "FCR"
+        ],
+        "operationId": "assessBatchFcr",
+        "summary": "Assess FCR for a production batch",
+        "description": "Farm members may read this nonfinancial metric. Historical [from,to), maximum 366 days. Only ACTIVE batch feed counts, never barn inference. Exact boundary weights and stable known membership required. Returns 200 with null ratio and reasons when ineligible; does not invent missing samples.",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Business local date-time in Asia/Ho_Chi_Minh, without UTC offset.",
+              "example": "2026-09-01T00:00:00"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Business local date-time in Asia/Ho_Chi_Minh, without UTC offset.",
+              "example": "2026-09-01T00:00:00"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FcrAssessmentEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "FeedConfirmationRequest": {
+        "type": "object",
+        "required": [
+          "from",
+          "to",
+          "confirmed"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "Business local date-time in Asia/Ho_Chi_Minh, without UTC offset.",
+            "example": "2026-09-01T00:00:00"
+          },
+          "to": {
+            "type": "string",
+            "description": "Business local date-time in Asia/Ho_Chi_Minh, without UTC offset.",
+            "example": "2026-09-01T00:00:00"
+          },
+          "confirmed": {
+            "type": "boolean",
+            "const": true
+          }
+        }
+      },
+      "FeedConfirmation": {
+        "type": "object",
+        "required": [
+          "id",
+          "productionBatchId",
+          "from",
+          "to",
+          "sourceRevision",
+          "confirmedBy",
+          "confirmedAt",
+          "current",
+          "invalidatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "productionBatchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "from": {
+            "type": "string",
+            "description": "Business local date-time in Asia/Ho_Chi_Minh, without UTC offset.",
+            "example": "2026-09-01T00:00:00"
+          },
+          "to": {
+            "type": "string",
+            "description": "Business local date-time in Asia/Ho_Chi_Minh, without UTC offset.",
+            "example": "2026-09-01T00:00:00"
+          },
+          "sourceRevision": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "confirmedBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "confirmedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "current": {
+            "type": "boolean"
+          },
+          "invalidatedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "WeightBoundary": {
+        "type": "object",
+        "required": [
+          "cattleId",
+          "from",
+          "fromKg",
+          "to",
+          "toKg"
+        ],
+        "properties": {
+          "cattleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "from": {
+            "type": "string",
+            "description": "Business local date-time in Asia/Ho_Chi_Minh, without UTC offset.",
+            "example": "2026-09-01T00:00:00"
+          },
+          "fromKg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "to": {
+            "type": "string",
+            "description": "Business local date-time in Asia/Ho_Chi_Minh, without UTC offset.",
+            "example": "2026-09-01T00:00:00"
+          },
+          "toKg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        }
+      },
+      "FcrAssessment": {
+        "type": "object",
+        "required": [
+          "fcr",
+          "totalFeedKg",
+          "totalGainKg",
+          "reasons",
+          "boundaries"
+        ],
+        "properties": {
+          "fcr": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Feed kg / gain kg, rounded to 6 decimal places HALF_UP; null when ineligible."
+          },
+          "totalFeedKg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "totalGainKg": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "NO_FEED_DATA",
+                "FEED_NOT_CONFIRMED",
+                "UNKNOWN_MEMBERSHIP_HISTORY",
+                "MEMBERSHIP_CHANGED",
+                "NO_CATTLE",
+                "MISSING_BOUNDARY_WEIGHT",
+                "NON_POSITIVE_GAIN",
+                "INCOMPATIBLE_FEED_UNIT",
+                "INCOMPLETE_SCHEDULE_OCCURRENCES"
+              ]
+            }
+          },
+          "boundaries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WeightBoundary"
+            }
+          }
+        }
+      },
+      "FeedConfirmationEnvelope": {
+        "allOf": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/schemas/ApiResponse"
+          },
+          {
+            "type": "object",
+            "required": [
+              "data"
+            ],
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/FeedConfirmation"
+              }
+            }
+          }
+        ]
+      },
+      "FcrAssessmentEnvelope": {
+        "allOf": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/schemas/ApiResponse"
+          },
+          {
+            "type": "object",
+            "required": [
+              "data"
+            ],
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/FcrAssessment"
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

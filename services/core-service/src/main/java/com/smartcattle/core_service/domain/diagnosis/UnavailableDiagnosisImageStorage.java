@@ -1,0 +1,14 @@
+package com.smartcattle.core_service.domain.diagnosis;
+
+/** Safe fallback for local development when R2 is intentionally not configured. */
+public final class UnavailableDiagnosisImageStorage implements DiagnosisImageStorage {
+    @Override
+    public StoredImage putTemporary(String objectKey, byte[] bytes, String mediaType) {
+        throw new DiagnosisStorageException(DiagnosisStorageException.Reason.NOT_CONFIGURED);
+    }
+
+    @Override
+    public void promoteTemporary(String temporaryKey, String permanentKey) {
+        throw new DiagnosisStorageException(DiagnosisStorageException.Reason.NOT_CONFIGURED);
+    }
+}

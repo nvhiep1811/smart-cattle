@@ -1,6 +1,5 @@
 package com.smartcattle.core_service.domain.auth.dto;
 
-import com.smartcattle.core_service.domain.auth.entity.Role;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -22,5 +21,4 @@ public class RegisterRequest {
 
     private String displayName;
 
-    private Role role;
 }

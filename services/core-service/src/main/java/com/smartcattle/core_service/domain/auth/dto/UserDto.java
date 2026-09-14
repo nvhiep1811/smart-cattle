@@ -1,11 +1,13 @@
 package com.smartcattle.core_service.domain.auth.dto;
 
-import com.smartcattle.core_service.domain.auth.entity.Role;
+import com.smartcattle.core_service.domain.auth.entity.PlatformRole;
+import com.smartcattle.core_service.domain.farm.dto.MembershipDto;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.util.List;
 import java.util.UUID;
 
 @Data
@@ -17,6 +19,7 @@ public class UserDto {
     private String username;
     private String email;
     private String displayName;
-    private Role role;
     private boolean hasPasskey;
+    private PlatformRole platformRole;
+    private List<MembershipDto> memberships;
 }

@@ -6,8 +6,8 @@ import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.auth.dto.*;
 import com.smartcattle.core_service.domain.auth.entity.User;
-import com.smartcattle.core_service.domain.auth.entity.UserCredential;
-import com.smartcattle.core_service.domain.auth.repository.UserCredentialRepository;
+import com.smartcattle.core_service.domain.auth.entity.WebAuthnCredential;
+import com.smartcattle.core_service.domain.auth.repository.WebAuthnCredentialRepository;
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
 import com.yubico.webauthn.*;
 import com.yubico.webauthn.data.*;
@@ -21,17 +21,15 @@ import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
 import java.util.Base64;
-import java.util.Objects;
-import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.TimeUnit;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
+import java.time.Duration;
 
 @Slf4j
 @Service
@@ -42,9 +40,9 @@ public class PasskeyService {
     private static final String REDIS_REG_PREFIX = "auth:passkey:reg:";
     private static final String REDIS_ASSERT_PREFIX = "auth:passkey:assert:";
 
-    private final WebAuthnCredentialRepositoryImpl credentialRepository;
+    private final RelyingParty relyingParty;
     private final UserRepository userRepository;
-    private final UserCredentialRepository userCredentialRepository;
+    private final WebAuthnCredentialRepository webAuthnCredentialRepository;
     private final StringRedisTemplate stringRedisTemplate;
     private final ObjectMapper objectMapper;
 
@@ -68,66 +66,12 @@ public class PasskeyService {
     }
 
     public RelyingParty getRelyingParty(String hostHeader, String protoHeader) {
-        String host = hostHeader;
-        if (host == null || host.isBlank()) {
-            host = "localhost";
-        }
-
-        String rpId = host.contains(":") ? host.substring(0, host.indexOf(":")) : host;
-
-        String proto = protoHeader;
-        if (proto == null || proto.isBlank()) {
-            proto = "http";
-        }
-
-        String origin = proto + "://" + host;
-
-        RelyingPartyIdentity identity = RelyingPartyIdentity.builder()
-                .id(rpId)
-                .name("SmartCattle")
-                .build();
-
-        Set<String> origins = Stream.of(
-                origin,
-                "https://" + rpId,
-                "http://" + rpId,
-                "http://localhost:5173",
-                "http://localhost:8080",
-                "http://127.0.0.1:5173"
-        ).filter(Objects::nonNull).collect(Collectors.toSet());
-
-        return RelyingParty.builder()
-                .identity(identity)
-                .credentialRepository(credentialRepository)
-                .origins(origins)
-                .build();
+        // Retain the public API, but only server configuration defines trusted origins.
+        return relyingParty;
     }
 
     private RelyingParty extractRelyingParty(HttpServletRequest httpRequest) {
-        String clientHost = httpRequest.getHeader("X-Client-Host");
-        String clientOrigin = httpRequest.getHeader("X-Client-Origin");
-
-        String host = clientHost;
-        if (host == null || host.isBlank()) {
-            host = httpRequest.getHeader("X-Forwarded-Host");
-        }
-        if (host == null || host.isBlank()) {
-            host = httpRequest.getHeader("Host");
-        }
-
-        String proto = "http";
-        if (clientOrigin != null && clientOrigin.startsWith("https://")) {
-            proto = "https";
-        } else {
-            String forwardedProto = httpRequest.getHeader("X-Forwarded-Proto");
-            if (forwardedProto != null && !forwardedProto.isBlank()) {
-                proto = forwardedProto;
-            } else if (httpRequest.isSecure()) {
-                proto = "https";
-            }
-        }
-
-        return getRelyingParty(host, proto);
+        return relyingParty;
     }
 
     @SneakyThrows
@@ -149,17 +93,15 @@ public class PasskeyService {
         PublicKeyCredentialCreationOptions creationOptions = relyingParty.startRegistration(options);
         String registrationId = UUID.randomUUID().toString();
 
-        String host = httpRequest.getHeader("X-Forwarded-Host") != null ? httpRequest.getHeader("X-Forwarded-Host") : httpRequest.getHeader("Host");
-        String proto = httpRequest.getHeader("X-Forwarded-Proto") != null ? httpRequest.getHeader("X-Forwarded-Proto") : (httpRequest.isSecure() ? "https" : "http");
-
         try {
             String clientOptionsJson = creationOptions.toCredentialsCreateJson();
             String serverOptionsJson = creationOptions.toJson();
-            RedisRegistrationSessionData data = new RedisRegistrationSessionData(user.getId(), serverOptionsJson, host, proto);
+            // Keep legacy session fields readable during rolling deployments, but never trust them.
+            RedisRegistrationSessionData data = new RedisRegistrationSessionData(user.getId(), serverOptionsJson, null, null);
             String jsonPayload = objectMapper.writeValueAsString(data);
 
             // Store in Redis with 5-minute TTL
-            stringRedisTemplate.opsForValue().set(REDIS_REG_PREFIX + registrationId, jsonPayload, SESSION_TTL_MINUTES, TimeUnit.MINUTES);
+            stringRedisTemplate.opsForValue().set(REDIS_REG_PREFIX + registrationId, jsonPayload, Duration.ofMinutes(SESSION_TTL_MINUTES));
 
             return PasskeyRegisterOptionsResponse.builder()
                     .registrationId(registrationId)
@@ -171,15 +113,23 @@ public class PasskeyService {
     }
 
     @Transactional
-    public UserCredential verifyRegistration(PasskeyRegisterVerifyRequest request, HttpServletRequest httpRequest) throws RegistrationFailedException, IOException {
+    public WebAuthnCredential verifyRegistration(PasskeyRegisterVerifyRequest request, HttpServletRequest httpRequest) throws RegistrationFailedException, IOException {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated()
+                || !(authentication.getPrincipal() instanceof User currentUser) || currentUser.getId() == null) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
+
         String redisKey = REDIS_REG_PREFIX + request.getRegistrationId();
-        String jsonPayload = stringRedisTemplate.opsForValue().get(redisKey);
+        // Consume before verification so failed attempts cannot replay the same challenge.
+        String jsonPayload = stringRedisTemplate.opsForValue().getAndDelete(redisKey);
         if (jsonPayload == null) {
             throw new AppException(ErrorCode.PASSKEY_REGISTRATION_FAILED, "Invalid or expired registration session");
         }
-        stringRedisTemplate.delete(redisKey);
-
         RedisRegistrationSessionData sessionData = objectMapper.readValue(jsonPayload, RedisRegistrationSessionData.class);
+        if (!currentUser.getId().equals(sessionData.getUserId())) {
+            throw new AppException(ErrorCode.PASSKEY_REGISTRATION_FAILED, "Registration session does not belong to the authenticated user");
+        }
         User user = userRepository.findById(sessionData.getUserId())
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
 
@@ -187,8 +137,19 @@ public class PasskeyService {
 
         RelyingParty relyingParty = extractRelyingParty(httpRequest);
 
-        PublicKeyCredential<AuthenticatorAttestationResponse, ClientRegistrationExtensionOutputs> pkc =
-                PublicKeyCredential.parseRegistrationResponseJson(request.getCredentialJson());
+        PublicKeyCredential<AuthenticatorAttestationResponse, ClientRegistrationExtensionOutputs> pkc;
+        if (request.getCredentialJson() == null || request.getCredentialJson().isBlank()) {
+            throw new AppException(ErrorCode.PASSKEY_REGISTRATION_FAILED, "Invalid passkey registration response");
+        }
+        // Only client response parsing is a client error; stored-session IO remains a server error.
+        try {
+            pkc = PublicKeyCredential.parseRegistrationResponseJson(request.getCredentialJson());
+        } catch (IOException | IllegalArgumentException e) {
+            throw new AppException(ErrorCode.PASSKEY_REGISTRATION_FAILED, "Invalid passkey registration response");
+        }
+        if (pkc == null) {
+            throw new AppException(ErrorCode.PASSKEY_REGISTRATION_FAILED, "Invalid passkey registration response");
+        }
 
         RegistrationResult result = relyingParty.finishRegistration(FinishRegistrationOptions.builder()
                 .request(creationOptions)
@@ -201,11 +162,8 @@ public class PasskeyService {
                 ? request.getDeviceId().trim()
                 : httpRequest.getHeader("X-Device-Id");
 
-        if (deviceId != null && !deviceId.isBlank()) {
-            userCredentialRepository.deleteByDeviceId(deviceId.trim());
-        }
-
-        UserCredential credential = UserCredential.builder()
+        // A client-provided device ID is metadata, never authority to revoke credentials.
+        WebAuthnCredential credential = WebAuthnCredential.builder()
                 .user(user)
                 .credentialId(result.getKeyId().getId().getBase64Url())
                 .publicKey(result.getPublicKeyCose().getBase64Url())
@@ -215,7 +173,7 @@ public class PasskeyService {
                 .deviceId(deviceId != null && !deviceId.isBlank() ? deviceId.trim() : null)
                 .build();
 
-        return userCredentialRepository.save(credential);
+        return webAuthnCredentialRepository.save(credential);
     }
 
     public PasskeyLoginOptionsResponse createLoginOptions(PasskeyLoginOptionsRequest request, HttpServletRequest httpRequest) {
@@ -230,17 +188,14 @@ public class PasskeyService {
         AssertionRequest assertionRequest = relyingParty.startAssertion(builder.build());
         String assertionId = UUID.randomUUID().toString();
 
-        String host = httpRequest.getHeader("X-Forwarded-Host") != null ? httpRequest.getHeader("X-Forwarded-Host") : httpRequest.getHeader("Host");
-        String proto = httpRequest.getHeader("X-Forwarded-Proto") != null ? httpRequest.getHeader("X-Forwarded-Proto") : (httpRequest.isSecure() ? "https" : "http");
-
         try {
             String clientOptionsJson = assertionRequest.toCredentialsGetJson();
             String serverAssertionJson = assertionRequest.toJson();
-            RedisAssertionSessionData data = new RedisAssertionSessionData(serverAssertionJson, host, proto);
+            RedisAssertionSessionData data = new RedisAssertionSessionData(serverAssertionJson, null, null);
             String jsonPayload = objectMapper.writeValueAsString(data);
 
             // Store in Redis with 5-minute TTL
-            stringRedisTemplate.opsForValue().set(REDIS_ASSERT_PREFIX + assertionId, jsonPayload, SESSION_TTL_MINUTES, TimeUnit.MINUTES);
+            stringRedisTemplate.opsForValue().set(REDIS_ASSERT_PREFIX + assertionId, jsonPayload, Duration.ofMinutes(SESSION_TTL_MINUTES));
 
             return PasskeyLoginOptionsResponse.builder()
                     .assertionId(assertionId)
@@ -254,19 +209,28 @@ public class PasskeyService {
     @Transactional
     public User verifyLogin(PasskeyLoginVerifyRequest request, HttpServletRequest httpRequest) throws AssertionFailedException, IOException {
         String redisKey = REDIS_ASSERT_PREFIX + request.getAssertionId();
-        String jsonPayload = stringRedisTemplate.opsForValue().get(redisKey);
+        String jsonPayload = stringRedisTemplate.opsForValue().getAndDelete(redisKey);
         if (jsonPayload == null) {
             throw new AppException(ErrorCode.PASSKEY_LOGIN_FAILED, "Invalid or expired assertion session");
         }
-        stringRedisTemplate.delete(redisKey);
-
         RedisAssertionSessionData sessionData = objectMapper.readValue(jsonPayload, RedisAssertionSessionData.class);
         AssertionRequest assertionRequest = AssertionRequest.fromJson(sessionData.getAssertionRequestJson());
 
         RelyingParty relyingParty = extractRelyingParty(httpRequest);
 
-        PublicKeyCredential<AuthenticatorAssertionResponse, ClientAssertionExtensionOutputs> pkc =
-                PublicKeyCredential.parseAssertionResponseJson(request.getCredentialJson());
+        PublicKeyCredential<AuthenticatorAssertionResponse, ClientAssertionExtensionOutputs> pkc;
+        if (request.getCredentialJson() == null || request.getCredentialJson().isBlank()) {
+            throw new AppException(ErrorCode.PASSKEY_LOGIN_FAILED, "Invalid passkey login response");
+        }
+        // Do not turn corrupt stored sessions or verifier failures into client parsing errors.
+        try {
+            pkc = PublicKeyCredential.parseAssertionResponseJson(request.getCredentialJson());
+        } catch (IOException | IllegalArgumentException e) {
+            throw new AppException(ErrorCode.PASSKEY_LOGIN_FAILED, "Invalid passkey login response");
+        }
+        if (pkc == null) {
+            throw new AppException(ErrorCode.PASSKEY_LOGIN_FAILED, "Invalid passkey login response");
+        }
 
         AssertionResult result = relyingParty.finishAssertion(FinishAssertionOptions.builder()
                 .request(assertionRequest)
@@ -278,9 +242,9 @@ public class PasskeyService {
         }
 
         String credId = result.getCredential().getCredentialId().getBase64Url();
-        userCredentialRepository.findByCredentialId(credId).ifPresent(c -> {
+        webAuthnCredentialRepository.findByCredentialId(credId).ifPresent(c -> {
             c.setSignatureCount(result.getSignatureCount());
-            userCredentialRepository.save(c);
+            webAuthnCredentialRepository.save(c);
         });
 
         String username = result.getUsername();

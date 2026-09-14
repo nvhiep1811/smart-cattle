@@ -1,13 +1,13 @@
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:16.15-alpine3.24
     container_name: smartcattle-db
     restart: unless-stopped
     stop_grace_period: 30s
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-smartcattle_db}
       POSTGRES_USER: ${POSTGRES_USER:-smartcattle}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres_password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
@@ -26,16 +26,21 @@ services:
         max-file: "3"
 
   redis:
-    image: redis:7.4-alpine
+    image: redis:7.4.9-alpine
     container_name: smartcattle-redis
     restart: unless-stopped
-    command: redis-server --appendonly yes
+    command:
+      - sh
+      - -c
+      - exec redis-server --appendonly yes --requirepass "$${REDIS_PASSWORD}"
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD must be set}
     ports:
       - "${REDIS_PORT:-6379}:6379"
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$${REDIS_PASSWORD} redis-cli ping"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -55,16 +60,20 @@ services:
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-smartcattle_db}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-smartcattle}
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-postgres_password}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: 6379
-      JWT_SECRET: ${JWT_SECRET:-smartcattle_super_secret_jwt_key_smartcattle_2026_smartcattle}
+      SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD must be set}
+      RATE_LIMIT_TRUSTED_PROXY_CIDRS: ${RATE_LIMIT_TRUSTED_PROXY_CIDRS:-}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
       R2_ACCOUNT_ID: ${R2_ACCOUNT_ID}
       R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID}
       R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY}
       R2_BUCKET_NAME: ${R2_BUCKET_NAME:-smartcattle-images}
       R2_ENDPOINT_URL: ${R2_ENDPOINT_URL}
       R2_PUBLIC_DOMAIN: ${R2_PUBLIC_DOMAIN}
+      MANAGEMENT_HEALTH_MAIL_ENABLED: "false"
     ports:
       - "8080:8080"
     depends_on:
@@ -126,7 +135,7 @@ services:
           target: /app/src
 
   gateway:
-    image: nginx:1.27-alpine
+    image: nginx:1.30.4-alpine3.24
     container_name: smartcattle-gateway
     restart: unless-stopped
     ports:

@@ -146,7 +146,7 @@ mlruns/
 postgres-data/
 minio-data/
 uploads/
-storage/
+/storage/
 backup/
 backups/
 
@@ -178,6 +178,7 @@ desktop.ini
 tmp/
 temp/
 .cache/
+.playwright-mcp/
 *.tmp
 *.temp
 *.swp

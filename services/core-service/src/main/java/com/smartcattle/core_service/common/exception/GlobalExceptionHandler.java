@@ -4,12 +4,17 @@ import com.smartcattle.core_service.common.ApiResponse;
 import com.yubico.webauthn.exception.AssertionFailedException;
 import com.yubico.webauthn.exception.RegistrationFailedException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -56,7 +61,7 @@ public class GlobalExceptionHandler {
         log.error("Passkey registration failed: {}", ex.getMessage(), ex);
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(ApiResponse.error(ErrorCode.PASSKEY_REGISTRATION_FAILED.getCode(),
-                        "Passkey registration failed: " + ex.getMessage()));
+                        ErrorCode.PASSKEY_REGISTRATION_FAILED.getDefaultMessage()));
     }
 
     @ExceptionHandler(AssertionFailedException.class)
@@ -64,7 +69,7 @@ public class GlobalExceptionHandler {
         log.error("Passkey assertion failed: {}", ex.getMessage(), ex);
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                 .body(ApiResponse.error(ErrorCode.PASSKEY_LOGIN_FAILED.getCode(),
-                        "Passkey authentication failed: " + ex.getMessage()));
+                        ErrorCode.PASSKEY_LOGIN_FAILED.getDefaultMessage()));
     }
 
     @ExceptionHandler(Exception.class)
@@ -72,6 +77,23 @@ public class GlobalExceptionHandler {
         log.error("Unhandled exception: {}", ex.getMessage(), ex);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(ApiResponse.error(ErrorCode.INTERNAL_SERVER_ERROR.getCode(),
-                        ex.getMessage() != null ? ex.getMessage() : ErrorCode.INTERNAL_SERVER_ERROR.getDefaultMessage()));
+                        ErrorCode.INTERNAL_SERVER_ERROR.getDefaultMessage()));
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleForbidden(Exception ex) {
+        return ResponseEntity.status(403).body(ApiResponse.error(ErrorCode.FORBIDDEN));
+    }
+
+    @ExceptionHandler({DataIntegrityViolationException.class,
+            ObjectOptimisticLockingFailureException.class})
+    public ResponseEntity<ApiResponse<Void>> handleConflict(Exception ex) {
+        return ResponseEntity.status(409).body(ApiResponse.error(ErrorCode.CONFLICT));
+    }
+
+    @ExceptionHandler({HttpMessageNotReadableException.class,
+            MethodArgumentTypeMismatchException.class})
+    public ResponseEntity<ApiResponse<Void>> handleMalformedInput(Exception ex) {
+        return ResponseEntity.badRequest().body(ApiResponse.error(ErrorCode.INVALID_INPUT));
     }
 }

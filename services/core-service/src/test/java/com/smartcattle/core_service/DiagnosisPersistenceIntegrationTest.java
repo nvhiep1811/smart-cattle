@@ -1,0 +1,118 @@
+package com.smartcattle.core_service;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smartcattle.core_service.domain.diagnosis.*;
+import com.smartcattle.core_service.integration.ai.VisionResult;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest(properties = {"spring.flyway.default-schema=phase1e_preview_verify",
+    "spring.jpa.properties.hibernate.default_schema=phase1e_preview_verify",
+    "spring.datasource.hikari.schema=phase1e_preview_verify"})
+@AutoConfigureMockMvc
+class DiagnosisPersistenceIntegrationTest {
+    private static final Instant NOW = Instant.parse("2026-09-12T00:00:00Z");
+    @Autowired MockMvc mvc;
+    @Autowired ObjectMapper json;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired DiagnosisPreviewRepository previews;
+    @Autowired DiagnosisRecordRepository records;
+    @Autowired DiagnosisPersistenceService persistence;
+    @Autowired PlatformTransactionManager transactions;
+    private final List<Owner> owners = new ArrayList<>();
+
+    private record Owner(UUID farm, UUID user, UUID cattle, String token) { }
+
+    private Owner owner() throws Exception {
+        String name = "history_" + UUID.randomUUID().toString().replace("-", "");
+        JsonNode account = json.readTree(mvc.perform(post("/onboarding/farms").with(r -> {
+                r.setRemoteAddr(name); return r;
+            }).contentType("application/json").content(json.writeValueAsString(Map.of(
+                "username", name, "email", name + "@example.test", "password", "StrongPass!123", "farmName", name))))
+            .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).path("data");
+        UUID farm = UUID.fromString(account.at("/user/memberships/0/farmId").asText());
+        UUID user = UUID.fromString(account.at("/user/id").asText());
+        String token = account.path("token").asText();
+        JsonNode cattle = json.readTree(mvc.perform(post("/cattle").header("Authorization", "Bearer " + token)
+                .header("X-Farm-Id", farm).header("Idempotency-Key", UUID.randomUUID())
+                .contentType("application/json").content(json.writeValueAsString(Map.of(
+                    "code", name, "breed", "Brahman", "sex", "MALE", "birthDate", "2024-01-01",
+                    "source", "Purchased", "entryDate", "2026-01-01", "purchasePrice", 1000,
+                    "initialWeightKg", 200, "initialHealthStatus", "HEALTHY"))))
+            .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).path("data");
+        Owner owner = new Owner(farm, user, UUID.fromString(cattle.path("id").asText()), token);
+        owners.add(owner);
+        return owner;
+    }
+
+    @AfterEach
+    void cleanup() {
+        assertThat(jdbc.queryForObject("select current_schema()", String.class)).isEqualTo("phase1e_preview_verify");
+        new TransactionTemplate(transactions).executeWithoutResult(tx -> {
+            for (Owner owner : owners) {
+                for (String table : List.of("diagnosis_records", "diagnosis_previews", "expense_records",
+                    "operations_audit_logs", "cattle_batch_memberships", "cattle_audit_logs", "cattle_command_receipts",
+                    "cattle_intake_records", "cattle", "farm_subscriptions", "farm_memberships")) {
+                    jdbc.update("delete from " + table + " where farm_id=?", owner.farm());
+                }
+                jdbc.update("delete from farms where id=?", owner.farm());
+                jdbc.update("delete from users where id=?", owner.user());
+            }
+        });
+    }
+
+    @Test
+    void finalSavePersistsHistoryAndPreviewTransitionTogether() throws Exception {
+        Owner owner = owner();
+        UUID previewId = UUID.randomUUID();
+        String digest = "c".repeat(64);
+        String temporaryKey = "farms/" + owner.farm() + "/diagnosis-previews/" + previewId + "/" + digest + ".png";
+        var pending = DiagnosisPreview.createWithKey(previewId, owner.farm(), owner.cattle(), owner.user(), result(), digest,
+            "image/png", temporaryKey, null, NOW, Duration.ofMinutes(15));
+        previews.insert(pending);
+        var reserved = pending.reserve(owner.farm(), owner.user(), UUID.randomUUID(), NOW.plusSeconds(1), Duration.ofSeconds(30));
+        assertThat(previews.compareAndSet(pending, reserved)).isTrue();
+        String permanentKey = "farms/" + owner.farm() + "/diagnoses/" + previewId + "/" + digest + ".png";
+
+        var response = persistence.finalizeSave(owner.farm(), owner.user(), previewId, reserved.attemptToken(),
+            permanentKey, NOW.plusSeconds(2));
+
+        assertThat(response.id()).isEqualTo(previewId);
+        assertThat(response.result()).isEqualTo(result());
+        assertThat(records.find(owner.farm(), previewId)).isPresent();
+        assertThat(previews.find(owner.farm(), owner.user(), previewId).orElseThrow().state())
+            .isEqualTo(DiagnosisPreview.State.SAVED);
+        assertThat(jdbc.queryForObject("select count(*) from health_records where farm_id=?", Integer.class, owner.farm()))
+            .isZero();
+        mvc.perform(get("/diagnoses").header("Authorization", "Bearer " + owner.token())
+                .header("X-Farm-Id", owner.farm()).param("cattleId", owner.cattle().toString()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.items[0].previewId").value(previewId.toString()));
+    }
+
+    private static VisionResult result() {
+        return new VisionResult(VisionResult.Label.HEALTHY, 99.1, "test-model", "HEALTHY",
+            "No supported skin abnormality label", true, 8.2, "Not a clinical diagnosis");
+    }
+}

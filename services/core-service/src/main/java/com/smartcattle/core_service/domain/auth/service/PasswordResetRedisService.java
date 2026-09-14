@@ -7,7 +7,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.TimeUnit;
+import java.time.Duration;
 
 @Slf4j
 @Service
@@ -22,7 +22,7 @@ public class PasswordResetRedisService {
      */
     public void saveResetToken(String resetToken, UUID userId, long ttlMinutes) {
         String key = RESET_TOKEN_KEY_PREFIX + resetToken;
-        stringRedisTemplate.opsForValue().set(key, userId.toString(), ttlMinutes, TimeUnit.MINUTES);
+        stringRedisTemplate.opsForValue().set(key, userId.toString(), Duration.ofMinutes(ttlMinutes));
         log.info("Stored password reset token in Redis for user ID {}, expires in {}m", userId, ttlMinutes);
     }
 
@@ -38,7 +38,7 @@ public class PasswordResetRedisService {
         try {
             return Optional.of(UUID.fromString(userIdStr));
         } catch (IllegalArgumentException e) {
-            log.error("Invalid UUID stored in Redis for token {}: {}", resetToken, userIdStr);
+            log.error("Invalid password reset token data in Redis");
             return Optional.empty();
         }
     }
@@ -48,11 +48,9 @@ public class PasswordResetRedisService {
      */
     public Optional<UUID> consumeResetToken(String resetToken) {
         String key = RESET_TOKEN_KEY_PREFIX + resetToken;
-        Optional<UUID> userIdOpt = getUserIdByResetToken(resetToken);
-        if (userIdOpt.isPresent()) {
-            stringRedisTemplate.delete(key);
-            log.info("Consumed and removed reset token from Redis");
-        }
-        return userIdOpt;
+        String value = stringRedisTemplate.opsForValue().getAndDelete(key);
+        if (value == null) return Optional.empty();
+        try { return Optional.of(UUID.fromString(value)); }
+        catch (IllegalArgumentException ex) { return Optional.empty(); }
     }
 }

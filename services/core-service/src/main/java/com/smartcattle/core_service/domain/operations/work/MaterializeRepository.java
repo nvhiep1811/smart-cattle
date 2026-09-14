@@ -1,0 +1,56 @@
+package com.smartcattle.core_service.domain.operations.work;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+import java.time.*;
+import java.util.*;
+
+@Repository @RequiredArgsConstructor
+public class MaterializeRepository {
+    private final JdbcTemplate jdbc;
+    public record Source(UUID id,boolean feed,LocalDate first,LocalDate last,LocalTime time,UUID assignee) {}
+
+    /** At most 1001 rows: the extra row is an overflow sentinel, before expanding dates. */
+    public List<Source> sources(UUID farm,UUID worker,LocalDate from,LocalDate to) {
+        String filter=worker==null?"":" and s.assigned_membership_id=?";
+        String membership="""
+                 join farm_memberships m on m.farm_id=s.farm_id and m.id=s.assigned_membership_id and m.status='ACTIVE'
+                 join users u on u.id=m.user_id and u.enabled=true
+                """;
+        String sql="""
+                select * from (
+                  select s.id,true feed,greatest(s.start_date,?) first,least(coalesce(s.end_date,?),?) last,
+                         s.scheduled_time at,s.assigned_membership_id assignee
+                  from feeding_schedules s
+                """+membership+" where s.farm_id=? and s.status<>'CANCELLED' and s.start_date<=? and (s.end_date is null or s.end_date>=?)"+filter+
+                " union all select s.id,false,s.scheduled_at::date,s.scheduled_at::date,s.scheduled_at::time,s.assigned_membership_id from care_schedules s"+
+                membership+" where s.farm_id=? and s.status<>'CANCELLED' and s.scheduled_at>=? and s.scheduled_at<?"+filter+
+                ") candidates limit 1001";
+        var args=new ArrayList<Object>(List.of(from,to,to,farm,to,from));if(worker!=null)args.add(worker);
+        args.addAll(List.of(farm,from.atStartOfDay(),to.plusDays(1).atStartOfDay()));if(worker!=null)args.add(worker);
+        return jdbc.query(sql,(r,n)->new Source(r.getObject("id",UUID.class),r.getBoolean("feed"),r.getObject("first",LocalDate.class),
+                r.getObject("last",LocalDate.class),r.getObject("at",LocalTime.class),r.getObject("assignee",UUID.class)),args.toArray());
+    }
+
+    /** Existing PLANNED, COMPLETED and CANCELLED rows are all immutable to this command. */
+    public UUID insertMissing(UUID farm,Source source,LocalDateTime at,UUID actor) {
+        String column=source.feed()?"feeding_schedule_id":"care_schedule_id";
+        String actual=source.feed()?
+                "select 1 from daily_feed_logs where farm_id=? and schedule_id=? and occurrence_at=? and status='ACTIVE'":
+                "select 1 from care_records where farm_id=? and schedule_id=?";
+        String sql="insert into work_tasks(id,farm_id,"+column+",scheduled_at,assigned_membership_id,status,created_by) "+
+                "select ?,?,?,?,?,case when exists("+actual+") then 'COMPLETED' else 'PLANNED' end,? "+
+                "on conflict(farm_id,"+column+",scheduled_at) do nothing returning id";
+        var args=new ArrayList<Object>(List.of(UUID.randomUUID(),farm,source.id(),at,source.assignee(),farm,source.id()));
+        if(source.feed())args.add(at);args.add(actor);
+        return jdbc.query(sql,(r,n)->r.getObject(1,UUID.class),args.toArray()).stream().findFirst().orElse(null);
+    }
+
+    public void auditCommand(UUID farm,UUID actor,int schedules,int occurrences,int created) {
+        jdbc.update("""
+                insert into operations_audit_logs(id,farm_id,actor_id,action,source_type,source_id,detail)
+                values (?,?,?,'MATERIALIZE','WORK_MATERIALIZATION',?,?)
+                """,UUID.randomUUID(),farm,actor,UUID.randomUUID(),"schedules="+schedules+", occurrences="+occurrences+", created="+created);
+    }
+}

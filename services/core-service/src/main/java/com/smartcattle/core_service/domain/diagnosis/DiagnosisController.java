@@ -1,0 +1,50 @@
+package com.smartcattle.core_service.domain.diagnosis;
+
+import com.smartcattle.core_service.common.ApiResponse;
+import com.smartcattle.core_service.common.paging.PageResponse;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.util.UUID;
+
+import static com.smartcattle.core_service.domain.diagnosis.DiagnosisDtos.*;
+
+@RestController
+@RequestMapping("/diagnoses")
+@RequiredArgsConstructor
+public class DiagnosisController {
+    private final DiagnosisService service;
+
+    @PostMapping(value = "/preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    public ApiResponse<PreviewResponse> preview(
+        @RequestHeader(value = "X-Farm-Id", required = false) UUID farm,
+        @RequestParam UUID cattleId,
+        @RequestPart("image") MultipartFile image,
+        @RequestPart(value = "note", required = false) String note) {
+        return ok(service.preview(farm, cattleId, image, note));
+    }
+
+    @PostMapping("/{id}/save")
+    public ApiResponse<DiagnosisRecordResponse> save(
+        @RequestHeader(value = "X-Farm-Id", required = false) UUID farm,
+        @PathVariable UUID id) {
+        return ok(service.save(farm, id));
+    }
+
+    @GetMapping
+    public ApiResponse<PageResponse<DiagnosisRecordResponse>> history(
+        @RequestHeader(value = "X-Farm-Id", required = false) UUID farm,
+        @RequestParam(required = false) UUID cattleId,
+        @RequestParam(defaultValue = "0") int page,
+        @RequestParam(defaultValue = "20") int size) {
+        return ok(service.history(farm, cattleId, page, size));
+    }
+
+    private static <T> ApiResponse<T> ok(T data) {
+        return ApiResponse.success("SUCCESS", "Operation completed successfully", data);
+    }
+}

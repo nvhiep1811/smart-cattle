@@ -42,14 +42,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         final String jwt = authHeader.substring(7);
         if (jwtService.validateToken(jwt) && SecurityContextHolder.getContext().getAuthentication() == null) {
-            String userIdStr = jwtService.getUserIdFromToken(jwt);
             try {
+                String userIdStr = jwtService.getUserIdFromToken(jwt);
                 UUID userId = UUID.fromString(userIdStr);
                 User user = userRepository.findById(userId).orElse(null);
 
-                if (user != null && user.isEnabled()) {
-                    String roleName = user.getRole() != null ? user.getRole().name() : "ROLE_FARM_MANAGER";
-                    List<SimpleGrantedAuthority> authorities = List.of(new SimpleGrantedAuthority(roleName));
+                Number version = jwtService.getClaimsFromToken(jwt).get("ver", Number.class);
+                if (user != null && user.isEnabled() && version != null && version.longValue() == user.getTokenVersion()) {
+                    List<SimpleGrantedAuthority> authorities = user.getPlatformRole() == null ? List.of()
+                            : List.of(new SimpleGrantedAuthority("ROLE_" + user.getPlatformRole().name()));
 
                     UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
                             user,

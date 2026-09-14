@@ -153,6 +153,7 @@ public class AuthController {
         ));
     }
 
+    @RateLimit(limit = 10, durationSeconds = 60, keyPrefix = "rate_limit:passkey-login-options:")
     @PostMapping("/passkey/login-options")
     public ResponseEntity<ApiResponse<PasskeyLoginOptionsResponse>> getLoginOptions(
             @RequestBody(required = false) PasskeyLoginOptionsRequest request,
@@ -180,9 +181,9 @@ public class AuthController {
 
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/passkey/list")
-    public ResponseEntity<ApiResponse<List<UserCredentialDto>>> listPasskeys(@AuthenticationPrincipal User currentUser) {
+    public ResponseEntity<ApiResponse<List<WebAuthnCredentialDto>>> listPasskeys(@AuthenticationPrincipal User currentUser) {
         User user = getAuthenticatedUser(currentUser);
-        List<UserCredentialDto> credentials = authService.getUserCredentials(user);
+        List<WebAuthnCredentialDto> credentials = authService.getWebAuthnCredentials(user);
         return ResponseEntity.ok(ApiResponse.success(
                 ErrorCode.PASSKEY_LIST_SUCCESS.getCode(),
                 ErrorCode.PASSKEY_LIST_SUCCESS.getDefaultMessage(),
@@ -196,7 +197,7 @@ public class AuthController {
             @AuthenticationPrincipal User currentUser,
             @PathVariable("id") UUID credentialId) {
         User user = getAuthenticatedUser(currentUser);
-        authService.deleteUserCredential(user, credentialId);
+        authService.deleteWebAuthnCredential(user, credentialId);
         return ResponseEntity.ok(ApiResponse.success(
                 ErrorCode.PASSKEY_DELETE_SUCCESS.getCode(),
                 ErrorCode.PASSKEY_DELETE_SUCCESS.getDefaultMessage(),

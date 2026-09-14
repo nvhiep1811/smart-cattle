@@ -1,9 +1,13 @@
 # ==================================================
 # Stage 1: Build Python FastAPI Dependencies
 # ==================================================
-FROM python:3.12-slim AS builder
+FROM python:3.12.14-slim AS builder
 
 WORKDIR /app
+
+# The uv cache is mounted separately from the project filesystem; use copies
+# explicitly so builds do not emit hardlink fallback warnings.
+ENV UV_LINK_MODE=copy
 
 # Install system build dependencies for OpenCV & C extensions
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -14,17 +18,20 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Install a fixed uv version for reproducible builds
 COPY --from=ghcr.io/astral-sh/uv:0.12.5 /uv /uv
 
-# Copy dependency files
+# Cache Python dependencies layer (PyTorch, TorchVision, OpenCV)
 COPY pyproject.toml uv.lock README.md ./
-COPY src ./src
+RUN --mount=type=cache,target=/root/.cache/uv,sharing=locked \
+    /uv sync --frozen --no-dev --no-install-project --no-editable
 
-# Install exactly the dependency graph recorded in uv.lock
-RUN /uv sync --frozen --no-dev --no-editable --no-cache
+# Copy source code and install project
+COPY src ./src
+RUN --mount=type=cache,target=/root/.cache/uv,sharing=locked \
+    /uv sync --frozen --no-dev --no-editable
 
 # ==================================================
 # Stage 2: Production Runtime
 # ==================================================
-FROM python:3.12-slim AS runner
+FROM python:3.12.14-slim AS runner
 
 WORKDIR /app
 

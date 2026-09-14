@@ -17,6 +17,8 @@ import java.util.UUID;
 @AllArgsConstructor
 @Builder
 public class RefreshToken {
+    @Column(nullable = false)
+    private long tokenVersion;
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)

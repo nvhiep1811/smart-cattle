@@ -1,6 +1,5 @@
 package com.smartcattle.core_service.domain.auth.service;
 
-import com.smartcattle.core_service.domain.auth.entity.Role;
 import com.smartcattle.core_service.domain.auth.entity.User;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
@@ -18,10 +17,10 @@ import java.util.UUID;
 @Service
 public class JwtService {
 
-    @Value("${jwt.secret:smartcattle_super_secret_jwt_key_smartcattle_2026_smartcattle}")
+    @Value("${jwt.secret}")
     private String jwtSecret;
 
-    @Value("${jwt.expiration-ms:86400000}")
+    @Value("${jwt.expiration-ms:900000}")
     private long jwtExpirationMs;
 
     @Getter
@@ -36,13 +35,12 @@ public class JwtService {
     public String generateToken(User user) {
         Instant now = Instant.now();
         Instant expiryDate = now.plusMillis(jwtExpirationMs);
-        String roleStr = user.getRole() != null ? user.getRole().name() : Role.ROLE_FARM_MANAGER.name();
 
         return Jwts.builder()
                 .subject(user.getId().toString())
                 .claim("username", user.getUsername())
                 .claim("email", user.getEmail())
-                .claim("role", roleStr)
+                .claim("ver", user.getTokenVersion())
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(expiryDate))
                 .signWith(getSigningKey())
@@ -56,11 +54,6 @@ public class JwtService {
     public String getUserIdFromToken(String token) {
         Claims claims = getClaimsFromToken(token);
         return claims.getSubject();
-    }
-
-    public String getRoleFromToken(String token) {
-        Claims claims = getClaimsFromToken(token);
-        return claims.get("role", String.class);
     }
 
     public Claims getClaimsFromToken(String token) {

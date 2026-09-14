@@ -33,9 +33,12 @@ public class User {
     private String displayName;
 
     @Enumerated(EnumType.STRING)
+    @Column(name = "platform_role", length = 30)
+    private PlatformRole platformRole;
+
     @Column(nullable = false)
-    @Builder.Default
-    private Role role = Role.ROLE_WORKER;
+    private long tokenVersion;
+    @Version private long rowVersion;
 
     @Column(nullable = false)
     @Builder.Default
@@ -47,5 +50,5 @@ public class User {
 
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
-    private List<UserCredential> credentials = new ArrayList<>();
+    private List<WebAuthnCredential> credentials = new ArrayList<>();
 }

@@ -1,14 +1,14 @@
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:16.15-alpine3.24
     container_name: smartcattle-db
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
     stop_grace_period: 30s
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-smartcattle_db}
-      POSTGRES_USER: ${POSTGRES_USER:-smartcattle}
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB must be set in production}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER must be set in production}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in production}
     ports:
       # Bound strictly to localhost in production to prevent public database scanning
@@ -17,7 +17,7 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - ../postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-smartcattle} -d ${POSTGRES_DB:-smartcattle_db}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:?POSTGRES_USER must be set in production} -d ${POSTGRES_DB:?POSTGRES_DB must be set in production}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -35,19 +35,24 @@ services:
           memory: 256M
 
   redis:
-    image: redis:7.4-alpine
+    image: redis:7.4.9-alpine
     container_name: smartcattle-redis
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
-    command: redis-server --appendonly yes
+    command:
+      - sh
+      - -c
+      - exec redis-server --appendonly yes --requirepass "$${REDIS_PASSWORD}"
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD must be set in production}
     ports:
       # Bound strictly to localhost in production
       - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$${REDIS_PASSWORD} redis-cli ping"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -73,18 +78,27 @@ services:
       - no-new-privileges:true
     stop_grace_period: 30s
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-smartcattle_db}
-      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-smartcattle}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:?POSTGRES_DB must be set in production}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:?POSTGRES_USER must be set in production}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in production}
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: 6379
+      SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD must be set in production}
+      RATE_LIMIT_TRUSTED_PROXY_CIDRS: ${RATE_LIMIT_TRUSTED_PROXY_CIDRS:?RATE_LIMIT_TRUSTED_PROXY_CIDRS must be set in production}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:?CORS_ALLOWED_ORIGINS must be set in production}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in production}
+      SPRING_PROFILES_ACTIVE: prod
+      PASSWORD_RESET_URL: ${PASSWORD_RESET_URL:?PASSWORD_RESET_URL must be set in production}
+      WEBAUTHN_RP_ORIGIN: ${WEBAUTHN_RP_ORIGIN:?WEBAUTHN_RP_ORIGIN must be set in production}
+      MAIL_SMTP_STARTTLS_REQUIRED: "true"
       R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:?R2_ACCOUNT_ID must be set in production}
       R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:?R2_ACCESS_KEY_ID must be set in production}
       R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:?R2_SECRET_ACCESS_KEY must be set in production}
       R2_BUCKET_NAME: ${R2_BUCKET_NAME:-smartcattle-images}
       R2_ENDPOINT_URL: ${R2_ENDPOINT_URL:?R2_ENDPOINT_URL must be set in production}
       R2_PUBLIC_DOMAIN: ${R2_PUBLIC_DOMAIN:?R2_PUBLIC_DOMAIN must be set in production}
+      SPRINGDOC_API_DOCS_ENABLED: "false"
+      SPRINGDOC_SWAGGER_UI_ENABLED: "false"
     depends_on:
       postgres:
         condition: service_healthy
@@ -155,7 +169,7 @@ services:
       - web_static_data:/output
 
   gateway:
-    image: nginx:1.27-alpine
+    image: nginx:1.30.4-alpine3.24
     container_name: smartcattle-gateway
     restart: unless-stopped
     security_opt:
