@@ -1,0 +1,209 @@
+package com.smartcattle.core_service;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.concurrent.*;
+import org.springframework.dao.DataIntegrityViolationException;
+import static org.assertj.core.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest(properties={"spring.flyway.default-schema=phase2a2_sales_verify",
+        "spring.jpa.properties.hibernate.default_schema=phase2a2_sales_verify",
+        "spring.datasource.hikari.schema=phase2a2_sales_verify","spring.data.redis.database=15"})
+@AutoConfigureMockMvc
+class SaleTransactionIntegrationTest {
+    @Autowired MockMvc mvc;
+    @Autowired ObjectMapper json;
+    @Autowired JdbcTemplate jdbc;
+    record Actor(String token,UUID farm,UUID user) {}
+    Actor owner() throws Exception {
+        assertThat(jdbc.queryForObject("select current_schema()",String.class)).isEqualTo("phase2a2_sales_verify");
+        String n="sale_"+UUID.randomUUID().toString().replace("-","");
+        var data=call(post("/onboarding/farms").with(r->{r.setRemoteAddr(n);return r;}),
+                Map.of("username",n,"email",n+"@example.test","password","StrongPass!123","farmName",n),201);
+        return new Actor(data.path("token").asText(),UUID.fromString(data.at("/user/memberships/0/farmId").asText()),UUID.fromString(data.at("/user/id").asText()));
+    }
+    MockHttpServletRequestBuilder as(MockHttpServletRequestBuilder r,Actor a) {return r.header("Authorization","Bearer "+a.token()).header("X-Farm-Id",a.farm());}
+    JsonNode call(MockHttpServletRequestBuilder r,Object body,int expected) throws Exception {
+        if(body!=null)r.contentType("application/json").content(json.writeValueAsString(body));
+        return json.readTree(mvc.perform(r).andExpect(status().is(expected)).andReturn().getResponse().getContentAsString()).path("data");
+    }
+    JsonNode write(Actor a,String path,Object body,int expected) throws Exception {return call(as(post(path),a).header("Idempotency-Key",UUID.randomUUID()),body,expected);}
+    JsonNode read(Actor a,String path,int expected) throws Exception {return call(as(get(path),a),null,expected);}
+    String cattle(Actor a) throws Exception {
+        return write(a,"/cattle",Map.of("code","T"+UUID.randomUUID(),"breed","Brahman","sex","MALE","birthDate","2024-01-01",
+                "source","Purchased","entryDate","2026-01-01","purchasePrice",1000,"initialWeightKg",200,"initialHealthStatus","HEALTHY"),201).path("id").asText();
+    }
+    Map<String,Object> line(String c) {return new HashMap<>(Map.of("cattleId",c,"actualWeightKg",300.125,"pricePerKg",85000.50));}
+    Map<String,Object> draft(List<Map<String,Object>> rows) {return new HashMap<>(Map.of("soldAt","2026-09-01T10:00:00","items",rows));}
+    JsonNode preview(Actor a,List<Map<String,Object>> rows) throws Exception {return write(a,"/sale-transactions/preview",draft(rows),201);}
+    JsonNode confirm(Actor a,JsonNode p,int expected) throws Exception {return write(a,"/sale-transactions/confirm",Map.of("previewId",p.path("id").asText()),expected);}
+    String state(String c) {return jdbc.queryForObject("select status from cattle where id=?",String.class,UUID.fromString(c));}
+
+    @Test void previewDoesNotSellAndConfirmAtomicallyRecordsActualValuesAndBusinessTime() throws Exception {
+        Actor a=owner();String c=cattle(a);var p=preview(a,List.of(line(c)));
+        assertThat(p.path("totalAmount").decimalValue()).isEqualByComparingTo("25510775.06");
+        assertThat(state(c)).isEqualTo("ACTIVE");
+        var result=confirm(a,p,201);
+        assertThat(result.path("totalAmount").decimalValue()).isEqualByComparingTo("25510775.06");
+        assertThat(result.path("cattleCount").asInt()).isEqualTo(1);
+        assertThat(state(c)).isEqualTo("SOLD");
+        assertThat(jdbc.queryForObject("select effective_to from cattle_batch_memberships where farm_id=? and cattle_id=?",LocalDateTime.class,a.farm(),UUID.fromString(c)))
+                .isEqualTo(LocalDateTime.parse("2026-09-01T10:00:00"));
+        assertThat(jdbc.queryForObject("select count(*) from cattle_exit_records where cattle_id=?",Integer.class,UUID.fromString(c))).isZero();
+        assertThat(read(a,"/sale-transactions/"+result.path("id").asText(),200)).isEqualTo(result);
+        assertThat(read(a,"/sale-transactions",200).at("/page/totalElements").asLong()).isEqualTo(1);
+    }
+    @Test void replayAndAnotherPreviewCannotSellTheSameCattleTwice() throws Exception {
+        Actor a=owner();String c=cattle(a);var p=preview(a,List.of(line(c)));var other=preview(a,List.of(line(c)));
+        var first=confirm(a,p,201);assertThat(confirm(a,p,201)).isEqualTo(first);confirm(a,other,409);
+        assertThat(jdbc.queryForObject("select count(*) from sale_transactions where farm_id=?",Integer.class,a.farm())).isEqualTo(1);
+    }
+    @Test void invalidInputsAndTemporalConflictsAreRejectedBeforePreview() throws Exception {
+        Actor a=owner();String c=cattle(a);var row=line(c);
+        row.put("pricePerKg",0);write(a,"/sale-transactions/preview",draft(List.of(row)),400);
+        row=line(c);row.put("actualWeightKg",0);write(a,"/sale-transactions/preview",draft(List.of(row)),400);
+        write(a,"/sale-transactions/preview",draft(List.of(line(c),line(c))),400);
+        var body=draft(List.of(line(c)));body.put("soldAt","2025-12-31T10:00:00");write(a,"/sale-transactions/preview",body,400);
+        body.put("soldAt","2099-01-01T00:00:00");write(a,"/sale-transactions/preview",body,400);
+        jdbc.update("insert into growth_records(id,farm_id,cattle_id,measured_at,weight_kg,created_by) values (?,?,?,'2026-09-02',250,?)",UUID.randomUUID(),a.farm(),UUID.fromString(c),a.user());
+        write(a,"/sale-transactions/preview",draft(List.of(line(c))),409);
+    }
+    @Test void confirmationRechecksNewEventsAndDoesNotPartiallySell() throws Exception {
+        Actor a=owner();String c=cattle(a),d=cattle(a);var p=preview(a,List.of(line(c),line(d)));
+        jdbc.update("insert into health_records(id,farm_id,cattle_id,observed_at,symptoms,severity,created_by) values (?,?,?,'2026-09-02','Check','MILD',?)",UUID.randomUUID(),a.farm(),UUID.fromString(d),a.user());
+        confirm(a,p,409);assertThat(state(c)).isEqualTo("ACTIVE");assertThat(state(d)).isEqualTo("ACTIVE");
+        assertThat(jdbc.queryForObject("select count(*) from sale_transactions where farm_id=?",Integer.class,a.farm())).isZero();
+    }
+    @Test void expiredPreviewAndForgedConfirmationAreRejected() throws Exception {
+        Actor a=owner();var p=preview(a,List.of(line(cattle(a))));
+        write(a,"/sale-transactions/confirm",Map.of("previewId",p.path("id").asText(),"totalAmount",1),400);
+        jdbc.update("update sale_previews set expires_at=now()-interval '1 minute' where id=?",UUID.fromString(p.path("id").asText()));
+        confirm(a,p,409);
+    }
+    @Test void tenantRoleAndCreatorBindingsAreEnforced() throws Exception {
+        Actor a=owner(),b=owner();String c=cattle(a);var p=preview(a,List.of(line(c)));
+        write(b,"/sale-transactions/preview",draft(List.of(line(c))),404);confirm(b,p,404);
+        jdbc.update("insert into farm_memberships(id,farm_id,user_id,farm_role,status) values (?,?,?,'FIELD_WORKER','ACTIVE')",UUID.randomUUID(),a.farm(),b.user());
+        Actor w=new Actor(b.token(),a.farm(),b.user());confirm(w,p,403);read(w,"/sale-transactions",403);
+        jdbc.update("update farm_memberships set farm_role='FIELD_WORKER' where farm_id=? and user_id=?",b.farm(),b.user());
+        jdbc.update("update farm_memberships set farm_role='FIELD_WORKER' where farm_id=? and user_id=?",a.farm(),a.user());
+        jdbc.update("update farm_memberships set farm_role='FARM_OWNER' where farm_id=? and user_id=?",a.farm(),b.user());
+        confirm(w,p,404);
+        jdbc.update("update farm_memberships set farm_role='FIELD_WORKER' where farm_id=? and user_id=?",a.farm(),b.user());
+        jdbc.update("update farm_memberships set farm_role='FARM_OWNER' where farm_id=? and user_id=?",a.farm(),a.user());
+        jdbc.update("update farm_memberships set farm_role='FARM_OWNER' where farm_id=? and user_id=?",b.farm(),b.user());
+        var sale=confirm(a,p,201);read(b,"/sale-transactions/"+sale.path("id").asText(),404);
+        jdbc.update("update farm_memberships set status='DISABLED' where farm_id=? and user_id=?",a.farm(),a.user());confirm(a,p,403);
+    }
+    JsonNode plan(Actor a,String... cattle) throws Exception {
+        var rows=Arrays.stream(cattle).map(c->Map.of("cattleId",c,"expectedWeightKg",300,"expectedPricePerKg",80000,"preparationStatus","PLANNED")).toList();
+        return write(a,"/sale-plans",Map.of("name","Sale plan","expectedSaleDate","2026-09-01","items",rows),201);
+    }
+    @Test void partialSalePreservesSoldItemsAndCompletesOnlyWhenAllRemainingAreSold() throws Exception {
+        Actor a=owner();String c=cattle(a),d=cattle(a);var plan=plan(a,c,d);String path="/sale-plans/"+plan.path("id").asText();
+        var row=line(c);row.put("salePlanItemId",plan.at("/items/0/id").asText());confirm(a,preview(a,List.of(row)),201);
+        var partial=read(a,path,200);assertThat(partial.path("status").asText()).isEqualTo("PARTIALLY_SOLD");
+        assertThat(partial.at("/items/0/preparationStatus").asText()).isEqualTo("SOLD");
+        assertThat(partial.path("version").asLong()).isEqualTo(1);
+        var replacement=Map.of("expectedVersion",1,"items",List.of(Map.of("cattleId",d,"expectedWeightKg",310,"expectedPricePerKg",90000,"preparationStatus","READY")));
+        var edited=call(as(put(path+"/items"),a).header("Idempotency-Key",UUID.randomUUID()),replacement,200);
+        assertThat(edited.path("items").size()).isEqualTo(2);
+        assertThat(edited.path("items").findValuesAsText("preparationStatus")).contains("SOLD","READY");
+        confirm(a,preview(a,List.of(line(d))),201);
+        var complete=read(a,path,200);assertThat(complete.path("status").asText()).isEqualTo("COMPLETED");
+        assertThat(complete.at("/estimate/totalExpectedRevenue").isNull()).isTrue();
+        assertThat(complete.at("/estimate/reasons").findValuesAsText("code")).contains("PLAN_COMPLETED");
+    }
+    @Test void changingLinkedPlanAfterPreviewRequiresFreshConfirmation() throws Exception {
+        Actor a=owner();String c=cattle(a);var plan=plan(a,c);var row=line(c);row.put("salePlanItemId",plan.at("/items/0/id").asText());
+        var p=preview(a,List.of(row));
+        call(as(put("/sale-plans/"+plan.path("id").asText()),a).header("Idempotency-Key",UUID.randomUUID()),
+                Map.of("expectedVersion",0,"name","Updated","expectedSaleDate","2026-09-01"),200);
+        confirm(a,p,409);assertThat(state(c)).isEqualTo("ACTIVE");
+        confirm(a,preview(a,List.of(row)),201);
+    }
+    @Test void lateAuditFailureRollsBackSaleStatusMembershipPlanAndReceipt() throws Exception {
+        Actor a=owner();String c=cattle(a);var plan=plan(a,c);var p=preview(a,List.of(line(c)));
+        String constraint="reject_sale_"+UUID.randomUUID().toString().replace("-","");
+        jdbc.execute("alter table operations_audit_logs add constraint "+constraint+" check (farm_id<>'"+a.farm()+"'::uuid or source_type<>'SALE') not valid");
+        try {confirm(a,p,409);} finally {jdbc.execute("alter table operations_audit_logs drop constraint "+constraint);}
+        assertThat(state(c)).isEqualTo("ACTIVE");
+        assertThat(jdbc.queryForObject("select count(*) from cattle_batch_memberships where cattle_id=? and effective_to is null",Integer.class,UUID.fromString(c))).isEqualTo(1);
+        assertThat(read(a,"/sale-plans/"+plan.path("id").asText(),200)).isEqualTo(plan);
+        assertThat(jdbc.queryForObject("select count(*) from sale_transactions where farm_id=?",Integer.class,a.farm())).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from cattle_sale_items where farm_id=?",Integer.class,a.farm())).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from cattle_command_receipts where farm_id=? and route='/sale-transactions/confirm'",Integer.class,a.farm())).isZero();
+        confirm(a,p,201);
+    }
+    @Test void concurrentDifferentPreviewsHaveExactlyOneSuccessfulSale() throws Exception {
+        Actor a=owner();String c=cattle(a);var one=preview(a,List.of(line(c)));var two=preview(a,List.of(line(c)));
+        var gate=new CountDownLatch(1);
+        try(var pool=Executors.newFixedThreadPool(2)) {
+            var futures=new ArrayList<Future<Integer>>();
+            for(var p:List.of(one,two))futures.add(pool.submit(()->{
+                gate.await();return mvc.perform(as(post("/sale-transactions/confirm"),a).header("Idempotency-Key",UUID.randomUUID()).contentType("application/json")
+                        .content(json.writeValueAsString(Map.of("previewId",p.path("id").asText())))).andReturn().getResponse().getStatus();
+            }));
+            gate.countDown();assertThat(List.of(futures.get(0).get(15,TimeUnit.SECONDS),futures.get(1).get(15,TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(201,409);
+        }
+        assertThat(jdbc.queryForObject("select count(*) from cattle_sale_items where cattle_id=?",Integer.class,UUID.fromString(c))).isEqualTo(1);
+    }
+    @Test void currentMembershipAndAllIndividualEventKindsProtectBackdatedSales() throws Exception {
+        Actor a=owner();
+        List<String> inserts=List.of(
+                "insert into care_records(id,farm_id,cattle_id,performed_at,content,result,created_by) values (?,?,?,'2026-09-02','Care','Done',?)",
+                "insert into vaccination_records(id,farm_id,cattle_id,vaccinated_at,vaccine_name,dosage,created_by) values (?,?,?,'2026-09-02','Vaccine','1ml',?)",
+                "insert into treatment_records(id,farm_id,cattle_id,started_at,ended_at,condition_description,dosage,created_by) values (?,?,?,'2026-08-30','2026-09-02','Check','No medication',?)"
+        );
+        for(String sql:inserts) {
+            String c=cattle(a);jdbc.update(sql,UUID.randomUUID(),a.farm(),UUID.fromString(c),a.user());
+            write(a,"/sale-transactions/preview",draft(List.of(line(c))),409);
+        }
+        String changed=cattle(a);
+        jdbc.update("update cattle_batch_memberships set effective_from='2026-09-02' where cattle_id=?",UUID.fromString(changed));
+        write(a,"/sale-transactions/preview",draft(List.of(line(changed))),409);
+    }
+    @Test void plannedFutureWorkDoesNotPreventSaleAndLaterAnimalWritesAreBlocked() throws Exception {
+        Actor a=owner();String c=cattle(a);
+        jdbc.update("insert into care_schedules(id,farm_id,cattle_id,task_content,scheduled_at,priority,status,created_by) values (?,?,?,'Planned care','2026-09-10','NORMAL','PLANNED',?)",UUID.randomUUID(),a.farm(),UUID.fromString(c),a.user());
+        var p=preview(a,List.of(line(c)));confirm(a,p,201);
+        write(a,"/cattle/"+c+"/growth-records",Map.of("measuredAt","2026-09-02T10:00:00","weightKg",350),409);
+        assertThatThrownBy(()->jdbc.update("insert into cattle_exit_records(id,farm_id,cattle_id,exit_type,exited_at,reason,confirmed_by) values (?,?,?,'DEATH','2026-09-03','No double terminal',?)",
+                UUID.randomUUID(),a.farm(),UUID.fromString(c),a.user())).isInstanceOf(DataIntegrityViolationException.class);
+    }
+    @Test void snapshotsAreImmutableAndRepeatedConfirmationKeyCannotChangePreview() throws Exception {
+        Actor a=owner();String c=cattle(a);var p=preview(a,List.of(line(c)));
+        var body=Map.of("previewId",p.path("id").asText());
+        var first=call(as(post("/sale-transactions/confirm"),a).header("Idempotency-Key","confirm-key"),body,201);
+        assertThat(call(as(post("/sale-transactions/confirm"),a).header("Idempotency-Key","confirm-key"),body,201)).isEqualTo(first);
+        call(as(post("/sale-transactions/confirm"),a).header("Idempotency-Key","confirm-key"),Map.of("previewId",UUID.randomUUID()),409);
+        assertThatThrownBy(()->jdbc.update("update cattle_sale_items set price_per_kg=1 where cattle_id=?",UUID.fromString(c)))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        read(a,"/sale-transactions?size=51",400);read(a,"/sale-transactions?page=-1",400);
+    }
+    @Test void saleUpdatesOtherOpenPlansWithoutRevivingCancelledPlans() throws Exception {
+        Actor a=owner();String c=cattle(a);var one=plan(a,c);var cancelled=plan(a,c);
+        write(a,"/sale-plans/"+cancelled.path("id").asText()+"/cancel",Map.of("expectedVersion",0,"reason","Not needed"),200);
+        confirm(a,preview(a,List.of(line(c))),201);
+        assertThat(read(a,"/sale-plans/"+one.path("id").asText(),200).path("status").asText()).isEqualTo("COMPLETED");
+        assertThat(read(a,"/sale-plans/"+cancelled.path("id").asText(),200).path("status").asText()).isEqualTo("CANCELLED");
+    }
+    @Test void oppositeTerminalRecordBlocksSaleEvenIfLegacyStatusIsStillActive() throws Exception {
+        Actor a=owner();String c=cattle(a);var p=preview(a,List.of(line(c)));
+        jdbc.update("insert into cattle_exit_records(id,farm_id,cattle_id,exit_type,exited_at,reason,confirmed_by) values (?,?,?,'DEATH','2026-08-31','Recorded exit',?)",UUID.randomUUID(),a.farm(),UUID.fromString(c),a.user());
+        confirm(a,p,409);
+        assertThat(jdbc.queryForObject("select count(*) from cattle_sale_items where cattle_id=?",Integer.class,UUID.fromString(c))).isZero();
+    }
+}
