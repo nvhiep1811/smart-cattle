@@ -10,6 +10,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.web.firewall.RequestRejectedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -94,6 +95,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({HttpMessageNotReadableException.class,
             MethodArgumentTypeMismatchException.class})
     public ResponseEntity<ApiResponse<Void>> handleMalformedInput(Exception ex) {
+        return ResponseEntity.badRequest().body(ApiResponse.error(ErrorCode.INVALID_INPUT));
+    }
+
+    @ExceptionHandler(RequestRejectedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleRejectedRequest(RequestRejectedException ex) {
+        log.warn("Rejected request: {}", ex.getMessage());
         return ResponseEntity.badRequest().body(ApiResponse.error(ErrorCode.INVALID_INPUT));
     }
 }
