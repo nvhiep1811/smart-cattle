@@ -1,0 +1,207 @@
+package com.smartcattle.core_service;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.persistence.EntityManager;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import org.springframework.transaction.annotation.Propagation;
+import com.smartcattle.core_service.domain.auth.entity.User;
+import com.smartcattle.core_service.domain.auth.repository.UserRepository;
+import com.smartcattle.core_service.domain.auth.service.JwtService;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Transactional
+class SubscriptionOrderIntegrationTest {
+    @Autowired MockMvc mvc;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired ObjectMapper json;
+    @Autowired EntityManager entities;
+    @Autowired UserRepository users;
+    @Autowired JwtService tokens;
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void simultaneousIdenticalRequestsCommitOneOrder() throws Exception {
+        UUID farm = UUID.randomUUID();
+        UUID planId = null;
+        User user = null;
+        var executor = Executors.newFixedThreadPool(2);
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch go = new CountDownLatch(1);
+        try {
+            String name = "concurrent_order_" + UUID.randomUUID();
+            user = users.saveAndFlush(User.builder().username(name).email(name + "@example.test")
+                    .password("unused-test-hash").build());
+            jdbc.update("INSERT INTO farms(id,name) VALUES (?,'Concurrent order farm')", farm);
+            jdbc.update("INSERT INTO farm_memberships(id,farm_id,user_id,farm_role) VALUES (?,?,?,'FARM_OWNER')",
+                    UUID.randomUUID(), farm, user.getId());
+            planId = plan();
+            Actor owner = new Actor(farm, user.getId(), "Bearer " + tokens.generateToken(user));
+            UUID selected = planId;
+            String key = UUID.randomUUID().toString();
+            var first = executor.submit(() -> {
+                ready.countDown();
+                if (!go.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Start timeout");
+                return prepare(owner, key, selected, "PURCHASE");
+            });
+            var second = executor.submit(() -> {
+                ready.countDown();
+                if (!go.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Start timeout");
+                return prepare(owner, key, selected, "PURCHASE");
+            });
+            assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+            go.countDown();
+            assertThat(first.get(20, TimeUnit.SECONDS)).isEqualTo(second.get(20, TimeUnit.SECONDS));
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM subscription_orders WHERE farm_id=?", Integer.class, farm)).isEqualTo(1);
+        } finally {
+            go.countDown();
+            executor.shutdown();
+            if (!executor.awaitTermination(25, TimeUnit.SECONDS)) {
+                executor.shutdownNow();
+                assertThat(executor.awaitTermination(5, TimeUnit.SECONDS)).isTrue();
+            }
+            jdbc.update("DELETE FROM subscription_orders WHERE farm_id=?", farm);
+            jdbc.update("DELETE FROM farm_memberships WHERE farm_id=?", farm);
+            jdbc.update("DELETE FROM farms WHERE id=?", farm);
+            if (planId != null) jdbc.update("DELETE FROM service_plans WHERE id=?", planId);
+            if (user != null) users.deleteById(user.getId());
+        }
+    }
+
+    @Test void workersAndSuspendedFarmsCannotPrepareOrders() throws Exception {
+        Actor a = actor(); UUID p = plan();
+        jdbc.update("UPDATE farm_memberships SET farm_role='FIELD_WORKER' WHERE user_id=?", a.user()); entities.clear();
+        mvc.perform(post(a.route()).header("Authorization", a.token()).header("Idempotency-Key", "worker")
+                .contentType("application/json").content(body(p, 0, "PURCHASE"))).andExpect(status().isForbidden());
+        jdbc.update("UPDATE farm_memberships SET farm_role='FARM_OWNER' WHERE user_id=?", a.user());
+        jdbc.update("UPDATE farms SET status='SUSPENDED' WHERE id=?", a.farm()); entities.clear();
+        mvc.perform(post(a.route()).header("Authorization", a.token()).header("Idempotency-Key", "suspended")
+                .contentType("application/json").content(body(p, 0, "PURCHASE"))).andExpect(status().isForbidden());
+    }
+
+    record Actor(UUID farm, UUID user, String token) {
+        String route() { return "/farms/" + farm + "/subscription/orders"; }
+    }
+
+    private Actor actor() throws Exception {
+        String name = "order_" + UUID.randomUUID().toString().replace("-", "");
+        JsonNode data = json.readTree(mvc.perform(post("/onboarding/farms")
+                .with(r -> { r.setRemoteAddr(name); return r; }).contentType("application/json")
+                .content(json.writeValueAsString(Map.of("username", name, "email", name + "@example.test",
+                        "password", "StrongPass!123", "farmName", "Order test farm"))))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).path("data");
+        return new Actor(UUID.fromString(data.path("user").path("memberships").get(0).path("farmId").asText()),
+                UUID.fromString(data.path("user").path("id").asText()), "Bearer " + data.path("token").asText());
+    }
+
+    private UUID plan() {
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO service_plans(id,code,name,price,currency,billing_period_months,status,features,limits)
+                VALUES (?,?,'Paid offer',250000,'VND',3,'ACTIVE','["REPORTING"]','{"cattle":50}')
+                """, id, "ORDER_" + id.toString().replace("-", ""));
+        return id;
+    }
+
+    private String body(UUID plan, long version, String operation) throws Exception {
+        return json.writeValueAsString(Map.of("planId", plan, "expectedPlanVersion", version, "operation", operation));
+    }
+
+    private JsonNode prepare(Actor owner, String key, UUID plan, String operation) throws Exception {
+        return json.readTree(mvc.perform(post(owner.route()).header("Authorization", owner.token())
+                .header("Idempotency-Key", key).contentType("application/json").content(body(plan, 0, operation)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).path("data");
+    }
+
+    @Test void snapshotsServerTermsAndReplaysWithoutActivatingSubscription() throws Exception {
+        Actor a = actor(); UUID p = plan(); String key = UUID.randomUUID().toString();
+        JsonNode first = prepare(a, key, p, "PURCHASE");
+        assertThat(first.path("status").asText()).isEqualTo("PREPARED");
+        assertThat(first.path("offer").path("price").decimalValue()).isEqualByComparingTo("250000");
+        assertThat(first.path("offer").path("billingPeriodMonths").asInt()).isEqualTo(3);
+        assertThat(first.path("offer").path("limits").path("cattle").asInt()).isEqualTo(50);
+        jdbc.update("UPDATE service_plans SET name='Changed',price=900000,status='DISABLED',version=version+1 WHERE id=?", p);
+        assertThat(prepare(a, key, p, "PURCHASE")).isEqualTo(first);
+        JsonNode fetched = json.readTree(mvc.perform(get(a.route() + "/" + first.path("id").asText())
+                .header("Authorization", a.token())).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString()).path("data");
+        assertThat(fetched).isEqualTo(first);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM subscription_orders WHERE farm_id=?", Integer.class, a.farm())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT service_plan_id::text FROM farm_subscriptions WHERE farm_id=? AND status='ACTIVE'", String.class, a.farm()))
+                .isEqualTo("00000000-0000-0000-0000-000000000001");
+    }
+
+    @Test void rejectsChangedPayloadAndSecondUnresolvedOrder() throws Exception {
+        Actor a = actor(); UUID p = plan(); UUID other = plan(); String key = UUID.randomUUID().toString();
+        prepare(a, key, p, "PURCHASE");
+        for (String nextKey : new String[]{key, UUID.randomUUID().toString()}) {
+            mvc.perform(post(a.route()).header("Authorization", a.token()).header("Idempotency-Key", nextKey)
+                    .contentType("application/json").content(body(other, 0, "PURCHASE"))).andExpect(status().isConflict());
+        }
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM subscription_orders WHERE farm_id=?", Integer.class, a.farm())).isEqualTo(1);
+    }
+
+    @Test void rejectsStaleDisabledFreeAndInvalidRequests() throws Exception {
+        Actor a = actor(); UUID p = plan();
+        mvc.perform(post(a.route()).header("Authorization", a.token()).header("Idempotency-Key", "stale")
+                .contentType("application/json").content(body(p, 1, "PURCHASE"))).andExpect(status().isConflict());
+        jdbc.update("UPDATE service_plans SET status='DISABLED' WHERE id=?", p);
+        mvc.perform(post(a.route()).header("Authorization", a.token()).header("Idempotency-Key", "disabled")
+                .contentType("application/json").content(body(p, 0, "PURCHASE"))).andExpect(status().isConflict());
+        mvc.perform(post(a.route()).header("Authorization", a.token()).header("Idempotency-Key", "free")
+                .contentType("application/json").content(body(UUID.fromString("00000000-0000-0000-0000-000000000001"), 0, "PURCHASE")))
+                .andExpect(status().isConflict());
+        mvc.perform(post(a.route()).header("Authorization", a.token()).contentType("application/json")
+                .content(body(p, 0, "PURCHASE"))).andExpect(status().isBadRequest());
+        mvc.perform(post(a.route()).header("Authorization", a.token()).header("Idempotency-Key", "invalid")
+                .contentType("application/json").content("{\"operation\":\"PURCHASE\"}")).andExpect(status().isBadRequest());
+    }
+
+    @Test void authorizationAppliesToCreationReadAndReplay() throws Exception {
+        Actor a = actor(); Actor b = actor(); UUID p = plan(); String key = UUID.randomUUID().toString();
+        JsonNode order = prepare(a, key, p, "PURCHASE");
+        String route = a.route() + "/" + order.path("id").asText();
+        mvc.perform(get(route)).andExpect(status().isUnauthorized());
+        mvc.perform(get(route).header("Authorization", b.token())).andExpect(status().isForbidden());
+        mvc.perform(get(b.route() + "/" + order.path("id").asText()).header("Authorization", b.token())).andExpect(status().isNotFound());
+        mvc.perform(post(a.route()).header("Authorization", b.token()).header("Idempotency-Key", key)
+                .contentType("application/json").content(body(p, 0, "PURCHASE"))).andExpect(status().isForbidden());
+        mvc.perform(get(route).header("Authorization", a.token()).header("X-Farm-Id", b.farm())).andExpect(status().isBadRequest());
+        jdbc.update("UPDATE farm_memberships SET status='DISABLED' WHERE user_id=?", a.user()); entities.clear();
+        mvc.perform(post(a.route()).header("Authorization", a.token()).header("Idempotency-Key", key)
+                .contentType("application/json").content(body(p, 0, "PURCHASE"))).andExpect(status().isForbidden());
+    }
+
+    @Test void renewalAndChangeBindExistingExpiry() throws Exception {
+        Actor a = actor(); UUID p = plan(); UUID other = plan();
+        jdbc.update("UPDATE farm_subscriptions SET service_plan_id=?,expires_at='2090-01-01Z' WHERE farm_id=?", p, a.farm());
+        mvc.perform(post(a.route()).header("Authorization", a.token()).header("Idempotency-Key", "wrong-operation")
+                .contentType("application/json").content(body(other, 0, "PURCHASE"))).andExpect(status().isConflict());
+        JsonNode renewal = prepare(a, "renewal", p, "RENEW");
+        assertThat(renewal.path("basisExpiresAt").asText()).isEqualTo("2090-01-01T00:00:00Z");
+        jdbc.update("UPDATE subscription_orders SET created_at='2020-01-01Z',expires_at='2020-01-02Z' WHERE farm_id=?", a.farm());
+        JsonNode change = prepare(a, "change", other, "CHANGE");
+        assertThat(change.path("basisExpiresAt").asText()).isEqualTo("2090-01-01T00:00:00Z");
+        assertThat(jdbc.queryForObject("SELECT status FROM subscription_orders WHERE id=?", String.class,
+                UUID.fromString(renewal.path("id").asText()))).isEqualTo("EXPIRED");
+        JsonNode replay = prepare(a, "renewal", p, "RENEW");
+        assertThat(replay.path("id").asText()).isEqualTo(renewal.path("id").asText());
+        assertThat(replay.path("status").asText()).isEqualTo("EXPIRED");
+    }
+}
