@@ -1,5 +1,7 @@
 # Phase 1E.1 — Vision foundation checkpoint
 
+> **Cập nhật 2026-09-23:** AI Service hiện có backend ONNX `smartcattle_skin_1.0.0.onnx` và metadata đi kèm; `ai_service.main:app` nạp model qua `create_default_backend`. Các mô tả “chưa có backend/model” bên dưới là checkpoint lịch sử của giai đoạn foundation và được thay thế bởi trạng thái hiện tại này. Việc gọi xuyên suốt Core → AI Service → lưu lịch sử → giao diện vẫn cần smoke test tích hợp.
+
 Entrypoint `ai_service.main:app` đã sử dụng `ai_service.application:create_app`; các demo ngoài phạm vi đã bị loại bỏ. Bản source này đã qua build image và smoke Uvicorn trong container kiểm thử riêng. Không suy ra container triển khai hiện có đã được thay image hoặc cập nhật cấu hình tương ứng.
 
 ## Đã triển khai trong factory
@@ -7,10 +9,10 @@ Entrypoint `ai_service.main:app` đã sử dụng `ai_service.application:create
 | Route | Hành vi |
 | --- | --- |
 | GET /health, /api/v1/ai/health | 200, status UP: process phục vụ được request, không tuyên bố model sẵn sàng |
-| GET /api/v1/ai/ready | 503 MODEL_NOT_READY: chưa có backend suy luận |
-| POST /api/v1/ai/diagnose | Xác thực service, kiểm tra multipart/ảnh; ảnh hợp lệ vẫn trả 503 MODEL_NOT_READY |
+| GET /api/v1/ai/ready | 200 khi model đã nạp và service token được cấu hình; nếu không, trả 503 `MODEL_NOT_READY` hoặc `SERVICE_NOT_CONFIGURED` |
+| POST /api/v1/ai/diagnose | Yêu cầu service token và một ảnh hợp lệ; khi model sẵn sàng, trả kết quả theo schema `DiagnosisResponse` |
 
-Core là bên gọi route nội bộ này; không phải browser/mobile gọi trực tiếp. AI không lấy URL ngoài, không truy cập R2, CSDL hoặc LLM. Quyền người dùng/farm/cattle thuộc Core khi triển khai integration.
+Core là bên gọi route nội bộ này; browser/mobile không gọi trực tiếp. AI không lấy URL ngoài, không truy cập R2, CSDL hoặc LLM. Core xác thực người dùng, kiểm tra quyền/farm/cattle và quản lý lưu trữ/lịch sử chẩn đoán.
 
 ## Cấu hình máy chủ
 
@@ -21,6 +23,10 @@ Core là bên gọi route nội bộ này; không phải browser/mobile gọi tr
 | AI_MAX_REQUEST_BYTES | 11534336 | 11 MiB/toàn multipart request, inclusive |
 | AI_MAX_IMAGE_PIXELS | 20000000 | Giới hạn width × height trước full decode |
 | AI_MAX_INFLIGHT_REQUESTS | 1 | Số POST đang xử lý tối đa trong mỗi process; hợp lệ từ 1 đến 16 |
+| AI_MODEL_PATH | `src/ai_service/models/smartcattle_skin_1.0.0.onnx` | Đường dẫn artifact ONNX; có thể ghi đè theo môi trường |
+| AI_MODEL_METADATA_PATH | `src/ai_service/models/smartcattle_skin_1.0.0.json` | Metadata lớp, tiền xử lý và ngưỡng quyết định |
+| AI_DISABLE_MODEL | `false` | Đặt `true` để tắt backend; readiness khi đó trả 503 |
+| AI_ONNX_THREADS | `1` | Số luồng intra-op của ONNX Runtime |
 
 Token là chuỗi ASCII không có whitespace đầu/cuối, so sánh constant-time. Mọi POST trong sub-app AI yêu cầu duy nhất một header `X-Service-Token`; thiếu/sai/lặp header trả401 trước khi đọc body. Quy tắc không phụ thuộc path hoặc mount prefix/root_path; GET health/readiness không yêu cầu token. Các giới hạn phải dương, file limit không vượt request limit. Secret phải được quản lý ngoài repo; chưa có tính năng rotation hoặc mTLS trong foundation này.
 
@@ -28,13 +34,13 @@ Body cap đếm từng ASGI chunk, không tin riêng Content-Length. Content-Len
 
 ## Ảnh và lỗi
 
-Chỉ một field file tên `file`; trường thừa hoặc file thứ hai bị từ chối422. Chấp nhận JPEG/PNG một frame, nội dung giải mã khớp MIME. Reject ảnh rỗng/hỏng400, loại không hỗ trợ hoặc MIME mismatch415, quá byte/pixel413, alpha/transparency hoặc nhiều frame400. EXIF orientation được áp dụng, chuyển RGB và bỏ metadata; chưa resize/crop/normalize cho một mô hình chưa xác định.
+Chỉ một field file tên `file`; trường thừa hoặc file thứ hai bị từ chối422. Chấp nhận JPEG/PNG một frame, nội dung giải mã khớp MIME. Reject ảnh rỗng/hỏng400, loại không hỗ trợ hoặc MIME mismatch415, quá byte/pixel413, alpha/transparency hoặc nhiều frame400. EXIF orientation được áp dụng, chuyển RGB và bỏ metadata. ONNX backend hiện resize cạnh ngắn lên 256, center-crop 224×224 và chuẩn hóa ImageNet theo metadata model.
 
 Lỗi có envelope `code`, `message`, `data: null`. Không trả nhãn/confidence giả cho ảnh hợp lệ; không suy diễn ảnh là da bò chỉ vì decode được. Metadata ảnh, filename và token không được đưa vào nội dung lỗi đầu vào.
 
 ## Hợp đồng inference trong factory
 
-Backend được tạo một lần khi app bắt đầu lifespan và được đóng khi lifespan kết thúc. Khởi tạo, suy luận và đóng backend chạy qua thread pool. Ảnh RGB truyền vào backend được đóng sau suy luận kể cả khi lỗi; backend không được giữ ảnh này để sử dụng sau khi trả về. Production mặc định chưa có backend. Test double chỉ được truyền qua `backend_factory`, không có biến môi trường bật kết quả giả.
+Backend được tạo một lần khi app bắt đầu lifespan và được đóng khi lifespan kết thúc. Khởi tạo, suy luận và đóng backend chạy qua thread pool. Ảnh RGB truyền vào backend được đóng sau suy luận kể cả khi lỗi; backend không được giữ ảnh này để sử dụng sau khi trả về. Entrypoint hiện nạp ONNX backend mặc định; nếu thiếu artifact hoặc khởi tạo thất bại, readiness vẫn không sẵn sàng. Test double chỉ được truyền qua `backend_factory`, không có biến môi trường bật kết quả giả.
 
 Backend trả `predicted_label`, `confidence`, `model_version`; runtime kiểm tra schema nghiêm ngặt trước khi tạo kết quả. Nhãn ngoài LSD/HEALTHY, confidence ngoài 0–100 hoặc không hữu hạn, phiên bản rỗng, trường thiếu/thừa đều bị từ chối với500 INFERENCE_FAILED. Lỗi backend cũng trả mã này, không đưa exception hoặc đường dẫn nội bộ ra response.
 
@@ -61,4 +67,4 @@ Checkpoint Task2: 26 tests pass (health/readiness, auth, multipart/file limits, 
 
 Checkpoint Task3 ngày 2026-09-11: đã bổ sung port/lifespan, output validation, admission guard, cleanup ảnh và OpenAPI success/error schema. Test entrypoint đã tái hiện RED (readiness404), sau khi chuyển main toàn bộ36tests đạt trên Windows và trong image Linux. Compileall và diff whitespace check trong phạm vi sửa đạt. Build image `smartcattle-ai:phase1e1-verify-20260911` thành công; smoke qua Uvicorn thật xác nhận health200, readiness503 MODEL_NOT_READY, thiếu token401, multipart PNG hợp lệ503 MODEL_NOT_READY và không còn route demo. Container kiểm thử không có mạng ngoài, chỉ mount tests read-only và tự xóa; không dùng secret thật hoặc volume dữ liệu.
 
-Người dùng đã chấp thuận review trực tiếp thay lượt subagent bị giới hạn sử dụng. Review trực tiếp bao phủ boundary/auth, schema/error, lifecycle, admission và entrypoint; không ghi nhận đây là review độc lập. Foundation đã qua các kiểm tra nêu trên. Hard timeout, cancellation/shutdown khi backend treo và kiểm thử tải chưa được xác nhận. Chưa có artifact mô hình thật, bằng chứng độ chính xác hoặc độ trễ end-to-end UC10; không dùng checkpoint này để tuyên bố hoàn tất toàn bộ Phase1E.
+Người dùng đã chấp thuận review trực tiếp thay lượt subagent bị giới hạn sử dụng. Review trực tiếp bao phủ boundary/auth, schema/error, lifecycle, admission và entrypoint; không ghi nhận đây là review độc lập. Foundation đã qua các kiểm tra nêu trên. Hard timeout, cancellation/shutdown khi backend treo và kiểm thử tải chưa được xác nhận. Model metadata hiện lưu metric validation/test, nhưng cần đối chiếu với báo cáo đánh giá và cách tách dữ liệu trước khi dùng làm kết luận học thuật. Tích hợp end-to-end Core → ONNX → lưu lịch sử → Web/Mobile và tải đồng thời vẫn là các gate riêng; không dùng kiểm thử nội bộ AI Service để tuyên bố UC10 hoặc toàn bộ Phase 2 hoàn tất.

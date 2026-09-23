@@ -1,0 +1,151 @@
+openapi: 3.1.0
+info:
+  title: SmartCattle Offline Bootstrap
+  version: 1.0.0
+  description: >-
+    Phase 2D.3c2 with 2D.3d2 access-race hardening. Materialized immutable
+    initial dataset, not a live paginated query. Follow changesCursor with
+    /sync/changes. Retention cleanup is implemented in 2D.3c4; release benchmarks
+    and mobile integration remain separate gates.
+servers:
+  - url: http://localhost:8080/api/v1
+security:
+  - bearerAuth: []
+paths:
+  /sync/bootstrap:
+    post:
+      operationId: createOfflineSnapshot
+      summary: Create a bounded snapshot for an active owned device
+      description: >-
+        Captures watermark and all authorized offline projections in one
+        REPEATABLE READ transaction, then commits before returning. Does not
+        return domain data or an ACK-able cursor. Replaces only this device's
+        previous temporary snapshot. TTL one hour; maximum 100000 items and
+        64 MiB serialized payload (deployment may lower these caps); transaction
+        timeout 30 seconds. No truncated snapshot is returned. Limit 5/minute/IP.
+      parameters:
+        - $ref: '#/components/parameters/Farm'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [deviceId]
+              properties:
+                deviceId: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Snapshot committed; fetch first page using snapshotCursor
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, code, message, data]
+                properties:
+                  success: {type: boolean, const: true}
+                  code: {type: string, const: SUCCESS}
+                  message: {type: string}
+                  data:
+                    type: object
+                    required: [snapshotCursor, expiresAt]
+                    properties:
+                      snapshotCursor: {$ref: '#/components/schemas/Cursor'}
+                      expiresAt: {type: string, format: date-time}
+        '400': {description: Invalid input or missing X-Farm-Id}
+        '401': {description: Authentication required or session unusable}
+        '403': {description: Inactive or forbidden user/farm/membership/device}
+        '409': {description: 'CONFLICT: concurrent snapshot or access-grant change; no replacement committed. Retry bootstrap as a new request, which rechecks current permissions.'}
+        '413': {description: SYNC_SNAPSHOT_TOO_LARGE; all snapshot writes and replacement rolled back}
+        '429': {description: Rate limit exceeded}
+        '503': {description: Snapshot creation timed out or rate-limit service unavailable}
+    get:
+      operationId: readOfflineSnapshotPage
+      summary: Read an immutable page and recheck current permissions
+      description: >-
+        Uses only stored snapshot items, never live domain rows. Every request
+        validates binding, current scope version, role, protocol, expiry and
+        retention floor. Page tokens are not accepted by /sync/ack, even after
+        the snapshot completes. Only changesCursor on the last page is ACK-able.
+        Persist pages into a staging cache. Replace cache atomically only at the
+        end, preserve the independent offline command queue, then ACK.
+        Limit 120 requests/minute/IP. Repeating a page keeps its item contents;
+        response cursor strings may differ.
+      parameters:
+        - $ref: '#/components/parameters/Farm'
+        - in: query
+          name: deviceId
+          required: true
+          schema: {type: string, format: uuid}
+        - in: query
+          name: cursor
+          required: true
+          schema: {$ref: '#/components/schemas/Cursor'}
+        - in: query
+          name: limit
+          schema: {type: integer, minimum: 1, maximum: 200, default: 100}
+      responses:
+        '200':
+          description: Stable snapshot page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, code, message, data]
+                properties:
+                  success: {type: boolean, const: true}
+                  code: {type: string, const: SUCCESS}
+                  message: {type: string}
+                  data:
+                    type: object
+                    required: [items, totalItems, hasMore, nextPageCursor, changesCursor]
+                    properties:
+                      items:
+                        type: array
+                        maxItems: 200
+                        items: {$ref: '#/components/schemas/Item'}
+                      totalItems: {type: integer, minimum: 0, maximum: 100000}
+                      hasMore: {type: boolean}
+                      nextPageCursor:
+                        type: [string, 'null']
+                        description: Non-null only when hasMore is true; never fabricate an offset
+                      changesCursor:
+                        type: [string, 'null']
+                        description: Non-null only after last page, bound to snapshot watermark; accepted by /sync/ack
+        '400': {description: INVALID_INPUT or SYNC_CURSOR_INVALID; unknown/replaced/wrong-binding/tampered page token}
+        '401': {description: Authentication required or session unusable}
+        '403': {description: Current access or device binding no longer valid}
+        '409': {description: SYNC_SCOPE_CHANGED; lock cache and bootstrap again}
+        '410': {description: SYNC_BOOTSTRAP_REQUIRED; snapshot expired, protocol changed or watermark below retention floor}
+        '429': {description: Rate limit exceeded}
+        '503': {description: Rate-limit service unavailable}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  parameters:
+    Farm:
+      in: header
+      name: X-Farm-Id
+      required: true
+      schema: {type: string, format: uuid}
+  schemas:
+    Cursor:
+      type: string
+      pattern: '^[A-Za-z0-9_-]{43}$'
+      description: Opaque random token; persisted only as a server-side hash
+    Item:
+      type: object
+      required: [entityType, entityId, data]
+      properties:
+        entityType:
+          type: string
+          enum: [CATTLE, BARN, PRODUCTION_BATCH, GROWTH_RECORD, FEED_TYPE, FEEDING_SCHEDULE, DAILY_FEED_LOG, CARE_SCHEDULE, CARE_RECORD, VACCINATION_SCHEDULE, VACCINATION_TARGET, VACCINATION_RECORD, WORK_TASK]
+        entityId: {type: string, format: uuid}
+        data:
+          type: object
+          description: >-
+            Explicit offline record allowlist in SyncCoreProjections and
+            SyncOperationProjections. Does not contain purchasePrice,
+            referencePrice, unitPrice, costAmount, occupancy or adgKgPerDay.
+            Audit timestamps are UTC instants; business dates/times retain
+            their LocalDate/LocalTime/LocalDateTime semantics.

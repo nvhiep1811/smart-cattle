@@ -1,0 +1,198 @@
+openapi: 3.1.0
+info:
+  title: SmartCattle Local Subscription Orders
+  version: 1.0.0
+  description: Owner-only subscription order preparation, PayOS checkout dispatch and reconciliation. Paid activation requires verified settlement.
+servers:
+  - url: http://localhost:8080/api/v1
+security:
+  - bearerAuth: []
+paths:
+  /farms/{farmId}/subscription/orders:
+    parameters:
+      - $ref: '#/components/parameters/Farm'
+      - $ref: '#/components/parameters/Selector'
+    post:
+      operationId: prepareSubscriptionOrder
+      summary: Prepare an immutable paid-offer snapshot
+      description: |
+        FARM_OWNER of an active farm required. Same farm/actor/key and identical plan/version/operation
+        returns the existing order even after catalog changes or expiry. A different payload returns 409.
+        Only one unexpired local order per farm. Price and terms come from the server catalog.
+        PURCHASE requires no effective paid subscription. RENEW requires the same finite active paid plan;
+        CHANGE requires a different paid plan. Neither operation changes subscription rights here.
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: {type: string, pattern: '^[A-Za-z0-9._:-]{1,128}$'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [planId, expectedPlanVersion, operation]
+              properties:
+                planId: {type: string, format: uuid}
+                expectedPlanVersion: {type: integer, format: int64, minimum: 0}
+                operation: {type: string, enum: [PURCHASE, RENEW, CHANGE]}
+      responses:
+        '200': {$ref: '#/components/responses/Order'}
+        '400': {description: Invalid request or mismatched farm selector}
+        '401': {description: Authentication required}
+        '403': {description: Active farm owner access required}
+        '404': {description: Service plan not found}
+        '409': {description: 'Stale or unavailable offer, operation mismatch, conflicting key or unresolved order'}
+  /farms/{farmId}/subscription/orders/{orderId}:
+    parameters:
+      - $ref: '#/components/parameters/Farm'
+      - $ref: '#/components/parameters/Selector'
+      - in: path
+        name: orderId
+        required: true
+        schema: {type: string, format: uuid}
+    get:
+      operationId: getSubscriptionOrder
+      summary: Read a local order within the owner's farm
+      description: Expiry is reflected in the response without updating the row. No payment status is inferred.
+      responses:
+        '200': {$ref: '#/components/responses/Order'}
+        '400': {description: Invalid UUID or mismatched farm selector}
+        '401': {description: Authentication required}
+        '403': {description: Active farm owner access required}
+        '404': {description: Order not found within the authorized farm}
+  /farms/{farmId}/subscription/orders/{orderId}/checkout:
+    parameters:
+      - $ref: '#/components/parameters/Farm'
+      - $ref: '#/components/parameters/Selector'
+      - in: path
+        name: orderId
+        required: true
+        schema: {type: string, format: uuid}
+    post:
+      operationId: createSubscriptionCheckout
+      summary: Create or replay a PayOS checkout link
+      description: |
+        FARM_OWNER access is required. The local dispatch intent is committed before the provider
+        request. A replay returns the recorded provider link and never creates a second link.
+        The response only exposes a checkout URL and QR value returned by PayOS; it does not prove payment.
+        The endpoint is available only when PayOS merchant configuration is enabled.
+      responses:
+        '200': {$ref: '#/components/responses/Checkout'}
+        '400': {description: Invalid UUID or mismatched farm selector}
+        '401': {description: Authentication required}
+        '403': {description: Active farm owner access required}
+        '404': {description: Order not found within the authorized farm}
+        '409': {description: Conflicting or unresolved provider dispatch state}
+        '503': {description: PayOS checkout is disabled or unavailable}
+  /farms/{farmId}/subscription/orders/{orderId}/reconcile:
+    parameters:
+      - $ref: '#/components/parameters/Farm'
+      - $ref: '#/components/parameters/Selector'
+      - in: path
+        name: orderId
+        required: true
+        schema: {type: string, format: uuid}
+    post:
+      operationId: reconcileSubscriptionPayment
+      summary: Reconcile an unresolved PayOS order
+      description: |
+        Performs a signed, read-only PayOS GET outside the database transaction and records the
+        observation under the stored provider identity. PAID becomes settlement evidence only when
+        the provider reference, amount, currency and local order binding all match; entitlement
+        application is asynchronous and separate from dispatch status.
+      responses:
+        '200': {$ref: '#/components/responses/Checkout'}
+        '400': {description: Invalid UUID or mismatched farm selector}
+        '401': {description: Authentication required}
+        '403': {description: Active farm owner access required}
+        '404': {description: Order not found within the authorized farm}
+        '409': {description: Order has no active provider identity or observation does not match}
+        '503': {description: PayOS reconciliation is disabled or unavailable}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  parameters:
+    Farm:
+      in: path
+      name: farmId
+      required: true
+      schema: {type: string, format: uuid}
+    Selector:
+      in: header
+      name: X-Farm-Id
+      required: false
+      schema: {type: string, format: uuid}
+  responses:
+    Order:
+      description: Prepared or replayed order snapshot
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [success, code, message, data]
+            properties:
+              success: {type: boolean, const: true}
+              code: {type: string, const: SUCCESS}
+              message: {type: string}
+              data: {$ref: '#/components/schemas/Order'}
+    Checkout:
+      description: Provider checkout or reconciliation result
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [success, code, message, data]
+            properties:
+              success: {type: boolean, const: true}
+              code: {type: string, const: SUCCESS}
+              message: {type: string}
+              data: {$ref: '#/components/schemas/Checkout'}
+  schemas:
+    Order:
+      type: object
+      required: [id, farmId, planVersion, operation, offer, basisSubscriptionId, basisExpiresAt, status, createdAt, expiresAt]
+      properties:
+        id: {type: string, format: uuid}
+        farmId: {type: string, format: uuid}
+        planVersion: {type: integer, format: int64, minimum: 0}
+        operation: {type: string, enum: [PURCHASE, RENEW, CHANGE]}
+        offer:
+          type: object
+          required: [id, code, name, price, currency, billingPeriodMonths, defaultPlan, features, limits, version]
+          properties:
+            id: {type: string, format: uuid}
+            version: {type: integer, format: int64, minimum: 0}
+            code: {type: string}
+            name: {type: string}
+            price: {type: number, exclusiveMinimum: 0, multipleOf: 1}
+            currency: {type: string, const: VND}
+            billingPeriodMonths: {type: integer, minimum: 1}
+            defaultPlan: {type: boolean, const: false}
+            features: {type: array, items: {}}
+            limits: {type: object, additionalProperties: true}
+        basisSubscriptionId: {type: [string, 'null'], format: uuid}
+        basisExpiresAt: {type: [string, 'null'], format: date-time}
+        status:
+          type: string
+          enum: [PREPARED, EXPIRED, CREATING, PENDING, RECONCILIATION_REQUIRED]
+          description: Remote dispatch states do not prove payment. Local expiresAt never automatically terminates a dispatched order.
+        createdAt: {type: string, format: date-time}
+        expiresAt: {type: string, format: date-time}
+    Checkout:
+      type: object
+      required: [orderId, amount, currency, status]
+      properties:
+        orderId: {type: string, format: uuid}
+        amount: {type: integer, format: int64, minimum: 0}
+        currency: {type: string, const: VND}
+        status:
+          type: string
+          enum: [CREATING, PENDING, RECONCILIATION_REQUIRED]
+        expiresAt: {type: [string, 'null'], format: date-time}
+        checkoutUrl: {type: [string, 'null'], format: uri}
+        qrCode: {type: [string, 'null']}
+        providerStatus:
+          type: [string, 'null']
+          enum: [PENDING, PROCESSING, UNDERPAID, PAID, CANCELLED, EXPIRED, FAILED, null]

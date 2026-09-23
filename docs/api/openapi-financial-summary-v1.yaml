@@ -1,0 +1,79 @@
+openapi: 3.0.3
+info:
+  title: SmartCattle farm financial summary
+  version: 2A.4a
+  description: Farm-wide period difference, not profit of sold cattle. No automatic shared-cost allocation.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+paths:
+  /reports/summary:
+    get:
+      operationId: getFarmFinancialSummary
+      parameters:
+        - in: header
+          name: X-Farm-Id
+          required: true
+          schema: {type: string, format: uuid}
+        - in: query
+          name: from
+          required: true
+          description: Inclusive start date; period must be positive and at most 366 days.
+          schema: {type: string, format: date}
+        - in: query
+          name: to
+          required: true
+          description: Exclusive end date.
+          schema: {type: string, format: date}
+      responses:
+        '200':
+          description: Owner-only consistent farm snapshot. No per-cattle, barn or batch filtering in this slice.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, message, data]
+                properties:
+                  code: {type: string}
+                  message: {type: string}
+                  data: {$ref: '#/components/schemas/Summary'}
+        default:
+          description: '400 invalid date range/header; 401 authentication; 403 role or farm denied. Error payload follows Core ApiResponse.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: {type: string}
+                  message: {type: string}
+                  data: {nullable: true}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  schemas:
+    Summary:
+      type: object
+      required: [farmId, from, to, currency, transactionCount, cattleSoldCount, totalSoldWeightKg, revenue, expenses, periodDifference, expenseBreakdown, interpretation, allocationPolicy]
+      properties:
+        farmId: {type: string, format: uuid}
+        from: {type: string, format: date}
+        to: {type: string, format: date}
+        currency: {type: string, enum: [VND]}
+        transactionCount: {type: integer, format: int64, minimum: 0}
+        cattleSoldCount: {type: integer, format: int64, minimum: 0}
+        totalSoldWeightKg: {type: number, minimum: 0}
+        revenue: {type: number, minimum: 0, description: Confirmed transaction amounts by soldAt; not collected cash.}
+        expenses: {type: number, minimum: 0, description: ACTIVE expense ledger amounts by incurredDate, including cattle still being raised.}
+        periodDifference: {type: number, description: Revenue minus expenses in period; may be negative.}
+        interpretation: {type: string, enum: [PERIOD_DIFFERENCE_NOT_PROFIT]}
+        allocationPolicy: {type: string, enum: [NO_AUTOMATIC_ALLOCATION]}
+        expenseBreakdown:
+          type: object
+          description: Mutually exclusive recorded scopes; sum equals expenses. Not allocation to sold animals.
+          required: [cattle, productionBatch, barn, farmGeneral]
+          properties:
+            cattle: {type: number, minimum: 0}
+            productionBatch: {type: number, minimum: 0}
+            barn: {type: number, minimum: 0}
+            farmGeneral: {type: number, minimum: 0}

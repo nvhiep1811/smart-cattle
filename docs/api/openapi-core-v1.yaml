@@ -47,9 +47,23 @@ tags:
     description: Owner-only financial summaries, scoped reports, growth and period detail reports.
   - name: Subscription
     description: Farm-owner subscription orders, PayOS checkout and payment reconciliation.
+  - name: Communication
+    description: Farm-scoped internal conversations and messages.
 security:
   - bearerAuth: []
 paths:
+  /sync/changes:
+    $ref: './openapi-sync-changes-v1.yaml#/paths/~1sync~1changes'
+  /sync/bootstrap:
+    $ref: './openapi-sync-bootstrap-v1.yaml#/paths/~1sync~1bootstrap'
+  /sync/ack:
+    $ref: './openapi-sync-ack-v1.yaml#/paths/~1sync~1ack'
+  /sync/push:
+    $ref: './openapi-sync-push-v1.yaml#/paths/~1sync~1push'
+  /sync/devices:
+    $ref: './openapi-sync-devices-v1.yaml#/paths/~1sync~1devices'
+  /sync/devices/{id}/revoke:
+    $ref: './openapi-sync-devices-v1.yaml#/paths/~1sync~1devices~1{id}~1revoke'
   /farms/{farmId}/subscription/orders:
     $ref: './openapi-subscription-orders-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1orders'
   /farms/{farmId}/subscription/orders/{orderId}:
@@ -76,6 +90,14 @@ paths:
     $ref: './openapi-notification-inbox-v1.json#/paths/~1notifications~1{id}~1read'
   /notifications/preferences:
     $ref: './openapi-notification-preferences-v1.json#/paths/~1notifications~1preferences'
+  /farm-chat/conversations:
+    $ref: './openapi-farm-chat-v1.yaml#/paths/~1farm-chat~1conversations'
+  /farm-chat/conversations/{id}:
+    $ref: './openapi-farm-chat-v1.yaml#/paths/~1farm-chat~1conversations~1{id}'
+  /farm-chat/conversations/{id}/members:
+    $ref: './openapi-farm-chat-v1.yaml#/paths/~1farm-chat~1conversations~1{id}~1members'
+  /farm-chat/conversations/{id}/messages:
+    $ref: './openapi-farm-chat-v1.yaml#/paths/~1farm-chat~1conversations~1{id}~1messages'
   /expense-records:
     $ref: './openapi-finance-v1.json#/paths/~1expense-records'
   /expense-records/{id}:
