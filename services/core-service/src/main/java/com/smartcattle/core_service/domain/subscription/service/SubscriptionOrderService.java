@@ -39,31 +39,31 @@ public class SubscriptionOrderService {
         if (existing.isPresent()) {
             var order = existing.get();
             if (!order.offer().id().equals(request.planId()) || order.planVersion() != request.expectedPlanVersion()
-                    || order.operation() != request.operation()) conflict("Idempotency key belongs to a different request");
+                    || order.operation() != request.operation()) throw conflict("Idempotency key belongs to a different request");
             return order;
         }
         orders.expireLocalOrders(farm, now);
-        if (orders.hasUnresolved(farm)) conflict("Farm already has an unresolved subscription order");
+        if (orders.hasUnresolved(farm)) throw conflict("Farm already has an unresolved subscription order");
         var selected = orders.lockOffer(request.planId());
         // Catalog contention must not consume the new order's lifetime or use a stale subscription boundary.
         now = Instant.now().truncatedTo(ChronoUnit.MICROS);
         ServicePlanDto offer = selected.plan();
-        if (selected.version() != request.expectedPlanVersion()) conflict("Service plan version changed");
+        if (selected.version() != request.expectedPlanVersion()) throw conflict("Service plan version changed");
         if (!"ACTIVE".equals(selected.status()) || offer.defaultPlan() || !"VND".equals(offer.currency())
                 || offer.price() == null || offer.price().signum() <= 0 || offer.price().stripTrailingZeros().scale() > 0
-                || offer.billingPeriodMonths() == null || offer.billingPeriodMonths() <= 0) conflict("Offer cannot be purchased");
+                || offer.billingPeriodMonths() == null || offer.billingPeriodMonths() <= 0) throw conflict("Offer cannot be purchased");
         ActiveSubscriptionDto basis = subscriptions.findActive(farm, now).orElse(null);
         boolean paid = basis != null && !orders.isDefaultPlan(basis.planId());
         switch (request.operation()) {
-            case PURCHASE -> { if (paid) conflict("Existing paid subscription requires renewal or change"); }
+            case PURCHASE -> { if (paid) throw conflict("Existing paid subscription requires renewal or change"); }
             case RENEW, CHANGE -> {
-                if (!paid || basis.expiresAt() == null) conflict("A finite active paid subscription is required");
+                if (basis == null || !paid || basis.expiresAt() == null) throw conflict("A finite active paid subscription is required");
                 boolean same = basis.planId().equals(offer.id());
-                if ((request.operation() == Operation.RENEW) != same) conflict("Operation does not match selected plan");
+                if ((request.operation() == Operation.RENEW) != same) throw conflict("Operation does not match selected plan");
             }
         }
         SubscriptionOrderDto order = new SubscriptionOrderDto(UUID.randomUUID(), farm, selected.version(), request.operation(),
-                offer, basis == null ? null : basis.id(), paid ? basis.expiresAt() : null,
+                offer, basis == null ? null : basis.id(), (paid && basis != null) ? basis.expiresAt() : null,
                 "PREPARED", now, now.plus(preparationMinutes, ChronoUnit.MINUTES));
         orders.insert(order, actor, key);
         return order;
@@ -75,5 +75,5 @@ public class SubscriptionOrderService {
         return orders.find(farm, id, Instant.now()).orElseThrow(() -> new AppException(ErrorCode.SUBSCRIPTION_ORDER_NOT_FOUND));
     }
 
-    private void conflict(String message) { throw new AppException(ErrorCode.CONFLICT, message); }
+    private AppException conflict(String message) { return new AppException(ErrorCode.CONFLICT, message); }
 }

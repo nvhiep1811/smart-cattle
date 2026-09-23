@@ -30,7 +30,7 @@ public class PaymentSettlementService {
         }
 
         var binding = payments.findBinding(channel, event.orderCode());
-        UUID orderId = binding.map(PaymentSettlementRepository.Binding::orderId).orElse(null);
+        UUID orderId = binding.map(b -> b.orderId()).orElse(null);
         String state = "UNMATCHED";
         String reason = null;
         if (!event.success() || !"00".equals(event.providerCode())) {
@@ -47,6 +47,9 @@ public class PaymentSettlementService {
             } else if (candidate.paymentLinkId() != null && !candidate.paymentLinkId().equals(event.paymentLinkId())) {
                 state = "REJECTED";
                 reason = "Payment link identity does not match the order";
+            } else if (event.reference() == null || event.reference().isBlank()) {
+                state = "REJECTED";
+                reason = "Payment reference is missing";
             } else {
                 state = "VERIFIED";
             }

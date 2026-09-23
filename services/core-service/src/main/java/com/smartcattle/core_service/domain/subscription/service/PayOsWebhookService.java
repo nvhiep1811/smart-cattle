@@ -1,6 +1,6 @@
 package com.smartcattle.core_service.domain.subscription.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import com.smartcattle.core_service.config.properties.PayOsProperties;
 import com.smartcattle.core_service.domain.subscription.dto.PaymentSettlementDto;
 import com.smartcattle.core_service.integration.payment.PayOsWebhookVerifier;

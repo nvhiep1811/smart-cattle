@@ -2,7 +2,7 @@ package com.smartcattle.core_service.domain.subscription;
 
 import com.smartcattle.core_service.common.annotation.RateLimit;
 import com.smartcattle.core_service.domain.subscription.controller.PayOsWebhookController;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Method;

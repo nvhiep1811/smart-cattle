@@ -2,7 +2,6 @@ package com.smartcattle.core_service.integration.payment;
 
 import com.smartcattle.core_service.config.properties.PayOsProperties;
 import com.smartcattle.core_service.config.properties.PayOsReconciliationProperties;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartcattle.core_service.domain.subscription.service.PaymentDispatchCoordinator;
 import com.smartcattle.core_service.domain.subscription.service.PaymentDispatchService;
 import com.smartcattle.core_service.domain.subscription.service.PaymentReconciliationCoordinator;
@@ -38,7 +37,7 @@ public class PayOsConfiguration {
 
     @Bean
     @ConditionalOnProperty(name = "app.payos.enabled", havingValue = "true")
-    public PayOsWebhookVerifier payOsWebhookVerifier(ObjectMapper objectMapper, PayOsProperties properties) {
-        return new PayOsWebhookVerifier(objectMapper, properties.checksumKey());
+    public PayOsWebhookVerifier payOsWebhookVerifier(PayOsProperties properties) {
+        return new PayOsWebhookVerifier(properties.checksumKey());
     }
 }

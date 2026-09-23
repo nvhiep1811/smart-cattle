@@ -239,7 +239,7 @@ class PaymentDispatchIntegrationTest {
     }
 
     @Test void getObservationIsDurableButDoesNotSettleOrActivateTheOrder() {
-        var intent = ledger.begin(farm, order, "test-channel", CANCEL, RETURN);
+        ledger.begin(farm, order, "test-channel", CANCEL, RETURN);
         var result = reconciler((orderCode, amount) -> {
             assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
             return observation(orderCode, amount, "PAID");

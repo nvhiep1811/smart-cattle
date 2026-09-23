@@ -2,8 +2,8 @@ package com.smartcattle.core_service.domain.subscription.service;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
-import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest.Operation;
 import com.smartcattle.core_service.domain.subscription.repository.PaymentSettlementRepository.PendingSettlement;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -32,9 +32,12 @@ public class SubscriptionEntitlementService {
                 JOIN service_plans p ON p.id=s.service_plan_id
                 WHERE s.farm_id=? AND s.status='ACTIVE'
                 FOR UPDATE
-                """, (rs, row) -> new Active(rs.getObject("id", UUID.class), rs.getObject("service_plan_id", UUID.class),
-                rs.getTimestamp("started_at").toInstant(), rs.getTimestamp("expires_at") == null ? null : rs.getTimestamp("expires_at").toInstant(),
-                rs.getBoolean("is_default")), settlement.farmId()).stream().findFirst().orElse(null);
+                """,
+                (rs, row) -> new Active(rs.getObject("id", UUID.class), rs.getObject("service_plan_id", UUID.class),
+                        rs.getTimestamp("started_at").toInstant(),
+                        rs.getTimestamp("expires_at") == null ? null : rs.getTimestamp("expires_at").toInstant(),
+                        rs.getBoolean("is_default")),
+                settlement.farmId()).stream().findFirst().orElse(null);
 
         int months = settlement.offer().billingPeriodMonths() == null ? 0 : settlement.offer().billingPeriodMonths();
         if (months < 1 || settlement.offer().price() == null || settlement.offer().price().signum() <= 0) {
@@ -49,42 +52,48 @@ public class SubscriptionEntitlementService {
     }
 
     private void purchase(PendingSettlement settlement, Active active, int months, Instant now) {
-        if (active != null && !active.defaultPlan()) throw conflict("The farm already has a paid subscription");
-        if (active != null) expire(active, now);
+        if (active != null && !active.defaultPlan())
+            throw conflict("The farm already has a paid subscription");
+        if (active != null)
+            expire(active, now);
         insertActive(settlement.farmId(), settlement.planId(), now, plusMonths(now, months));
     }
 
     private void renew(PendingSettlement settlement, Active active, int months, Instant now) {
         if (active == null || !settlement.planId().equals(active.planId()) || active.expiresAt() == null
-                || !active.expiresAt().isAfter(now)) throw conflict("The renewal basis is no longer active");
+                || !active.expiresAt().isAfter(now))
+            throw conflict("The renewal basis is no longer active");
         jdbc.update("UPDATE farm_subscriptions SET expires_at=? WHERE id=? AND status='ACTIVE'",
-                java.sql.Timestamp.from(plusMonths(active.expiresAt(), months)), active.id());
+                Timestamp.from(plusMonths(active.expiresAt(), months)), active.id());
     }
 
     private void scheduleChange(PendingSettlement settlement, Active active, int months, Instant now) {
         if (active == null || active.defaultPlan() || active.expiresAt() == null || !active.expiresAt().isAfter(now)
-                || settlement.planId().equals(active.planId())) throw conflict("The plan change basis is no longer active");
+                || settlement.planId().equals(active.planId()))
+            throw conflict("The plan change basis is no longer active");
         Instant effectiveAt = active.expiresAt();
-        jdbc.update("""
-                INSERT INTO farm_subscription_changes(id,farm_id,source_order_id,service_plan_id,effective_at,expires_at,status,created_at)
-                VALUES (?,?,?,?,?,?,'SCHEDULED',?)
-                ON CONFLICT (source_order_id) DO NOTHING
-                """, UUID.randomUUID(), settlement.farmId(), settlement.orderId(), settlement.planId(),
-                java.sql.Timestamp.from(effectiveAt), java.sql.Timestamp.from(plusMonths(effectiveAt, months)),
-                java.sql.Timestamp.from(now));
+        jdbc.update(
+                """
+                        INSERT INTO farm_subscription_changes(id,farm_id,source_order_id,service_plan_id,effective_at,expires_at,status,created_at)
+                        VALUES (?,?,?,?,?,?,'SCHEDULED',?)
+                        ON CONFLICT (source_order_id) DO NOTHING
+                        """,
+                UUID.randomUUID(), settlement.farmId(), settlement.orderId(), settlement.planId(),
+                Timestamp.from(effectiveAt), Timestamp.from(plusMonths(effectiveAt, months)),
+                Timestamp.from(now));
     }
 
     private void expire(Active active, Instant now) {
         Instant expiresAt = now.isAfter(active.startedAt()) ? now : active.startedAt().plusNanos(1);
         jdbc.update("UPDATE farm_subscriptions SET status='EXPIRED',expires_at=? WHERE id=? AND status='ACTIVE'",
-                java.sql.Timestamp.from(expiresAt), active.id());
+                Timestamp.from(expiresAt), active.id());
     }
 
     private void insertActive(UUID farmId, UUID planId, Instant startedAt, Instant expiresAt) {
         jdbc.update("""
                 INSERT INTO farm_subscriptions(id,farm_id,service_plan_id,status,started_at,expires_at,auto_renew)
                 VALUES (?,?,?,'ACTIVE',?,?,FALSE)
-                """, UUID.randomUUID(), farmId, planId, java.sql.Timestamp.from(startedAt), java.sql.Timestamp.from(expiresAt));
+                """, UUID.randomUUID(), farmId, planId, Timestamp.from(startedAt), Timestamp.from(expiresAt));
     }
 
     private Instant plusMonths(Instant value, int months) {
@@ -96,5 +105,6 @@ public class SubscriptionEntitlementService {
         return new AppException(ErrorCode.CONFLICT, message);
     }
 
-    private record Active(UUID id, UUID planId, Instant startedAt, Instant expiresAt, boolean defaultPlan) { }
+    private record Active(UUID id, UUID planId, Instant startedAt, Instant expiresAt, boolean defaultPlan) {
+    }
 }
