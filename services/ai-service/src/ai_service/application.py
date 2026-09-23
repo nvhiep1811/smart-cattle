@@ -1,4 +1,4 @@
-"""Vision service foundation; no inference backend is configured yet."""
+"""Vision application factory; the service entrypoint supplies the ONNX backend."""
 
 from contextlib import asynccontextmanager
 from collections.abc import Callable

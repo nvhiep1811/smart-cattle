@@ -30,7 +30,7 @@ if __name__ == '__main__':
             assert response.status_code == 200
             assert client.get('/api/v1/ai/health').status_code == 200
             ready = client.get('/api/v1/ai/ready')
-            assert ready.status_code == 503 and ready.json()['code'] == 'MODEL_NOT_READY'
+            assert ready.status_code == 200 and ready.json()['status'] == 'READY'
             denied = client.post('/api/v1/ai/diagnose', content=b'invalid')
             assert denied.status_code == 401
             contents = io.BytesIO()
@@ -42,7 +42,8 @@ if __name__ == '__main__':
             result = client.post('/api/v1/ai/diagnose',
                                  headers={'X-Service-Token': 'container-smoke-only'},
                                  files={'file': ('skin.png', contents.getvalue(), 'image/png')})
-            assert result.status_code == 503 and result.json()['code'] == 'MODEL_NOT_READY'
+            assert result.status_code == 200 and result.json()['code'] == 'SUCCESS'
+            assert result.json()['data']['predicted_label'] in ('LSD', 'HEALTHY')
             paths = client.get('/openapi.json').json()['paths']
             assert '/api/v1/ai/diagnose' in paths
             assert '/api/v1/ai/detect-cow' not in paths
