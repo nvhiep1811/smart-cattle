@@ -43,6 +43,8 @@ class CattleLifecycleIntegrationTest {
                         "cattle_intake_records", "cattle", "barns", "production_batches", "farm_subscriptions", "farm_memberships")) {
                     jdbc.update("delete from " + table + " where farm_id=?", a.farm());
                 }
+                jdbc.update("delete from sync_change_logs where farm_id=?", a.farm());
+                jdbc.update("delete from sync_farm_counters where farm_id=?", a.farm());
                 jdbc.update("delete from farms where id=?", a.farm());
                 jdbc.update("delete from users where id=?", a.user());
             }

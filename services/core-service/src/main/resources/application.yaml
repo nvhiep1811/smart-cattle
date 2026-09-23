@@ -52,6 +52,10 @@ spring:
     baseline-on-migrate: false
 
 app:
+  sync:
+    retention:
+      enabled: ${SYNC_RETENTION_ENABLED:true}
+      scan-delay: ${SYNC_RETENTION_SCAN_DELAY:PT5M}
   notifications:
     reminders:
       enabled: ${NOTIFICATION_REMINDERS_ENABLED:true}

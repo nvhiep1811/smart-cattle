@@ -79,6 +79,8 @@ class DiagnosisPreviewPersistenceIntegrationTest {
                     "cattle_command_receipts", "cattle_intake_records", "cattle", "farm_subscriptions", "farm_memberships")) {
                     jdbc.update("delete from " + table + " where farm_id=?", owner.farm());
                 }
+                jdbc.update("delete from sync_change_logs where farm_id=?", owner.farm());
+                jdbc.update("delete from sync_farm_counters where farm_id=?", owner.farm());
                 jdbc.update("delete from farms where id=?", owner.farm());
                 jdbc.update("delete from users where id=?", owner.user());
             }

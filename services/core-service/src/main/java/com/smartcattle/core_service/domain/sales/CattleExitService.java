@@ -1,5 +1,8 @@
 package com.smartcattle.core_service.domain.sales;
 
+import com.smartcattle.core_service.domain.cattle.repository.CattleRepository;
+import com.smartcattle.core_service.domain.sync.SyncCoreChangePublisher;
+
 import com.smartcattle.core_service.common.paging.PageResponse;
 import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
 import jakarta.validation.Validator;
@@ -14,6 +17,8 @@ import static com.smartcattle.core_service.domain.operations.shared.OperationsPo
 @Service
 @RequiredArgsConstructor
 public class CattleExitService {
+    private final CattleRepository cattleRepository;
+    private final SyncCoreChangePublisher changes;
     private final CattleCommandGuard guard;
     private final SaleChronologyPolicy chronology;
     private final CattleExitRepository repo;
@@ -31,6 +36,7 @@ public class CattleExitService {
             repo.insert(farm,actor,id,request);
             chronology.closeAt(farm,request.cattleId(),request.exitedAt());
             repo.markExited(farm,request.cattleId(),actor,id);
+            changes.cattle(actor,cattleRepository.get(farm,request.cattleId()));
             return repo.get(farm,id);
         });
     }

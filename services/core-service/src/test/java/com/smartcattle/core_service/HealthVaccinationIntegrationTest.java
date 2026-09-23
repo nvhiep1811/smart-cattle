@@ -53,6 +53,8 @@ class HealthVaccinationIntegrationTest {
                     if(Boolean.TRUE.equals(jdbc.queryForObject("select to_regclass(?) is not null",Boolean.class,"phase1d_health_verify."+t)))
                         jdbc.update("delete from "+t+" where farm_id=?",a.farm());
                 }
+                jdbc.update("delete from sync_change_logs where farm_id=?", a.farm());
+                jdbc.update("delete from sync_farm_counters where farm_id=?", a.farm());
                 jdbc.update("delete from farms where id=?",a.farm());
             }
             for(Actor a:owners) jdbc.update("delete from users where id=?",a.user());
@@ -279,6 +281,16 @@ class HealthVaccinationIntegrationTest {
         jdbc.update("update cattle set status='SOLD' where id=?",UUID.fromString(c));
         change(a,"/vaccination-schedules/"+s,Map.of("assignedMembershipId",membership(w)),409);
         assertThat(read(next,"/vaccination-schedules/"+s).path("assignedMembershipId").asText()).isEqualTo(membership(next).toString());
+    }
+    @Test void assignedVaccinationScheduleTouchesFormerAndNewAssigneeScopes() throws Exception {
+        Actor a=owner(),w=worker(a),next=worker(a);String c=cattle(a,null),s=schedule(a,c,w);
+        UUID oldMembership=membership(w),newMembership=membership(next);
+        assertThat(jdbc.queryForObject("select sync_scope_version from farm_memberships where id=?",Long.class,oldMembership)).isEqualTo(1L);
+        assertThat(jdbc.queryForObject("select sync_scope_version from farm_memberships where id=?",Long.class,newMembership)).isEqualTo(0L);
+
+        change(a,"/vaccination-schedules/"+s,Map.of("assignedMembershipId",newMembership),200);
+        assertThat(jdbc.queryForObject("select sync_scope_version from farm_memberships where id=?",Long.class,oldMembership)).isEqualTo(2L);
+        assertThat(jdbc.queryForObject("select sync_scope_version from farm_memberships where id=?",Long.class,newMembership)).isEqualTo(1L);
     }
     @Test void compositeForeignKeysRejectCrossFarmAndWrongCattleReferences() throws Exception {
         Actor a=owner(),f=owner();String c=cattle(a,null),c2=cattle(a,null),m=med(a),foreign=med(f);

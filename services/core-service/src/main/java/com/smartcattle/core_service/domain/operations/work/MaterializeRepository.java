@@ -8,11 +8,21 @@ import java.util.*;
 
 @Repository @RequiredArgsConstructor
 public class MaterializeRepository {
+    private static final int SCHEDULER_PAGE_SIZE = 500;
     private final JdbcTemplate jdbc;
     public record Source(UUID id,boolean feed,LocalDate first,LocalDate last,LocalTime time,UUID assignee) {}
 
     /** At most 1001 rows: the extra row is an overflow sentinel, before expanding dates. */
     public List<Source> sources(UUID farm,UUID worker,LocalDate from,LocalDate to) {
+        return querySources(farm,worker,from,to,null,false);
+    }
+
+    /** Reads every eligible source across stable, bounded pages while the caller holds the farm lock. */
+    public List<Source> schedulerSourcesPage(UUID farm,LocalDate from,LocalDate to,Source after) {
+        return querySources(farm,null,from,to,after,true);
+    }
+
+    private List<Source> querySources(UUID farm,UUID worker,LocalDate from,LocalDate to,Source after,boolean scheduler) {
         String filter=worker==null?"":" and s.assigned_membership_id=?";
         String membership="""
                  join farm_memberships m on m.farm_id=s.farm_id and m.id=s.assigned_membership_id and m.status='ACTIVE'
@@ -26,9 +36,17 @@ public class MaterializeRepository {
                 """+membership+" where s.farm_id=? and s.status<>'CANCELLED' and s.start_date<=? and (s.end_date is null or s.end_date>=?)"+filter+
                 " union all select s.id,false,s.scheduled_at::date,s.scheduled_at::date,s.scheduled_at::time,s.assigned_membership_id from care_schedules s"+
                 membership+" where s.farm_id=? and s.status<>'CANCELLED' and s.scheduled_at>=? and s.scheduled_at<?"+filter+
-                ") candidates limit 1001";
+                ") candidates";
         var args=new ArrayList<Object>(List.of(from,to,to,farm,to,from));if(worker!=null)args.add(worker);
         args.addAll(List.of(farm,from.atStartOfDay(),to.plusDays(1).atStartOfDay()));if(worker!=null)args.add(worker);
+        if(scheduler) {
+            if(after!=null) {
+                sql+=" where (feed,id) > (?,?)";
+                args.add(after.feed());args.add(after.id());
+            }
+            sql+=" order by feed,id limit ?";
+            args.add(SCHEDULER_PAGE_SIZE);
+        } else sql+=" limit 1001";
         return jdbc.query(sql,(r,n)->new Source(r.getObject("id",UUID.class),r.getBoolean("feed"),r.getObject("first",LocalDate.class),
                 r.getObject("last",LocalDate.class),r.getObject("at",LocalTime.class),r.getObject("assignee",UUID.class)),args.toArray());
     }

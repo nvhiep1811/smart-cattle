@@ -1,5 +1,7 @@
 package com.smartcattle.core_service.domain.cattle.service;
 
+import com.smartcattle.core_service.domain.sync.SyncCoreChangePublisher;
+
 import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.*;
 import com.smartcattle.core_service.domain.cattle.repository.CattleRepository;
 import com.smartcattle.core_service.domain.catalog.repository.CatalogRepository;
@@ -19,6 +21,7 @@ import static com.smartcattle.core_service.domain.catalog.service.CatalogService
 @RequiredArgsConstructor
 @Transactional(readOnly=true)
 public class CattleService {
+    private final SyncCoreChangePublisher changes;
     private final CattleCommandGuard guard;
     private final CattleRepository repo;
     private final CatalogRepository catalogs;
@@ -43,7 +46,9 @@ public class CattleService {
             repo.insert(farm,id,user,r); repo.audit(farm,id,user,"CREATE");
             expenses.intake(farm,id,user);
             memberships.intake(farm,id,r.productionBatchId(),r.entryDate());
-            return repo.get(farm,id);
+            var result=repo.get(farm,id);
+            changes.cattle(user,result);
+            return result;
         });
     }
     @Transactional
@@ -62,7 +67,9 @@ public class CattleService {
             }
             repo.update(farm,id,name(r.code(),old.code()),name(r.breed(),old.breed()),r.sex()==null?old.sex():r.sex(),birth,age,batch,r.note()==null?old.note():r.note());
             repo.audit(farm,id,guard.authorize(farm,true),"UPDATE");
-            return repo.get(farm,id);
+            var result=repo.get(farm,id);
+            changes.cattle(guard.authorize(farm,true),result);
+            return result;
         });
     }
     @Transactional
@@ -73,6 +80,7 @@ public class CattleService {
             expenses.voidMistakenIntake(farm,id,guard.authorize(farm,true));
             memberships.close(farm,id);
             repo.delete(farm,id); repo.audit(farm,id,guard.authorize(farm,true),"DELETE");
+            changes.deletedCattle(farm,guard.authorize(farm,true),id);
             return new CattleResponse(old.id(),old.farmId(),old.code(),old.breed(),old.sex(),old.birthDate(),old.estimatedAgeMonths(),
                     old.status(),old.barnId(),old.productionBatchId(),old.note(),old.source(),old.entryDate(),old.purchasePrice(),
                     old.initialWeightKg(),old.initialHealthStatus(),old.createdAt(),Instant.now(),Instant.now());
@@ -88,7 +96,8 @@ public class CattleService {
                 throw new AppException(ErrorCode.INVALID_INPUT,"Movement cannot precede intake or last movement");
             allocate(farm,r.toBarnId());
             UUID user=guard.authorize(farm,true);
-            var moved=repo.move(farm,id,user,old.barnId(),r); repo.audit(farm,id,user,"MOVEMENT"); return moved;
+            var moved=repo.move(farm,id,user,old.barnId(),r); repo.audit(farm,id,user,"MOVEMENT");
+            changes.cattle(user,repo.get(farm,id)); return moved;
         });
     }
     @Transactional
@@ -97,7 +106,8 @@ public class CattleService {
             var old=active(farm,id);
             if(r.measuredAt().toLocalDate().isBefore(old.entryDate())) throw new AppException(ErrorCode.INVALID_INPUT,"Measurement precedes intake");
             UUID user=guard.authorize(farm,false);
-            var weight=repo.addGrowth(farm,id,user,r); repo.audit(farm,id,user,"GROWTH"); return weight;
+            var weight=repo.addGrowth(farm,id,user,r); repo.audit(farm,id,user,"GROWTH");
+            changes.growth(farm,user,weight); return weight;
         });
     }
     public PageResponse<GrowthResponse> growth(UUID farm,UUID id,int page,int size) {

@@ -1,5 +1,8 @@
 package com.smartcattle.core_service.domain.sales;
 
+import com.smartcattle.core_service.domain.cattle.repository.CattleRepository;
+import com.smartcattle.core_service.domain.sync.SyncCoreChangePublisher;
+
 import com.smartcattle.core_service.common.paging.PageResponse;
 import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
 import jakarta.validation.Validator;
@@ -16,6 +19,8 @@ import static com.smartcattle.core_service.domain.operations.shared.OperationsPo
 
 @Service @RequiredArgsConstructor
 public class SaleTransactionService {
+    private final CattleRepository cattleRepository;
+    private final SyncCoreChangePublisher changes;
     private final CattleCommandGuard guard;
     private final SaleTransactionRepository repo;
     private final SaleChronologyPolicy chronology;
@@ -55,6 +60,7 @@ public class SaleTransactionService {
             var affected=new TreeSet<UUID>();
             for(var row:p.items()) {
                 chronology.closeAt(farm,row.cattleId(),p.soldAt());repo.markSold(farm,row.cattleId(),actor);
+                changes.cattle(actor,cattleRepository.get(farm,row.cattleId()));
                 affected.addAll(plans.markCattleSold(farm,row.cattleId()));
             }
             for(UUID plan:affected) {

@@ -18,6 +18,8 @@ import java.math.BigDecimal;
 import java.sql.Timestamp;
 import com.smartcattle.core_service.domain.operations.expense.SourceExpenseService;
 import com.smartcattle.core_service.domain.operations.fcr.FeedConfirmationService;
+import com.smartcattle.core_service.domain.sync.SyncCoreChangePublisher;
+import com.smartcattle.core_service.domain.sync.SyncScopeVersionService;
 
 @Service @RequiredArgsConstructor
 public class FeedService {
@@ -30,6 +32,8 @@ public class FeedService {
     private final TenantContext tenant;
     private final SourceExpenseService expenses;
     private final FeedConfirmationService confirmations;
+    private final SyncCoreChangePublisher sync;
+    private final SyncScopeVersionService scopeVersions;
 
     @Transactional public FeedType createType(UUID farm,String key,TypeRequest r) {
         return guard.execute(farm,true,"POST","/feed-types",key,r,FeedType.class,()->{
@@ -40,7 +44,8 @@ public class FeedService {
                 conversion=BigDecimal.ONE;
             }
             repo.insert(FEED_TYPE,values("id",id,"farm_id",farm,"name",r.name().trim(),"unit",r.unit().trim(),"kg_per_unit",conversion,"reference_price",r.referencePrice(),"status",r.status()==null?"ACTIVE":r.status().name()));
-            repo.audit(farm,actor,"CREATE",FEED_TYPE,id,null);return repo.get(FEED_TYPE,farm,id,FeedType.class);
+            repo.audit(farm,actor,"CREATE",FEED_TYPE,id,null);
+            var row=repo.get(FEED_TYPE,farm,id,FeedType.class);sync.feedType(actor,row);return row;
         });
     }
     @Transactional public FeedType patchType(UUID farm,UUID id,String key,TypePatch r) {
@@ -62,7 +67,8 @@ public class FeedService {
             }
             repo.update(FEED_TYPE,farm,id,values("name",name,"unit",unit,"kg_per_unit",conversion,
                     "reference_price",r.referencePrice()==null?old.referencePrice():r.referencePrice(),"status",r.status()==null?old.status().name():r.status().name(),"updated_at",Timestamp.from(Instant.now())));
-            repo.audit(farm,guard.authorize(farm,true),"UPDATE",FEED_TYPE,id,null);return repo.get(FEED_TYPE,farm,id,FeedType.class);
+            UUID actor=guard.authorize(farm,true);repo.audit(farm,actor,"UPDATE",FEED_TYPE,id,null);
+            var row=repo.get(FEED_TYPE,farm,id,FeedType.class);sync.feedType(actor,row);return row;
         });
     }
     private FeedType activeType(UUID farm,UUID id) {var f=repo.get(FEED_TYPE,farm,id,FeedType.class);available(f.status()==FeedStatus.ACTIVE,"Feed type inactive");return f;}
@@ -79,8 +85,10 @@ public class FeedService {
         return guard.execute(farm,true,"POST","/feeding-schedules",key,r,FeedSchedule.class,()->{
             validateSchedule(farm,r);UUID id=UUID.randomUUID(),actor=guard.authorize(farm,true);
             var v=scheduleValues(r);v.putAll(values("id",id,"farm_id",farm,"created_by",actor,"status","PLANNED"));repo.insert(FEED_SCHEDULE,v);
+            if(r.assignedMembershipId()!=null)scopeVersions.touch(farm,r.assignedMembershipId());
             repo.audit(farm,actor,"CREATE",FEED_SCHEDULE,id,null);
-            work.occurrence(farm,id,true,r.startDate().atTime(r.scheduledTime()),r.assignedMembershipId(),actor,"PLANNED");return repo.get(FEED_SCHEDULE,farm,id,FeedSchedule.class);
+            work.occurrence(farm,id,true,r.startDate().atTime(r.scheduledTime()),r.assignedMembershipId(),actor,"PLANNED");
+            var row=repo.get(FEED_SCHEDULE,farm,id,FeedSchedule.class);sync.feedingSchedule(actor,row);return row;
         });
     }
     @Transactional public FeedSchedule patchSchedule(UUID farm,UUID id,String key,SchedulePatch r) {
@@ -101,9 +109,14 @@ public class FeedService {
                         r.frequency()==null?old.frequency():r.frequency(),r.assignedMembershipId()==null?old.assignedMembershipId():r.assignedMembershipId());
                 validateSchedule(farm,merged);valid(merged.startDate().atTime(merged.scheduledTime()).isAfter(clock.now()),"Edited schedule must remain future");
                 var v=scheduleValues(merged);v.put("updated_at",Timestamp.from(Instant.now()));repo.update(FEED_SCHEDULE,farm,id,v);
+                if(!Objects.equals(old.assignedMembershipId(),merged.assignedMembershipId())) {
+                    if(old.assignedMembershipId()!=null)scopeVersions.touch(farm,old.assignedMembershipId());
+                    if(merged.assignedMembershipId()!=null)scopeVersions.touch(farm,merged.assignedMembershipId());
+                }
                 work.reconcileFeedingPatch(farm,id,merged,clock.now(),actor);
             }
-            repo.audit(farm,actor,r.status()==null?"UPDATE":"CANCEL",FEED_SCHEDULE,id,null);return repo.get(FEED_SCHEDULE,farm,id,FeedSchedule.class);
+            repo.audit(farm,actor,r.status()==null?"UPDATE":"CANCEL",FEED_SCHEDULE,id,null);
+            var row=repo.get(FEED_SCHEDULE,farm,id,FeedSchedule.class);sync.feedingSchedule(actor,row);return row;
         });
     }
     @Transactional public FeedLog createLog(UUID farm,String key,LogRequest r) {
@@ -129,6 +142,7 @@ public class FeedService {
             if(schedule!=null) {
                 repo.update(FEED_SCHEDULE,farm,schedule.id(),values("status",feeds.resultStatus(farm,schedule).name(),"updated_at",Timestamp.from(Instant.now())));
                 repo.audit(farm,actor,"RESULT_RECORDED",FEED_SCHEDULE,schedule.id(),id.toString());
+                sync.feedingSchedule(actor,repo.get(FEED_SCHEDULE,farm,schedule.id(),FeedSchedule.class));
                 work.occurrence(farm,schedule.id(),true,r.occurrenceAt(),schedule.assignedMembershipId(),actor,"COMPLETED");
                 LocalDate next=r.occurrenceAt().toLocalDate().plusDays(1);
                 if(schedule.frequency()==Frequency.DAILY&&(schedule.endDate()==null||!next.isAfter(schedule.endDate())))
@@ -136,7 +150,7 @@ public class FeedService {
             }
             expenses.feed(farm,id,actor);
             confirmations.invalidate(farm,r.productionBatchId(),r.fedAt());
-            return repo.get(FEED_LOG,farm,id,FeedLog.class);
+            var row=repo.get(FEED_LOG,farm,id,FeedLog.class);sync.feedLog(actor,row);return row;
         });
     }
     @Transactional public FeedLog voidLog(UUID farm,UUID id,String key,VoidRequest r) {
@@ -148,13 +162,14 @@ public class FeedService {
                 var s=repo.get(FEED_SCHEDULE,farm,log.scheduleId(),FeedSchedule.class);
                 if(s.status()!=ScheduleStatus.CANCELLED) {
                     repo.update(FEED_SCHEDULE,farm,s.id(),values("status",feeds.resultStatus(farm,s).name(),"updated_at",Timestamp.from(Instant.now())));
+                    sync.feedingSchedule(actor,repo.get(FEED_SCHEDULE,farm,s.id(),FeedSchedule.class));
                     work.occurrence(farm,s.id(),true,log.occurrenceAt(),s.assignedMembershipId(),actor,"PLANNED");
                 } else work.occurrence(farm,s.id(),true,log.occurrenceAt(),s.assignedMembershipId(),actor,"CANCELLED");
                 repo.audit(farm,actor,"RESULT_VOIDED",FEED_SCHEDULE,s.id(),id.toString());
             }
             expenses.feed(farm,id,actor);
             confirmations.invalidate(farm,log.productionBatchId(),log.fedAt());
-            return repo.get(FEED_LOG,farm,id,FeedLog.class);
+            var row=repo.get(FEED_LOG,farm,id,FeedLog.class);sync.feedLog(actor,row);return row;
         });
     }
     @Transactional(readOnly=true) public <T> T get(UUID farm,UUID id,OperationsRepository.Table table,Class<T> type) {

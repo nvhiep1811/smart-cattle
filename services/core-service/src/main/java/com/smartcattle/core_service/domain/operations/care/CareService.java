@@ -15,6 +15,8 @@ import static com.smartcattle.core_service.domain.operations.shared.OperationsRe
 import static com.smartcattle.core_service.domain.operations.shared.OperationsPolicy.*;
 import com.smartcattle.core_service.common.tenant.TenantContext;
 import com.smartcattle.core_service.domain.farm.entity.FarmRole;
+import com.smartcattle.core_service.domain.sync.SyncCoreChangePublisher;
+import com.smartcattle.core_service.domain.sync.SyncScopeVersionService;
 import java.sql.Timestamp;
 
 @Service @RequiredArgsConstructor
@@ -25,14 +27,17 @@ public class CareService {
     private final OperationsClock clock;
     private final WorkService work;
     private final TenantContext tenant;
+    private final SyncCoreChangePublisher sync;
+    private final SyncScopeVersionService scopeVersions;
     @Transactional public CareSchedule createSchedule(UUID farm,String key,ScheduleRequest r) {
         return guard.execute(farm,true,"POST","/care-schedules",key,r,CareSchedule.class,()->{
             policy.scope(farm,r.barnId(),r.cattleId(),true);policy.assignee(farm,r.assignedMembershipId());
             UUID id=UUID.randomUUID(),actor=guard.authorize(farm,true);
             repo.insert(CARE_SCHEDULE,values("id",id,"farm_id",farm,"barn_id",r.barnId(),"cattle_id",r.cattleId(),"task_content",r.taskContent().trim(),
                     "scheduled_at",r.scheduledAt(),"priority",r.priority().name(),"assigned_membership_id",r.assignedMembershipId(),"status","PLANNED","created_by",actor));
+            if(r.assignedMembershipId()!=null)scopeVersions.touch(farm,r.assignedMembershipId());
             repo.audit(farm,actor,"CREATE",CARE_SCHEDULE,id,null);work.occurrence(farm,id,false,r.scheduledAt(),r.assignedMembershipId(),actor,"PLANNED");
-            return repo.get(CARE_SCHEDULE,farm,id,CareSchedule.class);
+            var row=repo.get(CARE_SCHEDULE,farm,id,CareSchedule.class);sync.careSchedule(actor,row);return row;
         });
     }
     @Transactional public CareSchedule patchSchedule(UUID farm,UUID id,String key,SchedulePatch r) {
@@ -54,9 +59,14 @@ public class CareService {
                 policy.scope(farm,barn,cattle,true);policy.assignee(farm,assignee);
                 repo.update(CARE_SCHEDULE,farm,id,values("barn_id",barn,"cattle_id",cattle,"task_content",content,"scheduled_at",at,
                         "priority",r.priority()==null?old.priority().name():r.priority().name(),"assigned_membership_id",assignee,"updated_at",Timestamp.from(Instant.now())));
+                if(!Objects.equals(old.assignedMembershipId(),assignee)) {
+                    if(old.assignedMembershipId()!=null)scopeVersions.touch(farm,old.assignedMembershipId());
+                    if(assignee!=null)scopeVersions.touch(farm,assignee);
+                }
                 work.cancelPending(farm,id,false,actor);work.occurrence(farm,id,false,at,assignee,actor,"PLANNED");
             }
-            repo.audit(farm,actor,r.status()==null?"UPDATE":"CANCEL",CARE_SCHEDULE,id,null);return repo.get(CARE_SCHEDULE,farm,id,CareSchedule.class);
+            repo.audit(farm,actor,r.status()==null?"UPDATE":"CANCEL",CARE_SCHEDULE,id,null);
+            var row=repo.get(CARE_SCHEDULE,farm,id,CareSchedule.class);sync.careSchedule(actor,row);return row;
         });
     }
     @Transactional public CareRecord createRecord(UUID farm,String key,RecordRequest r) {
@@ -75,9 +85,10 @@ public class CareService {
             if(schedule!=null) {
                 repo.update(CARE_SCHEDULE,farm,schedule.id(),values("status","COMPLETED","updated_at",Timestamp.from(Instant.now())));
                 repo.audit(farm,actor,"RESULT_RECORDED",CARE_SCHEDULE,schedule.id(),id.toString());
+                sync.careSchedule(actor,repo.get(CARE_SCHEDULE,farm,schedule.id(),CareSchedule.class));
                 work.occurrence(farm,schedule.id(),false,schedule.scheduledAt(),schedule.assignedMembershipId(),actor,"COMPLETED");
             }
-            return repo.get(CARE_RECORD,farm,id,CareRecord.class);
+            var row=repo.get(CARE_RECORD,farm,id,CareRecord.class);sync.careRecord(actor,row);return row;
         });
     }
     @Transactional(readOnly=true) public <T> T get(UUID farm,UUID id,OperationsRepository.Table table,Class<T> type) {

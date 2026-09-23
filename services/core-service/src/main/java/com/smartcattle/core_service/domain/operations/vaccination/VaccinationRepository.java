@@ -54,7 +54,8 @@ public class VaccinationRepository {
         return Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from vaccination_records where farm_id=? and schedule_id=?)",Boolean.class,farm,schedule));
     }
     /** Farm lock and transaction are held by the command service. Never rewrite completed rows. */
-    public void refresh(UUID farm,UUID schedule,List<UUID> desired,String reason,UUID actor) {
+    public List<UUID> refresh(UUID farm,UUID schedule,List<UUID> desired,String reason,UUID actor) {
+        List<UUID> changed=new ArrayList<>();
         var rows=jdbc.query("select id from vaccination_targets where farm_id=? and schedule_id=? order by id",
                 (r,n)->repo.get(VACCINATION_TARGET,farm,r.getObject(1,UUID.class),VaccinationTarget.class),farm,schedule);
         Set<UUID> remaining=new LinkedHashSet<>(desired);
@@ -66,16 +67,20 @@ public class VaccinationRepository {
                 String removalReason = Objects.requireNonNull(reason).trim();
                 repo.update(VACCINATION_TARGET,farm,row.id(),values("selected",false,"status","SKIPPED","reason",removalReason,"updated_at",Timestamp.from(Instant.now())));
                 repo.audit(farm,actor,"TARGET_REMOVED",VACCINATION_TARGET,row.id(),removalReason);
+                changed.add(row.id());
             } else if(retain&&!row.selected()) {
                 // Reselection does not silently undo a skip; explicit target PENDING is required.
                 repo.update(VACCINATION_TARGET,farm,row.id(),values("selected",true,"updated_at",Timestamp.from(Instant.now())));
                 repo.audit(farm,actor,"TARGET_RESELECTED",VACCINATION_TARGET,row.id(),null);
+                changed.add(row.id());
             }
         }
         for(UUID cattle:remaining) {
             UUID id=UUID.randomUUID();repo.insert(VACCINATION_TARGET,values("id",id,"farm_id",farm,"schedule_id",schedule,"cattle_id",cattle,"status","PENDING"));
             repo.audit(farm,actor,"CREATE",VACCINATION_TARGET,id,"Schedule snapshot");
+            changed.add(id);
         }
+        return changed;
     }
     public ScheduleStatus aggregate(UUID farm,UUID schedule) {
         long pending=jdbc.queryForObject("select count(*) from vaccination_targets where farm_id=? and schedule_id=? and status not in ('COMPLETED','SKIPPED')",Long.class,farm,schedule);

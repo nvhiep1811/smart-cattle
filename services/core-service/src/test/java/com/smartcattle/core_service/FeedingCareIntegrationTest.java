@@ -55,6 +55,8 @@ class FeedingCareIntegrationTest {
                     if(Boolean.TRUE.equals(jdbc.queryForObject("select to_regclass(?) is not null",Boolean.class,"phase1d_feed_verify."+t)))
                         jdbc.update("delete from "+t+" where farm_id=?",a.farm());
                 }
+                jdbc.update("delete from sync_change_logs where farm_id=?", a.farm());
+                jdbc.update("delete from sync_farm_counters where farm_id=?", a.farm());
                 jdbc.update("delete from farms where id=?",a.farm());
             }
             for(Actor a:owners) jdbc.update("delete from users where id=?",a.user());
@@ -457,5 +459,31 @@ class FeedingCareIntegrationTest {
         call(as(post("/feed-types"),a).header("Idempotency-Key","owner-replay"),type,201);
         jdbc.update("update farm_memberships set farm_role='FIELD_WORKER' where id=?",membership(a));
         call(as(post("/feed-types"),a).header("Idempotency-Key","owner-replay"),type,403);
+    }
+    @Test void assignedFeedScheduleTouchesFormerAndNewAssigneeScopes() throws Exception {
+        Actor a=owner(),w=worker(a),next=worker(a);String[] s=scope(a);String f=feed(a);
+        var request=schedule(s[0],f);request.put("startDate","2026-09-10");request.put("endDate","2026-09-10");
+        UUID oldMembership=membership(w),newMembership=membership(next);
+        request.put("assignedMembershipId",oldMembership);
+        String id=write(a,"/feeding-schedules",request,201).path("id").asText();
+        assertThat(jdbc.queryForObject("select sync_scope_version from farm_memberships where id=?",Long.class,oldMembership)).isEqualTo(1L);
+        assertThat(jdbc.queryForObject("select sync_scope_version from farm_memberships where id=?",Long.class,newMembership)).isEqualTo(0L);
+
+        patch(a,"/feeding-schedules/"+id,Map.of("assignedMembershipId",newMembership),200);
+        assertThat(jdbc.queryForObject("select sync_scope_version from farm_memberships where id=?",Long.class,oldMembership)).isEqualTo(2L);
+        assertThat(jdbc.queryForObject("select sync_scope_version from farm_memberships where id=?",Long.class,newMembership)).isEqualTo(1L);
+    }
+    @Test void assignedCareScheduleTouchesFormerAndNewAssigneeScopes() throws Exception {
+        Actor a=owner(),w=worker(a),next=worker(a);String[] s=scope(a);
+        UUID oldMembership=membership(w),newMembership=membership(next);
+        var request=new HashMap<String,Object>(Map.of("cattleId",s[1],"taskContent","Inspect skin",
+                "scheduledAt","2026-09-10T09:00:00","priority","NORMAL","assignedMembershipId",oldMembership));
+        String id=write(a,"/care-schedules",request,201).path("id").asText();
+        assertThat(jdbc.queryForObject("select sync_scope_version from farm_memberships where id=?",Long.class,oldMembership)).isEqualTo(1L);
+        assertThat(jdbc.queryForObject("select sync_scope_version from farm_memberships where id=?",Long.class,newMembership)).isEqualTo(0L);
+
+        patch(a,"/care-schedules/"+id,Map.of("assignedMembershipId",newMembership),200);
+        assertThat(jdbc.queryForObject("select sync_scope_version from farm_memberships where id=?",Long.class,oldMembership)).isEqualTo(2L);
+        assertThat(jdbc.queryForObject("select sync_scope_version from farm_memberships where id=?",Long.class,newMembership)).isEqualTo(1L);
     }
 }

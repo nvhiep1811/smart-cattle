@@ -15,6 +15,7 @@ import java.util.*;
 import static com.smartcattle.core_service.domain.operations.shared.OperationsRepository.Table.*;
 import static com.smartcattle.core_service.domain.operations.shared.OperationsRepository.values;
 import com.smartcattle.core_service.domain.operations.feed.FeedDtos.ScheduleRequest;
+import com.smartcattle.core_service.domain.sync.SyncCoreChangePublisher;
 import java.sql.Timestamp;
 
 @Service @RequiredArgsConstructor
@@ -24,6 +25,7 @@ public class WorkService {
     private final CattleCommandGuard guard;
     private final TenantContext tenant;
     private final WorkNotificationRepository notifications;
+    private final SyncCoreChangePublisher sync;
     @JsonIgnoreProperties(ignoreUnknown=true)
     public record WorkTask(UUID id,UUID farmId,UUID feedingScheduleId,UUID careScheduleId,UUID vaccinationScheduleId,LocalDateTime scheduledAt,
             UUID assignedMembershipId,String status,UUID createdBy,Instant createdAt,Instant updatedAt) {}
@@ -50,11 +52,12 @@ public class WorkService {
         if(existing.isEmpty()) {
             UUID id=UUID.randomUUID();repo.insert(WORK_TASK,values("id",id,"farm_id",farm,column,source,"scheduled_at",at,"assigned_membership_id",assignee,"created_by",actor,"status",state));
             repo.audit(farm,actor,"CREATE",WORK_TASK,id,"Source occurrence "+state);
-            notifications.assigned(farm,id);
+            notifications.assigned(farm,id);sync.workTask(actor,repo.get(WORK_TASK,farm,id,WorkTask.class));
         } else if(!existing.getFirst()[1].equals(state)||!existing.getFirst()[2].equals(assignee)) {
             UUID id=(UUID)existing.getFirst()[0];repo.update(WORK_TASK,farm,id,values("status",state,"assigned_membership_id",assignee,"updated_at",Timestamp.from(Instant.now())));
             repo.audit(farm,actor,"RESULT_STATE",WORK_TASK,id,state);
             if(!existing.getFirst()[2].equals(assignee))notifications.assigned(farm,id);
+            sync.workTask(actor,repo.get(WORK_TASK,farm,id,WorkTask.class));
         }
     }
     /** Only an authorized future schedule PATCH may reconcile existing cancelled occurrences.
@@ -89,6 +92,7 @@ public class WorkService {
                 repo.audit(farm,actor,"SCHEDULE_RECONCILE",WORK_TASK,task.id(),
                         task.status()+"/"+task.assignedMembershipId()+" -> "+state+"/"+assignee);
                 if(!assignee.equals(task.assignedMembershipId()))notifications.assigned(farm,task.id());
+                sync.workTask(actor,repo.get(WORK_TASK,farm,task.id(),WorkTask.class));
             }
         }
         for(var at:desired) {
@@ -107,7 +111,7 @@ public class WorkService {
             UUID id=UUID.randomUUID();
             repo.insert(WORK_TASK,values("id",id,"farm_id",farm,"vaccination_schedule_id",source,"scheduled_at",at,"assigned_membership_id",assignee,"created_by",actor,"status",state));
             repo.audit(farm,actor,"CREATE",WORK_TASK,id,"Vaccination aggregate "+state);
-            notifications.assigned(farm,id);
+            notifications.assigned(farm,id);sync.workTask(actor,repo.get(WORK_TASK,farm,id,WorkTask.class));
         } else {
             var old=rows.getFirst();
             if(!state.equals(old[1])||!assignee.equals(old[2])||!at.equals(old[3])) {
@@ -115,11 +119,12 @@ public class WorkService {
                 repo.update(WORK_TASK,farm,id,values("status",state,"assigned_membership_id",assignee,"scheduled_at",at,"updated_at",Timestamp.from(Instant.now())));
                 repo.audit(farm,actor,"VACCINATION_PROGRESS",WORK_TASK,id,old[1]+" -> "+state);
                 if(!assignee.equals(old[2]))notifications.assigned(farm,id);
+                sync.workTask(actor,repo.get(WORK_TASK,farm,id,WorkTask.class));
             }
         }
     }
     public void cancelPending(UUID farm,UUID source,boolean feed,UUID actor) {
         var ids=jdbc.query("select id from work_tasks where farm_id=? and "+(feed?"feeding_schedule_id":"care_schedule_id")+"=? and status='PLANNED'",(r,n)->r.getObject(1,UUID.class),farm,source);
-        for(UUID id:ids) {repo.update(WORK_TASK,farm,id,values("status","CANCELLED","updated_at",Timestamp.from(Instant.now())));repo.audit(farm,actor,"CANCEL",WORK_TASK,id,"Source schedule changed");}
+        for(UUID id:ids) {repo.update(WORK_TASK,farm,id,values("status","CANCELLED","updated_at",Timestamp.from(Instant.now())));repo.audit(farm,actor,"CANCEL",WORK_TASK,id,"Source schedule changed");sync.workTask(actor,repo.get(WORK_TASK,farm,id,WorkTask.class));}
     }
 }

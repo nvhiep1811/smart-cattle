@@ -70,6 +70,9 @@ class WorkNotificationIntegrationTest {
     private int count(UUID farm) {
         return jdbc.queryForObject("select count(*) from notifications where farm_id=?", Integer.class, farm);
     }
+    private int workTaskEvents(UUID farm) {
+        return jdbc.queryForObject("select count(*) from sync_change_logs where farm_id=? and entity_type='WORK_TASK'", Integer.class, farm);
+    }
     private void preferences(Actor a, String types, String channels) {
         jdbc.update("""
                 insert into notification_preferences(id,farm_membership_id,enabled_types,channels,quiet_hours_enabled,
@@ -134,6 +137,34 @@ class WorkNotificationIntegrationTest {
         assertThat(materialization.materializeFarmWindow(a.farm(),at.toLocalDate(),at.toLocalDate())).isEqualTo(1);
         assertThat(materialization.materializeFarmWindow(a.farm(),at.toLocalDate(),at.toLocalDate())).isZero();
         assertThat(count(a.farm())).isEqualTo(1);
+        assertThat(workTaskEvents(a.farm())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select payload->>'assignedMembershipId' from sync_change_logs where farm_id=? and entity_type='WORK_TASK'",
+                String.class, a.farm())).isEqualTo(a.member().toString());
+    }
+    @Test void schedulerMaterializesEverySourceBeyondManualCapWithoutDuplicateEvents() throws Exception {
+        var a=owner();var at=LocalDateTime.of(2090,1,2,8,0);UUID barn=barn(a);
+        jdbc.update("""
+                insert into care_schedules(id,farm_id,barn_id,task_content,scheduled_at,priority,assigned_membership_id,status,created_by)
+                select gen_random_uuid(), ?, ?, 'Inspect ' || n, ?, 'NORMAL', ?, 'PLANNED', ?
+                from generate_series(1,1002) as n
+                """,a.farm(),barn,at,a.member(),a.user());
+        UUID feedType=UUID.randomUUID(),feedSchedule=UUID.randomUUID();
+        jdbc.update("insert into feed_types(id,farm_id,name,unit,reference_price,status) values (?,?,'Hay','kg',1,'ACTIVE')",
+                feedType,a.farm());
+        jdbc.update("""
+                insert into feeding_schedules(id,farm_id,barn_id,feed_type_id,planned_quantity,scheduled_time,start_date,
+                    end_date,frequency,assigned_membership_id,status,created_by)
+                values (?,?,?,?,1,?,?,?,'ONCE',?,'PLANNED',?)
+                """,feedSchedule,a.farm(),barn,feedType,at.toLocalTime(),at.toLocalDate(),at.toLocalDate(),a.member(),a.user());
+
+        assertThat(materialization.materializeFarmWindow(a.farm(),at.toLocalDate(),at.toLocalDate())).isEqualTo(1003);
+        assertThat(jdbc.queryForObject("select count(*) from work_tasks where farm_id=? and care_schedule_id is not null",
+                Integer.class,a.farm())).isEqualTo(1002);
+        assertThat(jdbc.queryForObject("select count(*) from work_tasks where farm_id=? and feeding_schedule_id=?",
+                Integer.class,a.farm(),feedSchedule)).isEqualTo(1);
+        assertThat(workTaskEvents(a.farm())).isEqualTo(1003);
+        assertThat(materialization.materializeFarmWindow(a.farm(),at.toLocalDate(),at.toLocalDate())).isZero();
+        assertThat(workTaskEvents(a.farm())).isEqualTo(1003);
     }
     @Test void manualMaterializationReplayDoesNotDuplicateNotification() throws Exception {
         var a=owner();var at=LocalDateTime.of(2090,1,2,8,0);source(a,at);
@@ -142,6 +173,7 @@ class WorkNotificationIntegrationTest {
                 .contentType("application/json").content("{\"from\":\"2090-01-02\",\"to\":\"2090-01-02\"}"))
                 .andExpect(status().isOk());
         assertThat(count(a.farm())).isEqualTo(1);
+        assertThat(workTaskEvents(a.farm())).isEqualTo(1);
     }
     @Test void vaccinationAssignmentNotifiesOnlyOnCreationAndAssigneeChange() throws Exception {
         var a=owner();var b=owner();UUID member=UUID.randomUUID();
@@ -223,6 +255,8 @@ class WorkNotificationIntegrationTest {
             new TransactionTemplate(transactions).executeWithoutResult(tx -> {
                 for(String table:List.of("notifications","operations_audit_logs","work_tasks","care_schedules","barns","farm_subscriptions","farm_memberships"))
                     jdbc.update("delete from "+table+" where farm_id=?",a.farm());
+                jdbc.update("delete from sync_change_logs where farm_id=?", a.farm());
+                jdbc.update("delete from sync_farm_counters where farm_id=?", a.farm());
                 jdbc.update("delete from farms where id=?",a.farm());
                 jdbc.update("delete from users where id=?",a.user());
             });
