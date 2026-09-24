@@ -1,0 +1,154 @@
+package com.smartcattle.core_service.domain.support;
+
+import com.smartcattle.core_service.common.exception.AppException;
+import com.smartcattle.core_service.common.exception.ErrorCode;
+import com.smartcattle.core_service.common.paging.PageResponse;
+import com.smartcattle.core_service.domain.auth.entity.User;
+import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
+import com.smartcattle.core_service.domain.support.SupportTicketDtos.Detail;
+import com.smartcattle.core_service.domain.support.SupportTicketDtos.Status;
+import com.smartcattle.core_service.domain.support.SupportTicketWorkflowDtos.Assign;
+import com.smartcattle.core_service.domain.support.SupportTicketWorkflowDtos.ChangeStatus;
+import com.smartcattle.core_service.domain.support.SupportTicketWorkflowDtos.Classification;
+import com.smartcattle.core_service.domain.support.SupportTicketWorkflowDtos.Message;
+import com.smartcattle.core_service.domain.support.SupportTicketWorkflowDtos.Reply;
+import com.smartcattle.core_service.domain.support.SupportTicketWorkflowRepository.State;
+import com.smartcattle.core_service.domain.support.SupportTicketNotificationRepository.Event;
+import jakarta.validation.Validator;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+public class SupportTicketWorkflowService {
+    private final CattleCommandGuard guard;
+    private final SupportTicketRepository tickets;
+    private final SupportTicketWorkflowRepository workflow;
+    private final SupportTicketNotificationRepository notifications;
+    private final Validator validator;
+
+    @Transactional
+    public Message replyMember(UUID farm, UUID id, String key, Reply request) {
+        UUID actor = guard.lock(farm, false);
+        return reply(workflow.lockMine(id, farm, actor), actor, key, request, false);
+    }
+
+    @Transactional
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public Message replyAdmin(UUID id, String key, Reply request) {
+        UUID actor = adminActor();
+        return reply(workflow.lockAdmin(id), actor, key, request, true);
+    }
+
+    private Message reply(State before, UUID actor, String key, Reply request, boolean adminReply) {
+        validate(request);
+        if (key == null || key.isBlank() || key.length()>128 || key.indexOf('\0')>=0 || request.content().indexOf('\0')>=0) {
+            throw new AppException(ErrorCode.INVALID_INPUT);
+        }
+        String content = request.content().strip();
+        var replay = workflow.replay(before.id(), actor, key);
+        if (replay.isPresent()) {
+            if (!replay.get().content().equals(content)) throw new AppException(ErrorCode.CONFLICT, "Idempotency key was used with different content");
+            return replay.get();
+        }
+        requireOpen(before);
+        Message message = workflow.insertMessage(before, actor, key, content);
+        workflow.updateAndAudit(before, actor, "REPLY", before.status(), before.assignee());
+        if (adminReply) notifications.changed(before.id(), actor, Event.REPLY);
+        return message;
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public PageResponse<Message> messagesMember(UUID farm, UUID id, int page, int size) {
+        UUID actor = guard.authorize(farm, false);
+        tickets.findMine(farm, actor, id).orElseThrow(SupportTicketNotFoundException::new);
+        return messages(id, page, size);
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public PageResponse<Message> messagesAdmin(UUID id, int page, int size) {
+        tickets.findAdmin(id).orElseThrow(SupportTicketNotFoundException::new);
+        return messages(id, page, size);
+    }
+
+    private PageResponse<Message> messages(UUID id, int page, int size) {
+        PageResponse.validate(page, size);
+        return PageResponse.of(workflow.list(id, size, (long) page*size), page, size, workflow.count(id));
+    }
+
+    @Transactional
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public Detail changeStatus(UUID id, ChangeStatus request) {
+        UUID actor = adminActor();
+        validate(request);
+        State before = workflow.lockAdmin(id);
+        requireVersion(before, request.expectedVersion());
+        boolean allowed = switch (before.status()) {
+            case OPEN -> request.status() == Status.IN_PROGRESS;
+            case IN_PROGRESS -> request.status() == Status.RESOLVED;
+            case RESOLVED -> request.status() == Status.IN_PROGRESS || request.status() == Status.CLOSED;
+            case CLOSED -> false;
+        };
+        if (!allowed) throw new AppException(ErrorCode.CONFLICT, "Ticket status transition is not allowed");
+        workflow.updateAndAudit(before, actor, "CHANGE_STATUS", request.status(), before.assignee());
+        notifications.changed(before.id(), actor, Event.STATUS_CHANGED);
+        return tickets.findAdmin(id).orElseThrow(SupportTicketNotFoundException::new);
+    }
+
+    @Transactional
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public Detail assign(UUID id, Assign request) {
+        UUID actor = adminActor();
+        validate(request);
+        State before = workflow.lockAdmin(id);
+        requireVersion(before, request.expectedVersion());
+        requireOpen(before);
+        if (!workflow.activeAdmin(request.assignedAdminId())) throw new AppException(ErrorCode.INVALID_INPUT, "Assignee must be an active system administrator");
+        if (request.assignedAdminId().equals(before.assignee())) throw new AppException(ErrorCode.CONFLICT, "Ticket is already assigned to this administrator");
+        workflow.updateAndAudit(before, actor, "ASSIGN", before.status(), request.assignedAdminId());
+        return tickets.findAdmin(id).orElseThrow(SupportTicketNotFoundException::new);
+    }
+
+    @Transactional
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public Detail classify(UUID id, Classification request) {
+        UUID actor = adminActor();
+        validate(request);
+        State state = workflow.lockAdmin(id);
+        requireVersion(state, request.expectedVersion());
+        requireOpen(state);
+        // Read the classification only after acquiring the shared workflow's ticket lock.
+        Detail before = tickets.findAdmin(id).orElseThrow(SupportTicketNotFoundException::new);
+        if (before.category() == request.category() && before.priority() == request.priority()) {
+            throw new AppException(ErrorCode.CONFLICT, "Ticket classification is unchanged");
+        }
+        workflow.updateClassificationAndAudit(before, actor, request.category(), request.priority());
+        return tickets.findAdmin(id).orElseThrow(SupportTicketNotFoundException::new);
+    }
+
+    private UUID adminActor() {
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !(authentication.getPrincipal() instanceof User actor) || !actor.isEnabled()) {
+            throw new AppException(ErrorCode.FORBIDDEN);
+        }
+        return actor.getId();
+    }
+
+    private void validate(Object request) {
+        if (request == null || !validator.validate(request).isEmpty()) throw new AppException(ErrorCode.INVALID_INPUT);
+    }
+
+    private void requireVersion(State before, long expected) {
+        if (before.version()!=expected) throw new AppException(ErrorCode.CONFLICT, "Ticket was changed by another request");
+    }
+
+    private void requireOpen(State before) {
+        if (before.status()==Status.CLOSED) throw new AppException(ErrorCode.CONFLICT, "Closed tickets are read-only");
+    }
+}

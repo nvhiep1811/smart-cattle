@@ -1,0 +1,58 @@
+package com.smartcattle.core_service.domain.cattle.service;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smartcattle.core_service.common.exception.*;
+import com.smartcattle.core_service.common.tenant.TenantAccessPolicy;
+import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
+import java.security.*;
+import java.util.*;
+import java.util.function.Supplier;
+import com.fasterxml.jackson.core.JsonProcessingException;
+
+/** Must run inside the caller's transaction. Farm lock serializes catalog capacity and cattle commands.
+ * Lock order: authorize, farm, authorize again, receipt, domain rows. No network calls in the transaction.
+ */
+@Component
+@RequiredArgsConstructor
+public class CattleCommandGuard {
+    private final TenantAccessPolicy access;
+    private final JdbcTemplate jdbc;
+    private final ObjectMapper json;
+    public UUID authorize(UUID farm,boolean owner) {
+        if(farm==null) throw new AppException(ErrorCode.INVALID_INPUT,"X-Farm-Id is required");
+        return access.require(farm,owner).getUser().getId();
+    }
+    public UUID lock(UUID farm,boolean owner) {
+        UUID user=authorize(farm,owner);
+        jdbc.queryForObject("SELECT id FROM farms WHERE id=? FOR UPDATE",UUID.class,farm);
+        // SQL snapshot is refreshed after waiting for the lock; do not rely on a cached JPA membership.
+        Boolean allowed=jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM farm_memberships m JOIN farms f ON f.id=m.farm_id JOIN users u ON u.id=m.user_id
+                WHERE m.farm_id=? AND m.user_id=? AND m.status='ACTIVE' AND f.status='ACTIVE' AND u.enabled=true
+                AND (?=false OR m.farm_role='FARM_OWNER'))
+                """,Boolean.class,farm,user,owner);
+        if(!Boolean.TRUE.equals(allowed)) throw new AppException(ErrorCode.FORBIDDEN);
+        return user;
+    }
+    public <T> T execute(UUID farm,boolean owner,String method,String route,String key,Object request,Class<T> type,Supplier<T> action) {
+        UUID user=lock(farm,owner);
+        if(key==null || key.isBlank() || key.length()>128) throw new AppException(ErrorCode.INVALID_INPUT,"Idempotency-Key (1..128 characters) is required");
+        try {
+            String hash=HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(json.writeValueAsBytes(request)));
+            var stored=jdbc.query("SELECT request_hash,response::text FROM cattle_command_receipts WHERE farm_id=? AND user_id=? AND method=? AND route=? AND command_key=?",
+                    (r,n)->new String[]{r.getString(1),r.getString(2)},farm,user,method,route,key);
+            if(!stored.isEmpty()) {
+                if(!stored.getFirst()[0].equals(hash)) throw new AppException(ErrorCode.CONFLICT,"Idempotency key was used with a different request");
+                return json.readValue(stored.getFirst()[1],type);
+            }
+            T result=action.get();
+            jdbc.update("INSERT INTO cattle_command_receipts(farm_id,user_id,method,route,command_key,request_hash,response) VALUES (?,?,?,?,?,?,?::jsonb)",
+                    farm,user,method,route,key,hash,json.writeValueAsString(result));
+            return result;
+        } catch(JsonProcessingException | NoSuchAlgorithmException e) {
+            throw new IllegalStateException("Cannot encode command receipt",e);
+        }
+    }
+}

@@ -1,0 +1,46 @@
+# Phase 1D.3 — FCR và xác nhận dữ liệu thức ăn
+
+Trạng thái: API đã được nối vào mã nguồn và OpenAPI tổng thông qua `openapi-finance-v1.json` / `openapi-fcr-v1.json`. Finding về hủy lịch hồi tố đã được sửa và reviewer kiểm tra lại; clean verify ngày 11/09/2026 đạt 177 test, không có lỗi/thất bại, 1 test demo bỏ qua có chủ đích. Chưa triển khai vào môi trường sử dụng thực tế.
+
+Bản HTML tra cứu hiện tại: `preview_api_phase1d.html` (sinh từ OpenAPI tổng). `preview_api_docs.html` là bản preview cũ, chưa bao gồm toàn bộ API Phase 1D.
+
+## API
+
+Các route có tiền tố `/api/v1`, Bearer token và `X-Farm-Id`. Kết quả được bọc trong `ApiResponse<T>`.
+
+| Phương thức | Route | Quyền | Nội dung |
+| --- | --- | --- | --- |
+| POST | `/production-batches/{batchId}/feed-completeness-confirmations` | Chủ trang trại | Ghi nhận xác nhận thức ăn cho một kỳ, trả 201. Bắt buộc `Idempotency-Key`. |
+| GET | `/production-batches/{batchId}/fcr?from=...&to=...` | Thành viên trang trại | Đánh giá FCR, trả 200 cả khi dữ liệu chưa đủ và `fcr=null`. |
+
+`from` và `to` là ngày giờ nghiệp vụ dạng ISO local date-time; kỳ `[from,to)` phải kết thúc không muộn hơn hiện tại, dài tối đa 366 ngày và có `from<to`. Batch ở trang trại khác trả 404; việc có token không thay thế quyền truy cập trang trại.
+
+## Xác nhận thức ăn
+
+Body gồm `from`, `to` và `confirmed: true`. Response data gồm `id`, `productionBatchId`, `from`, `to`, `sourceRevision`, `confirmedBy`, `confirmedAt`, `current`, `invalidatedAt`.
+
+- Đây là xác nhận của chủ trại, không phải bằng chứng phần mềm đo được lượng thức ăn thực tế.
+- Tạo/hủy bản ghi cho ăn theo đợt nuôi tăng revision của đợt và vô hiệu hóa các xác nhận có kỳ chứa `fedAt`, trong cùng giao dịch.
+- Thay đổi ngoài kỳ không vô hiệu hóa xác nhận của kỳ đó. Vì vậy không dùng việc revision toàn đợt tăng làm điều kiện duy nhất để kết luận xác nhận hết hiệu lực.
+- Replay cùng khóa trả lại cùng ID nhưng đọc lại trạng thái `current`, không hồi sinh bản xác nhận cũ. Muốn xác nhận lại phải dùng yêu cầu mới với khóa mới.
+- Mọi endpoint sửa bản ghi cho ăn bổ sung trong tương lai phải vô hiệu hóa cả kỳ chứa giá trị thời gian/đợt cũ và mới. Hiện tại bản ghi cho ăn chỉ có tạo và hủy.
+
+## Dữ liệu dùng tính FCR
+
+Chỉ cộng `quantityKg` của bản ghi cho ăn ACTIVE gắn trực tiếp với đợt nuôi và có `fedAt` trong kỳ. Bản ghi theo chuồng không được suy ra thành bản ghi theo đợt. Chi phí không tham gia phép tính FCR.
+
+Mỗi cá thể phải thuộc đợt ổn định suốt kỳ và có khối lượng đúng tại hai mốc. Mẫu cân được ưu tiên; khối lượng tiếp nhận chỉ được dùng khi ngày tiếp nhận lúc 00:00 trùng chính xác mốc cần lấy. Không dùng mẫu gần nhất hoặc nội suy. Response trả `boundaries` với mã cá thể, hai mốc và hai khối lượng để người dùng thấy dữ liệu thực sự được sử dụng.
+
+FCR = tổng thức ăn (kg) / tổng tăng khối lượng (kg), dùng BigDecimal, 6 chữ số thập phân, HALF_UP. Các trường kết quả gồm `fcr`, `totalFeedKg`, `totalGainKg`, `reasons`, `boundaries`. Tổng khối lượng không đủ dữ liệu trả null thay vì tổng một phần dễ gây hiểu nhầm.
+
+Các lý do chưa đủ điều kiện: `NO_FEED_DATA`, `FEED_NOT_CONFIRMED`, `UNKNOWN_MEMBERSHIP_HISTORY`, `MEMBERSHIP_CHANGED`, `NO_CATTLE`, `MISSING_BOUNDARY_WEIGHT`, `NON_POSITIVE_GAIN`, `INCOMPATIBLE_FEED_UNIT`, `INCOMPLETE_SCHEDULE_OCCURRENCES`.
+
+Các lần cho ăn theo lịch của đợt trong kỳ phải có bản ghi ACTIVE tương ứng trong kỳ. Hủy lịch chỉ loại các lần chưa đến hạn tại thời điểm hủy; các lần đã đến hạn, kể cả đúng mốc hủy, vẫn được kiểm tra. V10 lưu `cancellation_effective_at` theo giờ nghiệp vụ do máy chủ xác định. Với lịch hủy cũ không có mốc này, hệ thống không tự miễn kiểm tra các lần còn thiếu và không suy diễn thời điểm hủy từ `updated_at`. Lịch, thành viên và khối lượng được kiểm tra lại mỗi lần GET; xác nhận thức ăn không thay thế các điều kiện này.
+
+## Lịch sử và tính nhất quán
+
+V8 chỉ khởi tạo lịch sử cá thể cũ từ CUTOVER. Với đợt đã tồn tại trước CUTOVER, kỳ bắt đầu trước mốc đó được đánh giá là chưa biết đầy đủ lịch sử. Đợt mới có lịch sử từ những giao dịch nhập sau khi chức năng được triển khai. NULL batch trong lịch sử biểu diễn thời gian chưa phân đợt, không phải thiếu bản ghi.
+
+API GET khóa hàng trang trại trong giao dịch giống các lệnh ghi hiện tại để các truy vấn đọc một bộ dữ liệu nhất quán. Không gọi dịch vụ ngoài trong giao dịch. Cơ chế này ưu tiên đúng dữ liệu; kỳ tối đa 366 ngày không tự giới hạn số cá thể/bản ghi, nên hiệu năng trên trang trại lớn còn cần đo kiểm.
+
+Khi triển khai xuất bán/kết thúc nuôi ở phase tiếp theo, bắt buộc gọi hook đóng lịch sử thành viên. Không sửa migration đã áp dụng (V8/V9); mọi sửa đổi schema tiếp theo phải dùng migration mới.

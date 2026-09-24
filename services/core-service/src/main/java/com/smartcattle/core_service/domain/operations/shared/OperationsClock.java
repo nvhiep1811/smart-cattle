@@ -1,0 +1,26 @@
+package com.smartcattle.core_service.domain.operations.shared;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+@Component
+public class OperationsClock {
+    private final Clock clock;
+
+    @Autowired
+    public OperationsClock(@Value("${operations.business-zone:Asia/Ho_Chi_Minh}") String zone) {
+        this(Clock.system(ZoneId.of(zone)));
+    }
+
+    public OperationsClock(Clock clock) {
+        this.clock = clock;
+    }
+
+    public LocalDateTime now() {
+        return LocalDateTime.now(clock);
+    }
+}

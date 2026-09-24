@@ -1,0 +1,57 @@
+package com.smartcattle.core_service.domain.sync;
+
+import com.smartcattle.core_service.domain.operations.care.CareDtos.Priority;
+import com.smartcattle.core_service.domain.operations.feed.FeedDtos.FeedStatus;
+import com.smartcattle.core_service.domain.operations.feed.FeedDtos.Frequency;
+import com.smartcattle.core_service.domain.operations.feed.FeedDtos.ScheduleStatus;
+import com.smartcattle.core_service.domain.operations.vaccination.VaccinationDtos.TargetScope;
+import com.smartcattle.core_service.domain.operations.vaccination.VaccinationDtos.TargetStatus;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.UUID;
+
+/** Explicit offline allowlists for operational data; financial fields are intentionally absent. */
+public final class SyncOperationProjections {
+    private SyncOperationProjections() { }
+
+    public record FeedType(UUID id, UUID farmId, String name, String unit, BigDecimal kgPerUnit,
+            FeedStatus status, Instant createdAt, Instant updatedAt) { }
+
+    public record FeedingSchedule(UUID id, UUID farmId, UUID barnId, UUID productionBatchId,
+            UUID feedTypeId, BigDecimal plannedQuantity, LocalTime scheduledTime, LocalDate startDate,
+            LocalDate endDate, Frequency frequency, UUID assignedMembershipId, ScheduleStatus status,
+            UUID createdBy, Instant createdAt, Instant updatedAt) { }
+
+    public record DailyFeedLog(UUID id, UUID farmId, UUID barnId, UUID productionBatchId,
+            UUID feedTypeId, UUID scheduleId, LocalDateTime occurrenceAt, LocalDateTime fedAt,
+            BigDecimal quantity, String unit, BigDecimal quantityKg, String note, String status,
+            String voidReason, UUID voidedBy, Instant voidedAt, UUID createdBy, Instant createdAt) { }
+
+    public record CareSchedule(UUID id, UUID farmId, UUID barnId, UUID cattleId, String taskContent,
+            LocalDateTime scheduledAt, Priority priority,
+            UUID assignedMembershipId, ScheduleStatus status, UUID createdBy, Instant createdAt,
+            Instant updatedAt) { }
+
+    public record CareRecord(UUID id, UUID farmId, UUID barnId, UUID cattleId, UUID scheduleId,
+            LocalDateTime performedAt, String content, String result, String note, UUID createdBy,
+            Instant createdAt) { }
+
+    public record VaccinationSchedule(UUID id, UUID farmId, TargetScope targetScope, UUID barnId,
+            String vaccineName, String preventedDisease, String plannedDosage, LocalDate scheduledDate,
+            UUID assignedMembershipId, com.smartcattle.core_service.domain.operations.vaccination.VaccinationDtos.ScheduleStatus status,
+            UUID createdBy, Instant createdAt, Instant updatedAt) { }
+
+    public record VaccinationTarget(UUID id, UUID farmId, UUID scheduleId, UUID cattleId, boolean selected,
+            TargetStatus status, String reason, Instant createdAt, Instant updatedAt) { }
+
+    public record VaccinationRecord(UUID id, UUID farmId, UUID cattleId, UUID scheduleId, UUID targetId,
+            String vaccineName, String dosage, LocalDateTime vaccinatedAt, String vaccineLot,
+            String reaction, String note, UUID createdBy, Instant createdAt) { }
+
+    public record OfflineWorkTask(UUID id, UUID farmId, UUID feedingScheduleId, UUID careScheduleId,
+            UUID vaccinationScheduleId, LocalDateTime scheduledAt, UUID assignedMembershipId,
+            String status, UUID createdBy, Instant createdAt, Instant updatedAt) { }
+}

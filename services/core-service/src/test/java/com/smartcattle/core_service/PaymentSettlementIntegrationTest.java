@@ -1,0 +1,298 @@
+package com.smartcattle.core_service;
+
+import com.smartcattle.core_service.common.exception.AppException;
+import com.smartcattle.core_service.domain.auth.entity.User;
+import com.smartcattle.core_service.domain.auth.repository.UserRepository;
+import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest;
+import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest.Operation;
+import com.smartcattle.core_service.domain.subscription.service.PaymentDispatchService;
+import com.smartcattle.core_service.domain.subscription.service.PaymentReconciliationCoordinator;
+import com.smartcattle.core_service.domain.subscription.service.PaymentSettlementService;
+import com.smartcattle.core_service.domain.subscription.service.SubscriptionChangeActivationService;
+import com.smartcattle.core_service.domain.subscription.service.SubscriptionOrderService;
+import com.smartcattle.core_service.integration.payment.PayOsClient;
+import com.smartcattle.core_service.integration.payment.PayOsQueryClient;
+import com.smartcattle.core_service.integration.payment.PayOsWebhook;
+import java.net.URI;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+@SpringBootTest
+class PaymentSettlementIntegrationTest {
+    @Autowired JdbcTemplate jdbc;
+    @Autowired UserRepository users;
+    @Autowired SubscriptionOrderService orders;
+    @Autowired PaymentDispatchService ledger;
+    @Autowired PaymentSettlementService settlements;
+    @Autowired SubscriptionChangeActivationService changeActivation;
+    private UUID farm;
+    private UUID plan;
+    private UUID secondPlan;
+    private UUID order;
+    private User owner;
+    private ServletRequestAttributes requestAttributes;
+
+    @BeforeEach void setup() {
+        farm = UUID.randomUUID();
+        plan = UUID.randomUUID();
+        String name = "settlement_" + UUID.randomUUID();
+        owner = users.saveAndFlush(User.builder().username(name).email(name + "@example.test").password("unused").build());
+        jdbc.update("INSERT INTO farms(id,name) VALUES (?,'Settlement test')", farm);
+        jdbc.update("INSERT INTO farm_memberships(id,farm_id,user_id,farm_role) VALUES (?,?,?,'FARM_OWNER')",
+                UUID.randomUUID(), farm, owner.getId());
+        jdbc.update("INSERT INTO farm_subscriptions(id,farm_id,service_plan_id,status,started_at) "
+                        + "SELECT ?,?,id,'ACTIVE',CURRENT_TIMESTAMP FROM service_plans WHERE is_default=true",
+                UUID.randomUUID(), farm);
+        jdbc.update("INSERT INTO service_plans(id,code,name,price,currency,billing_period_months,status) VALUES (?,?,'Paid',10000,'VND',1,'ACTIVE')",
+                plan, "SETTLEMENT_" + plan);
+        requestAttributes = authenticate();
+        order = orders.prepare(farm, UUID.randomUUID().toString(),
+                new PrepareSubscriptionOrderRequest(plan, 0L, Operation.PURCHASE)).id();
+        var intent = ledger.begin(farm, order, "test-channel", URI.create("https://app.example/cancel"),
+                URI.create("https://app.example/return"));
+        ledger.complete(intent, new PayOsClient.PaymentLink(intent.request().orderCode(), intent.request().amount(),
+                "pay-link", URI.create("https://pay.payos.vn/web/pay-link"), "qr"));
+    }
+
+    private ServletRequestAttributes authenticate() {
+        var attributes = new ServletRequestAttributes(new MockHttpServletRequest());
+        RequestContextHolder.setRequestAttributes(attributes);
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(owner, null, List.of()));
+        return attributes;
+    }
+
+    @AfterEach void cleanup() {
+        SecurityContextHolder.clearContext();
+        RequestContextHolder.resetRequestAttributes();
+        if (requestAttributes != null) requestAttributes.requestCompleted();
+        if (farm != null) {
+            jdbc.update("DELETE FROM subscription_payment_settlements WHERE farm_id=?", farm);
+            jdbc.update("DELETE FROM subscription_payment_events WHERE provider_channel='test-channel' AND "
+                    + "(subscription_order_id IN (SELECT id FROM subscription_orders WHERE farm_id=?) "
+                    + "OR provider_reference LIKE 'bank-ref-%')", farm);
+            jdbc.update("DELETE FROM farm_subscription_changes WHERE farm_id=?", farm);
+            jdbc.update("DELETE FROM subscription_orders WHERE farm_id=?", farm);
+            jdbc.update("DELETE FROM farm_subscriptions WHERE farm_id=?", farm);
+            jdbc.update("DELETE FROM farm_memberships WHERE farm_id=?", farm);
+            jdbc.update("DELETE FROM farms WHERE id=?", farm);
+        }
+        if (plan != null) jdbc.update("DELETE FROM service_plans WHERE id=?", plan);
+        if (secondPlan != null) jdbc.update("DELETE FROM service_plans WHERE id=?", secondPlan);
+        if (owner != null) users.deleteById(owner.getId());
+    }
+
+    @Test void acceptsSignedBindingAsVerifiedAndDeduplicatesReplay() {
+        long code = providerCode();
+        PayOsWebhook event = event(code, "bank-ref-1", 10000, true, "00");
+
+        var first = settlements.accept("test-channel", event);
+        var replay = settlements.accept("test-channel", event);
+
+        assertThat(first.state()).isEqualTo("VERIFIED");
+        assertThat(replay.eventId()).isEqualTo(first.eventId());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM subscription_payment_events", Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM subscription_payment_settlements", Integer.class)).isEqualTo(1);
+    }
+
+    @Test void deduplicatesConcurrentWebhookDelivery() throws Exception {
+        long code = providerCode();
+        PayOsWebhook event = event(code, "bank-ref-concurrent", 10000, true, "00");
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            var firstFuture = executor.submit(() -> settlements.accept("test-channel", event));
+            var secondFuture = executor.submit(() -> settlements.accept("test-channel", event));
+            var first = firstFuture.get();
+            var second = secondFuture.get();
+            assertThat(first.eventId()).isEqualTo(second.eventId());
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM subscription_payment_events", Integer.class)).isEqualTo(1);
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM subscription_payment_settlements", Integer.class)).isEqualTo(1);
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    @Test void rejectsAmountMismatchWithoutCreatingSettlement() {
+        var result = settlements.accept("test-channel", event(providerCode(), "bank-ref-2", 9999, true, "00"));
+
+        assertThat(result.state()).isEqualTo("REJECTED");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM subscription_payment_settlements", Integer.class)).isZero();
+    }
+
+    @Test void acceptsPaidRecoveryWithProviderReferenceAsSettlementEvidence() {
+        var coordinator = new PaymentReconciliationCoordinator(ledger,
+                (orderCode, expectedAmount) -> new PayOsQueryClient.Observation(orderCode, expectedAmount, "pay-link",
+                        "PAID", expectedAmount, 0, "bank-ref-recovery"), settlements);
+
+        var recorded = coordinator.reconcile(farm, order);
+        UUID eventId = jdbc.queryForObject("SELECT id FROM subscription_payment_events WHERE subscription_order_id=?",
+                UUID.class, order);
+
+        assertThat(recorded.observation().status()).isEqualTo("PAID");
+        assertThat(jdbc.queryForObject("SELECT state FROM subscription_payment_events WHERE id=?", String.class, eventId))
+                .isEqualTo("VERIFIED");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM subscription_payment_settlements", Integer.class)).isEqualTo(1);
+
+        assertThat(settlements.apply(eventId).state()).isEqualTo("APPLIED");
+    }
+
+    @Test void rejectsAReplayThatReusesAProviderReferenceWithDifferentData() {
+        settlements.accept("test-channel", event(providerCode(), "bank-ref-conflict", 10000, true, "00"));
+
+        assertThatThrownBy(() -> settlements.accept("test-channel",
+                event(providerCode(), "bank-ref-conflict", 9999, true, "00")))
+                .isInstanceOf(AppException.class);
+    }
+
+    @Test void rejectsAReplayThatReusesAProviderReferenceWithDifferentProviderOutcome() {
+        settlements.accept("test-channel", event(providerCode(), "bank-ref-outcome-conflict", 10000, false, "01"));
+
+        assertThatThrownBy(() -> settlements.accept("test-channel",
+                event(providerCode(), "bank-ref-outcome-conflict", 10000, true, "00")))
+                .isInstanceOf(AppException.class);
+    }
+
+    @Test void treatsProviderRecoveryOfAWebhookReferenceAsIdempotent() {
+        var webhook = settlements.accept("test-channel",
+                event(providerCode(), "bank-ref-recovery-replay", 10000, true, "00"));
+
+        var recovery = settlements.acceptRecovery("test-channel",
+                new PayOsQueryClient.Observation(providerCode(), 10000, "pay-link", "PAID", 10000, 0,
+                        "bank-ref-recovery-replay"));
+
+        assertThat(recovery.eventId()).isEqualTo(webhook.eventId());
+    }
+
+    @Test void rejectsPaidRecoveryWhenProviderReportsAPartialPayment() {
+        assertThatThrownBy(() -> settlements.acceptRecovery("test-channel",
+                new PayOsQueryClient.Observation(providerCode(), 10000, "pay-link", "PAID", 9000, 1000,
+                        "bank-ref-partial")))
+                .isInstanceOf(AppException.class);
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM subscription_payment_settlements", Integer.class))
+                .isZero();
+    }
+
+    @Test void rejectsPaidRecoveryWhenProviderReportsOutstandingAmount() {
+        assertThatThrownBy(() -> settlements.acceptRecovery("test-channel",
+                new PayOsQueryClient.Observation(providerCode(), 10000, "pay-link", "PAID", 10000, 1,
+                        "bank-ref-outstanding")))
+                .isInstanceOf(AppException.class);
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM subscription_payment_settlements", Integer.class))
+                .isZero();
+    }
+
+    @Test void keepsSignedButUnmatchedEventsForAuditWithoutGrantingAccess() {
+        var result = settlements.accept("test-channel", event(providerCode() + 1, "bank-ref-3", 10000, true, "00"));
+
+        assertThat(result.state()).isEqualTo("UNMATCHED");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM subscription_payment_settlements", Integer.class)).isZero();
+    }
+
+    @Test void appliesPurchaseOnceAndKeepsPaymentEvidenceSeparateFromDispatchState() {
+        var accepted = settlements.accept("test-channel", event(providerCode(), "bank-ref-4", 10000, true, "00"));
+
+        var applied = settlements.apply(accepted.eventId());
+        var replay = settlements.apply(accepted.eventId());
+
+        assertThat(applied.state()).isEqualTo("APPLIED");
+        assertThat(replay.state()).isEqualTo("APPLIED");
+        assertThat(jdbc.queryForObject("SELECT status FROM subscription_orders WHERE id=?", String.class, order)).isEqualTo("PENDING");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_subscriptions WHERE farm_id=? AND status='ACTIVE' AND service_plan_id=?",
+                Integer.class, farm, plan)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_subscriptions WHERE farm_id=? AND status='ACTIVE'",
+                Integer.class, farm)).isEqualTo(1);
+    }
+
+    @Test void appliedSettlementDoesNotBlockTheNextSubscriptionOrder() {
+        secondPlan = UUID.randomUUID();
+        jdbc.update("INSERT INTO service_plans(id,code,name,price,currency,billing_period_months,status) VALUES (?,?,'Second',20000,'VND',1,'ACTIVE')",
+                secondPlan, "SETTLEMENT_NEXT_" + secondPlan.toString().substring(0, 8));
+
+        var accepted = settlements.accept("test-channel", event(providerCode(), "bank-ref-next", 10000, true, "00"));
+        settlements.apply(accepted.eventId());
+
+        var next = orders.prepare(farm, UUID.randomUUID().toString(),
+                new PrepareSubscriptionOrderRequest(secondPlan, 0L, Operation.CHANGE));
+
+        assertThat(next.operation()).isEqualTo(Operation.CHANGE);
+    }
+
+    @Test void renewsTheSamePlanFromItsExistingCalendarMonthExpiry() {
+        jdbc.update("DELETE FROM subscription_orders WHERE id=?", order);
+        jdbc.update("UPDATE farm_subscriptions SET service_plan_id=?,expires_at=now()+interval '1 month' WHERE farm_id=?",
+                plan, farm);
+        order = prepareAndDispatch(Operation.RENEW, plan);
+        Instant before = jdbc.queryForObject("SELECT expires_at FROM farm_subscriptions WHERE farm_id=? AND status='ACTIVE'",
+                Instant.class, farm);
+
+        var accepted = settlements.accept("test-channel", event(providerCode(), "bank-ref-renew", 10000, true, "00"));
+        settlements.apply(accepted.eventId());
+
+        Instant after = jdbc.queryForObject("SELECT expires_at FROM farm_subscriptions WHERE farm_id=? AND status='ACTIVE'",
+                Instant.class, farm);
+        assertThat(after).isAfter(before);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_subscription_changes WHERE farm_id=?", Integer.class, farm)).isZero();
+    }
+
+    @Test void schedulesDifferentPlanAtCurrentTermEndAndActivatesItLater() {
+        secondPlan = UUID.randomUUID();
+        jdbc.update("INSERT INTO service_plans(id,code,name,price,currency,billing_period_months,status) VALUES (?,?,'Second',20000,'VND',1,'ACTIVE')",
+                secondPlan, "SETTLEMENT2_" + secondPlan.toString().substring(0, 8));
+        jdbc.update("DELETE FROM subscription_orders WHERE id=?", order);
+        jdbc.update("UPDATE farm_subscriptions SET service_plan_id=?,expires_at=now()+interval '1 month' WHERE farm_id=?",
+                plan, farm);
+        order = prepareAndDispatch(Operation.CHANGE, secondPlan);
+
+        var accepted = settlements.accept("test-channel", event(providerCode(), "bank-ref-change", 20000, true, "00"));
+        settlements.apply(accepted.eventId());
+
+        assertThat(jdbc.queryForObject("SELECT service_plan_id FROM farm_subscriptions WHERE farm_id=? AND status='ACTIVE'",
+                UUID.class, farm)).isEqualTo(plan);
+        jdbc.update("UPDATE farm_subscriptions SET started_at=now()-interval '2 months',expires_at=now()-interval '1 minute' "
+                + "WHERE farm_id=? AND status='ACTIVE'", farm);
+        jdbc.update("UPDATE farm_subscription_changes SET effective_at=(SELECT expires_at FROM farm_subscriptions "
+                + "WHERE farm_id=? AND status='ACTIVE'),expires_at=now()+interval '1 month' WHERE farm_id=?", farm, farm);
+        changeActivation.activateDue();
+        assertThat(jdbc.queryForObject("SELECT service_plan_id FROM farm_subscriptions WHERE farm_id=? AND status='ACTIVE'",
+                UUID.class, farm)).isEqualTo(secondPlan);
+        assertThat(jdbc.queryForObject("SELECT status FROM farm_subscription_changes WHERE farm_id=?", String.class, farm))
+                .isEqualTo("APPLIED");
+    }
+
+    private long providerCode() {
+        return jdbc.queryForObject("SELECT provider_order_code FROM subscription_orders WHERE id=?", Long.class, order);
+    }
+
+    private UUID prepareAndDispatch(Operation operation, UUID selectedPlan) {
+        UUID prepared = orders.prepare(farm, UUID.randomUUID().toString(),
+                new PrepareSubscriptionOrderRequest(selectedPlan, 0L, operation)).id();
+        var intent = ledger.begin(farm, prepared, "test-channel", URI.create("https://app.example/cancel"),
+                URI.create("https://app.example/return"));
+        ledger.complete(intent, new PayOsClient.PaymentLink(intent.request().orderCode(), intent.request().amount(),
+                "pay-link", URI.create("https://pay.payos.vn/web/pay-link"), "qr"));
+        return prepared;
+    }
+
+    private PayOsWebhook event(long orderCode, String reference, long amount, boolean success, String providerCode) {
+        return new PayOsWebhook(orderCode, amount, "VND", "pay-link", reference, providerCode, success,
+                "2026-09-14 10:20:30", "hash-" + reference);
+    }
+}

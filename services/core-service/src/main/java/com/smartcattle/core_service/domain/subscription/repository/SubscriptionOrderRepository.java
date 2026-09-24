@@ -1,0 +1,118 @@
+package com.smartcattle.core_service.domain.subscription.repository;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smartcattle.core_service.common.exception.AppException;
+import com.smartcattle.core_service.common.exception.ErrorCode;
+import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest.Operation;
+import com.smartcattle.core_service.domain.subscription.dto.ServicePlanDto;
+import com.smartcattle.core_service.domain.subscription.dto.SubscriptionOrderDto;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+
+@Repository
+@RequiredArgsConstructor
+public class SubscriptionOrderRepository {
+    private final JdbcTemplate jdbc;
+    private final ObjectMapper json;
+
+    public void lockFarm(UUID farmId) {
+        jdbc.queryForObject("SELECT id FROM farms WHERE id=? FOR UPDATE", UUID.class, farmId);
+    }
+
+    public Optional<SubscriptionOrderDto> findByKey(UUID farm, UUID actor, String key, Instant now) {
+        return jdbc.query("SELECT * FROM subscription_orders WHERE farm_id=? AND actor_id=? AND idempotency_key=?",
+                (rs, row) -> map(rs, now), farm, actor, key).stream().findFirst();
+    }
+
+    public Optional<SubscriptionOrderDto> find(UUID farm, UUID id, Instant now) {
+        return jdbc.query("SELECT * FROM subscription_orders WHERE farm_id=? AND id=?",
+                (rs, row) -> map(rs, now), farm, id).stream().findFirst();
+    }
+
+    public void expireLocalOrders(UUID farm, Instant now) {
+        // Only never-dispatched local orders may be expired without provider reconciliation.
+        jdbc.update("UPDATE subscription_orders SET status='EXPIRED' WHERE farm_id=? AND status='PREPARED' AND expires_at<=?",
+                farm, Timestamp.from(now));
+    }
+
+    public boolean hasUnresolved(UUID farm) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                """
+                SELECT EXISTS(
+                    SELECT 1
+                    FROM subscription_orders o
+                    WHERE o.farm_id=?
+                      AND (
+                          o.status IN ('PREPARED','CREATING','RECONCILIATION_REQUIRED')
+                          OR (o.status='PENDING' AND NOT EXISTS (
+                              SELECT 1
+                              FROM subscription_payment_settlements s
+                              WHERE s.subscription_order_id=o.id AND s.status='APPLIED'
+                          ))
+                      )
+                )
+                """, Boolean.class, farm));
+    }
+
+    public record Offer(ServicePlanDto plan, long version, String status) { }
+
+    public boolean isDefaultPlan(UUID id) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT is_default FROM service_plans WHERE id=?", Boolean.class, id));
+    }
+
+    public Offer lockOffer(UUID id) {
+        return jdbc.query("""
+                SELECT version,status,jsonb_build_object('id',id,'code',code,'name',name,'price',price,
+                    'currency',currency,'billingPeriodMonths',billing_period_months,'defaultPlan',is_default,
+                    'features',features,'limits',limits,'version',version)::text AS offer
+                FROM service_plans WHERE id=? FOR UPDATE
+                """, (rs, row) -> new Offer(decode(rs.getString("offer")), rs.getLong("version"), rs.getString("status")), id)
+                .stream().findFirst().orElseThrow(() -> new AppException(ErrorCode.SERVICE_PLAN_NOT_FOUND));
+    }
+
+    public void insert(SubscriptionOrderDto order, UUID actor, String key) {
+        try {
+            jdbc.update("""
+                    INSERT INTO subscription_orders(id,farm_id,actor_id,idempotency_key,plan_id,plan_version,
+                        operation,offer,basis_subscription_id,basis_expires_at,status,created_at,expires_at)
+                    VALUES (?,?,?,?,?,?,?,?::jsonb,?,?,'PREPARED',?,?)
+                    """, order.id(), order.farmId(), actor, key, order.offer().id(), order.planVersion(),
+                    order.operation().name(), json.writeValueAsString(order.offer()), order.basisSubscriptionId(),
+                    order.basisExpiresAt() == null ? null : Timestamp.from(order.basisExpiresAt()),
+                    Timestamp.from(order.createdAt()), Timestamp.from(order.expiresAt()));
+        } catch (JsonProcessingException exception) {
+            throw new IllegalStateException("Cannot encode order snapshot", exception);
+        }
+    }
+
+    private ServicePlanDto decode(String value) throws SQLException {
+        try { return json.readValue(value, ServicePlanDto.class); }
+        catch (JsonProcessingException exception) { throw new SQLException("Invalid order offer", exception); }
+    }
+
+    private SubscriptionOrderDto map(ResultSet rs, Instant now) throws SQLException {
+        Instant expiry = rs.getTimestamp("expires_at").toInstant();
+        Timestamp basisExpiry = rs.getTimestamp("basis_expires_at");
+        String status = rs.getString("status");
+        if ("PREPARED".equals(status) && !expiry.isAfter(now)) status = "EXPIRED";
+        return new SubscriptionOrderDto(rs.getObject("id", UUID.class), rs.getObject("farm_id", UUID.class),
+                rs.getLong("plan_version"), Operation.valueOf(rs.getString("operation")), storedOffer(rs),
+                rs.getObject("basis_subscription_id", UUID.class), basisExpiry == null ? null : basisExpiry.toInstant(),
+                status, rs.getTimestamp("created_at").toInstant(), expiry);
+    }
+
+    private ServicePlanDto storedOffer(ResultSet rs) throws SQLException {
+        ServicePlanDto offer = decode(rs.getString("offer"));
+        // Older local snapshots lack this field; the persisted order version remains authoritative.
+        return new ServicePlanDto(offer.id(), offer.code(), offer.name(), offer.price(), offer.currency(),
+                offer.billingPeriodMonths(), offer.defaultPlan(), offer.features(), offer.limits(), rs.getLong("plan_version"));
+    }
+}

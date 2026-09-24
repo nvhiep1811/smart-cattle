@@ -1,0 +1,456 @@
+openapi: 3.1.0
+info:
+  title: SmartCattle Farm Chat API
+  version: 1.0.0
+  description: |
+    REST contract for UC30 - internal communication between active farm members.
+    This slice stores direct/group conversations and messages in Core Service.
+    It does not expose realtime delivery, presence, read receipts, attachments or
+    any administrator API for farm-internal conversations.
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Local Core Service
+security:
+  - bearerAuth: []
+tags:
+  - name: Communication
+    description: Farm-scoped internal conversations and messages.
+paths:
+  /farm-chat/conversations:
+    parameters:
+      - $ref: '#/components/parameters/FarmContext'
+    post:
+      tags: [Communication]
+      operationId: createFarmChatConversation
+      summary: Create a direct or group farm conversation
+      description: |
+        FARM_OWNER or FIELD_WORKER with an active membership may create a
+        conversation. The server derives the actor membership and adds it to the
+        conversation; client membership IDs are target memberships only. DIRECT
+        accepts exactly one target. GROUP accepts one to 49 targets, so the total
+        conversation size is two to 50 members. The initial message, when present,
+        is written in the same transaction as the conversation and member rows.
+        `SUPER_ADMIN` is not a farm-chat member and has no UC30 admin endpoint.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateConversationRequest'
+      responses:
+        '201':
+          $ref: '#/components/responses/ConversationCreated'
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    get:
+      tags: [Communication]
+      operationId: listFarmChatConversations
+      summary: List conversations joined by the current farm member
+      description: |
+        Returns only active conversations that contain the current user's active
+        membership in the selected farm. Results are ordered by `updatedAt DESC,
+        id DESC`. Pagination defaults to page 0 and size 20, with a maximum size
+        of 50.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          $ref: '#/components/responses/ConversationPage'
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /farm-chat/conversations/{id}:
+    parameters:
+      - $ref: '#/components/parameters/FarmContext'
+      - $ref: '#/components/parameters/ConversationId'
+    get:
+      tags: [Communication]
+      operationId: getFarmChatConversation
+      summary: Get a conversation joined by the current member
+      responses:
+        '200':
+          $ref: '#/components/responses/Conversation'
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/ConversationNotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /farm-chat/conversations/{id}/members:
+    parameters:
+      - $ref: '#/components/parameters/FarmContext'
+      - $ref: '#/components/parameters/ConversationId'
+    get:
+      tags: [Communication]
+      operationId: listFarmChatMembers
+      summary: List active members of a conversation
+      description: |
+        The response contains only the display data needed by the chat UI:
+        membership ID, user ID, display name, farm role and join time. It does
+        not expose credentials, tokens or unnecessary private account fields.
+      responses:
+        '200':
+          $ref: '#/components/responses/Members'
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/ConversationNotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /farm-chat/conversations/{id}/messages:
+    parameters:
+      - $ref: '#/components/parameters/FarmContext'
+      - $ref: '#/components/parameters/ConversationId'
+    post:
+      tags: [Communication]
+      operationId: sendFarmChatMessage
+      summary: Send a message to a conversation
+      description: |
+        The server derives the sender membership, sequence, timestamp and sent
+        status. Content is stripped before persistence and must contain 1 to
+        10,000 characters without a NUL character. A retry with the same actor,
+        conversation and idempotency key replays the message when content is the
+        same; reusing the key with different content returns 409.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MessageRequest'
+      responses:
+        '201':
+          $ref: '#/components/responses/MessageCreated'
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/ConversationNotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    get:
+      tags: [Communication]
+      operationId: listFarmChatMessages
+      summary: Read conversation history
+      description: |
+        Returns messages in stable `sequence ASC` order. The current member is
+        authorized before the history query; a conversation outside the selected
+        farm or membership scope is represented by the same 404 not-found code.
+        Pagination defaults to page 0 and size 20, with a maximum size of 50.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          $ref: '#/components/responses/MessagePage'
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/ConversationNotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    FarmContext:
+      name: X-Farm-Id
+      in: header
+      required: true
+      description: Selected farm. The server validates active membership and farm status.
+      schema:
+        type: string
+        format: uuid
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Required for create/send commands; 1 to 128 nonblank characters and no NUL.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+    ConversationId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    Page:
+      name: page
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+    Size:
+      name: size
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 20
+  responses:
+    ConversationCreated:
+      description: Conversation created; a retry may replay the same response.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ConversationEnvelope'
+    Conversation:
+      description: Conversation detail.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ConversationEnvelope'
+    ConversationPage:
+      description: Page of conversations visible to the current member.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ConversationPageEnvelope'
+    Members:
+      description: Active members in the conversation.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MembersEnvelope'
+    MessageCreated:
+      description: Message recorded; a retry may replay the same response.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MessageEnvelope'
+    MessagePage:
+      description: Page of messages in sequence order.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MessagePageEnvelope'
+    InvalidInput:
+      description: Invalid request, parameter, header or validation boundary.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: Authentication is missing or expired.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: The user is not an active farm-chat member.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ConversationNotFound:
+      description: Conversation is not available in the selected farm/member scope.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Conflict:
+      description: Duplicate direct pair, idempotency mismatch or concurrent conflict.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    TooManyRequests:
+      description: Chat route rate limit exceeded.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+  schemas:
+    CreateConversationRequest:
+      type: object
+      required: [conversationType, memberMembershipIds]
+      additionalProperties: false
+      properties:
+        conversationType:
+          type: string
+          enum: [DIRECT, GROUP]
+        title:
+          type: [string, 'null']
+          maxLength: 160
+          description: Required for GROUP after stripping; null/blank for DIRECT.
+        memberMembershipIds:
+          type: array
+          minItems: 1
+          maxItems: 49
+          uniqueItems: true
+          description: Target membership IDs; the server adds the authenticated actor.
+          items:
+            type: string
+            format: uuid
+        initialMessage:
+          type: [string, 'null']
+          maxLength: 10000
+          description: Optional first message, validated with the message-content rules.
+    MessageRequest:
+      type: object
+      required: [content]
+      additionalProperties: false
+      properties:
+        content:
+          type: string
+          minLength: 1
+          maxLength: 10000
+          description: Stripped text content; NUL characters are rejected.
+    Conversation:
+      type: object
+      required: [id, farmId, conversationType, title, status, createdBy, createdAt, updatedAt, messageCount, memberCount]
+      properties:
+        id: {type: string, format: uuid}
+        farmId: {type: string, format: uuid}
+        conversationType: {type: string, enum: [DIRECT, GROUP]}
+        title:
+          type: [string, 'null']
+        status: {type: string, enum: [ACTIVE]}
+        createdBy: {type: string, format: uuid}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+        messageCount: {type: integer, format: int64, minimum: 0}
+        memberCount: {type: integer, format: int64, minimum: 0}
+    Member:
+      type: object
+      required: [membershipId, userId, displayName, role, joinedAt]
+      properties:
+        membershipId: {type: string, format: uuid}
+        userId: {type: string, format: uuid}
+        displayName: {type: string}
+        role: {type: string, enum: [FARM_OWNER, FIELD_WORKER]}
+        joinedAt: {type: string, format: date-time}
+    Message:
+      type: object
+      required: [id, conversationId, senderMembershipId, content, sequence, messageStatus, sentAt]
+      properties:
+        id: {type: string, format: uuid}
+        conversationId: {type: string, format: uuid}
+        senderMembershipId: {type: string, format: uuid}
+        content: {type: string}
+        sequence: {type: integer, format: int64, minimum: 1}
+        messageStatus: {type: string, enum: [SENT]}
+        sentAt: {type: string, format: date-time}
+    PageMetadata:
+      type: object
+      required: [page, size, totalElements, totalPages]
+      properties:
+        page: {type: integer, minimum: 0}
+        size: {type: integer, minimum: 1, maximum: 50}
+        totalElements: {type: integer, format: int64, minimum: 0}
+        totalPages: {type: integer, format: int64, minimum: 0}
+    ConversationPage:
+      type: object
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Conversation'}
+        page: {$ref: '#/components/schemas/PageMetadata'}
+    MessagePage:
+      type: object
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/Message'}
+        page: {$ref: '#/components/schemas/PageMetadata'}
+    ApiResponseBase:
+      type: object
+      required: [success, code, message, data]
+      properties:
+        success: {type: boolean}
+        code: {type: string}
+        message: {type: string}
+        data: {}
+    ConversationEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseBase'
+        - type: object
+          properties:
+            success: {type: boolean, const: true}
+            data: {$ref: '#/components/schemas/Conversation'}
+    ConversationPageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseBase'
+        - type: object
+          properties:
+            success: {type: boolean, const: true}
+            data: {$ref: '#/components/schemas/ConversationPage'}
+    MembersEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseBase'
+        - type: object
+          properties:
+            success: {type: boolean, const: true}
+            data:
+              type: array
+              items: {$ref: '#/components/schemas/Member'}
+    MessageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseBase'
+        - type: object
+          properties:
+            success: {type: boolean, const: true}
+            data: {$ref: '#/components/schemas/Message'}
+    MessagePageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseBase'
+        - type: object
+          properties:
+            success: {type: boolean, const: true}
+            data: {$ref: '#/components/schemas/MessagePage'}
+    ErrorResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponseBase'
+        - type: object
+          properties:
+            success: {type: boolean, const: false}

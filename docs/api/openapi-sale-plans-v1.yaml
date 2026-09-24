@@ -1,0 +1,277 @@
+openapi: 3.0.3
+info:
+  title: SmartCattle UC15 Sale Plans
+  version: 1.0.0
+  description: >-
+    Phase 2A.1. Owner membership required on every endpoint. Planning only, no
+    actual revenue, lifecycle mutation or exclusive cattle reservation. All
+    mutations require Idempotency-Key. Updates require expectedVersion.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+paths:
+  /sale-plans:
+    parameters:
+      - $ref: '#/components/parameters/Farm'
+    post:
+      operationId: createSalePlan
+      parameters:
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/Plan'}
+        default: {$ref: '#/components/responses/Error'}
+    get:
+      operationId: listSalePlans
+      parameters:
+        - name: page
+          in: query
+          schema: {type: integer, minimum: 0, default: 0}
+        - name: size
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 50, default: 20}
+      responses:
+        '200':
+          description: Metadata only, ordered by createdAt descending then id ascending; includes cancelled plans.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [items, page]
+                        properties:
+                          items:
+                            type: array
+                            items: {$ref: '#/components/schemas/Header'}
+                          page:
+                            type: object
+                            required: [page, size, totalElements, totalPages]
+                            properties:
+                              page: {type: integer}
+                              size: {type: integer}
+                              totalElements: {type: integer, format: int64}
+                              totalPages: {type: integer, format: int64}
+        default: {$ref: '#/components/responses/Error'}
+  /sale-plans/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Farm'
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getSalePlan
+      responses:
+        '200': {$ref: '#/components/responses/Plan'}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: updateSalePlanMetadata
+      description: Full metadata replacement. Omitted optional text becomes null. Does not replace items.
+      parameters:
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdateRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/Plan'}
+        default: {$ref: '#/components/responses/Error'}
+  /sale-plans/{id}/items:
+    parameters:
+      - $ref: '#/components/parameters/Farm'
+      - $ref: '#/components/parameters/Id'
+    put:
+      operationId: replaceSalePlanItems
+      description: >-
+        Replaces all selected items, preserving IDs for retained/re-added cattle.
+        Empty array removes all selections. Omitted cattle are internally REMOVED.
+      parameters:
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReplaceItemsRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/Plan'}
+        default: {$ref: '#/components/responses/Error'}
+  /sale-plans/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/Farm'
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: cancelSalePlan
+      parameters:
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CancelRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/Plan'}
+        default: {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  parameters:
+    Farm:
+      name: X-Farm-Id
+      in: header
+      required: true
+      schema: {type: string, format: uuid}
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    Key:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Same user/farm/method/path/key and body replays original snapshot after authorization; different body is 409.
+      schema: {type: string, minLength: 1, maxLength: 128, pattern: '.*\S.*'}
+  responses:
+    Plan:
+      description: Complete plan snapshot including current eligibility and estimated values.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Envelope'
+              - type: object
+                properties:
+                  data: {$ref: '#/components/schemas/Plan'}
+    Error:
+      description: >-
+        400 INVALID_INPUT; 401 authentication failure; 403 FORBIDDEN;
+        404 RESOURCE_NOT_FOUND; 409 CONFLICT (stale version, cancelled plan,
+        inactive cattle, conflicting key or database constraint); 500 unexpected failure.
+        Data may include validation field errors or be null.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Envelope'
+              - type: object
+                properties:
+                  data: {type: object, nullable: true, additionalProperties: true}
+  schemas:
+    Envelope:
+      type: object
+      required: [success, code, message, data]
+      properties:
+        success: {type: boolean}
+        code: {type: string}
+        message: {type: string}
+    ItemRequest:
+      type: object
+      additionalProperties: false
+      required: [cattleId, preparationStatus]
+      properties: &itemInput
+        cattleId: {type: string, format: uuid}
+        expectedWeightKg: {type: number, nullable: true, exclusiveMinimum: true, minimum: 0, maximum: 999999999.999, multipleOf: 0.001}
+        expectedPricePerKg: {type: number, nullable: true, minimum: 0, maximum: 999999999999999.99, multipleOf: 0.01}
+        preparationStatus: {type: string, enum: [PLANNED, READY]}
+        note: {type: string, nullable: true, maxLength: 2000}
+    CreateRequest:
+      type: object
+      additionalProperties: false
+      required: [name, expectedSaleDate, items]
+      properties:
+        name: &name {type: string, minLength: 1, maxLength: 150, pattern: '.*\S.*'}
+        expectedSaleDate: &date {type: string, format: date}
+        selectionCriteria: &text {type: string, nullable: true, maxLength: 2000}
+        note: *text
+        items: &items
+          type: array
+          maxItems: 200
+          description: Cattle IDs must be unique within this array.
+          items: {$ref: '#/components/schemas/ItemRequest'}
+    UpdateRequest:
+      type: object
+      additionalProperties: false
+      required: [expectedVersion, name, expectedSaleDate]
+      properties:
+        expectedVersion: &version {type: integer, format: int64, minimum: 0}
+        name: *name
+        expectedSaleDate: *date
+        selectionCriteria: *text
+        note: *text
+    ReplaceItemsRequest:
+      type: object
+      additionalProperties: false
+      required: [expectedVersion, items]
+      properties:
+        expectedVersion: *version
+        items: *items
+    CancelRequest:
+      type: object
+      additionalProperties: false
+      required: [expectedVersion, reason]
+      properties:
+        expectedVersion: *version
+        reason: {type: string, minLength: 1, maxLength: 1000, pattern: '.*\S.*'}
+    Header:
+      type: object
+      required: [id, farmId, name, expectedSaleDate, status, version, createdBy, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        farmId: {type: string, format: uuid}
+        name: {type: string}
+        expectedSaleDate: *date
+        selectionCriteria: *text
+        note: *text
+        status: {type: string, enum: [PLANNED, PARTIALLY_SOLD, COMPLETED, CANCELLED]}
+        version: *version
+        createdBy: {type: string, format: uuid}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+        cancelReason: {type: string, nullable: true}
+        cancelledBy: {type: string, format: uuid, nullable: true}
+        cancelledAt: {type: string, format: date-time, nullable: true}
+    Item:
+      type: object
+      required: [id, cattleId, cattleCode, preparationStatus, cattleStatus, eligible]
+      properties:
+        <<: *itemInput
+        preparationStatus: {type: string, enum: [PLANNED, READY, SOLD]}
+        id: {type: string, format: uuid}
+        cattleCode: {type: string}
+        expectedAmount: {type: number, nullable: true, description: 'Snapshot kg * price, HALF_UP to 2 decimals; not actual revenue.'}
+        cattleStatus: {type: string, enum: [ACTIVE, SOLD, EXITED]}
+        eligible: {type: boolean, description: 'Current ACTIVE, non-deleted cattle; readiness does not override this.'}
+    Estimate:
+      type: object
+      required: [currency, cattleCount, reasons]
+      properties:
+        currency: {type: string, enum: [VND]}
+        cattleCount: {type: integer, minimum: 0, description: Selected cattle count, not sold count.}
+        totalExpectedWeightKg: {type: number, nullable: true, description: Null when empty or any weight missing.}
+        totalExpectedRevenue: {type: number, nullable: true, description: 'Sum of rounded lines, null when reasons are nonempty. Never a partial total.'}
+        reasons:
+          type: array
+          items:
+            type: object
+            required: [code]
+            properties:
+              code: {type: string, enum: [NO_ITEMS, MISSING_WEIGHT, MISSING_PRICE, CATTLE_INELIGIBLE, PLAN_CANCELLED, PLAN_COMPLETED]}
+              cattleId: {type: string, format: uuid, nullable: true}
+    Plan:
+      allOf:
+        - $ref: '#/components/schemas/Header'
+        - type: object
+          required: [items, estimate]
+          properties:
+            items:
+              type: array
+              maxItems: 200
+              items: {$ref: '#/components/schemas/Item'}
+            estimate: {$ref: '#/components/schemas/Estimate'}

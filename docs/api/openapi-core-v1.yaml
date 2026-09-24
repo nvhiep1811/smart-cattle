@@ -1,0 +1,1848 @@
+openapi: 3.1.0
+info:
+  title: SmartCattle Core API
+  version: 1.0.0
+  description: |
+    Contract gồm Phase 1C: Auth, onboarding, farm, barn, production batch
+    và cattle lifecycle; các API vận hành Phase 1D.1 đã triển khai tại
+    openapi-operations-v1.json. Diagnosis preview/save/history is implemented as the UC10 contract.
+    API sức khỏe và tiêm phòng Phase 1D.2 tại openapi-health-v1.json đã qua
+    kiểm thử tích hợp, hồi quy và review; chưa triển khai lên môi trường dùng chung.
+    API chi phí, xác nhận thức ăn và FCR Phase 1D.3 tại openapi-finance-v1.json
+    đã triển khai và kiểm thử; review chốt phase đang tiếp tục.
+    Báo cáo tài chính tổng hợp, báo cáo theo cá thể/đợt nuôi và báo cáo chi tiết
+    chi phí/xuất bán được tách thành các contract reporting tương ứng.
+    Báo cáo tăng trưởng theo kỳ và cá thể tại openapi-growth-report-v1.yaml
+    dùng cùng dữ liệu và công thức ADG của lịch sử cân.
+    Subscription checkout sử dụng PayOS khi merchant configuration được bật; webhook và settlement
+    không được xem là thao tác từ trình duyệt và không thay thế xác minh server-side.
+    Chưa có endpoint tự tạo thêm trang trại cho chủ trại đã đăng ký.
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Local Core Service
+tags:
+  - name: Expenses
+    description: Tenant-scoped recorded costs and owner financial totals.
+  - name: FCR
+    description: Batch feed completeness and nonfinancial growth assessment.
+  - name: Auth
+    description: Account authentication, session and Passkey operations.
+  - name: Farms
+    description: Farm and tenant-scoped farm management operations.
+  - name: Cattle
+    description: Cattle lifecycle, intake, movement and growth operations.
+  - name: Barns
+    description: Farm-scoped barn catalog and capacity controls.
+  - name: ProductionBatches
+    description: Farm-scoped production batch catalog.
+  - name: Diagnosis
+    description: Preliminary image-based support for cattle skin disease follow-up.
+  - name: Operations
+    description: Farm feeding, care and assigned source tasks (Phase 1D.1).
+  - name: Health
+    description: Cattle health observations and recorded veterinary medicine use.
+  - name: Vaccination
+    description: Vaccination schedule snapshots, assigned targets and actual records.
+  - name: Reports
+    description: Owner-only financial summaries, scoped reports, growth and period detail reports.
+  - name: Subscription
+    description: Farm-owner subscription orders, PayOS checkout and payment reconciliation.
+  - name: Communication
+    description: Farm-scoped internal conversations and messages.
+security:
+  - bearerAuth: []
+paths:
+  /sync/changes:
+    $ref: './openapi-sync-changes-v1.yaml#/paths/~1sync~1changes'
+  /sync/bootstrap:
+    $ref: './openapi-sync-bootstrap-v1.yaml#/paths/~1sync~1bootstrap'
+  /sync/ack:
+    $ref: './openapi-sync-ack-v1.yaml#/paths/~1sync~1ack'
+  /sync/push:
+    $ref: './openapi-sync-push-v1.yaml#/paths/~1sync~1push'
+  /sync/devices:
+    $ref: './openapi-sync-devices-v1.yaml#/paths/~1sync~1devices'
+  /sync/devices/{id}/revoke:
+    $ref: './openapi-sync-devices-v1.yaml#/paths/~1sync~1devices~1{id}~1revoke'
+  /farms/{farmId}/subscription/orders:
+    $ref: './openapi-subscription-orders-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1orders'
+  /farms/{farmId}/subscription/orders/{orderId}:
+    $ref: './openapi-subscription-orders-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1orders~1{orderId}'
+  /farms/{farmId}/subscription/orders/{orderId}/checkout:
+    $ref: './openapi-subscription-orders-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1orders~1{orderId}~1checkout'
+  /farms/{farmId}/subscription/orders/{orderId}/reconcile:
+    $ref: './openapi-subscription-orders-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1orders~1{orderId}~1reconcile'
+  /webhooks/payos:
+    $ref: './openapi-payos-v1.yaml#/paths/~1webhooks~1payos'
+  /admin/service-plans:
+    $ref: './openapi-service-plan-admin-v1.yaml#/paths/~1admin~1service-plans'
+  /admin/service-plans/{id}:
+    $ref: './openapi-service-plan-admin-v1.yaml#/paths/~1admin~1service-plans~1{id}'
+  /admin/service-plans/{id}/status:
+    $ref: './openapi-service-plan-admin-v1.yaml#/paths/~1admin~1service-plans~1{id}~1status'
+  /service-plans:
+    $ref: './openapi-service-plan-catalog-v1.yaml#/paths/~1service-plans'
+  /farms/{farmId}/subscription/active:
+    $ref: './openapi-subscription-read-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1active'
+  /notifications:
+    $ref: './openapi-notification-inbox-v1.json#/paths/~1notifications'
+  /notifications/{id}/read:
+    $ref: './openapi-notification-inbox-v1.json#/paths/~1notifications~1{id}~1read'
+  /notifications/preferences:
+    $ref: './openapi-notification-preferences-v1.json#/paths/~1notifications~1preferences'
+  /farm-chat/conversations:
+    $ref: './openapi-farm-chat-v1.yaml#/paths/~1farm-chat~1conversations'
+  /farm-chat/conversations/{id}:
+    $ref: './openapi-farm-chat-v1.yaml#/paths/~1farm-chat~1conversations~1{id}'
+  /farm-chat/conversations/{id}/members:
+    $ref: './openapi-farm-chat-v1.yaml#/paths/~1farm-chat~1conversations~1{id}~1members'
+  /farm-chat/conversations/{id}/messages:
+    $ref: './openapi-farm-chat-v1.yaml#/paths/~1farm-chat~1conversations~1{id}~1messages'
+  /expense-records:
+    $ref: './openapi-finance-v1.json#/paths/~1expense-records'
+  /expense-records/{id}:
+    $ref: './openapi-finance-v1.json#/paths/~1expense-records~1{id}'
+  /expense-records/{id}/void:
+    $ref: './openapi-finance-v1.json#/paths/~1expense-records~1{id}~1void'
+  /expense-records/total:
+    $ref: './openapi-finance-v1.json#/paths/~1expense-records~1total'
+  /reports/summary:
+    $ref: './openapi-financial-summary-v1.yaml#/paths/~1reports~1summary'
+  /reports/growth:
+    $ref: './openapi-growth-report-v1.yaml#/paths/~1reports~1growth'
+  /reports/{reportType}/export:
+    $ref: './openapi-report-export-v1.yaml#/paths/~1reports~1{reportType}~1export'
+  /reports/cattle/{id}/financial:
+    $ref: './openapi-scoped-financial-v1.yaml#/paths/~1reports~1cattle~1{id}~1financial'
+  /reports/production-batches/{id}/financial:
+    $ref: './openapi-scoped-financial-v1.yaml#/paths/~1reports~1production-batches~1{id}~1financial'
+  /reports/expenses:
+    $ref: './openapi-financial-details-v1.json#/paths/~1reports~1expenses'
+  /reports/sales:
+    $ref: './openapi-financial-details-v1.json#/paths/~1reports~1sales'
+  /production-batches/{batchId}/feed-completeness-confirmations:
+    $ref: './openapi-fcr-v1.json#/paths/~1production-batches~1{batchId}~1feed-completeness-confirmations'
+  /production-batches/{batchId}/fcr:
+    $ref: './openapi-fcr-v1.json#/paths/~1production-batches~1{batchId}~1fcr'
+  /medications:
+    $ref: './openapi-health-v1.json#/paths/~1medications'
+  /medications/{id}:
+    $ref: './openapi-health-v1.json#/paths/~1medications~1{id}'
+  /health-records:
+    $ref: './openapi-health-v1.json#/paths/~1health-records'
+  /health-records/{id}:
+    $ref: './openapi-health-v1.json#/paths/~1health-records~1{id}'
+  /treatment-records:
+    $ref: './openapi-health-v1.json#/paths/~1treatment-records'
+  /treatment-records/{id}:
+    $ref: './openapi-health-v1.json#/paths/~1treatment-records~1{id}'
+  /vaccination-schedules:
+    $ref: './openapi-health-v1.json#/paths/~1vaccination-schedules'
+  /vaccination-schedules/{id}:
+    $ref: './openapi-health-v1.json#/paths/~1vaccination-schedules~1{id}'
+  /vaccination-schedules/{id}/targets:
+    $ref: './openapi-health-v1.json#/paths/~1vaccination-schedules~1{id}~1targets'
+  /vaccination-schedules/{id}/targets/{targetId}:
+    $ref: './openapi-health-v1.json#/paths/~1vaccination-schedules~1{id}~1targets~1{targetId}'
+  /vaccination-records:
+    $ref: './openapi-health-v1.json#/paths/~1vaccination-records'
+  /vaccination-records/{id}:
+    $ref: './openapi-health-v1.json#/paths/~1vaccination-records~1{id}'
+  /feed-types:
+    $ref: './openapi-operations-v1.json#/paths/~1feed-types'
+  /feed-types/{id}:
+    $ref: './openapi-operations-v1.json#/paths/~1feed-types~1{id}'
+  /feeding-schedules:
+    $ref: './openapi-operations-v1.json#/paths/~1feeding-schedules'
+  /feeding-schedules/{id}:
+    $ref: './openapi-operations-v1.json#/paths/~1feeding-schedules~1{id}'
+  /daily-feed-logs:
+    $ref: './openapi-operations-v1.json#/paths/~1daily-feed-logs'
+  /daily-feed-logs/{id}:
+    $ref: './openapi-operations-v1.json#/paths/~1daily-feed-logs~1{id}'
+  /care-schedules:
+    $ref: './openapi-operations-v1.json#/paths/~1care-schedules'
+  /care-schedules/{id}:
+    $ref: './openapi-operations-v1.json#/paths/~1care-schedules~1{id}'
+  /care-records:
+    $ref: './openapi-operations-v1.json#/paths/~1care-records'
+  /care-records/{id}:
+    $ref: './openapi-operations-v1.json#/paths/~1care-records~1{id}'
+  /work-tasks:
+    $ref: './openapi-operations-v1.json#/paths/~1work-tasks'
+  /work-tasks/materialize:
+    $ref: './openapi-operations-v1.json#/paths/~1work-tasks~1materialize'
+  /work-tasks/{id}:
+    $ref: './openapi-operations-v1.json#/paths/~1work-tasks~1{id}'
+  /daily-feed-logs/{id}/void:
+    $ref: './openapi-operations-v1.json#/paths/~1daily-feed-logs~1{id}~1void'
+  /onboarding/farms:
+    post:
+      tags: [Farms]
+      operationId: onboardFarm
+      security: []
+      summary: Create owner, primary farm, membership and default subscription atomically
+      description: No paid-plan selection. A duplicate identity returns 409; clients must not blindly retry registration.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Farm and owner registered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponseEnvelope'
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          description: Default subscription configuration unavailable; entire operation rolled back
+  /auth/register:
+    post:
+      tags: [Auth]
+      operationId: register
+      security: []
+      summary: Compatibility route for farm-first onboarding (farmName is required)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '200':
+          description: Registered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponseEnvelope'
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /auth/login:
+    post:
+      tags: [Auth]
+      operationId: login
+      security: []
+      summary: Login with username/email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordLoginRequest'
+      responses:
+        '200':
+          description: Logged in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponseEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      operationId: refreshToken
+      security: []
+      summary: Refresh an access token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenRequest'
+      responses:
+        '200':
+          description: Token refreshed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponseEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logout
+      security: []
+      summary: Revoke one refresh token
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/SuccessEmpty'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/logout-all:
+    post:
+      tags: [Auth]
+      operationId: logoutAll
+      summary: Revoke refresh tokens and invalidate access tokens for the current user
+      responses:
+        '200':
+          $ref: '#/components/responses/SuccessEmpty'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/change-password:
+    post:
+      tags: [Auth]
+      operationId: changePassword
+      summary: Change password and invalidate existing sessions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [oldPassword, newPassword]
+              properties:
+                oldPassword:
+                  type: string
+                  format: password
+                newPassword:
+                  type: string
+                  format: password
+                  minLength: 8
+                  maxLength: 72
+                  description: At most 72 UTF-8 bytes
+      responses:
+        '200':
+          $ref: '#/components/responses/SuccessEmpty'
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/me:
+    get:
+      tags: [Auth]
+      operationId: getCurrentUser
+      summary: Get the current user
+      responses:
+        '200':
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/forgot-password:
+    post:
+      tags: [Auth]
+      operationId: forgotPassword
+      security: []
+      summary: Request password reset instructions by email
+      description: Never returns a reset token. Known and unknown eligible-account requests receive the same message. Returns 503 when delivery is not configured.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ForgotPasswordRequest'
+      responses:
+        '200':
+          description: Reset request accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse'
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+  /auth/reset-password:
+    post:
+      tags: [Auth]
+      operationId: resetPassword
+      security: []
+      summary: Reset a password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/SuccessEmpty'
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+  /auth/passkey/login-options:
+    post:
+      tags: [Auth]
+      operationId: createPasskeyLoginOptions
+      security: []
+      summary: Create Passkey login options
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasskeyLoginOptionsRequest'
+      responses:
+        '200':
+          description: Passkey options
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyOptionsEnvelope'
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+  /auth/passkey/login-verify:
+    post:
+      tags: [Auth]
+      operationId: verifyPasskeyLogin
+      security: []
+      summary: Verify a Passkey login assertion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasskeyLoginVerifyRequest'
+      responses:
+        '200':
+          description: Logged in with Passkey
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponseEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/passkey/register-options:
+    post:
+      tags: [Auth]
+      operationId: createPasskeyRegisterOptions
+      summary: Create Passkey registration options
+      responses:
+        '200':
+          description: Registration options
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyOptionsEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/passkey/register-verify:
+    post:
+      tags: [Auth]
+      operationId: verifyPasskeyRegistration
+      summary: Verify a new Passkey
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasskeyRegisterVerifyRequest'
+      responses:
+        '200':
+          description: Passkey registered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/passkey/list:
+    get:
+      tags: [Auth]
+      operationId: listPasskeys
+      summary: List Passkeys for the current user
+      responses:
+        '200':
+          description: Passkeys
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyListEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/passkey/{credentialId}:
+    delete:
+      tags: [Auth]
+      operationId: deletePasskey
+      summary: Delete one Passkey
+      parameters:
+        - $ref: '#/components/parameters/CredentialId'
+      responses:
+        '200':
+          $ref: '#/components/responses/SuccessEmpty'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /farms:
+    get:
+      tags: [Farms]
+      operationId: listFarms
+      summary: List farms visible to the current user
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Farm page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FarmPageEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /farms/{farmId}:
+    get:
+      tags: [Farms]
+      operationId: getFarm
+      summary: Get one farm in the allowed scope
+      parameters:
+        - $ref: '#/components/parameters/FarmId'
+      responses:
+        '200':
+          description: Farm
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FarmEnvelope'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Farms]
+      operationId: updateFarm
+      summary: Rename the farm (owner only)
+      parameters:
+        - $ref: '#/components/parameters/FarmId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateFarmRequest'
+      responses:
+        '200':
+          description: Farm updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FarmEnvelope'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /barns:
+    get:
+      tags: [Barns]
+      operationId: listBarns
+      summary: List barns in the selected farm
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Barn page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BarnPageEnvelope'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Barns]
+      operationId: createBarn
+      summary: Create a barn (owner only)
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBarnRequest'
+      responses:
+        '201':
+          description: Barn created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BarnEnvelope'
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /barns/{barnId}:
+    parameters:
+      - $ref: '#/components/parameters/FarmContext'
+      - name: barnId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    get:
+      tags: [Barns]
+      operationId: getBarn
+      summary: Get a barn in the selected farm
+      responses:
+        '200':
+          description: Barn
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BarnEnvelope'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Barns]
+      operationId: updateBarn
+      summary: Update a barn without violating active occupancy (owner only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateBarnRequest'
+      responses:
+        '200':
+          description: Barn updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BarnEnvelope'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /production-batches:
+    get:
+      tags: [ProductionBatches]
+      operationId: listProductionBatches
+      summary: List production batches in the selected farm
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Production batch page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductionBatchPageEnvelope'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [ProductionBatches]
+      operationId: createProductionBatch
+      summary: Create a production batch (owner only)
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProductionBatchRequest'
+      responses:
+        '201':
+          description: Production batch created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductionBatchEnvelope'
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /production-batches/{productionBatchId}:
+    parameters:
+      - $ref: '#/components/parameters/FarmContext'
+      - name: productionBatchId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    get:
+      tags: [ProductionBatches]
+      operationId: getProductionBatch
+      summary: Get a production batch in the selected farm
+      responses:
+        '200':
+          description: Production batch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductionBatchEnvelope'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [ProductionBatches]
+      operationId: updateProductionBatch
+      summary: Update a batch; active cattle prevent completion (owner only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProductionBatchRequest'
+      responses:
+        '200':
+          description: Production batch updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductionBatchEnvelope'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /cattle:
+    get:
+      tags: [Cattle]
+      operationId: listCattle
+      summary: List cattle in the selected farm
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [ACTIVE, SOLD, EXITED]
+        - name: barnId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: productionBatchId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: search
+          in: query
+          schema:
+            type: string
+            maxLength: 100
+        - name: code
+          in: query
+          schema: {type: string}
+        - name: breed
+          in: query
+          schema: {type: string}
+        - name: minAgeMonths
+          in: query
+          schema: {type: integer, minimum: 0}
+        - name: maxAgeMonths
+          in: query
+          schema: {type: integer, minimum: 0}
+      responses:
+        '200':
+          description: Cattle page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CattlePageEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Cattle]
+      operationId: createCattle
+      summary: Create cattle and its initial intake atomically (owner only)
+      description: A single command creates an ACTIVE cattle and intake. Do not follow this request with POST intake.
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCattleRequest'
+      responses:
+        '201':
+          description: Cattle created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CattleEnvelope'
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /cattle/{cattleId}:
+    delete:
+      tags: [Cattle]
+      operationId: softDeleteUnusedCattle
+      summary: Soft-delete an unused mistaken profile (owner only)
+      description: Keeps the code and intake for traceability. Existing movements or growth prevent deletion. UI must ask for confirmation.
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/CattleId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Soft-deleted profile, retained for audit
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CattleEnvelope'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    get:
+      tags: [Cattle]
+      operationId: getCattle
+      summary: Get one cattle record in the selected farm
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/CattleId'
+      responses:
+        '200':
+          description: Cattle
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CattleEnvelope'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Cattle]
+      operationId: updateCattle
+      summary: Update one cattle record in the selected farm
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/CattleId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCattleRequest'
+      responses:
+        '200':
+          description: Cattle updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CattleEnvelope'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /cattle/{cattleId}/intake:
+    post:
+      tags: [Cattle]
+      operationId: createCattleIntake
+      deprecated: true
+      summary: Legacy intake route; use atomic POST cattle instead
+      description: An existing cattle already has its intake. A duplicate intake returns 409.
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/CattleId'
+      responses:
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /cattle/{cattleId}/movements:
+    post:
+      tags: [Cattle]
+      operationId: createCattleMovement
+      summary: Record a cattle movement between barns
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/CattleId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMovementRequest'
+      responses:
+        '201':
+          description: Movement recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MovementEnvelope'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /cattle/{cattleId}/growth-records:
+    get:
+      tags: [Cattle]
+      operationId: listGrowthRecords
+      summary: List measurements with ADG computed from the previous measurement
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/CattleId'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Measurement page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GrowthPageEnvelope'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [Cattle]
+      operationId: createGrowthRecord
+      summary: Record a cattle growth measurement
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/CattleId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateGrowthRecordRequest'
+      responses:
+        '201':
+          description: Growth record created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GrowthEnvelope'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /cattle/{cattleId}/history:
+    get:
+      tags: [Cattle]
+      operationId: getCattleHistory
+      summary: Get the lifecycle history of a cattle
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/CattleId'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+        - name: type
+          in: query
+          schema: {type: string, enum: [INTAKE, MOVEMENT, GROWTH]}
+      responses:
+        '200':
+          description: Cattle history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HistoryPageEnvelope'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /diagnoses/preview:
+    post:
+      tags: [Diagnosis]
+      operationId: createDiagnosisPreview
+      summary: Analyze an image and create a saveable preliminary preview
+      description: Analysis creates only a technical preview. The client must call the save endpoint after explicit user confirmation to create permanent history.
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [cattleId, image]
+              properties:
+                cattleId:
+                  type: string
+                  format: uuid
+                image:
+                  type: string
+                  format: binary
+                note:
+                  type: string
+                  maxLength: 1000
+      responses:
+        '201':
+          description: Technical diagnosis preview created; permanent history is not created yet.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiagnosisPreviewEnvelope'
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/ExternalUnavailable'
+  /diagnoses/{id}/save:
+    post:
+      tags: [Diagnosis]
+      operationId: saveDiagnosisPreview
+      summary: Confirm and persist a diagnosis preview
+      description: Promotes the server-owned image and atomically creates permanent diagnosis history with the SAVED preview transition.
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Diagnosis history saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiagnosisRecordEnvelope'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ExternalUnavailable'
+  /diagnoses:
+    get:
+      tags: [Diagnosis]
+      operationId: listDiagnosisHistory
+      summary: List confirmed diagnosis history
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - name: cattleId
+          in: query
+          schema: {type: string, format: uuid}
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Confirmed diagnosis history
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiagnosisPageEnvelope'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    FarmContext:
+      name: X-Farm-Id
+      in: header
+      required: true
+      description: Selected farm only; server validates membership before creating TenantContext.
+      schema:
+        type: string
+        format: uuid
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Required for commands that create or change data.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+    FarmId:
+      name: farmId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    CattleId:
+      name: cattleId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    CredentialId:
+      name: credentialId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+    Size:
+      name: size
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 20
+  responses:
+    InvalidInput:
+      description: Invalid request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: Authentication required or expired
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: Insufficient role or farm membership
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Resource not found in the allowed scope
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Conflict:
+      description: Duplicate, invalid state transition or idempotency conflict
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ExternalUnavailable:
+      description: External service unavailable
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ExternalTimeout:
+      description: External service timed out
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    SuccessEmpty:
+      description: Successful command
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiResponse'
+  schemas:
+    ApiResponse:
+      type: object
+      required: [success, code, message, data]
+      properties:
+        success:
+          type: boolean
+        code:
+          type: string
+        message:
+          type: string
+        data: {}
+    ErrorResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            success:
+              const: false
+    RegisterRequest:
+      type: object
+      required: [username, email, password, farmName]
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 50
+          pattern: '^[A-Za-z0-9_.-]{3,50}$'
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 72
+          description: At most 72 UTF-8 bytes
+        displayName:
+          type: string
+          maxLength: 150
+        farmName:
+          type: string
+          minLength: 1
+          maxLength: 150
+        address:
+          type: string
+          maxLength: 500
+      additionalProperties: false
+    PasswordLoginRequest:
+      type: object
+      required: [usernameOrEmail, password]
+      properties:
+        usernameOrEmail:
+          type: string
+        password:
+          type: string
+          format: password
+        deviceId:
+          type: string
+          maxLength: 255
+    RefreshTokenRequest:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken:
+          type: string
+    ForgotPasswordRequest:
+      type: object
+      required: [emailOrUsername]
+      properties:
+        emailOrUsername:
+          type: string
+    ResetPasswordRequest:
+      type: object
+      required: [resetToken, newPassword]
+      properties:
+        resetToken:
+          type: string
+        newPassword:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 72
+          description: At most 72 UTF-8 bytes
+    PasskeyLoginOptionsRequest:
+      type: object
+      properties:
+        usernameOrEmail:
+          type: string
+    PasskeyLoginVerifyRequest:
+      type: object
+      required: [assertionId, credentialJson]
+      properties:
+        assertionId:
+          type: string
+        credentialJson:
+          type: string
+    PasskeyRegisterVerifyRequest:
+      type: object
+      required: [registrationId, credentialJson]
+      properties:
+        registrationId:
+          type: string
+        credentialJson:
+          type: string
+        credentialName:
+          type: string
+          maxLength: 255
+        deviceId:
+          type: string
+          maxLength: 255
+    AuthResponse:
+      type: object
+      required: [token, refreshToken, tokenType, user]
+      properties:
+        token:
+          type: string
+        refreshToken:
+          type: string
+        tokenType:
+          type: string
+          default: Bearer
+        user:
+          $ref: '#/components/schemas/User'
+    User:
+      type: object
+      required: [id, username, email, platformRole, hasPasskey]
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+        email:
+          type: string
+          format: email
+        displayName:
+          type: string
+        platformRole:
+          type: [string, 'null']
+          enum: [SUPER_ADMIN, null]
+          description: Platform administration only; farm authorization comes from active memberships.
+        hasPasskey:
+          type: boolean
+        memberships:
+          type: array
+          items:
+            $ref: '#/components/schemas/FarmMembershipSummary'
+    FarmMembershipSummary:
+      type: object
+      required: [farmId, role, status]
+      properties:
+        farmId:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum: [FARM_OWNER, FIELD_WORKER]
+        status:
+          type: string
+          enum: [ACTIVE, DISABLED]
+    Farm:
+      type: object
+      required: [id, name, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        address:
+          type: [string, 'null']
+        createdAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: [ACTIVE, SUSPENDED, CLOSED]
+    UpdateFarmRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+    UpdateBarnRequest:
+      type: object
+      properties:
+        name: {type: string, minLength: 1, maxLength: 150}
+        capacity: {type: integer, minimum: 0}
+        status: {type: string, enum: [ACTIVE, INACTIVE]}
+        description: {type: string, maxLength: 1000}
+    CreateBarnRequest:
+      description: status defaults to ACTIVE when omitted.
+      allOf:
+        - $ref: '#/components/schemas/UpdateBarnRequest'
+        - type: object
+          required: [name, capacity]
+    Barn:
+      allOf:
+        - $ref: '#/components/schemas/UpdateBarnRequest'
+        - type: object
+          properties:
+            id: {type: string, format: uuid}
+            farmId: {type: string, format: uuid}
+            occupancy: {type: integer, minimum: 0}
+            createdAt: {type: string, format: date-time}
+            updatedAt: {type: string, format: date-time}
+    UpdateProductionBatchRequest:
+      type: object
+      properties:
+        name: {type: string, minLength: 1, maxLength: 150}
+        startDate: {type: string, format: date}
+        expectedEndDate: {type: [string, 'null'], format: date}
+        status: {type: string, enum: [ACTIVE, COMPLETED]}
+        note: {type: string, maxLength: 1000}
+    CreateProductionBatchRequest:
+      description: status defaults to ACTIVE when omitted.
+      allOf:
+        - $ref: '#/components/schemas/UpdateProductionBatchRequest'
+        - type: object
+          required: [name, startDate]
+    ProductionBatch:
+      allOf:
+        - $ref: '#/components/schemas/UpdateProductionBatchRequest'
+        - type: object
+          properties:
+            id: {type: string, format: uuid}
+            farmId: {type: string, format: uuid}
+            createdAt: {type: string, format: date-time}
+            updatedAt: {type: string, format: date-time}
+    Cattle:
+      type: object
+      required: [id, farmId, code, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        farmId:
+          type: string
+          format: uuid
+        code:
+          type: string
+        breed:
+          type: string
+        sex:
+          type: string
+          enum: [MALE, FEMALE]
+        estimatedAgeMonths:
+          type: [integer, 'null']
+        purchasePrice:
+          type: number
+        note:
+          type: [string, 'null']
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        deletedAt:
+          type: [string, 'null']
+          format: date-time
+        birthDate:
+          type: string
+          format: date
+        source:
+          type: string
+        entryDate:
+          type: string
+          format: date
+        initialWeightKg:
+          type: number
+          format: double
+          minimum: 0
+        barnId:
+          type: string
+          format: uuid
+        productionBatchId:
+          type: string
+          format: uuid
+        initialHealthStatus:
+          type: string
+        status:
+          type: string
+          enum: [ACTIVE, SOLD, EXITED]
+    CreateCattleRequest:
+      type: object
+      description: Supply exactly one of birthDate or estimatedAgeMonths. Intake fields are required in this same command. Dates cannot be in the future; birthDate must not follow entryDate.
+      required: [code, breed, sex, source, entryDate, purchasePrice, initialWeightKg, initialHealthStatus]
+      oneOf:
+        - required: [birthDate]
+        - required: [estimatedAgeMonths]
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 80
+        breed:
+          type: string
+          minLength: 1
+          maxLength: 100
+        sex:
+          type: string
+          enum: [MALE, FEMALE]
+        birthDate:
+          type: string
+          format: date
+        estimatedAgeMonths:
+          type: integer
+          minimum: 0
+        source:
+          type: string
+          minLength: 1
+          maxLength: 200
+        entryDate:
+          type: string
+          format: date
+        purchasePrice:
+          type: number
+          minimum: 0
+          maximum: 99999999999999999.99
+          multipleOf: 0.01
+        initialWeightKg:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 999999999.999
+          multipleOf: 0.001
+        initialHealthStatus:
+          type: string
+          minLength: 1
+          maxLength: 100
+        note:
+          type: string
+          maxLength: 1000
+        barnId:
+          type: string
+          format: uuid
+        productionBatchId:
+          type: string
+          format: uuid
+    UpdateCattleRequest:
+      type: object
+      additionalProperties: false
+      description: Profile fields only. Barn and lifecycle transitions use dedicated business commands. Omitted/null fields retain current values; supplying birthDate replaces estimated age and vice versa. Batch changes are rejected after operational records exist.
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 80
+        breed:
+          type: string
+          minLength: 1
+          maxLength: 100
+        sex:
+          type: string
+          enum: [MALE, FEMALE]
+        birthDate:
+          type: string
+          format: date
+        estimatedAgeMonths:
+          type: integer
+          minimum: 0
+        productionBatchId:
+          type: string
+          format: uuid
+        note:
+          type: string
+          maxLength: 1000
+    IntakeRecord:
+      type: object
+      required: [id, cattleId, source, entryDate, purchasePrice, initialWeightKg, initialHealthStatus, createdBy, createdAt]
+      description: Immutable intake data; does not embed the mutable current cattle profile.
+      properties:
+        id: {type: string, format: uuid}
+        cattleId: {type: string, format: uuid}
+        source: {type: string}
+        entryDate: {type: string, format: date}
+        purchasePrice: {type: number}
+        initialWeightKg: {type: number}
+        initialHealthStatus: {type: string}
+        createdBy: {type: string, format: uuid}
+        createdAt: {type: string, format: date-time}
+    CreateMovementRequest:
+      type: object
+      required: [toBarnId, movedAt, reason]
+      properties:
+        toBarnId:
+          type: string
+          format: uuid
+        movedAt:
+          type: string
+          description: Local business event time without UTC offset, e.g. 2026-09-09T08:30:00.
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1000
+    CreateGrowthRecordRequest:
+      type: object
+      required: [measuredAt, weightKg]
+      properties:
+        measuredAt:
+          type: string
+          description: Local business event time, without UTC offset; must not be in the future.
+        weightKg:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 999999999.999
+          multipleOf: 0.001
+        note:
+          type: string
+          maxLength: 1000
+    GrowthRecord:
+      allOf:
+        - $ref: '#/components/schemas/CreateGrowthRecordRequest'
+        - type: object
+          properties:
+            id: {type: string, format: uuid}
+            cattleId: {type: string, format: uuid}
+            adgKgPerDay:
+              type: [number, 'null']
+              description: Null when the previous valid measurement is missing or on the same date. Negative values are valid.
+            createdAt: {type: string, format: date-time}
+    MovementRecord:
+      allOf:
+        - $ref: '#/components/schemas/CreateMovementRequest'
+        - type: object
+          properties:
+            id: {type: string, format: uuid}
+            cattleId: {type: string, format: uuid}
+            fromBarnId: {type: [string, 'null'], format: uuid}
+            createdAt: {type: string, format: date-time}
+    GrowthEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/GrowthRecord'
+    GrowthPageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                items:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/GrowthRecord'
+                page:
+                  $ref: '#/components/schemas/PageMetadata'
+    HistoryPageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                items:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      id: {type: string, format: uuid}
+                      type: {type: string, enum: [INTAKE, MOVEMENT, GROWTH]}
+                      occurredAt:
+                        type: string
+                        description: Local business event time without UTC offset.
+                      details:
+                        description: Event-specific DTO selected by type; INTAKE never embeds the current mutable cattle profile.
+                        oneOf:
+                          - $ref: '#/components/schemas/IntakeRecord'
+                          - $ref: '#/components/schemas/MovementRecord'
+                          - $ref: '#/components/schemas/GrowthRecord'
+                page:
+                  $ref: '#/components/schemas/PageMetadata'
+    MovementEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/MovementRecord'
+    PageMetadata:
+      type: object
+      required: [page, size, totalElements, totalPages]
+      properties:
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+    AuthResponseEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/AuthResponse'
+    UserEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/User'
+    PasskeyOptionsEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data:
+              oneOf:
+                - type: object
+                  required: [registrationId, optionsJson]
+                  properties:
+                    registrationId:
+                      type: string
+                    optionsJson:
+                      type: string
+                      description: JSON string containing publicKey creation options
+                - type: object
+                  required: [assertionId, optionsJson]
+                  properties:
+                    assertionId:
+                      type: string
+                    optionsJson:
+                      type: string
+                      description: JSON string containing publicKey assertion options
+    PasskeyListEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data:
+              type: array
+              items:
+                type: object
+    FarmEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/Farm'
+    FarmPageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [items, page]
+              properties:
+                items:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/Farm'
+                page:
+                  $ref: '#/components/schemas/PageMetadata'
+    BarnEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/Barn'
+    ProductionBatchEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/ProductionBatch'
+    BarnPageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                items:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/Barn'
+                page:
+                  $ref: '#/components/schemas/PageMetadata'
+    ProductionBatchPageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data:
+              type: object
+              properties:
+                items:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/ProductionBatch'
+                page:
+                  $ref: '#/components/schemas/PageMetadata'
+    CattleEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/Cattle'
+    CattlePageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [items, page]
+              properties:
+                items:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/Cattle'
+                page:
+                  $ref: '#/components/schemas/PageMetadata'
+    VisionResult:
+      type: object
+      required: [predictedLabel, confidence, modelVersion, diseaseName, description, isHealthy, processingTimeMs, disclaimer]
+      properties:
+        predictedLabel: {type: string, enum: [LSD, HEALTHY]}
+        confidence: {type: number, format: double, minimum: 0, maximum: 100}
+        modelVersion: {type: string}
+        diseaseName: {type: string}
+        description: {type: string}
+        isHealthy: {type: boolean}
+        processingTimeMs: {type: number, format: double, minimum: 0}
+        disclaimer: {type: string}
+    DiagnosisPreview:
+      type: object
+      required: [id, cattleId, result, createdAt, expiresAt, canSave]
+      properties:
+        id: {type: string, format: uuid}
+        cattleId: {type: string, format: uuid}
+        result: {$ref: '#/components/schemas/VisionResult'}
+        createdAt: {type: string, format: date-time}
+        expiresAt: {type: string, format: date-time}
+        canSave: {type: boolean}
+    DiagnosisRecord:
+      type: object
+      required: [id, cattleId, previewId, result, analyzedAt, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        cattleId: {type: string, format: uuid}
+        previewId: {type: string, format: uuid}
+        result: {$ref: '#/components/schemas/VisionResult'}
+        analyzedAt: {type: string, format: date-time}
+        createdAt: {type: string, format: date-time}
+    DiagnosisPreviewEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/DiagnosisPreview'
+    DiagnosisRecordEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/DiagnosisRecord'
+    DiagnosisPageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [items, page]
+              properties:
+                items:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/DiagnosisRecord'
+                page:
+                  $ref: '#/components/schemas/PageMetadata'

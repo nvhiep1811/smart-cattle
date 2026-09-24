@@ -1,0 +1,118 @@
+openapi: 3.1.0
+info:
+  title: SmartCattle offline typed push
+  version: 1.0.0
+servers:
+  - url: http://localhost:8080/api/v1
+security:
+  - bearerAuth: []
+paths:
+  /sync/push:
+    post:
+      operationId: pushOfflineOperations
+      tags: [Sync]
+      summary: Apply queued operations independently
+      description: |
+        FARM_OWNER or FIELD_WORKER; active device owned by the authenticated user
+        in X-Farm-Id. Maximum body 256 KiB, 1–50 operations, unique operationId per
+        batch. Invalid batch structure fails before writes. Business errors are
+        per-operation results. Retry unchanged operations with their original IDs.
+        HTTP 200 does not mean every operation succeeded. Limit 30 requests/minute.
+      parameters:
+        - in: header
+          name: X-Farm-Id
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [deviceId, operations]
+              properties:
+                deviceId: {type: string, format: uuid}
+                operations:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  items:
+                    $ref: '#/components/schemas/Operation'
+      responses:
+        '200':
+          description: Ordered per-operation results; committed writes survive other operation failures
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: {type: string}
+                  message: {type: string}
+                  data:
+                    type: object
+                    properties:
+                      results:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            operationId: {type: string, format: uuid}
+                            status:
+                              type: string
+                              enum: [APPLIED, REPLAYED, CONFLICT, REJECTED, RETRYABLE]
+                            resourceId: {type: [string, 'null'], format: uuid}
+                            code: {type: string}
+                            message: {type: string}
+        '400': {description: Invalid envelope, duplicate ID, unknown operation or invalid typed payload}
+        '401': {description: Authentication required}
+        '403': {description: Farm, role, membership or device unavailable}
+        '413': {description: Request body exceeds 256 KiB}
+        '429': {description: Rate limited; retain original operation IDs for retry}
+        '500': {description: Unexpected failure; earlier operations may have committed, retry original IDs}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  schemas:
+    Operation:
+      type: object
+      additionalProperties: false
+      required: [operationId, type, payload]
+      properties:
+        operationId: {type: string, format: uuid}
+        type:
+          type: string
+          enum: [GROWTH_RECORD_CREATE, FEED_LOG_CREATE, CARE_RECORD_CREATE, VACCINATION_RECORD_CREATE]
+        entityId:
+          type: [string, 'null']
+          format: uuid
+          description: Cattle ID, required only for growth; absent or null for other types
+        payload: {type: object}
+      oneOf:
+        - properties:
+            type: {const: GROWTH_RECORD_CREATE}
+            entityId: {type: string, format: uuid}
+            payload:
+              type: object
+              additionalProperties: false
+              required: [measuredAt, weightKg]
+              properties:
+                measuredAt: {type: string, description: Local business date-time without offset}
+                weightKg: {type: number, exclusiveMinimum: 0}
+                note: {type: [string, 'null'], maxLength: 1000}
+          required: [entityId]
+        - properties:
+            type: {const: FEED_LOG_CREATE}
+            entityId: {type: 'null'}
+            payload:
+              $ref: './openapi-operations-v1.json#/components/schemas/FeedLogRequest'
+        - properties:
+            type: {const: CARE_RECORD_CREATE}
+            entityId: {type: 'null'}
+            payload:
+              $ref: './openapi-operations-v1.json#/components/schemas/CareRecordRequest'
+        - properties:
+            type: {const: VACCINATION_RECORD_CREATE}
+            entityId: {type: 'null'}
+            payload:
+              $ref: './openapi-health-v1.json#/components/schemas/VaccinationRecordRequest'

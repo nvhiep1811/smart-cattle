@@ -1,0 +1,79 @@
+package com.smartcattle.core_service.domain.subscription.service;
+
+import com.smartcattle.core_service.common.exception.AppException;
+import com.smartcattle.core_service.common.exception.ErrorCode;
+import com.smartcattle.core_service.common.tenant.TenantAccessPolicy;
+import com.smartcattle.core_service.domain.subscription.dto.ActiveSubscriptionDto;
+import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest;
+import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest.Operation;
+import com.smartcattle.core_service.domain.subscription.dto.ServicePlanDto;
+import com.smartcattle.core_service.domain.subscription.dto.SubscriptionOrderDto;
+import com.smartcattle.core_service.domain.subscription.repository.SubscriptionOrderRepository;
+import com.smartcattle.core_service.domain.subscription.repository.SubscriptionReadRepository;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+public class SubscriptionOrderService {
+    private final TenantAccessPolicy access;
+    private final SubscriptionOrderRepository orders;
+    private final SubscriptionReadRepository subscriptions;
+    @Value("${app.subscription.orders.preparation-minutes:15}")
+    private int preparationMinutes;
+
+    @Transactional
+    public SubscriptionOrderDto prepare(UUID farm, String key, PrepareSubscriptionOrderRequest request) {
+        UUID actor = access.require(farm, true).getUser().getId();
+        if (key == null || !key.matches("[A-Za-z0-9._:-]{1,128}")) throw new AppException(ErrorCode.INVALID_INPUT);
+        if (preparationMinutes < 1 || preparationMinutes > 60) throw new IllegalStateException("Invalid order preparation lifetime");
+        // Serialize order creation per farm; acquire catalog lock only after this lock.
+        orders.lockFarm(farm);
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        var existing = orders.findByKey(farm, actor, key, now);
+        if (existing.isPresent()) {
+            var order = existing.get();
+            if (!order.offer().id().equals(request.planId()) || order.planVersion() != request.expectedPlanVersion()
+                    || order.operation() != request.operation()) throw conflict("Idempotency key belongs to a different request");
+            return order;
+        }
+        orders.expireLocalOrders(farm, now);
+        if (orders.hasUnresolved(farm)) throw conflict("Farm already has an unresolved subscription order");
+        var selected = orders.lockOffer(request.planId());
+        // Catalog contention must not consume the new order's lifetime or use a stale subscription boundary.
+        now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        ServicePlanDto offer = selected.plan();
+        if (selected.version() != request.expectedPlanVersion()) throw conflict("Service plan version changed");
+        if (!"ACTIVE".equals(selected.status()) || offer.defaultPlan() || !"VND".equals(offer.currency())
+                || offer.price() == null || offer.price().signum() <= 0 || offer.price().stripTrailingZeros().scale() > 0
+                || offer.billingPeriodMonths() == null || offer.billingPeriodMonths() <= 0) throw conflict("Offer cannot be purchased");
+        ActiveSubscriptionDto basis = subscriptions.findActive(farm, now).orElse(null);
+        boolean paid = basis != null && !orders.isDefaultPlan(basis.planId());
+        switch (request.operation()) {
+            case PURCHASE -> { if (paid) throw conflict("Existing paid subscription requires renewal or change"); }
+            case RENEW, CHANGE -> {
+                if (basis == null || !paid || basis.expiresAt() == null) throw conflict("A finite active paid subscription is required");
+                boolean same = basis.planId().equals(offer.id());
+                if ((request.operation() == Operation.RENEW) != same) throw conflict("Operation does not match selected plan");
+            }
+        }
+        SubscriptionOrderDto order = new SubscriptionOrderDto(UUID.randomUUID(), farm, selected.version(), request.operation(),
+                offer, basis == null ? null : basis.id(), (paid && basis != null) ? basis.expiresAt() : null,
+                "PREPARED", now, now.plus(preparationMinutes, ChronoUnit.MINUTES));
+        orders.insert(order, actor, key);
+        return order;
+    }
+
+    @Transactional(readOnly = true)
+    public SubscriptionOrderDto get(UUID farm, UUID id) {
+        access.require(farm, true);
+        return orders.find(farm, id, Instant.now()).orElseThrow(() -> new AppException(ErrorCode.SUBSCRIPTION_ORDER_NOT_FOUND));
+    }
+
+    private AppException conflict(String message) { return new AppException(ErrorCode.CONFLICT, message); }
+}

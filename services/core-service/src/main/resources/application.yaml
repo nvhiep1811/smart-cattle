@@ -1,3 +1,124 @@
+server:
+  port: ${APP_PORT:8080}
+  servlet:
+    context-path: /api/${API_VERSION:v1}
+
 spring:
   application:
     name: core-service
+  threads:
+    virtual:
+      enabled: true
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      "[mail.smtp.auth]": ${MAIL_SMTP_AUTH:true}
+      "[mail.smtp.starttls.enable]": ${MAIL_SMTP_STARTTLS_ENABLE:true}
+      "[mail.smtp.starttls.required]": ${MAIL_SMTP_STARTTLS_REQUIRED:false}
+      "[mail.smtp.connectiontimeout]": 5000
+      "[mail.smtp.timeout]": 5000
+      "[mail.smtp.writetimeout]": 5000
+  config:
+    import:
+      - optional:file:./.env[.properties]
+      - optional:file:../../.env[.properties]
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:smartcattle_db}}
+    username: ${POSTGRES_USER:smartcattle}
+    password: ${POSTGRES_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${SPRING_DATA_REDIS_PASSWORD:${REDIS_PASSWORD:}}
+      repositories:
+        enabled: false
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    properties:
+      "[hibernate.format_sql]": true
+  flyway:
+    enabled: true
+    baseline-on-migrate: false
+
+app:
+  sync:
+    retention:
+      enabled: ${SYNC_RETENTION_ENABLED:true}
+      scan-delay: ${SYNC_RETENTION_SCAN_DELAY:PT5M}
+  notifications:
+    reminders:
+      enabled: ${NOTIFICATION_REMINDERS_ENABLED:true}
+      lead-minutes: ${NOTIFICATION_REMINDERS_LEAD_MINUTES:30}
+      scan-delay: ${NOTIFICATION_REMINDERS_SCAN_DELAY:PT5M}
+  password-reset:
+    from: ${MAIL_FROM:${spring.mail.username:}}
+    url: ${PASSWORD_RESET_URL:http://localhost:5173/reset-password}
+  r2:
+    endpoint: ${R2_ENDPOINT_URL:}
+    access-key: ${R2_ACCESS_KEY_ID:}
+    secret-key: ${R2_SECRET_ACCESS_KEY:}
+    bucket: ${R2_BUCKET_NAME:}
+  diagnosis:
+    preview-ttl: ${DIAGNOSIS_PREVIEW_TTL:15m}
+    save-lease: ${DIAGNOSIS_SAVE_LEASE:30s}
+    max-image-bytes: ${DIAGNOSIS_MAX_IMAGE_BYTES:5242880}
+  rate-limit:
+    trusted-proxy-cidrs: ${RATE_LIMIT_TRUSTED_PROXY_CIDRS:}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+  payos:
+    enabled: ${PAYOS_ENABLED:false}
+    base-url: ${PAYOS_BASE_URL:https://api-merchant.payos.vn}
+    client-id: ${PAYOS_CLIENT_ID:}
+    api-key: ${PAYOS_API_KEY:}
+    checksum-key: ${PAYOS_CHECKSUM_KEY:}
+    timeout: ${PAYOS_TIMEOUT:2s}
+    channel: ${PAYOS_CHANNEL:payos-default}
+    webhook:
+      max-body-bytes: ${PAYOS_WEBHOOK_MAX_BODY_BYTES:65536}
+    reconciliation:
+      min-interval: ${PAYOS_RECONCILIATION_MIN_INTERVAL:30s}
+    cancel-url: ${PAYOS_CANCEL_URL:}
+    return-url: ${PAYOS_RETURN_URL:}
+    settlement-scan-delay: ${PAYOS_SETTLEMENT_SCAN_DELAY:PT10S}
+  subscription:
+    changes:
+      scan-delay: ${SUBSCRIPTION_CHANGES_SCAN_DELAY:PT1M}
+
+webauthn:
+  rp:
+    id: ${WEBAUTHN_RP_ID:localhost}
+    name: ${WEBAUTHN_RP_NAME:SmartCattle}
+    origin: ${WEBAUTHN_RP_ORIGIN:http://localhost:5173}
+
+jwt:
+  secret: ${JWT_SECRET}
+  expiration-ms: ${JWT_EXPIRATION:900000}
+  refresh-expiration-ms: ${JWT_REFRESH_EXPIRATION:604800000}
+
+springdoc:
+  api-docs:
+    enabled: ${SPRINGDOC_API_DOCS_ENABLED:true}
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: ${SPRINGDOC_SWAGGER_UI_ENABLED:true}
+    path: /swagger-ui.html
+    operationsSorter: method
+    tagsSorter: alpha
+    tryItOutEnabled: true
+
+management:
+  health:
+    mail:
+      enabled: false

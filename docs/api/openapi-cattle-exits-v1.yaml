@@ -1,0 +1,135 @@
+openapi: 3.0.3
+info:
+  title: SmartCattle non-sale cattle exits
+  version: 2A.3
+  description: Online FARM_OWNER confirmation. See phase2a3-cattle-exits.md for chronology, UI confirmation and replay rules.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+paths:
+  /cattle-exits:
+    parameters:
+      - $ref: '#/components/parameters/Farm'
+    post:
+      operationId: confirmCattleExit
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: {type: string, minLength: 1, maxLength: 128}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Request'}
+      responses:
+        '201': {$ref: '#/components/responses/Exit'}
+        default: {$ref: '#/components/responses/Error'}
+    get:
+      operationId: listCattleExits
+      parameters:
+        - in: query
+          name: page
+          schema: {type: integer, minimum: 0, default: 0}
+        - in: query
+          name: size
+          schema: {type: integer, minimum: 1, maximum: 50, default: 20}
+      responses:
+        '200':
+          description: Tenant-scoped records ordered by exitedAt descending, then id.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [items, page]
+                        properties:
+                          items:
+                            type: array
+                            items: {$ref: '#/components/schemas/Exit'}
+                          page:
+                            type: object
+                            required: [page, size, totalElements, totalPages]
+                            properties:
+                              page: {type: integer}
+                              size: {type: integer}
+                              totalElements: {type: integer, format: int64}
+                              totalPages: {type: integer, format: int64}
+        default: {$ref: '#/components/responses/Error'}
+  /cattle-exits/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Farm'
+      - in: path
+        name: id
+        required: true
+        schema: {type: string, format: uuid}
+    get:
+      operationId: getCattleExit
+      responses:
+        '200': {$ref: '#/components/responses/Exit'}
+        default: {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  parameters:
+    Farm:
+      in: header
+      name: X-Farm-Id
+      required: true
+      schema: {type: string, format: uuid}
+  responses:
+    Error:
+      description: '400 invalid input; 401 authentication; 403 role/farm denied; 404 missing or out of tenant scope; 409 terminal state, chronology, idempotency or integrity conflict.'
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Envelope'}
+    Exit:
+      description: Confirmed exit. Same key/body replay returns original snapshot; new key for exited cattle conflicts.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Envelope'
+              - type: object
+                properties:
+                  data: {$ref: '#/components/schemas/Exit'}
+  schemas:
+    Envelope:
+      type: object
+      required: [code, message]
+      properties:
+        code: {type: string}
+        message: {type: string}
+        data: {nullable: true}
+    BusinessTime:
+      type: string
+      description: LocalDateTime in business zone (default Asia/Ho_Chi_Minh), no offset, max 6 fractional second digits. Chronology checked server-side.
+      example: '2026-09-01T10:00:00'
+    Request:
+      type: object
+      additionalProperties: false
+      required: [cattleId, exitType, exitedAt, reason]
+      properties:
+        cattleId: {type: string, format: uuid}
+        exitType: {type: string, maxLength: 40, pattern: '.*\S.*', description: Free-form category label, not a medical diagnosis or fixed enum., example: DEATH}
+        exitedAt: {$ref: '#/components/schemas/BusinessTime'}
+        reason: {type: string, maxLength: 2000, pattern: '.*\S.*'}
+        note: {type: string, maxLength: 2000, nullable: true}
+    Exit:
+      type: object
+      required: [id, farmId, cattleId, exitType, exitedAt, reason, confirmedBy, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        farmId: {type: string, format: uuid}
+        cattleId: {type: string, format: uuid}
+        exitType: {type: string}
+        exitedAt: {$ref: '#/components/schemas/BusinessTime'}
+        reason: {type: string}
+        note: {type: string, nullable: true}
+        confirmedBy: {type: string, format: uuid}
+        createdAt: {type: string, format: date-time}

@@ -1,0 +1,56 @@
+# Hướng dẫn bàn giao API cho Web/Mobile
+
+Tài liệu này là điểm bắt đầu khi tích hợp FE với Core API. Contract chi tiết nằm trong [OpenAPI tổng hợp](openapi-core-v1.yaml) và các OpenAPI theo miền được tham chiếu tại đó; nếu tài liệu này và schema khác nhau, dùng request/response trong OpenAPI cùng ghi chú nghiệp vụ của miền tương ứng.
+
+## Địa chỉ và cấu hình local
+
+| Thành phần | Địa chỉ local | Ghi chú |
+| --- | --- | --- |
+| Core API trực tiếp | `http://localhost:8080/api/v1` | Dùng để debug Core riêng |
+| API Gateway | `http://localhost/api/v1` | Gateway dev lắng nghe cổng 80; dùng cho smoke test tích hợp |
+| AI Service nội bộ | `http://ai-service:8000` | Chỉ Core gọi trong Docker network; Web/Mobile không gọi trực tiếp |
+
+Web Admin mặc định dùng `VITE_API_URL=/api/v1`. Vite proxy mặc định chuyển `/api` đến Core ở `http://localhost:8080`. Khi cần kiểm tra qua Gateway, khởi chạy Vite với biến môi trường `APP_BASE_URL=http://localhost` để proxy đi qua cổng 80. Ứng dụng mobile phải dùng `EXPO_PUBLIC_API_URL=http://<IP-máy-chạy-Gateway>/api/v1`; trên điện thoại thật không dùng `localhost`.
+
+Không ghi đè `.env` đang dùng. Nếu cần bật inference local, chỉ bổ sung các biến dưới đây vào `.env` hiện có (cùng giá trị token cho cả hai service):
+
+```dotenv
+APP_AI_ENABLED=true
+APP_AI_BASE_URL=http://ai-service:8000
+AI_SERVICE_TOKEN=<secret-local-random>
+```
+
+Các biến đã được khai báo trong `.env.example` và Compose dev chuyển tiếp token đến AI Service, đồng thời ánh xạ token sang `APP_AI_SERVICE_TOKEN` cho Core. Mặc định `APP_AI_ENABLED=false`; thiếu cấu hình không làm lộ token hay giả lập kết quả. Sau khi `pyproject.toml` hoặc `uv.lock` đổi dependency, cần build lại riêng image `ai-service`; source và model trong `src/` được bind-mount ở cấu hình dev. `GET /api/v1/ai/health` chỉ xác nhận process sống; trước khi thử inference, readiness phải trả 200 tại `GET /api/v1/ai/ready`.
+
+## Quy ước request
+
+- Gửi `Authorization: Bearer <accessToken>` cho API cần đăng nhập. API theo trang trại cần `X-Farm-Id` của trang trại đang thao tác; header này chỉ chọn phạm vi, không cấp quyền.
+- Backend là nguồn quyết định quyền của `SUPER_ADMIN`, `FARM_OWNER` và `FIELD_WORKER`. Ẩn menu/nút theo role để hỗ trợ UX nhưng không thay thế kiểm tra quyền phía server.
+- Chỉ gửi `Idempotency-Key` cho command mà contract yêu cầu. Khi retry do mất response, giữ nguyên key và payload; nếu payload thay đổi, tạo thao tác/key mới.
+- Core trả envelope `ApiResponse` (`code`, `message`, `data`). Với danh sách, contract hiện tại dùng `data.items` và `data.page`; trang bắt đầu từ 0, `size` tối đa 50.
+- Bám format của từng trường ngày/giờ trong OpenAPI; không tự chuyển mọi giá trị sang UTC hoặc đổi `LocalDate` thành timestamp.
+- Phân biệt lỗi xác thực/quyền (`401`/`403`), xung đột nghiệp vụ (`409`), validation (`400`/`422`) và giới hạn/tạm quá tải (`413`/`429`/`503`). Không hiển thị nguyên văn exception nội bộ.
+
+## Luồng chẩn đoán ảnh UC10
+
+Web/Mobile gửi ảnh đến Core (`POST /api/v1/diagnoses/preview`), kèm quyền và dữ liệu cá thể theo OpenAPI. Core mới là nơi xác thực người dùng, giới hạn farm/cattle, gọi AI Service nội bộ và tạo bản xem trước. Sau khi người dùng xác nhận, gọi `POST /api/v1/diagnoses/{id}/save`; lịch sử đọc qua `GET /api/v1/diagnoses`. Không gửi `X-Service-Token` từ FE và không gọi `/api/v1/ai/diagnose` trực tiếp từ trình duyệt/thiết bị.
+
+Model hiện phân loại ảnh toàn bộ theo hai nhãn `HEALTHY` và `LSD`; confidence là điểm mô hình, không phải xác suất lâm sàng đã hiệu chuẩn. Kết quả chỉ hỗ trợ sàng lọc sơ bộ, không phải chẩn đoán hoặc chỉ định điều trị. Thông tin model, tiền xử lý và giới hạn xem [AI Service README](../../services/ai-service/README.md) và [Vision contract](phase1e-vision-foundation.md).
+
+## OpenAPI theo miền
+
+- Nền tảng, xác thực, farm, cattle và diagnosis: [openapi-core-v1.yaml](openapi-core-v1.yaml); chi tiết lifecycle/fixture: [Phase 1C FE handoff](phase1c-frontend-handoff.md).
+- Cho ăn, chăm sóc, công việc: [openapi-operations-v1.json](openapi-operations-v1.json); sức khỏe/tiêm phòng: [openapi-health-v1.json](openapi-health-v1.json); FCR: [openapi-fcr-v1.json](openapi-fcr-v1.json).
+- Kế hoạch bán, giao dịch bán, kết thúc nuôi: [openapi-sale-plans-v1.yaml](openapi-sale-plans-v1.yaml), [openapi-sale-transactions-v1.yaml](openapi-sale-transactions-v1.yaml), [openapi-cattle-exits-v1.yaml](openapi-cattle-exits-v1.yaml).
+- Tài chính và báo cáo: [chi phí](openapi-finance-v1.json), [tổng hợp](openapi-financial-summary-v1.yaml), [theo cá thể/đợt](openapi-scoped-financial-v1.yaml), [chi tiết](openapi-financial-details-v1.json), [tăng trưởng](openapi-growth-report-v1.yaml), [xuất báo cáo](openapi-report-export-v1.yaml).
+- Thông báo và trao đổi: [inbox](openapi-notification-inbox-v1.json), [preferences](openapi-notification-preferences-v1.json), [farm chat](openapi-farm-chat-v1.yaml). Các luồng hỗ trợ nền tảng có đặc tả theo lát cắt `phase2c*.md` trong thư mục này.
+- Gói dịch vụ/thanh toán: [catalog](openapi-service-plan-catalog-v1.yaml), [quản trị gói](openapi-service-plan-admin-v1.yaml), [đăng ký/đơn hàng](openapi-subscription-read-v1.yaml), [checkout](openapi-subscription-orders-v1.yaml), [PayOS webhook](openapi-payos-v1.yaml). Webhook là luồng server-to-server, không gọi từ FE.
+- Mobile offline: [device registry](openapi-sync-devices-v1.yaml), [push](openapi-sync-push-v1.yaml), [changes](openapi-sync-changes-v1.yaml), [bootstrap](openapi-sync-bootstrap-v1.yaml), [ack](openapi-sync-ack-v1.yaml), [quy tắc UC13](phase2d-offline-sync-contract.md). Backend contract không đồng nghĩa mobile queue đã tích hợp/kiểm chứng.
+
+AI Agent thuộc Phase 3A; không dùng các giao diện hoặc mock để gọi một endpoint Agent chưa có trong contract hiện tại.
+
+## Gate bàn giao và giới hạn đã biết
+
+Trước khi chốt tích hợp, chạy API smoke qua Gateway với tài khoản/fixture phù hợp từng role; xác nhận đăng nhập/refresh, chọn farm, một read và một write có idempotency cho mỗi nhóm FE đang làm. Với UC10, kiểm tra readiness, upload ảnh qua Core, kết quả, xác nhận lưu và đọc lịch sử bằng model ONNX thật. Với UC13, kiểm tra queue SQLite, mất mạng/khởi động lại, retry, replay/conflict và chỉ chuyển sang `SYNCED` sau server ACK.
+
+AI Service có test và container smoke riêng, nhưng các kết quả đó không thay thế kiểm tra Web/Mobile → Gateway → Core → ONNX → lưu lịch sử. Tích hợp mobile offline cũng là gate riêng trước khi tuyên bố UC13 và Phase 2 đã hoàn tất. Benchmark tải đồng thời là hardening riêng, không chặn FE bắt đầu tích hợp chức năng thông thường.

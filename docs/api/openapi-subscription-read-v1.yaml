@@ -1,0 +1,92 @@
+openapi: 3.1.0
+info:
+  title: SmartCattle Subscription Read API
+  version: 1.0.0
+  description: Owner-only active subscription lookup. Phase 2C.2a.1; no checkout or entitlement mutations.
+servers:
+  - url: http://localhost:8080/api/v1
+security:
+  - bearerAuth: []
+paths:
+  /farms/{farmId}/subscription/active:
+    get:
+      operationId: getActiveFarmSubscription
+      summary: Read the effective active subscription for a farm
+      description: |
+        Requires an enabled user, active FARM_OWNER membership and active farm.
+        Returns data=null when there is no ACTIVE row with startedAt <= server time
+        and (expiresAt is null or expiresAt > server time). Catalog plan status does
+        not revoke an existing subscription. GET does not mutate stored status.
+        autoRenew reflects the stored flag only; it does not certify provider recurring billing.
+      parameters:
+        - name: farmId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - name: X-Farm-Id
+          in: header
+          required: false
+          description: If provided, must match farmId.
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Effective subscription or data=null
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, code, message, data]
+                properties:
+                  success: {type: boolean, const: true}
+                  code: {type: string, const: SUCCESS}
+                  message: {type: string}
+                  data:
+                    oneOf:
+                      - $ref: '#/components/schemas/ActiveSubscription'
+                      - type: 'null'
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  responses:
+    InvalidInput:
+      description: INVALID_INPUT; malformed UUID or selector mismatch
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Unauthorized:
+      description: UNAUTHORIZED; missing or invalid authentication
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Forbidden:
+      description: FORBIDDEN; missing active Owner membership or inactive farm
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+  schemas:
+    Error:
+      type: object
+      required: [success, code, message, data]
+      properties:
+        success: {type: boolean, const: false}
+        code: {type: string}
+        message: {type: string}
+        data: {type: 'null'}
+    ActiveSubscription:
+      type: object
+      required: [id, farmId, planId, planCode, planName, startedAt, expiresAt, autoRenew]
+      properties:
+        id: {type: string, format: uuid}
+        farmId: {type: string, format: uuid}
+        planId: {type: string, format: uuid}
+        planCode: {type: string}
+        planName: {type: string}
+        startedAt: {type: string, format: date-time}
+        expiresAt: {type: [string, 'null'], format: date-time}
+        autoRenew: {type: boolean}

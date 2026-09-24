@@ -1,0 +1,10 @@
+package com.smartcattle.core_service.domain.subscription.dto;
+
+import java.time.Instant;
+import java.util.UUID;
+import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest.Operation;
+
+public record SubscriptionOrderDto(UUID id, UUID farmId, long planVersion, Operation operation,
+                                   ServicePlanDto offer, UUID basisSubscriptionId, Instant basisExpiresAt,
+                                   String status, Instant createdAt, Instant expiresAt) {
+}

@@ -1,5 +1,5 @@
 # ==================================================
-# pnpm / Node.js
+# pnpm / Node.js / Monorepo
 # ==================================================
 node_modules/
 .pnpm-store/
@@ -20,18 +20,24 @@ dist/
 build/
 coverage/
 .nyc_output/
+out/
+.wrangler/
 
 # ==================================================
-# Expo / React Native
+# Expo / React Native / EAS
 # ==================================================
 .expo/
 .expo-shared/
+.eas/
 web-build/
 *.jks
 *.p8
 *.p12
 *.key
 *.mobileprovision
+*.apk
+*.aab
+*.ipa
 
 # ==================================================
 # Environment files and secrets
@@ -45,6 +51,13 @@ web-build/
 *.key
 secrets/
 credentials/
+
+# ==================================================
+# Code Intelligence & AI Agent Local Cache
+# ==================================================
+.gitnexus/
+.agents/scratch/
+.brain/
 
 # ==================================================
 # Logs
@@ -74,7 +87,7 @@ application-local.yaml
 application-local.properties
 
 # ==================================================
-# Python
+# Python & AI Services
 # ==================================================
 __pycache__/
 *.py[cod]
@@ -133,7 +146,7 @@ mlruns/
 postgres-data/
 minio-data/
 uploads/
-storage/
+/storage/
 backup/
 backups/
 
@@ -144,7 +157,7 @@ docker-data/
 docker-compose.override.yml
 
 # ==================================================
-# IDE
+# IDE & Editors
 # ==================================================
 .vscode/
 .idea/
@@ -153,7 +166,7 @@ docker-compose.override.yml
 *.ipr
 
 # ==================================================
-# Operating system
+# Operating System
 # ==================================================
 .DS_Store
 Thumbs.db
@@ -165,6 +178,7 @@ desktop.ini
 tmp/
 temp/
 .cache/
+.playwright-mcp/
 *.tmp
 *.temp
 *.swp

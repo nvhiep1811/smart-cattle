@@ -1,0 +1,87 @@
+openapi: 3.1.0
+info:
+  title: SmartCattle report export
+  version: 2A.4e
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+paths:
+  /reports/{reportType}/export:
+    get:
+      operationId: exportReport
+      tags: [Reports]
+      description: >-
+        Owner-only export using the same calculations and tenant checks as JSON reports.
+        Includes all matching rows, at most 1000; exceeding the limit fails without truncation.
+        Content is limited to 32767 characters/value, 1000000 characters overall and 400 PDF pages.
+        Unknown or repeated query parameters are rejected. No page/size inputs.
+        All pages and totals share one database snapshot. Rendering occurs after the read transaction.
+        At most two concurrent exports per application instance and ten requests/minute/IP.
+      parameters:
+        - in: path
+          name: reportType
+          required: true
+          schema: {type: string, enum: [summary, expenses, sales, growth]}
+        - in: header
+          name: X-Farm-Id
+          required: true
+          schema: {type: string, format: uuid}
+        - in: query
+          name: from
+          required: true
+          description: Inclusive date. Period must be positive and at most 366 days.
+          schema: {type: string, format: date}
+        - in: query
+          name: to
+          required: true
+          description: Exclusive date.
+          schema: {type: string, format: date}
+        - in: query
+          name: format
+          required: true
+          schema: {type: string, enum: [pdf, xlsx]}
+        - in: query
+          name: cattleId
+          description: Optional growth filter only; rejected for other report types.
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: >-
+            Binary attachment, not an ApiResponse JSON envelope. XLSX has Metadata and Data sheets;
+            summary values are in Metadata. High-precision numbers are text to avoid Excel rounding.
+            PDF uses an embedded Vietnamese font, wrapped labeled records and page numbers.
+          headers:
+            Content-Disposition:
+              schema: {type: string}
+              description: Attachment with server-generated ASCII filename.
+            Cache-Control:
+              schema: {type: string, const: no-store}
+            X-Content-Type-Options:
+              schema: {type: string, const: nosniff}
+          content:
+            application/pdf:
+              schema: {type: string, format: binary}
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: {type: string, format: binary}
+        default:
+          description: >-
+            JSON error: 400 invalid parameters, over 1000 rows, unsupported PDF glyph (use XLSX),
+            or content/page limits exceeded; 401 unauthenticated; 403 permission/tenant denied;
+            404 cattle unavailable; 429 rate/capacity limit; 500 unexpected rendering failure.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, code, message, data]
+                properties:
+                  success: {type: boolean, const: false}
+                  code: {type: string}
+                  message: {type: string}
+                  data: {type: 'null'}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

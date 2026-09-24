@@ -1,0 +1,219 @@
+openapi: 3.0.3
+info:
+  title: SmartCattle UC14 actual sales
+  version: 2A.2
+  description: Owner-only, tenant-scoped preview and explicit confirmation. See phase2a2-sale-transactions.md for chronology and retry rules.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+paths:
+  /sale-transactions/preview:
+    parameters:
+      - $ref: '#/components/parameters/Farm'
+    post:
+      operationId: previewSale
+      parameters:
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PreviewRequest'}
+      responses:
+        '201':
+          description: Immutable preview, expires after 15 minutes; replay does not extend expiry.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: {$ref: '#/components/schemas/Preview'}
+        default: {$ref: '#/components/responses/Error'}
+  /sale-transactions/confirm:
+    parameters:
+      - $ref: '#/components/parameters/Farm'
+    post:
+      operationId: confirmSale
+      parameters:
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [previewId]
+              properties:
+                previewId: {type: string, format: uuid}
+      responses:
+        '201': {$ref: '#/components/responses/Sale'}
+        default: {$ref: '#/components/responses/Error'}
+  /sale-transactions:
+    parameters:
+      - $ref: '#/components/parameters/Farm'
+    get:
+      operationId: listSales
+      parameters:
+        - in: query
+          name: page
+          schema: {type: integer, minimum: 0, default: 0}
+        - in: query
+          name: size
+          schema: {type: integer, minimum: 1, maximum: 50, default: 20}
+      responses:
+        '200':
+          description: Sale summaries; nested sale items are null. Fetch detail to load lines.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [items, page]
+                        properties:
+                          items:
+                            type: array
+                            items: {$ref: '#/components/schemas/Sale'}
+                          page:
+                            type: object
+                            required: [page, size, totalElements, totalPages]
+                            properties:
+                              page: {type: integer}
+                              size: {type: integer}
+                              totalElements: {type: integer, format: int64}
+                              totalPages: {type: integer, format: int64}
+        default: {$ref: '#/components/responses/Error'}
+  /sale-transactions/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Farm'
+      - in: path
+        name: id
+        required: true
+        schema: {type: string, format: uuid}
+    get:
+      operationId: getSale
+      responses:
+        '200': {$ref: '#/components/responses/Sale'}
+        default: {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  parameters:
+    Farm:
+      in: header
+      name: X-Farm-Id
+      required: true
+      schema: {type: string, format: uuid}
+    Key:
+      in: header
+      name: Idempotency-Key
+      required: true
+      schema: {type: string, minLength: 1, maxLength: 128}
+  responses:
+    Error:
+      description: '400 invalid input; 401 authentication; 403 role/farm denied; 404 missing or outside creator/tenant scope; 409 expired preview, stale state/version, chronology, conflicting key or integrity violation.'
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Envelope'}
+    Sale:
+      description: Confirmed immutable sale with lines. Reconfirming the same preview returns the original sale, subject to current permission.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Envelope'
+              - type: object
+                properties:
+                  data: {$ref: '#/components/schemas/Sale'}
+  schemas:
+    Envelope:
+      type: object
+      required: [code, message]
+      properties:
+        code: {type: string}
+        message: {type: string}
+        data: {nullable: true}
+    BusinessTime:
+      type: string
+      description: 'LocalDateTime in configured business zone (default Asia/Ho_Chi_Minh), no offset, maximum 6 fractional second digits. Must not be future or precede intake/current membership; later recorded individual activity blocks sale.'
+      example: '2026-09-01T10:00:00'
+    LineRequest:
+      type: object
+      additionalProperties: false
+      required: [cattleId, actualWeightKg, pricePerKg]
+      properties:
+        cattleId: {type: string, format: uuid}
+        actualWeightKg: {type: number, minimum: 0, exclusiveMinimum: true, maximum: 999999999.999, multipleOf: 0.001}
+        pricePerKg: {type: number, minimum: 0, exclusiveMinimum: true, maximum: 999999999999999.99, multipleOf: 0.01}
+        salePlanItemId: {type: string, format: uuid, nullable: true}
+        note: {type: string, maxLength: 2000, nullable: true}
+    PreviewRequest:
+      type: object
+      additionalProperties: false
+      required: [soldAt, items]
+      properties:
+        soldAt: {$ref: '#/components/schemas/BusinessTime'}
+        buyerInfo: {type: string, maxLength: 2000, nullable: true}
+        documentCode: {type: string, maxLength: 150, nullable: true}
+        note: {type: string, maxLength: 2000, nullable: true}
+        items:
+          type: array
+          minItems: 1
+          maxItems: 200
+          description: cattleId must be unique across lines.
+          items: {$ref: '#/components/schemas/LineRequest'}
+    Line:
+      type: object
+      required: [cattleId, cattleCode, actualWeightKg, pricePerKg, amount]
+      properties:
+        cattleId: {type: string, format: uuid}
+        cattleCode: {type: string}
+        actualWeightKg: {type: number}
+        pricePerKg: {type: number}
+        amount: {type: number, description: 'VND; kg * price rounded HALF_UP to 2 decimals.'}
+        salePlanItemId: {type: string, format: uuid, nullable: true}
+        planVersion: {type: integer, format: int64, nullable: true}
+        note: {type: string, nullable: true}
+    Totals:
+      type: object
+      required: [id, soldAt, cattleCount, totalWeightKg, totalAmount]
+      properties:
+        id: {type: string, format: uuid}
+        soldAt: {$ref: '#/components/schemas/BusinessTime'}
+        buyerInfo: {type: string, nullable: true}
+        documentCode: {type: string, nullable: true}
+        note: {type: string, nullable: true}
+        cattleCount: {type: integer, minimum: 1, maximum: 200}
+        totalWeightKg: {type: number}
+        totalAmount: {type: number, description: Sum of rounded line amounts in VND.}
+    Preview:
+      allOf:
+        - $ref: '#/components/schemas/Totals'
+        - type: object
+          required: [expiresAt, items]
+          properties:
+            expiresAt: {type: string, format: date-time}
+            items:
+              type: array
+              items: {$ref: '#/components/schemas/Line'}
+    Sale:
+      allOf:
+        - $ref: '#/components/schemas/Totals'
+        - type: object
+          required: [farmId, confirmedBy, createdAt]
+          properties:
+            farmId: {type: string, format: uuid}
+            confirmedBy: {type: string, format: uuid}
+            createdAt: {type: string, format: date-time}
+            items:
+              type: array
+              nullable: true
+              description: Present on detail/confirm; null on list summaries.
+              items: {$ref: '#/components/schemas/Line'}
