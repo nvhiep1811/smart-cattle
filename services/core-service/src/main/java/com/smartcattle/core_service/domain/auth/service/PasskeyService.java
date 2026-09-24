@@ -30,6 +30,7 @@ import java.io.IOException;
 import java.util.Base64;
 import java.util.UUID;
 import java.time.Duration;
+import java.time.Instant;
 
 @Slf4j
 @Service
@@ -54,6 +55,8 @@ public class PasskeyService {
         private String creationOptionsJson;
         private String host;
         private String proto;
+        private Long reauthenticatedAtEpochMillis;
+        private Long reauthenticationTokenVersion;
     }
 
     @Data
@@ -75,7 +78,11 @@ public class PasskeyService {
     }
 
     @SneakyThrows
-    public PasskeyRegisterOptionsResponse createRegistrationOptions(User user, HttpServletRequest httpRequest) {
+    public PasskeyRegisterOptionsResponse createRegistrationOptions(
+            User user, HttpServletRequest httpRequest, Instant reauthenticatedAt, long reauthenticationTokenVersion) {
+        if (!isRecentReauthentication(reauthenticatedAt, Instant.now())) {
+            throw new AppException(ErrorCode.PASSKEY_REGISTRATION_FAILED, "Recent password reauthentication is required");
+        }
         RelyingParty relyingParty = extractRelyingParty(httpRequest);
 
         String userHandleStr = Base64.getUrlEncoder().withoutPadding().encodeToString(user.getId().toString().getBytes());
@@ -97,7 +104,8 @@ public class PasskeyService {
             String clientOptionsJson = creationOptions.toCredentialsCreateJson();
             String serverOptionsJson = creationOptions.toJson();
             // Keep legacy session fields readable during rolling deployments, but never trust them.
-            RedisRegistrationSessionData data = new RedisRegistrationSessionData(user.getId(), serverOptionsJson, null, null);
+            RedisRegistrationSessionData data = new RedisRegistrationSessionData(user.getId(), serverOptionsJson,
+                    null, null, reauthenticatedAt.toEpochMilli(), reauthenticationTokenVersion);
             String jsonPayload = objectMapper.writeValueAsString(data);
 
             // Store in Redis with 5-minute TTL
@@ -130,8 +138,17 @@ public class PasskeyService {
         if (!currentUser.getId().equals(sessionData.getUserId())) {
             throw new AppException(ErrorCode.PASSKEY_REGISTRATION_FAILED, "Registration session does not belong to the authenticated user");
         }
-        User user = userRepository.findById(sessionData.getUserId())
+        Long reauthenticatedAtEpochMillis = sessionData.getReauthenticatedAtEpochMillis();
+        if (reauthenticatedAtEpochMillis == null
+                || !isRecentReauthentication(Instant.ofEpochMilli(reauthenticatedAtEpochMillis), Instant.now())) {
+            throw new AppException(ErrorCode.PASSKEY_REGISTRATION_FAILED, "Recent password reauthentication is required");
+        }
+        User user = userRepository.findByIdForUpdate(sessionData.getUserId())
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+        if (sessionData.getReauthenticationTokenVersion() == null
+                || user.getTokenVersion() != sessionData.getReauthenticationTokenVersion()) {
+            throw new AppException(ErrorCode.PASSKEY_REGISTRATION_FAILED, "Account credentials changed; reauthenticate before registering a passkey");
+        }
 
         PublicKeyCredentialCreationOptions creationOptions = PublicKeyCredentialCreationOptions.fromJson(sessionData.getCreationOptionsJson());
 
@@ -256,5 +273,10 @@ public class PasskeyService {
         }
 
         return user;
+    }
+
+    private boolean isRecentReauthentication(Instant authenticatedAt, Instant now) {
+        return authenticatedAt != null && !authenticatedAt.isAfter(now)
+                && !authenticatedAt.isBefore(now.minus(Duration.ofMinutes(SESSION_TTL_MINUTES)));
     }
 }

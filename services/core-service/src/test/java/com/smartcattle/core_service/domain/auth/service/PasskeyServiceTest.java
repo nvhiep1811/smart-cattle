@@ -31,6 +31,7 @@ import java.io.IOException;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.time.Duration;
+import java.time.Instant;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -73,6 +74,7 @@ class PasskeyServiceTest {
             return null;
         }).when(values).set(anyString(), anyString(), eq(Duration.ofMinutes(5)));
         lenient().when(userRepository.findById(owner.getId())).thenReturn(Optional.of(owner));
+        lenient().when(userRepository.findByIdForUpdate(owner.getId())).thenReturn(Optional.of(owner));
     }
 
     @AfterEach
@@ -91,7 +93,8 @@ class PasskeyServiceTest {
         spoofHeaders(hostHeader);
         when(relyingParty.startRegistration(any())).thenAnswer(i -> configuredParty.startRegistration(i.getArgument(0)));
 
-        PasskeyRegisterOptionsResponse response = service.createRegistrationOptions(owner, httpRequest);
+        PasskeyRegisterOptionsResponse response = service.createRegistrationOptions(
+                owner, httpRequest, Instant.now(), owner.getTokenVersion());
 
         assertEquals("cattle.example", objectMapper.readTree(response.getOptionsJson()).path("publicKey").path("rp").path("id").asText());
         verify(values).set(eq("auth:passkey:reg:" + response.getRegistrationId()), anyString(), eq(Duration.ofMinutes(5)));
@@ -121,6 +124,33 @@ class PasskeyServiceTest {
         verify(relyingParty, never()).finishRegistration(any());
         verify(userRepository, never()).findById(any());
         assertFalse(sessions.containsKey("auth:passkey:reg:" + request.getRegistrationId()));
+    }
+
+    @Test
+    void registrationRejectsAChallengeCreatedFromStaleReauthentication() throws Exception {
+        authenticate(owner);
+        PasskeyRegisterVerifyRequest request = registrationSession(Instant.now().minus(Duration.ofMinutes(6)));
+
+        AppException error = assertThrows(AppException.class, () -> service.verifyRegistration(request, httpRequest));
+
+        assertEquals(ErrorCode.PASSKEY_REGISTRATION_FAILED, error.getErrorCode());
+        verifyNoInteractions(webAuthnCredentialRepository);
+        verify(relyingParty, never()).finishRegistration(any());
+    }
+
+    @Test
+    void registrationRejectsChallengeAfterAccountTokenVersionChanges() throws Exception {
+        authenticate(owner);
+        PasskeyRegisterVerifyRequest request = registrationSession();
+        owner.setTokenVersion(owner.getTokenVersion() + 1);
+
+        AppException error = assertThrows(AppException.class, () -> service.verifyRegistration(request, httpRequest));
+
+        assertEquals(ErrorCode.PASSKEY_REGISTRATION_FAILED, error.getErrorCode());
+        verify(userRepository).findByIdForUpdate(owner.getId());
+        verify(userRepository, never()).findById(owner.getId());
+        verifyNoInteractions(webAuthnCredentialRepository);
+        verify(relyingParty, never()).finishRegistration(any());
     }
 
     @ParameterizedTest
@@ -214,8 +244,10 @@ class PasskeyServiceTest {
             assertEquals("AQ", saved.getCredentialId());
             assertEquals("Ag", saved.getPublicKey());
             assertEquals(7L, saved.getSignatureCount());
-        verify(webAuthnCredentialRepository).save(saved);
-        verifyNoMoreInteractions(webAuthnCredentialRepository);
+            verify(userRepository).findByIdForUpdate(owner.getId());
+            verify(userRepository, never()).findById(owner.getId());
+            verify(webAuthnCredentialRepository).save(saved);
+            verifyNoMoreInteractions(webAuthnCredentialRepository);
             AppException replay = assertThrows(AppException.class, () -> service.verifyRegistration(request, httpRequest));
             assertEquals(ErrorCode.PASSKEY_REGISTRATION_FAILED, replay.getErrorCode());
             verify(relyingParty, times(1)).finishRegistration(any());
@@ -271,7 +303,7 @@ class PasskeyServiceTest {
         PasskeyRegisterVerifyRequest request = registrationSession();
         String payload = corruptedPart.equals("session-json") ? "not-json"
                 : objectMapper.writeValueAsString(new PasskeyService.RedisRegistrationSessionData(
-                        owner.getId(), "not-json", null, null));
+                        owner.getId(), "not-json", null, null, Instant.now().toEpochMilli(), owner.getTokenVersion()));
         sessions.put("auth:passkey:reg:" + request.getRegistrationId(), payload);
 
         assertThrows(IOException.class, () -> service.verifyRegistration(request, httpRequest));
@@ -309,6 +341,10 @@ class PasskeyServiceTest {
     }
 
     private PasskeyRegisterVerifyRequest registrationSession() throws Exception {
+        return registrationSession(Instant.now());
+    }
+
+    private PasskeyRegisterVerifyRequest registrationSession(Instant reauthenticatedAt) throws Exception {
         PublicKeyCredentialCreationOptions options = configuredParty.startRegistration(StartRegistrationOptions.builder()
                 .user(UserIdentity.builder().name("owner").displayName("Owner")
                         .id(new ByteArray(owner.getId().toString().getBytes(StandardCharsets.UTF_8))).build())
@@ -317,7 +353,8 @@ class PasskeyServiceTest {
         request.setRegistrationId("registration-session");
         request.setCredentialJson("not-json");
         sessions.put("auth:passkey:reg:registration-session", objectMapper.writeValueAsString(
-                new PasskeyService.RedisRegistrationSessionData(owner.getId(), options.toJson(), "evil.example", "https")));
+                new PasskeyService.RedisRegistrationSessionData(owner.getId(), options.toJson(), "evil.example", "https",
+                        reauthenticatedAt.toEpochMilli(), owner.getTokenVersion())));
         return request;
     }
 }

@@ -7,6 +7,7 @@ import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.auth.dto.*;
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.auth.service.AuthService;
+import com.smartcattle.core_service.domain.auth.service.PasskeyReauthenticationService;
 import com.smartcattle.core_service.domain.auth.service.PasskeyService;
 import com.yubico.webauthn.exception.AssertionFailedException;
 import com.yubico.webauthn.exception.RegistrationFailedException;
@@ -31,17 +32,7 @@ public class AuthController {
 
     private final AuthService authService;
     private final PasskeyService passkeyService;
-
-    @RateLimit(limit = 10, durationSeconds = 60)
-    @PostMapping("/register")
-    public ResponseEntity<ApiResponse<AuthResponse>> register(@Valid @RequestBody RegisterRequest request) {
-        AuthResponse response = authService.register(request);
-        return ResponseEntity.ok(ApiResponse.success(
-                ErrorCode.AUTH_REGISTER_SUCCESS.getCode(),
-                ErrorCode.AUTH_REGISTER_SUCCESS.getDefaultMessage(),
-                response
-        ));
-    }
+    private final PasskeyReauthenticationService passkeyReauthenticationService;
 
     @RateLimit(limit = 5, durationSeconds = 60)
     @PostMapping("/login")
@@ -124,12 +115,31 @@ public class AuthController {
     }
 
     @PreAuthorize("isAuthenticated()")
+    @RateLimit(limit = 5, durationSeconds = 60, keyPrefix = "rate_limit:passkey-reauth:")
+    @PostMapping("/passkey/reauthenticate")
+    public ResponseEntity<ApiResponse<PasskeyReauthenticationResponse>> reauthenticateForPasskey(
+            @AuthenticationPrincipal User currentUser,
+            @Valid @RequestBody PasskeyReauthenticationRequest request) {
+        User user = getAuthenticatedUser(currentUser);
+        PasskeyReauthenticationResponse response = passkeyReauthenticationService.reauthenticate(user, request);
+        return ResponseEntity.ok(ApiResponse.success(
+                ErrorCode.PASSKEY_REAUTH_SUCCESS.getCode(),
+                ErrorCode.PASSKEY_REAUTH_SUCCESS.getDefaultMessage(),
+                response
+        ));
+    }
+
+    @PreAuthorize("isAuthenticated()")
     @PostMapping("/passkey/register-options")
     public ResponseEntity<ApiResponse<PasskeyRegisterOptionsResponse>> getRegisterOptions(
             @AuthenticationPrincipal User currentUser,
+            @RequestHeader("X-Passkey-Reauth-Proof") String reauthenticationProof,
             HttpServletRequest httpRequest) {
         User user = getAuthenticatedUser(currentUser);
-        PasskeyRegisterOptionsResponse options = passkeyService.createRegistrationOptions(user, httpRequest);
+        PasskeyReauthenticationService.ReauthenticationContext reauthentication =
+                passkeyReauthenticationService.consume(user, reauthenticationProof);
+        PasskeyRegisterOptionsResponse options = passkeyService.createRegistrationOptions(user, httpRequest,
+                reauthentication.authenticatedAt(), reauthentication.tokenVersion());
         return ResponseEntity.ok(ApiResponse.success(
                 ErrorCode.PASSKEY_REGISTER_OPTIONS_SUCCESS.getCode(),
                 ErrorCode.PASSKEY_REGISTER_OPTIONS_SUCCESS.getDefaultMessage(),

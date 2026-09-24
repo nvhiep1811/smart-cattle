@@ -98,35 +98,51 @@ public class AuthService {
 
     @Transactional
     public AuthResponse createAuthResponse(User user) {
-        String accessToken = jwtService.generateToken(user);
-        RefreshToken refreshToken = createRefreshToken(user);
+        User currentUser = lockUserForUpdate(user.getId());
+        String accessToken = jwtService.generateToken(currentUser);
+        RefreshToken refreshToken = createRefreshToken(currentUser);
 
         return AuthResponse.builder()
                 .token(accessToken)
                 .refreshToken(refreshToken.getToken())
                 .tokenType("Bearer")
-                .user(toUserDto(user))
+                .user(toUserDto(currentUser))
                 .build();
     }
 
     @Transactional
     public RefreshToken createRefreshToken(User user) {
+        return createRefreshToken(user, UUID.randomUUID());
+    }
+
+    private RefreshToken createRefreshToken(User user, UUID familyId) {
         RefreshToken refreshToken = RefreshToken.builder()
                 .user(user)
                 .token(jwtService.generateRefreshTokenString())
                 .expiryDate(Instant.now().plusMillis(jwtService.getJwtRefreshExpirationMs()))
+                .tokenVersion(user.getTokenVersion())
+                .familyId(familyId)
                 .revoked(false)
                 .build();
 
         return refreshTokenRepository.save(refreshToken);
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = AppException.class)
     public AuthResponse refreshToken(RefreshTokenRequest request) {
+        UUID userId = refreshTokenRepository.findUserIdByToken(request.getRefreshToken())
+                .orElseThrow(() -> new AppException(ErrorCode.REFRESH_TOKEN_INVALID));
+        User user = lockUserForUpdate(userId);
         RefreshToken refreshToken = refreshTokenRepository.findByToken(request.getRefreshToken())
                 .orElseThrow(() -> new AppException(ErrorCode.REFRESH_TOKEN_INVALID));
 
         if (refreshToken.isRevoked()) {
+            refreshTokenRepository.revokeActiveFamily(refreshToken.getFamilyId());
+            throw new AppException(ErrorCode.REFRESH_TOKEN_INVALID);
+        }
+
+        if (!refreshToken.getUser().getId().equals(user.getId())
+                || refreshToken.getTokenVersion() != user.getTokenVersion()) {
             throw new AppException(ErrorCode.REFRESH_TOKEN_INVALID);
         }
 
@@ -135,7 +151,6 @@ public class AuthService {
             throw new AppException(ErrorCode.REFRESH_TOKEN_EXPIRED);
         }
 
-        User user = refreshToken.getUser();
         if (!user.isEnabled()) {
             throw new AppException(ErrorCode.UNAUTHORIZED, "Account has been disabled. Please contact administrator.");
         }
@@ -145,7 +160,7 @@ public class AuthService {
         // Refresh Token Rotation (OWASP Standard)
         refreshToken.setRevoked(true);
         refreshTokenRepository.save(refreshToken);
-        RefreshToken newRefreshToken = createRefreshToken(user);
+        RefreshToken newRefreshToken = createRefreshToken(user, refreshToken.getFamilyId());
 
         return AuthResponse.builder()
                 .token(newToken)
@@ -157,30 +172,40 @@ public class AuthService {
 
     @Transactional
     public void logout(String refreshTokenStr) {
-        if (refreshTokenStr != null && !refreshTokenStr.isBlank()) {
-            refreshTokenRepository.deleteByToken(refreshTokenStr.trim());
+        if (refreshTokenStr == null || refreshTokenStr.isBlank()) return;
+
+        String token = refreshTokenStr.trim();
+        UUID userId = refreshTokenRepository.findUserIdByToken(token).orElse(null);
+        if (userId == null) return;
+
+        lockUserForUpdate(userId);
+        RefreshToken refreshToken = refreshTokenRepository.findByToken(token).orElse(null);
+        if (refreshToken != null) {
+            refreshTokenRepository.revokeActiveFamily(refreshToken.getFamilyId());
         }
     }
 
     @Transactional
     public void logoutAll(User user) {
-        user.setTokenVersion(user.getTokenVersion() + 1);
-        userRepository.save(user);
-        refreshTokenRepository.deleteByUser(user);
-        log.info("Logged out user {} from all devices", user.getUsername());
+        User currentUser = lockUserForUpdate(user.getId());
+        currentUser.setTokenVersion(currentUser.getTokenVersion() + 1);
+        userRepository.save(currentUser);
+        refreshTokenRepository.deleteByUser(currentUser);
+        log.info("Logged out user {} from all devices", currentUser.getUsername());
     }
 
     @Transactional
     public void changePassword(User user, ChangePasswordRequest request) {
-        if (!passwordService.matches(request.getOldPassword(), user.getPassword())) {
+        User currentUser = lockUserForUpdate(user.getId());
+        if (!passwordService.matches(request.getOldPassword(), currentUser.getPassword())) {
             throw new AppException(ErrorCode.INVALID_OLD_PASSWORD);
         }
 
-        user.setPassword(passwordService.encode(request.getNewPassword()));
-        user.setTokenVersion(user.getTokenVersion() + 1);
-        userRepository.save(user);
+        currentUser.setPassword(passwordService.encode(request.getNewPassword()));
+        currentUser.setTokenVersion(currentUser.getTokenVersion() + 1);
+        userRepository.save(currentUser);
 
-        refreshTokenRepository.deleteByUser(user);
+        refreshTokenRepository.deleteByUser(currentUser);
     }
 
     @Transactional
@@ -228,8 +253,7 @@ public class AuthService {
         UUID userId = passwordResetRedisService.consumeResetToken(token)
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_RESET_TOKEN));
 
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+        User user = lockUserForUpdate(userId);
 
         if (!user.isEnabled()) throw new AppException(ErrorCode.INVALID_RESET_TOKEN);
         user.setPassword(passwordService.encode(request.getNewPassword()));
@@ -239,6 +263,11 @@ public class AuthService {
         // Revoke all active refresh sessions on all devices for safety
         refreshTokenRepository.deleteByUser(user);
         log.info("Password successfully reset via Redis token for user {}", user.getUsername());
+    }
+
+    private User lockUserForUpdate(UUID userId) {
+        return userRepository.findByIdForUpdate(userId)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
     }
 
     @Transactional(readOnly = true)
@@ -283,9 +312,8 @@ public class AuthService {
     @Transactional
     @Scheduled(cron = "0 0 3 * * ?")
     public void purgeExpiredRefreshTokens() {
-        log.info("Starting scheduled purge of expired and revoked refresh tokens");
+        log.info("Starting scheduled purge of expired refresh tokens");
         refreshTokenRepository.deleteByExpiryDateBefore(Instant.now());
-        refreshTokenRepository.deleteByRevokedTrue();
         log.info("Completed scheduled purge of refresh tokens");
     }
 }

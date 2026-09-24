@@ -50,7 +50,7 @@ class AuthHardeningTest {
         var user = User.builder().id(UUID.randomUUID()).enabled(true)
                 .password("old-hash").tokenVersion(4).build();
         when(resetTokens.consumeResetToken("reset-token")).thenReturn(Optional.of(user.getId()));
-        when(users.findById(user.getId())).thenReturn(Optional.of(user));
+        when(users.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
         var request = new ResetPasswordRequest();
         request.setResetToken("  reset-token  ");
         request.setNewPassword("ắ".repeat(24));
@@ -61,7 +61,7 @@ class AuthHardeningTest {
         assertThat(user.getTokenVersion()).isEqualTo(5);
         var order = inOrder(resetTokens, users, refreshTokens);
         order.verify(resetTokens).consumeResetToken("reset-token");
-        order.verify(users).findById(user.getId());
+        order.verify(users).findByIdForUpdate(user.getId());
         order.verify(users).save(user);
         order.verify(refreshTokens).deleteByUser(user);
         verifyNoMoreInteractions(resetTokens, users, refreshTokens);
@@ -70,21 +70,65 @@ class AuthHardeningTest {
     @Test void disabledUserCannotRefresh() {
         var user = User.builder().id(UUID.randomUUID()).enabled(false).build();
         var token = RefreshToken.builder().user(user).token("refresh").expiryDate(Instant.now().plusSeconds(600)).build();
+        when(refreshTokens.findUserIdByToken("refresh")).thenReturn(Optional.of(user.getId()));
+        when(users.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
         when(refreshTokens.findByToken("refresh")).thenReturn(Optional.of(token));
         var request = new RefreshTokenRequest(); request.setRefreshToken("refresh");
         assertThatThrownBy(() -> service.refreshToken(request)).isInstanceOf(AppException.class);
         verifyNoInteractions(jwt);
     }
 
+    @Test void refreshRejectsTokenIssuedBeforeUserRevocationVersion() {
+        var user = User.builder().id(UUID.randomUUID()).enabled(true).tokenVersion(5).build();
+        var token = RefreshToken.builder().user(user).token("refresh")
+                .tokenVersion(4).expiryDate(Instant.now().plusSeconds(600)).build();
+        when(refreshTokens.findUserIdByToken("refresh")).thenReturn(Optional.of(user.getId()));
+        when(users.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
+        when(refreshTokens.findByToken("refresh")).thenReturn(Optional.of(token));
+        var request = new RefreshTokenRequest(); request.setRefreshToken("refresh");
+
+        assertThatThrownBy(() -> service.refreshToken(request))
+                .isInstanceOfSatisfying(AppException.class, exception ->
+                        assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.REFRESH_TOKEN_INVALID));
+        verifyNoInteractions(jwt);
+    }
+
+    @Test void refreshAtCurrentUserVersionRotatesSessionAndKeepsVersion() {
+        var user = User.builder().id(UUID.randomUUID()).enabled(true).tokenVersion(6).build();
+        var token = RefreshToken.builder().user(user).token("refresh-v6")
+                .tokenVersion(6).expiryDate(Instant.now().plusSeconds(600)).build();
+        when(refreshTokens.findUserIdByToken("refresh-v6")).thenReturn(Optional.of(user.getId()));
+        when(users.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
+        when(refreshTokens.findByToken("refresh-v6")).thenReturn(Optional.of(token));
+        when(jwt.generateToken(user)).thenReturn("access-v6");
+        when(jwt.generateRefreshTokenString()).thenReturn("rotated-v6");
+        when(jwt.getJwtRefreshExpirationMs()).thenReturn(60_000L);
+        when(refreshTokens.save(any(RefreshToken.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        var request = new RefreshTokenRequest(); request.setRefreshToken("refresh-v6");
+
+        var response = service.refreshToken(request);
+
+        assertThat(response.getToken()).isEqualTo("access-v6");
+        assertThat(response.getRefreshToken()).isEqualTo("rotated-v6");
+        var replacement = ArgumentCaptor.forClass(RefreshToken.class);
+        verify(refreshTokens, times(2)).save(replacement.capture());
+        assertThat(replacement.getAllValues().getLast().getTokenVersion()).isEqualTo(6);
+        assertThat(replacement.getAllValues().getLast().getFamilyId()).isEqualTo(token.getFamilyId());
+        assertThat(token.isRevoked()).isTrue();
+    }
+
     @Test void logoutAllInvalidatesAccessTokenVersion() {
         var user = User.builder().id(UUID.randomUUID()).build();
+        when(users.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
         service.logoutAll(user);
         assertThat(user.getTokenVersion()).isEqualTo(1);
+        verify(refreshTokens).deleteByUser(user);
     }
 
     @Test void changePasswordInvalidatesExistingAccessTokensAndRefreshSessions() {
         var user = User.builder().id(UUID.randomUUID()).password("old-hash").tokenVersion(4).build();
         var request = new ChangePasswordRequest("old-password", "new-password");
+        when(users.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
         when(passwords.matches("old-password", "old-hash")).thenReturn(true);
         when(passwords.encode("new-password")).thenReturn("new-hash");
 
@@ -94,6 +138,36 @@ class AuthHardeningTest {
         assertThat(user.getTokenVersion()).isEqualTo(5);
         verify(users).save(user);
         verify(refreshTokens).deleteByUser(user);
+    }
+
+    @Test void newRefreshTokenCapturesCurrentUserTokenVersion() {
+        var user = User.builder().id(UUID.randomUUID()).tokenVersion(6).build();
+        when(jwt.generateRefreshTokenString()).thenReturn("refresh-v6");
+        when(jwt.getJwtRefreshExpirationMs()).thenReturn(60_000L);
+        when(refreshTokens.save(any(RefreshToken.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        RefreshToken created = service.createRefreshToken(user);
+
+        assertThat(created.getTokenVersion()).isEqualTo(6);
+        assertThat(created.getFamilyId()).isNotNull();
+    }
+
+    @Test void replayingRevokedRefreshTokenRevokesItsFamily() {
+        UUID familyId = UUID.randomUUID();
+        var user = User.builder().id(UUID.randomUUID()).enabled(true).tokenVersion(6).build();
+        var token = RefreshToken.builder().user(user).token("replayed")
+                .familyId(familyId).revoked(true)
+                .expiryDate(Instant.now().plusSeconds(600)).build();
+        when(refreshTokens.findUserIdByToken("replayed")).thenReturn(Optional.of(user.getId()));
+        when(users.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
+        when(refreshTokens.findByToken("replayed")).thenReturn(Optional.of(token));
+        var request = new RefreshTokenRequest(); request.setRefreshToken("replayed");
+
+        assertThatThrownBy(() -> service.refreshToken(request))
+                .isInstanceOfSatisfying(AppException.class, exception ->
+                        assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.REFRESH_TOKEN_INVALID));
+        verify(refreshTokens).revokeActiveFamily(familyId);
+        verifyNoInteractions(jwt);
     }
 
     @Test void forgottenPasswordResponseNeverContainsResetSecretAndUnknownUserIsAccepted() {
