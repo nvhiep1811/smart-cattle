@@ -1,19 +1,25 @@
 # ==================================================
 # Stage 1: Build React Vite Application
 # ==================================================
-FROM node:22-alpine AS builder
+FROM node:22.23.2-alpine3.24 AS builder
 
 # Enable the package-manager version declared by the workspace
-RUN corepack enable && corepack install --global pnpm@11.22.0
+RUN corepack enable && corepack install --global pnpm@12.3.4
 
 WORKDIR /app
 
 # Copy root workspace files for PNPM Monorepo support
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY apps/web-admin/package.json ./apps/web-admin/package.json
+
+# Install workspace dependencies before copying source so this layer can be reused
+RUN pnpm install --frozen-lockfile --filter web-admin...
+
+# Copy source code after dependencies are installed
 COPY apps/web-admin ./apps/web-admin
 
-# Install workspace dependencies
-RUN pnpm install --frozen-lockfile --prod=false --filter web-admin...
+# Re-link the workspace package after the full manifest is present
+RUN pnpm install --offline --frozen-lockfile --filter web-admin...
 
 # Build the web application
 RUN pnpm --filter web-admin build
@@ -21,7 +27,7 @@ RUN pnpm --filter web-admin build
 # ==================================================
 # Stage 2: Serve Static Assets via NGINX Alpine
 # ==================================================
-FROM nginx:1.27-alpine AS runner
+FROM nginx:1.30.4-alpine3.24 AS runner
 
 # Copy compiled static assets from builder stage
 COPY --from=builder /app/apps/web-admin/dist /usr/share/nginx/html

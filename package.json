@@ -2,7 +2,7 @@
   "name": "smart-cattle",
   "private": true,
   "version": "0.1.0",
-  "packageManager": "pnpm@11.22.0",
+  "packageManager": "pnpm@12.3.4",
   "scripts": {
     "dev:web": "pnpm --filter web-admin dev",
     "dev:mobile": "pnpm --filter mobile-field start",
