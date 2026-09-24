@@ -6,12 +6,17 @@ import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
 public interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID> {
+    @Query("select refreshToken.user.id from RefreshToken refreshToken where refreshToken.token = :token")
+    Optional<UUID> findUserIdByToken(@Param("token") String token);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<RefreshToken> findByToken(String token);
 
@@ -25,5 +30,6 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID
     void deleteByExpiryDateBefore(Instant now);
 
     @Modifying
-    void deleteByRevokedTrue();
+    @Query("update RefreshToken token set token.revoked = true where token.familyId = :familyId and token.revoked = false")
+    int revokeActiveFamily(@Param("familyId") UUID familyId);
 }

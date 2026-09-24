@@ -29,7 +29,11 @@ public class SaleTransactionRepository {
     public StoredPreview preview(UUID farm,UUID actor,UUID id) {
         return jdbc.query("select payload::text,expires_at<=clock_timestamp() expired,sale_transaction_id from sale_previews where farm_id=? and created_by=? and id=? for update",
                 (r,n)->{
-                    try {return new StoredPreview(json.readValue(r.getString(1),Preview.class),r.getBoolean(2),r.getObject(3,UUID.class));}
+                    try {
+                        String payload=r.getString(1);
+                        Preview value=payload==null?null:json.readValue(payload,Preview.class);
+                        return new StoredPreview(value,r.getBoolean(2),r.getObject(3,UUID.class));
+                    }
                     catch(JsonProcessingException e) {throw new IllegalStateException("Cannot decode sale preview",e);}
                 },farm,actor,id).stream().findFirst().orElseThrow(OperationsNotFoundException::new);
     }
@@ -65,8 +69,15 @@ public class SaleTransactionRepository {
         jdbc.update("insert into cattle_audit_logs(id,farm_id,cattle_id,actor_id,action) values (?,?,?,?,'SOLD')",UUID.randomUUID(),farm,cattle,actor);
     }
     public void finish(UUID farm,UUID actor,UUID preview,UUID sale) {
-        jdbc.update("update sale_previews set sale_transaction_id=? where farm_id=? and id=?",sale,farm,preview);
+        jdbc.update("update sale_previews set sale_transaction_id=?,payload=null,tombstone_expires_at=null where farm_id=? and id=?",
+                sale,farm,preview);
+        jdbc.update("update cattle_command_receipts set response=null where farm_id=? and user_id=? and method='POST' "
+                + "and route='/sale-transactions/preview' and response->>'id'=?",farm,actor,preview.toString());
         jdbc.update("insert into operations_audit_logs(id,farm_id,actor_id,action,source_type,source_id) values (?,?,?,'CONFIRM','SALE',?)",UUID.randomUUID(),farm,actor,sale);
+    }
+    public void suppressConfirmationResponse(UUID farm,UUID actor,String commandKey) {
+        jdbc.update("update cattle_command_receipts set response=null where farm_id=? and user_id=? and method='POST' "
+                + "and route='/sale-transactions/confirm' and command_key=?",farm,actor,commandKey);
     }
     public Sale get(UUID farm,UUID id) {
         var header=jdbc.query("select * from sale_transactions where farm_id=? and id=?",this::header,farm,id)

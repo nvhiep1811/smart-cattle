@@ -16,7 +16,7 @@ public class TrustedClientIpResolver {
 
     public TrustedClientIpResolver(RateLimitProperties properties) {
         this.trustedProxyMatchers = Arrays.stream(properties.trustedProxyCidrs().split(","))
-                .map(String::trim)
+                .map(cidr -> cidr.trim())
                 .filter(value -> !value.isEmpty())
                 .map(this::matcher)
                 .toList();

@@ -80,6 +80,7 @@ build/
 .gradle/
 gradle-app.setting
 !gradle-wrapper.jar
+/services/core-service/classpath.txt
 
 # Local Spring configuration
 application-local.yml

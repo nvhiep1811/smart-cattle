@@ -4,6 +4,10 @@ package com.smartcattle.core_service.domain.diagnosis;
 public interface DiagnosisImageStorage extends AutoCloseable {
     StoredImage putTemporary(String objectKey, byte[] bytes, String mediaType);
 
+    void deleteTemporary(String objectKey);
+
+    void deletePermanent(String objectKey);
+
     void promoteTemporary(String temporaryKey, String permanentKey);
 
     @Override

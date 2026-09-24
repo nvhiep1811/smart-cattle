@@ -2,7 +2,7 @@
 
 Trạng thái: API đã được nối vào mã nguồn và OpenAPI tổng thông qua `openapi-finance-v1.json` / `openapi-fcr-v1.json`. Finding về hủy lịch hồi tố đã được sửa và reviewer kiểm tra lại; clean verify ngày 11/09/2026 đạt 177 test, không có lỗi/thất bại, 1 test demo bỏ qua có chủ đích. Chưa triển khai vào môi trường sử dụng thực tế.
 
-Bản HTML tra cứu hiện tại: `preview_api_phase1d.html` (sinh từ OpenAPI tổng). `preview_api_docs.html` là bản preview cũ, chưa bao gồm toàn bộ API Phase 1D.
+Bản HTML preview không còn được duy trì; hợp đồng API chuẩn được lưu trong các tệp OpenAPI theo miền và OpenAPI tổng hợp.
 
 ## API
 

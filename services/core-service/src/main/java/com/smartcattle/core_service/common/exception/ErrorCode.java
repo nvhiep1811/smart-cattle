@@ -20,6 +20,7 @@ public enum ErrorCode {
 
     // Passkey Success
     PASSKEY_REGISTER_OPTIONS_SUCCESS("PASSKEY_REGISTER_OPTIONS_SUCCESS", "Passkey registration options generated", HttpStatus.OK),
+    PASSKEY_REAUTH_SUCCESS("PASSKEY_REAUTH_SUCCESS", "Recent password verification completed", HttpStatus.OK),
     PASSKEY_REGISTER_SUCCESS("PASSKEY_REGISTER_SUCCESS", "Passkey registered successfully", HttpStatus.OK),
     PASSKEY_LOGIN_OPTIONS_SUCCESS("PASSKEY_LOGIN_OPTIONS_SUCCESS", "Passkey login options generated", HttpStatus.OK),
     PASSKEY_LOGIN_SUCCESS("PASSKEY_LOGIN_SUCCESS", "Passkey login successful", HttpStatus.OK),
@@ -34,7 +35,7 @@ public enum ErrorCode {
     SYNC_CURSOR_INVALID("SYNC_CURSOR_INVALID", "Invalid synchronization cursor", HttpStatus.BAD_REQUEST),
     SYNC_SCOPE_CHANGED("SYNC_SCOPE_CHANGED", "Synchronization scope changed; bootstrap is required", HttpStatus.CONFLICT),
     SYNC_BOOTSTRAP_REQUIRED("SYNC_BOOTSTRAP_REQUIRED", "Synchronization cursor expired; bootstrap is required", HttpStatus.GONE),
-    SYNC_SNAPSHOT_TOO_LARGE("SYNC_SNAPSHOT_TOO_LARGE", "Offline snapshot exceeds supported limits", HttpStatus.PAYLOAD_TOO_LARGE),
+    SYNC_SNAPSHOT_TOO_LARGE("SYNC_SNAPSHOT_TOO_LARGE", "Offline snapshot exceeds supported limits", HttpStatus.CONTENT_TOO_LARGE),
     NOTIFICATION_NOT_FOUND("NOTIFICATION_NOT_FOUND", "Notification not found", HttpStatus.NOT_FOUND),
     SERVICE_PLAN_NOT_FOUND("SERVICE_PLAN_NOT_FOUND", "Service plan not found", HttpStatus.NOT_FOUND),
     SUBSCRIPTION_ORDER_NOT_FOUND("SUBSCRIPTION_ORDER_NOT_FOUND", "Subscription order not found", HttpStatus.NOT_FOUND),
@@ -48,6 +49,7 @@ public enum ErrorCode {
     INVALID_OLD_PASSWORD("INVALID_OLD_PASSWORD", "Old password is incorrect", HttpStatus.BAD_REQUEST),
     INVALID_RESET_TOKEN("INVALID_RESET_TOKEN", "Invalid or expired reset token", HttpStatus.BAD_REQUEST),
     TOO_MANY_REQUESTS("TOO_MANY_REQUESTS", "Too many requests. Please try again later.", HttpStatus.TOO_MANY_REQUESTS),
+    REQUEST_TOO_LARGE("REQUEST_TOO_LARGE", "Request body exceeds the supported size.", HttpStatus.CONTENT_TOO_LARGE),
     FARM_CHAT_CONVERSATION_NOT_FOUND("FARM_CHAT_CONVERSATION_NOT_FOUND", "Farm chat conversation not found", HttpStatus.NOT_FOUND),
     
     // Passkey Errors

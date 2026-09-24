@@ -4,6 +4,7 @@ import com.smartcattle.core_service.config.properties.R2Properties;
 import com.smartcattle.core_service.domain.diagnosis.DiagnosisStorageException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.CopyObjectRequest;
@@ -47,11 +48,9 @@ class CloudflareR2DiagnosisImageStorageTest {
     }
 
     @Test
-    void promotesOnlyFromTemporaryNamespaceAndDeletesTheTemporaryObject() {
+    void promotesOnlyFromTemporaryNamespaceAndLeavesTemporaryDeletionToTheDurableCleanupWorker() {
         when(client.copyObject(any(CopyObjectRequest.class)))
             .thenReturn(CopyObjectResponse.builder().build());
-        when(client.deleteObject(any(DeleteObjectRequest.class)))
-            .thenReturn(DeleteObjectResponse.builder().build());
         String prefix = "farms/11111111-1111-1111-1111-111111111111/";
         String temp = prefix + "diagnosis-previews/22222222-2222-2222-2222-222222222222/" + "a".repeat(64) + ".png";
         String permanent = prefix + "diagnoses/22222222-2222-2222-2222-222222222222/" + "a".repeat(64) + ".png";
@@ -59,7 +58,61 @@ class CloudflareR2DiagnosisImageStorageTest {
         storage.promoteTemporary(temp, permanent);
 
         verify(client).copyObject(any(CopyObjectRequest.class));
-        verify(client).deleteObject(any(DeleteObjectRequest.class));
+        verify(client, never()).deleteObject(any(DeleteObjectRequest.class));
+    }
+
+    @Test
+    void deletesOnlyAValidatedTemporaryImage() {
+        when(client.deleteObject(any(DeleteObjectRequest.class)))
+            .thenReturn(DeleteObjectResponse.builder().build());
+        String key = "farms/11111111-1111-1111-1111-111111111111/diagnosis-previews/"
+            + "22222222-2222-2222-2222-222222222222/" + "a".repeat(64) + ".png";
+
+        storage.deleteTemporary(key);
+
+        var request = ArgumentCaptor.forClass(DeleteObjectRequest.class);
+        verify(client).deleteObject(request.capture());
+        assertThat(request.getValue().bucket()).isEqualTo("smartcattle-images");
+        assertThat(request.getValue().key()).isEqualTo(key);
+    }
+
+    @Test
+    void deletesOnlyAValidatedPermanentDiagnosisImage() {
+        when(client.deleteObject(any(DeleteObjectRequest.class)))
+            .thenReturn(DeleteObjectResponse.builder().build());
+        String key = "farms/11111111-1111-1111-1111-111111111111/diagnoses/"
+            + "22222222-2222-2222-2222-222222222222/" + "a".repeat(64) + ".png";
+
+        storage.deletePermanent(key);
+
+        var request = ArgumentCaptor.forClass(DeleteObjectRequest.class);
+        verify(client).deleteObject(request.capture());
+        assertThat(request.getValue().bucket()).isEqualTo("smartcattle-images");
+        assertThat(request.getValue().key()).isEqualTo(key);
+    }
+
+    @Test
+    void rejectsTemporaryKeyWhenDeletingPermanentImage() {
+        String key = "farms/11111111-1111-1111-1111-111111111111/diagnosis-previews/"
+            + "22222222-2222-2222-2222-222222222222/" + "a".repeat(64) + ".png";
+
+        assertThatThrownBy(() -> storage.deletePermanent(key))
+            .isInstanceOfSatisfying(DiagnosisStorageException.class, error ->
+                assertThat(error.reason()).isEqualTo(DiagnosisStorageException.Reason.INVALID_INPUT));
+
+        verifyNoInteractions(client);
+    }
+
+    @Test
+    void rejectsPermanentImageKeyWhenDeletingTemporaryImage() {
+        String key = "farms/11111111-1111-1111-1111-111111111111/diagnoses/"
+            + "22222222-2222-2222-2222-222222222222/" + "a".repeat(64) + ".png";
+
+        assertThatThrownBy(() -> storage.deleteTemporary(key))
+            .isInstanceOfSatisfying(DiagnosisStorageException.class, error ->
+                assertThat(error.reason()).isEqualTo(DiagnosisStorageException.Reason.INVALID_INPUT));
+
+        verifyNoInteractions(client);
     }
 
     @Test

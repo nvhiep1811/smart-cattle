@@ -16,6 +16,7 @@ public class DiagnosisPersistenceService {
     private final JdbcTemplate jdbc;
     private final DiagnosisPreviewRepository previews;
     private final DiagnosisRecordRepository records;
+    private final DiagnosisImageCleanupRepository cleanupTasks;
 
     /** Network-free transaction: rechecks cattle state and atomically inserts history + SAVED transition. */
     @Transactional
@@ -35,6 +36,7 @@ public class DiagnosisPersistenceService {
 
         DiagnosisPreview saved = preview.complete(attemptToken, now);
         DiagnosisRecord record = records.insert(farm, saved, permanentKey, saved.createdAt(), now);
+        cleanupTasks.enqueueAfterSuccessfulSave(preview.imageObjectKey(), now);
         if (!previews.compareAndSet(preview, saved)) {
             throw new AppException(ErrorCode.CONFLICT, "Diagnosis preview changed; retry the save");
         }

@@ -1,0 +1,281 @@
+openapi: 3.1.0
+info:
+  title: SmartCattle Platform Administration API
+  version: 1.0.0
+  description: SUPER_ADMIN-only platform metadata and audit endpoints. Farm operational records are not exposed.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+tags:
+  - name: Platform Administration
+paths:
+  /admin/farms:
+    get:
+      tags: [Platform Administration]
+      operationId: listPlatformFarms
+      summary: List farm metadata for platform administration
+      description: Returns platform metadata only; this does not grant access to tenant operational data.
+      parameters:
+        - name: query
+          in: query
+          description: Optional case-insensitive farm-name search; at most 150 characters.
+          schema: {type: string, maxLength: 150}
+        - name: status
+          in: query
+          schema: {type: string, enum: [ACTIVE, SUSPENDED, CLOSED]}
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Page of platform-visible farm metadata.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlatformFarmPageEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /admin/farms/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Platform Administration]
+      operationId: getPlatformFarm
+      summary: Get platform-visible farm metadata
+      responses:
+        '200':
+          description: Farm metadata without tenant operational data.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlatformFarmEnvelope'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/FarmNotFound'}
+  /admin/farms/{id}/status:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      tags: [Platform Administration]
+      operationId: changePlatformFarmStatus
+      summary: Suspend or resume a farm
+      description: Only ACTIVE↔SUSPENDED transitions are allowed. CLOSED is terminal. Uses optimistic concurrency; do not blindly retry after a stale-version conflict.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ChangeFarmStatusRequest'}
+      responses:
+        '200':
+          description: Status transition and audit record committed.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlatformFarmEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/FarmNotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /admin/farms/{id}/status-history:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Size'
+    get:
+      tags: [Platform Administration]
+      operationId: listPlatformFarmStatusHistory
+      summary: List status transitions for a farm
+      description: SUPER_ADMIN only. Returns audit metadata for the selected farm, not farm operational records.
+      responses:
+        '200':
+          description: Status transitions ordered by descending farm version.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlatformFarmAuditPageEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/FarmNotFound'}
+  /admin/audit-logs:
+    get:
+      tags: [Platform Administration]
+      operationId: listPlatformAuditLogs
+      summary: List safe platform audit metadata
+      description: Returns allowlisted audit metadata only; raw audit payloads and tenant operational data are not exposed.
+      parameters:
+        - name: source
+          in: query
+          description: Omitted or empty returns all supported sources.
+          schema: {type: string, enum: [FARM_STATUS, SERVICE_PLAN, SUPPORT_TICKET]}
+        - name: targetId
+          in: query
+          schema: {type: string, format: uuid}
+        - name: actorId
+          in: query
+          schema: {type: string, format: uuid}
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Audit metadata ordered by timestamp descending with stable tie-breakers.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlatformAuditPageEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    Page:
+      name: page
+      in: query
+      schema: {type: integer, minimum: 0, default: 0}
+    Size:
+      name: size
+      in: query
+      schema: {type: integer, minimum: 1, maximum: 50, default: 20}
+  responses:
+    InvalidInput:
+      description: Invalid query parameter, path identifier or request body.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+    Unauthorized:
+      description: Authentication is missing or invalid.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+    Forbidden:
+      description: SUPER_ADMIN role is required.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+    FarmNotFound:
+      description: Farm does not exist.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+    Conflict:
+      description: Stale version or invalid status transition.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+  schemas:
+    ApiResponse:
+      type: object
+      required: [success, code, message, data]
+      properties:
+        success: {type: boolean}
+        code: {type: string}
+        message: {type: string}
+        data: {}
+    ErrorEnvelope:
+      type: object
+      required: [success, code, message, data]
+      properties:
+        success: {type: boolean, const: false}
+        code: {type: string}
+        message: {type: string}
+        data: {type: 'null'}
+    PageMetadata:
+      type: object
+      required: [page, size, totalElements, totalPages]
+      properties:
+        page: {type: integer, minimum: 0}
+        size: {type: integer, minimum: 1, maximum: 50}
+        totalElements: {type: integer, format: int64}
+        totalPages: {type: integer, format: int64}
+    PlatformFarm:
+      type: object
+      required: [id, name, address, status, createdAt, version]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        address: {type: [string, 'null']}
+        status: {type: string, enum: [ACTIVE, SUSPENDED, CLOSED]}
+        createdAt: {type: string, format: date-time}
+        version: {type: integer, format: int64}
+    PlatformFarmAudit:
+      type: object
+      required: [id, farmId, actorId, fromStatus, toStatus, fromVersion, toVersion, reason, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        farmId: {type: string, format: uuid}
+        actorId: {type: string, format: uuid}
+        fromStatus: {type: string}
+        toStatus: {type: string}
+        fromVersion: {type: integer, format: int64}
+        toVersion: {type: integer, format: int64}
+        reason: {type: string}
+        createdAt: {type: string, format: date-time}
+    PlatformAudit:
+      type: object
+      required: [id, source, targetId, actorId, action, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        source: {type: string, enum: [FARM_STATUS, SERVICE_PLAN, SUPPORT_TICKET]}
+        targetId: {type: string, format: uuid}
+        actorId: {type: string, format: uuid}
+        action: {type: string}
+        createdAt: {type: string, format: date-time}
+    ChangeFarmStatusRequest:
+      type: object
+      required: [status, expectedVersion, reason]
+      properties:
+        status: {type: string, enum: [ACTIVE, SUSPENDED]}
+        expectedVersion: {type: integer, format: int64, minimum: 0}
+        reason: {type: string, minLength: 1, maxLength: 500, description: Must contain non-whitespace text; the stored value is trimmed.}
+    PlatformFarmEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/PlatformFarm'}
+    PlatformFarmPageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [items, page]
+              properties:
+                items:
+                  type: array
+                  items: {$ref: '#/components/schemas/PlatformFarm'}
+                page: {$ref: '#/components/schemas/PageMetadata'}
+    PlatformFarmAuditPageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [items, page]
+              properties:
+                items:
+                  type: array
+                  items: {$ref: '#/components/schemas/PlatformFarmAudit'}
+                page: {$ref: '#/components/schemas/PageMetadata'}
+    PlatformAuditPageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [items, page]
+              properties:
+                items:
+                  type: array
+                  items: {$ref: '#/components/schemas/PlatformAudit'}
+                page: {$ref: '#/components/schemas/PageMetadata'}

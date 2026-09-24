@@ -46,6 +46,6 @@ public class NotificationPreferenceRepository {
     }
 
     private String names(Set<? extends Enum<?>> values) {
-        return values.stream().map(Enum::name).sorted().collect(Collectors.joining(","));
+        return values.stream().map(e -> e.name()).sorted().collect(Collectors.joining(","));
     }
 }

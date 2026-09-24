@@ -71,6 +71,8 @@ class DiagnosisPersistenceIntegrationTest {
         assertThat(jdbc.queryForObject("select current_schema()", String.class)).isEqualTo("phase1e_preview_verify");
         new TransactionTemplate(transactions).executeWithoutResult(tx -> {
             for (Owner owner : owners) {
+                jdbc.update("delete from diagnosis_image_cleanup_tasks where object_key like ?",
+                    "farms/" + owner.farm() + "/%");
                 for (String table : List.of("diagnosis_records", "diagnosis_previews", "expense_records",
                     "operations_audit_logs", "cattle_batch_memberships", "cattle_audit_logs", "cattle_command_receipts",
                     "cattle_intake_records", "cattle", "farm_subscriptions", "farm_memberships")) {
@@ -103,6 +105,8 @@ class DiagnosisPersistenceIntegrationTest {
         assertThat(response.id()).isEqualTo(previewId);
         assertThat(response.result()).isEqualTo(result());
         assertThat(records.find(owner.farm(), previewId)).isPresent();
+        assertThat(jdbc.queryForObject("select count(*) from diagnosis_image_cleanup_tasks where object_key=?",
+            Integer.class, temporaryKey)).isEqualTo(1);
         assertThat(previews.find(owner.farm(), owner.user(), previewId).orElseThrow().state())
             .isEqualTo(DiagnosisPreview.State.SAVED);
         assertThat(jdbc.queryForObject("select count(*) from health_records where farm_id=?", Integer.class, owner.farm()))
@@ -111,6 +115,32 @@ class DiagnosisPersistenceIntegrationTest {
                 .header("X-Farm-Id", owner.farm()).param("cattleId", owner.cattle().toString()))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.items[0].previewId").value(previewId.toString()));
+    }
+
+    @Test
+    void rollingBackFinalSaveAlsoRollsBackTemporaryImageCleanupIntent() throws Exception {
+        Owner owner = owner();
+        UUID previewId = UUID.randomUUID();
+        String digest = "d".repeat(64);
+        String temporaryKey = "farms/" + owner.farm() + "/diagnosis-previews/" + previewId + "/" + digest + ".png";
+        var pending = DiagnosisPreview.createWithKey(previewId, owner.farm(), owner.cattle(), owner.user(), result(), digest,
+            "image/png", temporaryKey, null, NOW, Duration.ofMinutes(15));
+        previews.insert(pending);
+        var reserved = pending.reserve(owner.farm(), owner.user(), UUID.randomUUID(), NOW.plusSeconds(1), Duration.ofSeconds(30));
+        assertThat(previews.compareAndSet(pending, reserved)).isTrue();
+        String permanentKey = "farms/" + owner.farm() + "/diagnoses/" + previewId + "/" + digest + ".png";
+
+        new TransactionTemplate(transactions).executeWithoutResult(transaction -> {
+            persistence.finalizeSave(owner.farm(), owner.user(), previewId, reserved.attemptToken(),
+                permanentKey, NOW.plusSeconds(2));
+            transaction.setRollbackOnly();
+        });
+
+        assertThat(records.find(owner.farm(), previewId)).isEmpty();
+        assertThat(jdbc.queryForObject("select count(*) from diagnosis_image_cleanup_tasks where object_key=?",
+            Integer.class, temporaryKey)).isZero();
+        assertThat(previews.find(owner.farm(), owner.user(), previewId).orElseThrow().state())
+            .isEqualTo(DiagnosisPreview.State.SAVING);
     }
 
     private static VisionResult result() {

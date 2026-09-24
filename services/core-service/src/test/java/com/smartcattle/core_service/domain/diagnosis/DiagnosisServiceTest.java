@@ -1,6 +1,7 @@
 package com.smartcattle.core_service.domain.diagnosis;
 
 import com.smartcattle.core_service.common.exception.AppException;
+import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.common.tenant.TenantAccessPolicy;
 import com.smartcattle.core_service.config.properties.DiagnosisProperties;
 import com.smartcattle.core_service.domain.auth.entity.User;
@@ -13,6 +14,9 @@ import com.smartcattle.core_service.integration.ai.VisionClient;
 import com.smartcattle.core_service.integration.ai.VisionResult;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.mock.web.MockMultipartFile;
 
 import java.math.BigDecimal;
@@ -51,6 +55,7 @@ class DiagnosisServiceTest {
         when(membership.getUser()).thenReturn(user);
         when(access.require(FARM, false)).thenReturn(membership);
         when(cattle.get(FARM, CATTLE)).thenReturn(activeCattle());
+        when(previews.markStorageReady(any(DiagnosisPreview.class), any(Instant.class))).thenReturn(true);
         service = new DiagnosisService(access, cattle, vision, storage, previews, records, persistence,
             new DiagnosisProperties(Duration.ofMinutes(15), Duration.ofSeconds(30), 5 * 1024 * 1024));
     }
@@ -71,6 +76,103 @@ class DiagnosisServiceTest {
         assertThat(response.canSave()).isTrue();
         verify(previews).insert(any(DiagnosisPreview.class));
         verifyNoInteractions(records, persistence);
+    }
+
+    @Test
+    void previewPersistsDurableIntentBeforeUploadingTemporaryImage() {
+        byte[] image = png();
+        var multipart = new MockMultipartFile("image", "skin.png", "image/png", image);
+        when(vision.diagnose(image, "image/png")).thenReturn(RESULT);
+        when(storage.putTemporary(anyString(), eq(image), eq("image/png")))
+            .thenAnswer(invocation -> new DiagnosisImageStorage.StoredImage(
+                invocation.getArgument(0), "image/png", image.length));
+
+        service.preview(FARM, CATTLE, multipart, null);
+
+        InOrder order = inOrder(previews, storage);
+        ArgumentCaptor<DiagnosisPreview> intent = ArgumentCaptor.forClass(DiagnosisPreview.class);
+        order.verify(previews).insert(intent.capture());
+        order.verify(storage).putTemporary(anyString(), eq(image), eq("image/png"));
+        assertThat(intent.getValue().storageState()).isEqualTo(DiagnosisPreview.StorageState.UPLOADING);
+        verify(previews).markStorageReady(eq(intent.getValue()), any(Instant.class));
+    }
+
+    @Test
+    void previewDoesNotUploadWhenDurableIntentCannotBePersisted() {
+        byte[] image = png();
+        var multipart = new MockMultipartFile("image", "skin.png", "image/png", image);
+        DataIntegrityViolationException persistenceFailure =
+            new DataIntegrityViolationException("Preview insert rejected");
+        when(vision.diagnose(image, "image/png")).thenReturn(RESULT);
+        doThrow(persistenceFailure).when(previews).insert(any(DiagnosisPreview.class));
+
+        assertThatThrownBy(() -> service.preview(FARM, CATTLE, multipart, null))
+            .isSameAs(persistenceFailure);
+
+        verify(previews).insert(any(DiagnosisPreview.class));
+        verifyNoInteractions(storage);
+    }
+
+    @Test
+    void previewLeavesPersistedIntentWhenR2UploadFails() {
+        byte[] image = png();
+        var multipart = new MockMultipartFile("image", "skin.png", "image/png", image);
+        when(vision.diagnose(image, "image/png")).thenReturn(RESULT);
+        DiagnosisStorageException storageFailure = new DiagnosisStorageException(DiagnosisStorageException.Reason.TIMEOUT);
+        doThrow(storageFailure).when(storage).putTemporary(anyString(), eq(image), eq("image/png"));
+
+        assertThatThrownBy(() -> service.preview(FARM, CATTLE, multipart, null))
+            .isInstanceOf(AppException.class);
+
+        ArgumentCaptor<DiagnosisPreview> intent = ArgumentCaptor.forClass(DiagnosisPreview.class);
+        verify(previews).insert(intent.capture());
+        assertThat(intent.getValue().storageState()).isEqualTo(DiagnosisPreview.StorageState.UPLOADING);
+        verify(previews).markCleanupPending(eq(FARM), eq(USER), eq(intent.getValue().id()), any(Instant.class));
+    }
+
+    @Test
+    void previewRejectsOversizedNoteBeforeCallingVisionOrWritingImage() {
+        byte[] image = png();
+        var multipart = new MockMultipartFile("image", "skin.png", "image/png", image);
+        when(vision.diagnose(image, "image/png")).thenReturn(RESULT);
+        when(storage.putTemporary(anyString(), eq(image), eq("image/png")))
+            .thenAnswer(invocation -> new DiagnosisImageStorage.StoredImage(
+                invocation.getArgument(0), "image/png", image.length));
+
+        assertThatThrownBy(() -> service.preview(FARM, CATTLE, multipart, "n".repeat(1001)))
+            .isInstanceOfSatisfying(AppException.class,
+                exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.INVALID_INPUT))
+            .hasMessage("Note is too long");
+
+        verifyNoInteractions(vision, storage, previews);
+    }
+
+    @Test
+    void previewAcceptsAndPersistsNoteAtMaximumLength() {
+        byte[] image = png();
+        var multipart = new MockMultipartFile("image", "skin.png", "image/png", image);
+        String note = "n".repeat(1000);
+        when(vision.diagnose(image, "image/png")).thenReturn(RESULT);
+        when(storage.putTemporary(anyString(), eq(image), eq("image/png")))
+            .thenAnswer(invocation -> new DiagnosisImageStorage.StoredImage(
+                invocation.getArgument(0), "image/png", image.length));
+
+        service.preview(FARM, CATTLE, multipart, note);
+
+        ArgumentCaptor<DiagnosisPreview> preview = ArgumentCaptor.forClass(DiagnosisPreview.class);
+        verify(previews).insert(preview.capture());
+        assertThat(preview.getValue().note()).isEqualTo(note);
+    }
+
+    @Test
+    void previewKeepsMalformedImageValidationAheadOfOversizedNoteValidation() {
+        var multipart = new MockMultipartFile("image", "skin.png", "image/png", new byte[]{1, 2, 3});
+
+        assertThatThrownBy(() -> service.preview(FARM, CATTLE, multipart, "n".repeat(1001)))
+            .isInstanceOf(AppException.class)
+            .hasMessage("Image content does not match its media type");
+
+        verifyNoInteractions(vision, storage, previews);
     }
 
     @Test

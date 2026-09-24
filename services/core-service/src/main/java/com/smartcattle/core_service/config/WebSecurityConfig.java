@@ -52,7 +52,6 @@ public class WebSecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/service-plans").permitAll()
                         // Public Auth Endpoints
                         .requestMatchers(
-                                "/auth/register",
                                 "/onboarding/farms",
                                 "/auth/login",
                                 "/auth/refresh",

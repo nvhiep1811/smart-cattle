@@ -52,6 +52,36 @@ public final class CloudflareR2DiagnosisImageStorage implements DiagnosisImageSt
     }
 
     @Override
+    public void deleteTemporary(String objectKey) {
+        validateKey(objectKey, TEMPORARY_KEY, "temporary image key");
+        try {
+            client.deleteObject(DeleteObjectRequest.builder()
+                .bucket(properties.bucket()).key(objectKey).build());
+        } catch (S3Exception ex) {
+            throw providerFailure(ex);
+        } catch (SdkClientException ex) {
+            throw new DiagnosisStorageException(TIMEOUT, ex);
+        } catch (RuntimeException ex) {
+            throw new DiagnosisStorageException(UNKNOWN, ex);
+        }
+    }
+
+    @Override
+    public void deletePermanent(String objectKey) {
+        validateKey(objectKey, PERMANENT_KEY, "permanent image key");
+        try {
+            client.deleteObject(DeleteObjectRequest.builder()
+                .bucket(properties.bucket()).key(objectKey).build());
+        } catch (S3Exception ex) {
+            throw providerFailure(ex);
+        } catch (SdkClientException ex) {
+            throw new DiagnosisStorageException(TIMEOUT, ex);
+        } catch (RuntimeException ex) {
+            throw new DiagnosisStorageException(UNKNOWN, ex);
+        }
+    }
+
+    @Override
     public void promoteTemporary(String temporaryKey, String permanentKey) {
         validateKey(temporaryKey, TEMPORARY_KEY, "temporary image key");
         validateKey(permanentKey, PERMANENT_KEY, "permanent image key");
@@ -62,8 +92,6 @@ public final class CloudflareR2DiagnosisImageStorage implements DiagnosisImageSt
                 .destinationBucket(properties.bucket())
                 .destinationKey(permanentKey)
                 .build());
-            // If deletion fails after the copy, the permanent object may already exist. Keep the save lease fenced.
-            client.deleteObject(DeleteObjectRequest.builder().bucket(properties.bucket()).key(temporaryKey).build());
         } catch (S3Exception ex) {
             throw providerFailure(ex);
         } catch (SdkClientException ex) {

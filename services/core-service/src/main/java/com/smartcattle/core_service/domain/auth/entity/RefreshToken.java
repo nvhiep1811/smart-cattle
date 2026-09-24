@@ -35,6 +35,10 @@ public class RefreshToken {
     private Instant expiryDate;
 
     @Builder.Default
+    @Column(name = "family_id", nullable = false)
+    private UUID familyId = UUID.randomUUID();
+
+    @Builder.Default
     @Column(nullable = false)
     private boolean revoked = false;
 

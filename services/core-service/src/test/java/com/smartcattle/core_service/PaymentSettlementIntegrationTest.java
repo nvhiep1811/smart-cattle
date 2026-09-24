@@ -14,6 +14,8 @@ import com.smartcattle.core_service.integration.payment.PayOsClient;
 import com.smartcattle.core_service.integration.payment.PayOsQueryClient;
 import com.smartcattle.core_service.integration.payment.PayOsWebhook;
 import java.net.URI;
+import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -43,10 +45,12 @@ class PaymentSettlementIntegrationTest {
     @Autowired PaymentSettlementService settlements;
     @Autowired SubscriptionChangeActivationService changeActivation;
     private UUID farm;
+    private UUID otherFarm;
     private UUID plan;
     private UUID secondPlan;
     private UUID order;
     private User owner;
+    private User otherOwner;
     private ServletRequestAttributes requestAttributes;
 
     @BeforeEach void setup() {
@@ -93,6 +97,14 @@ class PaymentSettlementIntegrationTest {
             jdbc.update("DELETE FROM farm_memberships WHERE farm_id=?", farm);
             jdbc.update("DELETE FROM farms WHERE id=?", farm);
         }
+        if (otherFarm != null) {
+            jdbc.update("DELETE FROM farm_subscription_changes WHERE farm_id=?", otherFarm);
+            jdbc.update("DELETE FROM subscription_orders WHERE farm_id=?", otherFarm);
+            jdbc.update("DELETE FROM farm_subscriptions WHERE farm_id=?", otherFarm);
+            jdbc.update("DELETE FROM farm_memberships WHERE farm_id=?", otherFarm);
+            jdbc.update("DELETE FROM farms WHERE id=?", otherFarm);
+        }
+        if (otherOwner != null) users.deleteById(otherOwner.getId());
         if (plan != null) jdbc.update("DELETE FROM service_plans WHERE id=?", plan);
         if (secondPlan != null) jdbc.update("DELETE FROM service_plans WHERE id=?", secondPlan);
         if (owner != null) users.deleteById(owner.getId());
@@ -236,10 +248,22 @@ class PaymentSettlementIntegrationTest {
     }
 
     @Test void renewsTheSamePlanFromItsExistingCalendarMonthExpiry() {
-        jdbc.update("DELETE FROM subscription_orders WHERE id=?", order);
+        secondPlan = UUID.randomUUID();
+        jdbc.update("INSERT INTO service_plans(id,code,name,price,currency,billing_period_months,status) VALUES (?,?,'Second',20000,'VND',1,'ACTIVE')",
+                secondPlan, "RENEW_CHANGE_" + secondPlan.toString().substring(0, 8));
         jdbc.update("UPDATE farm_subscriptions SET service_plan_id=?,expires_at=now()+interval '1 month' WHERE farm_id=?",
                 plan, farm);
-        order = prepareAndDispatch(Operation.RENEW, plan);
+        UUID activeSubscription = jdbc.queryForObject("SELECT id FROM farm_subscriptions WHERE farm_id=? AND status='ACTIVE'",
+                UUID.class, farm);
+        Instant oldExpiry = jdbc.queryForObject("SELECT expires_at FROM farm_subscriptions WHERE farm_id=? AND status='ACTIVE'",
+                Instant.class, farm);
+        UUID scheduledChange = UUID.randomUUID();
+        Instant scheduledExpiry = oldExpiry.plus(Duration.ofDays(30));
+        jdbc.update("INSERT INTO farm_subscription_changes(id,farm_id,source_order_id,service_plan_id,effective_at,expires_at,status,created_at) "
+                        + "VALUES (?,?,?,?,?,?,'SCHEDULED',now())",
+                scheduledChange, farm, order, secondPlan, Timestamp.from(oldExpiry), Timestamp.from(scheduledExpiry));
+        jdbc.update("UPDATE subscription_orders SET operation='RENEW',basis_subscription_id=?,basis_expires_at=? WHERE id=?",
+                activeSubscription, Timestamp.from(oldExpiry), order);
         Instant before = jdbc.queryForObject("SELECT expires_at FROM farm_subscriptions WHERE farm_id=? AND status='ACTIVE'",
                 Instant.class, farm);
 
@@ -249,7 +273,74 @@ class PaymentSettlementIntegrationTest {
         Instant after = jdbc.queryForObject("SELECT expires_at FROM farm_subscriptions WHERE farm_id=? AND status='ACTIVE'",
                 Instant.class, farm);
         assertThat(after).isAfter(before);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_subscription_changes WHERE farm_id=?", Integer.class, farm)).isZero();
+        Instant shiftedEffective = jdbc.queryForObject("SELECT effective_at FROM farm_subscription_changes WHERE id=?",
+                Instant.class, scheduledChange);
+        Instant shiftedExpiry = jdbc.queryForObject("SELECT expires_at FROM farm_subscription_changes WHERE id=?",
+                Instant.class, scheduledChange);
+        Duration extension = Duration.between(before, after);
+        assertThat(shiftedEffective).isEqualTo(oldExpiry.plus(extension));
+        assertThat(shiftedExpiry).isEqualTo(scheduledExpiry.plus(extension));
+        assertThat(jdbc.queryForObject("SELECT status FROM farm_subscription_changes WHERE id=?", String.class, scheduledChange))
+                .isEqualTo("SCHEDULED");
+    }
+
+    @Test void failedFirstActivationBatchDoesNotStarveLaterDueChanges() {
+        secondPlan = UUID.randomUUID();
+        jdbc.update("INSERT INTO service_plans(id,code,name,price,currency,billing_period_months,status) VALUES (?,?,'Second',20000,'VND',1,'ACTIVE')",
+                secondPlan, "ISOLATION_" + secondPlan.toString().substring(0, 8));
+        otherFarm = UUID.randomUUID();
+        String otherName = "activation_owner_" + UUID.randomUUID().toString().replace("-", "");
+        otherOwner = users.saveAndFlush(User.builder().username(otherName).email(otherName + "@example.test")
+                .password("unused").build());
+        jdbc.update("INSERT INTO farms(id,name) VALUES (?,'Activation isolation test')", otherFarm);
+        jdbc.update("INSERT INTO farm_memberships(id,farm_id,user_id,farm_role) VALUES (?,?,?,'FARM_OWNER')",
+                UUID.randomUUID(), otherFarm, otherOwner.getId());
+        Instant effectiveAt = Instant.now().minus(Duration.ofMinutes(5));
+        Instant newExpiry = effectiveAt.plus(Duration.ofDays(30));
+        jdbc.update("INSERT INTO farm_subscriptions(id,farm_id,service_plan_id,status,started_at,expires_at,auto_renew) "
+                        + "VALUES (?,?,?,'ACTIVE',?,?,FALSE)", UUID.randomUUID(), otherFarm, plan,
+                Timestamp.from(Instant.now().minus(Duration.ofDays(60))), Timestamp.from(Instant.now().plus(Duration.ofDays(1))));
+
+        UUID staleFarm = jdbc.queryForObject("SELECT LEAST(?::uuid, ?::uuid)", UUID.class, farm, otherFarm);
+        UUID validFarm = jdbc.queryForObject("SELECT GREATEST(?::uuid, ?::uuid)", UUID.class, farm, otherFarm);
+        User staleOwner = staleFarm.equals(farm) ? owner : otherOwner;
+        User validOwner = validFarm.equals(farm) ? owner : otherOwner;
+        Instant staleCurrentExpiry = effectiveAt.plus(Duration.ofDays(1));
+        Instant validCurrentExpiry = effectiveAt.minus(Duration.ofMinutes(10));
+        jdbc.update("UPDATE farm_subscriptions SET service_plan_id=?,started_at=?,expires_at=? WHERE farm_id=? AND status='ACTIVE'",
+                plan, Timestamp.from(Instant.now().minus(Duration.ofDays(60))), Timestamp.from(staleCurrentExpiry), staleFarm);
+        jdbc.update("UPDATE farm_subscriptions SET service_plan_id=?,started_at=?,expires_at=? WHERE farm_id=? AND status='ACTIVE'",
+                plan, Timestamp.from(Instant.now().minus(Duration.ofDays(60))), Timestamp.from(validCurrentExpiry), validFarm);
+
+        for (int index = 0; index < 50; index++) {
+            insertDueChange(staleFarm, staleOwner, effectiveAt, newExpiry);
+        }
+        UUID validChange = insertDueChange(validFarm, validOwner, effectiveAt, newExpiry);
+
+        changeActivation.activateDue();
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_subscription_changes WHERE farm_id=? AND status='SCHEDULED'",
+                Integer.class, staleFarm)).isEqualTo(50);
+        assertThat(jdbc.queryForObject("SELECT status FROM farm_subscription_changes WHERE id=?", String.class, validChange))
+                .isEqualTo("APPLIED");
+        assertThat(jdbc.queryForObject("SELECT service_plan_id FROM farm_subscriptions WHERE farm_id=? AND status='ACTIVE'",
+                UUID.class, validFarm)).isEqualTo(secondPlan);
+    }
+
+    private UUID insertDueChange(UUID targetFarm, User targetOwner, Instant effectiveAt, Instant expiresAt) {
+        UUID sourceOrder = UUID.randomUUID();
+        Instant createdAt = Instant.now().minus(Duration.ofHours(1));
+        jdbc.update("""
+                INSERT INTO subscription_orders(id,farm_id,actor_id,idempotency_key,plan_id,plan_version,operation,
+                    offer,status,created_at,expires_at)
+                VALUES (?,?,?,?,?,0,'CHANGE','{}'::jsonb,'EXPIRED',?,?)
+                """, sourceOrder, targetFarm, targetOwner.getId(), UUID.randomUUID().toString(), secondPlan,
+                Timestamp.from(createdAt), Timestamp.from(createdAt.plus(Duration.ofMinutes(15))));
+        UUID changeId = UUID.randomUUID();
+        jdbc.update("INSERT INTO farm_subscription_changes(id,farm_id,source_order_id,service_plan_id,effective_at,expires_at,status,created_at) "
+                        + "VALUES (?,?,?,?,?,?,'SCHEDULED',now())",
+                changeId, targetFarm, sourceOrder, secondPlan, Timestamp.from(effectiveAt), Timestamp.from(expiresAt));
+        return changeId;
     }
 
     @Test void schedulesDifferentPlanAtCurrentTermEndAndActivatesItLater() {

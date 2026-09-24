@@ -88,6 +88,7 @@ class AuthServiceTest {
         when(userRepository.existsByEmail(anyString())).thenReturn(false);
         when(passwordService.encode("password123")).thenReturn("encodedPassword");
         when(userRepository.save(any(User.class))).thenReturn(sampleUser);
+        when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(sampleUser));
         when(jwtService.generateToken(any(User.class))).thenReturn("jwt_access_token");
         when(jwtService.generateRefreshTokenString()).thenReturn("refresh_token_string");
         when(jwtService.getJwtRefreshExpirationMs()).thenReturn(604800000L);
@@ -124,6 +125,7 @@ class AuthServiceTest {
         request.setPassword("password123");
 
         when(userRepository.findByUsernameOrEmail("testuser", "testuser")).thenReturn(Optional.of(sampleUser));
+        when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(sampleUser));
         when(passwordService.matches("password123", "encodedPassword")).thenReturn(true);
         when(jwtService.generateToken(sampleUser)).thenReturn("jwt_access_token");
         when(jwtService.generateRefreshTokenString()).thenReturn("refresh_token_string");
@@ -198,7 +200,7 @@ class AuthServiceTest {
         request.setNewPassword("newPassword123");
 
         when(passwordResetRedisService.consumeResetToken("valid_reset_token")).thenReturn(Optional.of(userId));
-        when(userRepository.findById(userId)).thenReturn(Optional.of(sampleUser));
+        when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(sampleUser));
         when(passwordService.encode("newPassword123")).thenReturn("newEncodedPassword");
 
         authService.resetPassword(request);

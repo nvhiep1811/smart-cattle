@@ -47,7 +47,7 @@ public class SaleTransactionService {
     }
     @Transactional
     public Sale confirm(UUID farm,String key,ConfirmRequest request) {
-        return guard.execute(farm,true,"POST","/sale-transactions/confirm",key,request,Sale.class,()->{
+        Sale confirmedSale=guard.execute(farm,true,"POST","/sale-transactions/confirm",key,request,Sale.class,()->{
             validate(request);UUID actor=guard.authorize(farm,true);var stored=repo.preview(farm,actor,request.previewId());
             if(stored.saleId()!=null)return repo.get(farm,stored.saleId());
             available(!stored.expired(),"Sale preview expired; create a new preview");
@@ -69,6 +69,8 @@ public class SaleTransactionService {
             }
             repo.finish(farm,actor,p.id(),sale);return repo.get(farm,sale);
         });
+        repo.suppressConfirmationResponse(farm,guard.authorize(farm,true),key);
+        return confirmedSale;
     }
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
     public Sale get(UUID farm,UUID id) {guard.authorize(farm,true);return repo.get(farm,id);}
