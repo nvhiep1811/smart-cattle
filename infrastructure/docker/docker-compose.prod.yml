@@ -177,12 +177,6 @@ services:
       AI_MAX_REQUEST_BYTES: ${AI_MAX_REQUEST_BYTES:-11534336}
       AI_MAX_IMAGE_PIXELS: ${AI_MAX_IMAGE_PIXELS:-20000000}
       AI_MAX_INFLIGHT_REQUESTS: ${AI_MAX_INFLIGHT_REQUESTS:-1}
-      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:?R2_ACCOUNT_ID must be set in production}
-      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:?R2_ACCESS_KEY_ID must be set in production}
-      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:?R2_SECRET_ACCESS_KEY must be set in production}
-      R2_BUCKET_NAME: ${R2_BUCKET_NAME:-smartcattle-images}
-      R2_ENDPOINT_URL: ${R2_ENDPOINT_URL:?R2_ENDPOINT_URL must be set in production}
-      R2_PUBLIC_DOMAIN: ${R2_PUBLIC_DOMAIN:?R2_PUBLIC_DOMAIN must be set in production}
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/ai/ready"]
       interval: 15s

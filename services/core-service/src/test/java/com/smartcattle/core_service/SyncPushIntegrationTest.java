@@ -139,7 +139,7 @@ class SyncPushIntegrationTest {
         mvc.perform(post("/sync/push").header("Authorization", "Bearer " + a.token())
                 .header("X-Farm-Id", a.farm()).contentType("application/json")
                 .content(" ".repeat(256 * 1024 + 1)))
-                .andExpect(status().isPayloadTooLarge());
+                .andExpect(status().isContentTooLarge());
         assertThat(jdbc.queryForObject("select count(*) from sync_push_receipts where farm_id=?", Integer.class, a.farm())).isZero();
         assertThat(jdbc.queryForObject("select count(*) from growth_records where farm_id=?", Integer.class, a.farm())).isZero();
     }
