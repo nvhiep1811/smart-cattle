@@ -11,10 +11,10 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
-  action: 'bg-action text-on-action shadow-md hover:enabled:bg-action-hover',
-  brand: 'bg-brand text-on-brand hover:enabled:bg-brand-hover',
+  action: 'border-transparent bg-action text-on-action shadow-md hover:enabled:bg-action-hover',
+  brand: 'border-transparent bg-brand text-on-brand hover:enabled:bg-brand-hover',
   secondary: 'bg-surface text-ink border-line-strong hover:enabled:bg-surface-sunken',
-  ghost: 'bg-transparent text-brand-ink px-2 hover:enabled:underline',
+  ghost: 'border-transparent bg-transparent text-brand-ink px-2 hover:enabled:underline',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
@@ -36,7 +36,7 @@ export const Button: React.FC<ButtonProps> = ({
   return (
     <button
       type={type}
-      className={`${block ? 'flex w-full' : 'inline-flex'} items-center justify-center gap-2 font-bold whitespace-nowrap border border-transparent cursor-pointer transition-[background-color,border-color,color,transform] duration-200 active:enabled:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-50 disabled:cursor-not-allowed ${SIZE_CLASSES[size]} ${VARIANT_CLASSES[variant]} ${className}`}
+      className={`${block ? 'flex w-full' : 'inline-flex'} items-center justify-center gap-2 font-bold whitespace-nowrap border cursor-pointer transition-[background-color,border-color,color,transform] duration-200 active:enabled:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-50 disabled:cursor-not-allowed ${SIZE_CLASSES[size]} ${VARIANT_CLASSES[variant]} ${className}`}
       {...rest}
     >
       {icon}

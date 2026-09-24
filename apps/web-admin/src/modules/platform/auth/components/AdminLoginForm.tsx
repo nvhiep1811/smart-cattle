@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { AlertTriangle, Eye, EyeOff, LogIn, ShieldCheck } from 'lucide-react';
-import { ApiError } from '../../../../api/authApi';
+import { ApiError } from '@/api/http';
 import { Button } from '../../../../components/ui/Button';
 import { Checkbox } from '../../../../components/ui/Checkbox';
 import { TextField } from '../../../../components/ui/TextField';

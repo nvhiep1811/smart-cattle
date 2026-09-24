@@ -1,8 +1,18 @@
+import React, { Suspense, lazy } from 'react';
 import { createBrowserRouter, Navigate } from 'react-router-dom';
-import { PlatformLayout } from '../layouts/PlatformLayout';
-import { AdminLoginPage } from '../modules/platform/auth/pages/AdminLoginPage';
-import { PlatformTenantsPage } from '../modules/platform/tenants/pages/PlatformTenantsPage';
+import { PlatformLayout } from '@/layouts/PlatformLayout';
+import { PageSkeleton } from '@/components/ui/PageSkeleton';
+import { AdminLoginPage } from '@/modules/platform/auth/pages/AdminLoginPage';
 import { PlatformGuard } from './PlatformGuard';
+
+// Each tab is its own chunk, loaded when first opened.
+const tabs: Record<string, React.LazyExoticComponent<React.FC>> = {
+  dashboard: lazy(() => import('@/modules/platform/dashboard/pages/DashboardPage')),
+  users: lazy(() => import('@/modules/platform/users/pages/UsersPage')),
+  messages: lazy(() => import('@/modules/platform/messages/pages/MessagesPage')),
+  tickets: lazy(() => import('@/modules/platform/tickets/pages/TicketsPage')),
+  settings: lazy(() => import('@/modules/platform/settings/pages/SettingsPage')),
+};
 
 // Super Admin console, served on admin.* (see config/surface.ts).
 export const createPlatformRouter = () =>
@@ -19,14 +29,15 @@ export const createPlatformRouter = () =>
         </PlatformGuard>
       ),
       children: [
-        {
-          index: true,
-          element: <Navigate to="/tenants" replace />,
-        },
-        {
-          path: 'tenants',
-          element: <PlatformTenantsPage />,
-        },
+        { index: true, element: <Navigate to="/dashboard" replace /> },
+        ...Object.entries(tabs).map(([path, Page]) => ({
+          path,
+          element: (
+            <Suspense fallback={<PageSkeleton />}>
+              <Page />
+            </Suspense>
+          ),
+        })),
       ],
     },
     {
