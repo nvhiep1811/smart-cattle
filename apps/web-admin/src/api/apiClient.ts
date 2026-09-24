@@ -30,19 +30,29 @@ const processQueue = (error: Error | null) => {
   failedQueue = [];
 };
 
-export const getStoredToken = (): string | null => localStorage.getItem(TOKEN_KEY);
-export const getStoredRefreshToken = (): string | null => localStorage.getItem(REFRESH_TOKEN_KEY);
+// A remembered session lives in localStorage; otherwise in sessionStorage (cleared when the tab closes).
+const sessionStore = (): Storage =>
+  localStorage.getItem(TOKEN_KEY) !== null ? localStorage : sessionStorage;
 
-export const setAuthSession = (token: string, refreshToken?: string) => {
-  localStorage.setItem(TOKEN_KEY, token);
+export const getStoredToken = (): string | null =>
+  localStorage.getItem(TOKEN_KEY) ?? sessionStorage.getItem(TOKEN_KEY);
+export const getStoredRefreshToken = (): string | null =>
+  localStorage.getItem(REFRESH_TOKEN_KEY) ?? sessionStorage.getItem(REFRESH_TOKEN_KEY);
+
+export const setAuthSession = (token: string, refreshToken?: string, remember?: boolean) => {
+  const store = remember === undefined ? sessionStore() : remember ? localStorage : sessionStorage;
+  clearAuthSession();
+  store.setItem(TOKEN_KEY, token);
   if (refreshToken) {
-    localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
+    store.setItem(REFRESH_TOKEN_KEY, refreshToken);
   }
 };
 
 export const clearAuthSession = () => {
-  localStorage.removeItem(TOKEN_KEY);
-  localStorage.removeItem(REFRESH_TOKEN_KEY);
+  [localStorage, sessionStorage].forEach((store) => {
+    store.removeItem(TOKEN_KEY);
+    store.removeItem(REFRESH_TOKEN_KEY);
+  });
 };
 
 export const getClientHeaders = (): Record<string, string> => ({

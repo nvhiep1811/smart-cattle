@@ -4,6 +4,33 @@
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Be Vietnam Pro", "Plus Jakarta Sans", "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif;
   --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Be Vietnam Pro", "Plus Jakarta Sans", "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif;
   --font-mono: "SF Mono", "JetBrains Mono", Menlo, Monaco, Consolas, monospace;
+
+  /* SmartCattle Design System tokens (light theme) — https://claude.ai/artifact/VJz5MGZmgN33jbLrwEo1np */
+  --color-brand: #00875a;
+  --color-on-brand: #ffffff;
+  --color-brand-hover: #00704a;
+  --color-brand-soft: #d8f1e3;
+  --color-brand-ink: #00704a;
+  --color-ground: #f8faf8;
+  --color-surface: #ffffff;
+  --color-surface-sunken: #f1f4f1;
+  --color-field: #fafafa;
+  --color-ink: #111827;
+  --color-ink-muted: #6e6e73;
+  --color-ink-placeholder: #a1a1aa;
+  --color-line: #e4e4e7;
+  --color-line-strong: #d4d4d8;
+  --color-action: #111827;
+  --color-action-hover: #000000;
+  --color-on-action: #ffffff;
+  --color-focus: #00875a;
+  --color-night-950: #060c08;
+  --color-success: #065f46;
+  --color-warning: #92400e;
+  --color-danger: #be123c;
+  --color-info: #115e59;
+  --radius-shell: 36px;
+  --shadow-shell: 0 25px 50px -12px rgba(2, 44, 34, 0.1);
 }
 
 @layer base {

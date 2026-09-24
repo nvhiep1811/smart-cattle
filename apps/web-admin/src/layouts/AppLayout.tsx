@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Outlet, NavLink, Link, useNavigate } from 'react-router-dom';
+import { Outlet, NavLink, Link } from 'react-router-dom';
 import {
   LayoutDashboard,
   ClipboardCheck,
@@ -21,14 +21,19 @@ import { useTenant } from '../hooks/useTenant';
 import { QuotaBadge } from '../components/ui/QuotaBadge';
 
 export const AppLayout: React.FC = () => {
-  const { user, logout, switchRole } = useAuth();
+  const { user, logout } = useAuth();
   const { currentFarm, subscription } = useTenant();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const navigate = useNavigate();
 
   const navItems = [
     { to: '/app', label: 'Bảng Điều Khiển', icon: LayoutDashboard, end: true },
-    { to: '/app/approvals', label: 'Duyệt Dữ Liệu Thực Địa', icon: ClipboardCheck, badge: '4 Chờ Duyệt', badgeColor: 'bg-amber-500/20 text-amber-300' },
+    {
+      to: '/app/approvals',
+      label: 'Duyệt Dữ Liệu Thực Địa',
+      icon: ClipboardCheck,
+      badge: '4 Chờ Duyệt',
+      badgeColor: 'bg-amber-500/20 text-amber-300',
+    },
     { to: '/app/cattle', label: 'Hồ Sơ Đàn Bò', icon: Layers },
     { to: '/app/reports', label: 'Báo Cáo & Tăng Trọng', icon: BarChart3 },
     { to: '/app/ai-scan', label: 'AI Chẩn Đoán Bệnh', icon: Camera, badge: 'Thị Giác AI' },
@@ -60,7 +65,9 @@ export const AppLayout: React.FC = () => {
               </div>
               <div className="min-w-0 flex-1">
                 <div className="text-xs font-semibold text-white truncate">{currentFarm?.name}</div>
-                <div className="text-[10px] text-zinc-400 truncate">{currentFarm?.code} • {currentFarm?.province}</div>
+                <div className="text-[10px] text-zinc-400 truncate">
+                  {currentFarm?.code} • {currentFarm?.province}
+                </div>
               </div>
             </div>
           </div>
@@ -90,7 +97,9 @@ export const AppLayout: React.FC = () => {
                     <span>{item.label}</span>
                   </div>
                   {item.badge && (
-                    <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${item.badgeColor || 'bg-emerald-500/20 text-emerald-300'}`}>
+                    <span
+                      className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${item.badgeColor || 'bg-emerald-500/20 text-emerald-300'}`}
+                    >
                       {item.badge}
                     </span>
                   )}
@@ -119,7 +128,11 @@ export const AppLayout: React.FC = () => {
               </Link>
             </div>
             <div className="text-[10px] text-zinc-400 mb-2">
-              Hạn mức: <strong>{subscription?.usage.userCount}/{subscription?.limits.maxUsers}</strong> tài khoản
+              Hạn mức:{' '}
+              <strong>
+                {subscription?.usage.userCount}/{subscription?.limits.maxUsers}
+              </strong>{' '}
+              tài khoản
             </div>
             <div className="w-full bg-zinc-800 h-1.5 rounded-full overflow-hidden">
               <div
@@ -168,7 +181,9 @@ export const AppLayout: React.FC = () => {
             <div className="hidden min-w-0 sm:block">
               <h2 className="text-sm font-bold text-white flex items-center gap-2 min-w-0">
                 <span className="truncate">{currentFarm?.name}</span>
-                <span className="hidden shrink-0 text-xs font-normal text-zinc-400 lg:inline">| Trang Quản Trị</span>
+                <span className="hidden shrink-0 text-xs font-normal text-zinc-400 lg:inline">
+                  | Trang Quản Trị
+                </span>
               </h2>
             </div>
           </div>
@@ -188,25 +203,6 @@ export const AppLayout: React.FC = () => {
               <span>Landing Page</span>
               <ExternalLink className="w-3 h-3" />
             </Link>
-
-            {/* Quick Role Switcher for Demo Testing */}
-            <div className="hidden sm:flex items-center gap-1 bg-zinc-900 border border-zinc-800 rounded-lg p-1 text-[11px]">
-              <button
-                onClick={() => switchRole('FARM_OWNER')}
-                className={`px-2 py-0.5 rounded ${user?.role === 'FARM_OWNER' ? 'bg-emerald-500/20 text-emerald-400 font-semibold' : 'text-zinc-400 hover:text-white'}`}
-              >
-                Chủ Trại
-              </button>
-              <button
-                onClick={() => {
-                  switchRole('SUPER_ADMIN');
-                  navigate('/platform/tenants');
-                }}
-                className={`px-2 py-0.5 rounded ${user?.role === 'SUPER_ADMIN' ? 'bg-purple-500/20 text-purple-400 font-semibold' : 'text-zinc-400 hover:text-white'}`}
-              >
-                Super Admin
-              </button>
-            </div>
           </div>
         </header>
 

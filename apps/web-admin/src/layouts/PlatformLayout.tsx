@@ -1,15 +1,16 @@
 import React from 'react';
-import { Outlet, NavLink, Link, useNavigate } from 'react-router-dom';
-import {
-  ShieldAlert,
-  Building2,
-  ArrowLeft,
-} from 'lucide-react';
-import { useAuth } from '../hooks/useAuth';
+import { Outlet, NavLink, useNavigate } from 'react-router-dom';
+import { ShieldAlert, Building2, LogOut } from 'lucide-react';
+import { usePlatformSession } from '../hooks/usePlatformSession';
 
 export const PlatformLayout: React.FC = () => {
-  const { switchRole } = useAuth();
+  const { user, signOut } = usePlatformSession();
   const navigate = useNavigate();
+
+  const handleSignOut = async () => {
+    await signOut();
+    navigate('/login', { replace: true });
+  };
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-[#08070d] text-zinc-100 flex flex-col md:flex-row font-sans">
@@ -29,13 +30,15 @@ export const PlatformLayout: React.FC = () => {
                 </span>
               </div>
             </div>
-            <div className="text-[11px] text-zinc-400">Quản trị toàn bộ nền tảng & Khách hàng SaaS</div>
+            <div className="text-[11px] text-zinc-400">
+              Quản trị toàn bộ nền tảng & Khách hàng SaaS
+            </div>
           </div>
 
           {/* Nav items */}
           <nav className="p-3 space-y-1">
             <NavLink
-              to="/platform/tenants"
+              to="/tenants"
               className={({ isActive }) =>
                 `flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-all ${
                   isActive
@@ -51,15 +54,15 @@ export const PlatformLayout: React.FC = () => {
         </div>
 
         <div className="p-3 border-t border-purple-900/30 space-y-2">
+          <div className="px-1 text-[11px] text-zinc-400 truncate" title={user?.email}>
+            {user?.displayName || user?.username}
+          </div>
           <button
-            onClick={() => {
-              switchRole('FARM_OWNER');
-              navigate('/app');
-            }}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-medium text-emerald-400 bg-emerald-950/40 hover:bg-emerald-950/80 border border-emerald-800/40 transition-colors"
+            onClick={handleSignOut}
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-medium text-zinc-300 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 transition-colors cursor-pointer"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Vào Trang Quản Trị Farm</span>
+            <LogOut className="w-3.5 h-3.5" />
+            <span>Đăng xuất</span>
           </button>
         </div>
       </aside>
@@ -68,16 +71,17 @@ export const PlatformLayout: React.FC = () => {
       <div className="flex-1 flex flex-col min-w-0">
         <header className="min-h-16 bg-[#0f0c18]/80 backdrop-blur-md border-b border-purple-950/60 px-3 sm:px-6 py-2 flex items-center justify-between gap-3 sticky top-0 z-30">
           <div className="min-w-0 flex items-center gap-2">
-            <h2 className="truncate text-xs sm:text-sm font-bold text-white">Bảng Quản Trị Hệ Thống SaaS (Platform Admin)</h2>
+            <h2 className="truncate text-xs sm:text-sm font-bold text-white">
+              Bảng Quản Trị Hệ Thống SaaS (Platform Admin)
+            </h2>
           </div>
-          <div className="flex items-center gap-3">
-            <Link
-              to="/app"
-              className="text-xs text-purple-300 hover:underline flex items-center gap-1"
-            >
-              Chuyển sang Farm Admin
-            </Link>
-          </div>
+          <button
+            onClick={handleSignOut}
+            aria-label="Đăng xuất"
+            className="md:hidden flex p-2 rounded-lg text-zinc-300 hover:bg-zinc-800 cursor-pointer"
+          >
+            <LogOut className="w-4 h-4" />
+          </button>
         </header>
 
         <main className="flex-1 overflow-y-auto p-3 sm:p-6">
