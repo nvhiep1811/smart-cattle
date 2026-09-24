@@ -31,7 +31,9 @@ export const ApprovalCenterPage: React.FC = () => {
   ]);
 
   const handleAction = (id: string, newStatus: 'APPROVED' | 'REJECTED') => {
-    setItems((prev) => prev.map((item) => (item.id === id ? { ...item, status: newStatus } : item)));
+    setItems((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, status: newStatus } : item)),
+    );
   };
 
   return (
@@ -43,9 +45,12 @@ export const ApprovalCenterPage: React.FC = () => {
             <ClipboardCheck className="w-4 h-4" />
             <span>Phê duyệt thực địa</span>
           </div>
-          <h1 className="text-xl sm:text-2xl font-black text-white">Trung Tâm Duyệt Dữ Liệu Từ Mobile</h1>
+          <h1 className="text-xl sm:text-2xl font-black text-white">
+            Trung Tâm Duyệt Dữ Liệu Từ Mobile
+          </h1>
           <p className="text-xs text-zinc-400 mt-1">
-            Duyệt các đề xuất tiêm thuốc, phát hiện bệnh AI và nhập/xuất bò do nhân viên đẩy lên từ app di động.
+            Duyệt các đề xuất tiêm thuốc, phát hiện bệnh AI và nhập/xuất bò do nhân viên đẩy lên từ
+            app di động.
           </p>
         </div>
       </div>
@@ -89,7 +94,9 @@ export const ApprovalCenterPage: React.FC = () => {
               ) : (
                 <span
                   className={`text-xs font-bold px-3 py-1.5 rounded-xl ${
-                    item.status === 'APPROVED' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'
+                    item.status === 'APPROVED'
+                      ? 'bg-emerald-500/20 text-emerald-400'
+                      : 'bg-rose-500/20 text-rose-400'
                   }`}
                 >
                   {item.status === 'APPROVED' ? 'Đã duyệt' : 'Đã từ chối'}

@@ -25,17 +25,17 @@ const INITIAL_FARM: Farm = {
     expiresDate: '2026-08-31T23:59:59Z',
     autoRenew: true,
     limits: {
-      maxUsers: 10,       // ĐÚNG MÔ HÌNH: Gói 500k cho phép tối đa 10 tài khoản
-      maxCattle: 200,     // Tối đa 200 con bò
-      maxBarns: 8,        // Tối đa 8 dãy chuồng
+      maxUsers: 10, // ĐÚNG MÔ HÌNH: Gói 500k cho phép tối đa 10 tài khoản
+      maxCattle: 200, // Tối đa 200 con bò
+      maxBarns: 8, // Tối đa 8 dãy chuồng
       aiScansPerMonth: 500,
       allowDataExport: true,
       prioritySupport: true,
     },
     usage: {
-      userCount: 8,       // Đang dùng 8/10 tài khoản
-      cattleCount: 142,   // Đang dùng 142/200 con bò
-      barnCount: 5,       // Đang dùng 5/8 chuồng
+      userCount: 8, // Đang dùng 8/10 tài khoản
+      cattleCount: 142, // Đang dùng 142/200 con bò
+      barnCount: 5, // Đang dùng 5/8 chuồng
       aiScansUsedThisMonth: 184,
     },
   },

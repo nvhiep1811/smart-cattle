@@ -3,8 +3,8 @@ import type { TenantSubscription } from './subscription';
 export interface Farm {
   id: string;
   name: string;
-  code: string;           // Mã trang trại, ví dụ: 'BAVI-FARM-01'
-  slug: string;           // 'trang-trai-ba-vi'
+  code: string; // Mã trang trại, ví dụ: 'BAVI-FARM-01'
+  slug: string; // 'trang-trai-ba-vi'
   address: string;
   province: string;
   ownerName: string;

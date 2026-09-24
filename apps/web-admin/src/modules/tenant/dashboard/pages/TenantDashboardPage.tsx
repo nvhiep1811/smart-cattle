@@ -12,7 +12,8 @@ export const TenantDashboardPage: React.FC = () => {
         <div>
           <h1 className="text-xl sm:text-2xl font-black text-white">Bảng Điều Khiển Trang Trại</h1>
           <p className="text-xs text-zinc-400 mt-1">
-            Không gian quản lý tổng thể của <strong>{currentFarm?.name || 'Trang Trại Ba Vì'}</strong>
+            Không gian quản lý tổng thể của{' '}
+            <strong>{currentFarm?.name || 'Trang Trại Ba Vì'}</strong>
           </p>
         </div>
       </div>
@@ -62,7 +63,8 @@ export const TenantDashboardPage: React.FC = () => {
         <h3 className="text-sm font-bold text-zinc-300">Khu vực Biểu Đồ & Thống Kê Tổng Quan</h3>
         <p className="text-xs text-zinc-500 max-w-md mx-auto mt-1">
           {/* TODO: Gắn biểu đồ tăng trọng, trạng thái chuồng và dữ liệu thật tại đây */}
-          Bạn có thể bắt đầu code các component dashboard, danh sách cảnh báo hoặc biểu đồ phân tích tại đây.
+          Bạn có thể bắt đầu code các component dashboard, danh sách cảnh báo hoặc biểu đồ phân tích
+          tại đây.
         </p>
       </div>
     </div>

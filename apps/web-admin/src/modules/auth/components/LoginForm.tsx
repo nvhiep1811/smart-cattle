@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../hooks/useAuth';
-import { useLanguage } from '../../../contexts/LanguageContext';
+import { useLanguage } from '../../../hooks/useLanguage';
 import { Eye, EyeOff, LogIn } from 'lucide-react';
 
 interface LoginFormProps {
@@ -28,10 +28,14 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSwitchToRegister, isDark
     <div className="w-full max-w-sm sm:max-w-md mx-auto flex flex-col justify-center">
       {/* Tiêu đề chính (Chuẩn Apple Human Interface Guidelines: font-bold, thanh thoát, dấu tiếng Việt sắc nét) */}
       <div className="text-center mb-8">
-        <h1 className={`text-2xl sm:text-3xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-[#111827]'}`}>
+        <h1
+          className={`text-2xl sm:text-3xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-[#111827]'}`}
+        >
           {t('loginWelcome')}
         </h1>
-        <p className={`text-xs sm:text-sm mt-2.5 max-w-sm mx-auto leading-relaxed ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>
+        <p
+          className={`text-xs sm:text-sm mt-2.5 max-w-sm mx-auto leading-relaxed ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}
+        >
           {t('loginSub')}
         </p>
       </div>
@@ -40,7 +44,9 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSwitchToRegister, isDark
       <form onSubmit={handleSubmit} className="space-y-4">
         {/* Email Input */}
         <div>
-          <label className={`block text-xs font-bold mb-1.5 ${isDark ? 'text-zinc-300' : 'text-zinc-700'}`}>
+          <label
+            className={`block text-xs font-bold mb-1.5 ${isDark ? 'text-zinc-300' : 'text-zinc-700'}`}
+          >
             {t('emailLabel')}
           </label>
           <input
@@ -59,7 +65,9 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSwitchToRegister, isDark
 
         {/* Password Input */}
         <div>
-          <label className={`block text-xs font-bold mb-1.5 ${isDark ? 'text-zinc-300' : 'text-zinc-700'}`}>
+          <label
+            className={`block text-xs font-bold mb-1.5 ${isDark ? 'text-zinc-300' : 'text-zinc-700'}`}
+          >
             {t('passwordLabel')}
           </label>
           <div className="relative">
@@ -87,7 +95,9 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSwitchToRegister, isDark
 
         {/* Remember me & Forgot password */}
         <div className="flex items-center justify-between text-xs sm:text-sm pt-0.5">
-          <label className={`flex items-center gap-2 cursor-pointer select-none ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
+          <label
+            className={`flex items-center gap-2 cursor-pointer select-none ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}
+          >
             <input
               type="checkbox"
               checked={rememberMe}
@@ -96,7 +106,11 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSwitchToRegister, isDark
             />
             <span>{t('rememberMe')}</span>
           </label>
-          <a href="#forgot" onClick={(e) => e.preventDefault()} className="text-[#00875a] font-semibold hover:underline">
+          <a
+            href="#forgot"
+            onClick={(e) => e.preventDefault()}
+            className="text-[#00875a] font-semibold hover:underline"
+          >
             {t('forgotPassword')}
           </a>
         </div>

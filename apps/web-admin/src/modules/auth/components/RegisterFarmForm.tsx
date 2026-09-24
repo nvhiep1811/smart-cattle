@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../hooks/useAuth';
-import { useLanguage } from '../../../contexts/LanguageContext';
+import { useLanguage } from '../../../hooks/useLanguage';
 import { ArrowRight, Eye, EyeOff } from 'lucide-react';
 
 interface RegisterFarmFormProps {
@@ -9,7 +9,10 @@ interface RegisterFarmFormProps {
   isDark?: boolean;
 }
 
-export const RegisterFarmForm: React.FC<RegisterFarmFormProps> = ({ onSwitchToLogin, isDark = false }) => {
+export const RegisterFarmForm: React.FC<RegisterFarmFormProps> = ({
+  onSwitchToLogin,
+  isDark = false,
+}) => {
   const [farmName, setFarmName] = useState('');
   const [ownerName, setOwnerName] = useState('');
   const [email, setEmail] = useState('');
@@ -29,10 +32,14 @@ export const RegisterFarmForm: React.FC<RegisterFarmFormProps> = ({ onSwitchToLo
     <div className="w-full max-w-sm sm:max-w-md mx-auto flex flex-col justify-center">
       {/* Tiêu đề chính (Chuẩn Apple Human Interface Guidelines: font-bold, thanh thoát, dấu tiếng Việt sắc nét) */}
       <div className="text-center mb-8">
-        <h1 className={`text-2xl sm:text-3xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-[#111827]'}`}>
+        <h1
+          className={`text-2xl sm:text-3xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-[#111827]'}`}
+        >
           {t('registerWelcome')}
         </h1>
-        <p className={`text-xs sm:text-sm mt-2.5 max-w-sm mx-auto leading-relaxed ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>
+        <p
+          className={`text-xs sm:text-sm mt-2.5 max-w-sm mx-auto leading-relaxed ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}
+        >
           {t('registerSub')}
         </p>
       </div>
@@ -40,7 +47,9 @@ export const RegisterFarmForm: React.FC<RegisterFarmFormProps> = ({ onSwitchToLo
       {/* Form Đăng Ký Chuẩn */}
       <form onSubmit={handleRegister} className="space-y-4">
         <div>
-          <label className={`block text-xs font-bold mb-1.5 ${isDark ? 'text-zinc-300' : 'text-zinc-700'}`}>
+          <label
+            className={`block text-xs font-bold mb-1.5 ${isDark ? 'text-zinc-300' : 'text-zinc-700'}`}
+          >
             {t('farmNameLabel')}
           </label>
           <input
@@ -58,7 +67,9 @@ export const RegisterFarmForm: React.FC<RegisterFarmFormProps> = ({ onSwitchToLo
         </div>
 
         <div>
-          <label className={`block text-xs font-bold mb-1.5 ${isDark ? 'text-zinc-300' : 'text-zinc-700'}`}>
+          <label
+            className={`block text-xs font-bold mb-1.5 ${isDark ? 'text-zinc-300' : 'text-zinc-700'}`}
+          >
             {t('ownerNameLabel')}
           </label>
           <input
@@ -76,7 +87,9 @@ export const RegisterFarmForm: React.FC<RegisterFarmFormProps> = ({ onSwitchToLo
         </div>
 
         <div>
-          <label className={`block text-xs font-bold mb-1.5 ${isDark ? 'text-zinc-300' : 'text-zinc-700'}`}>
+          <label
+            className={`block text-xs font-bold mb-1.5 ${isDark ? 'text-zinc-300' : 'text-zinc-700'}`}
+          >
             {t('emailLabel')}
           </label>
           <input
@@ -94,7 +107,9 @@ export const RegisterFarmForm: React.FC<RegisterFarmFormProps> = ({ onSwitchToLo
         </div>
 
         <div>
-          <label className={`block text-xs font-bold mb-1.5 ${isDark ? 'text-zinc-300' : 'text-zinc-700'}`}>
+          <label
+            className={`block text-xs font-bold mb-1.5 ${isDark ? 'text-zinc-300' : 'text-zinc-700'}`}
+          >
             {t('passwordLabel')}
           </label>
           <div className="relative">

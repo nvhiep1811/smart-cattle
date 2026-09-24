@@ -14,9 +14,12 @@ export const StaffManagementPage: React.FC = () => {
             <Smartphone className="w-4 h-4" />
             <span>Phân quyền thực địa</span>
           </div>
-          <h1 className="text-xl sm:text-2xl font-black text-white">Cấp Tài Khoản Ứng Dụng Mobile</h1>
+          <h1 className="text-xl sm:text-2xl font-black text-white">
+            Cấp Tài Khoản Ứng Dụng Mobile
+          </h1>
           <p className="text-xs text-zinc-400 mt-1">
-            Quản lý tài khoản đăng nhập cho công nhân, kỹ thuật viên và bác sĩ thú y làm việc tại chuồng
+            Quản lý tài khoản đăng nhập cho công nhân, kỹ thuật viên và bác sĩ thú y làm việc tại
+            chuồng
           </p>
         </div>
 
@@ -42,7 +45,10 @@ export const StaffManagementPage: React.FC = () => {
           </span>
         </div>
         <div className="w-full h-2 bg-zinc-800 rounded-full overflow-hidden">
-          <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${userPercentage}%` }} />
+          <div
+            className="h-full bg-emerald-500 rounded-full"
+            style={{ width: `${userPercentage}%` }}
+          />
         </div>
       </div>
 
@@ -52,7 +58,8 @@ export const StaffManagementPage: React.FC = () => {
         <h3 className="text-sm font-bold text-zinc-300">Danh Sách Nhân Viên & Phân Chuồng</h3>
         <p className="text-xs text-zinc-500 max-w-md mx-auto mt-1">
           {/* TODO: Gắn bảng danh sách tài khoản nhân viên và gán quyền chuồng phụ trách tại đây */}
-          Bạn có thể bắt đầu code bảng danh sách nhân viên, nút khóa/mở tài khoản và phân quyền thao tác tại đây.
+          Bạn có thể bắt đầu code bảng danh sách nhân viên, nút khóa/mở tài khoản và phân quyền thao
+          tác tại đây.
         </p>
       </div>
     </div>

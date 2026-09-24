@@ -5,7 +5,7 @@ import authCommunityImg from '../assets/auth-community-farm.jpg';
 import { CowHeadIcon } from '../components/ui/CowHeadIcon';
 import { AgritechGlobalNetworkBackground } from '../components/ui/AgritechGlobalNetworkBackground';
 import { LanguageSwitcher } from '../components/ui/LanguageSwitcher';
-import { useLanguage } from '../contexts/LanguageContext';
+import { useLanguage } from '../hooks/useLanguage';
 import { LoginForm } from '../modules/auth/components/LoginForm';
 import { RegisterFarmForm } from '../modules/auth/components/RegisterFarmForm';
 
@@ -45,17 +45,19 @@ export const AuthLayout: React.FC = () => {
       {/* THẺ CHÍNH (CARD CHÍNH THEO BỐ CỤC: FORM TRÁI - ẢNH PHẢI CÓ KÍNH MỜ)       */}
       {/* ========================================================================= */}
       <div className="w-full max-w-6xl h-[92vh] max-h-[820px] min-h-[640px] rounded-[36px] lg:rounded-[40px] bg-white dark:bg-[#0c1411] shadow-2xl shadow-emerald-950/10 dark:shadow-black/60 border border-emerald-900/10 dark:border-white/10 overflow-hidden relative flex flex-col lg:flex-row">
-
         {/* ======================================================================= */}
         {/* BỐ CỤC DESKTOP: 2 CỘT FORM NẰM CỐ ĐỊNH, TẤM ẢNH SLIDE TRƯỢT PHÍA TRÊN  */}
         {/* ======================================================================= */}
         <div className="hidden lg:grid lg:grid-cols-2 relative w-full h-full">
-
           {/* CỘT TRÁI: FORM ĐĂNG NHẬP (HIỆN DIỆN MẶC ĐỊNH CHO TRANG /login) */}
           <div className="w-full h-full flex flex-col justify-between p-8 xl:p-12 overflow-y-auto">
             {/* Top Bar: Logo SmartCattle & Language + Theme toggles */}
             <div className="flex items-center justify-between">
-              <Link to="/" className="inline-flex items-center gap-2.5 group transition-transform hover:scale-105" title={t('backToHome')}>
+              <Link
+                to="/"
+                className="inline-flex items-center gap-2.5 group transition-transform hover:scale-105"
+                title={t('backToHome')}
+              >
                 <div className="w-10 h-10 rounded-xl overflow-hidden bg-white border border-emerald-600/30 shadow-sm flex items-center justify-center shrink-0">
                   <CowHeadIcon className="w-full h-full object-cover" />
                 </div>
@@ -82,7 +84,11 @@ export const AuthLayout: React.FC = () => {
                   }`}
                   title={isDark ? t('themeLight') : t('themeDark')}
                 >
-                  {isDark ? <Sun className="w-4 h-4 text-amber-300" /> : <Moon className="w-4 h-4 text-zinc-700" />}
+                  {isDark ? (
+                    <Sun className="w-4 h-4 text-amber-300" />
+                  ) : (
+                    <Moon className="w-4 h-4 text-zinc-700" />
+                  )}
                 </button>
               </div>
             </div>
@@ -103,7 +109,11 @@ export const AuthLayout: React.FC = () => {
           <div className="w-full h-full flex flex-col justify-between p-8 xl:p-12 overflow-y-auto">
             {/* Top Bar: Logo SmartCattle & Language + Theme toggles */}
             <div className="flex items-center justify-between">
-              <Link to="/" className="inline-flex items-center gap-2.5 group transition-transform hover:scale-105" title={t('backToHome')}>
+              <Link
+                to="/"
+                className="inline-flex items-center gap-2.5 group transition-transform hover:scale-105"
+                title={t('backToHome')}
+              >
                 <div className="w-10 h-10 rounded-xl overflow-hidden bg-white border border-emerald-600/30 shadow-sm flex items-center justify-center shrink-0">
                   <CowHeadIcon className="w-full h-full object-cover" />
                 </div>
@@ -130,7 +140,11 @@ export const AuthLayout: React.FC = () => {
                   }`}
                   title={isDark ? t('themeLight') : t('themeDark')}
                 >
-                  {isDark ? <Sun className="w-4 h-4 text-amber-300" /> : <Moon className="w-4 h-4 text-zinc-700" />}
+                  {isDark ? (
+                    <Sun className="w-4 h-4 text-amber-300" />
+                  ) : (
+                    <Moon className="w-4 h-4 text-zinc-700" />
+                  )}
                 </button>
               </div>
             </div>
@@ -182,7 +196,6 @@ export const AuthLayout: React.FC = () => {
               </div>
             </div>
           </div>
-
         </div>
 
         {/* ======================================================================= */}
@@ -210,7 +223,11 @@ export const AuthLayout: React.FC = () => {
                 }`}
                 title={isDark ? t('themeLight') : t('themeDark')}
               >
-                {isDark ? <Sun className="w-4 h-4 text-amber-300" /> : <Moon className="w-4 h-4 text-zinc-700" />}
+                {isDark ? (
+                  <Sun className="w-4 h-4 text-amber-300" />
+                ) : (
+                  <Moon className="w-4 h-4 text-zinc-700" />
+                )}
               </button>
             </div>
           </div>
@@ -273,7 +290,6 @@ export const AuthLayout: React.FC = () => {
             )}
           </div>
         </div>
-
       </div>
     </div>
   );

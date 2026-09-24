@@ -11,7 +11,9 @@ export const PlatformTenantsPage: React.FC = () => {
             <Crown className="w-4 h-4" />
             <span>Cổng Quản Trị Hệ Thống (SaaS Owner)</span>
           </div>
-          <h1 className="text-xl sm:text-2xl font-black text-white">Quản Lý Trang Trại Khách Hàng (Tenants)</h1>
+          <h1 className="text-xl sm:text-2xl font-black text-white">
+            Quản Lý Trang Trại Khách Hàng (Tenants)
+          </h1>
           <p className="text-xs text-zinc-400 mt-1">
             Danh sách tất cả các trang trại đang thuê sử dụng hệ thống SmartCattle
           </p>
@@ -28,7 +30,8 @@ export const PlatformTenantsPage: React.FC = () => {
         <h3 className="text-sm font-bold text-zinc-300">Danh Sách Khách Hàng & Doanh Thu MRR</h3>
         <p className="text-xs text-zinc-500 max-w-md mx-auto mt-1">
           {/* TODO: Gắn bảng quản trị các Tenant, trạng thái kích hoạt và gói cước tại đây */}
-          Bạn có thể bắt đầu code bảng quản lý khách hàng thuê phần mềm và thống kê doanh thu toàn sàn tại đây.
+          Bạn có thể bắt đầu code bảng quản lý khách hàng thuê phần mềm và thống kê doanh thu toàn
+          sàn tại đây.
         </p>
       </div>
     </div>

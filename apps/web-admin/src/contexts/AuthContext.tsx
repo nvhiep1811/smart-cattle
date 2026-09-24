@@ -36,7 +36,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const user: User = {
       id: 'usr_' + Date.now(),
       email,
-      fullName: role === 'SUPER_ADMIN' ? 'Admin Nền Tảng (SaaS Owner)' : 'Nguyễn Văn Hiệp (Chủ Trại Ba Vì)',
+      fullName:
+        role === 'SUPER_ADMIN' ? 'Admin Nền Tảng (SaaS Owner)' : 'Nguyễn Văn Hiệp (Chủ Trại Ba Vì)',
       role,
       tenantId: role === 'SUPER_ADMIN' ? undefined : 'farm_bavi_001',
       status: 'ACTIVE',
@@ -66,7 +67,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ...authState.user,
         role: newRole,
         tenantId: newRole === 'SUPER_ADMIN' ? undefined : 'farm_bavi_001',
-        fullName: newRole === 'SUPER_ADMIN' ? 'Admin Nền Tảng (SaaS Owner)' : 'Nguyễn Văn Hiệp (Chủ Trại Ba Vì)',
+        fullName:
+          newRole === 'SUPER_ADMIN'
+            ? 'Admin Nền Tảng (SaaS Owner)'
+            : 'Nguyễn Văn Hiệp (Chủ Trại Ba Vì)',
       };
       setAuthState((prev) => ({ ...prev, user: updated }));
     }

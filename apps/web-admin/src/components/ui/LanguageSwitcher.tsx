@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Globe, Check } from 'lucide-react';
-import { useLanguage } from '../../contexts/LanguageContext';
+import { useLanguage } from '../../hooks/useLanguage';
 
 interface LanguageSwitcherProps {
   isDark?: boolean;
@@ -34,9 +34,7 @@ export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({ isDark = fal
         title={language === 'vi' ? 'Đổi ngôn ngữ (Switch language)' : 'Change language'}
       >
         <Globe className="w-3.5 h-3.5 text-[#00875a] dark:text-emerald-400 shrink-0" />
-        <span className="font-mono text-[11px] tracking-wider uppercase">
-          {language}
-        </span>
+        <span className="font-mono text-[11px] tracking-wider uppercase">{language}</span>
       </button>
 
       {/* Popover Menu chuyển ngôn ngữ */}
@@ -68,7 +66,9 @@ export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({ isDark = fal
               <span className="text-sm">🇻🇳</span>
               <span>Tiếng Việt</span>
             </span>
-            {language === 'vi' && <Check className="w-3.5 h-3.5 text-[#00875a] dark:text-emerald-400" />}
+            {language === 'vi' && (
+              <Check className="w-3.5 h-3.5 text-[#00875a] dark:text-emerald-400" />
+            )}
           </button>
 
           <button
@@ -91,11 +91,12 @@ export const LanguageSwitcher: React.FC<LanguageSwitcherProps> = ({ isDark = fal
               <span className="text-sm">🇬🇧</span>
               <span>English</span>
             </span>
-            {language === 'en' && <Check className="w-3.5 h-3.5 text-[#00875a] dark:text-emerald-400" />}
+            {language === 'en' && (
+              <Check className="w-3.5 h-3.5 text-[#00875a] dark:text-emerald-400" />
+            )}
           </button>
         </div>
       )}
     </div>
   );
 };
-
