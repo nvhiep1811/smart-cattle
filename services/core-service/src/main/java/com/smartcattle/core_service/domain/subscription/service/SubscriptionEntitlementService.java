@@ -4,9 +4,11 @@ import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.subscription.repository.PaymentSettlementRepository.PendingSettlement;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -63,8 +65,23 @@ public class SubscriptionEntitlementService {
         if (active == null || !settlement.planId().equals(active.planId()) || active.expiresAt() == null
                 || !active.expiresAt().isAfter(now))
             throw conflict("The renewal basis is no longer active");
+        Instant renewedExpiry = plusMonths(active.expiresAt(), months);
         jdbc.update("UPDATE farm_subscriptions SET expires_at=? WHERE id=? AND status='ACTIVE'",
-                Timestamp.from(plusMonths(active.expiresAt(), months)), active.id());
+                Timestamp.from(renewedExpiry), active.id());
+
+        Duration extension = Duration.between(active.expiresAt(), renewedExpiry);
+        List<ScheduledChange> scheduledChanges = jdbc.query("""
+                        SELECT id,effective_at,expires_at FROM farm_subscription_changes
+                        WHERE farm_id=? AND status='SCHEDULED' FOR UPDATE
+                        """,
+                (rs, row) -> new ScheduledChange(rs.getObject("id", UUID.class),
+                        rs.getTimestamp("effective_at").toInstant(), rs.getTimestamp("expires_at").toInstant()),
+                settlement.farmId());
+        for (ScheduledChange change : scheduledChanges) {
+            jdbc.update("UPDATE farm_subscription_changes SET effective_at=?,expires_at=? WHERE id=? AND status='SCHEDULED'",
+                    Timestamp.from(change.effectiveAt().plus(extension)),
+                    Timestamp.from(change.expiresAt().plus(extension)), change.id());
+        }
     }
 
     private void scheduleChange(PendingSettlement settlement, Active active, int months, Instant now) {
@@ -106,5 +123,8 @@ public class SubscriptionEntitlementService {
     }
 
     private record Active(UUID id, UUID planId, Instant startedAt, Instant expiresAt, boolean defaultPlan) {
+    }
+
+    private record ScheduledChange(UUID id, Instant effectiveAt, Instant expiresAt) {
     }
 }

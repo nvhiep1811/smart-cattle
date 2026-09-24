@@ -4,27 +4,57 @@ import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 /** Activates paid plan changes only when their previously recorded effective time arrives. */
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class SubscriptionChangeActivationService {
-    private final JdbcTemplate jdbc;
+    private static final int BATCH_LIMIT = 50;
 
-    @Transactional
+    private final JdbcTemplate jdbc;
+    private final PlatformTransactionManager transactionManager;
+
     public void activateDue() {
-        var ids = jdbc.query("""
-                SELECT id FROM farm_subscription_changes
-                WHERE status='SCHEDULED' AND effective_at<=CURRENT_TIMESTAMP
-                ORDER BY farm_id,effective_at
-                LIMIT 50
-                """, (rs, row) -> rs.getObject("id", UUID.class));
-        for (UUID id : ids) activateOne(id);
+        TransactionTemplate transaction = new TransactionTemplate(transactionManager);
+        DueChange cursor = null;
+        while (true) {
+            List<DueChange> batch = cursor == null
+                    ? jdbc.query("""
+                        SELECT id,farm_id,effective_at FROM farm_subscription_changes
+                        WHERE status='SCHEDULED' AND effective_at<=CURRENT_TIMESTAMP
+                        ORDER BY farm_id,effective_at,id LIMIT ?
+                        """, (rs, row) -> new DueChange(rs.getObject("id", UUID.class),
+                            rs.getObject("farm_id", UUID.class), rs.getTimestamp("effective_at").toInstant()),
+                        BATCH_LIMIT)
+                    : jdbc.query("""
+                        SELECT id,farm_id,effective_at FROM farm_subscription_changes
+                        WHERE status='SCHEDULED' AND effective_at<=CURRENT_TIMESTAMP
+                            AND (farm_id,effective_at,id)>(?,?,?)
+                        ORDER BY farm_id,effective_at,id LIMIT ?
+                        """, (rs, row) -> new DueChange(rs.getObject("id", UUID.class),
+                            rs.getObject("farm_id", UUID.class), rs.getTimestamp("effective_at").toInstant()),
+                        cursor.farmId(), Timestamp.from(cursor.effectiveAt()), cursor.id(), BATCH_LIMIT);
+            if (batch.isEmpty()) return;
+
+            for (DueChange change : batch) {
+                try {
+                    transaction.executeWithoutResult(status -> activateOne(change.id()));
+                } catch (RuntimeException failure) {
+                    log.warn("Could not activate scheduled subscription change {}: {}", change.id(), failure.getMessage());
+                }
+            }
+            if (batch.size() < BATCH_LIMIT) return;
+            cursor = batch.getLast();
+        }
     }
 
     private void activateOne(UUID changeId) {
@@ -76,6 +106,8 @@ public class SubscriptionChangeActivationService {
     }
 
     private record Change(UUID id, UUID farmId, UUID planId, Instant effectiveAt, Instant expiresAt, String status) { }
+
+    private record DueChange(UUID id, UUID farmId, Instant effectiveAt) { }
 
     private record Active(UUID id, UUID planId, Instant startedAt, Instant expiresAt) { }
 }
