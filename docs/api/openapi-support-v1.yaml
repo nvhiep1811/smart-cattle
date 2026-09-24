@@ -1,0 +1,731 @@
+openapi: 3.1.0
+info:
+  title: SmartCattle Support API
+  version: 1.0.0
+  description: Farm-member support tickets/conversations and SUPER_ADMIN workflows. Messages are plain text; no attachments or realtime channel are provided.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+tags:
+  - name: Support
+paths:
+  /support-tickets:
+    parameters:
+      - $ref: '#/components/parameters/FarmContext'
+    get:
+      tags: [Support]
+      operationId: listMySupportTickets
+      summary: List support tickets in the selected farm
+      parameters:
+        - name: status
+          in: query
+          schema: {$ref: '#/components/schemas/TicketStatus'}
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Tickets visible to the current member.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TicketSummaryPageEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+    post:
+      tags: [Support]
+      operationId: createSupportTicket
+      summary: Create a support ticket
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateTicketRequest'}
+      responses:
+        '201':
+          description: Ticket created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TicketDetailEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /support-tickets/{id}:
+    parameters:
+      - $ref: '#/components/parameters/TicketId'
+      - $ref: '#/components/parameters/FarmContext'
+    get:
+      tags: [Support]
+      operationId: getMySupportTicket
+      summary: Get a support ticket in the selected farm
+      responses:
+        '200':
+          description: Ticket detail visible to the current member.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TicketDetailEnvelope'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/TicketNotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /support-tickets/{id}/messages:
+    parameters:
+      - $ref: '#/components/parameters/TicketId'
+      - $ref: '#/components/parameters/FarmContext'
+    get:
+      tags: [Support]
+      operationId: listMySupportTicketMessages
+      summary: List replies for a support ticket
+      description: Ordered by ascending sequence.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Page of ticket replies.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TicketMessagePageEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/TicketNotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+    post:
+      tags: [Support]
+      operationId: replyToSupportTicket
+      summary: Add a member reply
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReplyRequest'}
+      responses:
+        '201':
+          description: Reply recorded or an idempotent replay returned.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TicketMessageEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/TicketNotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /admin/support-tickets:
+    get:
+      tags: [Support]
+      operationId: listSupportTicketsForAdmin
+      summary: List support tickets for platform administration
+      parameters:
+        - name: farmId
+          in: query
+          schema: {type: string, format: uuid}
+        - name: status
+          in: query
+          schema: {$ref: '#/components/schemas/TicketStatus'}
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Platform-wide page of ticket summaries.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TicketSummaryPageEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /admin/support-tickets/{id}:
+    parameters:
+      - $ref: '#/components/parameters/TicketId'
+    get:
+      tags: [Support]
+      operationId: getSupportTicketForAdmin
+      summary: Get a support ticket for platform administration
+      responses:
+        '200':
+          description: Full support ticket detail.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TicketDetailEnvelope'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/TicketNotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /admin/support-tickets/{id}/messages:
+    parameters:
+      - $ref: '#/components/parameters/TicketId'
+    get:
+      tags: [Support]
+      operationId: listSupportTicketMessagesForAdmin
+      summary: List replies for a support ticket as platform administrator
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Page of ticket replies ordered by ascending sequence.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TicketMessagePageEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/TicketNotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+    post:
+      tags: [Support]
+      operationId: replyToSupportTicketAsAdmin
+      summary: Add a platform-administrator reply
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReplyRequest'}
+      responses:
+        '201':
+          description: Reply recorded or an idempotent replay returned.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TicketMessageEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/TicketNotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /admin/support-tickets/{id}/status:
+    parameters:
+      - $ref: '#/components/parameters/TicketId'
+    patch:
+      tags: [Support]
+      operationId: changeSupportTicketStatus
+      summary: Change support-ticket status
+      description: Allowed transitions are OPEN→IN_PROGRESS, IN_PROGRESS→RESOLVED, and RESOLVED→IN_PROGRESS or CLOSED. CLOSED is terminal. The expected version prevents stale updates.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ChangeTicketStatusRequest'}
+      responses:
+        '200':
+          description: Updated ticket detail.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TicketDetailEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/TicketNotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /admin/support-tickets/{id}/assignment:
+    parameters:
+      - $ref: '#/components/parameters/TicketId'
+    patch:
+      tags: [Support]
+      operationId: assignSupportTicket
+      summary: Assign a support ticket to an active system administrator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AssignTicketRequest'}
+      responses:
+        '200':
+          description: Updated ticket detail.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TicketDetailEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/TicketNotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /admin/support-tickets/{id}/classification:
+    parameters:
+      - $ref: '#/components/parameters/TicketId'
+    patch:
+      tags: [Support]
+      operationId: classifySupportTicket
+      summary: Change support-ticket category and priority
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ClassifyTicketRequest'}
+      responses:
+        '200':
+          description: Updated ticket detail.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TicketDetailEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/TicketNotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /support-conversations:
+    parameters:
+      - $ref: '#/components/parameters/FarmContext'
+    get:
+      tags: [Support]
+      operationId: listMySupportConversations
+      summary: List conversations opened by the current member
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Conversations for the current member in the selected farm.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConversationPageEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+    post:
+      tags: [Support]
+      operationId: openSupportConversation
+      summary: Open a conversation and its first message
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ContentRequest'}
+      responses:
+        '201':
+          description: Conversation opened.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConversationEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /support-conversations/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ConversationId'
+      - $ref: '#/components/parameters/FarmContext'
+    get:
+      tags: [Support]
+      operationId: getMySupportConversation
+      summary: Get a conversation opened by the current member
+      responses:
+        '200':
+          description: Conversation metadata.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConversationEnvelope'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/ConversationNotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /support-conversations/{id}/messages:
+    parameters:
+      - $ref: '#/components/parameters/ConversationId'
+      - $ref: '#/components/parameters/FarmContext'
+    get:
+      tags: [Support]
+      operationId: listMySupportConversationMessages
+      summary: List messages in a conversation opened by the current member
+      description: Messages are ordered by ascending sequence.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Page of conversation messages.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConversationMessagePageEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/ConversationNotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+    post:
+      tags: [Support]
+      operationId: sendSupportConversationMessage
+      summary: Send a message in a conversation opened by the current member
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ContentRequest'}
+      responses:
+        '201':
+          description: Message recorded or an idempotent replay returned.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConversationMessageEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/ConversationNotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /admin/support-conversations:
+    get:
+      tags: [Support]
+      operationId: listSupportConversationsForAdmin
+      summary: List support conversations for platform administration
+      parameters:
+        - name: farmId
+          in: query
+          schema: {type: string, format: uuid}
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Platform-wide page of conversation metadata.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConversationPageEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /admin/support-conversations/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ConversationId'
+    get:
+      tags: [Support]
+      operationId: getSupportConversationForAdmin
+      summary: Get a support conversation for platform administration
+      responses:
+        '200':
+          description: Conversation metadata.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConversationEnvelope'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/ConversationNotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /admin/support-conversations/{id}/messages:
+    parameters:
+      - $ref: '#/components/parameters/ConversationId'
+    get:
+      tags: [Support]
+      operationId: listSupportConversationMessagesForAdmin
+      summary: List messages in a conversation as platform administrator
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Page of messages ordered by ascending sequence.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConversationMessagePageEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/ConversationNotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+    post:
+      tags: [Support]
+      operationId: sendSupportConversationMessageAsAdmin
+      summary: Send a platform-administrator message
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ContentRequest'}
+      responses:
+        '201':
+          description: Message recorded or an idempotent replay returned.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConversationMessageEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/ConversationNotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    FarmContext:
+      name: X-Farm-Id
+      in: header
+      required: true
+      description: Selects the tenant scope; authorization still comes from server-side role and membership checks.
+      schema: {type: string, format: uuid}
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: 1–128 characters and not whitespace-only. Reuse the same key and payload when retrying an uncertain command response. Message commands also reject NUL characters in this header.
+      schema: {type: string, minLength: 1, maxLength: 128}
+    TicketId:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    ConversationId:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    Page:
+      name: page
+      in: query
+      schema: {type: integer, minimum: 0, default: 0}
+    Size:
+      name: size
+      in: query
+      schema: {type: integer, minimum: 1, maximum: 50, default: 20}
+  responses:
+    InvalidInput:
+      description: Invalid body, header, path or pagination value.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+    Unauthorized:
+      description: Authentication is missing, invalid or expired.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+    Forbidden:
+      description: Caller does not have the required system role or active farm membership.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+    TicketNotFound:
+      description: Ticket does not exist or is outside the member's authorized scope.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+    ConversationNotFound:
+      description: Conversation does not exist or is outside the member's authorized scope.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+    Conflict:
+      description: Stale version, invalid state transition, or idempotency key reused with a different payload.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+    RateLimited:
+      description: Rate limit exceeded.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+  schemas:
+    ApiResponse:
+      type: object
+      required: [success, code, message, data]
+      properties:
+        success: {type: boolean}
+        code: {type: string}
+        message: {type: string}
+        data: {}
+    ErrorEnvelope:
+      type: object
+      required: [success, code, message, data]
+      properties:
+        success: {type: boolean, const: false}
+        code: {type: string}
+        message: {type: string}
+        data: {type: 'null'}
+    TicketCategory:
+      type: string
+      enum: [TECHNICAL, ACCOUNT, BILLING, OTHER]
+    TicketPriority:
+      type: string
+      enum: [LOW, NORMAL, HIGH]
+    TicketStatus:
+      type: string
+      enum: [OPEN, IN_PROGRESS, RESOLVED, CLOSED]
+    CreateTicketRequest:
+      type: object
+      required: [title, content, category, priority]
+      properties:
+        title: {type: string, minLength: 1, maxLength: 200, description: Must contain non-whitespace text; surrounding whitespace is trimmed.}
+        content: {type: string, minLength: 1, maxLength: 10000, description: Must contain non-whitespace text; surrounding whitespace is trimmed.}
+        category: {$ref: '#/components/schemas/TicketCategory'}
+        priority: {$ref: '#/components/schemas/TicketPriority'}
+    ReplyRequest:
+      type: object
+      required: [content]
+      properties:
+        content: {type: string, minLength: 1, maxLength: 10000, description: Plain text; whitespace is trimmed and NUL is rejected.}
+    ContentRequest:
+      type: object
+      required: [content]
+      properties:
+        content: {type: string, minLength: 1, maxLength: 10000, description: Must contain non-whitespace text; surrounding whitespace is trimmed and NUL is rejected.}
+    ChangeTicketStatusRequest:
+      type: object
+      required: [status, expectedVersion]
+      properties:
+        status: {$ref: '#/components/schemas/TicketStatus'}
+        expectedVersion: {type: integer, format: int64, minimum: 0}
+    AssignTicketRequest:
+      type: object
+      required: [assignedAdminId, expectedVersion]
+      properties:
+        assignedAdminId: {type: string, format: uuid}
+        expectedVersion: {type: integer, format: int64, minimum: 0}
+    ClassifyTicketRequest:
+      type: object
+      required: [category, priority, expectedVersion]
+      properties:
+        category: {$ref: '#/components/schemas/TicketCategory'}
+        priority: {$ref: '#/components/schemas/TicketPriority'}
+        expectedVersion: {type: integer, format: int64, minimum: 0}
+    TicketSummary:
+      type: object
+      required: [id, farmId, createdBy, title, category, priority, status, assignedAdminId, createdAt, updatedAt, version]
+      properties:
+        id: {type: string, format: uuid}
+        farmId: {type: string, format: uuid}
+        createdBy: {type: string, format: uuid}
+        title: {type: string}
+        category: {$ref: '#/components/schemas/TicketCategory'}
+        priority: {$ref: '#/components/schemas/TicketPriority'}
+        status: {$ref: '#/components/schemas/TicketStatus'}
+        assignedAdminId: {type: [string, 'null'], format: uuid}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+        version: {type: integer, format: int64}
+    TicketDetail:
+      allOf:
+        - $ref: '#/components/schemas/TicketSummary'
+        - type: object
+          required: [content]
+          properties:
+            content: {type: string}
+    TicketMessage:
+      type: object
+      required: [id, ticketId, senderUserId, content, sequence, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        ticketId: {type: string, format: uuid}
+        senderUserId: {type: string, format: uuid}
+        content: {type: string}
+        sequence: {type: integer, format: int64}
+        createdAt: {type: string, format: date-time}
+    Conversation:
+      type: object
+      required: [id, farmId, openedBy, createdAt, updatedAt, messageCount]
+      properties:
+        id: {type: string, format: uuid}
+        farmId: {type: string, format: uuid}
+        openedBy: {type: string, format: uuid}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+        messageCount: {type: integer, format: int64}
+    ConversationMessage:
+      type: object
+      required: [id, conversationId, senderUserId, content, sequence, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        conversationId: {type: string, format: uuid}
+        senderUserId: {type: string, format: uuid}
+        content: {type: string}
+        sequence: {type: integer, format: int64}
+        createdAt: {type: string, format: date-time}
+    PageMetadata:
+      type: object
+      required: [page, size, totalElements, totalPages]
+      properties:
+        page: {type: integer, minimum: 0}
+        size: {type: integer, minimum: 1, maximum: 50}
+        totalElements: {type: integer, format: int64}
+        totalPages: {type: integer, format: int64}
+    TicketSummaryPageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [items, page]
+              properties:
+                items: {type: array, items: {$ref: '#/components/schemas/TicketSummary'}}
+                page: {$ref: '#/components/schemas/PageMetadata'}
+    TicketDetailEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/TicketDetail'}
+    TicketMessageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/TicketMessage'}
+    TicketMessagePageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [items, page]
+              properties:
+                items: {type: array, items: {$ref: '#/components/schemas/TicketMessage'}}
+                page: {$ref: '#/components/schemas/PageMetadata'}
+    ConversationEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/Conversation'}
+    ConversationPageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [items, page]
+              properties:
+                items: {type: array, items: {$ref: '#/components/schemas/Conversation'}}
+                page: {$ref: '#/components/schemas/PageMetadata'}
+    ConversationMessageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/ConversationMessage'}
+    ConversationMessagePageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [items, page]
+              properties:
+                items: {type: array, items: {$ref: '#/components/schemas/ConversationMessage'}}
+                page: {$ref: '#/components/schemas/PageMetadata'}

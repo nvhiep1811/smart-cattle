@@ -1,6 +1,6 @@
 # Hướng dẫn bàn giao API cho Web/Mobile
 
-Tài liệu này là điểm bắt đầu khi tích hợp FE với Core API. Contract chi tiết nằm trong [OpenAPI tổng hợp](openapi-core-v1.yaml) và các OpenAPI theo miền được tham chiếu tại đó; nếu tài liệu này và schema khác nhau, dùng request/response trong OpenAPI cùng ghi chú nghiệp vụ của miền tương ứng.
+Tài liệu này là điểm bắt đầu khi tích hợp FE với Core API. [OpenAPI tổng hợp](openapi-core-v1.yaml) là mục lục máy đọc được cho các route ứng dụng đã triển khai trong Core Service; các Path Item theo miền được lưu ở những tệp OpenAPI lân cận và được tham chiếu bằng đường dẫn tương đối. Các endpoint framework như Swagger UI/OpenAPI và endpoint vận hành không thuộc contract ứng dụng này. Nếu ghi chú nghiệp vụ và schema khác nhau, dùng request/response trong OpenAPI cùng ghi chú của miền tương ứng để xác định hành vi.
 
 ## Địa chỉ và cấu hình local
 
@@ -39,11 +39,11 @@ Model hiện phân loại ảnh toàn bộ theo hai nhãn `HEALTHY` và `LSD`; c
 
 ## OpenAPI theo miền
 
-- Nền tảng, xác thực, farm, cattle và diagnosis: [openapi-core-v1.yaml](openapi-core-v1.yaml); chi tiết lifecycle/fixture: [Phase 1C FE handoff](phase1c-frontend-handoff.md).
+- Nền tảng, xác thực, farm, cattle, diagnosis và mục lục đầy đủ các route Core: [openapi-core-v1.yaml](openapi-core-v1.yaml); metadata/audit cấp nền tảng: [OpenAPI Platform Administration](openapi-platform-admin-v1.yaml); chi tiết lifecycle/fixture: [Phase 1C FE handoff](phase1c-frontend-handoff.md).
 - Cho ăn, chăm sóc, công việc: [openapi-operations-v1.json](openapi-operations-v1.json); sức khỏe/tiêm phòng: [openapi-health-v1.json](openapi-health-v1.json); FCR: [openapi-fcr-v1.json](openapi-fcr-v1.json).
-- Kế hoạch bán, giao dịch bán, kết thúc nuôi: [openapi-sale-plans-v1.yaml](openapi-sale-plans-v1.yaml), [openapi-sale-transactions-v1.yaml](openapi-sale-transactions-v1.yaml), [openapi-cattle-exits-v1.yaml](openapi-cattle-exits-v1.yaml).
+- Kế hoạch bán, giao dịch bán, kết thúc nuôi: [openapi-sale-plans-v1.yaml](openapi-sale-plans-v1.yaml), [openapi-sale-transactions-v1.yaml](openapi-sale-transactions-v1.yaml), [openapi-cattle-exits-v1.yaml](openapi-cattle-exits-v1.yaml); cả ba contract đều được tham chiếu trong OpenAPI tổng hợp.
 - Tài chính và báo cáo: [chi phí](openapi-finance-v1.json), [tổng hợp](openapi-financial-summary-v1.yaml), [theo cá thể/đợt](openapi-scoped-financial-v1.yaml), [chi tiết](openapi-financial-details-v1.json), [tăng trưởng](openapi-growth-report-v1.yaml), [xuất báo cáo](openapi-report-export-v1.yaml).
-- Thông báo và trao đổi: [inbox](openapi-notification-inbox-v1.json), [preferences](openapi-notification-preferences-v1.json), [farm chat](openapi-farm-chat-v1.yaml). Các luồng hỗ trợ nền tảng có đặc tả theo lát cắt `phase2c*.md` trong thư mục này.
+- Thông báo và trao đổi: [inbox](openapi-notification-inbox-v1.json), [preferences](openapi-notification-preferences-v1.json), [farm chat](openapi-farm-chat-v1.yaml); hỗ trợ người dùng và quy trình quản trị hỗ trợ: [OpenAPI Support](openapi-support-v1.yaml). Các ghi chú nghiệp vụ theo lát cắt `phase2c*.md` vẫn nêu các giới hạn và quy tắc chi tiết.
 - Gói dịch vụ/thanh toán: [catalog](openapi-service-plan-catalog-v1.yaml), [quản trị gói](openapi-service-plan-admin-v1.yaml), [đăng ký/đơn hàng](openapi-subscription-read-v1.yaml), [checkout](openapi-subscription-orders-v1.yaml), [PayOS webhook](openapi-payos-v1.yaml). Webhook là luồng server-to-server, không gọi từ FE.
 - Mobile offline: [device registry](openapi-sync-devices-v1.yaml), [push](openapi-sync-push-v1.yaml), [changes](openapi-sync-changes-v1.yaml), [bootstrap](openapi-sync-bootstrap-v1.yaml), [ack](openapi-sync-ack-v1.yaml), [quy tắc UC13](phase2d-offline-sync-contract.md). Backend contract không đồng nghĩa mobile queue đã tích hợp/kiểm chứng.
 

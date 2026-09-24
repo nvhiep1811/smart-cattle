@@ -99,7 +99,6 @@ Các HTTP status chính:
 Các endpoint Auth hiện có được giữ path trong Phase 1B:
 
 ```text
-POST   /auth/register
 POST   /auth/login
 POST   /auth/refresh
 POST   /auth/logout
@@ -110,11 +109,14 @@ POST   /auth/reset-password
 GET    /auth/me
 POST   /auth/passkey/register-options
 POST   /auth/passkey/register-verify
+POST   /auth/passkey/reauthenticate
 POST   /auth/passkey/login-options
 POST   /auth/passkey/login-verify
 GET    /auth/passkey/list
 DELETE /auth/passkey/{credentialId}
 ```
+
+Đăng ký chủ trại là onboarding nghiệp vụ tại `POST /onboarding/farms`; API không cung cấp đăng ký tài khoản độc lập qua `/auth/register`.
 
 `AuthResponse` tiếp tục có access token, refresh token, token type và user summary trong Phase 1B. User summary chỉ công bố `platformRole` ở cấp nền tảng và `memberships[].role` ở cấp trang trại; field `role` legacy không còn được trả trong API mới. Cột `users.role` vẫn được giữ trong database để tương thích dữ liệu và lịch sử migration, nhưng không được đọc để cấp quyền.
 
@@ -179,7 +181,7 @@ Phase 1A được xem là đạt khi:
 
 ## 13. Điều chỉnh khi triển khai Phase 1B (2026-09-09)
 
-- Đối chiếu BCKL mới: chủ trại có một trang trại chính khi onboarding; không cung cấp `POST /farms` để tự tạo thêm trang trại. `POST /onboarding/farms` trả 201; `/auth/register` là alias tương thích đường dẫn, trả 200 nhưng cùng payload onboarding có `farmName` bắt buộc. Đây là thay đổi request cần đồng bộ frontend.
+- Quyết định ban đầu giữ `/auth/register` làm alias tương thích đã được thay thế ngày 2026-09-24. API công khai chỉ dùng `POST /onboarding/farms` để tạo tài khoản chủ trại cùng trang trại, membership và subscription mặc định trong một transaction; không cung cấp đăng ký tài khoản độc lập hoặc `POST /farms` để tự tạo thêm trang trại.
 - Onboarding tạo user, farm, membership `FARM_OWNER`, subscription mặc định và refresh session trong một transaction PostgreSQL. Không nhận role hoặc lựa chọn gói trả phí từ client. Subscription foundation (`service_plans`, `farm_subscriptions`) được tạo sớm ở V2 vì UC19 cần; nghiệp vụ thanh toán tiếp tục ở phase sau.
 - `User.platformRole` chỉ có `SUPER_ADMIN` hoặc null. `memberships[].role` mới mang `FARM_OWNER`/`FIELD_WORKER`. Field `User.role` đã được loại khỏi entity/DTO và không còn xuất hiện trong contract API.
 - V2 vẫn ánh xạ dữ liệu legacy `ROLE_ADMIN` thành platform admin trong lúc nâng cấp. Cột `users.role` và các giá trị legacy khác được giữ nguyên để tương thích dữ liệu nhưng không còn là nguồn cấp quyền; không suy đoán trang trại cho user cũ. Membership cũ chưa có dữ liệu phải được đối chiếu trước khi bổ sung. Schema V1 giữ nguyên.

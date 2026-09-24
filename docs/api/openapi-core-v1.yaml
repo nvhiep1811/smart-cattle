@@ -17,6 +17,9 @@ info:
     Subscription checkout sử dụng PayOS khi merchant configuration được bật; webhook và settlement
     không được xem là thao tác từ trình duyệt và không thay thế xác minh server-side.
     Chưa có endpoint tự tạo thêm trang trại cho chủ trại đã đăng ký.
+    This root indexes all implemented Core Service application routes. Domain Path Items are stored
+    in adjacent OpenAPI files and resolved through relative references. Framework-provided API
+    documentation and operational endpoints are outside this application contract.
 servers:
   - url: http://localhost:8080/api/v1
     description: Local Core Service
@@ -49,6 +52,12 @@ tags:
     description: Farm-owner subscription orders, PayOS checkout and payment reconciliation.
   - name: Communication
     description: Farm-scoped internal conversations and messages.
+  - name: Sales
+    description: Farm-scoped cattle sale planning, sale confirmation and non-sale exits.
+  - name: Platform Administration
+    description: SUPER_ADMIN-only farm metadata, status history and safe audit metadata.
+  - name: Support
+    description: Farm-member support requests and SUPER_ADMIN support workflows.
 security:
   - bearerAuth: []
 paths:
@@ -84,6 +93,66 @@ paths:
     $ref: './openapi-service-plan-catalog-v1.yaml#/paths/~1service-plans'
   /farms/{farmId}/subscription/active:
     $ref: './openapi-subscription-read-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1active'
+  /sale-plans:
+    $ref: './openapi-sale-plans-v1.yaml#/paths/~1sale-plans'
+  /sale-plans/{id}:
+    $ref: './openapi-sale-plans-v1.yaml#/paths/~1sale-plans~1{id}'
+  /sale-plans/{id}/items:
+    $ref: './openapi-sale-plans-v1.yaml#/paths/~1sale-plans~1{id}~1items'
+  /sale-plans/{id}/cancel:
+    $ref: './openapi-sale-plans-v1.yaml#/paths/~1sale-plans~1{id}~1cancel'
+  /sale-transactions/preview:
+    $ref: './openapi-sale-transactions-v1.yaml#/paths/~1sale-transactions~1preview'
+  /sale-transactions/confirm:
+    $ref: './openapi-sale-transactions-v1.yaml#/paths/~1sale-transactions~1confirm'
+  /sale-transactions:
+    $ref: './openapi-sale-transactions-v1.yaml#/paths/~1sale-transactions'
+  /sale-transactions/{id}:
+    $ref: './openapi-sale-transactions-v1.yaml#/paths/~1sale-transactions~1{id}'
+  /cattle-exits:
+    $ref: './openapi-cattle-exits-v1.yaml#/paths/~1cattle-exits'
+  /cattle-exits/{id}:
+    $ref: './openapi-cattle-exits-v1.yaml#/paths/~1cattle-exits~1{id}'
+  /admin/farms:
+    $ref: './openapi-platform-admin-v1.yaml#/paths/~1admin~1farms'
+  /admin/farms/{id}:
+    $ref: './openapi-platform-admin-v1.yaml#/paths/~1admin~1farms~1{id}'
+  /admin/farms/{id}/status:
+    $ref: './openapi-platform-admin-v1.yaml#/paths/~1admin~1farms~1{id}~1status'
+  /admin/farms/{id}/status-history:
+    $ref: './openapi-platform-admin-v1.yaml#/paths/~1admin~1farms~1{id}~1status-history'
+  /admin/audit-logs:
+    $ref: './openapi-platform-admin-v1.yaml#/paths/~1admin~1audit-logs'
+  /support-tickets:
+    $ref: './openapi-support-v1.yaml#/paths/~1support-tickets'
+  /support-tickets/{id}:
+    $ref: './openapi-support-v1.yaml#/paths/~1support-tickets~1{id}'
+  /support-tickets/{id}/messages:
+    $ref: './openapi-support-v1.yaml#/paths/~1support-tickets~1{id}~1messages'
+  /admin/support-tickets:
+    $ref: './openapi-support-v1.yaml#/paths/~1admin~1support-tickets'
+  /admin/support-tickets/{id}:
+    $ref: './openapi-support-v1.yaml#/paths/~1admin~1support-tickets~1{id}'
+  /admin/support-tickets/{id}/messages:
+    $ref: './openapi-support-v1.yaml#/paths/~1admin~1support-tickets~1{id}~1messages'
+  /admin/support-tickets/{id}/status:
+    $ref: './openapi-support-v1.yaml#/paths/~1admin~1support-tickets~1{id}~1status'
+  /admin/support-tickets/{id}/assignment:
+    $ref: './openapi-support-v1.yaml#/paths/~1admin~1support-tickets~1{id}~1assignment'
+  /admin/support-tickets/{id}/classification:
+    $ref: './openapi-support-v1.yaml#/paths/~1admin~1support-tickets~1{id}~1classification'
+  /support-conversations:
+    $ref: './openapi-support-v1.yaml#/paths/~1support-conversations'
+  /support-conversations/{id}:
+    $ref: './openapi-support-v1.yaml#/paths/~1support-conversations~1{id}'
+  /support-conversations/{id}/messages:
+    $ref: './openapi-support-v1.yaml#/paths/~1support-conversations~1{id}~1messages'
+  /admin/support-conversations:
+    $ref: './openapi-support-v1.yaml#/paths/~1admin~1support-conversations'
+  /admin/support-conversations/{id}:
+    $ref: './openapi-support-v1.yaml#/paths/~1admin~1support-conversations~1{id}'
+  /admin/support-conversations/{id}/messages:
+    $ref: './openapi-support-v1.yaml#/paths/~1admin~1support-conversations~1{id}~1messages'
   /notifications:
     $ref: './openapi-notification-inbox-v1.json#/paths/~1notifications'
   /notifications/{id}/read:
@@ -188,7 +257,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/RegisterRequest'
+              $ref: '#/components/schemas/OnboardingRequest'
       responses:
         '201':
           description: Farm and owner registered
@@ -202,29 +271,6 @@ paths:
           $ref: '#/components/responses/Conflict'
         '503':
           description: Default subscription configuration unavailable; entire operation rolled back
-  /auth/register:
-    post:
-      tags: [Auth]
-      operationId: register
-      security: []
-      summary: Compatibility route for farm-first onboarding (farmName is required)
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/RegisterRequest'
-      responses:
-        '200':
-          description: Registered
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AuthResponseEnvelope'
-        '400':
-          $ref: '#/components/responses/InvalidInput'
-        '409':
-          $ref: '#/components/responses/Conflict'
   /auth/login:
     post:
       tags: [Auth]
@@ -418,11 +464,47 @@ paths:
                 $ref: '#/components/schemas/AuthResponseEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
+  /auth/passkey/reauthenticate:
+    post:
+      tags: [Auth]
+      operationId: reauthenticateForPasskey
+      summary: Verify the current password before enrolling a Passkey
+      description: Returns a single-use proof bound to the current account token version; expires after five minutes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasskeyReauthenticationRequest'
+      responses:
+        '200':
+          description: Password reverified; short-lived Passkey enrollment proof returned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyReauthenticationEnvelope'
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          description: Reauthentication rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /auth/passkey/register-options:
     post:
       tags: [Auth]
       operationId: createPasskeyRegisterOptions
       summary: Create Passkey registration options
+      parameters:
+        - name: X-Passkey-Reauth-Proof
+          in: header
+          required: true
+          description: Single-use proof from POST /auth/passkey/reauthenticate; expires after five minutes.
+          schema:
+            type: string
       responses:
         '200':
           description: Registration options
@@ -432,6 +514,12 @@ paths:
                 $ref: '#/components/schemas/PasskeyOptionsEnvelope'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '400':
+          description: Missing, expired, replayed or invalid reauthentication proof
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /auth/passkey/register-verify:
     post:
       tags: [Auth]
@@ -1172,7 +1260,7 @@ components:
           properties:
             success:
               const: false
-    RegisterRequest:
+    OnboardingRequest:
       type: object
       required: [username, email, password, farmName]
       properties:
@@ -1184,6 +1272,7 @@ components:
         email:
           type: string
           format: email
+          maxLength: 150
         password:
           type: string
           format: password
@@ -1201,6 +1290,26 @@ components:
           type: string
           maxLength: 500
       additionalProperties: false
+    PasskeyReauthenticationRequest:
+      type: object
+      required: [password]
+      properties:
+        password:
+          type: string
+          format: password
+          minLength: 1
+          maxLength: 72
+      additionalProperties: false
+    PasskeyReauthenticationResponse:
+      type: object
+      required: [proof, expiresAt]
+      properties:
+        proof:
+          type: string
+          description: Opaque single-use proof; do not log or persist it.
+        expiresAt:
+          type: string
+          format: date-time
     PasswordLoginRequest:
       type: object
       required: [usernameOrEmail, password]
@@ -1660,6 +1769,13 @@ components:
           properties:
             data:
               $ref: '#/components/schemas/AuthResponse'
+    PasskeyReauthenticationEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/PasskeyReauthenticationResponse'
     UserEnvelope:
       allOf:
         - $ref: '#/components/schemas/ApiResponse'
