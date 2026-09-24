@@ -9,6 +9,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import com.smartcattle.core_service.domain.sales.SalePreviewRetentionService;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.*;
@@ -25,6 +26,7 @@ class SaleTransactionIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
+    @Autowired SalePreviewRetentionService previewRetention;
     record Actor(String token,UUID farm,UUID user) {}
     Actor owner() throws Exception {
         assertThat(jdbc.queryForObject("select current_schema()",String.class)).isEqualTo("phase2a2_sales_verify");
@@ -58,6 +60,10 @@ class SaleTransactionIntegrationTest {
         assertThat(result.path("totalAmount").decimalValue()).isEqualByComparingTo("25510775.06");
         assertThat(result.path("cattleCount").asInt()).isEqualTo(1);
         assertThat(state(c)).isEqualTo("SOLD");
+        assertThat(jdbc.queryForObject("select payload is null from sale_previews where id=?",Boolean.class,
+                UUID.fromString(p.path("id").asText()))).isTrue();
+        assertThat(jdbc.queryForObject("select sale_transaction_id from sale_previews where id=?",UUID.class,
+                UUID.fromString(p.path("id").asText()))).isEqualTo(UUID.fromString(result.path("id").asText()));
         assertThat(jdbc.queryForObject("select effective_to from cattle_batch_memberships where farm_id=? and cattle_id=?",LocalDateTime.class,a.farm(),UUID.fromString(c)))
                 .isEqualTo(LocalDateTime.parse("2026-09-01T10:00:00"));
         assertThat(jdbc.queryForObject("select count(*) from cattle_exit_records where cattle_id=?",Integer.class,UUID.fromString(c))).isZero();
@@ -88,8 +94,18 @@ class SaleTransactionIntegrationTest {
     @Test void expiredPreviewAndForgedConfirmationAreRejected() throws Exception {
         Actor a=owner();var p=preview(a,List.of(line(cattle(a))));
         write(a,"/sale-transactions/confirm",Map.of("previewId",p.path("id").asText(),"totalAmount",1),400);
-        jdbc.update("update sale_previews set expires_at=now()-interval '1 minute' where id=?",UUID.fromString(p.path("id").asText()));
+        UUID previewId=UUID.fromString(p.path("id").asText());
+        jdbc.update("update sale_previews set expires_at=now()-interval '1 minute' where id=?",previewId);
         confirm(a,p,409);
+        previewRetention.reconcileNow();
+        assertThat(jdbc.queryForObject("select payload is null from sale_previews where id=?",Boolean.class,previewId)).isTrue();
+        assertThat(jdbc.queryForObject("select tombstone_expires_at > now()+interval '29 days' from sale_previews where id=?",
+                Boolean.class,previewId)).isTrue();
+        assertThat(jdbc.queryForObject("select count(*) from cattle_command_receipts where farm_id=? and method='POST' "
+                + "and route='/sale-transactions/preview' and response->>'id'=?",Integer.class,a.farm(),previewId.toString())).isZero();
+        jdbc.update("update sale_previews set tombstone_expires_at=now()-interval '1 second' where id=?",previewId);
+        previewRetention.reconcileNow();
+        assertThat(jdbc.queryForObject("select count(*) from sale_previews where id=?",Integer.class,previewId)).isZero();
     }
     @Test void tenantRoleAndCreatorBindingsAreEnforced() throws Exception {
         Actor a=owner(),b=owner();String c=cattle(a);var p=preview(a,List.of(line(c)));
@@ -187,6 +203,9 @@ class SaleTransactionIntegrationTest {
         Actor a=owner();String c=cattle(a);var p=preview(a,List.of(line(c)));
         var body=Map.of("previewId",p.path("id").asText());
         var first=call(as(post("/sale-transactions/confirm"),a).header("Idempotency-Key","confirm-key"),body,201);
+        assertThat(jdbc.queryForObject("select count(*) from cattle_command_receipts where farm_id=? and user_id=? "
+                + "and method='POST' and route='/sale-transactions/confirm' and command_key='confirm-key' and response is null",
+                Integer.class,a.farm(),a.user())).isEqualTo(1);
         assertThat(call(as(post("/sale-transactions/confirm"),a).header("Idempotency-Key","confirm-key"),body,201)).isEqualTo(first);
         call(as(post("/sale-transactions/confirm"),a).header("Idempotency-Key","confirm-key"),Map.of("previewId",UUID.randomUUID()),409);
         assertThatThrownBy(()->jdbc.update("update cattle_sale_items set price_per_kg=1 where cattle_id=?",UUID.fromString(c)))

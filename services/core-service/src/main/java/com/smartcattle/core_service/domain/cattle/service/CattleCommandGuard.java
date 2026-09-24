@@ -43,13 +43,20 @@ public class CattleCommandGuard {
             String hash=HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(json.writeValueAsBytes(request)));
             var stored=jdbc.query("SELECT request_hash,response::text FROM cattle_command_receipts WHERE farm_id=? AND user_id=? AND method=? AND route=? AND command_key=?",
                     (r,n)->new String[]{r.getString(1),r.getString(2)},farm,user,method,route,key);
+            boolean existingReceipt=!stored.isEmpty();
             if(!stored.isEmpty()) {
                 if(!stored.getFirst()[0].equals(hash)) throw new AppException(ErrorCode.CONFLICT,"Idempotency key was used with a different request");
-                return json.readValue(stored.getFirst()[1],type);
+                if(stored.getFirst()[1]!=null)return json.readValue(stored.getFirst()[1],type);
             }
             T result=action.get();
-            jdbc.update("INSERT INTO cattle_command_receipts(farm_id,user_id,method,route,command_key,request_hash,response) VALUES (?,?,?,?,?,?,?::jsonb)",
-                    farm,user,method,route,key,hash,json.writeValueAsString(result));
+            String response=json.writeValueAsString(result);
+            if(existingReceipt) {
+                jdbc.update("UPDATE cattle_command_receipts SET response=?::jsonb WHERE farm_id=? AND user_id=? AND method=? AND route=? AND command_key=?",
+                        response,farm,user,method,route,key);
+            } else {
+                jdbc.update("INSERT INTO cattle_command_receipts(farm_id,user_id,method,route,command_key,request_hash,response) VALUES (?,?,?,?,?,?,?::jsonb)",
+                        farm,user,method,route,key,hash,response);
+            }
             return result;
         } catch(JsonProcessingException | NoSuchAlgorithmException e) {
             throw new IllegalStateException("Cannot encode command receipt",e);
