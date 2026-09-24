@@ -13,12 +13,14 @@ import com.smartcattle.core_service.integration.ai.VisionClient;
 import com.smartcattle.core_service.integration.ai.VisionClientException;
 import com.smartcattle.core_service.integration.ai.VisionResult;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.HexFormat;
 import java.util.UUID;
@@ -26,9 +28,11 @@ import java.util.UUID;
 import static com.smartcattle.core_service.domain.diagnosis.DiagnosisStorageException.Reason.INVALID_INPUT;
 
 @Service
+@Slf4j
 @RequiredArgsConstructor
 public class DiagnosisService {
     private static final byte[] PNG_SIGNATURE = {(byte) 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a};
+    private static final Duration UPLOAD_INTENT_LEASE = Duration.ofMinutes(5);
 
     private final TenantAccessPolicy access;
     private final CattleRepository cattle;
@@ -45,6 +49,7 @@ public class DiagnosisService {
         String mediaType = validateImagePart(image);
         byte[] bytes = readImage(image);
         String digest = sha256(bytes);
+        String normalizedNote = normalizeNote(note);
         UUID previewId = UUID.randomUUID();
         VisionResult result;
         try {
@@ -53,20 +58,31 @@ public class DiagnosisService {
             throw mapVision(ex);
         }
 
-        String objectKey = objectKey(farm, "diagnosis-previews", previewId, digest, mediaType);
+        String objectKey = DiagnosisImageObjectKeys.preview(farm, previewId, digest, mediaType);
+        Instant createdAt = Instant.now();
+        DiagnosisPreview value = DiagnosisPreview.createUploadingWithKey(previewId, farm, cattleId, actor, result,
+            digest, mediaType, objectKey, normalizedNote, createdAt, properties.previewTtl(), UPLOAD_INTENT_LEASE);
+        previews.insert(value);
+
         try {
             DiagnosisImageStorage.StoredImage stored = storage.putTemporary(objectKey, bytes, mediaType);
             if (stored == null || !objectKey.equals(stored.objectKey())) {
                 throw new DiagnosisStorageException(DiagnosisStorageException.Reason.UNKNOWN);
             }
         } catch (DiagnosisStorageException ex) {
+            markCleanupPending(value, ex);
             throw mapStorage(ex);
         }
 
-        Instant createdAt = Instant.now();
-        DiagnosisPreview value = DiagnosisPreview.createWithKey(previewId, farm, cattleId, actor, result, digest,
-            mediaType, objectKey, normalizeNote(note), createdAt, properties.previewTtl());
-        previews.insert(value);
+        try {
+            if (!previews.markStorageReady(value, Instant.now())) {
+                throw new AppException(ErrorCode.CONFLICT, "Diagnosis preview upload could not be finalized");
+            }
+        } catch (RuntimeException ex) {
+            markCleanupPending(value, ex);
+            throw ex;
+        }
+
         return new DiagnosisDtos.PreviewResponse(value.id(), value.cattleId(), value.result(), value.createdAt(),
             value.expiresAt(), true);
     }
@@ -80,6 +96,9 @@ public class DiagnosisService {
             return records.find(farm, current.id())
                 .orElseThrow(() -> new AppException(ErrorCode.CONFLICT, "Diagnosis history is incomplete"))
                 .response();
+        }
+        if (!current.storageReady()) {
+            throw new AppException(ErrorCode.CONFLICT, "Diagnosis preview is not ready to save");
         }
 
         UUID attempt = UUID.randomUUID();
@@ -98,7 +117,8 @@ public class DiagnosisService {
             throw new AppException(ErrorCode.CONFLICT, "Another save attempt is already in progress");
         }
 
-        String permanentKey = objectKey(farm, "diagnoses", saving.id(), saving.imageSha256(), saving.mediaType());
+        String permanentKey = DiagnosisImageObjectKeys.diagnosis(
+            farm, saving.id(), saving.imageSha256(), saving.mediaType());
         try {
             storage.promoteTemporary(saving.imageObjectKey(), permanentKey);
         } catch (DiagnosisStorageException ex) {
@@ -149,6 +169,16 @@ public class DiagnosisService {
         }
     }
 
+    private void markCleanupPending(DiagnosisPreview preview, RuntimeException originalFailure) {
+        try {
+            previews.markCleanupPending(preview.farmId(), preview.createdBy(), preview.id(), Instant.now());
+        } catch (RuntimeException cleanupFailure) {
+            if (cleanupFailure != originalFailure) originalFailure.addSuppressed(cleanupFailure);
+            log.warn("Diagnosis preview cleanup intent remains in upload recovery state ({})",
+                cleanupFailure.getClass().getSimpleName());
+        }
+    }
+
     private String validateImagePart(MultipartFile image) {
         if (image == null || image.isEmpty() || image.getSize() > properties.maxImageBytes()) {
             throw new AppException(ErrorCode.INVALID_INPUT, "Image is required and exceeds the allowed size");
@@ -187,11 +217,6 @@ public class DiagnosisService {
         } catch (NoSuchAlgorithmException ex) {
             throw new IllegalStateException("SHA-256 is not available", ex);
         }
-    }
-
-    private static String objectKey(UUID farm, String namespace, UUID id, String digest, String mediaType) {
-        return "farms/" + farm + "/" + namespace + "/" + id + "/" + digest
-            + ("image/jpeg".equals(mediaType) ? ".jpg" : ".png");
     }
 
     private static String normalizeNote(String note) {

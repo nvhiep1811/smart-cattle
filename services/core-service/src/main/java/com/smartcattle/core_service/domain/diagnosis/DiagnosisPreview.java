@@ -18,9 +18,11 @@ import static com.smartcattle.core_service.domain.diagnosis.DiagnosisPreviewExce
 public record DiagnosisPreview(
     UUID id, UUID farmId, UUID cattleId, UUID createdBy, VisionResult result,
     String imageSha256, String mediaType, String imageObjectKey, String note, Instant createdAt, Instant expiresAt,
-    State state, long version, UUID attemptToken, Instant leaseExpiresAt, UUID diagnosisId
+    State state, long version, UUID attemptToken, Instant leaseExpiresAt, UUID diagnosisId,
+    StorageState storageState, Instant storageLeaseExpiresAt, Instant nextCleanupAt, int cleanupAttemptCount
 ) {
     public enum State { PENDING_SAVE, SAVING, SAVED, EXPIRED }
+    public enum StorageState { UPLOADING, READY, CLEANUP_PENDING }
 
     public DiagnosisPreview {
         Objects.requireNonNull(id);
@@ -31,6 +33,7 @@ public record DiagnosisPreview(
         Objects.requireNonNull(createdAt);
         Objects.requireNonNull(expiresAt);
         Objects.requireNonNull(state);
+        Objects.requireNonNull(storageState);
         if (!expiresAt.isAfter(createdAt) || version < 0) {
             throw new IllegalArgumentException("Invalid preview lifetime or version");
         }
@@ -47,6 +50,16 @@ public record DiagnosisPreview(
             case SAVED -> version > 0 && attemptToken != null && leaseExpiresAt == null && id.equals(diagnosisId);
         };
         if (!validState) throw new IllegalArgumentException("Inconsistent preview state");
+        if (cleanupAttemptCount < 0 || nextCleanupAt == null) {
+            throw new IllegalArgumentException("Invalid image cleanup metadata");
+        }
+        boolean validStorageState = switch (storageState) {
+            case UPLOADING -> storageLeaseExpiresAt != null && storageLeaseExpiresAt.isAfter(createdAt)
+                && storageLeaseExpiresAt.equals(nextCleanupAt) && state != State.SAVED;
+            case READY -> storageLeaseExpiresAt == null && nextCleanupAt.equals(expiresAt);
+            case CLEANUP_PENDING -> storageLeaseExpiresAt == null && state != State.SAVED;
+        };
+        if (!validStorageState) throw new IllegalArgumentException("Inconsistent preview storage state");
     }
 
     /** Compatibility constructor for lifecycle tests created before storage-key persistence was added. */
@@ -55,7 +68,17 @@ public record DiagnosisPreview(
                             State state, long version, UUID attemptToken, Instant leaseExpiresAt, UUID diagnosisId) {
         this(id, farmId, cattleId, createdBy, result, imageSha256, mediaType,
             defaultObjectKey(id, imageSha256, mediaType), note, createdAt, expiresAt,
-            state, version, attemptToken, leaseExpiresAt, diagnosisId);
+            state, version, attemptToken, leaseExpiresAt, diagnosisId,
+            StorageState.READY, null, expiresAt, 0);
+    }
+
+    public DiagnosisPreview(UUID id, UUID farmId, UUID cattleId, UUID createdBy, VisionResult result,
+                            String imageSha256, String mediaType, String imageObjectKey, String note,
+                            Instant createdAt, Instant expiresAt, State state, long version,
+                            UUID attemptToken, Instant leaseExpiresAt, UUID diagnosisId) {
+        this(id, farmId, cattleId, createdBy, result, imageSha256, mediaType, imageObjectKey, note,
+            createdAt, expiresAt, state, version, attemptToken, leaseExpiresAt, diagnosisId,
+            StorageState.READY, null, expiresAt, 0);
     }
 
     public static DiagnosisPreview create(UUID id, UUID farm, UUID cattle, UUID actor,
@@ -71,7 +94,43 @@ public record DiagnosisPreview(
                                                  String imageObjectKey, String note, Instant now, Duration ttl) {
         positive(ttl);
         return new DiagnosisPreview(id, farm, cattle, actor, result, imageSha256, mediaType, imageObjectKey, note,
-            now, now.plus(ttl), State.PENDING_SAVE, 0, null, null, null);
+            now, now.plus(ttl), State.PENDING_SAVE, 0, null, null, null,
+            StorageState.READY, null, now.plus(ttl), 0);
+    }
+
+    public static DiagnosisPreview createUploadingWithKey(UUID id, UUID farm, UUID cattle, UUID actor,
+                                                          VisionResult result, String imageSha256, String mediaType,
+                                                          String imageObjectKey, String note, Instant now,
+                                                          Duration ttl, Duration uploadLease) {
+        positive(ttl);
+        positive(uploadLease);
+        Instant leaseEnd = now.plus(uploadLease);
+        return new DiagnosisPreview(id, farm, cattle, actor, result, imageSha256, mediaType, imageObjectKey, note,
+            now, now.plus(ttl), State.PENDING_SAVE, 0, null, null, null,
+            StorageState.UPLOADING, leaseEnd, leaseEnd, 0);
+    }
+
+    public boolean storageReady() { return storageState == StorageState.READY; }
+
+    public DiagnosisPreview storageReady(Instant now) {
+        if (storageState != StorageState.UPLOADING || !now.isBefore(storageLeaseExpiresAt)) {
+            throw new IllegalStateException("Upload intent is no longer active");
+        }
+        return withStorage(StorageState.READY, null, expiresAt, 0);
+    }
+
+    public DiagnosisPreview cleanupPending(Instant now) {
+        if (state == State.SAVED || state == State.SAVING) {
+            throw new IllegalStateException("A saved or active preview cannot be marked for cleanup");
+        }
+        return withStorage(StorageState.CLEANUP_PENDING, null, now, cleanupAttemptCount);
+    }
+
+    public DiagnosisPreview deferCleanup(Instant nextAttemptAt) {
+        if (storageState != StorageState.CLEANUP_PENDING || state == State.SAVED || state == State.SAVING) {
+            throw new IllegalStateException("Preview is not eligible for cleanup retry");
+        }
+        return withStorage(StorageState.CLEANUP_PENDING, null, nextAttemptAt, Math.incrementExact(cleanupAttemptCount));
     }
 
     public void authorize(UUID farm, UUID actor) {
@@ -83,6 +142,7 @@ public record DiagnosisPreview(
         authorize(farm, actor);
         time(now);
         if (state == State.SAVED) return this;
+        if (!storageReady()) throw new DiagnosisPreviewException(NOT_ACCESSIBLE);
         Objects.requireNonNull(token);
         positive(lease);
         if (lease.compareTo(Duration.ofMinutes(5)) > 0) throw new IllegalArgumentException("Save lease exceeds five minutes");
@@ -125,7 +185,15 @@ public record DiagnosisPreview(
 
     private DiagnosisPreview transition(State next, UUID token, Instant leaseEnd, UUID savedId) {
         return new DiagnosisPreview(id, farmId, cattleId, createdBy, result, imageSha256, mediaType, imageObjectKey, note,
-            createdAt, expiresAt, next, Math.incrementExact(version), token, leaseEnd, savedId);
+            createdAt, expiresAt, next, Math.incrementExact(version), token, leaseEnd, savedId,
+            storageState, storageLeaseExpiresAt, nextCleanupAt, cleanupAttemptCount);
+    }
+
+    private DiagnosisPreview withStorage(StorageState nextStorageState, Instant storageLeaseEnd,
+                                        Instant cleanupAt, int attemptCount) {
+        return new DiagnosisPreview(id, farmId, cattleId, createdBy, result, imageSha256, mediaType, imageObjectKey, note,
+            createdAt, expiresAt, state, Math.incrementExact(version), attemptToken, leaseExpiresAt, diagnosisId,
+            nextStorageState, storageLeaseEnd, cleanupAt, attemptCount);
     }
 
     private void time(Instant now) {

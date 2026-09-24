@@ -3,6 +3,7 @@ package com.smartcattle.core_service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartcattle.core_service.domain.diagnosis.DiagnosisPreview;
+import com.smartcattle.core_service.domain.diagnosis.DiagnosisPreviewCleanupTask;
 import com.smartcattle.core_service.domain.diagnosis.DiagnosisPreviewRepository;
 import com.smartcattle.core_service.integration.ai.VisionResult;
 import org.junit.jupiter.api.AfterEach;
@@ -95,6 +96,83 @@ class DiagnosisPreviewPersistenceIntegrationTest {
         assertThat(repository.find(UUID.randomUUID(), owner.user(), value.id())).isEmpty();
         assertThat(repository.find(owner.farm(), UUID.randomUUID(), value.id())).isEmpty();
         assertThat(jdbc.queryForObject("select count(*) from health_records where farm_id=?", Integer.class, owner.farm())).isZero();
+    }
+
+    @Test void uploadIntentPersistsBeforeStorageAndRemainsClaimableForCleanup() throws Exception {
+        var owner = owner();
+        UUID previewId = UUID.randomUUID();
+        String digest = "b".repeat(64);
+        String key = "farms/%s/diagnosis-previews/%s/%s.png".formatted(owner.farm(), previewId, digest);
+        var intent = DiagnosisPreview.createUploadingWithKey(previewId, owner.farm(), owner.cattle(), owner.user(),
+            preview(owner).result(), digest, "image/png", key, null, NOW, Duration.ofMinutes(15), Duration.ofMinutes(5));
+        repository.insert(intent);
+
+        assertThat(repository.find(owner.farm(), owner.user(), previewId)).contains(intent);
+        assertThat(repository.findDueForCleanup(NOW.plus(Duration.ofMinutes(4)), 25)).isEmpty();
+        var due = repository.findDueForCleanup(NOW.plus(Duration.ofMinutes(5)), 25);
+        assertThat(due).containsExactly(new DiagnosisPreviewCleanupTask(previewId, owner.farm(), key, 0, 0,
+            DiagnosisPreview.StorageState.UPLOADING, DiagnosisPreview.State.PENDING_SAVE, null, null,
+            "farms/%s/diagnoses/%s/%s.png".formatted(owner.farm(), previewId, digest)));
+
+        assertThat(repository.claimCleanup(due.getFirst(), NOW.plus(Duration.ofMinutes(5)),
+            NOW.plus(Duration.ofMinutes(10)))).isTrue();
+        var retained = repository.find(owner.farm(), owner.user(), previewId).orElseThrow();
+        assertThat(retained.storageState()).isEqualTo(DiagnosisPreview.StorageState.CLEANUP_PENDING);
+        assertThat(repository.deleteAfterCleanup(previewId)).isEqualTo(1);
+        assertThat(repository.find(owner.farm(), owner.user(), previewId)).isEmpty();
+    }
+
+    @Test void readyPreviewBecomesCleanupIntentOnlyAfterItsExpiry() throws Exception {
+        var owner = owner();
+        UUID previewId = UUID.randomUUID();
+        String digest = "c".repeat(64);
+        String key = "farms/%s/diagnosis-previews/%s/%s.png".formatted(owner.farm(), previewId, digest);
+        var intent = DiagnosisPreview.createUploadingWithKey(previewId, owner.farm(), owner.cattle(), owner.user(),
+            preview(owner).result(), digest, "image/png", key, null, NOW, Duration.ofMinutes(15), Duration.ofMinutes(5));
+        repository.insert(intent);
+
+        assertThat(repository.markStorageReady(intent, NOW.plusSeconds(30))).isTrue();
+        assertThat(repository.findDueForCleanup(NOW.plus(Duration.ofMinutes(14)), 25)).isEmpty();
+        var due = repository.findDueForCleanup(NOW.plus(Duration.ofMinutes(15)), 25);
+        assertThat(due).singleElement().satisfies(task -> {
+            assertThat(task.previewId()).isEqualTo(previewId);
+            assertThat(task.storageState()).isEqualTo(DiagnosisPreview.StorageState.READY);
+            assertThat(task.previewState()).isEqualTo(DiagnosisPreview.State.PENDING_SAVE);
+        });
+    }
+
+    @Test void staleSavingPreviewBecomesFencedCleanupIntentAfterLeaseAndStorageGrace() throws Exception {
+        var owner = owner();
+        var pending = preview(owner);
+        repository.insert(pending);
+        var saving = pending.reserve(owner.farm(), owner.user(), UUID.randomUUID(), NOW, Duration.ofSeconds(30));
+        assertThat(repository.compareAndSet(pending, saving)).isTrue();
+
+        Instant leaseExpiredAt = saving.leaseExpiresAt();
+        assertThat(repository.findDueForCleanup(leaseExpiredAt.plus(Duration.ofMinutes(3)).minusSeconds(1), 25))
+            .isEmpty();
+
+        Instant cleanupAt = leaseExpiredAt.plus(Duration.ofMinutes(3));
+        var due = repository.findDueForCleanup(cleanupAt, 25);
+        assertThat(due).singleElement().satisfies(task -> {
+            assertThat(task.previewId()).isEqualTo(saving.id());
+            assertThat(task.previewState()).isEqualTo(DiagnosisPreview.State.SAVING);
+            assertThat(task.leaseExpiresAt()).isEqualTo(leaseExpiredAt);
+            assertThat(task.attemptToken()).isEqualTo(saving.attemptToken());
+            assertThat(task.permanentObjectKey()).isEqualTo("farms/%s/diagnoses/%s/%s.png"
+                .formatted(owner.farm(), saving.id(), saving.imageSha256()));
+        });
+
+        var task = due.getFirst();
+        assertThat(repository.claimCleanup(task, cleanupAt, cleanupAt.plus(Duration.ofMinutes(5)))).isTrue();
+        var fenced = repository.find(owner.farm(), owner.user(), saving.id()).orElseThrow();
+        assertThat(fenced.state()).isEqualTo(DiagnosisPreview.State.EXPIRED);
+        assertThat(fenced.attemptToken()).isNull();
+        assertThat(fenced.leaseExpiresAt()).isNull();
+        assertThat(fenced.storageState()).isEqualTo(DiagnosisPreview.StorageState.CLEANUP_PENDING);
+        var lateCompletion = saving.complete(saving.attemptToken(), leaseExpiredAt.minusSeconds(1));
+        assertThat(repository.compareAndSet(saving, lateCompletion)).isFalse();
+        assertThat(repository.claimCleanup(task, cleanupAt, cleanupAt.plus(Duration.ofMinutes(5)))).isFalse();
     }
 
     @Test void simultaneousReservationsHaveExactlyOneDatabaseWinner() throws Exception {

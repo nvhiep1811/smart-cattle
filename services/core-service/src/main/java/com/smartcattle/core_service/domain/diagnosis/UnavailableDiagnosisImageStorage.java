@@ -8,6 +8,16 @@ public final class UnavailableDiagnosisImageStorage implements DiagnosisImageSto
     }
 
     @Override
+    public void deleteTemporary(String objectKey) {
+        throw new DiagnosisStorageException(DiagnosisStorageException.Reason.NOT_CONFIGURED);
+    }
+
+    @Override
+    public void deletePermanent(String objectKey) {
+        throw new DiagnosisStorageException(DiagnosisStorageException.Reason.NOT_CONFIGURED);
+    }
+
+    @Override
     public void promoteTemporary(String temporaryKey, String permanentKey) {
         throw new DiagnosisStorageException(DiagnosisStorageException.Reason.NOT_CONFIGURED);
     }
