@@ -4,8 +4,19 @@ import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { formatDayLabel, formatTime } from '@/utils/format';
 
-// Consecutive messages from one sender within this gap share a single name/time header.
+// Consecutive messages from one sender within this gap stack as one group, chat-app style.
 const GROUP_GAP_MS = 5 * 60_000;
+
+const sameGroup = (a: ConversationMessage, b: ConversationMessage) =>
+  a.senderUserId === b.senderUserId &&
+  Date.parse(b.createdAt) - Date.parse(a.createdAt) < GROUP_GAP_MS;
+
+/** Rounded bubble whose corners on the sender's side tighten where it joins its neighbours. */
+const bubbleShape = (side: 'left' | 'right', joinsPrev: boolean, joinsNext: boolean) => {
+  const top = side === 'left' ? 'rounded-tl-md' : 'rounded-tr-md';
+  const bottom = side === 'left' ? 'rounded-bl-md' : 'rounded-br-md';
+  return `rounded-[20px] ${joinsPrev ? top : ''} ${joinsNext ? bottom : ''}`;
+};
 
 interface MessageThreadProps {
   conversation: Conversation;
@@ -78,50 +89,69 @@ export const MessageThread: React.FC<MessageThreadProps> = ({
       <ol className="m-0 p-0 list-none flex flex-col">
         {messages.map((m, i) => {
           const prev = messages[i - 1];
+          const next = messages[i + 1];
           const newDay = !prev || formatDayLabel(prev.createdAt) !== formatDayLabel(m.createdAt);
+          const joinsPrev = !newDay && sameGroup(prev, m);
+          const joinsNext =
+            !!next &&
+            formatDayLabel(next.createdAt) === formatDayLabel(m.createdAt) &&
+            sameGroup(m, next);
           const fromCustomer = m.senderUserId === conversation.openedBy;
-          const grouped =
-            !newDay &&
-            prev?.senderUserId === m.senderUserId &&
-            Date.parse(m.createdAt) - Date.parse(prev.createdAt) < GROUP_GAP_MS;
-          const sender = fromCustomer
-            ? customerName
-            : m.senderUserId === currentUserId
-              ? 'Bạn'
-              : 'Quản trị viên';
+          const mine = !fromCustomer && m.senderUserId === currentUserId;
+          const sender = fromCustomer ? customerName : mine ? 'Bạn' : 'Quản trị viên khác';
           return (
             <li key={m.id} className="flex flex-col">
               {newDay && (
-                <div className="flex justify-center py-3">
-                  <span className="px-3 py-1 rounded-full border border-line bg-surface text-[11px] leading-4 font-bold text-ink-muted">
+                <div className="flex justify-center pt-4 pb-2">
+                  <span className="text-[11px] leading-4 font-semibold text-ink-muted">
                     {formatDayLabel(m.createdAt)}
                   </span>
                 </div>
               )}
+              {/* Your own messages carry no name; another admin's are labelled once per group. */}
+              {!joinsPrev && !fromCustomer && !mine && (
+                <span className="self-end mt-3 mb-1 mr-3 text-[11px] leading-4 text-ink-muted">
+                  {sender}
+                </span>
+              )}
               <div
-                className={`flex gap-2.5 max-w-[min(560px,88%)] ${fromCustomer ? 'self-start' : 'self-end flex-row-reverse'} ${grouped ? 'mt-1' : 'mt-4'}`}
+                className={`flex items-end gap-2 max-w-[min(520px,80%)] ${
+                  fromCustomer ? 'self-start' : 'self-end'
+                } ${joinsPrev ? 'mt-0.5' : fromCustomer || mine ? 'mt-3' : ''}`}
               >
-                {fromCustomer ? (
-                  <Avatar name={customerName} size={32} className={grouped ? 'invisible' : ''} />
-                ) : null}
-                <div className={`flex flex-col gap-1 min-w-0 ${fromCustomer ? '' : 'items-end'}`}>
-                  {!grouped && (
-                    <span className="text-xs leading-4 text-ink-muted">
-                      <strong className="font-bold text-ink">{sender}</strong>{' '}
-                      <time dateTime={m.createdAt}>{formatTime(m.createdAt)}</time>
-                    </span>
-                  )}
-                  <p
-                    className={`m-0 px-4 py-2.5 text-sm leading-6 whitespace-pre-wrap break-words ${
-                      fromCustomer
-                        ? 'bg-surface border border-line text-ink rounded-2xl rounded-tl-md'
-                        : 'bg-brand-soft text-ink rounded-2xl rounded-tr-md'
-                    }`}
-                  >
-                    {m.content}
-                  </p>
-                </div>
+                {fromCustomer &&
+                  (joinsNext ? (
+                    <span className="w-7 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Avatar name={customerName} size={28} />
+                  ))}
+                <p
+                  className={`m-0 px-3.5 py-2 text-sm leading-[22px] whitespace-pre-wrap break-words ${bubbleShape(
+                    fromCustomer ? 'left' : 'right',
+                    joinsPrev,
+                    joinsNext,
+                  )} ${
+                    fromCustomer
+                      ? 'bg-surface-sunken text-ink'
+                      : mine
+                        ? 'bg-brand text-on-brand'
+                        : 'bg-brand-soft text-ink'
+                  }`}
+                >
+                  <span className="sr-only">{sender}: </span>
+                  {m.content}
+                </p>
               </div>
+              {!joinsNext && (
+                <time
+                  dateTime={m.createdAt}
+                  className={`mt-1 text-[11px] leading-4 text-ink-muted ${
+                    fromCustomer ? 'self-start ml-9' : 'self-end mr-1'
+                  }`}
+                >
+                  {formatTime(m.createdAt)}
+                </time>
+              )}
             </li>
           );
         })}

@@ -41,7 +41,7 @@ const ConversationPane: React.FC<{ id: string }> = ({ id }) => {
 
   return (
     <div className="flex flex-1 min-w-0 min-h-0">
-      <section className="flex flex-1 min-w-0 flex-col bg-ground">
+      <section className="flex flex-1 min-w-0 flex-col bg-surface">
         <header className="flex items-center gap-3 px-4 py-3.5 sm:px-6 border-b border-line bg-surface">
           <Link
             to={`/messages${search}`}

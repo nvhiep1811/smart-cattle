@@ -1,7 +1,6 @@
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { SendHorizontal } from 'lucide-react';
 import { ApiError } from '@/api/http';
-import { Button } from '@/components/ui/Button';
 import { useSendConversationMessage } from '@/hooks/queries/admin/useSupportConversations';
 
 const MAX_LENGTH = 10_000;
@@ -28,6 +27,15 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
   const [draft, setDraft] = useState('');
   const send = useSendConversationMessage(conversationId);
   const content = draft.trim();
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Grow with the text up to max-h-40, then scroll inside.
+  useLayoutEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight}px`;
+  }, [draft]);
 
   const submit = () => {
     if (!content || send.isPending) return;
@@ -41,49 +49,47 @@ export const MessageComposer: React.FC<MessageComposerProps> = ({
 
   return (
     <form
-      className="flex flex-col gap-2 m-0"
+      className="flex flex-col gap-1.5 m-0"
       onSubmit={(e) => {
         e.preventDefault();
         submit();
       }}
     >
-      <label htmlFor="reply" className="text-xs leading-4 text-ink-muted">
-        <strong className="font-bold text-ink">Trả lời</strong> · {recipient}
+      <label htmlFor="reply" className="sr-only">
+        Trả lời {recipient}
       </label>
-      <div className="flex flex-col gap-2 p-3 rounded-2xl border border-line-strong bg-surface focus-within:border-focus focus-within:ring-2 focus-within:ring-focus/20">
+      <div className="flex items-end gap-2 pl-4 pr-1.5 py-1.5 rounded-[24px] border border-line-strong bg-surface focus-within:border-focus focus-within:ring-2 focus-within:ring-focus/20">
         <textarea
           id="reply"
-          rows={3}
+          ref={textareaRef}
+          rows={1}
           maxLength={MAX_LENGTH}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+            // Enter sends, Shift+Enter breaks the line. Skip while an IME (Telex/VNI) is composing.
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
               submit();
             }
           }}
-          placeholder="Nhập nội dung trả lời…"
-          className="w-full resize-none border-0 bg-transparent p-0 text-sm leading-6 text-ink placeholder:text-ink-muted focus:outline-none"
+          placeholder={`Nhắn cho ${recipient}…`}
+          className="flex-1 min-w-0 max-h-40 resize-none border-0 bg-transparent py-2 text-sm leading-6 text-ink placeholder:text-ink-muted focus:outline-none"
         />
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-[11px] leading-4 text-ink-muted">
-            {draft.length > MAX_LENGTH * 0.9 ? (
-              `${draft.length}/${MAX_LENGTH} ký tự`
-            ) : (
-              <span className="hidden sm:inline">⌘/Ctrl + Enter để gửi</span>
-            )}
-          </span>
-          <Button
-            type="submit"
-            size="sm"
-            disabled={!content || send.isPending}
-            icon={<SendHorizontal className="w-4 h-4" aria-hidden="true" />}
-          >
-            {send.isPending ? 'Đang gửi…' : 'Gửi'}
-          </Button>
-        </div>
+        <button
+          type="submit"
+          disabled={!content || send.isPending}
+          aria-label={send.isPending ? 'Đang gửi' : 'Gửi'}
+          className="flex shrink-0 items-center justify-center w-10 h-10 rounded-full bg-brand text-on-brand cursor-pointer transition-colors hover:enabled:bg-brand-hover disabled:bg-surface-sunken disabled:text-ink-muted disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        >
+          <SendHorizontal className="w-[18px] h-[18px]" aria-hidden="true" />
+        </button>
       </div>
+      <span className="px-4 text-[11px] leading-4 text-ink-muted">
+        {draft.length > MAX_LENGTH * 0.9
+          ? `${draft.length}/${MAX_LENGTH} ký tự`
+          : 'Enter để gửi · Shift + Enter để xuống dòng'}
+      </span>
       {send.isError && (
         <p role="alert" className="m-0 text-xs leading-4 font-semibold text-danger">
           Chưa gửi được: {failureText(send.error)} Nội dung vẫn được giữ, bấm Gửi để thử lại.
