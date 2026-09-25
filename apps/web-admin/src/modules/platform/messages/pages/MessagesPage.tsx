@@ -99,7 +99,7 @@ const ConversationPane: React.FC<{ id: string }> = ({ id }) => {
       </section>
 
       {conversation.data && (
-        <aside className="hidden xl:block w-[320px] shrink-0 overflow-y-auto border-l border-line bg-surface px-5 py-6">
+        <aside className="relative hidden xl:block w-[320px] shrink-0 overflow-y-auto border-l border-line bg-surface px-5 py-6">
           <ConversationInfo conversation={conversation.data} farm={farm.data} />
         </aside>
       )}

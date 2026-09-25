@@ -102,7 +102,7 @@ export const ConversationList: React.FC<ConversationListProps> = ({
         </div>
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto px-2 pb-4 sm:px-3">
+      <div className="relative flex-1 min-h-0 overflow-y-auto px-2 pb-4 sm:px-3">
         <QueryState
           isLoading={isLoading}
           error={error}

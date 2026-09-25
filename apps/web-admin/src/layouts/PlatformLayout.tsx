@@ -131,7 +131,7 @@ export const PlatformLayout: React.FC = () => {
             {menuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
         </header>
-        <main className="flex-1 min-h-0 overflow-y-auto">
+        <main className="relative flex-1 min-h-0 overflow-y-auto">
           <Outlet />
         </main>
       </div>

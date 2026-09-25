@@ -75,7 +75,7 @@ export const MessageThread: React.FC<MessageThreadProps> = ({
     <div
       ref={scrollRef}
       onScroll={onScroll}
-      className="flex-1 min-h-0 overflow-y-auto px-4 py-5 sm:px-6"
+      className="relative flex-1 min-h-0 overflow-y-auto px-4 py-5 sm:px-6"
       role="log"
       aria-label={`Tin nhắn với ${customerName}`}
     >
