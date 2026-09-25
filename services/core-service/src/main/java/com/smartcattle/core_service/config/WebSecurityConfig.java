@@ -49,7 +49,7 @@ public class WebSecurityConfig {
                             objectMapper.writeValue(response.getOutputStream(), ApiResponse.error(ErrorCode.FORBIDDEN));
                         }))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.GET, "/service-plans").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/service-plans", "/provinces").permitAll()
                         // Public Auth Endpoints
                         .requestMatchers(
                                 "/onboarding/farms",

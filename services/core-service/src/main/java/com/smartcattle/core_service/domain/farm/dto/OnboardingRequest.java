@@ -8,4 +8,15 @@ public record OnboardingRequest(
         @NotBlank @Size(min = 8, max = 72) String password,
         @Size(max = 150) String displayName,
         @NotBlank @Size(max = 150) String farmName,
-        @Size(max = 500) String address) { }
+        @Size(max = 500) String address,
+        String provinceCode,
+        String countryCode) {
+    public OnboardingRequest(String username, String email, String password, String displayName,
+                             String farmName, String address) {
+        this(username, email, password, displayName, farmName, address, null, null);
+    }
+    public OnboardingRequest(String username, String email, String password, String displayName,
+                             String farmName, String address, String provinceCode) {
+        this(username, email, password, displayName, farmName, address, provinceCode, null);
+    }
+}

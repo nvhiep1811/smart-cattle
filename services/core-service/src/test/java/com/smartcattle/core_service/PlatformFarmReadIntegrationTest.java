@@ -48,18 +48,38 @@ class PlatformFarmReadIntegrationTest {
 
     @Test void adminCanReadSuspendedFarmMetadataWithoutOperationalData() throws Exception {
         UUID id = farm("Trang trại kiểm thử", "SUSPENDED");
-        jdbc.update("UPDATE farms SET address=? WHERE id=?", "Test address", id);
+        jdbc.update("UPDATE farms SET address=?, country_code='VN', province_code=? WHERE id=?", "Test address", "15", id);
         mvc.perform(get("/admin/farms/{id}", id).header("Authorization", "Bearer " + tokens.generateToken(actor(true))))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(id.toString()))
                 .andExpect(jsonPath("$.data.name").value("Trang trại kiểm thử"))
                 .andExpect(jsonPath("$.data.status").value("SUSPENDED"))
                 .andExpect(jsonPath("$.data.createdAt").exists())
-                .andExpect(jsonPath("$.data", aMapWithSize(6)))
+                .andExpect(jsonPath("$.data", aMapWithSize(9)))
                 .andExpect(jsonPath("$.data.address").value("Test address"))
+                .andExpect(jsonPath("$.data.countryCode").value("VN"))
+                .andExpect(jsonPath("$.data.provinceCode").value("15"))
+                .andExpect(jsonPath("$.data.provinceName").value("Tỉnh Lào Cai"))
                 .andExpect(jsonPath("$.data.version").value(0))
                 .andExpect(jsonPath("$.data.cattle").doesNotExist())
                 .andExpect(jsonPath("$.data.memberships").doesNotExist())
                 .andExpect(jsonPath("$.data.revenue").doesNotExist());
+        mvc.perform(get("/admin/farms").param("query", "Trang trại kiểm thử")
+                        .header("Authorization", "Bearer " + tokens.generateToken(actor(true))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].provinceCode").value("15"))
+                .andExpect(jsonPath("$.data.items[0].countryCode").value("VN"))
+                .andExpect(jsonPath("$.data.items[0].provinceName").value("Tỉnh Lào Cai"));
+    }
+
+    @Test void legacyFarmKeepsNullProvinceMetadata() throws Exception {
+        UUID id = farm("Unknown province", "ACTIVE");
+        mvc.perform(get("/admin/farms/{id}", id)
+                        .header("Authorization", "Bearer " + tokens.generateToken(actor(true))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", aMapWithSize(9)))
+                .andExpect(jsonPath("$.data.countryCode").value((String) null))
+                .andExpect(jsonPath("$.data.provinceCode").value((String) null))
+                .andExpect(jsonPath("$.data.provinceName").value((String) null));
     }
 
     @Test void listFiltersByLiteralNameAndStatusWithBoundedPagination() throws Exception {
