@@ -1,5 +1,4 @@
 import React, { useLayoutEffect, useRef } from 'react';
-import type { Conversation, ConversationMessage } from '@/api/admin/support';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { formatDayLabel, formatTime } from '@/utils/format';
@@ -7,7 +6,15 @@ import { formatDayLabel, formatTime } from '@/utils/format';
 // Consecutive messages from one sender within this gap stack as one group, chat-app style.
 const GROUP_GAP_MS = 5 * 60_000;
 
-const sameGroup = (a: ConversationMessage, b: ConversationMessage) =>
+/** Shape shared by support-conversation messages and ticket replies. */
+export interface ChatMessage {
+  id: string;
+  senderUserId: string;
+  content: string;
+  createdAt: string;
+}
+
+const sameGroup = (a: ChatMessage, b: ChatMessage) =>
   a.senderUserId === b.senderUserId &&
   Date.parse(b.createdAt) - Date.parse(a.createdAt) < GROUP_GAP_MS;
 
@@ -18,9 +25,10 @@ const bubbleShape = (side: 'left' | 'right', joinsPrev: boolean, joinsNext: bool
   return `rounded-[20px] ${joinsPrev ? top : ''} ${joinsNext ? bottom : ''}`;
 };
 
-interface MessageThreadProps {
-  conversation: Conversation;
-  messages: ConversationMessage[];
+interface ChatThreadProps {
+  messages: ChatMessage[];
+  /** The customer's user id: their messages sit on the left, everyone else's on the right. */
+  customerId: string;
   customerName: string;
   currentUserId?: string;
   hasOlder: boolean;
@@ -30,9 +38,10 @@ interface MessageThreadProps {
   stickToBottom: number;
 }
 
-export const MessageThread: React.FC<MessageThreadProps> = ({
-  conversation,
+// Chat-app style thread (support inbox, ticket replies): own messages right, customer left.
+export const ChatThread: React.FC<ChatThreadProps> = ({
   messages,
+  customerId,
   customerName,
   currentUserId,
   hasOlder,
@@ -96,7 +105,7 @@ export const MessageThread: React.FC<MessageThreadProps> = ({
             !!next &&
             formatDayLabel(next.createdAt) === formatDayLabel(m.createdAt) &&
             sameGroup(m, next);
-          const fromCustomer = m.senderUserId === conversation.openedBy;
+          const fromCustomer = m.senderUserId === customerId;
           const mine = !fromCustomer && m.senderUserId === currentUserId;
           const sender = fromCustomer ? customerName : mine ? 'Bạn' : 'Quản trị viên khác';
           return (

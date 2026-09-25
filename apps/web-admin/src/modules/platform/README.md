@@ -22,7 +22,10 @@ Page → hook in `src/hooks/queries/admin/` (TanStack Query) → function in `sr
 ## UI rules
 
 - Build from `src/components/ui` (Button, Card, Badge, Avatar, PageHeader, PageContainer,
-  EmptyState, QueryState) and design-system colour tokens — no hex values in components.
+  EmptyState, QueryState, SideSheet) and design-system colour tokens — no hex values in components.
 - Every data block handles loading, error, empty and data (`QueryState`).
 - Components used by two or more tabs move to `src/components/ui` or `src/components/domain`.
 - Format money and dates with `src/utils/format.ts`.
+- Inbox-style tabs (Tin nhắn, Ticket): one pane below `lg`, list + detail from `lg`, the
+  attributes panel docks from 1400px and opens in a `SideSheet` below that. Chat threads and
+  reply boxes come from `components/domain/ChatThread` and `ChatComposer`.

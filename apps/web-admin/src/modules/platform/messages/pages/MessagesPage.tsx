@@ -1,20 +1,22 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Info, MessageSquare, X } from 'lucide-react';
+import { ArrowLeft, Info, MessageSquare } from 'lucide-react';
+import { ChatComposer } from '@/components/domain/ChatComposer';
+import { ChatThread } from '@/components/domain/ChatThread';
 import { Avatar } from '@/components/ui/Avatar';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { QueryState } from '@/components/ui/QueryState';
+import { SideSheet } from '@/components/ui/SideSheet';
 import { useFarm, useFarmOptions, useFarmsById } from '@/hooks/queries/admin/useFarms';
 import {
   useConversation,
   useConversationMessages,
   useConversations,
+  useSendConversationMessage,
 } from '@/hooks/queries/admin/useSupportConversations';
 import { usePlatformSession } from '@/hooks/usePlatformSession';
 import { ConversationInfo } from '../components/ConversationInfo';
 import { ConversationList } from '../components/ConversationList';
-import { MessageComposer } from '../components/MessageComposer';
-import { MessageThread } from '../components/MessageThread';
 
 // Design: "Tin nhắn · Góp ý, khiếu nại, hỏi đáp" — https://claude.ai/artifact/B7xvqgUidP2a3RNhjZHMXW
 // Three panes on wide screens (inbox · thread · info); one pane at a time on phones.
@@ -28,16 +30,10 @@ const ConversationPane: React.FC<{ id: string }> = ({ id }) => {
   const conversation = useConversation(id);
   const farm = useFarm(conversation.data?.farmId);
   const thread = useConversationMessages(conversation.data);
+  const send = useSendConversationMessage(id);
   const [infoOpen, setInfoOpen] = useState(false);
   const [sentCount, setSentCount] = useState(0);
   const farmName = farm.data?.name ?? 'Trang trại';
-
-  useEffect(() => {
-    if (!infoOpen) return;
-    const close = (e: KeyboardEvent) => e.key === 'Escape' && setInfoOpen(false);
-    window.addEventListener('keydown', close);
-    return () => window.removeEventListener('keydown', close);
-  }, [infoOpen]);
 
   return (
     <div className="flex flex-1 min-w-0 min-h-0">
@@ -45,7 +41,7 @@ const ConversationPane: React.FC<{ id: string }> = ({ id }) => {
         <header className="flex items-center gap-3 px-4 py-3.5 sm:px-6 border-b border-line bg-surface">
           <Link
             to={`/messages${search}`}
-            className={`${iconButton} md:hidden`}
+            className={`${iconButton} lg:hidden`}
             aria-label="Về hộp thư"
           >
             <ArrowLeft className="w-4 h-4" />
@@ -60,7 +56,7 @@ const ConversationPane: React.FC<{ id: string }> = ({ id }) => {
           <button
             type="button"
             onClick={() => setInfoOpen(true)}
-            className={`${iconButton} xl:hidden`}
+            className={`${iconButton} min-[1400px]:hidden`}
             aria-label="Thông tin hội thoại"
           >
             <Info className="w-4 h-4" />
@@ -76,8 +72,8 @@ const ConversationPane: React.FC<{ id: string }> = ({ id }) => {
           }}
         >
           {conversation.data && (
-            <MessageThread
-              conversation={conversation.data}
+            <ChatThread
+              customerId={conversation.data.openedBy}
               messages={thread.messages}
               customerName={farmName}
               currentUserId={user?.id}
@@ -90,48 +86,31 @@ const ConversationPane: React.FC<{ id: string }> = ({ id }) => {
         </QueryState>
 
         <div className="px-4 pt-3 pb-4 sm:px-6 border-t border-line bg-surface">
-          <MessageComposer
-            conversationId={id}
+          <ChatComposer
             recipient={farmName}
-            onSent={() => setSentCount((n) => n + 1)}
+            onSend={async (content) => {
+              await send.mutateAsync(content);
+              setSentCount((n) => n + 1);
+            }}
           />
         </div>
       </section>
 
       {conversation.data && (
-        <aside className="relative hidden xl:block w-[320px] shrink-0 overflow-y-auto border-l border-line bg-surface px-5 py-6">
+        <aside className="relative hidden min-[1400px]:block w-[320px] shrink-0 overflow-y-auto border-l border-line bg-surface px-5 py-6">
           <ConversationInfo conversation={conversation.data} farm={farm.data} />
         </aside>
       )}
 
-      {infoOpen && conversation.data && (
-        <div
-          className="fixed inset-0 z-40 flex justify-end xl:hidden"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Thông tin hội thoại"
+      {conversation.data && (
+        <SideSheet
+          open={infoOpen}
+          onClose={() => setInfoOpen(false)}
+          title="Thông tin hội thoại"
+          className="min-[1400px]:hidden"
         >
-          <button
-            type="button"
-            className="absolute inset-0 bg-ink/30 cursor-default"
-            aria-label="Đóng"
-            onClick={() => setInfoOpen(false)}
-          />
-          <div className="relative w-[340px] max-w-[90%] h-full overflow-y-auto bg-surface px-5 py-5 shadow-xl">
-            <div className="flex items-center justify-between pb-4">
-              <span className="text-base leading-6 font-bold text-ink">Thông tin hội thoại</span>
-              <button
-                type="button"
-                onClick={() => setInfoOpen(false)}
-                className={iconButton}
-                aria-label="Đóng"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <ConversationInfo conversation={conversation.data} farm={farm.data} />
-          </div>
-        </div>
+          <ConversationInfo conversation={conversation.data} farm={farm.data} />
+        </SideSheet>
       )}
     </div>
   );
@@ -149,7 +128,7 @@ export const MessagesPage: React.FC = () => {
   return (
     <div className="h-full flex min-h-0">
       <aside
-        className={`${conversationId ? 'hidden md:flex' : 'flex'} w-full md:w-[320px] xl:w-[340px] shrink-0 flex-col border-r border-line bg-surface`}
+        className={`${conversationId ? 'hidden lg:flex' : 'flex'} w-full lg:w-[320px] xl:w-[340px] shrink-0 flex-col border-r border-line bg-surface`}
       >
         <ConversationList
           farmOptions={farmOptions.data ?? []}
@@ -174,7 +153,7 @@ export const MessagesPage: React.FC = () => {
       {conversationId ? (
         <ConversationPane key={conversationId} id={conversationId} />
       ) : (
-        <div className="hidden md:flex flex-1 items-center justify-center p-8 bg-ground">
+        <div className="hidden lg:flex flex-1 items-center justify-center p-8 bg-ground">
           <EmptyState
             icon={<MessageSquare className="w-6 h-6" aria-hidden="true" />}
             title="Chọn một hội thoại"
