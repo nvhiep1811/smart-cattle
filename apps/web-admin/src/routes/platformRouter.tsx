@@ -9,7 +9,8 @@ import { PlatformGuard } from './PlatformGuard';
 const tabs: Record<string, React.LazyExoticComponent<React.FC>> = {
   dashboard: lazy(() => import('@/modules/platform/dashboard/pages/DashboardPage')),
   users: lazy(() => import('@/modules/platform/users/pages/UsersPage')),
-  messages: lazy(() => import('@/modules/platform/messages/pages/MessagesPage')),
+  // Optional id opens one conversation: /messages/:conversationId
+  'messages/:conversationId?': lazy(() => import('@/modules/platform/messages/pages/MessagesPage')),
   tickets: lazy(() => import('@/modules/platform/tickets/pages/TicketsPage')),
   settings: lazy(() => import('@/modules/platform/settings/pages/SettingsPage')),
 };

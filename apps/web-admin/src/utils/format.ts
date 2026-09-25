@@ -34,3 +34,29 @@ export const formatDate = (iso: string | null | undefined) =>
 /** ISO instant → "15:48 · 24/09/2026" */
 export const formatDateTime = (iso: string | null | undefined) =>
   iso ? `${timeFmt.format(new Date(iso))} · ${dateFmt.format(new Date(iso))}` : '—';
+
+/** ISO instant → "15:48" */
+export const formatTime = (iso: string | null | undefined) =>
+  iso ? timeFmt.format(new Date(iso)) : '—';
+
+const sameDay = (a: Date, b: Date) =>
+  a.getFullYear() === b.getFullYear() &&
+  a.getMonth() === b.getMonth() &&
+  a.getDate() === b.getDate();
+
+/** Inbox timestamp: "15:48" today, "Hôm qua", otherwise "24/09/2026". */
+export const formatInboxTime = (iso: string | null | undefined, now = new Date()) => {
+  if (!iso) return '—';
+  const date = new Date(iso);
+  if (sameDay(date, now)) return timeFmt.format(date);
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (sameDay(date, yesterday)) return 'Hôm qua';
+  return dateFmt.format(date);
+};
+
+/** Day divider in a chat thread: "Hôm nay", "Hôm qua", otherwise "24/09/2026". */
+export const formatDayLabel = (iso: string, now = new Date()) => {
+  const label = formatInboxTime(iso, now);
+  return label.includes(':') ? 'Hôm nay' : label;
+};

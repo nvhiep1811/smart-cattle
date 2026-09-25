@@ -21,4 +21,14 @@ for (const spec of specs) {
     { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] },
   );
 }
+// Format like the rest of the repo so regenerating an unchanged contract produces no diff.
+// src/api/generated is in .prettierignore, so point prettier at an ignore file that does not exist.
+execFileSync(
+  'pnpm',
+  ['exec', 'prettier', '--write', '--log-level', 'warn', '--ignore-path', 'none', outDir],
+  {
+    cwd: root,
+    stdio: ['ignore', 'ignore', 'inherit'],
+  },
+);
 console.log(`Generated ${specs.length} API type files in src/api/generated`);

@@ -15,8 +15,8 @@ Page → hook in `src/hooks/queries/admin/` (TanStack Query) → function in `sr
 `apiRequest()` in `src/api/http.ts`. Pages never call `fetch` directly.
 
 - Types: `src/api/generated/` from the backend OpenAPI (`pnpm --filter web-admin gen:api`).
-  Admin farms, tickets, support conversations and audit logs have no OpenAPI file yet; type them
-  by hand in `src/api/admin/*.ts` from `docs/api/phase2c*.md`.
+  Admin farms and audit logs: `platform-admin.ts`; tickets and support conversations: `support.ts`.
+  Re-export the schema types you need from `src/api/admin/*.ts`; pages never import generated files.
 - API not shipped yet: add a flag in `src/config/features.ts`; show "Chưa khả dụng", never fake numbers.
 
 ## UI rules
