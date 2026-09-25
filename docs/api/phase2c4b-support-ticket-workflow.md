@@ -1,5 +1,7 @@
 # Phase 2C.4b — Phản hồi, phân công và trạng thái ticket
 
+> Đây là checkpoint lịch sử. Quy tắc thành viên phản hồi ticket `RESOLVED` đã thay đổi: phải xác nhận hoặc mở lại trước. Xem [hợp đồng mới cho FE](phase2c4f-ticket-resolution.md) và [OpenAPI support](openapi-support-v1.yaml).
+
 Checkpoint tiếp theo: [Phase 2C.4c](phase2c4c-support-audit.md) đã đưa metadata audit ticket vào UC41. Phần phạm vi và bằng chứng bên dưới mô tả riêng thời điểm chốt 2C.4b.
 
 Base path `/api/v1`. Bổ sung cho `phase2c4a-support-tickets.md`; không thay đổi contract tạo/list/detail. Quy tắc workflow được người dùng duyệt trước khi triển khai. Trạng thái kiểm chứng nằm cuối tài liệu.

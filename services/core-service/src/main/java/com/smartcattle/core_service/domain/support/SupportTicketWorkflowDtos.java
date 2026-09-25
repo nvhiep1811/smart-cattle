@@ -13,6 +13,9 @@ import java.util.UUID;
 public final class SupportTicketWorkflowDtos {
     private SupportTicketWorkflowDtos() { }
     public record Reply(@NotBlank @Size(max = 10000) String content) { }
+    public record Accept(@NotNull @PositiveOrZero Long expectedVersion) { }
+    public record Reopen(@NotBlank @Size(max = 10000) String reason,
+            @NotNull @PositiveOrZero Long expectedVersion) { }
     public record ChangeStatus(@NotNull Status status, @NotNull @PositiveOrZero Long expectedVersion) { }
     public record Assign(@NotNull UUID assignedAdminId, @NotNull @PositiveOrZero Long expectedVersion) { }
     public record Classification(@NotNull Category category, @NotNull Priority priority,

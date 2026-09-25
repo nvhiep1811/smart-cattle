@@ -12,6 +12,7 @@ public final class SupportTicketDtos {
     public enum Category { TECHNICAL, ACCOUNT, BILLING, OTHER }
     public enum Priority { LOW, NORMAL, HIGH }
     public enum Status { OPEN, IN_PROGRESS, RESOLVED, CLOSED }
+    public enum SenderRole { MEMBER, ADMIN }
 
     public record CreateRequest(
             @NotBlank @Size(max = 200) String title,
@@ -21,9 +22,11 @@ public final class SupportTicketDtos {
 
     public record Summary(UUID id, UUID farmId, UUID createdBy, String title,
             Category category, Priority priority, Status status, UUID assignedAdminId,
-            Instant createdAt, Instant updatedAt, long version) { }
+            Instant createdAt, Instant updatedAt, long version,
+            SenderRole lastMessageBy, Instant lastMessageAt) { }
 
     public record Detail(UUID id, UUID farmId, UUID createdBy, String title, String content,
             Category category, Priority priority, Status status, UUID assignedAdminId,
-            Instant createdAt, Instant updatedAt, long version) { }
+            Instant createdAt, Instant updatedAt, long version,
+            SenderRole lastMessageBy, Instant lastMessageAt) { }
 }

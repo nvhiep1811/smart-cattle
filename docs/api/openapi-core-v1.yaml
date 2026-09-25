@@ -129,6 +129,10 @@ paths:
     $ref: './openapi-support-v1.yaml#/paths/~1support-tickets~1{id}'
   /support-tickets/{id}/messages:
     $ref: './openapi-support-v1.yaml#/paths/~1support-tickets~1{id}~1messages'
+  /support-tickets/{id}/accept:
+    $ref: './openapi-support-v1.yaml#/paths/~1support-tickets~1{id}~1accept'
+  /support-tickets/{id}/reopen:
+    $ref: './openapi-support-v1.yaml#/paths/~1support-tickets~1{id}~1reopen'
   /admin/support-tickets:
     $ref: './openapi-support-v1.yaml#/paths/~1admin~1support-tickets'
   /admin/support-tickets/{id}:

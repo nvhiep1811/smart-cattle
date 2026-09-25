@@ -100,6 +100,7 @@ paths:
       tags: [Support]
       operationId: replyToSupportTicket
       summary: Add a member reply
+      description: New replies are rejected while RESOLVED; the member must accept or reopen first. An already-recorded Idempotency-Key may still replay its original result.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -113,6 +114,58 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/TicketMessageEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/TicketNotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /support-tickets/{id}/accept:
+    parameters:
+      - $ref: '#/components/parameters/TicketId'
+      - $ref: '#/components/parameters/FarmContext'
+    post:
+      tags: [Support]
+      operationId: acceptMySupportTicketResolution
+      summary: Confirm the resolution and close my ticket
+      description: Only the creator may accept a RESOLVED ticket; CLOSED is terminal.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AcceptTicketRequest'}
+      responses:
+        '200':
+          description: Closed ticket detail.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TicketDetailEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/TicketNotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /support-tickets/{id}/reopen:
+    parameters:
+      - $ref: '#/components/parameters/TicketId'
+      - $ref: '#/components/parameters/FarmContext'
+    post:
+      tags: [Support]
+      operationId: reopenMySupportTicket
+      summary: Reopen my resolved ticket with a reason
+      description: Only the creator may reopen a RESOLVED ticket. The reason is added as a visible ticket message.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReopenTicketRequest'}
+      responses:
+        '200':
+          description: Reopened ticket detail.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TicketDetailEnvelope'}
         '400': {$ref: '#/components/responses/InvalidInput'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
@@ -135,7 +188,7 @@ paths:
         - $ref: '#/components/parameters/Size'
       responses:
         '200':
-          description: Platform-wide page of ticket summaries.
+          description: Platform-wide page of ticket summaries, ordered by latest ticket activity.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/TicketSummaryPageEnvelope'}
@@ -577,6 +630,17 @@ components:
       required: [content]
       properties:
         content: {type: string, minLength: 1, maxLength: 10000, description: Plain text; whitespace is trimmed and NUL is rejected.}
+    AcceptTicketRequest:
+      type: object
+      required: [expectedVersion]
+      properties:
+        expectedVersion: {type: integer, format: int64, minimum: 0}
+    ReopenTicketRequest:
+      type: object
+      required: [reason, expectedVersion]
+      properties:
+        reason: {type: string, minLength: 1, maxLength: 10000, description: Plain text; whitespace is trimmed and NUL is rejected.}
+        expectedVersion: {type: integer, format: int64, minimum: 0}
     ContentRequest:
       type: object
       required: [content]
@@ -603,7 +667,7 @@ components:
         expectedVersion: {type: integer, format: int64, minimum: 0}
     TicketSummary:
       type: object
-      required: [id, farmId, createdBy, title, category, priority, status, assignedAdminId, createdAt, updatedAt, version]
+      required: [id, farmId, createdBy, title, category, priority, status, assignedAdminId, createdAt, updatedAt, version, lastMessageBy, lastMessageAt]
       properties:
         id: {type: string, format: uuid}
         farmId: {type: string, format: uuid}
@@ -616,6 +680,8 @@ components:
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
         version: {type: integer, format: int64}
+        lastMessageBy: {type: [string, 'null'], enum: [MEMBER, ADMIN, null]}
+        lastMessageAt: {type: [string, 'null'], format: date-time}
     TicketDetail:
       allOf:
         - $ref: '#/components/schemas/TicketSummary'
