@@ -1,9 +1,10 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { getFarm, type PlatformFarm } from '@/api/admin/farms';
+import { getFarm, listFarms, type PlatformFarm } from '@/api/admin/farms';
 
 export const farmKeys = {
   all: ['admin', 'farms'] as const,
   detail: (id: string) => [...farmKeys.all, 'detail', id] as const,
+  options: () => [...farmKeys.all, 'options'] as const,
 };
 
 // Farm names change rarely; keep them for a few minutes across tabs.
@@ -14,6 +15,18 @@ export const useFarm = (id: string | undefined) =>
     queryKey: farmKeys.detail(id ?? ''),
     queryFn: () => getFarm(id!),
     enabled: !!id,
+    staleTime: FARM_STALE_MS,
+  });
+
+/**
+ * Farms for filter dropdowns, sorted by name. Loads the first 50 (the contract's page limit);
+ * switch to a searchable picker when the platform grows past that.
+ */
+export const useFarmOptions = () =>
+  useQuery({
+    queryKey: farmKeys.options(),
+    queryFn: () => listFarms({ size: 50 }),
+    select: (page) => [...page.items].sort((a, b) => a.name.localeCompare(b.name, 'vi')),
     staleTime: FARM_STALE_MS,
   });
 

@@ -12,7 +12,7 @@ import {
 
 export const supportKeys = {
   all: ['admin', 'support-conversations'] as const,
-  list: () => [...supportKeys.all, 'list'] as const,
+  list: (farmId?: string) => [...supportKeys.all, 'list', farmId ?? 'all'] as const,
   detail: (id: string) => [...supportKeys.all, 'detail', id] as const,
   messages: (id: string) => [...supportKeys.all, 'messages', id] as const,
 };
@@ -22,10 +22,10 @@ const LIST_POLL_MS = 30_000;
 const THREAD_POLL_MS = 10_000;
 
 /** Inbox, newest activity first. The API orders by creation time, so re-sort loaded pages. */
-export const useConversations = () => {
+export const useConversations = (farmId?: string) => {
   const query = useInfiniteQuery({
-    queryKey: supportKeys.list(),
-    queryFn: ({ pageParam }) => listConversations(pageParam),
+    queryKey: supportKeys.list(farmId),
+    queryFn: ({ pageParam }) => listConversations(pageParam, farmId),
     initialPageParam: 0,
     getNextPageParam: (last) =>
       last.page.page + 1 < last.page.totalPages ? last.page.page + 1 : undefined,
@@ -97,7 +97,7 @@ export const useSendConversationMessage = (id: string) => {
       attempt.current = null;
       void queryClient.invalidateQueries({ queryKey: supportKeys.messages(id) });
       void queryClient.invalidateQueries({ queryKey: supportKeys.detail(id) });
-      void queryClient.invalidateQueries({ queryKey: supportKeys.list() });
+      void queryClient.invalidateQueries({ queryKey: [...supportKeys.all, 'list'] });
     },
   });
 };

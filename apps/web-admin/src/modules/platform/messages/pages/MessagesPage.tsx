@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Info, MessageSquare, X } from 'lucide-react';
 import { Avatar } from '@/components/ui/Avatar';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { QueryState } from '@/components/ui/QueryState';
-import { useFarm, useFarmsById } from '@/hooks/queries/admin/useFarms';
+import { useFarm, useFarmOptions, useFarmsById } from '@/hooks/queries/admin/useFarms';
 import {
   useConversation,
   useConversationMessages,
@@ -24,6 +24,7 @@ const iconButton =
 
 const ConversationPane: React.FC<{ id: string }> = ({ id }) => {
   const { user } = usePlatformSession();
+  const { search } = useLocation();
   const conversation = useConversation(id);
   const farm = useFarm(conversation.data?.farmId);
   const thread = useConversationMessages(conversation.data);
@@ -42,7 +43,11 @@ const ConversationPane: React.FC<{ id: string }> = ({ id }) => {
     <div className="flex flex-1 min-w-0 min-h-0">
       <section className="flex flex-1 min-w-0 flex-col bg-ground">
         <header className="flex items-center gap-3 px-4 py-3.5 sm:px-6 border-b border-line bg-surface">
-          <Link to="/messages" className={`${iconButton} md:hidden`} aria-label="Về hộp thư">
+          <Link
+            to={`/messages${search}`}
+            className={`${iconButton} md:hidden`}
+            aria-label="Về hộp thư"
+          >
             <ArrowLeft className="w-4 h-4" />
           </Link>
           <Avatar name={farmName} size={40} />
@@ -134,7 +139,11 @@ const ConversationPane: React.FC<{ id: string }> = ({ id }) => {
 
 export const MessagesPage: React.FC = () => {
   const { conversationId } = useParams();
-  const inbox = useConversations();
+  const { search } = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const farmFilter = searchParams.get('farm') ?? undefined;
+  const farmOptions = useFarmOptions();
+  const inbox = useConversations(farmFilter);
   const farms = useFarmsById(inbox.conversations.map((c) => c.farmId));
 
   return (
@@ -143,6 +152,12 @@ export const MessagesPage: React.FC = () => {
         className={`${conversationId ? 'hidden md:flex' : 'flex'} w-full md:w-[320px] xl:w-[340px] shrink-0 flex-col border-r border-line bg-surface`}
       >
         <ConversationList
+          farmOptions={farmOptions.data ?? []}
+          farmFilter={farmFilter}
+          onFarmFilterChange={(farmId) =>
+            setSearchParams(farmId ? { farm: farmId } : {}, { replace: true })
+          }
+          linkSearch={search}
           conversations={inbox.conversations}
           total={inbox.total}
           farms={farms}

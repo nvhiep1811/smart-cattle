@@ -8,9 +8,9 @@ export type ConversationMessage = components['schemas']['ConversationMessage'];
 /** Largest page the contract allows; messages are ordered by ascending sequence. */
 export const MESSAGE_PAGE_SIZE = 50;
 
-export const listConversations = (page: number, size = 20) =>
+export const listConversations = (page: number, farmId?: string, size = 20) =>
   apiRequest<PageResponse<Conversation>>('/admin/support-conversations', {
-    query: { page, size },
+    query: { page, size, farmId },
   });
 
 export const getConversation = (id: string) =>

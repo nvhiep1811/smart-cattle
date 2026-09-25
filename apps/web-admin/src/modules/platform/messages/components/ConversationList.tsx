@@ -17,6 +17,11 @@ const fold = (text: string) =>
     .toLowerCase();
 
 interface ConversationListProps {
+  farmOptions: PlatformFarm[];
+  farmFilter?: string;
+  onFarmFilterChange: (farmId: string | undefined) => void;
+  /** Query string kept on conversation links so the filter survives opening one. */
+  linkSearch: string;
   conversations: Conversation[];
   total: number;
   farms: Map<string, PlatformFarm>;
@@ -30,6 +35,10 @@ interface ConversationListProps {
 }
 
 export const ConversationList: React.FC<ConversationListProps> = ({
+  farmOptions,
+  farmFilter,
+  onFarmFilterChange,
+  linkSearch,
   conversations,
   total,
   farms,
@@ -73,6 +82,24 @@ export const ConversationList: React.FC<ConversationListProps> = ({
             className="w-full pl-10 pr-3.5 py-2.5 rounded-2xl bg-surface-sunken border border-transparent text-sm leading-5 text-ink placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-focus focus-visible:bg-surface focus-visible:border-line-strong"
           />
         </label>
+        <div className="flex items-center gap-2">
+          <label htmlFor="inbox-farm" className="text-xs leading-4 font-bold text-ink-muted">
+            Trang trại
+          </label>
+          <select
+            id="inbox-farm"
+            value={farmFilter ?? ''}
+            onChange={(e) => onFarmFilterChange(e.target.value || undefined)}
+            className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-line-strong bg-surface text-sm leading-5 font-medium text-ink focus-visible:outline-2 focus-visible:outline-focus"
+          >
+            <option value="">Tất cả trang trại</option>
+            {farmOptions.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.name}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
       <div className="flex-1 min-h-0 overflow-y-auto px-2 pb-4 sm:px-3">
@@ -82,7 +109,7 @@ export const ConversationList: React.FC<ConversationListProps> = ({
           onRetry={onRetry}
           isEmpty={conversations.length === 0}
           empty={{
-            title: 'Chưa có tin nhắn nào',
+            title: farmFilter ? 'Trang trại này chưa có hội thoại' : 'Chưa có tin nhắn nào',
             description:
               'Khi chủ trại hoặc nhân viên gửi câu hỏi, góp ý hay khiếu nại, hội thoại sẽ hiện ở đây.',
           }}
@@ -100,7 +127,7 @@ export const ConversationList: React.FC<ConversationListProps> = ({
                 return (
                   <li key={c.id}>
                     <Link
-                      to={`/messages/${c.id}`}
+                      to={`/messages/${c.id}${linkSearch}`}
                       aria-current={active ? 'page' : undefined}
                       className={`grid grid-cols-[44px_minmax(0,1fr)_auto] gap-x-3 items-start p-3 rounded-2xl no-underline transition-colors focus-visible:outline-2 focus-visible:outline-focus ${
                         active ? 'bg-brand-soft' : 'hover:bg-surface-sunken'
