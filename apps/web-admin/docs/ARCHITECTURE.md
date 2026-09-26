@@ -127,8 +127,13 @@ apps/web-admin/
 │   │   │   ├── staff/                     # Cấp tài khoản Mobile (Kiểm soát hạn mức 10 acc/500k)
 │   │   │   │   └── pages/StaffManagementPage.tsx
 │   │   │   │
-│   │   │   └── billing/                   # Quản lý gói cước 500k & Cổng thanh toán VietQR
-│   │   │       └── pages/SubscriptionPage.tsx
+│   │   │   ├── billing/                   # Quản lý gói cước 500k & Cổng thanh toán VietQR
+│   │   │   │   └── pages/SubscriptionPage.tsx
+│   │   │   │
+│   │   │   └── support/                   # Hỗ trợ: ticket, xác nhận Đã ổn/Chưa ổn, chấm sao (API thật)
+│   │   │       ├── pages/SupportPage.tsx
+│   │   │       ├── components/            # ListPane, DetailPane, ActionBar, ReopenReasonForm, RateTicketDialog, NewTicketPane…
+│   │   │       └── README.md
 │   │   │
 │   │   └── platform/                      # 👑 4. Không gian Super Admin (Quản trị nền tảng SaaS)
 │   │       └── tenants/                   # Quản lý danh sách các trang trại khách hàng
@@ -158,10 +163,13 @@ apps/web-admin/
 
 ### 4.1. `src/contexts/` (Quản Lý State Toàn Cục)
 
-- **`AuthContext.tsx`**:
-  - Quản lý thông tin tài khoản đang đăng nhập (`User`), token và cờ `isAuthenticated`.
-  - Mặc định là `isAuthenticated: false` khi mở web lần đầu (khách không thể vào lén admin).
-  - Cung cấp hàm `login(email, role)`, `logout()`, `switchRole(role)`.
+- **`AuthContext.tsx`** (cổng trang trại):
+  - Phiên đăng nhập **thật** với Core API (`/auth/login`, `/auth/me`, `/onboarding/farms`); token lưu qua `api/apiClient.ts`.
+  - Cung cấp `user`, `apiUser` (kèm `memberships`), `login(usernameOrEmail, password, remember)`, `register(...)`, `logout()`.
+- **`FarmSessionContext.tsx`**:
+  - Danh sách trang trại của tài khoản (từ `memberships` + `GET /farms/{id}`) và **trang trại đang chọn** (gửi làm `X-Farm-Id`).
+  - `selectFarm(id)` đổi trại và xoá cache các query `tenant`. Dùng qua `hooks/useFarmSession.ts`.
+- **`ThemeContext.tsx`**: sáng/tối cho khung `/app`; bật class `dark` trên `<html>`, bộ màu tối nằm trong `styles/index.css`.
 - **`TenantContext.tsx`**:
   - Quản lý thông tin trang trại đang hoạt động (`currentFarm`), gói cước hiện tại (`subscription` - Mặc định gói `PRO_500K`).
   - Lưu trữ dung lượng tài nguyên đã dùng (`usage: { userCount: 8, cattleCount: 142... }`).
@@ -179,7 +187,7 @@ apps/web-admin/
 
 - **`MarketingLayout.tsx`**: Header & Footer công khai dành cho khách xem Landing page.
 - **`AuthLayout.tsx`**: Khung chia đôi màn hình hiện đại dành cho Form Login / Register.
-- **`AppLayout.tsx`**: Sidebar màu tối + Topbar có **Huy hiệu Quota (QuotaBadge)** dành cho Chủ trại quản lý đàn bò.
+- **`AppLayout.tsx`**: Khung cổng trang trại: cột điều hướng xanh (`layouts/tenant/TenantSidebar`: chọn trại, tab kính mờ + cỏ, thẻ nâng cấp, người dùng) và header (`TenantHeader`: tìm kiếm, sáng/tối, cài đặt, chuông). Menu khai báo ở `layouts/tenantNav.ts`. Trang đã làm lại theo token (hiện: Hỗ trợ) chiếm trọn vùng nội dung; các trang mock cũ tạm giữ khung tối riêng.
 - **`PlatformLayout.tsx`**: Sidebar riêng biệt dành cho Super Admin quản lý toàn bộ các khách hàng thuê SaaS.
 
 ### 4.4. `src/modules/` (Phân Chia Theo Domain Nghiệp Vụ)

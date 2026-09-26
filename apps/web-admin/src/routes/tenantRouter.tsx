@@ -23,6 +23,7 @@ import { SubscriptionPage } from '../modules/tenant/billing/pages/SubscriptionPa
 import { CattleListPage } from '../modules/tenant/cattle/pages/CattleListPage';
 import { ReportsAnalyticsPage } from '../modules/tenant/reports/pages/ReportsAnalyticsPage';
 import { HealthAiScanPage } from '../modules/tenant/health-ai/pages/HealthAiScanPage';
+import SupportPage from '../modules/tenant/support/pages/SupportPage';
 
 // Farm workspace (every host except admin.*). The Super Admin console has its own router: platformRouter.tsx.
 export const createTenantRouter = () =>
@@ -97,6 +98,9 @@ export const createTenantRouter = () =>
           path: 'settings',
           element: <SubscriptionPage />,
         },
+        { path: 'support', element: <SupportPage /> },
+        { path: 'support/new', element: <SupportPage /> },
+        { path: 'support/:ticketId', element: <SupportPage /> },
       ],
     },
 

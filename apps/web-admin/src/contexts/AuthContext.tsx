@@ -1,84 +1,89 @@
-import React, { useState, useEffect } from 'react';
-import type { User, AuthState, Role } from '../types/auth';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { clearAuthSession, getStoredToken, setAuthSession } from '../api/apiClient';
+import {
+  fetchCurrentUser,
+  loginWithPassword,
+  logoutSession,
+  registerFarm,
+  type OnboardingInput,
+} from '../api/authApi';
+import type { ApiUser } from '../types/api';
+import type { User } from '../types/auth';
 import { AuthContext } from './auth-context';
 
+// The farm portal's Core API session. Roles and farm access are re-checked by the server on every call;
+// the role shown here only drives navigation.
+const toUser = (me: ApiUser): User => {
+  const active = (me.memberships ?? []).filter((m) => m.status === 'ACTIVE');
+  return {
+    id: me.id,
+    email: me.email,
+    fullName: me.displayName || me.username,
+    role: active.some((m) => m.role === 'FARM_OWNER') ? 'FARM_OWNER' : 'FARM_STAFF',
+    status: 'ACTIVE',
+    createdAt: '',
+  };
+};
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [authState, setAuthState] = useState<AuthState>(() => {
-    const saved = localStorage.getItem('smartcattle_auth_user');
-    if (saved) {
-      try {
-        const user = JSON.parse(saved);
-        return { user, token: 'mock_jwt_token', isAuthenticated: true, isLoading: false };
-      } catch (e) {
-        console.error(e);
-      }
-    }
-    return {
-      user: null,
-      token: null,
-      isAuthenticated: false,
-      isLoading: false,
-    };
-  });
+  const [apiUser, setApiUser] = useState<ApiUser | null>(null);
+  const [isLoading, setIsLoading] = useState(() => Boolean(getStoredToken()));
 
   useEffect(() => {
-    if (authState.user) {
-      localStorage.setItem('smartcattle_auth_user', JSON.stringify(authState.user));
-    } else {
-      localStorage.removeItem('smartcattle_auth_user');
-    }
-  }, [authState.user]);
-
-  const login = async (email: string, role: Role = 'FARM_OWNER') => {
-    setAuthState((prev) => ({ ...prev, isLoading: true }));
-    // Giả lập gọi API login
-    await new Promise((res) => setTimeout(res, 400));
-    const user: User = {
-      id: 'usr_' + Date.now(),
-      email,
-      fullName:
-        role === 'SUPER_ADMIN' ? 'Admin Nền Tảng (SaaS Owner)' : 'Nguyễn Văn Hiệp (Chủ Trại Ba Vì)',
-      role,
-      tenantId: role === 'SUPER_ADMIN' ? undefined : 'farm_bavi_001',
-      status: 'ACTIVE',
-      createdAt: new Date().toISOString(),
+    if (!getStoredToken()) return;
+    let cancelled = false;
+    fetchCurrentUser()
+      .then((me) => {
+        if (!cancelled) setApiUser(me);
+      })
+      .catch(() => {
+        if (!cancelled) clearAuthSession();
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+    return () => {
+      cancelled = true;
     };
-    setAuthState({
+  }, []);
+
+  useEffect(() => {
+    const onExpired = () => setApiUser(null);
+    window.addEventListener('auth:session_expired', onExpired);
+    return () => window.removeEventListener('auth:session_expired', onExpired);
+  }, []);
+
+  const login = useCallback(async (usernameOrEmail: string, password: string, remember = true) => {
+    const auth = await loginWithPassword(usernameOrEmail, password);
+    setAuthSession(auth.token, auth.refreshToken, remember);
+    setApiUser(auth.user);
+  }, []);
+
+  const register = useCallback(async (input: OnboardingInput) => {
+    const auth = await registerFarm(input);
+    setAuthSession(auth.token, auth.refreshToken, true);
+    setApiUser(auth.user);
+  }, []);
+
+  const logout = useCallback(async () => {
+    await logoutSession();
+    clearAuthSession();
+    setApiUser(null);
+  }, []);
+
+  const value = useMemo(() => {
+    const user = apiUser ? toUser(apiUser) : null;
+    return {
       user,
-      token: 'mock_jwt_token',
-      isAuthenticated: true,
-      isLoading: false,
-    });
-  };
+      apiUser,
+      token: user ? getStoredToken() : null,
+      isAuthenticated: user !== null,
+      isLoading,
+      login,
+      register,
+      logout,
+    };
+  }, [apiUser, isLoading, login, register, logout]);
 
-  const logout = () => {
-    setAuthState({
-      user: null,
-      token: null,
-      isAuthenticated: false,
-      isLoading: false,
-    });
-    localStorage.removeItem('smartcattle_auth_user');
-  };
-
-  const switchRole = (newRole: Role) => {
-    if (authState.user) {
-      const updated: User = {
-        ...authState.user,
-        role: newRole,
-        tenantId: newRole === 'SUPER_ADMIN' ? undefined : 'farm_bavi_001',
-        fullName:
-          newRole === 'SUPER_ADMIN'
-            ? 'Admin Nền Tảng (SaaS Owner)'
-            : 'Nguyễn Văn Hiệp (Chủ Trại Ba Vì)',
-      };
-      setAuthState((prev) => ({ ...prev, user: updated }));
-    }
-  };
-
-  return (
-    <AuthContext.Provider value={{ ...authState, login, logout, switchRole }}>
-      {children}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };

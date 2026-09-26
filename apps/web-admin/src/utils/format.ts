@@ -60,3 +60,20 @@ export const formatDayLabel = (iso: string, now = new Date()) => {
   const label = formatInboxTime(iso, now);
   return label.includes(':') ? 'Hôm nay' : label;
 };
+
+const shortDate = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit' });
+
+/** ISO instant → "12:30 24/09" (compact, for steppers and timelines). */
+export const formatShortDateTime = (iso: string | null | undefined) =>
+  iso ? `${timeFmt.format(new Date(iso))} ${shortDate.format(new Date(iso))}` : '';
+
+/** Milliseconds → "3 ngày 22 giờ", "5 giờ 10 phút", "12 phút". */
+export const formatDuration = (ms: number) => {
+  const minutes = Math.max(0, Math.floor(ms / 60_000));
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor((minutes % 1440) / 60);
+  const mins = minutes % 60;
+  if (days > 0) return hours > 0 ? `${days} ngày ${hours} giờ` : `${days} ngày`;
+  if (hours > 0) return mins > 0 ? `${hours} giờ ${mins} phút` : `${hours} giờ`;
+  return `${mins} phút`;
+};

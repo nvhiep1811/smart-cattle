@@ -1,5 +1,16 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ApiError } from '../../../api/http';
+
+/** Onboarding needs a username ([A-Za-z0-9_.-]{3,50}); derive it from the email's local part. */
+const usernameFromEmail = (email: string) => {
+  const base = email
+    .trim()
+    .split('@')[0]
+    .replace(/[^A-Za-z0-9_.-]/g, '')
+    .slice(0, 50);
+  return base.length >= 3 ? base : `${base}_farm`.slice(0, 50);
+};
 import { useAuth } from '../../../hooks/useAuth';
 import { useLanguage } from '../../../hooks/useLanguage';
 import { ArrowRight, Eye, EyeOff } from 'lucide-react';
@@ -18,14 +29,36 @@ export const RegisterFarmForm: React.FC<RegisterFarmFormProps> = ({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const { login, isLoading } = useAuth();
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { register } = useAuth();
   const { t } = useLanguage();
   const navigate = useNavigate();
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
-    await login(email || 'chutrai@bavifarm.vn', 'FARM_OWNER');
-    navigate('/app');
+    setError(null);
+    setIsLoading(true);
+    try {
+      await register({
+        username: usernameFromEmail(email),
+        email: email.trim(),
+        password,
+        displayName: ownerName.trim() || undefined,
+        farmName: farmName.trim(),
+      });
+      navigate('/app', { replace: true });
+    } catch (err) {
+      setError(
+        err instanceof ApiError && err.status === 409
+          ? t('registerTaken')
+          : err instanceof ApiError && err.status === 400
+            ? t('registerInvalid')
+            : t('registerFailed'),
+      );
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -136,6 +169,12 @@ export const RegisterFarmForm: React.FC<RegisterFarmFormProps> = ({
         </div>
 
         {/* Nút Đăng Ký bình thường (Màu xanh ngọc #00875a) */}
+        {error && (
+          <p role="alert" className="text-xs sm:text-sm font-medium text-rose-600">
+            {error}
+          </p>
+        )}
+
         <div className="pt-2">
           <button
             type="submit"

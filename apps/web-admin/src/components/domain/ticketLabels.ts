@@ -1,4 +1,4 @@
-import type { TicketCategory, TicketPriority, TicketStatus } from '@/api/admin/tickets';
+import type { TicketCategory, TicketPriority, TicketStatus } from '@/api/tickets';
 import type { BadgeTone } from '@/components/ui/Badge';
 
 // Vietnamese labels for ticket enums, shared by the ticket list, detail and badges.
@@ -16,8 +16,18 @@ export const TICKET_CATEGORY: Record<TicketCategory, string> = {
   OTHER: 'Khác',
 };
 
+/** How the farm owner phrases priority when creating a ticket ("how badly is work affected"). */
+export const TICKET_IMPACT: Record<TicketPriority, { label: string; hint: string }> = {
+  LOW: { label: 'Vẫn dùng được', hint: 'Chỉ hơi bất tiện' },
+  NORMAL: { label: 'Bị ảnh hưởng', hint: 'Một số việc bị chặn' },
+  HIGH: { label: 'Không dùng được', hint: 'Trại phải dừng việc' },
+};
+
 export const TICKET_PRIORITY: Record<TicketPriority, string> = {
   LOW: 'Thấp',
   NORMAL: 'Thường',
   HIGH: 'Cao',
 };
+
+/** Short, human-readable ticket code shown in lists and headers: "#7F3A2C". */
+export const ticketCode = (id: string) => `#${id.replace(/-/g, '').slice(0, 6).toUpperCase()}`;

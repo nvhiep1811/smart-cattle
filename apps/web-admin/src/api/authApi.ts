@@ -21,3 +21,17 @@ export const logoutSession = async (): Promise<void> => {
     // Network failure on logout must not keep the user signed in locally.
   }
 };
+
+export interface OnboardingInput {
+  username: string;
+  email: string;
+  password: string;
+  displayName?: string;
+  farmName: string;
+  address?: string;
+  provinceCode?: string | null;
+}
+
+/** Creates the owner account and first farm; the response is a signed-in session. */
+export const registerFarm = (input: OnboardingInput) =>
+  apiRequest<AuthResponse>('/onboarding/farms', { method: 'POST', body: input, anonymous: true });

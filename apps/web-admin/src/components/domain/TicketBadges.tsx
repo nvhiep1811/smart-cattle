@@ -1,6 +1,6 @@
 import React from 'react';
 import { ArrowUp } from 'lucide-react';
-import type { TicketPriority, TicketStatus } from '@/api/admin/tickets';
+import type { TicketPriority, TicketStatus } from '@/api/tickets';
 import { Badge } from '@/components/ui/Badge';
 import { TICKET_STATUS } from './ticketLabels';
 

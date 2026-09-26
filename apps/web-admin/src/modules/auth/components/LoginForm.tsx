@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { ApiError } from '../../../api/http';
 import { useAuth } from '../../../hooks/useAuth';
 import { useLanguage } from '../../../hooks/useLanguage';
 import { Eye, EyeOff, LogIn } from 'lucide-react';
@@ -14,14 +15,33 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSwitchToRegister, isDark
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
-  const { login, isLoading } = useAuth();
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { login } = useAuth();
   const { t } = useLanguage();
   const navigate = useNavigate();
+  const location = useLocation();
+  const from =
+    (location.state as { from?: { pathname?: string } } | null)?.from?.pathname ?? '/app';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await login(email || 'chutrai@bavifarm.vn', 'FARM_OWNER');
-    navigate('/app');
+    setError(null);
+    setIsLoading(true);
+    try {
+      await login(email.trim(), password, rememberMe);
+      navigate(from, { replace: true });
+    } catch (err) {
+      setError(
+        err instanceof ApiError && (err.status === 401 || err.code === 'INVALID_CREDENTIALS')
+          ? t('loginInvalid')
+          : err instanceof ApiError && err.status === 429
+            ? t('loginRateLimited')
+            : t('loginFailed'),
+      );
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -50,7 +70,8 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSwitchToRegister, isDark
             {t('emailLabel')}
           </label>
           <input
-            type="email"
+            type="text"
+            autoComplete="username"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
@@ -73,6 +94,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSwitchToRegister, isDark
           <div className="relative">
             <input
               type={showPassword ? 'text' : 'password'}
+              autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
@@ -114,6 +136,12 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSwitchToRegister, isDark
             {t('forgotPassword')}
           </a>
         </div>
+
+        {error && (
+          <p role="alert" className="text-xs sm:text-sm font-medium text-rose-600">
+            {error}
+          </p>
+        )}
 
         {/* Nút Đăng Nhập bình thường (Màu đen #111827) */}
         <div className="pt-2">

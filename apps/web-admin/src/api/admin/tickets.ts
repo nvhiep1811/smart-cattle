@@ -1,23 +1,16 @@
-import type { components } from '@/api/generated/support';
 import { apiRequest, type PageResponse } from '@/api/http';
+import {
+  TICKET_MESSAGE_PAGE_SIZE,
+  type TicketCategory,
+  type TicketDetail,
+  type TicketMessage,
+  type TicketPriority,
+  type TicketStatus,
+  type TicketSummary,
+} from '@/api/tickets';
 
-// Contract: docs/api/openapi-support-v1.yaml (admin support tickets).
-export type TicketSummary = components['schemas']['TicketSummary'];
-export type TicketDetail = components['schemas']['TicketDetail'];
-export type TicketMessage = components['schemas']['TicketMessage'];
-export type TicketStatus = components['schemas']['TicketStatus'];
-export type TicketCategory = components['schemas']['TicketCategory'];
-export type TicketPriority = components['schemas']['TicketPriority'];
-
-export const TICKET_MESSAGE_PAGE_SIZE = 50;
-
-/** Server-side transitions; CLOSED is terminal. */
-export const NEXT_STATUSES: Record<TicketStatus, TicketStatus[]> = {
-  OPEN: ['IN_PROGRESS'],
-  IN_PROGRESS: ['RESOLVED'],
-  RESOLVED: ['IN_PROGRESS', 'CLOSED'],
-  CLOSED: [],
-};
+// Contract: docs/api/openapi-support-v1.yaml (admin support tickets). Shared types live in api/tickets.ts.
+export * from '@/api/tickets';
 
 export const listTickets = (params: { page: number; status?: TicketStatus; farmId?: string }) =>
   apiRequest<PageResponse<TicketSummary>>('/admin/support-tickets', {

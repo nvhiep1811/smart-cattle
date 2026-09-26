@@ -33,8 +33,42 @@
   --color-warning: #92400e;
   --color-danger: #be123c;
   --color-info: #115e59;
+  /* Farm portal navigation column. */
+  --color-nav: #006644;
+  --color-nav-active-ink: #00664a;
   --radius-shell: 36px;
   --shadow-shell: 0 25px 50px -12px rgba(2, 44, 34, 0.1);
+}
+
+/* Dark theme (farm portal, "moss"): the same tokens redefined, so components need no dark: variants. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+.dark {
+  color-scheme: dark;
+  --color-brand: #10b981;
+  --color-on-brand: #03170f;
+  --color-brand-hover: #34d399;
+  --color-brand-soft: #0f2a1f;
+  --color-brand-ink: #34d399;
+  --color-ground: #090d0b;
+  --color-surface: #111714;
+  --color-surface-sunken: #1a211d;
+  --color-field: #0d1310;
+  --color-ink: #f4f4f5;
+  --color-ink-muted: #a1a1aa;
+  --color-ink-placeholder: #71717a;
+  --color-line: #27272a;
+  --color-line-strong: #3f3f46;
+  --color-action: #f4f4f5;
+  --color-action-hover: #ffffff;
+  --color-on-action: #111827;
+  --color-focus: #34d399;
+  --color-success: #34d399;
+  --color-warning: #fbbf24;
+  --color-danger: #fb7185;
+  --color-info: #38bdf8;
+  --color-nav: #0b2a1f;
+  --color-nav-active-ink: #065f46;
 }
 
 @layer base {
