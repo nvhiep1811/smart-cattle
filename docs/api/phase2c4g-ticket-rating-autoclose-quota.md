@@ -9,7 +9,7 @@ No new Flyway migration (team rule while phase branches overlap): new columns we
 ## Member
 
 - `POST /support-tickets/{id}/accept` accepts optional `rating` (1–5) and `comment` (≤1000, needs a rating): `{"expectedVersion":2,"rating":4,"comment":"Xử lý nhanh"}`. Omit both to close without a rating. The rating cannot be changed later.
-- Ticket summary/detail add `resolvedAt`, `autoCloseAt`, `closedAt`, `closeReason` (`MEMBER_ACCEPTED`, `AUTO`, `ADMIN`); detail adds `rating`, `ratingComment`. Show the countdown from `autoCloseAt` while `RESOLVED`; it is null in every other state.
+- Ticket summary/detail add `resolvedAt`, `autoCloseAt`, `closedAt`, `closeReason` (`MEMBER_ACCEPTED`, `AUTO`, `ADMIN`); detail adds `rating`, `ratingComment`. Show the countdown from `autoCloseAt` while `RESOLVED`; it is null in every other state. `resolvedAt` stays set after the ticket closes (accepted, auto or admin) and is cleared only when the ticket is reopened.
 - A `RESOLVED` ticket the member does not confirm is closed by the server after 72h (`closeReason=AUTO`, no rating) and the member gets an inbox notification "Yêu cầu hỗ trợ đã tự đóng". A late accept/reopen then returns 409 — refetch the ticket.
 - Creation limits per member per farm: 3 active tickets (`OPEN`, `IN_PROGRESS`, `RESOLVED`) and 5 new tickets per local day (Asia/Ho_Chi_Minh). Over the limit, `POST /support-tickets` returns 409 with `code=SUPPORT_TICKET_QUOTA_EXCEEDED`.
 - `GET /support-tickets/quota` → `{activeCount, activeLimit, createdToday, dailyLimit, dailyResetsAt}` for the "2/3 đang mở · còn 4/5 lượt hôm nay" bar. Refetch it after create, accept, reopen.

@@ -482,7 +482,7 @@ export interface components {
       lastMessageAt: string | null;
       /**
        * Format: date-time
-       * @description Set while the ticket is RESOLVED.
+       * @description When the ticket was last resolved. Kept after it closes; cleared if the member or support reopens it.
        */
       resolvedAt: string | null;
       /**

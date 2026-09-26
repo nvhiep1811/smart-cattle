@@ -10,7 +10,7 @@ Close the member-facing gaps listed under "Not in this handoff" in `docs/api/pha
 
 Additions to `support_tickets` (all nullable, so existing inserts and step-migration tests keep working):
 
-- `resolved_at TIMESTAMPTZ` — set when the status becomes `RESOLVED`, cleared on any transition away from it.
+- `resolved_at TIMESTAMPTZ` — set when the status becomes `RESOLVED`, kept when it closes (only `RESOLVED` can close) so history still shows when it was solved, cleared when it goes back to `IN_PROGRESS`.
 - `closed_at TIMESTAMPTZ` and `close_reason VARCHAR(20) CHECK (close_reason IN ('MEMBER_ACCEPTED','AUTO','ADMIN'))` — set together (a check keeps them paired) by every service path that closes a ticket. The database does not tie them to `status`, because existing tests set `status` directly with SQL; the services are the only writers in production.
 - `rating SMALLINT CHECK (rating BETWEEN 1 AND 5)` and `rating_comment VARCHAR(1000)` — only with `close_reason='MEMBER_ACCEPTED'`; a comment requires a rating.
 - Partial index `idx_support_tickets_auto_close ON support_tickets(resolved_at) WHERE status='RESOLVED'`.

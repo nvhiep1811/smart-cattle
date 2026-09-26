@@ -704,7 +704,7 @@ components:
         version: {type: integer, format: int64}
         lastMessageBy: {type: [string, 'null'], enum: [MEMBER, ADMIN, null]}
         lastMessageAt: {type: [string, 'null'], format: date-time}
-        resolvedAt: {type: [string, 'null'], format: date-time, description: Set while the ticket is RESOLVED.}
+        resolvedAt: {type: [string, 'null'], format: date-time, description: When the ticket was last resolved. Kept after it closes; cleared if the member or support reopens it.}
         autoCloseAt: {type: [string, 'null'], format: date-time, description: When the server will close a RESOLVED ticket the member has not confirmed; null in other states.}
         closedAt: {type: [string, 'null'], format: date-time}
         closeReason: {type: [string, 'null'], enum: [MEMBER_ACCEPTED, AUTO, ADMIN, null]}

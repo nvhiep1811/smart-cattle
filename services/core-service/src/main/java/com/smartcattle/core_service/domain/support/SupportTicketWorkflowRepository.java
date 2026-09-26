@@ -74,16 +74,18 @@ public class SupportTicketWorkflowRepository {
     public void updateAndAudit(State before, UUID actor, String action, Status status, UUID assignee,
             CloseReason closeReason, Integer rating, String ratingComment) {
         boolean closing = status == Status.CLOSED && before.status() != Status.CLOSED;
-        // resolved_at survives replies while RESOLVED and is cleared on any move away from it.
+        // resolved_at survives replies while RESOLVED and is kept on close (only RESOLVED can close), so the
+        // history still shows when it was solved; reopening clears it.
         int changed = jdbc.update("""
                 UPDATE support_tickets SET status=?,assigned_admin_id=?,version=version+1,updated_at=CURRENT_TIMESTAMP,
-                    resolved_at=CASE WHEN ?='RESOLVED' THEN COALESCE(CASE WHEN status='RESOLVED' THEN resolved_at END, CURRENT_TIMESTAMP) END,
+                    resolved_at=CASE WHEN ?='RESOLVED' THEN COALESCE(CASE WHEN status='RESOLVED' THEN resolved_at END, CURRENT_TIMESTAMP)
+                        WHEN ?='CLOSED' THEN resolved_at END,
                     closed_at=CASE WHEN ? THEN CURRENT_TIMESTAMP ELSE closed_at END,
                     close_reason=CASE WHEN ? THEN ? ELSE close_reason END,
                     rating=CASE WHEN ? THEN ? ELSE rating END,
                     rating_comment=CASE WHEN ? THEN ? ELSE rating_comment END
                 WHERE id=? AND version=?
-                """, status.name(), assignee, status.name(),
+                """, status.name(), assignee, status.name(), status.name(),
                 closing, closing, closeReason == null ? null : closeReason.name(),
                 closing, rating, closing, ratingComment, before.id(), before.version());
         if (changed != 1) throw new AppException(ErrorCode.CONFLICT, "Ticket was changed by another request");

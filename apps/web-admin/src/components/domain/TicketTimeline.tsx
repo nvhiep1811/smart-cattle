@@ -81,7 +81,7 @@ export const TicketTimeline: React.FC<TimelineProps> = ({
         at: ticket.resolvedAt,
         tone: 'brand',
         icon: 'check',
-        text: 'Đã giải quyết, chờ bạn xác nhận',
+        text: ticket.status === 'RESOLVED' ? 'Đã giải quyết, chờ bạn xác nhận' : 'Đã giải quyết',
       });
     }
     if (ticket.status === 'CLOSED' && ticket.closedAt) {

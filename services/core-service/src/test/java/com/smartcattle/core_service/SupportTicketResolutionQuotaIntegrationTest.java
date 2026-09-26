@@ -113,7 +113,10 @@ class SupportTicketResolutionQuotaIntegrationTest {
                 .andExpect(jsonPath("$.data.rating").value(4))
                 .andExpect(jsonPath("$.data.ratingComment").value("Xử lý nhanh"))
                 .andExpect(jsonPath("$.data.autoCloseAt").isEmpty());
-        assertThat(detail().path("closedAt").isNull()).isFalse();
+        JsonNode closed = detail();
+        assertThat(closed.path("closedAt").isNull()).isFalse();
+        // Closing keeps the resolution time so the history still shows when it was solved.
+        assertThat(Instant.parse(closed.path("resolvedAt").asText())).isEqualTo(resolvedAt);
         // A second decision on a closed ticket is refused and does not rewrite the rating.
         accept(Map.of("expectedVersion", 3, "rating", 1)).andExpect(status().isConflict());
         assertThat(jdbc.queryForObject("SELECT rating FROM support_tickets WHERE id=?", Integer.class, ticket)).isEqualTo(4);
@@ -142,6 +145,7 @@ class SupportTicketResolutionQuotaIntegrationTest {
         transition(ticket, "RESOLVED", 5).andExpect(status().isOk());
         transition(ticket, "CLOSED", 6).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.closeReason").value("ADMIN"))
+                .andExpect(jsonPath("$.data.resolvedAt").isNotEmpty())
                 .andExpect(jsonPath("$.data.rating").isEmpty());
     }
 
@@ -157,6 +161,7 @@ class SupportTicketResolutionQuotaIntegrationTest {
 
         assertThat(jdbc.queryForMap("SELECT status,close_reason,version FROM support_tickets WHERE id=?", ticket))
                 .containsEntry("status", "CLOSED").containsEntry("close_reason", "AUTO").containsEntry("version", 3L);
+        assertThat(jdbc.queryForObject("SELECT resolved_at IS NOT NULL FROM support_tickets WHERE id=?", Boolean.class, ticket)).isTrue();
         assertThat(jdbc.queryForObject("SELECT status FROM support_tickets WHERE id=?", String.class, fresh)).isEqualTo("RESOLVED");
         assertThat(jdbc.queryForMap("SELECT actor_id,from_version,to_version FROM support_ticket_audit_logs WHERE ticket_id=? AND action='AUTO_CLOSE'", ticket))
                 .containsEntry("actor_id", null).containsEntry("from_version", 2L).containsEntry("to_version", 3L);
