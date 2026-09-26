@@ -1,5 +1,7 @@
 # Phase 2C.4a — Ticket hỗ trợ: tạo, danh sách và chi tiết
 
+> Đây là checkpoint lịch sử. Hợp đồng ticket hiện tại cho FE nằm ở [lát cắt xác nhận/mở lại](phase2c4f-ticket-resolution.md) và [OpenAPI support](openapi-support-v1.yaml); thứ tự danh sách nay theo `updatedAt DESC`.
+
 Trạng thái: hoàn tất slice tạo/list/detail, đã kiểm thử ngày 2026-09-15. Base path `/api/v1`.
 
 Bổ sung tiếp theo: [Phase 2C.4b — phản hồi, phân công và trạng thái](phase2c4b-support-ticket-workflow.md) đã được triển khai. Các giới hạn và bằng chứng bên dưới mô tả riêng checkpoint 2C.4a.

@@ -6,6 +6,10 @@ import com.smartcattle.core_service.domain.auth.service.AuthService;
 import com.smartcattle.core_service.domain.farm.dto.OnboardingRequest;
 import com.smartcattle.core_service.domain.farm.entity.*;
 import com.smartcattle.core_service.domain.farm.repository.*;
+import com.smartcattle.core_service.domain.geo.CountryCodePolicy;
+import com.smartcattle.core_service.domain.geo.ProvinceService;
+import com.smartcattle.core_service.common.exception.AppException;
+import com.smartcattle.core_service.common.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,8 +21,15 @@ public class OnboardingService {
     private final FarmRepository farms;
     private final FarmMembershipRepository memberships;
     private final DefaultSubscriptionRepository subscriptions;
+    private final CountryCodePolicy countries;
+    private final ProvinceService provinces;
     @Transactional
     public AuthResponse register(OnboardingRequest request) {
+        String countryCode = countries.requireKnown(request.countryCode() == null ? "VN" : request.countryCode());
+        String provinceCode = provinces.requireKnown(request.provinceCode());
+        if (provinceCode != null && !"VN".equals(countryCode)) {
+            throw new AppException(ErrorCode.INVALID_INPUT, "Province requires country VN");
+        }
         var identity = new RegisterRequest();
         identity.setUsername(request.username());
         identity.setEmail(request.email());
@@ -29,6 +40,8 @@ public class OnboardingService {
         var farm = new Farm();
         farm.setName(request.farmName().trim());
         farm.setAddress(request.address() == null ? null : request.address().trim());
+        farm.setProvinceCode(provinceCode);
+        farm.setCountryCode(countryCode);
         farms.saveAndFlush(farm);
         var membership = new FarmMembership();
         membership.setFarm(farm);

@@ -14,6 +14,10 @@ public class Farm {
     private String name;
     @Column(length = 500)
     private String address;
+    @Column(name = "province_code", length = 2)
+    private String provinceCode;
+    @Column(name = "country_code", length = 2)
+    private String countryCode;
     @Enumerated(EnumType.STRING) @Column(nullable = false, length = 20)
     private Status status = Status.ACTIVE;
     @Column(nullable = false, updatable = false)

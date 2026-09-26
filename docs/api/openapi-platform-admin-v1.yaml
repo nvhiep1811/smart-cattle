@@ -10,6 +10,34 @@ security:
 tags:
   - name: Platform Administration
 paths:
+  /admin/stats/regions:
+    get:
+      tags: [Platform Administration]
+      operationId: getRegionalFarmCounts
+      summary: Farm counts and applied subscription revenue by region
+      description: SUPER_ADMIN only. Farm counts use current locations and all farm statuses; newFarms uses the half-open [from,to) registration window. subscriptionRevenueVnd is the gross VND paid subscription amount from APPLIED settlements in the same window, grouped by immutable application-time location. It is not net accounting revenue and excludes cattle-sale and tenant operational data. UNKNOWN represents an unknown country in world scope or an unknown Vietnamese province in vn scope.
+      parameters:
+        - name: scope
+          in: query
+          description: world groups by ISO country code; vn groups only Vietnamese farms/payments by Vietnamese province. Defaults to vn.
+          schema: {type: string, enum: [world, vn], default: vn}
+        - name: from
+          in: query
+          description: ISO-8601 instant; supply together with to. Defaults to 30 days before the current UTC time when both are omitted.
+          schema: {type: string, format: date-time}
+        - name: to
+          in: query
+          description: Exclusive ISO-8601 instant; supply together with from. The maximum window is 366 days.
+          schema: {type: string, format: date-time}
+      responses:
+        '200':
+          description: Country or Vietnamese province buckets with farm counts or in-window subscription revenue, including UNKNOWN when applicable.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegionalStatsEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /admin/farms:
     get:
       tags: [Platform Administration]
@@ -196,14 +224,40 @@ components:
         totalPages: {type: integer, format: int64}
     PlatformFarm:
       type: object
-      required: [id, name, address, status, createdAt, version]
+      required: [id, name, address, status, createdAt, version, countryCode, provinceCode, provinceName]
       properties:
         id: {type: string, format: uuid}
         name: {type: string}
         address: {type: [string, 'null']}
+        countryCode: {type: [string, 'null'], description: Current ISO 3166-1 alpha-2 code or null for legacy unknown-country farms.}
+        provinceCode: {type: [string, 'null'], description: Current Vietnamese province code or null.}
+        provinceName: {type: [string, 'null'], description: Official province name or null.}
         status: {type: string, enum: [ACTIVE, SUSPENDED, CLOSED]}
         createdAt: {type: string, format: date-time}
         version: {type: integer, format: int64}
+    RegionalStatsItem:
+      type: object
+      required: [code, name, totalFarms, newFarms, subscriptionRevenueVnd]
+      properties:
+        code: {type: string, description: ISO 3166-1 alpha-2 country code for world scope, official province code for vn scope, or UNKNOWN.}
+        name: {type: string}
+        totalFarms: {type: integer, format: int64, minimum: 0}
+        newFarms: {type: integer, format: int64, minimum: 0}
+        subscriptionRevenueVnd: {type: integer, format: int64, minimum: 0, description: Gross VND paid amount from APPLIED subscription settlements in the requested window at their application-time region; excludes farm sales, refunds, fees and tax adjustments.}
+    RegionalStatsEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [from, to, items]
+              properties:
+                from: {type: string, format: date-time}
+                to: {type: string, format: date-time}
+                items:
+                  type: array
+                  items: {$ref: '#/components/schemas/RegionalStatsItem'}
     PlatformFarmAudit:
       type: object
       required: [id, farmId, actorId, fromStatus, toStatus, fromVersion, toVersion, reason, createdAt]

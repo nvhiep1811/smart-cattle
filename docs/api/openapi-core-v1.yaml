@@ -58,6 +58,8 @@ tags:
     description: SUPER_ADMIN-only farm metadata, status history and safe audit metadata.
   - name: Support
     description: Farm-member support requests and SUPER_ADMIN support workflows.
+  - name: Provinces
+    description: Public Vietnamese province and city reference catalog.
 security:
   - bearerAuth: []
 paths:
@@ -91,6 +93,20 @@ paths:
     $ref: './openapi-service-plan-admin-v1.yaml#/paths/~1admin~1service-plans~1{id}~1status'
   /service-plans:
     $ref: './openapi-service-plan-catalog-v1.yaml#/paths/~1service-plans'
+  /provinces:
+    get:
+      tags: [Provinces]
+      operationId: listProvinces
+      security: []
+      summary: List the 34 Vietnamese provinces and cities
+      description: Codes and names follow Decision 19/2025/QD-TTg. Returns a revalidatable 24-hour catalog.
+      responses:
+        '200':
+          description: Province catalog ordered by code; Cache-Control max-age=86400, public.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProvinceListEnvelope'
   /farms/{farmId}/subscription/active:
     $ref: './openapi-subscription-read-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1active'
   /sale-plans:
@@ -121,6 +137,8 @@ paths:
     $ref: './openapi-platform-admin-v1.yaml#/paths/~1admin~1farms~1{id}~1status'
   /admin/farms/{id}/status-history:
     $ref: './openapi-platform-admin-v1.yaml#/paths/~1admin~1farms~1{id}~1status-history'
+  /admin/stats/regions:
+    $ref: './openapi-platform-admin-v1.yaml#/paths/~1admin~1stats~1regions'
   /admin/audit-logs:
     $ref: './openapi-platform-admin-v1.yaml#/paths/~1admin~1audit-logs'
   /support-tickets:
@@ -129,6 +147,10 @@ paths:
     $ref: './openapi-support-v1.yaml#/paths/~1support-tickets~1{id}'
   /support-tickets/{id}/messages:
     $ref: './openapi-support-v1.yaml#/paths/~1support-tickets~1{id}~1messages'
+  /support-tickets/{id}/accept:
+    $ref: './openapi-support-v1.yaml#/paths/~1support-tickets~1{id}~1accept'
+  /support-tickets/{id}/reopen:
+    $ref: './openapi-support-v1.yaml#/paths/~1support-tickets~1{id}~1reopen'
   /admin/support-tickets:
     $ref: './openapi-support-v1.yaml#/paths/~1admin~1support-tickets'
   /admin/support-tickets/{id}:
@@ -622,6 +644,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/FarmEnvelope'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /farms/{farmId}/location:
+    patch:
+      tags: [Farms]
+      operationId: updateFarmLocation
+      summary: Update the farm's country or Vietnamese province (owner only)
+      parameters:
+        - $ref: '#/components/parameters/FarmId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateFarmLocationRequest'
+      responses:
+        '200':
+          description: Farm location updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FarmEnvelope'
+        '400':
+          $ref: '#/components/responses/InvalidInput'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
@@ -1289,6 +1337,14 @@ components:
         address:
           type: string
           maxLength: 500
+        countryCode:
+          type: [string, 'null']
+          pattern: '^[A-Z]{2}$'
+          description: ISO 3166-1 alpha-2 code; omitted or null defaults to VN for new farms.
+        provinceCode:
+          type: [string, 'null']
+          pattern: '^[0-9]{2}$'
+          description: Optional code from GET /provinces; only valid when countryCode is VN. Null or omitted leaves the province unknown.
       additionalProperties: false
     PasskeyReauthenticationRequest:
       type: object
@@ -1425,7 +1481,7 @@ components:
           enum: [ACTIVE, DISABLED]
     Farm:
       type: object
-      required: [id, name, status]
+      required: [id, name, status, countryCode, provinceCode]
       properties:
         id:
           type: string
@@ -1434,6 +1490,12 @@ components:
           type: string
         address:
           type: [string, 'null']
+        countryCode:
+          type: [string, 'null']
+          description: Current ISO 3166-1 alpha-2 country code; null for legacy farms with unknown country.
+        provinceCode:
+          type: [string, 'null']
+          description: Current Vietnamese province code, or null for an unknown province or a foreign country.
         createdAt:
           type: string
           format: date-time
@@ -1448,6 +1510,33 @@ components:
           type: string
           minLength: 1
           maxLength: 150
+    UpdateFarmLocationRequest:
+      type: object
+      minProperties: 1
+      properties:
+        countryCode:
+          type: string
+          pattern: '^[A-Z]{2}$'
+          description: ISO 3166-1 alpha-2 code. Null is rejected; omitting this field preserves the current country.
+        provinceCode:
+          type: [string, 'null']
+          pattern: '^[0-9]{2}$'
+          description: Valid code from GET /provinces when country is VN, or null to clear the province. Omission preserves it. Assigning a province to a legacy unknown-country farm sets country to VN.
+      additionalProperties: false
+    Province:
+      type: object
+      required: [code, name]
+      properties:
+        code: {type: string, pattern: '^[0-9]{2}$'}
+        name: {type: string}
+    ProvinceListEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data:
+              type: array
+              items: {$ref: '#/components/schemas/Province'}
     UpdateBarnRequest:
       type: object
       properties:
