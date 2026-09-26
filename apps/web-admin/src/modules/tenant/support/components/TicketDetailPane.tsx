@@ -135,9 +135,10 @@ export const TicketDetailPane: React.FC<{ ticketId: string }> = ({ ticketId }) =
                     <TicketInfoMenu ticket={t} />
                   </span>
                 </div>
-                {/* column-reverse keeps the scroll pinned to the newest entry */}
+                {/* column-reverse keeps the scroll pinned to the newest entry; mb-auto lifts a short
+                    thread to the top instead of leaving it at the bottom under empty space */}
                 <div className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto">
-                  <div className="px-6 py-5">
+                  <div className="mb-auto px-6 py-5">
                     <TicketTimeline
                       ticket={t}
                       messages={thread.messages}
