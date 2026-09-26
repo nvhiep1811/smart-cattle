@@ -36,7 +36,7 @@ export const UpgradeCard = () => {
   };
 
   return (
-    <div className="mt-auto p-4">
+    <div className="shrink-0 p-4">
       <section
         aria-labelledby="upsell-h"
         className="relative flex flex-col gap-3 rounded-2xl border-[1.5px] border-[#00875a] bg-white p-4 text-[#111827] shadow-[0_12px_28px_-14px_rgba(0,0,0,0.5)]"

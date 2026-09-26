@@ -26,7 +26,10 @@ export const TenantSidebar = ({ onNavigate }: { onNavigate?: () => void }) => (
       <FarmSwitcher />
     </div>
 
-    <nav aria-label="Menu trang trại" className="flex flex-col gap-0.5 overflow-y-auto py-3">
+    <nav
+      aria-label="Menu trang trại"
+      className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto py-3"
+    >
       {tenantNav.map((group) => (
         <div key={group.label} className="flex flex-col gap-0.5">
           <span className="px-6 pb-1.5 pt-3.5 text-[10px] font-bold uppercase tracking-[0.05em] text-white/78 first:pt-1.5">
