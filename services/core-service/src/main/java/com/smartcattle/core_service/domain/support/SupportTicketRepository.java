@@ -1,6 +1,7 @@
 package com.smartcattle.core_service.domain.support;
 
 import com.smartcattle.core_service.domain.support.SupportTicketDtos.Category;
+import com.smartcattle.core_service.domain.support.SupportTicketDtos.CloseReason;
 import com.smartcattle.core_service.domain.support.SupportTicketDtos.CreateRequest;
 import com.smartcattle.core_service.domain.support.SupportTicketDtos.Detail;
 import com.smartcattle.core_service.domain.support.SupportTicketDtos.Priority;
@@ -23,12 +24,15 @@ import org.springframework.stereotype.Repository;
 @RequiredArgsConstructor
 public class SupportTicketRepository {
     private static final String SUMMARY_COLUMNS = "t.id,t.farm_id,t.created_by,t.title,t.category,t.priority,t.status,"
-            + "t.assigned_admin_id,t.created_at,t.updated_at,t.version,latest.last_message_by,latest.last_message_at";
+            + "t.assigned_admin_id,t.created_at,t.updated_at,t.version,latest.last_message_by,latest.last_message_at,"
+            + "t.resolved_at,t.closed_at,t.close_reason";
     private static final String TICKET_FROM = " FROM support_tickets t LEFT JOIN LATERAL ("
             + "SELECT CASE WHEN sender_user_id=t.created_by THEN 'MEMBER' ELSE 'ADMIN' END AS last_message_by,"
             + " created_at AS last_message_at FROM support_ticket_messages WHERE ticket_id=t.id"
             + " ORDER BY sequence DESC LIMIT 1) latest ON true";
+    private static final String DETAIL_COLUMNS = ",t.content,t.rating,t.rating_comment";
     private final JdbcTemplate jdbc;
+    private final SupportTicketPolicy policy;
 
     public Detail create(UUID farm, UUID creator, CreateRequest request) {
         UUID id = UUID.randomUUID();
@@ -44,12 +48,12 @@ public class SupportTicketRepository {
     }
 
     public Optional<Detail> findMine(UUID farm, UUID creator, UUID id) {
-        return jdbc.query("SELECT " + SUMMARY_COLUMNS + ",t.content" + TICKET_FROM + " WHERE t.id=? AND t.farm_id=? AND t.created_by=?",
+        return jdbc.query("SELECT " + SUMMARY_COLUMNS + DETAIL_COLUMNS + TICKET_FROM + " WHERE t.id=? AND t.farm_id=? AND t.created_by=?",
                 this::detail, id, farm, creator).stream().findFirst();
     }
 
     public Optional<Detail> findAdmin(UUID id) {
-        return jdbc.query("SELECT " + SUMMARY_COLUMNS + ",t.content" + TICKET_FROM + " WHERE t.id=?",
+        return jdbc.query("SELECT " + SUMMARY_COLUMNS + DETAIL_COLUMNS + TICKET_FROM + " WHERE t.id=?",
                 this::detail, id).stream().findFirst();
     }
 
@@ -93,24 +97,55 @@ public class SupportTicketRepository {
     }
 
     private Summary summary(ResultSet row, int number) throws SQLException {
+        Status status = Status.valueOf(row.getString("status"));
+        Instant resolvedAt = instant(row, "resolved_at");
         return new Summary(row.getObject("id", UUID.class), row.getObject("farm_id", UUID.class),
                 row.getObject("created_by", UUID.class), row.getString("title"), Category.valueOf(row.getString("category")),
-                Priority.valueOf(row.getString("priority")), Status.valueOf(row.getString("status")),
+                Priority.valueOf(row.getString("priority")), status,
                 row.getObject("assigned_admin_id", UUID.class), row.getTimestamp("created_at").toInstant(),
                 row.getTimestamp("updated_at").toInstant(), row.getLong("version"),
                 row.getString("last_message_by") == null ? null : SenderRole.valueOf(row.getString("last_message_by")),
-                lastMessageAt(row));
+                instant(row, "last_message_at"), resolvedAt, autoCloseAt(status, resolvedAt), instant(row, "closed_at"),
+                row.getString("close_reason") == null ? null : CloseReason.valueOf(row.getString("close_reason")));
     }
 
     private Detail detail(ResultSet row, int number) throws SQLException {
         Summary summary = summary(row, number);
         return new Detail(summary.id(), summary.farmId(), summary.createdBy(), summary.title(), row.getString("content"),
                 summary.category(), summary.priority(), summary.status(), summary.assignedAdminId(),
-                summary.createdAt(), summary.updatedAt(), summary.version(), summary.lastMessageBy(), summary.lastMessageAt());
+                summary.createdAt(), summary.updatedAt(), summary.version(), summary.lastMessageBy(), summary.lastMessageAt(),
+                summary.resolvedAt(), summary.autoCloseAt(), summary.closedAt(), summary.closeReason(),
+                row.getObject("rating", Integer.class), row.getString("rating_comment"));
     }
 
-    private Instant lastMessageAt(ResultSet row) throws SQLException {
-        Timestamp timestamp = row.getTimestamp("last_message_at");
+    private Instant autoCloseAt(Status status, Instant resolvedAt) {
+        return status == Status.RESOLVED && resolvedAt != null ? resolvedAt.plus(policy.autoCloseAfter()) : null;
+    }
+
+    private static Instant instant(ResultSet row, String column) throws SQLException {
+        Timestamp timestamp = row.getTimestamp(column);
         return timestamp == null ? null : timestamp.toInstant();
+    }
+
+    /** Active = still counted against the member's open-ticket limit. */
+    public long countActive(UUID farm, UUID creator) {
+        return jdbc.queryForObject("""
+                SELECT count(*) FROM support_tickets
+                WHERE farm_id=? AND created_by=? AND status IN ('OPEN','IN_PROGRESS','RESOLVED')
+                """, Long.class, farm, creator);
+    }
+
+    /** Tickets created since local midnight in the policy zone, using the database clock. */
+    public long countCreatedToday(UUID farm, UUID creator) {
+        return jdbc.queryForObject("""
+                SELECT count(*) FROM support_tickets
+                WHERE farm_id=? AND created_by=?
+                  AND created_at >= (date_trunc('day', now() AT TIME ZONE ?) AT TIME ZONE ?)
+                """, Long.class, farm, creator, policy.zone(), policy.zone());
+    }
+
+    public Instant nextLocalMidnight() {
+        return jdbc.queryForObject("SELECT (date_trunc('day', now() AT TIME ZONE ?) + interval '1 day') AT TIME ZONE ?",
+                Timestamp.class, policy.zone(), policy.zone()).toInstant();
     }
 }

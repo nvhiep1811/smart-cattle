@@ -25,6 +25,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/support-tickets/quota': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selects the tenant scope; authorization still comes from server-side role and membership checks. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    /** My ticket creation limits in the selected farm */
+    get: operations['getMySupportTicketQuota'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/support-tickets/{id}': {
     parameters: {
       query?: never;
@@ -65,8 +85,61 @@ export interface paths {
      */
     get: operations['listMySupportTicketMessages'];
     put?: never;
-    /** Add a member reply */
+    /**
+     * Add a member reply
+     * @description New replies are rejected while RESOLVED; the member must accept or reopen first. An already-recorded Idempotency-Key may still replay its original result.
+     */
     post: operations['replyToSupportTicket'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/support-tickets/{id}/accept': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selects the tenant scope; authorization still comes from server-side role and membership checks. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: components['parameters']['TicketId'];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Confirm the resolution and close my ticket
+     * @description Only the creator may accept a RESOLVED ticket; CLOSED is terminal. An optional 1-5 rating and comment are stored with the closure and cannot be changed later. Tickets not confirmed within the auto-close window (72h by default) are closed by the server with closeReason AUTO and no rating.
+     */
+    post: operations['acceptMySupportTicketResolution'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/support-tickets/{id}/reopen': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selects the tenant scope; authorization still comes from server-side role and membership checks. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: components['parameters']['TicketId'];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Reopen my resolved ticket with a reason
+     * @description Only the creator may reopen a RESOLVED ticket. The reason is added as a visible ticket message.
+     */
+    post: operations['reopenMySupportTicket'];
     delete?: never;
     options?: never;
     head?: never;
@@ -349,6 +422,20 @@ export interface components {
       /** @description Plain text; whitespace is trimmed and NUL is rejected. */
       content: string;
     };
+    AcceptTicketRequest: {
+      /** Format: int64 */
+      expectedVersion: number;
+      /** @description Optional satisfaction score. */
+      rating?: number | null;
+      /** @description Optional; requires rating. Trimmed; blank becomes null. */
+      comment?: string | null;
+    };
+    ReopenTicketRequest: {
+      /** @description Plain text; whitespace is trimmed and NUL is rejected. */
+      reason: string;
+      /** Format: int64 */
+      expectedVersion: number;
+    };
     ContentRequest: {
       /** @description Must contain non-whitespace text; surrounding whitespace is trimmed and NUL is rejected. */
       content: string;
@@ -389,9 +476,49 @@ export interface components {
       updatedAt: string;
       /** Format: int64 */
       version: number;
+      /** @enum {string|null} */
+      lastMessageBy: 'MEMBER' | 'ADMIN' | null;
+      /** Format: date-time */
+      lastMessageAt: string | null;
+      /**
+       * Format: date-time
+       * @description Set while the ticket is RESOLVED.
+       */
+      resolvedAt: string | null;
+      /**
+       * Format: date-time
+       * @description When the server will close a RESOLVED ticket the member has not confirmed; null in other states.
+       */
+      autoCloseAt: string | null;
+      /** Format: date-time */
+      closedAt: string | null;
+      /** @enum {string|null} */
+      closeReason: 'MEMBER_ACCEPTED' | 'AUTO' | 'ADMIN' | null;
     };
     TicketDetail: components['schemas']['TicketSummary'] & {
       content: string;
+      /** @description Only with closeReason MEMBER_ACCEPTED. */
+      rating: number | null;
+      ratingComment: string | null;
+    };
+    TicketQuota: {
+      /**
+       * Format: int64
+       * @description My OPEN
+       */
+      activeCount: number;
+      activeLimit: number;
+      /**
+       * Format: int64
+       * @description Tickets I created in this farm since local midnight (Asia/Ho_Chi_Minh).
+       */
+      createdToday: number;
+      dailyLimit: number;
+      /**
+       * Format: date-time
+       * @description Next local midnight as a UTC instant.
+       */
+      dailyResetsAt: string;
     };
     TicketMessage: {
       /** Format: uuid */
@@ -446,6 +573,9 @@ export interface components {
         items: components['schemas']['TicketSummary'][];
         page: components['schemas']['PageMetadata'];
       };
+    };
+    TicketQuotaEnvelope: components['schemas']['ApiResponse'] & {
+      data?: components['schemas']['TicketQuota'];
     };
     TicketDetailEnvelope: components['schemas']['ApiResponse'] & {
       data?: components['schemas']['TicketDetail'];
@@ -620,7 +750,41 @@ export interface operations {
       400: components['responses']['InvalidInput'];
       401: components['responses']['Unauthorized'];
       403: components['responses']['Forbidden'];
-      409: components['responses']['Conflict'];
+      /** @description Idempotency key reused with a different payload, or `code=SUPPORT_TICKET_QUOTA_EXCEEDED` when the member already has the maximum number of active tickets (OPEN, IN_PROGRESS, RESOLVED) in this farm or reached today's creation limit (local day, Asia/Ho_Chi_Minh). A replay of an accepted Idempotency-Key still returns its original 201. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorEnvelope'];
+        };
+      };
+      429: components['responses']['RateLimited'];
+    };
+  };
+  getMySupportTicketQuota: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selects the tenant scope; authorization still comes from server-side role and membership checks. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Current usage and limits for the calling member. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TicketQuotaEnvelope'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
       429: components['responses']['RateLimited'];
     };
   };
@@ -723,6 +887,76 @@ export interface operations {
       429: components['responses']['RateLimited'];
     };
   };
+  acceptMySupportTicketResolution: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selects the tenant scope; authorization still comes from server-side role and membership checks. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: components['parameters']['TicketId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AcceptTicketRequest'];
+      };
+    };
+    responses: {
+      /** @description Closed ticket detail. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TicketDetailEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['TicketNotFound'];
+      409: components['responses']['Conflict'];
+      429: components['responses']['RateLimited'];
+    };
+  };
+  reopenMySupportTicket: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selects the tenant scope; authorization still comes from server-side role and membership checks. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: components['parameters']['TicketId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ReopenTicketRequest'];
+      };
+    };
+    responses: {
+      /** @description Reopened ticket detail. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TicketDetailEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['TicketNotFound'];
+      409: components['responses']['Conflict'];
+      429: components['responses']['RateLimited'];
+    };
+  };
   listSupportTicketsForAdmin: {
     parameters: {
       query?: {
@@ -737,7 +971,7 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description Platform-wide page of ticket summaries. */
+      /** @description Platform-wide page of ticket summaries, ordered by latest ticket activity. */
       200: {
         headers: {
           [name: string]: unknown;

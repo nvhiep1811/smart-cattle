@@ -5,6 +5,7 @@ import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.support.SupportTicketDtos.Status;
 import com.smartcattle.core_service.domain.support.SupportTicketDtos.Detail;
 import com.smartcattle.core_service.domain.support.SupportTicketDtos.Category;
+import com.smartcattle.core_service.domain.support.SupportTicketDtos.CloseReason;
 import com.smartcattle.core_service.domain.support.SupportTicketDtos.Priority;
 import com.smartcattle.core_service.domain.support.SupportTicketWorkflowDtos.Message;
 import java.sql.ResultSet;
@@ -65,8 +66,26 @@ public class SupportTicketWorkflowRepository {
     }
 
     public void updateAndAudit(State before, UUID actor, String action, Status status, UUID assignee) {
-        int changed = jdbc.update("UPDATE support_tickets SET status=?,assigned_admin_id=?,version=version+1,updated_at=CURRENT_TIMESTAMP WHERE id=? AND version=?",
-                status.name(), assignee, before.id(), before.version());
+        // Admin is the only other path that can close a ticket through a plain status change.
+        updateAndAudit(before, actor, action, status, assignee, status == Status.CLOSED ? CloseReason.ADMIN : null, null, null);
+    }
+
+    /** Status change with resolution bookkeeping; rating only applies to a member acceptance. */
+    public void updateAndAudit(State before, UUID actor, String action, Status status, UUID assignee,
+            CloseReason closeReason, Integer rating, String ratingComment) {
+        boolean closing = status == Status.CLOSED && before.status() != Status.CLOSED;
+        // resolved_at survives replies while RESOLVED and is cleared on any move away from it.
+        int changed = jdbc.update("""
+                UPDATE support_tickets SET status=?,assigned_admin_id=?,version=version+1,updated_at=CURRENT_TIMESTAMP,
+                    resolved_at=CASE WHEN ?='RESOLVED' THEN COALESCE(CASE WHEN status='RESOLVED' THEN resolved_at END, CURRENT_TIMESTAMP) END,
+                    closed_at=CASE WHEN ? THEN CURRENT_TIMESTAMP ELSE closed_at END,
+                    close_reason=CASE WHEN ? THEN ? ELSE close_reason END,
+                    rating=CASE WHEN ? THEN ? ELSE rating END,
+                    rating_comment=CASE WHEN ? THEN ? ELSE rating_comment END
+                WHERE id=? AND version=?
+                """, status.name(), assignee, status.name(),
+                closing, closing, closeReason == null ? null : closeReason.name(),
+                closing, rating, closing, ratingComment, before.id(), before.version());
         if (changed != 1) throw new AppException(ErrorCode.CONFLICT, "Ticket was changed by another request");
         jdbc.update("""
                 INSERT INTO support_ticket_audit_logs(id,ticket_id,farm_id,actor_id,action,from_version,to_version,detail)
@@ -93,6 +112,22 @@ public class SupportTicketWorkflowRepository {
                     'fromCategory',?::text,'toCategory',?::text,'fromPriority',?::text,'toPriority',?::text))
                 """, UUID.randomUUID(), before.id(), before.farmId(), actor, before.version(), before.version()+1,
                 before.category().name(), category.name(), before.priority().name(), priority.name());
+    }
+
+    /** Locks due RESOLVED tickets (skipping ones a member is deciding on) and closes them as AUTO. */
+    public List<UUID> autoCloseDue(java.time.Duration window, int limit) {
+        List<State> due = jdbc.query("""
+                SELECT id,farm_id,created_by,status,assigned_admin_id,version FROM support_tickets
+                WHERE status='RESOLVED' AND resolved_at <= CURRENT_TIMESTAMP - make_interval(secs => ?)
+                ORDER BY resolved_at, id LIMIT ? FOR UPDATE SKIP LOCKED
+                """, (r,n) -> new State(r.getObject("id", UUID.class), r.getObject("farm_id", UUID.class),
+                        r.getObject("created_by", UUID.class), Status.valueOf(r.getString("status")),
+                        r.getObject("assigned_admin_id", UUID.class), r.getLong("version")),
+                (double) window.toSeconds(), limit);
+        for (State ticket : due) {
+            updateAndAudit(ticket, null, "AUTO_CLOSE", Status.CLOSED, ticket.assignee(), CloseReason.AUTO, null, null);
+        }
+        return due.stream().map(State::id).toList();
     }
 
     public long count(UUID ticket) {

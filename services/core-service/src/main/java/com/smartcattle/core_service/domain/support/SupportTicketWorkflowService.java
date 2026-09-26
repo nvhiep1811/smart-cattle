@@ -5,6 +5,7 @@ import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.common.paging.PageResponse;
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
+import com.smartcattle.core_service.domain.support.SupportTicketDtos.CloseReason;
 import com.smartcattle.core_service.domain.support.SupportTicketDtos.Detail;
 import com.smartcattle.core_service.domain.support.SupportTicketDtos.Status;
 import com.smartcattle.core_service.domain.support.SupportTicketWorkflowDtos.Assign;
@@ -33,6 +34,7 @@ public class SupportTicketWorkflowService {
     private final SupportTicketWorkflowRepository workflow;
     private final SupportTicketNotificationRepository notifications;
     private final Validator validator;
+    private final SupportTicketPolicy policy;
 
     @Transactional
     public Message replyMember(UUID farm, UUID id, String key, Reply request) {
@@ -51,11 +53,24 @@ public class SupportTicketWorkflowService {
     public Detail acceptMember(UUID farm, UUID id, Accept request) {
         UUID actor = guard.lock(farm, false);
         validate(request);
+        String comment = request.comment() == null || request.comment().isBlank() ? null : request.comment().strip();
+        if (comment != null && (request.rating() == null || comment.indexOf('\0') >= 0)) {
+            throw new AppException(ErrorCode.INVALID_INPUT, "A comment needs a rating from 1 to 5");
+        }
         State before = workflow.lockMine(id, farm, actor);
         requireVersion(before, request.expectedVersion());
         requireResolved(before);
-        workflow.updateAndAudit(before, actor, "CHANGE_STATUS", Status.CLOSED, before.assignee());
+        workflow.updateAndAudit(before, actor, "CHANGE_STATUS", Status.CLOSED, before.assignee(),
+                CloseReason.MEMBER_ACCEPTED, request.rating(), comment);
         return tickets.findMine(farm, actor, id).orElseThrow(SupportTicketNotFoundException::new);
+    }
+
+    /** One batch of the auto-close job; the scheduler repeats until a batch comes back short. */
+    @Transactional
+    public int autoCloseBatch(int limit) {
+        var closed = workflow.autoCloseDue(policy.autoCloseAfter(), limit);
+        for (UUID ticket : closed) notifications.changed(ticket, null, Event.AUTO_CLOSED);
+        return closed.size();
     }
 
     @Transactional

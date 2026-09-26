@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+  '/admin/stats/regions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Farm counts and applied subscription revenue by region
+     * @description SUPER_ADMIN only. Farm counts use current locations and all farm statuses; newFarms uses the half-open [from,to) registration window. subscriptionRevenueVnd is the gross VND paid subscription amount from APPLIED settlements in the same window, grouped by immutable application-time location. It is not net accounting revenue and excludes cattle-sale and tenant operational data. UNKNOWN represents an unknown country in world scope or an unknown Vietnamese province in vn scope.
+     */
+    get: operations['getRegionalFarmCounts'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/farms': {
     parameters: {
       query?: never;
@@ -140,12 +160,41 @@ export interface components {
       id: string;
       name: string;
       address: string | null;
+      /** @description Current ISO 3166-1 alpha-2 code or null for legacy unknown-country farms. */
+      countryCode: string | null;
+      /** @description Current Vietnamese province code or null. */
+      provinceCode: string | null;
+      /** @description Official province name or null. */
+      provinceName: string | null;
       /** @enum {string} */
       status: 'ACTIVE' | 'SUSPENDED' | 'CLOSED';
       /** Format: date-time */
       createdAt: string;
       /** Format: int64 */
       version: number;
+    };
+    RegionalStatsItem: {
+      /** @description ISO 3166-1 alpha-2 country code for world scope */
+      code: string;
+      name: string;
+      /** Format: int64 */
+      totalFarms: number;
+      /** Format: int64 */
+      newFarms: number;
+      /**
+       * Format: int64
+       * @description Gross VND paid amount from APPLIED subscription settlements in the requested window at their application-time region; excludes farm sales
+       */
+      subscriptionRevenueVnd: number;
+    };
+    RegionalStatsEnvelope: components['schemas']['ApiResponse'] & {
+      data?: {
+        /** Format: date-time */
+        from: string;
+        /** Format: date-time */
+        to: string;
+        items: components['schemas']['RegionalStatsItem'][];
+      };
     };
     PlatformFarmAudit: {
       /** Format: uuid */
@@ -171,8 +220,11 @@ export interface components {
       source: 'FARM_STATUS' | 'SERVICE_PLAN' | 'SUPPORT_TICKET';
       /** Format: uuid */
       targetId: string;
-      /** Format: uuid */
-      actorId: string;
+      /**
+       * Format: uuid
+       * @description Null for system actions such as SUPPORT_TICKET AUTO_CLOSE.
+       */
+      actorId: string | null;
       action: string;
       /** Format: date-time */
       createdAt: string;
@@ -265,6 +317,36 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+  getRegionalFarmCounts: {
+    parameters: {
+      query?: {
+        /** @description world groups by ISO country code; vn groups only Vietnamese farms/payments by Vietnamese province. Defaults to vn. */
+        scope?: 'world' | 'vn';
+        /** @description ISO-8601 instant; supply together with to. Defaults to 30 days before the current UTC time when both are omitted. */
+        from?: string;
+        /** @description Exclusive ISO-8601 instant; supply together with from. The maximum window is 366 days. */
+        to?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Country or Vietnamese province buckets with farm counts or in-window subscription revenue, including UNKNOWN when applicable. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RegionalStatsEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+    };
+  };
   listPlatformFarms: {
     parameters: {
       query?: {

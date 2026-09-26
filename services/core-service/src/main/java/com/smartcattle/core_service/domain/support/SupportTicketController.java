@@ -5,6 +5,7 @@ import com.smartcattle.core_service.common.annotation.RateLimit;
 import com.smartcattle.core_service.common.paging.PageResponse;
 import com.smartcattle.core_service.domain.support.SupportTicketDtos.CreateRequest;
 import com.smartcattle.core_service.domain.support.SupportTicketDtos.Detail;
+import com.smartcattle.core_service.domain.support.SupportTicketDtos.Quota;
 import com.smartcattle.core_service.domain.support.SupportTicketDtos.Status;
 import com.smartcattle.core_service.domain.support.SupportTicketDtos.Summary;
 import com.smartcattle.core_service.domain.support.SupportTicketWorkflowDtos.Accept;
@@ -45,6 +46,12 @@ public class SupportTicketController {
             @RequestParam(required = false) Status status,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
         return ApiResponse.success("SUCCESS", "Support tickets", service.list(farm, status, page, size));
+    }
+
+    @GetMapping("/quota")
+    @RateLimit(limit = 120, keyPrefix = "support_read:")
+    public ApiResponse<Quota> quota(@RequestHeader(value = "X-Farm-Id", required = false) UUID farm) {
+        return ApiResponse.success("SUCCESS", "Support ticket quota", service.quota(farm));
     }
 
     @GetMapping("/{id}")

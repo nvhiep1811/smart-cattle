@@ -357,6 +357,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/provinces': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List the 34 Vietnamese provinces and cities
+     * @description Codes and names follow Decision 19/2025/QD-TTg. Returns a revalidatable 24-hour catalog.
+     */
+    get: operations['listProvinces'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/farms/{farmId}/subscription/active': {
     parameters: {
       query?: never;
@@ -659,6 +679,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/stats/regions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Farm counts and applied subscription revenue by region
+     * @description SUPER_ADMIN only. Farm counts use current locations and all farm statuses; newFarms uses the half-open [from,to) registration window. subscriptionRevenueVnd is the gross VND paid subscription amount from APPLIED settlements in the same window, grouped by immutable application-time location. It is not net accounting revenue and excludes cattle-sale and tenant operational data. UNKNOWN represents an unknown country in world scope or an unknown Vietnamese province in vn scope.
+     */
+    get: operations['getRegionalFarmCounts'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/audit-logs': {
     parameters: {
       query?: never;
@@ -740,8 +780,61 @@ export interface paths {
      */
     get: operations['listMySupportTicketMessages'];
     put?: never;
-    /** Add a member reply */
+    /**
+     * Add a member reply
+     * @description New replies are rejected while RESOLVED; the member must accept or reopen first. An already-recorded Idempotency-Key may still replay its original result.
+     */
     post: operations['replyToSupportTicket'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/support-tickets/{id}/accept': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selects the tenant scope; authorization still comes from server-side role and membership checks. */
+        'X-Farm-Id': components['parameters']['parameters-FarmContext'];
+      };
+      path: {
+        id: components['parameters']['TicketId'];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Confirm the resolution and close my ticket
+     * @description Only the creator may accept a RESOLVED ticket; CLOSED is terminal. An optional 1-5 rating and comment are stored with the closure and cannot be changed later. Tickets not confirmed within the auto-close window (72h by default) are closed by the server with closeReason AUTO and no rating.
+     */
+    post: operations['acceptMySupportTicketResolution'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/support-tickets/{id}/reopen': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selects the tenant scope; authorization still comes from server-side role and membership checks. */
+        'X-Farm-Id': components['parameters']['parameters-FarmContext'];
+      };
+      path: {
+        id: components['parameters']['TicketId'];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Reopen my resolved ticket with a reason
+     * @description Only the creator may reopen a RESOLVED ticket. The reason is added as a visible ticket message.
+     */
+    post: operations['reopenMySupportTicket'];
     delete?: never;
     options?: never;
     head?: never;
@@ -2426,6 +2519,23 @@ export interface paths {
     patch: operations['updateFarm'];
     trace?: never;
   };
+  '/farms/{farmId}/location': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Update the farm's country or Vietnamese province (owner only) */
+    patch: operations['updateFarmLocation'];
+    trace?: never;
+  };
   '/barns': {
     parameters: {
       query?: never;
@@ -2707,6 +2817,10 @@ export interface components {
       displayName?: string;
       farmName: string;
       address?: string;
+      /** @description ISO 3166-1 alpha-2 code; omitted or null defaults to VN for new farms. */
+      countryCode?: string | null;
+      /** @description Optional code from GET /provinces; only valid when countryCode is VN. Null or omitted leaves the province unknown. */
+      provinceCode?: string | null;
     };
     PasskeyReauthenticationRequest: {
       /** Format: password */
@@ -2786,6 +2900,10 @@ export interface components {
       id: string;
       name: string;
       address?: string | null;
+      /** @description Current ISO 3166-1 alpha-2 country code; null for legacy farms with unknown country. */
+      countryCode: string | null;
+      /** @description Current Vietnamese province code, or null for an unknown province or a foreign country. */
+      provinceCode: string | null;
       /** Format: date-time */
       createdAt?: string;
       /** @enum {string} */
@@ -2793,6 +2911,19 @@ export interface components {
     };
     UpdateFarmRequest: {
       name: string;
+    };
+    UpdateFarmLocationRequest: {
+      /** @description ISO 3166-1 alpha-2 code. Null is rejected; omitting this field preserves the current country. */
+      countryCode?: string;
+      /** @description Valid code from GET /provinces when country is VN, or null to clear the province. Omission preserves it. Assigning a province to a legacy unknown-country farm sets country to VN. */
+      provinceCode?: string | null;
+    };
+    Province: {
+      code: string;
+      name: string;
+    };
+    ProvinceListEnvelope: components['schemas']['ApiResponse'] & {
+      data?: components['schemas']['Province'][];
     };
     UpdateBarnRequest: {
       name?: string;
@@ -3622,6 +3753,12 @@ export interface components {
       id: string;
       name: string;
       address: string | null;
+      /** @description Current ISO 3166-1 alpha-2 code or null for legacy unknown-country farms. */
+      countryCode: string | null;
+      /** @description Current Vietnamese province code or null. */
+      provinceCode: string | null;
+      /** @description Official province name or null. */
+      provinceName: string | null;
       /** @enum {string} */
       status: 'ACTIVE' | 'SUSPENDED' | 'CLOSED';
       /** Format: date-time */
@@ -3684,6 +3821,29 @@ export interface components {
         page: components['schemas']['schemas-PageMetadata'];
       };
     };
+    RegionalStatsItem: {
+      /** @description ISO 3166-1 alpha-2 country code for world scope */
+      code: string;
+      name: string;
+      /** Format: int64 */
+      totalFarms: number;
+      /** Format: int64 */
+      newFarms: number;
+      /**
+       * Format: int64
+       * @description Gross VND paid amount from APPLIED subscription settlements in the requested window at their application-time region; excludes farm sales
+       */
+      subscriptionRevenueVnd: number;
+    };
+    RegionalStatsEnvelope: components['schemas']['ApiResponse'] & {
+      data?: {
+        /** Format: date-time */
+        from: string;
+        /** Format: date-time */
+        to: string;
+        items: components['schemas']['RegionalStatsItem'][];
+      };
+    };
     PlatformAudit: {
       /** Format: uuid */
       id: string;
@@ -3691,8 +3851,11 @@ export interface components {
       source: 'FARM_STATUS' | 'SERVICE_PLAN' | 'SUPPORT_TICKET';
       /** Format: uuid */
       targetId: string;
-      /** Format: uuid */
-      actorId: string;
+      /**
+       * Format: uuid
+       * @description Null for system actions such as SUPPORT_TICKET AUTO_CLOSE.
+       */
+      actorId: string | null;
       action: string;
       /** Format: date-time */
       createdAt: string;
@@ -3728,6 +3891,24 @@ export interface components {
       updatedAt: string;
       /** Format: int64 */
       version: number;
+      /** @enum {string|null} */
+      lastMessageBy: 'MEMBER' | 'ADMIN' | null;
+      /** Format: date-time */
+      lastMessageAt: string | null;
+      /**
+       * Format: date-time
+       * @description Set while the ticket is RESOLVED.
+       */
+      resolvedAt: string | null;
+      /**
+       * Format: date-time
+       * @description When the server will close a RESOLVED ticket the member has not confirmed; null in other states.
+       */
+      autoCloseAt: string | null;
+      /** Format: date-time */
+      closedAt: string | null;
+      /** @enum {string|null} */
+      closeReason: 'MEMBER_ACCEPTED' | 'AUTO' | 'ADMIN' | null;
     };
     TicketSummaryPageEnvelope: components['schemas']['ApiResponse'] & {
       data?: {
@@ -3745,6 +3926,9 @@ export interface components {
     };
     TicketDetail: components['schemas']['TicketSummary'] & {
       content: string;
+      /** @description Only with closeReason MEMBER_ACCEPTED. */
+      rating: number | null;
+      ratingComment: string | null;
     };
     TicketDetailEnvelope: components['schemas']['ApiResponse'] & {
       data?: components['schemas']['TicketDetail'];
@@ -3774,6 +3958,20 @@ export interface components {
     };
     TicketMessageEnvelope: components['schemas']['ApiResponse'] & {
       data?: components['schemas']['TicketMessage'];
+    };
+    AcceptTicketRequest: {
+      /** Format: int64 */
+      expectedVersion: number;
+      /** @description Optional satisfaction score. */
+      rating?: number | null;
+      /** @description Optional; requires rating. Trimmed; blank becomes null. */
+      comment?: string | null;
+    };
+    ReopenTicketRequest: {
+      /** @description Plain text; whitespace is trimmed and NUL is rejected. */
+      reason: string;
+      /** Format: int64 */
+      expectedVersion: number;
     };
     ChangeTicketStatusRequest: {
       status: components['schemas']['TicketStatus'];
@@ -5243,8 +5441,8 @@ export interface components {
         'application/json': components['schemas']['ErrorEnvelope'];
       };
     };
-    /** @description Stale version, invalid state transition, or idempotency key reused with a different payload. */
-    'components-responses-Conflict': {
+    /** @description Ticket does not exist or is outside the member's authorized scope. */
+    TicketNotFound: {
       headers: {
         [name: string]: unknown;
       };
@@ -5252,8 +5450,8 @@ export interface components {
         'application/json': components['schemas']['ErrorEnvelope'];
       };
     };
-    /** @description Ticket does not exist or is outside the member's authorized scope. */
-    TicketNotFound: {
+    /** @description Stale version, invalid state transition, or idempotency key reused with a different payload. */
+    'components-responses-Conflict': {
       headers: {
         [name: string]: unknown;
       };
@@ -6486,6 +6684,26 @@ export interface operations {
       };
     };
   };
+  listProvinces: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Province catalog ordered by code; Cache-Control max-age=86400, public. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProvinceListEnvelope'];
+        };
+      };
+    };
+  };
   getActiveFarmSubscription: {
     parameters: {
       query?: never;
@@ -6963,6 +7181,36 @@ export interface operations {
       404: components['responses']['FarmNotFound'];
     };
   };
+  getRegionalFarmCounts: {
+    parameters: {
+      query?: {
+        /** @description world groups by ISO country code; vn groups only Vietnamese farms/payments by Vietnamese province. Defaults to vn. */
+        scope?: 'world' | 'vn';
+        /** @description ISO-8601 instant; supply together with to. Defaults to 30 days before the current UTC time when both are omitted. */
+        from?: string;
+        /** @description Exclusive ISO-8601 instant; supply together with from. The maximum window is 366 days. */
+        to?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Country or Vietnamese province buckets with farm counts or in-window subscription revenue, including UNKNOWN when applicable. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RegionalStatsEnvelope'];
+        };
+      };
+      400: components['responses']['components-responses-InvalidInput'];
+      401: components['responses']['components-responses-Unauthorized'];
+      403: components['responses']['components-responses-Forbidden'];
+    };
+  };
   listPlatformAuditLogs: {
     parameters: {
       query?: {
@@ -7054,7 +7302,15 @@ export interface operations {
       400: components['responses']['openapi-support-v1_components-responses-InvalidInput'];
       401: components['responses']['openapi-support-v1_components-responses-Unauthorized'];
       403: components['responses']['openapi-support-v1_components-responses-Forbidden'];
-      409: components['responses']['components-responses-Conflict'];
+      /** @description Idempotency key reused with a different payload, or `code=SUPPORT_TICKET_QUOTA_EXCEEDED` when the member already has the maximum number of active tickets (OPEN, IN_PROGRESS, RESOLVED) in this farm or reached today's creation limit (local day, Asia/Ho_Chi_Minh). A replay of an accepted Idempotency-Key still returns its original 201. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ErrorEnvelope'];
+        };
+      };
       429: components['responses']['RateLimited'];
     };
   };
@@ -7157,6 +7413,76 @@ export interface operations {
       429: components['responses']['RateLimited'];
     };
   };
+  acceptMySupportTicketResolution: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selects the tenant scope; authorization still comes from server-side role and membership checks. */
+        'X-Farm-Id': components['parameters']['parameters-FarmContext'];
+      };
+      path: {
+        id: components['parameters']['TicketId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AcceptTicketRequest'];
+      };
+    };
+    responses: {
+      /** @description Closed ticket detail. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TicketDetailEnvelope'];
+        };
+      };
+      400: components['responses']['openapi-support-v1_components-responses-InvalidInput'];
+      401: components['responses']['openapi-support-v1_components-responses-Unauthorized'];
+      403: components['responses']['openapi-support-v1_components-responses-Forbidden'];
+      404: components['responses']['TicketNotFound'];
+      409: components['responses']['components-responses-Conflict'];
+      429: components['responses']['RateLimited'];
+    };
+  };
+  reopenMySupportTicket: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selects the tenant scope; authorization still comes from server-side role and membership checks. */
+        'X-Farm-Id': components['parameters']['parameters-FarmContext'];
+      };
+      path: {
+        id: components['parameters']['TicketId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ReopenTicketRequest'];
+      };
+    };
+    responses: {
+      /** @description Reopened ticket detail. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TicketDetailEnvelope'];
+        };
+      };
+      400: components['responses']['openapi-support-v1_components-responses-InvalidInput'];
+      401: components['responses']['openapi-support-v1_components-responses-Unauthorized'];
+      403: components['responses']['openapi-support-v1_components-responses-Forbidden'];
+      404: components['responses']['TicketNotFound'];
+      409: components['responses']['components-responses-Conflict'];
+      429: components['responses']['RateLimited'];
+    };
+  };
   listSupportTicketsForAdmin: {
     parameters: {
       query?: {
@@ -7171,7 +7497,7 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description Platform-wide page of ticket summaries. */
+      /** @description Platform-wide page of ticket summaries, ordered by latest ticket activity. */
       200: {
         headers: {
           [name: string]: unknown;
@@ -10422,6 +10748,35 @@ export interface operations {
           'application/json': components['schemas']['FarmEnvelope'];
         };
       };
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+    };
+  };
+  updateFarmLocation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        farmId: components['parameters']['FarmId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateFarmLocationRequest'];
+      };
+    };
+    responses: {
+      /** @description Farm location updated */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['FarmEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
     };

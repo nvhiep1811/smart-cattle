@@ -278,7 +278,7 @@ components:
         id: {type: string, format: uuid}
         source: {type: string, enum: [FARM_STATUS, SERVICE_PLAN, SUPPORT_TICKET]}
         targetId: {type: string, format: uuid}
-        actorId: {type: string, format: uuid}
+        actorId: {type: [string, 'null'], format: uuid, description: Null for system actions such as SUPPORT_TICKET AUTO_CLOSE.}
         action: {type: string}
         createdAt: {type: string, format: date-time}
     ChangeFarmStatusRequest:

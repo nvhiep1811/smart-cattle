@@ -61,6 +61,14 @@ app:
       enabled: ${NOTIFICATION_REMINDERS_ENABLED:true}
       lead-minutes: ${NOTIFICATION_REMINDERS_LEAD_MINUTES:30}
       scan-delay: ${NOTIFICATION_REMINDERS_SCAN_DELAY:PT5M}
+  support:
+    active-limit: ${SUPPORT_ACTIVE_LIMIT:3}
+    daily-limit: ${SUPPORT_DAILY_LIMIT:5}
+    auto-close-after: ${SUPPORT_AUTO_CLOSE_AFTER:PT72H}
+    zone: ${SUPPORT_ZONE:Asia/Ho_Chi_Minh}
+    auto-close:
+      enabled: ${SUPPORT_AUTO_CLOSE_ENABLED:true}
+      scan-delay: ${SUPPORT_AUTO_CLOSE_SCAN_DELAY:PT5M}
   password-reset:
     from: ${MAIL_FROM:${spring.mail.username:}}
     url: ${PASSWORD_RESET_URL:http://localhost:5173/reset-password}

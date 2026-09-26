@@ -32,6 +32,7 @@ public enum ErrorCode {
     UNAUTHORIZED("UNAUTHORIZED", "Unauthorized access or session expired", HttpStatus.UNAUTHORIZED),
     FORBIDDEN("FORBIDDEN", "Access denied for this role or farm", HttpStatus.FORBIDDEN),
     CONFLICT("CONFLICT", "Data conflicts with an existing record", HttpStatus.CONFLICT),
+    SUPPORT_TICKET_QUOTA_EXCEEDED("SUPPORT_TICKET_QUOTA_EXCEEDED", "Support ticket limit reached", HttpStatus.CONFLICT),
     SYNC_CURSOR_INVALID("SYNC_CURSOR_INVALID", "Invalid synchronization cursor", HttpStatus.BAD_REQUEST),
     SYNC_SCOPE_CHANGED("SYNC_SCOPE_CHANGED", "Synchronization scope changed; bootstrap is required", HttpStatus.CONFLICT),
     SYNC_BOOTSTRAP_REQUIRED("SYNC_BOOTSTRAP_REQUIRED", "Synchronization cursor expired; bootstrap is required", HttpStatus.GONE),

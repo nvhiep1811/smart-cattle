@@ -6,6 +6,7 @@ import com.smartcattle.core_service.common.paging.PageResponse;
 import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
 import com.smartcattle.core_service.domain.support.SupportTicketDtos.CreateRequest;
 import com.smartcattle.core_service.domain.support.SupportTicketDtos.Detail;
+import com.smartcattle.core_service.domain.support.SupportTicketDtos.Quota;
 import com.smartcattle.core_service.domain.support.SupportTicketDtos.Status;
 import com.smartcattle.core_service.domain.support.SupportTicketDtos.Summary;
 import jakarta.validation.Validator;
@@ -21,6 +22,7 @@ public class SupportTicketService {
     private final CattleCommandGuard guard;
     private final SupportTicketRepository tickets;
     private final Validator validator;
+    private final SupportTicketPolicy policy;
 
     @Transactional
     public Detail create(UUID farm, String key, CreateRequest request) {
@@ -29,8 +31,26 @@ public class SupportTicketService {
             throw new AppException(ErrorCode.INVALID_INPUT);
         }
         CreateRequest normalized = new CreateRequest(request.title().strip(), request.content().strip(), request.category(), request.priority());
-        return guard.execute(farm, false, "POST", "/support-tickets", key, normalized, Detail.class,
-                () -> tickets.create(farm, creator, normalized));
+        // execute() holds the farm row lock, so the quota check and insert are serialized per farm;
+        // an idempotent replay returns before the supplier and is never counted twice.
+        return guard.execute(farm, false, "POST", "/support-tickets", key, normalized, Detail.class, () -> {
+            if (tickets.countActive(farm, creator) >= policy.activeLimit()) {
+                throw new AppException(ErrorCode.SUPPORT_TICKET_QUOTA_EXCEEDED,
+                        "You already have " + policy.activeLimit() + " open support tickets");
+            }
+            if (tickets.countCreatedToday(farm, creator) >= policy.dailyLimit()) {
+                throw new AppException(ErrorCode.SUPPORT_TICKET_QUOTA_EXCEEDED,
+                        "Daily limit of " + policy.dailyLimit() + " support tickets reached");
+            }
+            return tickets.create(farm, creator, normalized);
+        });
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public Quota quota(UUID farm) {
+        UUID creator = guard.authorize(farm, false);
+        return new Quota(tickets.countActive(farm, creator), policy.activeLimit(),
+                tickets.countCreatedToday(farm, creator), policy.dailyLimit(), tickets.nextLocalMidnight());
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
