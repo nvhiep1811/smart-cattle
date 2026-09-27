@@ -47,7 +47,7 @@ Model hiện phân loại ảnh toàn bộ theo hai nhãn `HEALTHY` và `LSD`; c
 - Gói dịch vụ/thanh toán: [catalog](openapi-service-plan-catalog-v1.yaml), [quản trị gói](openapi-service-plan-admin-v1.yaml), [đăng ký/đơn hàng](openapi-subscription-read-v1.yaml), [checkout](openapi-subscription-orders-v1.yaml), [PayOS webhook](openapi-payos-v1.yaml). Webhook là luồng server-to-server, không gọi từ FE.
 - Mobile offline: [device registry](openapi-sync-devices-v1.yaml), [push](openapi-sync-push-v1.yaml), [changes](openapi-sync-changes-v1.yaml), [bootstrap](openapi-sync-bootstrap-v1.yaml), [ack](openapi-sync-ack-v1.yaml), [quy tắc UC13](phase2d-offline-sync-contract.md). Backend contract không đồng nghĩa mobile queue đã tích hợp/kiểm chứng.
 
-AI Agent thuộc Phase 3A; không dùng các giao diện hoặc mock để gọi một endpoint Agent chưa có trong contract hiện tại.
+- AI Agent: [OpenAPI Agent](openapi-agent-v1.yaml), [phạm vi và bằng chứng backend](phase3a-agent-contract.md), [hướng dẫn tích hợp FE và checklist nghiệm thu](phase3a-agent-contract.md#9-bàn-giao-fe-và-kiểm-thử-tích-hợp). Đã có ba tool tra cứu và một thao tác tạo lịch chăm sóc có xác nhận; action routes tắt mặc định. Không suy diễn rằng toàn bộ UC11 đã hoàn tất.
 
 ## Gate bàn giao và giới hạn đã biết
 

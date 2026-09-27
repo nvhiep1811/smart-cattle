@@ -58,9 +58,29 @@ tags:
     description: SUPER_ADMIN-only farm metadata, status history and safe audit metadata.
   - name: Support
     description: Farm-member support requests and SUPER_ADMIN support workflows.
+  - name: Agent
+    description: Read-only conversations and disabled-by-default, owner-controlled care-schedule actions.
 security:
   - bearerAuth: []
 paths:
+  /agent/conversations:
+    $ref: './openapi-agent-v1.yaml#/paths/~1agent~1conversations'
+  /agent/conversations/{id}:
+    $ref: './openapi-agent-v1.yaml#/paths/~1agent~1conversations~1{id}'
+  /agent/conversations/{id}/messages:
+    $ref: './openapi-agent-v1.yaml#/paths/~1agent~1conversations~1{id}~1messages'
+  /agent/conversations/{conversationId}/action-drafts:
+    $ref: './openapi-agent-v1.yaml#/paths/~1agent~1conversations~1{conversationId}~1action-drafts'
+  /agent/conversations/{conversationId}/action-proposals:
+    $ref: './openapi-agent-v1.yaml#/paths/~1agent~1conversations~1{conversationId}~1action-proposals'
+  /agent/action-proposals/{proposalId}:
+    $ref: './openapi-agent-v1.yaml#/paths/~1agent~1action-proposals~1{proposalId}'
+  /agent/action-proposals/{proposalId}/confirm:
+    $ref: './openapi-agent-v1.yaml#/paths/~1agent~1action-proposals~1{proposalId}~1confirm'
+  /agent/action-proposals/{proposalId}/reject:
+    $ref: './openapi-agent-v1.yaml#/paths/~1agent~1action-proposals~1{proposalId}~1reject'
+  /agent/action-proposals/{proposalId}/execute:
+    $ref: './openapi-agent-v1.yaml#/paths/~1agent~1action-proposals~1{proposalId}~1execute'
   /sync/changes:
     $ref: './openapi-sync-changes-v1.yaml#/paths/~1sync~1changes'
   /sync/bootstrap:

@@ -1,0 +1,66 @@
+package com.smartcattle.core_service.domain.agent;
+
+import com.smartcattle.core_service.common.exception.AppException;
+import com.smartcattle.core_service.common.paging.PageResponse;
+import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.CattleResponse;
+import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.CattleFilter;
+import com.smartcattle.core_service.domain.cattle.service.CattleService;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+class AgentReadToolsTest {
+    private final CattleService cattle = mock(CattleService.class);
+    private final AgentReadTools tools = new AgentReadTools(cattle);
+
+    @Test
+    void modelCannotSelectMutationOrUnknownTool() {
+        UUID farm = UUID.randomUUID();
+        for (String name : List.of("cattle.delete", "expense.create", "getClass", "cattle.get ")) {
+            assertThatThrownBy(() -> tools.execute(farm, new AgentIntent(name, UUID.randomUUID().toString(), null)))
+                    .isInstanceOf(AppException.class);
+        }
+        verifyNoInteractions(cattle);
+    }
+
+    @Test
+    void lookupPassesOnlySelectedFarmAndValidatedCattleId() {
+        UUID farm = UUID.randomUUID();
+        UUID cattleId = UUID.randomUUID();
+        CattleResponse response = new CattleResponse(cattleId, farm, "SC-01", "Brahman", null,
+                null, null, null, null, null, null, null, null, null, null, null,
+                null, null, null);
+        when(cattle.get(farm, cattleId)).thenReturn(response);
+
+        AgentReadTools.Result result = tools.execute(farm, new AgentIntent("cattle.get", cattleId.toString(), null));
+        assertThat(result.data()).isEqualTo(response);
+        assertThat(result.toolName()).isEqualTo("cattle.get");
+        assertThatThrownBy(() -> tools.execute(farm, new AgentIntent("cattle.get", "not-a-uuid", null)))
+                .isInstanceOf(AppException.class);
+        assertThatThrownBy(() -> tools.execute(farm, new AgentIntent("cattle.get", cattleId.toString(), "other")))
+                .isInstanceOf(AppException.class);
+    }
+
+    @Test
+    void listUsesBoundedExistingFarmQuery() {
+        UUID farm = UUID.randomUUID();
+        PageResponse<CattleResponse> page = PageResponse.of(List.of(), 0, 10, 0);
+        when(cattle.list(eq(farm), any(CattleFilter.class), eq(0), eq(10))).thenReturn(page);
+
+        AgentReadTools.Result result = tools.execute(farm, new AgentIntent("cattle.list", null, "Brahman"));
+        assertThat(result.data()).isEqualTo(page);
+        assertThatThrownBy(() -> tools.execute(farm, new AgentIntent("cattle.list", null, " ")))
+                .isInstanceOf(AppException.class);
+        assertThatThrownBy(() -> tools.execute(farm, new AgentIntent("cattle.list", null, "x".repeat(81))))
+                .isInstanceOf(AppException.class);
+    }
+}

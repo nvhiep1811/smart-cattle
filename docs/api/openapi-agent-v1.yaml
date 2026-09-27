@@ -1,0 +1,429 @@
+openapi: 3.1.0
+info:
+  title: SmartCattle Agent API
+  version: 1.0.0
+  description: |
+    Phase 3A.1 read-only conversations, Phase 3A.2 structured proposals, and
+    Phase 3A.3 owner-confirmed care-schedule execution and natural-language drafting.
+    Action routes remain
+    disabled by default with APP_AGENT_ACTIONS_ENABLED=false. Confirmation
+    alone never creates a care schedule.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+tags:
+  - name: Agent
+paths:
+  /agent/conversations:
+    post:
+      tags: [Agent]
+      operationId: createAgentConversation
+      summary: Create a private conversation in the selected farm
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+      responses:
+        '201':
+          description: Conversation created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConversationEnvelope'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /agent/conversations/{id}:
+    get:
+      tags: [Agent]
+      operationId: getAgentConversation
+      summary: Get own conversation and its latest 20 messages
+      description: Messages are returned oldest-first within the latest 20. Requires active farm membership and conversation ownership.
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/ConversationId'
+      responses:
+        '200':
+          description: Own conversation.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConversationEnvelope'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /agent/conversations/{id}/messages:
+    post:
+      tags: [Agent]
+      operationId: sendAgentMessage
+      summary: Ask a read-only question and store the exchange on success
+      description: |
+        Current allowlist: cattle.get, cattle.list, cattle.growth. The server validates
+        tool arguments, membership, conversation ownership and resource scope. A provider
+        or tool error does not append a user or assistant message. The model sees only
+        this request's content, not automatically fetched farm data or prior messages.
+        Cattle list and growth tools return the first page of at most 10 items;
+        use the domain API for further pages. A successful unsupported request has
+        null toolName/data and a server-owned explanation. No streaming or automatic
+        conversational follow-up resolution is provided. Provider responses not
+        ending in STOP fail closed with 503.
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/ConversationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MessageRequest'}
+      responses:
+        '201':
+          description: Assistant reply.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MessageEnvelope'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /agent/conversations/{conversationId}/action-drafts:
+    post:
+      tags: [Agent]
+      operationId: draftCareScheduleAction
+      summary: Draft one owner-only care schedule from natural language
+      description: |
+        Separate from the read-only messages route. The server validates original-text
+        evidence for one active cattle code in the selected farm, a full-year date,
+        local clock time and routine non-clinical task. Task text and priority come
+        from the user's original text, not model-added details; omitted priority is
+        NORMAL. A successful PROPOSAL is only
+        a preview: the owner must separately call /confirm and then /execute.
+        CLARIFICATION and UNSUPPORTED create no proposal. A provider 503 may store
+        a generic failure exchange if the database remains available.
+        APP_AGENT_ACTIONS_ENABLED=false by default. The external model never receives
+        farm records, credentials or conversation history from Core.
+        This creation route has no idempotency key: do not automatically retry on
+        a lost response. Persist proposalId from a successful response for later
+        GET/confirm/execute; conversation messages do not embed the proposal.
+        Provider responses not ending in STOP fail closed with 503.
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/ActionConversationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ActionDraftRequest'}
+      responses:
+        '201':
+          description: Stored proposal or safe clarification/unsupported exchange.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ActionDraftEnvelope'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /agent/conversations/{conversationId}/action-proposals:
+    post:
+      tags: [Agent]
+      operationId: createCareScheduleActionProposal
+      summary: Preview an owner-only care schedule action
+      description: |
+        Structured input only; no natural-language extraction or execution.
+        Rejects unknown properties. Disabled by default. The preview expires
+        10 minutes after creation according to PostgreSQL time.
+        No idempotency key is defined for proposal creation. A retry can create a
+        separate proposal; do not automatically retry this POST.
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/ActionConversationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CareScheduleProposalRequest'}
+      responses:
+        '201':
+          description: Proposal preview; executionStatus is NOT_EXECUTED.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProposalEnvelope'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /agent/action-proposals/{proposalId}:
+    get:
+      tags: [Agent]
+      operationId: getActionProposal
+      summary: Read own proposal in the selected farm
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/ProposalId'
+      responses:
+        '200':
+          description: Current state; overdue PENDING confirmation or confirmed-but-unexecuted execution is projected as EXPIRED.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProposalEnvelope'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /agent/action-proposals/{proposalId}/confirm:
+    post:
+      tags: [Agent]
+      operationId: confirmActionProposal
+      summary: Confirm the preview without executing the schedule
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/ProposalId'
+      responses:
+        '200':
+          description: CONFIRMED_PENDING_EXECUTION, still NOT_EXECUTED.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProposalEnvelope'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /agent/action-proposals/{proposalId}/reject:
+    post:
+      tags: [Agent]
+      operationId: rejectActionProposal
+      summary: Reject the preview
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/ProposalId'
+      responses:
+        '200':
+          description: REJECTED, still NOT_EXECUTED.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProposalEnvelope'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /agent/action-proposals/{proposalId}/execute:
+    post:
+      tags: [Agent]
+      operationId: executeCareScheduleActionProposal
+      summary: Execute an owner-confirmed care schedule proposal once
+      description: |
+        This route defines no request body or client idempotency key; client-supplied
+        values are ignored. The server derives an idempotency
+        key from proposalId, rechecks ownership and the stored snapshot, then calls
+        CareService transactionally. Repeating a successful call returns the same
+        resourceId and auditReference. An expired or unconfirmed proposal returns 409;
+        target/assignee changes can also reject execution. Action routes are disabled
+        by default.
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/ProposalId'
+      responses:
+        '200':
+          description: Execution succeeded or an earlier success was returned idempotently.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProposalEnvelope'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    FarmContext:
+      name: X-Farm-Id
+      in: header
+      required: true
+      schema: {type: string, format: uuid}
+    ConversationId:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    ActionConversationId:
+      name: conversationId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    ProposalId:
+      name: proposalId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+  responses:
+    Error:
+      description: Unified API error; inspect code and message.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Envelope'}
+  schemas:
+    Envelope:
+      type: object
+      required: [success, code, message, data]
+      properties:
+        success: {type: boolean}
+        code: {type: string}
+        message: {type: string}
+        data: {}
+    MessageRequest:
+      type: object
+      required: [content]
+      properties:
+        content: {type: string, minLength: 1, maxLength: 2000}
+    ActionDraftRequest:
+      type: object
+      additionalProperties: false
+      required: [content]
+      properties:
+        content: {type: string, minLength: 1, maxLength: 2000}
+    ActionDraft:
+      type: object
+      required: [kind, message, proposal]
+      properties:
+        kind: {type: string, enum: [PROPOSAL, CLARIFICATION, UNSUPPORTED]}
+        message: {type: string}
+        proposal:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/Proposal'
+      description: proposal is non-null only for kind PROPOSAL.
+    ActionDraftEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/ActionDraft'}
+    CareScheduleProposalRequest:
+      type: object
+      additionalProperties: false
+      required: [taskContent, scheduledAt, priority]
+      oneOf:
+        - required: [barnId]
+          properties:
+            barnId: {type: string, format: uuid}
+            cattleId: {type: 'null'}
+        - required: [cattleId]
+          properties:
+            cattleId: {type: string, format: uuid}
+            barnId: {type: 'null'}
+      properties:
+        barnId: {type: [string, 'null'], format: uuid}
+        cattleId: {type: [string, 'null'], format: uuid}
+        taskContent: {type: string, minLength: 1, maxLength: 2000}
+        scheduledAt: {type: string, example: '2026-09-27T09:00:00'}
+        priority: {type: string, enum: [LOW, NORMAL, HIGH, URGENT]}
+        assignedMembershipId: {type: [string, 'null'], format: uuid}
+      description: scheduledAt must be in the future, as a business-local date/time without Z or offset (default zone Asia/Ho_Chi_Minh). Exactly one barnId/cattleId must be non-null.
+    CareScheduleProposalChanges:
+      type: object
+      additionalProperties: false
+      required: [taskContent, scheduledAt, priority]
+      properties:
+        barnId: {type: [string, 'null'], format: uuid}
+        cattleId: {type: [string, 'null'], format: uuid}
+        taskContent: {type: string}
+        scheduledAt: {type: string, example: '2026-09-27T09:00:00'}
+        priority: {type: string, enum: [LOW, NORMAL, HIGH, URGENT]}
+        assignedMembershipId: {type: [string, 'null'], format: uuid}
+    Proposal:
+      type: object
+      required: [proposalId, conversationId, farmId, toolName, targetResource,
+                 proposedChanges, confirmationStatus, executionStatus, expiresAt, auditReference]
+      properties:
+        proposalId: {type: string, format: uuid}
+        conversationId: {type: string, format: uuid}
+        farmId: {type: string, format: uuid}
+        toolName: {type: string, const: care_schedule.create}
+        targetResource:
+          type: object
+          required: [kind, id]
+          properties:
+            kind: {type: string, enum: [BARN, CATTLE]}
+            id: {type: string, format: uuid}
+        proposedChanges: {$ref: '#/components/schemas/CareScheduleProposalChanges'}
+        confirmationStatus:
+          type: string
+          enum: [PENDING, CONFIRMED_PENDING_EXECUTION, REJECTED, EXPIRED]
+        executionStatus: {type: string, enum: [NOT_EXECUTED, SUCCEEDED, EXPIRED]}
+        expiresAt: {type: string, format: date-time}
+        auditReference: {type: string, format: uuid}
+        executionResult:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/ExecutionResult'
+    ExecutionResult:
+      type: object
+      required: [resourceType, resourceId, executedAt]
+      properties:
+        resourceType: {type: string, const: CARE_SCHEDULE}
+        resourceId: {type: string, format: uuid}
+        executedAt: {type: string, format: date-time}
+    ProposalEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/Proposal'}
+    Message:
+      type: object
+      required: [id, role, content, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        role: {type: string, enum: [USER, ASSISTANT]}
+        content: {type: string}
+        toolName: {type: [string, 'null']}
+        data: {}
+        createdAt: {type: string, format: date-time}
+    Conversation:
+      type: object
+      required: [id, farmId, createdAt, updatedAt, messages]
+      properties:
+        id: {type: string, format: uuid}
+        farmId: {type: string, format: uuid}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+        messages:
+          type: array
+          maxItems: 20
+          items: {$ref: '#/components/schemas/Message'}
+    ConversationEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/Conversation'}
+    MessageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/Message'}
