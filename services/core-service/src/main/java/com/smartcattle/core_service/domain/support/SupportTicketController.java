@@ -7,6 +7,8 @@ import com.smartcattle.core_service.domain.support.SupportTicketDtos.CreateReque
 import com.smartcattle.core_service.domain.support.SupportTicketDtos.Detail;
 import com.smartcattle.core_service.domain.support.SupportTicketDtos.Status;
 import com.smartcattle.core_service.domain.support.SupportTicketDtos.Summary;
+import com.smartcattle.core_service.domain.support.SupportTicketWorkflowDtos.Accept;
+import com.smartcattle.core_service.domain.support.SupportTicketWorkflowDtos.Reopen;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/support-tickets")
 public class SupportTicketController {
     private final SupportTicketService service;
+    private final SupportTicketWorkflowService workflow;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -48,5 +51,19 @@ public class SupportTicketController {
     @RateLimit(limit = 120, keyPrefix = "support_read:")
     public ApiResponse<Detail> get(@RequestHeader(value = "X-Farm-Id", required = false) UUID farm, @PathVariable UUID id) {
         return ApiResponse.success("SUCCESS", "Support ticket", service.get(farm, id));
+    }
+
+    @PostMapping("/{id}/accept")
+    @RateLimit(limit = 30, keyPrefix = "support_decision:")
+    public ApiResponse<Detail> accept(@RequestHeader(value = "X-Farm-Id", required = false) UUID farm,
+            @PathVariable UUID id, @Valid @RequestBody Accept request) {
+        return ApiResponse.success("SUCCESS", "Support ticket closed", workflow.acceptMember(farm, id, request));
+    }
+
+    @PostMapping("/{id}/reopen")
+    @RateLimit(limit = 30, keyPrefix = "support_decision:")
+    public ApiResponse<Detail> reopen(@RequestHeader(value = "X-Farm-Id", required = false) UUID farm,
+            @PathVariable UUID id, @Valid @RequestBody Reopen request) {
+        return ApiResponse.success("SUCCESS", "Support ticket reopened", workflow.reopenMember(farm, id, request));
     }
 }

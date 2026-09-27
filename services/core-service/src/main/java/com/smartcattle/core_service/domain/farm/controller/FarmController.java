@@ -8,6 +8,7 @@ import com.smartcattle.core_service.domain.farm.service.FarmService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -36,6 +37,22 @@ public class FarmController {
             @Valid @RequestBody RenameRequest request) {
         checkSelector(farmId, selectedFarm);
         return ApiResponse.success("SUCCESS", "Farm updated", service.rename(farmId, request.name()));
+    }
+    @PatchMapping("/location")
+    public ApiResponse<FarmDto> updateLocation(@PathVariable UUID farmId,
+            @RequestHeader(value = "X-Farm-Id", required = false) UUID selectedFarm,
+            @RequestBody Map<String, Object> request) {
+        checkSelector(farmId, selectedFarm);
+        if (request == null || request.isEmpty() || request.size() > 2
+                || request.keySet().stream().anyMatch(key -> !"countryCode".equals(key) && !"provinceCode".equals(key))
+                || (request.containsKey("countryCode") && !(request.get("countryCode") instanceof String))
+                || (request.get("provinceCode") != null && !(request.get("provinceCode") instanceof String))) {
+            throw new AppException(ErrorCode.INVALID_INPUT);
+        }
+        return ApiResponse.success("SUCCESS", "Farm location updated",
+                service.updateLocation(farmId, request.containsKey("countryCode"),
+                        (String) request.get("countryCode"), request.containsKey("provinceCode"),
+                        (String) request.get("provinceCode")));
     }
     private void checkSelector(UUID farmId, UUID selectedFarm) {
         if (selectedFarm != null && !farmId.equals(selectedFarm)) throw new AppException(ErrorCode.INVALID_INPUT);

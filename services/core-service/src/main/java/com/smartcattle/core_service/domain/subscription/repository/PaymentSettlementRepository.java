@@ -89,14 +89,17 @@ public class PaymentSettlementRepository {
     }
 
     public void markApplied(PendingSettlement settlement) {
+        Timestamp appliedAt = Timestamp.from(Instant.now());
         int updated = jdbc.update("""
-                UPDATE subscription_payment_settlements
-                SET status='APPLIED',applied_at=?,attempt_count=attempt_count+1,last_error=NULL
-                WHERE id=? AND status IN ('VERIFIED_PENDING_APPLY','RETRYABLE')
-                """, Timestamp.from(Instant.now()), settlement.settlementId());
+                UPDATE subscription_payment_settlements s
+                SET status='APPLIED',applied_at=?,attempt_count=s.attempt_count+1,last_error=NULL,
+                    country_code_at_apply=f.country_code,province_code_at_apply=f.province_code
+                FROM farms f
+                WHERE s.id=? AND s.farm_id=f.id AND s.status IN ('VERIFIED_PENDING_APPLY','RETRYABLE')
+                """, appliedAt, settlement.settlementId());
         if (updated == 1) {
             jdbc.update("UPDATE subscription_payment_events SET state='APPLIED',processed_at=? WHERE id=? AND state='VERIFIED'",
-                    Timestamp.from(Instant.now()), settlement.eventId());
+                    appliedAt, settlement.eventId());
         }
     }
 

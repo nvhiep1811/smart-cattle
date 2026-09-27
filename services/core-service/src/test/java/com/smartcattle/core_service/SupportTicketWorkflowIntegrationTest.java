@@ -119,17 +119,95 @@ class SupportTicketWorkflowIntegrationTest {
         transition("IN_PROGRESS", 0).andExpect(status().isOk()).andExpect(jsonPath("$.data.version").value(1));
         transition("RESOLVED", 0).andExpect(status().isConflict());
         transition("RESOLVED", 1).andExpect(status().isOk());
-        reply(creator, false, "resolved", "Vẫn bị lỗi").andExpect(status().isCreated());
+        reply(creator, false, "resolved", "Vẫn bị lỗi").andExpect(status().isConflict());
         assertThat(jdbc.queryForObject("SELECT status FROM support_tickets WHERE id=?", String.class, ticket)).isEqualTo("RESOLVED");
-        transition("IN_PROGRESS", 3).andExpect(status().isOk());
-        transition("RESOLVED", 4).andExpect(status().isOk());
-        transition("CLOSED", 5).andExpect(status().isOk());
-        transition("IN_PROGRESS", 6).andExpect(status().isConflict());
+        transition("IN_PROGRESS", 2).andExpect(status().isOk());
+        transition("RESOLVED", 3).andExpect(status().isOk());
+        transition("CLOSED", 4).andExpect(status().isOk());
+        transition("IN_PROGRESS", 5).andExpect(status().isConflict());
         reply(creator, false, "new", "After close").andExpect(status().isConflict());
         reply(admin, true, "new", "After close").andExpect(status().isConflict());
-        reply(creator, false, "resolved", "Vẫn bị lỗi").andExpect(status().isCreated());
+        reply(creator, false, "resolved", "Vẫn bị lỗi").andExpect(status().isConflict());
         mvc.perform(auth(get("/support-tickets/{id}/messages", ticket), creator).header("X-Farm-Id", farm))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.page.totalElements").value(1));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.page.totalElements").value(0));
+    }
+
+    @Test void memberReplyToResolvedTicketMustNotDisappearFromAdminWorkflow() throws Exception {
+        transition("IN_PROGRESS", 0).andExpect(status().isOk());
+        transition("RESOLVED", 1).andExpect(status().isOk());
+
+        reply(creator, false, "still-broken", "Vẫn bị lỗi")
+                .andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM support_ticket_messages WHERE ticket_id=?", Long.class, ticket))
+                .isZero();
+        assertThat(jdbc.queryForMap("SELECT status,version FROM support_tickets WHERE id=?", ticket))
+                .containsEntry("status", "RESOLVED").containsEntry("version", 2L);
+    }
+
+    @Test void creatorCanAcceptResolvedTicketButCannotAcceptBeforeResolution() throws Exception {
+        mvc.perform(auth(post("/support-tickets/{id}/accept", ticket), creator).header("X-Farm-Id", farm)
+                .contentType("application/json").content("{\"expectedVersion\":0}"))
+                .andExpect(status().isConflict());
+        transition("IN_PROGRESS", 0).andExpect(status().isOk());
+        transition("RESOLVED", 1).andExpect(status().isOk());
+
+        mvc.perform(auth(post("/support-tickets/{id}/accept", ticket), creator).header("X-Farm-Id", farm)
+                .contentType("application/json").content("{\"expectedVersion\":2}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("CLOSED"))
+                .andExpect(jsonPath("$.data.version").value(3));
+        reply(creator, false, "after-accept", "Still broken").andExpect(status().isConflict());
+    }
+
+    @Test void creatorCanReopenResolvedTicketWithReasonVisibleAsMessage() throws Exception {
+        transition("IN_PROGRESS", 0).andExpect(status().isOk());
+        transition("RESOLVED", 1).andExpect(status().isOk());
+
+        mvc.perform(auth(post("/support-tickets/{id}/reopen", ticket), creator).header("X-Farm-Id", farm)
+                .contentType("application/json").content("{\"expectedVersion\":2,\"reason\":\"Issue persists\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("IN_PROGRESS"))
+                .andExpect(jsonPath("$.data.version").value(3));
+        assertThat(jdbc.queryForObject("SELECT content FROM support_ticket_messages WHERE ticket_id=?", String.class, ticket))
+                .isEqualTo("Issue persists");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM support_ticket_audit_logs WHERE ticket_id=? AND to_version=3", Long.class, ticket))
+                .isEqualTo(1);
+    }
+
+    @Test void ticketDecisionRejectsOtherMemberStaleVersionAndBlankReason() throws Exception {
+        User other = actor(false);
+        jdbc.update("INSERT INTO farm_memberships(id,farm_id,user_id,farm_role) VALUES (?,?,?,'FARM_OWNER')",
+                UUID.randomUUID(), farm, other.getId());
+        transition("IN_PROGRESS", 0).andExpect(status().isOk());
+        transition("RESOLVED", 1).andExpect(status().isOk());
+
+        mvc.perform(auth(post("/support-tickets/{id}/accept", ticket), other).header("X-Farm-Id", farm)
+                .contentType("application/json").content("{\"expectedVersion\":2}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(auth(post("/support-tickets/{id}/reopen", ticket), other).header("X-Farm-Id", farm)
+                .contentType("application/json").content("{\"expectedVersion\":2,\"reason\":\"Still broken\"}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(auth(post("/support-tickets/{id}/accept", ticket), creator).header("X-Farm-Id", farm)
+                .contentType("application/json").content("{\"expectedVersion\":1}"))
+                .andExpect(status().isConflict());
+        mvc.perform(auth(post("/support-tickets/{id}/reopen", ticket), creator).header("X-Farm-Id", farm)
+                .contentType("application/json").content("{\"expectedVersion\":2,\"reason\":\"   \"}"))
+                .andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForMap("SELECT status,version FROM support_tickets WHERE id=?", ticket))
+                .containsEntry("status", "RESOLVED").containsEntry("version", 2L);
+    }
+
+    @Test void adminInboxPromotesMemberReplyAndIdentifiesLastSender() throws Exception {
+        UUID newerTicket = UUID.randomUUID();
+        jdbc.update("INSERT INTO support_tickets(id,farm_id,created_by,title,content,category,priority) "
+                + "VALUES (?,?,?,'Newer','Help','OTHER','NORMAL')", newerTicket, farm, creator.getId());
+        jdbc.update("UPDATE support_tickets SET created_at=now()-interval '2 days',updated_at=now()-interval '2 days' WHERE id=?", ticket);
+        jdbc.update("UPDATE support_tickets SET created_at=now()-interval '1 day',updated_at=now()-interval '1 day' WHERE id=?", newerTicket);
+
+        reply(creator, false, "follow-up", "Please check again").andExpect(status().isCreated());
+        mvc.perform(auth(get("/admin/support-tickets"), admin).param("farmId", farm.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].id").value(ticket.toString()))
+                .andExpect(jsonPath("$.data.items[0].lastMessageBy").value("MEMBER"))
+                .andExpect(jsonPath("$.data.items[0].lastMessageAt").exists());
     }
 
     @Test void assignmentRequiresActiveAdminAndVersionButDoesNotRestrictOtherAdmins() throws Exception {

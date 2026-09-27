@@ -3,6 +3,8 @@ package com.smartcattle.core_service;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
+import com.smartcattle.core_service.domain.platform.stats.PlatformStatsRepository;
+import com.smartcattle.core_service.domain.platform.stats.RegionalStatsResponse;
 import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest;
 import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest.Operation;
 import com.smartcattle.core_service.domain.subscription.service.PaymentDispatchService;
@@ -19,17 +21,23 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
@@ -43,6 +51,8 @@ class PaymentSettlementIntegrationTest {
     @Autowired SubscriptionOrderService orders;
     @Autowired PaymentDispatchService ledger;
     @Autowired PaymentSettlementService settlements;
+    @Autowired PlatformStatsRepository regionalStats;
+    @Autowired PlatformTransactionManager transactions;
     @Autowired SubscriptionChangeActivationService changeActivation;
     private UUID farm;
     private UUID otherFarm;
@@ -231,6 +241,159 @@ class PaymentSettlementIntegrationTest {
                 Integer.class, farm, plan)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_subscriptions WHERE farm_id=? AND status='ACTIVE'",
                 Integer.class, farm)).isEqualTo(1);
+    }
+
+    @Test void capturesLocationOnlyWhenSettlementIsAppliedAndNeverMovesItOnReplay() {
+        jdbc.update("UPDATE farms SET country_code='VN', province_code='15' WHERE id=?", farm);
+        var accepted = settlements.accept("test-channel", event(providerCode(), "bank-ref-geo", 10000, true, "00"));
+        assertThat(jdbc.queryForObject("SELECT country_code_at_apply FROM subscription_payment_settlements WHERE payment_event_id=?",
+                String.class, accepted.eventId())).isNull();
+
+        assertThat(settlements.apply(accepted.eventId()).state()).isEqualTo("APPLIED");
+        String country = jdbc.queryForObject("SELECT country_code_at_apply FROM subscription_payment_settlements WHERE payment_event_id=?",
+                String.class, accepted.eventId());
+        String province = jdbc.queryForObject("SELECT province_code_at_apply FROM subscription_payment_settlements WHERE payment_event_id=?",
+                String.class, accepted.eventId());
+        Instant appliedAt = jdbc.queryForObject("SELECT applied_at FROM subscription_payment_settlements WHERE payment_event_id=?",
+                Instant.class, accepted.eventId());
+        assertThat(country).isEqualTo("VN");
+        assertThat(province).isEqualTo("15");
+
+        jdbc.update("UPDATE farms SET country_code='TH', province_code=NULL WHERE id=?", farm);
+        assertThat(settlements.apply(accepted.eventId()).state()).isEqualTo("APPLIED");
+        assertThat(jdbc.queryForObject("SELECT country_code_at_apply FROM subscription_payment_settlements WHERE payment_event_id=?",
+                String.class, accepted.eventId())).isEqualTo("VN");
+        assertThat(jdbc.queryForObject("SELECT province_code_at_apply FROM subscription_payment_settlements WHERE payment_event_id=?",
+                String.class, accepted.eventId())).isEqualTo("15");
+        assertThat(jdbc.queryForObject("SELECT applied_at FROM subscription_payment_settlements WHERE payment_event_id=?",
+                Instant.class, accepted.eventId())).isEqualTo(appliedAt);
+    }
+
+    @Test void foreignSettlementHasCountrySnapshotWithoutVietnameseProvince() {
+        jdbc.update("UPDATE farms SET country_code='TH', province_code=NULL WHERE id=?", farm);
+        var accepted = settlements.accept("test-channel", event(providerCode(), "bank-ref-th-geo", 10000, true, "00"));
+        settlements.apply(accepted.eventId());
+        assertThat(jdbc.queryForObject("SELECT country_code_at_apply FROM subscription_payment_settlements WHERE payment_event_id=?",
+                String.class, accepted.eventId())).isEqualTo("TH");
+        assertThat(jdbc.queryForObject("SELECT province_code_at_apply FROM subscription_payment_settlements WHERE payment_event_id=?",
+                String.class, accepted.eventId())).isNull();
+    }
+
+    @Test void databaseRejectsMissingSnapshotCountryWithVietnameseProvince() {
+        jdbc.update("UPDATE farms SET country_code='VN', province_code='15' WHERE id=?", farm);
+        var accepted = settlements.accept("test-channel", event(providerCode(), "bank-ref-null-country", 10000, true, "00"));
+        settlements.apply(accepted.eventId());
+        assertThatThrownBy(() -> jdbc.update("UPDATE subscription_payment_settlements SET country_code_at_apply=NULL "
+                + "WHERE payment_event_id=?", accepted.eventId()))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test void settlementWaitsForConcurrentFarmLocationCommitBeforeSnapshot() throws Exception {
+        jdbc.update("UPDATE farms SET country_code='VN', province_code='15' WHERE id=?", farm);
+        var accepted = settlements.accept("test-channel", event(providerCode(), "bank-ref-location-race", 10000, true, "00"));
+        CountDownLatch locationLocked = new CountDownLatch(1);
+        CountDownLatch releaseLocation = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            var location = executor.submit(() -> new TransactionTemplate(transactions).executeWithoutResult(status -> {
+                jdbc.queryForObject("SELECT id FROM farms WHERE id=? FOR UPDATE", UUID.class, farm);
+                jdbc.update("UPDATE farms SET country_code='TH', province_code=NULL WHERE id=?", farm);
+                locationLocked.countDown();
+                try {
+                    if (!releaseLocation.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Location test timed out");
+                } catch (InterruptedException exception) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException("Location test interrupted", exception);
+                }
+            }));
+            assertThat(locationLocked.await(5, TimeUnit.SECONDS)).isTrue();
+            CountDownLatch applyStarted = new CountDownLatch(1);
+            var application = executor.submit(() -> {
+                applyStarted.countDown();
+                return settlements.apply(accepted.eventId());
+            });
+            assertThat(applyStarted.await(5, TimeUnit.SECONDS)).isTrue();
+            assertThatThrownBy(() -> application.get(200, TimeUnit.MILLISECONDS))
+                    .isInstanceOf(TimeoutException.class);
+            releaseLocation.countDown();
+            location.get(10, TimeUnit.SECONDS);
+            assertThat(application.get(10, TimeUnit.SECONDS).state()).isEqualTo("APPLIED");
+            assertThat(jdbc.queryForObject("SELECT country_code_at_apply FROM subscription_payment_settlements "
+                    + "WHERE payment_event_id=?", String.class, accepted.eventId())).isEqualTo("TH");
+            assertThat(jdbc.queryForObject("SELECT province_code_at_apply FROM subscription_payment_settlements "
+                    + "WHERE payment_event_id=?", String.class, accepted.eventId())).isNull();
+        } finally {
+            releaseLocation.countDown();
+            executor.shutdownNow();
+        }
+    }
+
+    @Test void countsOnlyAppliedSubscriptionPaymentsAtTheirSnapshotLocation() {
+        jdbc.update("UPDATE farms SET country_code='VN', province_code='15' WHERE id=?", farm);
+        Instant from = Instant.now().minusSeconds(60);
+        Instant to = Instant.now().plusSeconds(60);
+        long worldBefore = amountFor(regionalStats.regions("world", from, to), "VN");
+        long vnBefore = amountFor(regionalStats.regions("vn", from, to), "15");
+        var accepted = settlements.accept("test-channel", event(providerCode(), "bank-ref-regions", 10000, true, "00"));
+
+        assertThat(amountFor(regionalStats.regions("world", from, to), "VN")).isEqualTo(worldBefore);
+        assertThat(amountFor(regionalStats.regions("vn", from, to), "15")).isEqualTo(vnBefore);
+        assertThat(settlements.apply(accepted.eventId()).state()).isEqualTo("APPLIED");
+        assertThat(amountFor(regionalStats.regions("world", from, to), "VN")).isEqualTo(worldBefore + 10000);
+        assertThat(amountFor(regionalStats.regions("vn", from, to), "15")).isEqualTo(vnBefore + 10000);
+
+        jdbc.update("UPDATE farms SET country_code='TH', province_code=NULL WHERE id=?", farm);
+        assertThat(settlements.apply(accepted.eventId()).state()).isEqualTo("APPLIED");
+        assertThat(amountFor(regionalStats.regions("world", from, to), "VN")).isEqualTo(worldBefore + 10000);
+        assertThat(amountFor(regionalStats.regions("vn", from, to), "15")).isEqualTo(vnBefore + 10000);
+    }
+
+    @Test void keepsRevenueOnlyRegionAndLegacyPaymentsInUnknown() {
+        jdbc.update("UPDATE farms SET country_code='NZ', province_code=NULL WHERE id=?", farm);
+        Instant from = Instant.now().minusSeconds(60);
+        Instant to = Instant.now().plusSeconds(60);
+        long nzBefore = amountFor(regionalStats.regions("world", from, to), "NZ");
+        long nzFarmsBefore = farmCountFor(regionalStats.regions("world", from, to), "NZ") - 1;
+        var accepted = settlements.accept("test-channel", event(providerCode(), "bank-ref-region-only", 10000, true, "00"));
+        settlements.apply(accepted.eventId());
+        jdbc.update("UPDATE farms SET country_code='VN' WHERE id=?", farm);
+        var afterMove = regionalStats.regions("world", from, to);
+        assertThat(farmCountFor(afterMove, "NZ")).isEqualTo(nzFarmsBefore);
+        assertThat(amountFor(afterMove, "NZ")).isEqualTo(nzBefore + 10000);
+
+        long unknownBefore = amountFor(afterMove, "UNKNOWN");
+        long vnUnknownBefore = amountFor(regionalStats.regions("vn", from, to), "UNKNOWN");
+        jdbc.update("UPDATE subscription_payment_settlements SET country_code_at_apply=NULL, province_code_at_apply=NULL "
+                + "WHERE payment_event_id=?", accepted.eventId());
+        assertThat(amountFor(regionalStats.regions("world", from, to), "UNKNOWN"))
+                .isEqualTo(unknownBefore + 10000);
+        assertThat(amountFor(regionalStats.regions("world", from, to), "NZ")).isEqualTo(nzBefore);
+        assertThat(amountFor(regionalStats.regions("vn", from, to), "UNKNOWN")).isEqualTo(vnUnknownBefore);
+    }
+
+    @Test void paymentRevenueUsesHalfOpenAppliedAtWindow() {
+        jdbc.update("UPDATE farms SET country_code='VN', province_code='15' WHERE id=?", farm);
+        var accepted = settlements.accept("test-channel", event(providerCode(), "bank-ref-revenue-window", 10000, true, "00"));
+        settlements.apply(accepted.eventId());
+        Instant from = Instant.parse("2040-01-01T00:00:00Z");
+        Instant to = Instant.parse("2040-02-01T00:00:00Z");
+        long baseline = amountFor(regionalStats.regions("vn", from, to), "15");
+        jdbc.update("UPDATE subscription_payment_settlements SET applied_at=? WHERE payment_event_id=?",
+                Timestamp.from(to), accepted.eventId());
+        assertThat(amountFor(regionalStats.regions("vn", from, to), "15")).isEqualTo(baseline);
+        jdbc.update("UPDATE subscription_payment_settlements SET applied_at=? WHERE payment_event_id=?",
+                Timestamp.from(from), accepted.eventId());
+        assertThat(amountFor(regionalStats.regions("vn", from, to), "15")).isEqualTo(baseline + 10000);
+    }
+
+    private long amountFor(List<RegionalStatsResponse.Item> items, String code) {
+        return items.stream().filter(item -> code.equals(item.code()))
+                .mapToLong(RegionalStatsResponse.Item::subscriptionRevenueVnd).findFirst().orElse(0);
+    }
+
+    private long farmCountFor(List<RegionalStatsResponse.Item> items, String code) {
+        return items.stream().filter(item -> code.equals(item.code()))
+                .mapToLong(RegionalStatsResponse.Item::totalFarms).findFirst().orElse(0);
     }
 
     @Test void appliedSettlementDoesNotBlockTheNextSubscriptionOrder() {

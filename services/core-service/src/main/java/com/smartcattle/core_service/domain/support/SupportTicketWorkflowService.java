@@ -8,10 +8,12 @@ import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
 import com.smartcattle.core_service.domain.support.SupportTicketDtos.Detail;
 import com.smartcattle.core_service.domain.support.SupportTicketDtos.Status;
 import com.smartcattle.core_service.domain.support.SupportTicketWorkflowDtos.Assign;
+import com.smartcattle.core_service.domain.support.SupportTicketWorkflowDtos.Accept;
 import com.smartcattle.core_service.domain.support.SupportTicketWorkflowDtos.ChangeStatus;
 import com.smartcattle.core_service.domain.support.SupportTicketWorkflowDtos.Classification;
 import com.smartcattle.core_service.domain.support.SupportTicketWorkflowDtos.Message;
 import com.smartcattle.core_service.domain.support.SupportTicketWorkflowDtos.Reply;
+import com.smartcattle.core_service.domain.support.SupportTicketWorkflowDtos.Reopen;
 import com.smartcattle.core_service.domain.support.SupportTicketWorkflowRepository.State;
 import com.smartcattle.core_service.domain.support.SupportTicketNotificationRepository.Event;
 import jakarta.validation.Validator;
@@ -45,6 +47,31 @@ public class SupportTicketWorkflowService {
         return reply(workflow.lockAdmin(id), actor, key, request, true);
     }
 
+    @Transactional
+    public Detail acceptMember(UUID farm, UUID id, Accept request) {
+        UUID actor = guard.lock(farm, false);
+        validate(request);
+        State before = workflow.lockMine(id, farm, actor);
+        requireVersion(before, request.expectedVersion());
+        requireResolved(before);
+        workflow.updateAndAudit(before, actor, "CHANGE_STATUS", Status.CLOSED, before.assignee());
+        return tickets.findMine(farm, actor, id).orElseThrow(SupportTicketNotFoundException::new);
+    }
+
+    @Transactional
+    public Detail reopenMember(UUID farm, UUID id, Reopen request) {
+        UUID actor = guard.lock(farm, false);
+        validate(request);
+        State before = workflow.lockMine(id, farm, actor);
+        requireVersion(before, request.expectedVersion());
+        requireResolved(before);
+        String reason = request.reason().strip();
+        if (reason.indexOf('\0') >= 0) throw new AppException(ErrorCode.INVALID_INPUT);
+        workflow.insertMessage(before, actor, "reopen:" + UUID.randomUUID(), reason);
+        workflow.updateAndAudit(before, actor, "CHANGE_STATUS", Status.IN_PROGRESS, before.assignee());
+        return tickets.findMine(farm, actor, id).orElseThrow(SupportTicketNotFoundException::new);
+    }
+
     private Message reply(State before, UUID actor, String key, Reply request, boolean adminReply) {
         validate(request);
         if (key == null || key.isBlank() || key.length()>128 || key.indexOf('\0')>=0 || request.content().indexOf('\0')>=0) {
@@ -57,6 +84,9 @@ public class SupportTicketWorkflowService {
             return replay.get();
         }
         requireOpen(before);
+        if (!adminReply && before.status() == Status.RESOLVED) {
+            throw new AppException(ErrorCode.CONFLICT, "Resolve or reopen the ticket before replying");
+        }
         Message message = workflow.insertMessage(before, actor, key, content);
         workflow.updateAndAudit(before, actor, "REPLY", before.status(), before.assignee());
         if (adminReply) notifications.changed(before.id(), actor, Event.REPLY);
@@ -150,5 +180,11 @@ public class SupportTicketWorkflowService {
 
     private void requireOpen(State before) {
         if (before.status()==Status.CLOSED) throw new AppException(ErrorCode.CONFLICT, "Closed tickets are read-only");
+    }
+
+    private void requireResolved(State before) {
+        if (before.status() != Status.RESOLVED) {
+            throw new AppException(ErrorCode.CONFLICT, "Ticket is not awaiting confirmation");
+        }
     }
 }
