@@ -33,6 +33,6 @@ ENV JAVA_OPTS="-XX:+UseG1GC -XX:+UseStringDeduplication -XX:MaxRAMPercentage=75.
 EXPOSE 8080
 
 HEALTHCHECK --interval=15s --timeout=5s --retries=3 --start-period=20s \
-  CMD wget -qO- http://localhost:8080/api/v1/actuator/health || exit 1
+  CMD wget -qO- http://localhost:8080/api/v1/actuator/health/readiness || exit 1
 
 ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar app.jar"]
