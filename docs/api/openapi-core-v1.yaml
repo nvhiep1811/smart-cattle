@@ -10,8 +10,10 @@ info:
     kiểm thử tích hợp, hồi quy và review; chưa triển khai lên môi trường dùng chung.
     API chi phí, xác nhận thức ăn và FCR Phase 1D.3 tại openapi-finance-v1.json
     đã triển khai và kiểm thử; review chốt phase đang tiếp tục.
-    Báo cáo tài chính tổng hợp, báo cáo theo cá thể/đợt nuôi và báo cáo chi tiết
-    chi phí/xuất bán được tách thành các contract reporting tương ứng.
+    Các contract reporting bao gồm báo cáo tổng hợp tài chính, cá thể/đợt nuôi,
+    tăng trưởng, sức khỏe, thức ăn, tổng đàn, xuất bán, FCR và PDF/XLSX.
+    API báo cáo trang trại chỉ dành cho Chủ trang trại; thống kê nền tảng SUPER_ADMIN
+    chỉ cung cấp tổng hợp theo khu vực, không trả dữ liệu nghiệp vụ chi tiết từng trại.
     Báo cáo tăng trưởng theo kỳ và cá thể tại openapi-growth-report-v1.yaml
     dùng cùng dữ liệu và công thức ADG của lịch sử cân.
     Subscription checkout sử dụng PayOS khi merchant configuration được bật; webhook và settlement
@@ -32,6 +34,8 @@ tags:
     description: Account authentication, session and Passkey operations.
   - name: Farms
     description: Farm and tenant-scoped farm management operations.
+  - name: Farm workers
+    description: Owner-managed worker accounts and farm memberships.
   - name: Cattle
     description: Cattle lifecycle, intake, movement and growth operations.
   - name: Barns
@@ -47,7 +51,7 @@ tags:
   - name: Vaccination
     description: Vaccination schedule snapshots, assigned targets and actual records.
   - name: Reports
-    description: Owner-only financial summaries, scoped reports, growth and period detail reports.
+    description: Farm-owner-only herd, growth, health, feeding, FCR, financial and sale reports with PDF/XLSX exports.
   - name: Subscription
     description: Farm-owner subscription orders, PayOS checkout and payment reconciliation.
   - name: Communication
@@ -129,6 +133,16 @@ paths:
                 $ref: '#/components/schemas/ProvinceListEnvelope'
   /farms/{farmId}/subscription/active:
     $ref: './openapi-subscription-read-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1active'
+  /farms/{farmId}/subscription/lifecycle:
+    $ref: './openapi-subscription-lifecycle-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1lifecycle'
+  /farms/{farmId}/subscription/cancellation:
+    $ref: './openapi-subscription-lifecycle-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1cancellation'
+  /farms/{farmId}/workers:
+    $ref: './openapi-farm-workers-v1.yaml#/paths/~1farms~1{farmId}~1workers'
+  /farms/{farmId}/workers/{membershipId}:
+    $ref: './openapi-farm-workers-v1.yaml#/paths/~1farms~1{farmId}~1workers~1{membershipId}'
+  /farms/{farmId}/workers/{membershipId}/status:
+    $ref: './openapi-farm-workers-v1.yaml#/paths/~1farms~1{farmId}~1workers~1{membershipId}~1status'
   /sale-plans:
     $ref: './openapi-sale-plans-v1.yaml#/paths/~1sale-plans'
   /sale-plans/{id}:
@@ -151,6 +165,12 @@ paths:
     $ref: './openapi-cattle-exits-v1.yaml#/paths/~1cattle-exits~1{id}'
   /admin/farms:
     $ref: './openapi-platform-admin-v1.yaml#/paths/~1admin~1farms'
+  /admin/users:
+    $ref: './openapi-platform-accounts-v1.yaml#/paths/~1admin~1users'
+  /admin/users/{id}:
+    $ref: './openapi-platform-accounts-v1.yaml#/paths/~1admin~1users~1{id}'
+  /admin/users/{id}/status:
+    $ref: './openapi-platform-accounts-v1.yaml#/paths/~1admin~1users~1{id}~1status'
   /admin/farms/{id}:
     $ref: './openapi-platform-admin-v1.yaml#/paths/~1admin~1farms~1{id}'
   /admin/farms/{id}/status:
@@ -159,6 +179,8 @@ paths:
     $ref: './openapi-platform-admin-v1.yaml#/paths/~1admin~1farms~1{id}~1status-history'
   /admin/stats/regions:
     $ref: './openapi-platform-admin-v1.yaml#/paths/~1admin~1stats~1regions'
+  /admin/stats/regions/export:
+    $ref: './openapi-platform-regional-export.yaml#/paths/~1admin~1stats~1regions~1export'
   /admin/audit-logs:
     $ref: './openapi-platform-admin-v1.yaml#/paths/~1admin~1audit-logs'
   /support-tickets:
@@ -219,8 +241,14 @@ paths:
     $ref: './openapi-finance-v1.json#/paths/~1expense-records~1total'
   /reports/summary:
     $ref: './openapi-financial-summary-v1.yaml#/paths/~1reports~1summary'
+  /reports/feeding:
+    $ref: './openapi-farm-reports-v1.yaml#/paths/~1reports~1feeding'
   /reports/growth:
     $ref: './openapi-growth-report-v1.yaml#/paths/~1reports~1growth'
+  /reports/health:
+    $ref: './openapi-farm-reports-v1.yaml#/paths/~1reports~1health'
+  /reports/herd:
+    $ref: './openapi-farm-reports-v1.yaml#/paths/~1reports~1herd'
   /reports/{reportType}/export:
     $ref: './openapi-report-export-v1.yaml#/paths/~1reports~1{reportType}~1export'
   /reports/cattle/{id}/financial:
@@ -285,6 +313,14 @@ paths:
     $ref: './openapi-operations-v1.json#/paths/~1work-tasks~1materialize'
   /work-tasks/{id}:
     $ref: './openapi-operations-v1.json#/paths/~1work-tasks~1{id}'
+  /work-tasks/{id}/start:
+    $ref: './openapi-operations-v1.json#/paths/~1work-tasks~1{id}~1start'
+  /work-tasks/{id}/progress:
+    $ref: './openapi-operations-v1.json#/paths/~1work-tasks~1{id}~1progress'
+  /work-tasks/{id}/complete:
+    $ref: './openapi-operations-v1.json#/paths/~1work-tasks~1{id}~1complete'
+  /work-tasks/{id}/cancel:
+    $ref: './openapi-operations-v1.json#/paths/~1work-tasks~1{id}~1cancel'
   /daily-feed-logs/{id}/void:
     $ref: './openapi-operations-v1.json#/paths/~1daily-feed-logs~1{id}~1void'
   /onboarding/farms:
@@ -319,6 +355,7 @@ paths:
       operationId: login
       security: []
       summary: Login with username/email and password
+      description: New FIELD_WORKER accounts return user.mustChangePassword=true and must change their temporary password before using protected APIs.
       requestBody:
         required: true
         content:
@@ -387,6 +424,7 @@ paths:
       tags: [Auth]
       operationId: changePassword
       summary: Change password and invalidate existing sessions
+      description: New password must differ from the current one. Clears mustChangePassword; client must log in again after success.
       requestBody:
         required: true
         content:
@@ -412,6 +450,42 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
   /auth/me:
+    patch:
+      tags: [Auth]
+      operationId: updateCurrentUser
+      summary: Update the authenticated user's personal profile (UC24)
+      description: >-
+        Updates only displayName. No X-Farm-Id is required. All authenticated roles
+        can update their own profile. Username, email, password, privileges and
+        memberships are not editable here; unknown fields are rejected.
+        Names are trimmed and must contain 1–150 characters without control characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [displayName]
+              properties:
+                displayName:
+                  type: string
+                  minLength: 1
+                  maxLength: 150
+                  example: Nguyễn Văn An
+      responses:
+        '200':
+          description: Profile updated (code USER_PROFILE_UPDATED)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserEnvelope'
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: Concurrent account change; reload the profile before retrying
     get:
       tags: [Auth]
       operationId: getCurrentUser
@@ -453,6 +527,7 @@ paths:
       operationId: resetPassword
       security: []
       summary: Reset a password
+      description: A successful reset clears mustChangePassword. A temporary password cannot be reused as the new password.
       requestBody:
         required: true
         content:
@@ -648,7 +723,10 @@ paths:
     patch:
       tags: [Farms]
       operationId: updateFarm
-      summary: Rename the farm (owner only)
+      summary: Update farm name and address (owner only)
+      description: >-
+        Updates either or both farm details. Omitted properties remain unchanged.
+        A null or blank address clears the address; name must be non-blank.
       parameters:
         - $ref: '#/components/parameters/FarmId'
       requestBody:
@@ -664,6 +742,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/FarmEnvelope'
+        '400':
+          $ref: '#/components/responses/InvalidInput'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
@@ -1274,7 +1354,7 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
     Forbidden:
-      description: Insufficient role or farm membership
+      description: Insufficient role/farm membership, or PASSWORD_CHANGE_REQUIRED for accounts still using a temporary password
       content:
         application/json:
           schema:
@@ -1464,7 +1544,7 @@ components:
           $ref: '#/components/schemas/User'
     User:
       type: object
-      required: [id, username, email, platformRole, hasPasskey]
+      required: [id, username, email, platformRole, hasPasskey, mustChangePassword]
       properties:
         id:
           type: string
@@ -1482,6 +1562,9 @@ components:
           description: Platform administration only; farm authorization comes from active memberships.
         hasPasskey:
           type: boolean
+        mustChangePassword:
+          type: boolean
+          description: When true, only account information, password change and logout are available; other authenticated APIs return 403 PASSWORD_CHANGE_REQUIRED.
         memberships:
           type: array
           items:
@@ -1524,12 +1607,19 @@ components:
           enum: [ACTIVE, SUSPENDED, CLOSED]
     UpdateFarmRequest:
       type: object
-      required: [name]
+      minProperties: 1
       properties:
         name:
           type: string
           minLength: 1
           maxLength: 150
+          pattern: '.*\S.*'
+          description: Optional replacement farm name; omitted to preserve the current value.
+        address:
+          type: [string, 'null']
+          maxLength: 500
+          description: Optional replacement address; omitted to preserve the current value, null or blank to clear it.
+      additionalProperties: false
     UpdateFarmLocationRequest:
       type: object
       minProperties: 1

@@ -1,9 +1,10 @@
 # Phase 3A — AI Agent contract and implementation boundary
 
-Trạng thái: 3A.1 đã triển khai backend chỉ đọc; 3A.2 đã triển khai proposal có cấu trúc; 3A.3a hỗ trợ thực thi `care_schedule.create` sau xác nhận. 3A.3b bổ sung bản nháp từ ngôn ngữ tự nhiên cho một lịch chăm sóc phi lâm sàng. Ngày 27/09/2026, sau hardening Gemini LOW/2048 và STOP-only, toàn bộ Core đạt 949 pass, 10 ca opt-in skip, Maven exit 0; lượt smoke riêng với `gemini-3.6-flash` đạt 6/6. Các action route vẫn mặc định tắt; luồng FE và độ ổn định provider dài hạn chưa được chốt.
+Trạng thái: 3A.1 đã triển khai backend chỉ đọc; 3A.2 đã triển khai proposal có cấu trúc; 3A.3 hiện hỗ trợ tám tool xác nhận qua bản nháp ngôn ngữ tự nhiên (xem mục 4). Kết quả 949 pass và smoke `gemini-3.6-flash` 6/6 bên dưới là bằng chứng của lượt ngày 27/09/2026, trước khi mở rộng tám tool; không được xem là kiểm chứng live cho chúng. Action route vẫn mặc định tắt; luồng FE và độ ổn định provider dài hạn chưa được chốt.
 
-Tài liệu này là ranh giới kỹ thuật cho Phase 3A. BCKL.pdf, các contract hiện hành và
-logic authorization trong Core Service là nguồn quyết định. Mô hình ngôn ngữ không được
+Tài liệu này là ranh giới kỹ thuật cho Phase 3A. BCKL.pdf là tài liệu tham khảo;
+các quyết định sản phẩm đã duyệt, contract hiện hành và logic authorization trong
+Core Service mới là cơ sở thiết kế. Mô hình ngôn ngữ không được
 trở thành nguồn cấp quyền hoặc nguồn truy cập trực tiếp dữ liệu nghiệp vụ.
 
 ## 1. Nguyên tắc authorization
@@ -40,9 +41,14 @@ User -> Agent API -> Intent/Tool Planner -> Allowlist + Tenant Policy
 
 ### 3.1. Read-only tools dự kiến và phạm vi đã mở
 
-Danh sách dưới đây là định hướng mở rộng, không phải danh sách tool đã triển khai.
-Hiện chỉ mở `cattle.get`, `cattle.list`, `cattle.growth`. Các nhóm dự kiến đều chỉ
-được đọc dữ liệu trong farm hiện tại:
+Đã mở `cattle.get`, `cattle.list`, `cattle.growth`; các lịch và bản ghi
+`feeding.schedule`, `feeding.log`, `care.schedule`, `care.record`,
+`vaccination.schedule`, `vaccination.record` (mỗi nhóm có `.list` và `.get`),
+`work.list/get`, `notifications.list`, `health.record.list/get`,
+`diagnosis.history`, `growth.report`, `fcr.summary`, `expense.list/get`,
+`finance.summary`, `sale.plan.list/get`, `sale.transaction.list/get`,
+`herd.report`, `health.report` và `feeding.report`.
+Các nhóm tra cứu hiện có gồm:
 
 - Tra cứu cá thể bò, lịch sử và trạng thái vòng đời.
 - Tra cứu tăng trưởng, ADG, thức ăn và FCR theo phạm vi được phép.
@@ -50,14 +56,28 @@ Hiện chỉ mở `cattle.get`, `cattle.list`, `cattle.growth`. Các nhóm dự 
 - Tra cứu chi phí, doanh thu/ước tính và báo cáo tóm tắt.
 - Tra cứu kết quả hỗ trợ chẩn đoán hình ảnh và lịch sử theo dõi.
 
+Ba báo cáo UC12 được Agent gọi qua chính reporting service đã phân quyền:
+`herd.report` là ảnh chụp hiện tại, không nhận khoảng ngày; nhóm chuồng và đợt nuôi
+trả tối đa 10 nhóm mỗi loại, kèm cờ cho biết có bị giới hạn hay không.
+`health.report` và `feeding.report` chỉ dành cho Chủ trang trại, bắt buộc `from`/`to`
+theo `YYYY-MM-DD`, chịu giới hạn tối đa 366 ngày của reporting service và trả tối đa
+10 bản ghi chi tiết. Projection của sức khỏe không gồm ghi chú nội bộ; projection cho
+ăn không gồm đơn giá từng log hoặc ghi chú. Nhóm thức ăn tối đa 10 loại và có cờ
+truncation; dùng màn hình Báo cáo để xem đầy đủ khi bị giới hạn. Báo cáo không suy luận
+bệnh, hiệu quả khẩu phần hoặc dữ liệu không có trong nguồn.
+
 Kết quả phải giữ nguyên giới hạn phân trang, lọc, field whitelist và quyền hiển thị của
 API nghiệp vụ. AI Agent không được mở rộng dữ liệu chỉ vì người dùng hỏi bằng ngôn ngữ
 tự nhiên.
 
+Nhóm tool nghiệp vụ trả trang đầu tối đa 10 bản ghi, `.get` nhận UUID chính xác;
+`notifications.list` có tùy chọn `unreadOnly` và không đánh dấu đã đọc.
+`Message.kind=READ` đi kèm `sources` tối đa 10 tham chiếu; trường nội bộ/audit
+và giá tiền từng lần cho ăn không nằm trong projection của Agent.
+
 ### 3.2. Mutation tools có kiểm soát
 
-Chỉ xem xét các thao tác tạo/cập nhật lịch cho ăn, chăm sóc, sức khỏe, chi phí hoặc công
-việc. Mỗi mutation phải theo chuỗi:
+Allowlist hiện hành chỉ tạo bốn loại lịch/công việc, kế hoạch xuất bán và ba loại bản ghi thực tế (mục 4). Không mở tool sửa/xóa, thanh toán hoặc giao dịch bán. Mỗi mutation phải theo chuỗi:
 
 1. Phân tích yêu cầu và xác định tool trong allowlist.
 2. Kiểm tra tenant, membership, quyền nghiệp vụ và trạng thái dữ liệu.
@@ -74,7 +94,7 @@ và policy riêng.
 
 Chín endpoint đã triển khai: ba endpoint hội thoại/tra cứu, một endpoint draft,
 bốn endpoint proposal và một endpoint execute. Sáu endpoint action (draft,
-proposal, confirm/reject/execute) bị khóa mặc định (`APP_AGENT_ACTIONS_ENABLED=false`);
+tạo/xem proposal, confirm, reject, execute) bị khóa mặc định (`APP_AGENT_ACTIONS_ENABLED=false`);
 ba endpoint hội thoại/tra cứu không phụ thuộc cờ này.
 
 ```text
@@ -95,45 +115,57 @@ Response dùng `ApiResponse<T>` hiện hành (`success`, `code`, `message`, `dat
 (nullable, chỉ có kết quả khi thành công). Lỗi dùng envelope lỗi chung,
 không có trường lỗi riêng trong proposal. Không trả secret, token hoặc dữ liệu ngoài tenant scope.
 
-Ở 3A.2 chỉ chấp nhận input có cấu trúc cho `care_schedule.create`; không phân tích yêu cầu
-ngôn ngữ tự nhiên để tạo proposal. Proposal hết hạn sau 10 phút theo đồng hồ PostgreSQL;
+Route proposal có cấu trúc của 3A.2 vẫn chỉ chấp nhận `care_schedule.create`;
+route `/action-drafts` riêng mới phân tích ngôn ngữ tự nhiên cho tám tool. Proposal hết hạn sau 10 phút theo đồng hồ PostgreSQL;
 confirm/reject xung đột hoặc quá hạn trả 409. `CONFIRMED_PENDING_EXECUTION` không đồng nghĩa
 đã tạo lịch: `/confirm` giữ `NOT_EXECUTED`; chỉ `/execute` mới gọi CareService.
 `/execute` không định nghĩa body hoặc idempotency key từ client. Server dùng `agent-proposal:{proposalId}`,
 khóa proposal, kiểm tra lại quyền/đối tượng/assignee và deadline trước khi ghi kết quả;
 deadline được kiểm tra thêm tại `beforeCommit` bằng đồng hồ PostgreSQL để rollback
 nếu hết hạn trong lúc thực thi.
-Gọi lặp sau thành công trả cùng Care ID; lỗi nghiệp vụ được ghi `EXEC_FAIL` với mã lỗi,
+Gọi lặp sau thành công trả cùng resource ID; lỗi nghiệp vụ được ghi `EXEC_FAIL` với mã lỗi,
 hết hạn được ghi `EXEC_EXPIRE` tối đa một lần. Nếu ghi audit lỗi sau rollback thất bại,
 API vẫn trả lỗi gốc, không báo thành công giả.
 `taskContent` trong preview được chuẩn hóa bằng `trim()` như CareService. Điều kiện hết hạn
 được kiểm tra lại ngay trong câu lệnh đổi trạng thái; các sự kiện audit không bị xóa dây
 chuyền khi proposal bị xóa ở cơ sở dữ liệu (migration V50).
 
-Ở 3A.3b, `POST /action-drafts` nhận `{ "content": "..." }` (1–2000 ký tự) cho
-`FARM_OWNER` trong trang trại đã chọn. Body có field lạ, kiểu dữ liệu sai hoặc
+`POST /action-drafts` nhận `{ "content": "..." }` (1–2000 ký tự) cho
+thành viên trang trại đang hoạt động. Body có field lạ, kiểu dữ liệu sai hoặc
 ký tự NUL bị từ chối. Response 201 chứa `data.kind` = `PROPOSAL`,
 `CLARIFICATION` hoặc `UNSUPPORTED`, `data.message` và `data.proposal`.
 Chỉ `PROPOSAL` mới có proposal; hai trường hợp còn lại lưu cặp tin nhắn
-người dùng/assistant nhưng không tạo lịch chăm sóc. Cần một mã bò còn hoạt động,
-được nhắc chính xác trong câu và thuộc trang trại hiện tại; một ngày có năm và
-giờ địa phương cụ thể, công việc chăm sóc thường lệ không mang tính điều trị.
-Core kiểm tra lại quyền sau cuộc gọi Gemini, tự phân giải mã bò, kiểm tra ngày giờ
-và lấy nội dung việc chăm sóc thường lệ cùng mức ưu tiên từ câu gốc (mặc định
-`NORMAL` nếu không nêu ưu tiên), không ghi phần việc do model tự thêm. Core lưu
+người dùng/assistant nhưng không tạo dữ liệu nghiệp vụ. Core kiểm tra lại quyền
+sau cuộc gọi Gemini; từng tool chỉ nhận đối tượng, ngày giờ và giá trị có bằng
+chứng trong câu gốc. Riêng đề xuất lịch chăm sóc cũ vẫn yêu cầu mã bò chính xác,
+thời gian cụ thể và nội dung thường lệ không mang tính điều trị. Core lưu
 proposal cùng hai tin nhắn trong một transaction. Gemini lỗi/timeout hoặc
 trả kết quả không hợp lệ → HTTP 503; nếu DB còn hoạt động, Core chỉ lưu một trao
 đổi lỗi chung, không lưu nội dung trả về thô của Gemini hay proposal.
 Luồng FE: gửi `/action-drafts` → xem `proposal.proposedChanges` → người dùng bấm
 xác nhận bằng `/confirm` → bấm thực hiện bằng `/execute`. Không tự gọi hai endpoint
-sau khi draft, và không dùng `/messages` để tạo proposal. Đây mới là một phần
-nhỏ của UC11, không phải toàn bộ các tool AI Agent dự kiến.
+sau khi draft, và không dùng `/messages` để tạo proposal.
+
+UC11 hiện có các tool xác nhận: `care_schedule.create`, `work_task.create`,
+`feeding_schedule.create`, `vaccination_schedule.create`, `sale_plan.create`
+(chỉ Chủ trang trại), và `care_record.create`, `feeding_log.create`,
+`vaccination_record.create` (thành viên trang trại theo quyền nghiệp vụ).
+`sale_plan.create` chỉ lập kế hoạch, không tạo giao dịch bán hoặc thanh toán;
+nếu thiếu cân nặng/đơn giá thì `data.message` báo chưa ước tính được doanh thu.
+Ba tool bản ghi thực tế yêu cầu thời điểm đã qua và giá trị quan sát do người
+dùng cung cấp rõ ràng; quyền phân công và trạng thái lịch/đối tượng được kiểm tra
+lại khi xác nhận và khi thực thi. `proposal` luôn thuộc đúng người tạo; người
+khác cùng trang trại không được xác nhận hoặc thực thi hộ. Các tool đều dùng
+`agent-proposal:{proposalId}` làm idempotency key khi gọi service nghiệp vụ.
 
 Hội thoại và tin nhắn đã có migration `V48__agent_read_conversations.sql`.
-Hiện tại mỗi lần hỏi chỉ phân tích một câu hỏi; Core không tự đính kèm lịch sử hoặc
-dữ liệu tra cứu của trang trại vào yêu cầu gửi LLM (người dùng vẫn có thể tự nhập dữ
-liệu trong câu hỏi). Tool đã mở: `cattle.get`, `cattle.list`, `cattle.growth`; các mục tra cứu khác
-ở phần 3.1 là phạm vi dự kiến, chưa có tool. Hội thoại trả tối đa 20 tin nhắn gần nhất,
+Khi hỏi tiếp, Core chỉ đưa tối đa bốn tin USER gần nhất (mỗi tin tối đa 300 ký tự)
+của đúng hội thoại và farm vào planner; không đưa `tool_result`, thông tin đăng nhập
+hoặc dữ liệu hội thoại khác vào Gemini. Core kiểm tra lại quyền sau khi planner trả
+kết quả và trước khi lưu. Câu hỏi giống credential/thông tin thẻ hoặc tài khoản
+thanh toán bị từ chối trước khi gọi Gemini; tin cũ khớp rào lọc này bị bỏ khỏi
+ngữ cảnh gửi provider. Đây là rào lọc thận trọng, không phải hệ thống DLP đầy đủ.
+Hội thoại trả tối đa 20 tin nhắn gần nhất,
 giới hạn 100 tin nhắn và 30 KB dữ liệu cho mỗi kết quả tool. Smoke riêng với Gemini
 thật đã đạt 6/6 ngày 27/09/2026 (mục 8.5); chưa thay thế E2E qua Gateway/UI.
 

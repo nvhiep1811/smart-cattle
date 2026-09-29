@@ -103,3 +103,6 @@ components:
             Null only for DELETE. No purchase prices, costs, actor/device audit
             metadata or derived occupancy/ADG. Noncontiguous visible sequences
             are normal when permission filtering hides scanned events.
+            New WORK_TASK UPSERT records include sourceType, version, progress
+            and lifecycle fields. Historical journal payloads are not rewritten;
+            if version is absent, refetch or bootstrap before submitting commands.

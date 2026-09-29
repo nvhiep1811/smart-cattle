@@ -989,14 +989,29 @@
           "Operations"
         ],
         "operationId": "listWorkTasks",
-        "summary": "List assigned source work tasks",
-        "description": "Owners see farm records; workers see records assigned to their membership.",
+        "summary": "List standalone and source work tasks",
+        "description": "Owners see farm records; workers see records assigned to their membership. Filters combine with AND; from/to bound scheduledAt inclusively.",
         "parameters": [
           {
             "$ref": "./openapi-core-v1.yaml#/components/parameters/Page"
           },
           {
             "$ref": "./openapi-core-v1.yaml#/components/parameters/Size"
+          },
+          {
+            "in": "query", "name": "status", "schema": {"type": "string", "enum": ["PLANNED", "IN_PROGRESS", "COMPLETED", "CANCELLED"]}
+          },
+          {
+            "in": "query", "name": "sourceType", "schema": {"type": "string", "enum": ["STANDALONE", "FEEDING", "CARE", "VACCINATION"]}
+          },
+          {
+            "in": "query", "name": "assignedMembershipId", "schema": {"type": "string", "format": "uuid"}
+          },
+          {
+            "in": "query", "name": "from", "schema": {"type": "string", "description": "Local business date-time without offset"}
+          },
+          {
+            "in": "query", "name": "to", "schema": {"type": "string", "description": "Local business date-time without offset"}
           }
         ],
         "responses": {
@@ -1026,6 +1041,18 @@
             "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
           }
         }
+      },
+      "post": {
+        "operationId": "createStandaloneWorkTask", "tags": ["Operations"],
+        "summary": "Create a standalone work task (owner)",
+        "parameters": [{"$ref": "./openapi-core-v1.yaml#/components/parameters/IdempotencyKey"}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorkTaskCreateRequest"}}}},
+        "responses": {"201": {"description": "Created", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorkTaskEnvelope"}}}},
+          "400": {"$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"},
+          "401": {"$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"},
+          "403": {"$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"},
+          "404": {"$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"},
+          "409": {"$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"}}
       }
     },
     "/work-tasks/{id}": {
@@ -1076,8 +1103,43 @@
             "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
           }
         }
+      },
+      "patch": {
+        "operationId": "patchStandaloneWorkTask", "tags": ["Operations"], "summary": "Edit standalone task (owner)",
+        "parameters": [{"$ref": "./openapi-core-v1.yaml#/components/parameters/IdempotencyKey"}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorkTaskPatchRequest"}}}},
+        "responses": {"200": {"description": "Updated", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorkTaskEnvelope"}}}},
+          "400": {"$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"},
+          "401": {"$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"},
+          "403": {"$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"},
+          "404": {"$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"},
+          "409": {"$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"}}
       }
     },
+    "/work-tasks/{id}/start": {"post": {"operationId": "startWorkTask", "tags": ["Operations"], "parameters": [
+      {"$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"},
+      {"$ref": "#/components/parameters/WorkTaskId"},
+      {"$ref": "./openapi-core-v1.yaml#/components/parameters/IdempotencyKey"}],
+      "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorkTaskVersionRequest"}}}},
+      "responses": {"200": {"description": "Started", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorkTaskEnvelope"}}}}, "400": {"$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"}, "401": {"$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"}, "403": {"$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"}, "404": {"$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"}, "409": {"$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"}}}},
+    "/work-tasks/{id}/progress": {"patch": {"operationId": "progressWorkTask", "tags": ["Operations"], "parameters": [
+      {"$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"},
+      {"$ref": "#/components/parameters/WorkTaskId"},
+      {"$ref": "./openapi-core-v1.yaml#/components/parameters/IdempotencyKey"}],
+      "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorkTaskProgressRequest"}}}},
+      "responses": {"200": {"description": "Progress saved", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorkTaskEnvelope"}}}}, "400": {"$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"}, "401": {"$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"}, "403": {"$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"}, "404": {"$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"}, "409": {"$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"}}}},
+    "/work-tasks/{id}/complete": {"post": {"operationId": "completeStandaloneWorkTask", "tags": ["Operations"], "parameters": [
+      {"$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"},
+      {"$ref": "#/components/parameters/WorkTaskId"},
+      {"$ref": "./openapi-core-v1.yaml#/components/parameters/IdempotencyKey"}],
+      "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorkTaskCompleteRequest"}}}},
+      "responses": {"200": {"description": "Completed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorkTaskEnvelope"}}}}, "400": {"$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"}, "401": {"$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"}, "403": {"$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"}, "404": {"$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"}, "409": {"$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"}}}},
+    "/work-tasks/{id}/cancel": {"post": {"operationId": "cancelStandaloneWorkTask", "tags": ["Operations"], "parameters": [
+      {"$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"},
+      {"$ref": "#/components/parameters/WorkTaskId"},
+      {"$ref": "./openapi-core-v1.yaml#/components/parameters/IdempotencyKey"}],
+      "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorkTaskCancelRequest"}}}},
+      "responses": {"200": {"description": "Cancelled", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WorkTaskEnvelope"}}}}, "400": {"$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"}, "401": {"$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"}, "403": {"$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"}, "404": {"$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"}, "409": {"$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"}}}},
     "/daily-feed-logs/{id}/void": {
       "parameters": [
         {
@@ -1146,6 +1208,9 @@
     }
   },
   "components": {
+    "parameters": {
+      "WorkTaskId": {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+    },
     "securitySchemes": {
       "bearerAuth": {
         "type": "http",
@@ -2255,13 +2320,13 @@
       },
       "WorkTask": {
         "type": "object",
-        "description": "A task has exactly one source: feedingScheduleId, careScheduleId or vaccinationScheduleId. Vaccination task status reflects the current aggregate schedule progress; completed target results remain immutable when the owner adds new pending targets.",
+        "description": "Standalone tasks have no schedule source; source-derived tasks have exactly one feeding, care or vaccination source. Source completion follows actual business records.",
         "required": [
           "id",
           "farmId",
           "scheduledAt",
           "assignedMembershipId",
-          "status"
+          "status", "sourceType", "progressPercent", "version"
         ],
         "properties": {
           "id": {
@@ -2325,7 +2390,7 @@
           "status": {
             "type": "string",
             "enum": [
-              "PLANNED",
+              "PLANNED", "IN_PROGRESS",
               "COMPLETED",
               "CANCELLED"
             ]
@@ -2333,7 +2398,19 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
-          }
+          },
+          "sourceType": {"type": "string", "enum": ["STANDALONE", "FEEDING", "CARE", "VACCINATION"]},
+          "title": {"type": ["string", "null"]},
+          "description": {"type": ["string", "null"]},
+          "dueAt": {"type": ["string", "null"], "description": "Local business date-time without offset"},
+          "priority": {"type": ["string", "null"], "enum": ["LOW", "NORMAL", "HIGH", "URGENT", null]},
+          "progressPercent": {"type": "integer", "minimum": 0, "maximum": 100},
+          "progressNote": {"type": ["string", "null"]},
+          "result": {"type": ["string", "null"]},
+          "cancellationReason": {"type": ["string", "null"]},
+          "startedAt": {"type": ["string", "null"], "description": "Local business date-time without offset"},
+          "completedAt": {"type": ["string", "null"], "description": "Local business date-time without offset"},
+          "version": {"type": "integer", "minimum": 0}
         }
       },
       "FeedTypeEnvelope": {
@@ -2660,6 +2737,50 @@
             }
           }
         ]
+      },
+      "WorkTaskCreateRequest": {
+        "type": "object", "additionalProperties": false,
+        "required": ["title", "scheduledAt", "dueAt", "priority", "assignedMembershipId"],
+        "properties": {
+          "title": {"type": "string", "minLength": 1, "maxLength": 200},
+          "description": {"type": ["string", "null"], "maxLength": 2000},
+          "scheduledAt": {"type": "string", "description": "Local date-time without offset"},
+          "dueAt": {"type": "string", "description": "Local date-time without offset; not before scheduledAt"},
+          "priority": {"type": "string", "enum": ["LOW", "NORMAL", "HIGH", "URGENT"]},
+          "assignedMembershipId": {"type": "string", "format": "uuid"}
+        }
+      },
+      "WorkTaskPatchRequest": {
+        "type": "object", "additionalProperties": false, "required": ["expectedVersion"],
+        "properties": {
+          "expectedVersion": {"type": "integer", "minimum": 0},
+          "title": {"type": "string", "minLength": 1, "maxLength": 200},
+          "description": {"type": ["string", "null"], "maxLength": 2000, "description": "Omit to keep; null to clear"},
+          "scheduledAt": {"type": "string", "description": "Local date-time without offset"},
+          "dueAt": {"type": "string", "description": "Local date-time without offset"},
+          "priority": {"type": "string", "enum": ["LOW", "NORMAL", "HIGH", "URGENT"]},
+          "assignedMembershipId": {"type": "string", "format": "uuid"}
+        }
+      },
+      "WorkTaskVersionRequest": {
+        "type": "object", "additionalProperties": false, "required": ["expectedVersion"],
+        "properties": {"expectedVersion": {"type": "integer", "minimum": 0}}
+      },
+      "WorkTaskProgressRequest": {
+        "type": "object", "additionalProperties": false, "required": ["expectedVersion", "progressPercent", "progressNote"],
+        "properties": {
+          "expectedVersion": {"type": "integer", "minimum": 0},
+          "progressPercent": {"type": "integer", "minimum": 0, "maximum": 99},
+          "progressNote": {"type": "string", "minLength": 1, "maxLength": 2000}
+        }
+      },
+      "WorkTaskCompleteRequest": {
+        "type": "object", "additionalProperties": false, "required": ["expectedVersion", "result"],
+        "properties": {"expectedVersion": {"type": "integer", "minimum": 0}, "result": {"type": "string", "minLength": 1, "maxLength": 2000}}
+      },
+      "WorkTaskCancelRequest": {
+        "type": "object", "additionalProperties": false, "required": ["expectedVersion", "reason"],
+        "properties": {"expectedVersion": {"type": "integer", "minimum": 0}, "reason": {"type": "string", "minLength": 1, "maxLength": 1000}}
       },
       "WorkTaskEnvelope": {
         "allOf": [

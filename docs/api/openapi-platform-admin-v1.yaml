@@ -128,12 +128,12 @@ paths:
       tags: [Platform Administration]
       operationId: listPlatformAuditLogs
       summary: List safe platform audit metadata
-      description: Returns allowlisted audit metadata only; raw audit payloads and tenant operational data are not exposed.
+      description: Returns allowlisted audit metadata only; raw audit payloads and tenant operational data are not exposed. actorId is null for provider-origin or automated milestones.
       parameters:
         - name: source
           in: query
           description: Omitted or empty returns all supported sources.
-          schema: {type: string, enum: [FARM_STATUS, SERVICE_PLAN, SUPPORT_TICKET]}
+          schema: {type: string, enum: [FARM_STATUS, SERVICE_PLAN, SUPPORT_TICKET, USER_STATUS, SUBSCRIPTION_ORDER, PAYMENT_EVENT, PAYMENT_APPLIED, SUBSCRIPTION_CHANGE, SUBSCRIPTION_CHANGE_APPLIED, SUBSCRIPTION_CANCELLATION, SUBSCRIPTION_CANCELLATION_RESOLVED, AGENT_ACTION]}
         - name: targetId
           in: query
           schema: {type: string, format: uuid}
@@ -276,9 +276,9 @@ components:
       required: [id, source, targetId, actorId, action, createdAt]
       properties:
         id: {type: string, format: uuid}
-        source: {type: string, enum: [FARM_STATUS, SERVICE_PLAN, SUPPORT_TICKET]}
+        source: {type: string, enum: [FARM_STATUS, SERVICE_PLAN, SUPPORT_TICKET, USER_STATUS, SUBSCRIPTION_ORDER, PAYMENT_EVENT, PAYMENT_APPLIED, SUBSCRIPTION_CHANGE, SUBSCRIPTION_CHANGE_APPLIED, SUBSCRIPTION_CANCELLATION, SUBSCRIPTION_CANCELLATION_RESOLVED, AGENT_ACTION]}
         targetId: {type: string, format: uuid}
-        actorId: {type: string, format: uuid}
+        actorId: {type: [string, 'null'], format: uuid, description: Null for provider-origin and automated milestones.}
         action: {type: string}
         createdAt: {type: string, format: date-time}
     ChangeFarmStatusRequest:

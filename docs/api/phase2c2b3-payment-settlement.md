@@ -57,13 +57,17 @@ is fabricated from GET data.
 
 ## Entitlement rules approved for this iteration
 
-- **PURCHASE:** a verified payment replaces the active default/free plan with
-  the paid plan and starts a new calendar-month term.
+- **PURCHASE:** a verified payment replaces the active default/free plan, or
+  expires an elapsed paid term, then starts a full new calendar-month term.
+  Preparing another purchase is blocked while a previously purchased plan
+  change is awaiting activation.
 - **RENEW:** the selected plan must equal the current effective paid plan; the
   purchased calendar-month period is appended to the existing expiry in
   `Asia/Ho_Chi_Minh`.
 - **CHANGE:** a different paid plan is scheduled at the current term end, with
-  no prorated credit or deduction. `SubscriptionChangeScheduler` activates the
+  no prorated credit or deduction. Further paid changes are queued after the
+  last scheduled paid term; paying twice for the same target plan extends that
+  plan for both purchased terms. `SubscriptionChangeScheduler` activates each
   recorded change only after its effective time.
 
 Farm and active-subscription rows are locked before applying the entitlement.

@@ -1,0 +1,173 @@
+openapi: 3.0.3
+info:
+  title: SmartCattle Farm Workers (UC03)
+  version: 1.0.0
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+paths:
+  /farms/{farmId}/workers:
+    get:
+      tags: [Farm workers]
+      operationId: listFarmWorkers
+      summary: List workers of the selected farm (FARM_OWNER only)
+      parameters:
+        - {$ref: '#/components/parameters/FarmId'}
+        - {$ref: '#/components/parameters/FarmHeader'}
+        - {in: query, name: page, schema: {type: integer, minimum: 0, default: 0}}
+        - {in: query, name: size, schema: {type: integer, minimum: 1, maximum: 50, default: 20}}
+      responses:
+        '200': {$ref: '#/components/responses/WorkerPageSuccess'}
+        '400': {$ref: './openapi-core-v1.yaml#/components/responses/InvalidInput'}
+        '401': {$ref: './openapi-core-v1.yaml#/components/responses/Unauthorized'}
+        '403': {$ref: './openapi-core-v1.yaml#/components/responses/Forbidden'}
+    post:
+      tags: [Farm workers]
+      operationId: createFarmWorker
+      summary: Create a new account and FIELD_WORKER membership (FARM_OWNER only)
+      description: >-
+        Creates a new account and farm membership atomically. Existing username/email
+        returns 409; an existing account is never attached implicitly. The owner
+        provides a unique temporary password and must communicate it securely.
+        The worker must change it on first login before accessing farm APIs.
+        Auth responses expose user.mustChangePassword; protected routes return
+        403 PASSWORD_CHANGE_REQUIRED until a different password is set.
+        No worker token or plaintext password is returned.
+      parameters:
+        - {$ref: '#/components/parameters/FarmId'}
+        - {$ref: '#/components/parameters/FarmHeader'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [username, email, password]
+              properties:
+                username: {type: string, minLength: 3, maxLength: 50, description: No whitespace or @ sign}
+                email: {type: string, format: email, maxLength: 255}
+                password: {type: string, format: password, minLength: 8, description: At most 72 UTF-8 bytes}
+                displayName: {type: string, maxLength: 150}
+      responses:
+        '201': {$ref: '#/components/responses/WorkerSuccess'}
+        '400': {$ref: './openapi-core-v1.yaml#/components/responses/InvalidInput'}
+        '401': {$ref: './openapi-core-v1.yaml#/components/responses/Unauthorized'}
+        '403': {$ref: './openapi-core-v1.yaml#/components/responses/Forbidden'}
+        '409': {$ref: './openapi-core-v1.yaml#/components/responses/Conflict'}
+  /farms/{farmId}/workers/{membershipId}:
+    get:
+      tags: [Farm workers]
+      operationId: getFarmWorker
+      summary: Read a worker of the selected farm (FARM_OWNER only)
+      parameters:
+        - {$ref: '#/components/parameters/FarmId'}
+        - {$ref: '#/components/parameters/FarmHeader'}
+        - {$ref: '#/components/parameters/MembershipId'}
+      responses:
+        '200': {$ref: '#/components/responses/WorkerSuccess'}
+        '401': {$ref: './openapi-core-v1.yaml#/components/responses/Unauthorized'}
+        '403': {$ref: './openapi-core-v1.yaml#/components/responses/Forbidden'}
+        '404': {$ref: './openapi-core-v1.yaml#/components/responses/NotFound'}
+  /farms/{farmId}/workers/{membershipId}/status:
+    patch:
+      tags: [Farm workers]
+      operationId: changeFarmWorkerStatus
+      summary: Disable or reactivate a farm worker membership (FARM_OWNER only)
+      description: >-
+        Does not disable the global account or remove other farm memberships.
+        Disabled membership immediately fails tenant authorization and sync binding;
+        the worker's global login can still succeed. A successful transition bumps
+        the sync scope version and writes a farm-scoped audit event. Stale version
+        or unchanged state returns 409. FE should clear inaccessible offline farm data.
+      parameters:
+        - {$ref: '#/components/parameters/FarmId'}
+        - {$ref: '#/components/parameters/FarmHeader'}
+        - {$ref: '#/components/parameters/MembershipId'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [active, expectedVersion]
+              properties:
+                active: {type: boolean}
+                expectedVersion: {type: integer, format: int64, minimum: 0}
+      responses:
+        '200': {$ref: '#/components/responses/WorkerSuccess'}
+        '400': {$ref: './openapi-core-v1.yaml#/components/responses/InvalidInput'}
+        '401': {$ref: './openapi-core-v1.yaml#/components/responses/Unauthorized'}
+        '403': {$ref: './openapi-core-v1.yaml#/components/responses/Forbidden'}
+        '404': {$ref: './openapi-core-v1.yaml#/components/responses/NotFound'}
+        '409': {$ref: './openapi-core-v1.yaml#/components/responses/Conflict'}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  parameters:
+    FarmId:
+      in: path
+      name: farmId
+      required: true
+      schema: {type: string, format: uuid}
+    FarmHeader:
+      in: header
+      name: X-Farm-Id
+      required: true
+      schema: {type: string, format: uuid}
+      description: Must equal path farmId; does not grant membership.
+    MembershipId:
+      in: path
+      name: membershipId
+      required: true
+      schema: {type: string, format: uuid}
+  schemas:
+    Worker:
+      type: object
+      required: [id, farmId, userId, username, email, role, status, version, createdAt]
+      properties:
+        id: {type: string, format: uuid, description: Farm membership ID}
+        farmId: {type: string, format: uuid}
+        userId: {type: string, format: uuid}
+        username: {type: string}
+        email: {type: string, format: email}
+        displayName: {type: string}
+        role: {type: string, enum: [FIELD_WORKER]}
+        status: {type: string, enum: [ACTIVE, DISABLED]}
+        version: {type: integer, format: int64}
+        createdAt: {type: string, format: date-time}
+  responses:
+    WorkerSuccess:
+      description: Safe worker membership metadata; no password or session tokens
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+              - type: object
+                properties:
+                  data: {$ref: '#/components/schemas/Worker'}
+    WorkerPageSuccess:
+      description: Paged farm workers
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+              - type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items: {$ref: '#/components/schemas/Worker'}
+                      page:
+                        type: object
+                        properties:
+                          page: {type: integer}
+                          size: {type: integer}
+                          totalElements: {type: integer, format: int64}
+                          totalPages: {type: integer, format: int64}

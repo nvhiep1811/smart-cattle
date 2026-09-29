@@ -1,5 +1,10 @@
 # Phase 2C.1d — Nhắc công việc đến hạn trong inbox
 
+**Cập nhật 27/09/2026:** [UC29 owner notifications](uc29-owner-notifications.md)
+bổ sung nhắc lịch chưa phân công và thông báo sức khỏe. Nội dung dưới đây mô tả
+lát cắt WORK_TASK ban đầu; giới hạn “chỉ công việc đã tồn tại” không còn áp dụng
+cho các producer mới.
+
 ## Hành vi
 
 Scheduler xét công việc `PLANNED` có `scheduledAt` trong khoảng **[thời điểm kiểm tra, thời điểm kiểm tra + 30 phút]**, gồm hai đầu mút. Chỉ gửi cho người hiện được phân công, thuộc membership ACTIVE, tài khoản enabled và trang trại ACTIVE. Dùng đồng hồ nghiệp vụ/múi giờ `operations.business-zone` hiện có; thời gian được đọc sau khi lấy khóa farm.

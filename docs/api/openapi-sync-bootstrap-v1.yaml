@@ -149,3 +149,6 @@ components:
             referencePrice, unitPrice, costAmount, occupancy or adgKgPerDay.
             Audit timestamps are UTC instants; business dates/times retain
             their LocalDate/LocalTime/LocalDateTime semantics.
+            WORK_TASK records include sourceType, version and lifecycle fields
+            described by openapi-operations-v1.json#/components/schemas/WorkTask.
+            Older retained records can lack these fields; refetch before updates.
