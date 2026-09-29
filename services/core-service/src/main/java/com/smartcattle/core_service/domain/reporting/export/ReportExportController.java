@@ -15,12 +15,15 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
+import java.time.format.DateTimeFormatter;
 import java.util.UUID;
 
 @RestController
 @RequestMapping("/reports")
 @RequiredArgsConstructor
 public class ReportExportController {
+    private static final DateTimeFormatter FCR_FILENAME_TIMESTAMP = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss");
+
     private final ReportExportService service;
 
     @GetMapping("/{reportType}/export")
@@ -30,7 +33,14 @@ public class ReportExportController {
             @RequestParam MultiValueMap<String, String> query) throws IOException {
         ReportExportRequest request = ReportExportRequest.parse(reportType, farm, query);
         byte[] bytes = service.export(request);
-        String filename = "smartcattle-" + request.type() + "-" + request.from() + "-" + request.to() + "." + request.format();
+        String filename = switch (request.type()) {
+            case "herd" -> "smartcattle-herd-snapshot." + request.format();
+            case "fcr" -> "smartcattle-fcr-" + request.batchId() + "-"
+                    + request.timestampFrom().format(FCR_FILENAME_TIMESTAMP) + "-"
+                    + request.timestampTo().format(FCR_FILENAME_TIMESTAMP) + "." + request.format();
+            default -> "smartcattle-" + request.type() + "-" + request.from() + "-" + request.to()
+                    + "." + request.format();
+        };
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(request.format().equals("pdf") ? "application/pdf"
                         : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
