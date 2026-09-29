@@ -1,0 +1,66 @@
+package com.smartcattle.core_service.domain.farm.controller;
+
+import com.smartcattle.core_service.common.ApiResponse;
+import com.smartcattle.core_service.common.exception.AppException;
+import com.smartcattle.core_service.common.exception.ErrorCode;
+import com.smartcattle.core_service.common.paging.PageResponse;
+import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.CreateRequest;
+import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.StatusRequest;
+import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.WorkerView;
+import com.smartcattle.core_service.domain.farm.service.FarmWorkerService;
+import jakarta.validation.Valid;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/farms/{farmId}/workers")
+@RequiredArgsConstructor
+public class FarmWorkerController {
+    private final FarmWorkerService workers;
+
+    @GetMapping
+    public ApiResponse<PageResponse<WorkerView>> list(@PathVariable UUID farmId,
+            @RequestHeader("X-Farm-Id") UUID selectedFarm,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+        checkSelector(farmId, selectedFarm);
+        return ApiResponse.success("SUCCESS", "Workers retrieved", workers.list(farmId, page, size));
+    }
+
+    @GetMapping("/{membershipId}")
+    public ApiResponse<WorkerView> get(@PathVariable UUID farmId, @PathVariable UUID membershipId,
+            @RequestHeader("X-Farm-Id") UUID selectedFarm) {
+        checkSelector(farmId, selectedFarm);
+        return ApiResponse.success("SUCCESS", "Worker retrieved", workers.get(farmId, membershipId));
+    }
+
+    @PostMapping
+    public ResponseEntity<ApiResponse<WorkerView>> create(@PathVariable UUID farmId,
+            @RequestHeader("X-Farm-Id") UUID selectedFarm, @Valid @RequestBody CreateRequest request) {
+        checkSelector(farmId, selectedFarm);
+        return ResponseEntity.status(HttpStatus.CREATED).body(
+                ApiResponse.success("SUCCESS", "Worker created", workers.create(farmId, request)));
+    }
+
+    @PatchMapping("/{membershipId}/status")
+    public ApiResponse<WorkerView> changeStatus(@PathVariable UUID farmId, @PathVariable UUID membershipId,
+            @RequestHeader("X-Farm-Id") UUID selectedFarm, @Valid @RequestBody StatusRequest request) {
+        checkSelector(farmId, selectedFarm);
+        return ApiResponse.success("SUCCESS", "Worker status updated",
+                workers.changeStatus(farmId, membershipId, request));
+    }
+
+    private void checkSelector(UUID farmId, UUID selectedFarm) {
+        if (!farmId.equals(selectedFarm)) throw new AppException(ErrorCode.INVALID_INPUT);
+    }
+}

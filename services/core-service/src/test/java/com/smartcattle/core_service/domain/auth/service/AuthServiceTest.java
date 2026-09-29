@@ -199,6 +199,7 @@ class AuthServiceTest {
         request.setResetToken("valid_reset_token");
         request.setNewPassword("newPassword123");
 
+        when(passwordResetRedisService.getUserIdByResetToken("valid_reset_token")).thenReturn(Optional.of(userId));
         when(passwordResetRedisService.consumeResetToken("valid_reset_token")).thenReturn(Optional.of(userId));
         when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(sampleUser));
         when(passwordService.encode("newPassword123")).thenReturn("newEncodedPassword");

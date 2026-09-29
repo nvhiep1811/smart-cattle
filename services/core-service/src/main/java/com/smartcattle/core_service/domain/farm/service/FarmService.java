@@ -19,9 +19,14 @@ public class FarmService {
     @Transactional(readOnly = true)
     public FarmDto get(UUID farmId) { return FarmDto.from(access.require(farmId, false).getFarm()); }
     @Transactional
-    public FarmDto rename(UUID farmId, String name) {
+    public FarmDto updateDetails(UUID farmId, boolean namePresent, String name,
+                                 boolean addressPresent, String address) {
         var farm = access.require(farmId, true).getFarm();
-        farm.setName(name.trim());
+        if (namePresent) farm.setName(name.trim());
+        if (addressPresent) {
+            String normalizedAddress = address == null ? null : address.trim();
+            farm.setAddress(normalizedAddress == null || normalizedAddress.isBlank() ? null : normalizedAddress);
+        }
         return FarmDto.from(farm);
     }
     @Transactional
