@@ -2,6 +2,9 @@ package com.smartcattle.core_service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smartcattle.core_service.domain.agent.AgentActionDraftChoice;
+import com.smartcattle.core_service.domain.agent.AgentActionDraftPlanner;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,12 +20,15 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -38,6 +44,7 @@ class AgentActionProposalConcurrencyTest {
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager transactions;
+    @MockitoBean AgentActionDraftPlanner planner;
     private final List<Actor> created = new ArrayList<>();
 
     record Actor(String token, UUID farmId, UUID userId) { }
@@ -72,6 +79,8 @@ class AgentActionProposalConcurrencyTest {
                 jdbc.update("DELETE FROM agent_conversations WHERE farm_id=?", farmId);
                 jdbc.update("DELETE FROM work_tasks WHERE farm_id=?", farmId);
                 jdbc.update("DELETE FROM care_schedules WHERE farm_id=?", farmId);
+                jdbc.update("DELETE FROM sale_plan_items WHERE farm_id=?", farmId);
+                jdbc.update("DELETE FROM sale_plans WHERE farm_id=?", farmId);
                 for (String table : List.of("feed_completeness_confirmations", "batch_feed_revisions",
                         "cattle_batch_memberships", "operations_audit_logs", "expense_records",
                         "cattle_command_receipts", "cattle_audit_logs", "growth_records",
@@ -150,6 +159,74 @@ class AgentActionProposalConcurrencyTest {
         }
         assertThat(jdbc.queryForObject("SELECT count(*) FROM care_schedules WHERE farm_id=?",
                 Integer.class, actor.farmId())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM cattle_command_receipts "
+                + "WHERE farm_id=? AND command_key=?", Integer.class, actor.farmId(),
+                "agent-proposal:" + proposalId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_action_proposal_events "
+                + "WHERE proposal_id=? AND event_type='EXEC_OK'", Integer.class, proposalId)).isEqualTo(1);
+    }
+
+    @Test
+    void concurrentSalePlanExecutionCreatesOnePlanAndRetryReturnsSameResult() throws Exception {
+        Actor actor = owner();
+        String conversation = mvc.perform(post("/agent/conversations")
+                        .header("Authorization", "Bearer " + actor.token())
+                        .header("X-Farm-Id", actor.farmId()))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        UUID conversationId = UUID.fromString(json.readTree(conversation).at("/data/id").asText());
+        LocalDate date = LocalDate.now().plusDays(15);
+        when(planner.plan(anyString())).thenReturn(new AgentActionDraftChoice.ProposeTyped(
+                "sale_plan.create", json.readTree(json.writeValueAsString(Map.of(
+                        "name", "Đợt D", "expectedSaleDate", date.toString(), "items", List.of())))));
+        String proposal = mvc.perform(post("/agent/conversations/{id}/action-drafts", conversationId)
+                        .header("Authorization", "Bearer " + actor.token())
+                        .header("X-Farm-Id", actor.farmId())
+                        .contentType("application/json")
+                        .content(json.writeValueAsString(Map.of("content",
+                                "Lập kế hoạch xuất bán Đợt D ngày " + date + " chưa chọn bò"))))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        UUID proposalId = UUID.fromString(json.readTree(proposal).at("/data/proposal/proposalId").asText());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM sale_plans WHERE farm_id=?", Integer.class,
+                actor.farmId())).isZero();
+        mvc.perform(post("/agent/action-proposals/{id}/confirm", proposalId)
+                        .header("Authorization", "Bearer " + actor.token())
+                        .header("X-Farm-Id", actor.farmId()))
+                .andExpect(status().isOk());
+
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            Callable<Integer> call = () -> {
+                ready.countDown();
+                assertThat(start.await(10, TimeUnit.SECONDS)).isTrue();
+                return mvc.perform(post("/agent/action-proposals/{id}/execute", proposalId)
+                                .with(request -> { request.setRemoteAddr(Thread.currentThread().getName());
+                                    return request; })
+                                .header("Authorization", "Bearer " + actor.token())
+                                .header("X-Farm-Id", actor.farmId()))
+                        .andReturn().getResponse().getStatus();
+            };
+            Future<Integer> first = pool.submit(call);
+            Future<Integer> second = pool.submit(call);
+            assertThat(ready.await(10, TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+            assertThat(first.get(30, TimeUnit.SECONDS)).isEqualTo(200);
+            assertThat(second.get(30, TimeUnit.SECONDS)).isEqualTo(200);
+        } finally {
+            start.countDown();
+            pool.shutdownNow();
+            assertThat(pool.awaitTermination(10, TimeUnit.SECONDS)).isTrue();
+        }
+        String retry = mvc.perform(post("/agent/action-proposals/{id}/execute", proposalId)
+                        .header("Authorization", "Bearer " + actor.token())
+                        .header("X-Farm-Id", actor.farmId()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        UUID resultId = UUID.fromString(json.readTree(retry).at("/data/executionResult/resourceId").asText());
+        assertThat(jdbc.queryForObject("SELECT id FROM sale_plans WHERE farm_id=?", UUID.class,
+                actor.farmId())).isEqualTo(resultId);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM sale_plans WHERE farm_id=?", Integer.class,
+                actor.farmId())).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM cattle_command_receipts "
                 + "WHERE farm_id=? AND command_key=?", Integer.class, actor.farmId(),
                 "agent-proposal:" + proposalId)).isEqualTo(1);

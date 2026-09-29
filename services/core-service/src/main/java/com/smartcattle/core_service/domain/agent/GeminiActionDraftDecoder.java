@@ -16,6 +16,22 @@ import java.util.Set;
 @Component
 public class GeminiActionDraftDecoder {
     private static final Set<String> PROPOSE_KEYS = Set.of("cattleCode", "taskContent", "scheduledAt", "priority");
+    private static final Set<String> WORK_TASK_KEYS = Set.of("title", "description", "scheduledAt",
+            "dueAt", "priority", "assignedMembershipId");
+    private static final Set<String> FEEDING_KEYS = Set.of("barnId", "productionBatchId", "feedTypeId",
+            "plannedQuantity", "scheduledTime", "startDate", "endDate", "frequency", "assignedMembershipId");
+    private static final Set<String> VACCINATION_KEYS = Set.of("targetScope", "cattleIds", "vaccineName",
+            "preventedDisease", "plannedDosage", "scheduledDate", "assignedMembershipId");
+    private static final Set<String> SALE_PLAN_KEYS = Set.of("name", "expectedSaleDate",
+            "selectionCriteria", "note", "items");
+    private static final Set<String> SALE_ITEM_KEYS = Set.of("cattleId", "expectedWeightKg",
+            "expectedPricePerKg", "preparationStatus", "note");
+    private static final Set<String> CARE_RECORD_KEYS = Set.of("barnId", "cattleId", "scheduleId",
+            "performedAt", "content", "result", "note");
+    private static final Set<String> FEEDING_LOG_KEYS = Set.of("barnId", "productionBatchId", "feedTypeId",
+            "scheduleId", "occurrenceAt", "actualQuantity", "fedAt", "note");
+    private static final Set<String> VACCINATION_RECORD_KEYS = Set.of("cattleId", "scheduleId", "targetId",
+            "vaccineName", "dosage", "vaccinatedAt", "vaccineLot", "reaction", "note");
     private static final Set<String> NO_ACTION_KEYS = Set.of("reason", "missingField");
     private static final Set<String> CALL_PART_KEYS = Set.of("functionCall", "thoughtSignature");
     private static final Set<String> CALL_KEYS = Set.of("id", "name", "args");
@@ -55,6 +71,13 @@ public class GeminiActionDraftDecoder {
             if (!args.isObject()) throw invalid();
             return switch (name) {
                 case "propose_care_schedule" -> proposal(args);
+                case "propose_work_task" -> workTask(args);
+                case "propose_feeding_schedule" -> feedingSchedule(args);
+                case "propose_vaccination_schedule" -> vaccinationSchedule(args);
+                case "propose_sale_plan" -> salePlan(args);
+                case "propose_care_record" -> careRecord(args);
+                case "propose_feeding_log" -> feedingLog(args);
+                case "propose_vaccination_record" -> vaccinationRecord(args);
                 case "no_action" -> noAction(args);
                 default -> throw invalid();
             };
@@ -70,6 +93,112 @@ public class GeminiActionDraftDecoder {
         String scheduledAt = requiredText(args, "scheduledAt", 40);
         String priority = optionalText(args, "priority", 16);
         return new AgentActionDraftChoice.Propose(code, task, scheduledAt, priority);
+    }
+
+    private AgentActionDraftChoice.ProposeTyped workTask(JsonNode args) {
+        keys(args, WORK_TASK_KEYS);
+        requiredText(args, "title", 150);
+        requiredText(args, "scheduledAt", 40);
+        requiredText(args, "dueAt", 40);
+        optionalText(args, "description", 2000);
+        optionalText(args, "priority", 16);
+        optionalText(args, "assignedMembershipId", 36);
+        return new AgentActionDraftChoice.ProposeTyped("work_task.create", args.deepCopy());
+    }
+
+    private AgentActionDraftChoice.ProposeTyped feedingSchedule(JsonNode args) {
+        keys(args, FEEDING_KEYS);
+        if (args.has("barnId") == args.has("productionBatchId")) throw invalid();
+        if (args.has("barnId")) requiredText(args, "barnId", 36);
+        if (args.has("productionBatchId")) requiredText(args, "productionBatchId", 36);
+        requiredText(args, "feedTypeId", 36);
+        requiredText(args, "scheduledTime", 8);
+        requiredText(args, "startDate", 10);
+        requiredText(args, "endDate", 10);
+        requiredText(args, "frequency", 8);
+        optionalText(args, "assignedMembershipId", 36);
+        if (!args.path("plannedQuantity").isNumber()) throw invalid();
+        return new AgentActionDraftChoice.ProposeTyped("feeding_schedule.create", args.deepCopy());
+    }
+
+    private AgentActionDraftChoice.ProposeTyped vaccinationSchedule(JsonNode args) {
+        keys(args, VACCINATION_KEYS);
+        if (!"CATTLE".equals(requiredText(args, "targetScope", 6))) throw invalid();
+        JsonNode cattle = args.path("cattleIds");
+        if (!cattle.isArray() || cattle.isEmpty() || cattle.size() > 20) throw invalid();
+        for (JsonNode id : cattle) {
+            if (!id.isTextual() || id.textValue().isBlank() || id.textValue().length() > 36) throw invalid();
+        }
+        requiredText(args, "vaccineName", 150);
+        requiredText(args, "preventedDisease", 200);
+        requiredText(args, "plannedDosage", 500);
+        requiredText(args, "scheduledDate", 10);
+        optionalText(args, "assignedMembershipId", 36);
+        return new AgentActionDraftChoice.ProposeTyped("vaccination_schedule.create", args.deepCopy());
+    }
+
+    private AgentActionDraftChoice.ProposeTyped salePlan(JsonNode args) {
+        keys(args, SALE_PLAN_KEYS);
+        requiredText(args, "name", 150);
+        requiredText(args, "expectedSaleDate", 10);
+        optionalText(args, "selectionCriteria", 2000);
+        optionalText(args, "note", 2000);
+        JsonNode items = args.path("items");
+        if (!items.isArray() || items.size() > 20) throw invalid();
+        for (JsonNode item : items) {
+            if (!item.isObject()) throw invalid();
+            keys(item, SALE_ITEM_KEYS);
+            requiredText(item, "cattleId", 36);
+            requiredText(item, "preparationStatus", 16);
+            optionalText(item, "note", 2000);
+            for (String field : Set.of("expectedWeightKg", "expectedPricePerKg")) {
+                if (item.has(field) && !item.path(field).isNumber()) throw invalid();
+            }
+        }
+        return new AgentActionDraftChoice.ProposeTyped("sale_plan.create", args.deepCopy());
+    }
+
+    private AgentActionDraftChoice.ProposeTyped careRecord(JsonNode args) {
+        keys(args, CARE_RECORD_KEYS);
+        if (args.has("barnId") == args.has("cattleId")) throw invalid();
+        if (args.has("barnId")) requiredText(args, "barnId", 36);
+        if (args.has("cattleId")) requiredText(args, "cattleId", 36);
+        optionalText(args, "scheduleId", 36);
+        requiredText(args, "performedAt", 40);
+        requiredText(args, "content", 2000);
+        requiredText(args, "result", 2000);
+        optionalText(args, "note", 2000);
+        return new AgentActionDraftChoice.ProposeTyped("care_record.create", args.deepCopy());
+    }
+
+    private AgentActionDraftChoice.ProposeTyped feedingLog(JsonNode args) {
+        keys(args, FEEDING_LOG_KEYS);
+        if (args.has("barnId") == args.has("productionBatchId")
+                || args.has("scheduleId") != args.has("occurrenceAt")) throw invalid();
+        if (args.has("barnId")) requiredText(args, "barnId", 36);
+        if (args.has("productionBatchId")) requiredText(args, "productionBatchId", 36);
+        requiredText(args, "feedTypeId", 36);
+        if (args.has("scheduleId")) requiredText(args, "scheduleId", 36);
+        if (args.has("occurrenceAt")) requiredText(args, "occurrenceAt", 40);
+        requiredText(args, "fedAt", 40);
+        optionalText(args, "note", 2000);
+        if (!args.path("actualQuantity").isNumber()) throw invalid();
+        return new AgentActionDraftChoice.ProposeTyped("feeding_log.create", args.deepCopy());
+    }
+
+    private AgentActionDraftChoice.ProposeTyped vaccinationRecord(JsonNode args) {
+        keys(args, VACCINATION_RECORD_KEYS);
+        if (args.has("scheduleId") != args.has("targetId")) throw invalid();
+        requiredText(args, "cattleId", 36);
+        if (args.has("scheduleId")) requiredText(args, "scheduleId", 36);
+        if (args.has("targetId")) requiredText(args, "targetId", 36);
+        requiredText(args, "vaccineName", 150);
+        requiredText(args, "dosage", 500);
+        requiredText(args, "vaccinatedAt", 40);
+        optionalText(args, "vaccineLot", 200);
+        optionalText(args, "reaction", 2000);
+        optionalText(args, "note", 2000);
+        return new AgentActionDraftChoice.ProposeTyped("vaccination_record.create", args.deepCopy());
     }
 
     private AgentActionDraftChoice.NoAction noAction(JsonNode args) {

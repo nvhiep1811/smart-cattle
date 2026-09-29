@@ -198,7 +198,7 @@ class AgentReadOnlyIntegrationTest {
     }
 
     @Test
-    void untrustedIntentAndOtherFarmCattleNeverCreateAnAssistantAnswer() throws Exception {
+    void unauthorizedReadsStoreNothingWhilePlannerFailureStoresOnlySafeFailure() throws Exception {
         Actor first = owner();
         Actor second = owner();
         String otherCattle = cattle(second, "OTHER-FARM");
@@ -206,9 +206,14 @@ class AgentReadOnlyIntegrationTest {
 
         ask(first, conversation, "get " + otherCattle, 404);
         ask(first, conversation, "mutate", 400);
-        ask(first, conversation, "unavailable", 503);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_messages WHERE conversation_id=?",
                 Integer.class, UUID.fromString(conversation))).isZero();
+        ask(first, conversation, "unavailable", 503);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_messages WHERE conversation_id=?",
+                Integer.class, UUID.fromString(conversation))).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT reply_kind FROM agent_messages "
+                        + "WHERE conversation_id=? AND role='ASSISTANT'", String.class,
+                UUID.fromString(conversation))).isEqualTo("FAILURE");
     }
 
     @Test

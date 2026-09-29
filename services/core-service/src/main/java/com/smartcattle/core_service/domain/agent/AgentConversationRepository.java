@@ -1,11 +1,16 @@
 package com.smartcattle.core_service.domain.agent;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.agent.AgentDtos.Conversation;
+import com.smartcattle.core_service.domain.agent.AgentDtos.AgentTurn;
 import com.smartcattle.core_service.domain.agent.AgentDtos.Message;
+import com.smartcattle.core_service.domain.agent.AgentDtos.ReplyKind;
+import com.smartcattle.core_service.domain.agent.AgentDtos.SourceRef;
+import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.CattleResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -14,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.sql.Timestamp;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -41,20 +47,56 @@ public class AgentConversationRepository {
         return rows.stream().findFirst().orElseThrow(AgentConversationNotFoundException::new);
     }
 
+    public List<String> recentUserText(UUID farmId, UUID userId, UUID conversationId) {
+        List<String> recent = jdbc.query("""
+                SELECT LEFT(m.content,300) AS content
+                FROM agent_messages m
+                JOIN agent_conversations c ON c.id=m.conversation_id
+                WHERE c.id=? AND c.farm_id=? AND c.created_by=? AND m.farm_id=? AND m.role='USER'
+                ORDER BY m.created_at DESC,m.id DESC LIMIT 4
+                """, (row, number) -> row.getString("content"), conversationId, farmId, userId, farmId);
+        List<String> chronological = new ArrayList<>(recent);
+        Collections.reverse(chronological);
+        return List.copyOf(chronological);
+    }
+
     @Transactional
     public Message saveExchange(UUID farmId, UUID userId, UUID conversationId,
                                 String prompt, AgentReadTools.Result result) {
+        List<SourceRef> sources = result.sources().isEmpty()
+                && result.data() instanceof CattleResponse cattle
+                && "cattle.get".equals(result.toolName())
+                ? List.of(new SourceRef("CATTLE", cattle.id())) : result.sources();
+        return saveExchange(farmId, userId, conversationId, prompt,
+                new AgentTurn(result.toolName() == null ? ReplyKind.UNSUPPORTED : ReplyKind.READ,
+                        result.toolName(), result.reply(), result.data(), sources));
+    }
+
+    @Transactional
+    public Message saveExchange(UUID farmId, UUID userId, UUID conversationId,
+                                String prompt, AgentTurn turn) {
+        if (turn == null || turn.kind() == null) {
+            throw new AppException(ErrorCode.INVALID_INPUT, "Invalid agent reply kind");
+        }
+        List<SourceRef> sources = turn.sources();
+        if (turn.kind() == ReplyKind.READ && "cattle.get".equals(turn.toolName())
+                && (sources == null || sources.isEmpty()) && turn.data() instanceof CattleResponse cattle) {
+            sources = List.of(new SourceRef("CATTLE", cattle.id()));
+        }
+        String serialized = encode(turn.data());
+        String sourceRefs = encodeSources(sources);
         lockForTwoMessages(farmId, userId, conversationId);
-        String serialized = encode(result.data());
         UUID assistantId = UUID.randomUUID();
         jdbc.update("""
                 INSERT INTO agent_messages(id,conversation_id,farm_id,role,content,created_at)
                 VALUES (?,?,?,'USER',?,clock_timestamp())
                 """, UUID.randomUUID(), conversationId, farmId, prompt);
         jdbc.update("""
-                INSERT INTO agent_messages(id,conversation_id,farm_id,role,content,tool_name,tool_result,created_at)
-                VALUES (?,?,?,'ASSISTANT',?,?,?::jsonb,clock_timestamp())
-                """, assistantId, conversationId, farmId, result.reply(), result.toolName(), serialized);
+                INSERT INTO agent_messages(id,conversation_id,farm_id,role,content,tool_name,tool_result,
+                                           reply_kind,source_refs,created_at)
+                VALUES (?,?,?,'ASSISTANT',?,?,?::jsonb,?,?::jsonb,clock_timestamp())
+                """, assistantId, conversationId, farmId, turn.reply(), turn.toolName(), serialized,
+                turn.kind().name(), sourceRefs);
         jdbc.update("UPDATE agent_conversations SET updated_at=clock_timestamp() WHERE id=?", conversationId);
         return message(assistantId, conversationId);
     }
@@ -88,11 +130,13 @@ public class AgentConversationRepository {
 
     private List<Message> messages(UUID conversationId, UUID farmId) {
         List<Message> newest = jdbc.query("""
-                SELECT id,role,content,tool_name,tool_result::text AS tool_result,created_at
+                SELECT id,role,content,tool_name,tool_result::text AS tool_result,
+                       reply_kind,source_refs::text AS source_refs,created_at
                 FROM agent_messages WHERE conversation_id=? AND farm_id=?
                 ORDER BY created_at DESC,id DESC LIMIT 20
                 """, (row, number) -> new Message(row.getObject("id", UUID.class), row.getString("role"),
                 row.getString("content"), row.getString("tool_name"), decode(row.getString("tool_result")),
+                decodeKind(row.getString("reply_kind")), decodeSources(row.getString("source_refs")),
                 row.getObject("created_at", Timestamp.class).toInstant()), conversationId, farmId);
         Collections.reverse(newest);
         return newest;
@@ -100,11 +144,44 @@ public class AgentConversationRepository {
 
     private Message message(UUID id, UUID conversationId) {
         return jdbc.query("""
-                SELECT id,role,content,tool_name,tool_result::text AS tool_result,created_at
+                SELECT id,role,content,tool_name,tool_result::text AS tool_result,
+                       reply_kind,source_refs::text AS source_refs,created_at
                 FROM agent_messages WHERE id=? AND conversation_id=?
                 """, (row, number) -> new Message(row.getObject("id", UUID.class), row.getString("role"),
                 row.getString("content"), row.getString("tool_name"), decode(row.getString("tool_result")),
+                decodeKind(row.getString("reply_kind")), decodeSources(row.getString("source_refs")),
                 row.getObject("created_at", Timestamp.class).toInstant()), id, conversationId).getFirst();
+    }
+
+    private static ReplyKind decodeKind(String value) {
+        return value == null ? null : ReplyKind.valueOf(value);
+    }
+
+    private String encodeSources(List<SourceRef> sources) {
+        if (sources == null) return null;
+        if (sources.size() > 10 || sources.stream().anyMatch(source -> source == null
+                || source.resourceId() == null || source.resourceType() == null
+                || !source.resourceType().matches("[A-Z_]{1,40}"))) {
+            throw new AppException(ErrorCode.INVALID_INPUT, "Invalid agent sources");
+        }
+        try {
+            byte[] bytes = json.writeValueAsBytes(sources);
+            if (bytes.length > 2048) {
+                throw new AppException(ErrorCode.INVALID_INPUT, "Agent sources are too large");
+            }
+            return new String(bytes, StandardCharsets.UTF_8);
+        } catch (JsonProcessingException exception) {
+            throw new IllegalStateException("Cannot encode agent sources", exception);
+        }
+    }
+
+    private List<SourceRef> decodeSources(String value) {
+        if (value == null) return null;
+        try {
+            return json.readValue(value, new TypeReference<List<SourceRef>>() { });
+        } catch (JsonProcessingException exception) {
+            throw new IllegalStateException("Cannot decode agent sources", exception);
+        }
     }
 
     private String encode(Object data) {

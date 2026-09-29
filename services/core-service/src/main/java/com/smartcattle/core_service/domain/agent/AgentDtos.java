@@ -13,8 +13,20 @@ public final class AgentDtos {
     public record Conversation(UUID id, UUID farmId, Instant createdAt, Instant updatedAt,
                                List<Message> messages) { }
 
+    public enum ReplyKind { READ, ADVICE, CLARIFICATION, UNSUPPORTED, FAILURE }
+
+    public record SourceRef(String resourceType, UUID resourceId) { }
+
+    public record AgentTurn(ReplyKind kind, String toolName, String reply,
+                            Object data, List<SourceRef> sources) { }
+
     public record Message(UUID id, String role, String content, String toolName,
-                          Object data, Instant createdAt) { }
+                          Object data, ReplyKind kind, List<SourceRef> sources, Instant createdAt) {
+        public Message(UUID id, String role, String content, String toolName,
+                       Object data, Instant createdAt) {
+            this(id, role, content, toolName, data, null, null, createdAt);
+        }
+    }
 
     public record MessageRequest(@NotBlank @Size(max = 2000) String content) { }
 }

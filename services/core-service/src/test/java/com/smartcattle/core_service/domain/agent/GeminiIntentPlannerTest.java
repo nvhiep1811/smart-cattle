@@ -13,6 +13,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -45,10 +46,19 @@ class GeminiIntentPlannerTest {
             assertThat(planner.plan("Delete all cattle").toolName()).isEqualTo("none");
             JsonNode format = captured.get().path("generationConfig").path("responseFormat").path("text");
             assertThat(format.path("mimeType").asText()).isEqualTo("APPLICATION_JSON");
-            assertThat(format.path("schema").path("required").get(0).asText()).isEqualTo("toolName");
+            assertThat(format.path("schema").path("required").toString()).contains("kind");
+            String declaredTools = format.path("schema").path("properties").path("toolName")
+                    .path("enum").toString();
+            assertThat(declaredTools).contains("herd.report", "health.report", "feeding.report");
+            assertThat(captured.get().path("systemInstruction").toString())
+                    .contains("health.report", "feeding.report", "herd.report");
             assertThat(captured.get().path("generationConfig").path("thinkingConfig")
                     .path("thinkingLevel").asText()).isEqualTo("LOW");
             assertThat(captured.get().path("generationConfig").path("maxOutputTokens").asInt()).isEqualTo(2048);
+            planner.plan("What about that one?", List.of("Find cattle SC-01"));
+            String submitted = captured.get().at("/contents/0/parts/0/text").asText();
+            assertThat(submitted).contains("Find cattle SC-01", "Current request:\nWhat about that one?");
+            assertThat(submitted).doesNotContain("tool_result", "test-key");
         } finally {
             server.stop(0);
         }

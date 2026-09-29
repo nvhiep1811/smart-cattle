@@ -4,17 +4,86 @@ import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.agent.AgentActionProposalDtos.CreateRequest;
 import com.smartcattle.core_service.domain.operations.care.CareDtos.Priority;
+import com.smartcattle.core_service.domain.operations.care.CareDtos;
+import com.smartcattle.core_service.domain.operations.feed.FeedDtos;
+import com.smartcattle.core_service.domain.operations.vaccination.VaccinationDtos;
+import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos;
+import com.smartcattle.core_service.domain.sales.SalePlanDtos;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 @Component
 public class AgentActionProposalInput {
+    private final JsonMapper json;
     private static final Set<String> ALLOWED = Set.of("barnId", "cattleId", "taskContent",
             "scheduledAt", "priority", "assignedMembershipId");
+
+    public AgentActionProposalInput(JsonMapper json) {
+        this.json = json;
+    }
+
+    public AgentActionCommand parseStored(String toolName, JsonNode body) {
+        if (toolName == null || body == null || !body.isObject()) throw invalid();
+        try {
+            return switch (toolName) {
+                case "care_schedule.create" -> new AgentActionCommand.CareSchedule(parse(body));
+                case "feeding_schedule.create" -> new AgentActionCommand.FeedingSchedule(
+                        decode(body, FeedDtos.ScheduleRequest.class, "barnId", "productionBatchId",
+                                "feedTypeId", "plannedQuantity", "scheduledTime", "startDate", "endDate",
+                                "frequency", "assignedMembershipId"));
+                case "vaccination_schedule.create" -> new AgentActionCommand.VaccinationSchedule(
+                        decode(body, VaccinationDtos.ScheduleRequest.class, "targetScope", "barnId",
+                                "cattleIds", "vaccineName", "preventedDisease", "plannedDosage",
+                                "scheduledDate", "assignedMembershipId", "status"));
+                case "work_task.create" -> new AgentActionCommand.WorkTask(
+                        decode(body, WorkTaskDtos.CreateRequest.class, "title", "description",
+                                "scheduledAt", "dueAt", "priority", "assignedMembershipId"));
+                case "sale_plan.create" -> new AgentActionCommand.SalePlan(salePlan(body));
+                case "feeding_log.create" -> new AgentActionCommand.FeedingLog(
+                        decode(body, FeedDtos.LogRequest.class, "barnId", "productionBatchId", "feedTypeId",
+                                "scheduleId", "occurrenceAt", "actualQuantity", "fedAt", "note"));
+                case "care_record.create" -> new AgentActionCommand.CareRecord(
+                        decode(body, CareDtos.RecordRequest.class, "barnId", "cattleId", "scheduleId",
+                                "performedAt", "content", "result", "note"));
+                case "vaccination_record.create" -> new AgentActionCommand.VaccinationRecord(
+                        decode(body, VaccinationDtos.RecordRequest.class, "cattleId", "scheduleId", "targetId",
+                                "vaccineName", "dosage", "vaccinatedAt", "vaccineLot", "reaction", "note"));
+                default -> throw invalid();
+            };
+        } catch (AppException exception) {
+            throw exception;
+        } catch (RuntimeException exception) {
+            throw invalid();
+        }
+    }
+
+    private SalePlanDtos.CreateRequest salePlan(JsonNode body) {
+        fields(body, Set.of("name", "expectedSaleDate", "selectionCriteria", "note", "items"));
+        JsonNode items = body.get("items");
+        if (items != null && !items.isNull()) {
+            if (!items.isArray()) throw invalid();
+            for (JsonNode item : items) {
+                fields(item, Set.of("cattleId", "expectedWeightKg", "expectedPricePerKg",
+                        "preparationStatus", "note"));
+            }
+        }
+        return json.readValue(body.toString(), SalePlanDtos.CreateRequest.class);
+    }
+
+    private <T> T decode(JsonNode body, Class<T> type, String... allowed) {
+        fields(body, Set.of(allowed));
+        return json.readValue(body.toString(), type);
+    }
+
+    private void fields(JsonNode body, Set<String> allowed) {
+        if (body == null || !body.isObject()
+                || body.propertyNames().stream().anyMatch(name -> !allowed.contains(name))) throw invalid();
+    }
 
     public CreateRequest parse(JsonNode body) {
         if (body == null || !body.isObject() || body.propertyNames().stream().anyMatch(name -> !ALLOWED.contains(name))) {

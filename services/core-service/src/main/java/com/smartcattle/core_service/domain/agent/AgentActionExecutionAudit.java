@@ -16,7 +16,7 @@ public class AgentActionExecutionAudit {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void recordExpiry(UUID farmId, UUID proposalId) {
-        UUID actorId = proposalService.owner(farmId);
+        UUID actorId = proposalService.actor(farmId);
         ProposalRow row = proposals.lockOwned(farmId, actorId, proposalId);
         if (!"CONFIRMED_PENDING_EXECUTION".equals(row.confirmationStatus())
                 || !"NOT_EXECUTED".equals(row.executionStatus())) return;
@@ -27,7 +27,7 @@ public class AgentActionExecutionAudit {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void recordFailure(UUID farmId, UUID proposalId, ErrorCode code) {
-        UUID actorId = proposalService.owner(farmId);
+        UUID actorId = proposalService.actor(farmId);
         ProposalRow row = proposals.lockOwned(farmId, actorId, proposalId);
         if (!"CONFIRMED_PENDING_EXECUTION".equals(row.confirmationStatus())
                 || !"NOT_EXECUTED".equals(row.executionStatus()) || row.expired()) return;

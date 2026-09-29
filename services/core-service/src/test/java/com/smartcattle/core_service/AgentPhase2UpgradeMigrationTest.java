@@ -34,6 +34,7 @@ class AgentPhase2UpgradeMigrationTest {
 
         Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema)
                 .baselineOnMigrate(true).baselineVersion(MigrationVersion.fromVersion("54"))
+                .target(MigrationVersion.fromVersion("55"))
                 .locations("classpath:db/migration").load().migrate();
 
         assertThat(jdbc.queryForObject("SELECT count(*) FROM information_schema.tables"

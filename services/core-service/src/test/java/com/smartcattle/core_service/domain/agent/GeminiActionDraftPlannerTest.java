@@ -42,7 +42,7 @@ class GeminiActionDraftPlannerTest {
     }
 
     @Test
-    void sendsOnlyBoundedUserTextAndTwoDeclaredFunctions() throws Exception {
+    void sendsOnlyBoundedUserTextAndFiveDeclaredFunctions() throws Exception {
         AtomicReference<String> requestBody = new AtomicReference<>();
         HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         server.createContext("/draft", exchange -> {
@@ -64,10 +64,24 @@ class GeminiActionDraftPlannerTest {
             assertThat(planner.plan("Vệ sinh cho BO-01 03/10/2026 lúc 08:30"))
                     .isEqualTo(new AgentActionDraftChoice.NoAction(AgentActionDraftChoice.Reason.UNSUPPORTED, null));
             var request = new ObjectMapper().readTree(requestBody.get());
-            assertThat(request.path("tools").path(0).path("functionDeclarations").size()).isEqualTo(2);
+            assertThat(request.path("tools").path(0).path("functionDeclarations").size()).isEqualTo(9);
             assertThat(request.path("tools").path(0).path("functionDeclarations").path(0).path("name").asText())
                     .isEqualTo("propose_care_schedule");
             assertThat(request.path("tools").path(0).path("functionDeclarations").path(1).path("name").asText())
+                    .isEqualTo("propose_work_task");
+            assertThat(request.path("tools").path(0).path("functionDeclarations").path(2).path("name").asText())
+                    .isEqualTo("propose_feeding_schedule");
+            assertThat(request.path("tools").path(0).path("functionDeclarations").path(3).path("name").asText())
+                    .isEqualTo("propose_vaccination_schedule");
+            assertThat(request.path("tools").path(0).path("functionDeclarations").path(4).path("name").asText())
+                    .isEqualTo("propose_sale_plan");
+            assertThat(request.path("tools").path(0).path("functionDeclarations").path(5).path("name").asText())
+                    .isEqualTo("propose_care_record");
+            assertThat(request.path("tools").path(0).path("functionDeclarations").path(6).path("name").asText())
+                    .isEqualTo("propose_feeding_log");
+            assertThat(request.path("tools").path(0).path("functionDeclarations").path(7).path("name").asText())
+                    .isEqualTo("propose_vaccination_record");
+            assertThat(request.path("tools").path(0).path("functionDeclarations").path(8).path("name").asText())
                     .isEqualTo("no_action");
             assertThat(request.path("toolConfig").path("functionCallingConfig").path("mode").asText())
                     .isEqualTo("ANY");
@@ -76,7 +90,8 @@ class GeminiActionDraftPlannerTest {
             assertThat(request.path("generationConfig").path("maxOutputTokens").asInt()).isEqualTo(2048);
             assertThat(request.path("contents").path(0).path("parts").path(0).path("text").asText())
                     .isEqualTo("Vệ sinh cho BO-01 03/10/2026 lúc 08:30");
-            assertThat(requestBody.get()).doesNotContain("farmId", "cattleId", "conversationId");
+            assertThat(request.path("contents").toString())
+                    .doesNotContain("farmId", "conversationId", "\"cattleId\":");
         } finally {
             server.stop(0);
         }

@@ -4,20 +4,30 @@ import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.CattleFilter;
 import com.smartcattle.core_service.domain.cattle.service.CattleService;
+import com.smartcattle.core_service.domain.agent.AgentDtos.SourceRef;
+import com.smartcattle.core_service.domain.agent.AgentDtos.ReplyKind;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.util.UUID;
+import java.util.List;
 
 @Component
 @RequiredArgsConstructor
 public class AgentReadTools {
     private final CattleService cattle;
+    private final AgentOperationsReadTools operations;
+    private final AgentFarmReportReadTools reports;
 
-    public record Result(String toolName, String reply, Object data) { }
+    public record Result(String toolName, String reply, Object data, List<SourceRef> sources) {
+        public Result(String toolName, String reply, Object data) {
+            this(toolName, reply, data, List.of());
+        }
+    }
 
     public Result execute(UUID farmId, AgentIntent intent) {
-        if (farmId == null || intent == null || intent.toolName() == null) {
+        if (farmId == null || intent == null || intent.kind() != ReplyKind.READ
+                || intent.toolName() == null) {
             throw new AppException(ErrorCode.INVALID_INPUT, "Invalid agent tool request");
         }
         return switch (intent.toolName()) {
@@ -38,7 +48,15 @@ public class AgentReadTools {
                 UUID id = cattleId(intent);
                 yield new Result("cattle.growth", "Growth records retrieved.", cattle.growth(farmId, id, 0, 10));
             }
-            default -> throw new AppException(ErrorCode.INVALID_INPUT, "Unsupported agent tool");
+            default -> {
+                if (AgentOperationsReadTools.supports(intent.toolName())) {
+                    yield operations.execute(farmId, intent);
+                }
+                if (AgentFarmReportReadTools.supports(intent.toolName())) {
+                    yield reports.execute(farmId, intent);
+                }
+                throw new AppException(ErrorCode.INVALID_INPUT, "Unsupported agent tool");
+            }
         };
     }
 

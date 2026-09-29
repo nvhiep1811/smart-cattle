@@ -125,7 +125,7 @@ class AgentActionProposalIntegrationTest {
         mvc.perform(post("/agent/action-proposals/{id}/execute", proposalId)
                         .with(uniqueIp()).header("Authorization", "Bearer " + other.token())
                         .header("X-Farm-Id", owner.farmId()))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isNotFound());
 
         String confirmed = mvc.perform(post("/agent/action-proposals/{id}/confirm", proposalId)
                         .with(uniqueIp()).header("Authorization", "Bearer " + owner.token())
@@ -322,7 +322,14 @@ class AgentActionProposalIntegrationTest {
         mvc.perform(get("/agent/action-proposals/" + proposalId)
                         .header("Authorization", "Bearer " + other.token())
                         .header("X-Farm-Id", first.farmId()))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isNotFound());
+        for (String decision : new String[] {"confirm", "reject", "execute"}) {
+            mvc.perform(post("/agent/action-proposals/" + proposalId + "/" + decision)
+                            .with(uniqueIp())
+                            .header("Authorization", "Bearer " + other.token())
+                            .header("X-Farm-Id", first.farmId()))
+                    .andExpect(status().isNotFound());
+        }
         mvc.perform(post("/agent/conversations/" + firstConversation + "/action-proposals")
                         .with(uniqueIp())
                         .header("Authorization", "Bearer " + other.token())
@@ -342,6 +349,40 @@ class AgentActionProposalIntegrationTest {
                         .header("X-Farm-Id", first.farmId())
                         .contentType("application/json").content(validBody(cattle(first))))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void demotedCareCreatorCannotReadOrExecuteOwnedProposal() throws Exception {
+        Actor actor = owner();
+        UUID proposalId = UUID.fromString(propose(actor, conversation(actor), validBody(cattle(actor)))
+                .path("proposalId").asText());
+        jdbc.update("UPDATE farm_memberships SET farm_role='FIELD_WORKER' WHERE farm_id=? AND user_id=?",
+                actor.farmId(), actor.userId());
+        entityManager.clear();
+        mvc.perform(get("/agent/action-proposals/" + proposalId)
+                        .header("Authorization", "Bearer " + actor.token())
+                        .header("X-Farm-Id", actor.farmId()))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/agent/action-proposals/" + proposalId + "/confirm")
+                        .with(uniqueIp()).header("Authorization", "Bearer " + actor.token())
+                        .header("X-Farm-Id", actor.farmId()))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/agent/action-proposals/" + proposalId + "/execute")
+                        .with(uniqueIp()).header("Authorization", "Bearer " + actor.token())
+                        .header("X-Farm-Id", actor.farmId()))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void storedTargetMismatchCannotBeConfirmed() throws Exception {
+        Actor actor = owner();
+        UUID proposalId = UUID.fromString(propose(actor, conversation(actor), validBody(cattle(actor)))
+                .path("proposalId").asText());
+        jdbc.update("UPDATE agent_action_proposals SET target_id=? WHERE id=?", UUID.randomUUID(), proposalId);
+        mvc.perform(post("/agent/action-proposals/" + proposalId + "/confirm")
+                        .with(uniqueIp()).header("Authorization", "Bearer " + actor.token())
+                        .header("X-Farm-Id", actor.farmId()))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

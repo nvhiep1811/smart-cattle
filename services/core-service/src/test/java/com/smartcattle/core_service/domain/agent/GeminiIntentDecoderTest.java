@@ -21,6 +21,162 @@ class GeminiIntentDecoderTest {
     }
 
     @Test
+    void newKindsDecodeAndLegacyCattleStillWorks() throws Exception {
+        ObjectMapper json = new ObjectMapper();
+        AgentIntent read = decoder.decode(wrapper("""
+                {"kind":"READ","toolName":"cattle.get","arguments":{"resourceId":"00000000-0000-0000-0000-000000000001"}}
+                """));
+        assertThat(read.toolName()).isEqualTo("cattle.get");
+        assertThat(read.cattleId()).isEqualTo("00000000-0000-0000-0000-000000000001");
+        assertThat(json.valueToTree(read).path("kind").asText()).isEqualTo("READ");
+        for (String kind : new String[]{"ADVICE", "UNSUPPORTED"}) {
+            AgentIntent intent = decoder.decode(wrapper("{\"kind\":\"" + kind
+                    + "\",\"toolName\":\"none\",\"arguments\":{}}"));
+            assertThat(json.valueToTree(intent).path("kind").asText()).isEqualTo(kind);
+        }
+        AgentIntent clarification = decoder.decode(wrapper("""
+                {"kind":"CLARIFICATION","toolName":"none","arguments":{"missingField":"DATE"}}
+                """));
+        assertThat(json.valueToTree(clarification).path("kind").asText()).isEqualTo("CLARIFICATION");
+        assertThat(decoder.decode(wrapper("{\"toolName\":\"cattle.list\",\"search\":\"BO-01\"}"))
+                .toolName()).isEqualTo("cattle.list");
+    }
+
+    @Test
+    void providerCannotChooseServerOwnedFailureKind() {
+        assertUnavailable(wrapper("""
+                {"kind":"FAILURE","toolName":"none","arguments":{}}
+                """));
+    }
+
+    @Test
+    void operationalReadToolsRequireExactArguments() {
+        AgentIntent list = decoder.decode(wrapper("""
+                {"kind":"READ","toolName":"care.schedule.list","arguments":{}}
+                """));
+        assertThat(list.toolName()).isEqualTo("care.schedule.list");
+        AgentIntent get = decoder.decode(wrapper("""
+                {"kind":"READ","toolName":"work.get","arguments":{"resourceId":"00000000-0000-0000-0000-000000000001"}}
+                """));
+        assertThat(get.resourceId()).isEqualTo("00000000-0000-0000-0000-000000000001");
+        AgentIntent inbox = decoder.decode(wrapper("""
+                {"kind":"READ","toolName":"notifications.list","arguments":{"unreadOnly":true}}
+                """));
+        assertThat(inbox.unreadOnly()).isTrue();
+        assertUnavailable(wrapper("""
+                {"kind":"READ","toolName":"work.list","arguments":{"search":"all"}}
+                """));
+        assertUnavailable(wrapper("""
+                {"kind":"READ","toolName":"feeding.log.get","arguments":{}}
+                """));
+    }
+
+    @Test
+    void financialSummaryNeedsExactDateWindow() {
+        AgentIntent intent = decoder.decode(wrapper("""
+                {"kind":"READ","toolName":"finance.summary","arguments":{"from":"2026-01-01","to":"2026-02-01"}}
+                """));
+        assertThat(intent.from()).isEqualTo("2026-01-01");
+        assertUnavailable(wrapper("""
+                {"kind":"READ","toolName":"finance.summary","arguments":{"from":"2026-01-01"}}
+                """));
+        assertUnavailable(wrapper("""
+                {"kind":"READ","toolName":"finance.summary","arguments":{"from":"2026-01-01","to":"2026-02-01","resourceId":"00000000-0000-0000-0000-000000000001"}}
+                """));
+    }
+
+    @Test
+    void expenseAndSalePlanReadsRequireBoundedArguments() {
+        AgentIntent expense = decoder.decode(wrapper("""
+                {"kind":"READ","toolName":"expense.list","arguments":{}}
+                """));
+        assertThat(expense.toolName()).isEqualTo("expense.list");
+        AgentIntent plan = decoder.decode(wrapper("""
+                {"kind":"READ","toolName":"sale.plan.get","arguments":{"resourceId":"00000000-0000-0000-0000-000000000001"}}
+                """));
+        assertThat(plan.resourceId()).isEqualTo("00000000-0000-0000-0000-000000000001");
+        assertUnavailable(wrapper("""
+                {"kind":"READ","toolName":"expense.list","arguments":{"search":"all"}}
+                """));
+    }
+
+    @Test
+    void healthAndDiagnosisReadsRejectFiltersAndNeedExactIds() {
+        assertThat(decoder.decode(wrapper("""
+                {"kind":"READ","toolName":"health.record.list","arguments":{}}
+                """)).toolName()).isEqualTo("health.record.list");
+        assertThat(decoder.decode(wrapper("""
+                {"kind":"READ","toolName":"diagnosis.history","arguments":{"resourceId":"00000000-0000-0000-0000-000000000001"}}
+                """)).resourceId()).isEqualTo("00000000-0000-0000-0000-000000000001");
+        assertUnavailable(wrapper("""
+                {"kind":"READ","toolName":"diagnosis.history","arguments":{}}
+                """));
+        assertUnavailable(wrapper("""
+                {"kind":"READ","toolName":"health.record.list","arguments":{"search":"all"}}
+                """));
+    }
+
+    @Test
+    void growthFcrAndSaleTransactionArgumentsStayBounded() {
+        assertThat(decoder.decode(wrapper("""
+                {"kind":"READ","toolName":"growth.report","arguments":{"from":"2026-01-01","to":"2026-02-01"}}
+                """)).toolName()).isEqualTo("growth.report");
+        assertThat(decoder.decode(wrapper("""
+                {"kind":"READ","toolName":"fcr.summary","arguments":{"resourceId":"00000000-0000-0000-0000-000000000001","from":"2026-01-01T00:00:00","to":"2026-01-02T00:00:00"}}
+                """)).toolName()).isEqualTo("fcr.summary");
+        assertThat(decoder.decode(wrapper("""
+                {"kind":"READ","toolName":"sale.transaction.list","arguments":{}}
+                """)).toolName()).isEqualTo("sale.transaction.list");
+        assertUnavailable(wrapper("""
+                {"kind":"READ","toolName":"growth.report","arguments":{}}
+                """));
+        assertUnavailable(wrapper("""
+                {"kind":"READ","toolName":"fcr.summary","arguments":{"from":"2026-01-01","to":"2026-01-02"}}
+                """));
+        assertUnavailable(wrapper("""
+                {"kind":"READ","toolName":"fcr.summary","arguments":{"from":"2026-01-01T00:00:00","to":"2026-01-02T00:00:00"}}
+                """));
+    }
+
+    @Test
+    void farmReportToolsHaveExactSnapshotOrDateWindowArguments() {
+        assertThat(decoder.decode(wrapper("""
+                {"kind":"READ","toolName":"herd.report","arguments":{}}
+                """)).toolName()).isEqualTo("herd.report");
+
+        for (String tool : new String[]{"health.report", "feeding.report"}) {
+            AgentIntent report = decoder.decode(wrapper("""
+                    {"kind":"READ","toolName":"%s","arguments":{"from":"2026-01-01","to":"2026-02-01"}}
+                    """.formatted(tool)));
+            assertThat(report.toolName()).isEqualTo(tool);
+            assertThat(report.from()).isEqualTo("2026-01-01");
+            assertThat(report.to()).isEqualTo("2026-02-01");
+        }
+
+        assertUnavailable(wrapper("""
+                {"kind":"READ","toolName":"herd.report","arguments":{"from":"2026-01-01"}}
+                """));
+        assertUnavailable(wrapper("""
+                {"kind":"READ","toolName":"health.report","arguments":{"from":"2026-01-01"}}
+                """));
+        assertUnavailable(wrapper("""
+                {"kind":"READ","toolName":"feeding.report","arguments":{"from":"2026-01-01","to":"2026-02-01","resourceId":"00000000-0000-0000-0000-000000000001"}}
+                """));
+    }
+
+    @Test
+    void mixedFieldsAndUnknownToolFailClosed() {
+        for (String modelOutput : new String[]{
+                "{\"kind\":\"READ\",\"toolName\":\"cattle.get\",\"cattleId\":\"00000000-0000-0000-0000-000000000001\",\"arguments\":{}}",
+                "{\"kind\":\"READ\",\"toolName\":\"payment.create\",\"arguments\":{}}",
+                "{\"kind\":\"ADVICE\",\"toolName\":\"none\",\"arguments\":{\"farmId\":\"forged\"}}",
+                "{\"kind\":\"READ\",\"toolName\":\"cattle.get\",\"arguments\":{\"resourceId\":\"bad\"}}",
+                "{\"kind\":\"CLARIFICATION\",\"toolName\":\"none\",\"arguments\":{\"missingField\":\"PASSWORD\"}}"}) {
+            assertUnavailable(wrapper(modelOutput));
+        }
+    }
+
+    @Test
     void rejectsIncompleteOrMissingFinishReasonEvenWithValidIntent() {
         String complete = wrapper("{\"toolName\":\"cattle.list\",\"search\":\"BO-01\"}");
         assertThat(decoder.decode(complete).toolName()).isEqualTo("cattle.list");

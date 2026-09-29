@@ -18,28 +18,39 @@ import tools.jackson.databind.json.JsonMapper;
 public class AgentActionProposalRepository {
     private final JdbcTemplate jdbc;
     private final JsonMapper json;
+    private final AgentActionProposalInput input;
 
     public record ProposalRow(UUID id, UUID conversationId, UUID farmId, UUID createdBy,
-                              String targetKind, UUID targetId, CreateRequest proposedChanges,
+                              String toolName, String targetKind, UUID targetId,
+                              AgentActionCommand proposedChanges,
                               String confirmationStatus, String executionStatus, Instant expiresAt,
                               boolean expired, UUID resultResourceId, Instant executedAt,
                               UUID auditReference) { }
 
     public ProposalRow create(UUID farmId, UUID actorId, UUID conversationId, CreateRequest request) {
-        String payload = json.writeValueAsString(request);
+        String targetKind = request.barnId() != null ? "BARN" : "CATTLE";
+        UUID targetId = request.barnId() != null ? request.barnId() : request.cattleId();
+        return createTyped(farmId, actorId, conversationId, "care_schedule.create", targetKind,
+                targetId, new AgentActionCommand.CareSchedule(request));
+    }
+
+    ProposalRow createTyped(UUID farmId, UUID actorId, UUID conversationId, String toolName,
+                            String targetKind, UUID targetId, AgentActionCommand command) {
+        String payload = json.writeValueAsString(command.payload());
         if (payload.getBytes(StandardCharsets.UTF_8).length > 8192) {
             throw new AppException(ErrorCode.INVALID_INPUT, "Proposal payload is too large");
         }
+        if (!input.parseStored(toolName, json.readTree(payload)).equals(command)) {
+            throw new AppException(ErrorCode.INVALID_INPUT, "Action tool and payload do not match");
+        }
         UUID id = UUID.randomUUID();
-        String targetKind = request.barnId() != null ? "BARN" : "CATTLE";
-        UUID targetId = request.barnId() != null ? request.barnId() : request.cattleId();
         int inserted = jdbc.update("""
                 INSERT INTO agent_action_proposals
                     (id,conversation_id,farm_id,created_by,tool_name,target_kind,target_id,proposed_changes)
-                SELECT ?,c.id,c.farm_id,c.created_by,'care_schedule.create',?,?,?::jsonb
+                SELECT ?,c.id,c.farm_id,c.created_by,?,?,?,?::jsonb
                 FROM agent_conversations c
                 WHERE c.id=? AND c.farm_id=? AND c.created_by=?
-                """, id, targetKind, targetId, payload, conversationId, farmId, actorId);
+                """, id, toolName, targetKind, targetId, payload, conversationId, farmId, actorId);
         if (inserted != 1) throw new AgentActionProposalNotFoundException();
         appendEvent(id, actorId, "CREATE");
         return findOwned(farmId, actorId, id);
@@ -55,7 +66,7 @@ public class AgentActionProposalRepository {
 
     private ProposalRow owned(UUID farmId, UUID actorId, UUID proposalId, boolean lock) {
         String query = """
-                SELECT p.id,p.conversation_id,p.farm_id,p.created_by,p.target_kind,p.target_id,
+                SELECT p.id,p.conversation_id,p.farm_id,p.created_by,p.tool_name,p.target_kind,p.target_id,
                        p.proposed_changes::text AS proposed_changes,p.confirmation_status,
                        p.execution_status,p.expires_at,p.expires_at<=clock_timestamp() AS expired,
                        p.result_resource_id,p.executed_at,
@@ -68,8 +79,10 @@ public class AgentActionProposalRepository {
         List<ProposalRow> rows = jdbc.query(query, (result, number) -> new ProposalRow(
                         result.getObject("id", UUID.class), result.getObject("conversation_id", UUID.class),
                         result.getObject("farm_id", UUID.class), result.getObject("created_by", UUID.class),
-                        result.getString("target_kind"), result.getObject("target_id", UUID.class),
-                        json.readValue(result.getString("proposed_changes"), CreateRequest.class),
+                        result.getString("tool_name"), result.getString("target_kind"),
+                        result.getObject("target_id", UUID.class),
+                        input.parseStored(result.getString("tool_name"),
+                                json.readTree(result.getString("proposed_changes"))),
                         result.getString("confirmation_status"), result.getString("execution_status"),
                         result.getObject("expires_at", Timestamp.class).toInstant(), result.getBoolean("expired"),
                         result.getObject("result_resource_id", UUID.class),

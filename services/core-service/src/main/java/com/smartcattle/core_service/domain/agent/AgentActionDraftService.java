@@ -6,8 +6,12 @@ import com.smartcattle.core_service.domain.agent.AgentActionDraftDtos.DraftDecis
 import com.smartcattle.core_service.domain.agent.AgentActionDraftDtos.DraftResponse;
 import com.smartcattle.core_service.domain.agent.AgentActionDraftDtos.Kind;
 import com.smartcattle.core_service.domain.agent.AgentActionProposalDtos.CreateRequest;
+import com.smartcattle.core_service.domain.agent.AgentActionToolRegistry.ValidatedAction;
+import com.smartcattle.core_service.domain.operations.shared.OperationsNotFoundException;
+import com.smartcattle.core_service.domain.sales.SalePlanDtos;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.util.UUID;
 
@@ -20,13 +24,15 @@ public class AgentActionDraftService {
     private final AgentDraftSourcePolicy sourcePolicy;
     private final AgentCattleCodeResolver cattleResolver;
     private final AgentActionDraftPersistence persistence;
+    private final AgentActionToolRegistry registry;
+    private final JsonMapper json;
 
     public DraftResponse draft(UUID farmId, UUID conversationId, String content) {
         if (content == null || content.isBlank() || content.length() > 2000 || content.indexOf('\0') >= 0) {
             throw new AppException(ErrorCode.INVALID_INPUT, "Invalid agent message");
         }
         String prompt = content.strip();
-        UUID actorId = proposals.owner(farmId);
+        UUID actorId = proposals.actor(farmId);
         conversations.get(farmId, actorId, conversationId);
         AgentActionDraftChoice choice;
         try {
@@ -44,20 +50,39 @@ public class AgentActionDraftService {
             throw new AppException(ErrorCode.SERVICE_UNAVAILABLE, "Agent planner is temporarily unavailable");
         }
         reauthorize(farmId, actorId, conversationId);
-        return persistence.persist(farmId, actorId, conversationId, prompt, decide(farmId, prompt, choice));
+        return persistence.persist(farmId, actorId, conversationId, prompt, decide(farmId, actorId, prompt, choice));
     }
 
     private void reauthorize(UUID farmId, UUID actorId, UUID conversationId) {
-        if (!actorId.equals(proposals.owner(farmId))) throw new AgentConversationNotFoundException();
+        if (!actorId.equals(proposals.actor(farmId))) throw new AgentConversationNotFoundException();
         conversations.get(farmId, actorId, conversationId);
     }
 
-    private DraftDecision decide(UUID farmId, String prompt, AgentActionDraftChoice choice) {
+    private DraftDecision decide(UUID farmId, UUID actorId, String prompt, AgentActionDraftChoice choice) {
         if (choice instanceof AgentActionDraftChoice.NoAction noAction) {
             if (noAction.reason() == AgentActionDraftChoice.Reason.UNSUPPORTED) {
                 return new DraftDecision(Kind.UNSUPPORTED, "Yêu cầu này chưa được hỗ trợ.", null);
             }
             return new DraftDecision(Kind.CLARIFICATION, missingMessage(noAction.missingField()), null);
+        }
+        if (choice instanceof AgentActionDraftChoice.ProposeTyped proposedTyped) {
+            try {
+                ValidatedAction action = registry.validateDraft(farmId, actorId, proposedTyped.toolName(),
+                        json.readTree(proposedTyped.candidate().toString()), prompt);
+                return new DraftDecision(Kind.PROPOSAL,
+                        previewMessage(action),
+                        null, proposedTyped.toolName(), action);
+            } catch (AgentDraftSourcePolicy.Rejected rejected) {
+                return rejected.kind() == AgentDraftSourcePolicy.Kind.UNSUPPORTED
+                        ? new DraftDecision(Kind.UNSUPPORTED, "Yêu cầu này chưa được hỗ trợ.", null)
+                        : new DraftDecision(Kind.CLARIFICATION,
+                                typedClarification(proposedTyped.toolName()), null);
+            } catch (OperationsNotFoundException notFound) {
+                return new DraftDecision(Kind.CLARIFICATION,
+                        "sale_plan.create".equals(proposedTyped.toolName())
+                                ? "Vui lòng chọn bò còn hoạt động thuộc trang trại này."
+                                : "Vui lòng chọn thành viên đang hoạt động trong trang trại.", null);
+            }
         }
         if (!(choice instanceof AgentActionDraftChoice.Propose proposed)) {
             throw new AppException(ErrorCode.SERVICE_UNAVAILABLE, "Agent planner returned invalid output");
@@ -80,6 +105,32 @@ public class AgentActionDraftService {
         CreateRequest request = new CreateRequest(null, cattleId, validated.taskContent(),
                 validated.scheduledAt(), validated.priority(), null);
         return new DraftDecision(Kind.PROPOSAL, "Đã tạo đề xuất lịch chăm sóc; vui lòng kiểm tra và xác nhận.", request);
+    }
+
+    private String previewMessage(ValidatedAction action) {
+        if (action.command() instanceof AgentActionCommand.SalePlan sale) {
+            SalePlanDtos.CreateRequest request = sale.payload();
+            boolean missingEstimate = request.items().isEmpty() || request.items().stream().anyMatch(
+                    item -> item.expectedWeightKg() == null || item.expectedPricePerKg() == null);
+            return missingEstimate
+                    ? "Đã tạo đề xuất kế hoạch xuất bán; chưa thể ước tính doanh thu vì thiếu khối lượng hoặc đơn giá."
+                    : "Đã tạo đề xuất kế hoạch xuất bán; vui lòng kiểm tra và xác nhận.";
+        }
+        if (action.command() instanceof AgentActionCommand.CareRecord
+                || action.command() instanceof AgentActionCommand.FeedingLog
+                || action.command() instanceof AgentActionCommand.VaccinationRecord) {
+            return "Đã tạo đề xuất bản ghi thực tế; vui lòng kiểm tra và xác nhận.";
+        }
+        return "Đã tạo đề xuất công việc; vui lòng kiểm tra và xác nhận.";
+    }
+
+    private String typedClarification(String toolName) {
+        return "sale_plan.create".equals(toolName)
+                ? "Vui lòng xác nhận tên kế hoạch, ngày dự kiến và danh sách bò; giá, khối lượng nếu có."
+                : "care_record.create".equals(toolName) || "feeding_log.create".equals(toolName)
+                || "vaccination_record.create".equals(toolName)
+                ? "Vui lòng xác nhận đối tượng, thời điểm và kết quả thực tế đã quan sát."
+                : "Vui lòng xác nhận lại nội dung, người nhận và thời gian thực hiện.";
     }
 
     private String missingMessage(AgentActionDraftChoice.MissingField field) {

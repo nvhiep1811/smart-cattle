@@ -13,7 +13,7 @@ public final class AgentActionProposalDtos {
     public record TargetResource(String kind, UUID id) { }
     public record ExecutionResult(String resourceType, UUID resourceId, Instant executedAt) { }
     public record ProposalResponse(UUID proposalId, UUID conversationId, UUID farmId, String toolName,
-                                   TargetResource targetResource, CreateRequest proposedChanges,
+                                   TargetResource targetResource, Object proposedChanges,
                                    String confirmationStatus, String executionStatus, Instant expiresAt,
                                    UUID auditReference, ExecutionResult executionResult) { }
 }

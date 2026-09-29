@@ -21,16 +21,20 @@ public class AgentActionDraftPersistence {
     @Transactional
     public DraftResponse persist(UUID farmId, UUID actorId, UUID conversationId,
                                  String content, DraftDecision decision) {
-        if (!actorId.equals(proposals.owner(farmId))) throw new AgentConversationNotFoundException();
+        if (!actorId.equals(proposals.actor(farmId))) throw new AgentConversationNotFoundException();
         conversations.saveDraftExchange(farmId, actorId, conversationId, content, decision.message());
-        ProposalResponse proposal = decision.kind() == Kind.PROPOSAL
-                ? proposals.create(farmId, conversationId, decision.request()) : null;
+        ProposalResponse proposal = null;
+        if (decision.kind() == Kind.PROPOSAL) {
+            proposal = decision.action() == null
+                    ? proposals.create(farmId, conversationId, decision.request())
+                    : proposals.createTyped(farmId, conversationId, decision.toolName(), decision.action());
+        }
         return new DraftResponse(decision.kind(), decision.message(), proposal);
     }
 
     @Transactional
     public void persistFailureExchange(UUID farmId, UUID actorId, UUID conversationId, String content) {
-        if (!actorId.equals(proposals.owner(farmId))) throw new AgentConversationNotFoundException();
+        if (!actorId.equals(proposals.actor(farmId))) throw new AgentConversationNotFoundException();
         conversations.saveDraftExchange(farmId, actorId, conversationId, content, UNAVAILABLE_MESSAGE);
     }
 }

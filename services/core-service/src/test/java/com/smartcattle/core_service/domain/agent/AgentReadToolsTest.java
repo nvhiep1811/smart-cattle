@@ -5,6 +5,7 @@ import com.smartcattle.core_service.common.paging.PageResponse;
 import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.CattleResponse;
 import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.CattleFilter;
 import com.smartcattle.core_service.domain.cattle.service.CattleService;
+import com.smartcattle.core_service.domain.agent.AgentDtos.ReplyKind;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -20,7 +21,8 @@ import static org.mockito.Mockito.when;
 
 class AgentReadToolsTest {
     private final CattleService cattle = mock(CattleService.class);
-    private final AgentReadTools tools = new AgentReadTools(cattle);
+    private final AgentReadTools tools = new AgentReadTools(cattle, mock(AgentOperationsReadTools.class),
+            mock(AgentFarmReportReadTools.class));
 
     @Test
     void modelCannotSelectMutationOrUnknownTool() {
@@ -62,5 +64,14 @@ class AgentReadToolsTest {
                 .isInstanceOf(AppException.class);
         assertThatThrownBy(() -> tools.execute(farm, new AgentIntent("cattle.list", null, "x".repeat(81))))
                 .isInstanceOf(AppException.class);
+    }
+
+    @Test
+    void nonReadModeCannotInvokeReadToolEvenIfPlannerMislabelsIt() {
+        UUID farm = UUID.randomUUID();
+        AgentIntent forged = new AgentIntent(ReplyKind.ADVICE, "cattle.get",
+                UUID.randomUUID().toString(), null, null, null, null, null);
+        assertThatThrownBy(() -> tools.execute(farm, forged)).isInstanceOf(AppException.class);
+        verifyNoInteractions(cattle);
     }
 }

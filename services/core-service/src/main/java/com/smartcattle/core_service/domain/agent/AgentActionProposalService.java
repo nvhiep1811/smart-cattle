@@ -19,16 +19,19 @@ public class AgentActionProposalService {
     private final AgentConversationRepository conversations;
     private final AgentActionProposalRepository proposals;
     private final CareScheduleProposalPolicy policy;
+    private final AgentActionToolRegistry registry;
 
     private final boolean actionsEnabled;
 
     public AgentActionProposalService(TenantAccessPolicy access, AgentConversationRepository conversations,
                                       AgentActionProposalRepository proposals, CareScheduleProposalPolicy policy,
+                                      AgentActionToolRegistry registry,
                                       @Value("${APP_AGENT_ACTIONS_ENABLED:false}") boolean actionsEnabled) {
         this.access = access;
         this.conversations = conversations;
         this.proposals = proposals;
         this.policy = policy;
+        this.registry = registry;
         this.actionsEnabled = actionsEnabled;
     }
 
@@ -48,22 +51,40 @@ public class AgentActionProposalService {
         return response(proposals.create(farmId, actorId, conversationId, normalized));
     }
 
+    @Transactional
+    public ProposalResponse createTyped(UUID farmId, UUID conversationId, String toolName,
+                                        AgentActionToolRegistry.ValidatedAction action) {
+        UUID actorId = actor(farmId);
+        conversations.get(farmId, actorId, conversationId);
+        AgentActionToolRegistry.ValidatedAction current = registry.validateStored(
+                farmId, actorId, toolName, action.command());
+        if (!current.targetKind().equals(action.targetKind())
+                || !current.targetId().equals(action.targetId())) {
+            throw new AppException(ErrorCode.INVALID_INPUT, "Action target changed before proposal creation");
+        }
+        return response(proposals.createTyped(farmId, actorId, conversationId, toolName,
+                current.targetKind(), current.targetId(), current.command()));
+    }
+
     @Transactional(readOnly = true)
     public ProposalResponse get(UUID farmId, UUID proposalId) {
-        return response(proposals.findOwned(farmId, owner(farmId), proposalId));
+        ProposalRow row = proposals.findOwned(farmId, actor(farmId), proposalId);
+        requireToolRole(farmId, row);
+        return response(row);
     }
 
     @Transactional(noRollbackFor = AgentActionProposalExpiredException.class)
     public ProposalResponse confirm(UUID farmId, UUID proposalId) {
-        UUID actorId = owner(farmId);
+        UUID actorId = actor(farmId);
         ProposalRow row = proposals.lockOwned(farmId, actorId, proposalId);
+        requireToolRole(farmId, row);
         if ("CONFIRMED_PENDING_EXECUTION".equals(row.confirmationStatus())) return response(row);
         if (!"PENDING".equals(row.confirmationStatus())) throw conflict();
         if (row.expired()) {
             expire(row, actorId);
             throw new AgentActionProposalExpiredException();
         }
-        policy.validate(farmId, row.proposedChanges());
+        registry.validateStored(row, actorId);
         if (!proposals.trySetDecisionStatus(row.id(), "CONFIRMED_PENDING_EXECUTION")) {
             expire(row, actorId);
             throw new AgentActionProposalExpiredException();
@@ -74,8 +95,9 @@ public class AgentActionProposalService {
 
     @Transactional(noRollbackFor = AgentActionProposalExpiredException.class)
     public ProposalResponse reject(UUID farmId, UUID proposalId) {
-        UUID actorId = owner(farmId);
+        UUID actorId = actor(farmId);
         ProposalRow row = proposals.lockOwned(farmId, actorId, proposalId);
+        requireToolRole(farmId, row);
         if ("REJECTED".equals(row.confirmationStatus())) return response(row);
         if (!"PENDING".equals(row.confirmationStatus())) throw conflict();
         if (row.expired()) {
@@ -96,6 +118,21 @@ public class AgentActionProposalService {
         return access.require(farmId, true).getUser().getId();
     }
 
+    UUID actor(UUID farmId) {
+        ensureEnabled();
+        if (farmId == null) throw new AppException(ErrorCode.INVALID_INPUT, "X-Farm-Id is required");
+        return access.require(farmId, false).getUser().getId();
+    }
+
+    void requireToolRole(UUID farmId, ProposalRow row) {
+        switch (row.toolName()) {
+            case "care_schedule.create", "feeding_schedule.create", "vaccination_schedule.create",
+                    "work_task.create", "sale_plan.create" -> owner(farmId);
+            case "feeding_log.create", "care_record.create", "vaccination_record.create" -> actor(farmId);
+            default -> throw new AppException(ErrorCode.INVALID_INPUT, "Unknown action tool");
+        }
+    }
+
     private void expire(ProposalRow row, UUID actorId) {
         proposals.setStatus(row.id(), "EXPIRED");
         proposals.appendEvent(row.id(), actorId, "EXPIRE");
@@ -112,9 +149,23 @@ public class AgentActionProposalService {
                 && "NOT_EXECUTED".equals(row.executionStatus()) && row.expired()
                 ? "EXPIRED" : row.executionStatus();
         ExecutionResult result = "SUCCEEDED".equals(row.executionStatus())
-                ? new ExecutionResult("CARE_SCHEDULE", row.resultResourceId(), row.executedAt()) : null;
-        return new ProposalResponse(row.id(), row.conversationId(), row.farmId(), "care_schedule.create",
-                new TargetResource(row.targetKind(), row.targetId()), row.proposedChanges(), status,
+                ? new ExecutionResult(resultType(row.toolName()), row.resultResourceId(), row.executedAt()) : null;
+        return new ProposalResponse(row.id(), row.conversationId(), row.farmId(), row.toolName(),
+                new TargetResource(row.targetKind(), row.targetId()), row.proposedChanges().payload(), status,
                 executionStatus, row.expiresAt(), row.auditReference(), result);
+    }
+
+    private String resultType(String toolName) {
+        return switch (toolName) {
+            case "care_schedule.create" -> "CARE_SCHEDULE";
+            case "feeding_schedule.create" -> "FEEDING_SCHEDULE";
+            case "vaccination_schedule.create" -> "VACCINATION_SCHEDULE";
+            case "work_task.create" -> "WORK_TASK";
+            case "sale_plan.create" -> "SALE_PLAN";
+            case "feeding_log.create" -> "FEEDING_LOG";
+            case "care_record.create" -> "CARE_RECORD";
+            case "vaccination_record.create" -> "VACCINATION_RECORD";
+            default -> throw new AppException(ErrorCode.INVALID_INPUT, "Unknown action tool");
+        };
     }
 }
