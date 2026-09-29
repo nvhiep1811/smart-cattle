@@ -63,7 +63,8 @@ public class CareService {
                     if(old.assignedMembershipId()!=null)scopeVersions.touch(farm,old.assignedMembershipId());
                     if(assignee!=null)scopeVersions.touch(farm,assignee);
                 }
-                work.cancelPending(farm,id,false,actor);work.occurrence(farm,id,false,at,assignee,actor,"PLANNED");
+                if(!old.scheduledAt().equals(at))work.cancelPending(farm,id,false,actor);
+                work.occurrence(farm,id,false,at,assignee,actor,"PLANNED");
             }
             repo.audit(farm,actor,r.status()==null?"UPDATE":"CANCEL",CARE_SCHEDULE,id,null);
             var row=repo.get(CARE_SCHEDULE,farm,id,CareSchedule.class);sync.careSchedule(actor,row);return row;

@@ -81,6 +81,8 @@ public class SyncOperationProjectionMapper {
         return new OfflineWorkTask(source.id(), source.farmId(), source.feedingScheduleId(),
                 source.careScheduleId(), source.vaccinationScheduleId(), source.scheduledAt(),
                 source.assignedMembershipId(), source.status(), source.createdBy(), source.createdAt(),
-                source.updatedAt());
+                source.updatedAt(), source.sourceType(), source.title(), source.description(), source.dueAt(),
+                source.priority(), source.progressPercent(), source.progressNote(), source.result(),
+                source.cancellationReason(), source.startedAt(), source.completedAt(), source.version());
     }
 }

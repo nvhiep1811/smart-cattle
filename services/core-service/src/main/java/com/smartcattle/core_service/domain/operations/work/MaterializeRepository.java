@@ -3,6 +3,7 @@ package com.smartcattle.core_service.domain.operations.work;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
 import java.time.*;
 import java.util.*;
 
@@ -10,6 +11,7 @@ import java.util.*;
 public class MaterializeRepository {
     private static final int SCHEDULER_PAGE_SIZE = 500;
     private final JdbcTemplate jdbc;
+    private final OperationsClock clock;
     public record Source(UUID id,boolean feed,LocalDate first,LocalDate last,LocalTime time,UUID assignee) {}
 
     /** At most 1001 rows: the extra row is an overflow sentinel, before expanding dates. */
@@ -57,11 +59,13 @@ public class MaterializeRepository {
         String actual=source.feed()?
                 "select 1 from daily_feed_logs where farm_id=? and schedule_id=? and occurrence_at=? and status='ACTIVE'":
                 "select 1 from care_records where farm_id=? and schedule_id=?";
-        String sql="insert into work_tasks(id,farm_id,"+column+",scheduled_at,assigned_membership_id,status,created_by) "+
-                "select ?,?,?,?,?,case when exists("+actual+") then 'COMPLETED' else 'PLANNED' end,? "+
+        String sql="with actual as (select exists("+actual+") done) "+
+                "insert into work_tasks(id,farm_id,"+column+",scheduled_at,assigned_membership_id,status,created_by,progress_percent,completed_at) "+
+                "select ?,?,?,?,?,case when done then 'COMPLETED' else 'PLANNED' end,?,case when done then 100 else 0 end,case when done then cast(? as timestamp) else null end from actual "+
                 "on conflict(farm_id,"+column+",scheduled_at) do nothing returning id";
-        var args=new ArrayList<Object>(List.of(UUID.randomUUID(),farm,source.id(),at,source.assignee(),farm,source.id()));
-        if(source.feed())args.add(at);args.add(actor);
+        var args=new ArrayList<Object>(List.of(farm,source.id()));
+        if(source.feed())args.add(at);
+        args.addAll(List.of(UUID.randomUUID(),farm,source.id(),at,source.assignee(),actor,clock.now()));
         return jdbc.query(sql,(r,n)->r.getObject(1,UUID.class),args.toArray()).stream().findFirst().orElse(null);
     }
 

@@ -11,6 +11,10 @@ import com.smartcattle.core_service.domain.operations.feed.FeedDtos;
 import com.smartcattle.core_service.domain.operations.feed.FeedService;
 import com.smartcattle.core_service.domain.operations.vaccination.VaccinationDtos;
 import com.smartcattle.core_service.domain.operations.vaccination.VaccinationService;
+import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.CompleteRequest;
+import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.ProgressRequest;
+import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.VersionRequest;
+import com.smartcattle.core_service.domain.operations.work.WorkTaskLifecycleService;
 import com.smartcattle.core_service.domain.sync.SyncPushDtos.Prepared;
 import com.smartcattle.core_service.domain.sync.SyncPushDtos.Result;
 import java.util.UUID;
@@ -30,6 +34,7 @@ public class SyncPushWorker {
     private final FeedService feed;
     private final CareService care;
     private final VaccinationService vaccination;
+    private final WorkTaskLifecycleService workTasks;
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public UUID check(UUID farm, UUID device) {
@@ -50,6 +55,11 @@ public class SyncPushWorker {
     public Result apply(UUID farm, UUID device, Prepared command) {
         // Internal check intentionally joins this transaction; farm lock is held through commit.
         UUID user = check(farm, device);
+        if (command.type() == SyncPushDtos.Type.WORK_TASK_START
+                || command.type() == SyncPushDtos.Type.WORK_TASK_PROGRESS
+                || command.type() == SyncPushDtos.Type.WORK_TASK_COMPLETE) {
+            workTasks.requireCurrentTaskAccess(farm, command.entityId());
+        }
         var existing = jdbc.query("""
                 SELECT request_hash,resource_id FROM sync_push_receipts
                 WHERE device_id=? AND operation_id=? AND farm_id=? AND user_id=?
@@ -66,6 +76,9 @@ public class SyncPushWorker {
             case FEED_LOG_CREATE -> feed.createLog(farm, key, (FeedDtos.LogRequest) command.payload()).id();
             case CARE_RECORD_CREATE -> care.createRecord(farm, key, (CareDtos.RecordRequest) command.payload()).id();
             case VACCINATION_RECORD_CREATE -> vaccination.createRecord(farm, key, (VaccinationDtos.RecordRequest) command.payload()).id();
+            case WORK_TASK_START -> workTasks.start(farm, command.entityId(), key, (VersionRequest) command.payload()).id();
+            case WORK_TASK_PROGRESS -> workTasks.progress(farm, command.entityId(), key, (ProgressRequest) command.payload()).id();
+            case WORK_TASK_COMPLETE -> workTasks.complete(farm, command.entityId(), key, (CompleteRequest) command.payload()).id();
         };
         jdbc.update("""
                 INSERT INTO sync_push_receipts(device_id,operation_id,farm_id,user_id,request_hash,resource_id)
