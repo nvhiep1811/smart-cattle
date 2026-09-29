@@ -64,10 +64,10 @@ class ActuatorProbeSecurityTest {
     @Import(WebSecurityConfig.class)
     static class TestConfiguration {
         @Bean
-        JwtAuthenticationFilter jwtAuthenticationFilter() {
+        JwtAuthenticationFilter jwtAuthenticationFilter(ObjectMapper objectMapper) {
             return new JwtAuthenticationFilter(
                     Mockito.mock(JwtService.class),
-                    Mockito.mock(UserRepository.class));
+                    Mockito.mock(UserRepository.class), objectMapper);
         }
 
         @Bean
