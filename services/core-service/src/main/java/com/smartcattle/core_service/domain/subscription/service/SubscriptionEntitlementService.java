@@ -3,6 +3,7 @@ package com.smartcattle.core_service.domain.subscription.service;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.subscription.repository.PaymentSettlementRepository.PendingSettlement;
+import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest.Operation;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
@@ -46,15 +47,52 @@ public class SubscriptionEntitlementService {
             throw new AppException(ErrorCode.CONFLICT, "The paid offer is no longer applicable");
         }
         Instant now = Instant.now();
-        switch (settlement.operation()) {
-            case PURCHASE -> purchase(settlement, active, months, now);
-            case RENEW -> renew(settlement, active, months, now);
-            case CHANGE -> scheduleChange(settlement, active, months, now);
+        if (!recoverCancelledTerm(settlement, active, months, now)) {
+            switch (settlement.operation()) {
+                case PURCHASE -> purchase(settlement, active, months, now);
+                case RENEW -> renew(settlement, active, months, now);
+                case CHANGE -> scheduleChange(settlement, active, months, now);
+            }
         }
+        // A successful later payment takes precedence over an earlier cancellation.
+        // The farm lock above serializes this with request/activation transactions.
+        jdbc.update("""
+                UPDATE farm_subscription_cancellations
+                SET status='SUPERSEDED',resolution='PAYMENT_APPLIED',resolved_at=?
+                WHERE farm_id=? AND status='SCHEDULED'
+                """, Timestamp.from(now), settlement.farmId());
+    }
+
+    private boolean recoverCancelledTerm(PendingSettlement settlement, Active active, int months, Instant now) {
+        if (active == null) return false;
+        UUID basis = settlement.basisSubscriptionId();
+        // prepare(PURCHASE) sees no effective term in the expiry-to-default gap.
+        // Link that no-basis order only to the expired row being cancelled here.
+        if (basis == null && settlement.operation() == Operation.PURCHASE
+                && !active.defaultPlan() && active.expiresAt() != null && !active.expiresAt().isAfter(now)) {
+            basis = active.id();
+        }
+        if (basis == null) return false;
+        boolean elapsedBasis = active.id().equals(basis)
+                && active.expiresAt() != null && !active.expiresAt().isAfter(now);
+        if (!active.defaultPlan() && !elapsedBasis) return false;
+        boolean cancelledBasis = Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM farm_subscription_cancellations
+                WHERE farm_id=? AND subscription_id=? AND effective_at<=?
+                  AND ((status='APPLIED' AND ?=true) OR (status='SCHEDULED' AND ?=true)))
+                """, Boolean.class, settlement.farmId(), basis, Timestamp.from(now),
+                active.defaultPlan(), elapsedBasis));
+        if (!cancelledBasis) return false;
+        // A verified payment arriving after cancellation must not lose purchased
+        // time. Start a full paid term now, never replace a different paid term.
+        expire(active, now);
+        insertActive(settlement.farmId(), settlement.planId(), now, plusMonths(now, months));
+        return true;
     }
 
     private void purchase(PendingSettlement settlement, Active active, int months, Instant now) {
-        if (active != null && !active.defaultPlan())
+        if (active != null && !active.defaultPlan()
+                && (active.expiresAt() == null || active.expiresAt().isAfter(now)))
             throw conflict("The farm already has a paid subscription");
         if (active != null)
             expire(active, now);
@@ -89,6 +127,13 @@ public class SubscriptionEntitlementService {
                 || settlement.planId().equals(active.planId()))
             throw conflict("The plan change basis is no longer active");
         Instant effectiveAt = active.expiresAt();
+        Timestamp queuedExpiry = jdbc.queryForObject("""
+                SELECT MAX(expires_at) FROM farm_subscription_changes
+                WHERE farm_id=? AND status='SCHEDULED'
+                """, Timestamp.class, settlement.farmId());
+        if (queuedExpiry != null && queuedExpiry.toInstant().isAfter(effectiveAt)) {
+            effectiveAt = queuedExpiry.toInstant();
+        }
         jdbc.update(
                 """
                         INSERT INTO farm_subscription_changes(id,farm_id,source_order_id,service_plan_id,effective_at,expires_at,status,created_at)

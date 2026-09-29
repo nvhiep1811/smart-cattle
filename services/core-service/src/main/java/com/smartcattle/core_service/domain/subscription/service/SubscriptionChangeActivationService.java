@@ -58,6 +58,7 @@ public class SubscriptionChangeActivationService {
     }
 
     private void activateOne(UUID changeId) {
+        jdbc.execute("SET LOCAL lock_timeout = '1s'");
         var change = jdbc.query("""
                 SELECT id,farm_id,service_plan_id,effective_at,expires_at,status
                 FROM farm_subscription_changes WHERE id=?
@@ -82,8 +83,12 @@ public class SubscriptionChangeActivationService {
                 rs.getTimestamp("started_at").toInstant(), rs.getTimestamp("expires_at") == null ? null : rs.getTimestamp("expires_at").toInstant()),
                 locked.farmId()).stream().findFirst().orElse(null);
         if (active != null && locked.planId().equals(active.planId())) {
-            markApplied(locked.id());
-            return;
+            if (locked.effectiveAt().equals(active.expiresAt())) {
+                jdbc.update("UPDATE farm_subscriptions SET expires_at=? WHERE id=? AND status='ACTIVE'",
+                        Timestamp.from(locked.expiresAt()), active.id());
+                markApplied(locked.id());
+                return;
+            }
         }
         if (active != null && (active.expiresAt() == null || active.expiresAt().isAfter(locked.effectiveAt()))) {
             throw new AppException(ErrorCode.CONFLICT, "Current subscription has not reached the scheduled change time");

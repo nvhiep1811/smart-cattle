@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class SubscriptionChangeScheduler {
     private final SubscriptionChangeActivationService changes;
+    private final SubscriptionCancellationActivationService cancellations;
 
     @Scheduled(fixedDelayString = "${app.subscription.changes.scan-delay:PT1M}",
             initialDelayString = "${app.subscription.changes.scan-delay:PT1M}")
@@ -18,6 +19,11 @@ public class SubscriptionChangeScheduler {
             changes.activateDue();
         } catch (RuntimeException failure) {
             log.warn("Scheduled subscription changes were not fully activated", failure);
+        }
+        try {
+            cancellations.activateDue();
+        } catch (RuntimeException failure) {
+            log.warn("Scheduled subscription cancellations were not fully activated", failure);
         }
     }
 }
