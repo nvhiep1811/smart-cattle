@@ -18,6 +18,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.hamcrest.Matchers.aMapWithSize;
+import static org.hamcrest.Matchers.nullValue;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -64,6 +65,167 @@ class PlatformAuditIntegrationTest {
                         '{"internal":"must not leak"}'::jsonb,?::timestamptz)
                 """, id, actor.getId(), timestamp);
         return id;
+    }
+
+    private UUID paidPlan() {
+        UUID id = UUID.randomUUID();
+        jdbc.update("INSERT INTO service_plans(id,code,name,price) VALUES (?,?,?,1000)",
+                id, "AUDIT-" + id, "Audit fixture plan");
+        return id;
+    }
+
+    private UUID order(UUID farmId, User actor, UUID planId) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO subscription_orders(id,farm_id,actor_id,idempotency_key,plan_id,plan_version,
+                    operation,offer,status,created_at,expires_at)
+                VALUES (?,?,?,?,?,0,'CHANGE','{}'::jsonb,'PREPARED',
+                    '2026-01-01T00:00:00Z'::timestamptz,'2026-01-10T00:00:00Z'::timestamptz)
+                """, id, farmId, actor.getId(), UUID.randomUUID().toString(), planId);
+        return id;
+    }
+
+    private UUID paymentEvent(UUID orderId, String state, String receivedAt) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO subscription_payment_events(id,provider_channel,event_hash,provider_order_code,
+                    payment_link_id,provider_reference,amount,currency,provider_code,provider_success,
+                    received_at,state,subscription_order_id)
+                VALUES (?,'payos-default',?,123456,?,?,1000,'VND','00',true,?::timestamptz,?,?)
+                """, id, id.toString().replace("-", "") + "a".repeat(32),
+                "link-" + id, "ref-" + id, receivedAt, state, orderId);
+        return id;
+    }
+
+    @Test void projectsPaymentAndSubscriptionMilestonesWithoutPrivatePayloads() throws Exception {
+        User admin = actor(true);
+        User owner = actor(false);
+        UUID farmId = farm();
+        UUID planId = paidPlan();
+        UUID orderId = order(farmId, owner, planId);
+        UUID eventId = paymentEvent(orderId, "APPLIED", "2026-01-02T00:00:00Z");
+        UUID settlementId = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO subscription_payment_settlements(id,subscription_order_id,payment_event_id,farm_id,
+                    status,expected_amount,paid_amount,currency,created_at,applied_at)
+                VALUES (?,?,?,?,'APPLIED',1000,1000,'VND',
+                    '2026-01-02T00:00:00Z'::timestamptz,'2026-01-03T00:00:00Z'::timestamptz)
+                """, settlementId, orderId, eventId, farmId);
+        UUID changeId = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO farm_subscription_changes(id,farm_id,source_order_id,service_plan_id,effective_at,
+                    expires_at,status,created_at,applied_at)
+                VALUES (?,?,?,?,'2026-01-08T00:00:00Z'::timestamptz,
+                    '2026-02-08T00:00:00Z'::timestamptz,'APPLIED',
+                    '2026-01-04T00:00:00Z'::timestamptz,'2026-01-05T00:00:00Z'::timestamptz)
+                """, changeId, farmId, orderId, planId);
+        UUID subscriptionId = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO farm_subscriptions(id,farm_id,service_plan_id,status,started_at,expires_at)
+                VALUES (?,?,?,'ACTIVE','2026-01-01T00:00:00Z'::timestamptz,
+                    '2026-02-01T00:00:00Z'::timestamptz)
+                """, subscriptionId, farmId, planId);
+        UUID cancellationId = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO farm_subscription_cancellations(id,farm_id,subscription_id,requested_by,effective_at,
+                    requested_at,status,resolved_at,resolution)
+                VALUES (?,?,?,?,'2026-02-01T00:00:00Z'::timestamptz,
+                    '2026-01-06T00:00:00Z'::timestamptz,'APPLIED',
+                    '2026-01-07T00:00:00Z'::timestamptz,'DEFAULT_ENROLLED')
+                """, cancellationId, farmId, subscriptionId, owner.getId());
+
+        String token = "Bearer " + tokens.generateToken(admin);
+        mvc.perform(get("/admin/audit-logs").param("actorId", owner.getId().toString())
+                        .header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items.length()").value(2))
+                .andExpect(jsonPath("$.data.page.totalElements").value(2))
+                .andExpect(jsonPath("$.data.items[0].source").value("SUBSCRIPTION_CANCELLATION"))
+                .andExpect(jsonPath("$.data.items[1].source").value("SUBSCRIPTION_ORDER"));
+        mvc.perform(get("/admin/audit-logs").param("source", "PAYMENT_EVENT")
+                        .param("targetId", eventId.toString()).header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items.length()").value(1))
+                .andExpect(jsonPath("$.data.items[0]", aMapWithSize(6)))
+                .andExpect(jsonPath("$.data.items[0].action").value("WEBHOOK_RECEIVED"))
+                .andExpect(jsonPath("$.data.items[0].actorId").value(nullValue()));
+        mvc.perform(get("/admin/audit-logs").param("source", "PAYMENT_APPLIED")
+                        .param("targetId", orderId.toString()).header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items.length()").value(1))
+                .andExpect(jsonPath("$.data.items[0].id").value(settlementId.toString()))
+                .andExpect(jsonPath("$.data.items[0].actorId").value(nullValue()));
+        mvc.perform(get("/admin/audit-logs").param("source", "SUBSCRIPTION_CHANGE")
+                        .param("targetId", changeId.toString()).header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items.length()").value(1))
+                .andExpect(jsonPath("$.data.items[0].action").value("CHANGE_SCHEDULED"))
+                .andExpect(jsonPath("$.data.items[0].actorId").value(nullValue()));
+        mvc.perform(get("/admin/audit-logs").param("source", "SUBSCRIPTION_CHANGE_APPLIED")
+                        .param("targetId", changeId.toString()).header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items.length()").value(1))
+                .andExpect(jsonPath("$.data.items[0].action").value("CHANGE_APPLIED"))
+                .andExpect(jsonPath("$.data.items[0].actorId").value(nullValue()));
+        mvc.perform(get("/admin/audit-logs").param("source", "SUBSCRIPTION_CANCELLATION_RESOLVED")
+                        .param("targetId", cancellationId.toString()).header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items.length()").value(1))
+                .andExpect(jsonPath("$.data.items[0].action").value("CANCELLATION_APPLIED"))
+                .andExpect(jsonPath("$.data.items[0].actorId").value(nullValue()));
+    }
+
+    @Test void unmatchedPaymentHasNoInventedActorAndNoProviderIdentifiers() throws Exception {
+        User admin = actor(true);
+        UUID eventId = paymentEvent(null, "UNMATCHED", "2026-01-02T00:00:00Z");
+        mvc.perform(get("/admin/audit-logs").param("source", "PAYMENT_EVENT")
+                        .param("targetId", eventId.toString())
+                        .header("Authorization", "Bearer " + tokens.generateToken(admin)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items.length()").value(1))
+                .andExpect(jsonPath("$.data.items[0]", aMapWithSize(6)))
+                .andExpect(jsonPath("$.data.items[0].actorId").value(nullValue()))
+                .andExpect(jsonPath("$.data.items[0].action").value("WEBHOOK_RECEIVED"));
+    }
+
+    @Test void agentProposalEventsExposeOnlyActorActionAndProposalId() throws Exception {
+        User admin = actor(true);
+        User owner = actor(false);
+        UUID farmId = farm();
+        UUID conversationId = UUID.randomUUID();
+        UUID proposalId = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+        jdbc.update("INSERT INTO agent_conversations(id,farm_id,created_by) VALUES (?,?,?)",
+                conversationId, farmId, owner.getId());
+        jdbc.update("""
+                INSERT INTO agent_action_proposals(id,conversation_id,farm_id,created_by,tool_name,target_kind,
+                    target_id,proposed_changes)
+                VALUES (?,?,?,?,'care_schedule.create','CATTLE',?,'{"private":"farm details"}'::jsonb)
+                """, proposalId, conversationId, farmId, owner.getId(), UUID.randomUUID());
+        jdbc.update("""
+                INSERT INTO agent_action_proposal_events(id,proposal_id,actor_id,event_type,failure_code,created_at)
+                VALUES (?,?,?,'EXEC_FAIL','CONFLICT','2026-01-09T00:00:00Z'::timestamptz)
+                """, eventId, proposalId, owner.getId());
+        jdbc.update("""
+                INSERT INTO agent_action_proposal_events(id,proposal_id,actor_id,event_type,created_at)
+                VALUES (?,?,?,'EXPIRE','2026-01-10T00:00:00Z'::timestamptz)
+                """, UUID.randomUUID(), proposalId, owner.getId());
+        jdbc.update("""
+                INSERT INTO agent_action_proposal_events(id,proposal_id,actor_id,event_type,created_at)
+                VALUES (?,?,?,'EXEC_EXPIRE','2026-01-11T00:00:00Z'::timestamptz)
+                """, UUID.randomUUID(), proposalId, owner.getId());
+        mvc.perform(get("/admin/audit-logs").param("source", "AGENT_ACTION")
+                        .param("targetId", proposalId.toString())
+                        .header("Authorization", "Bearer " + tokens.generateToken(admin)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items.length()").value(3))
+                .andExpect(jsonPath("$.data.items[0]", aMapWithSize(6)))
+                .andExpect(jsonPath("$.data.items[0].action").value("EXEC_EXPIRE"))
+                .andExpect(jsonPath("$.data.items[0].actorId").value(nullValue()))
+                .andExpect(jsonPath("$.data.items[1].action").value("EXPIRE"))
+                .andExpect(jsonPath("$.data.items[1].actorId").value(nullValue()))
+                .andExpect(jsonPath("$.data.items[2].id").value(eventId.toString()))
+                .andExpect(jsonPath("$.data.items[2].targetId").value(proposalId.toString()))
+                .andExpect(jsonPath("$.data.items[2].actorId").value(owner.getId().toString()))
+                .andExpect(jsonPath("$.data.items[2].action").value("EXEC_FAIL"));
+        mvc.perform(get("/admin/audit-logs").param("source", "AGENT_ACTION")
+                        .param("targetId", proposalId.toString())
+                        .param("actorId", owner.getId().toString())
+                        .header("Authorization", "Bearer " + tokens.generateToken(admin)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items.length()").value(1))
+                .andExpect(jsonPath("$.data.items[0].action").value("EXEC_FAIL"));
     }
 
     @Test void mergesKnownSourcesWithOnlySafeMetadataAndNewestFirst() throws Exception {
