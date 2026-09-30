@@ -8,6 +8,7 @@ import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionO
 import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest.Operation;
 import com.smartcattle.core_service.domain.subscription.dto.ServicePlanDto;
 import com.smartcattle.core_service.domain.subscription.dto.SubscriptionOrderDto;
+import com.smartcattle.core_service.domain.subscription.repository.SubscriptionCancellationRepository;
 import com.smartcattle.core_service.domain.subscription.repository.SubscriptionOrderRepository;
 import com.smartcattle.core_service.domain.subscription.repository.SubscriptionReadRepository;
 import java.time.Instant;
@@ -24,6 +25,7 @@ public class SubscriptionOrderService {
     private final TenantAccessPolicy access;
     private final SubscriptionOrderRepository orders;
     private final SubscriptionReadRepository subscriptions;
+    private final SubscriptionCancellationRepository cancellations;
     @Value("${app.subscription.orders.preparation-minutes:15}")
     private int preparationMinutes;
 
@@ -55,7 +57,11 @@ public class SubscriptionOrderService {
         ActiveSubscriptionDto basis = subscriptions.findActive(farm, now).orElse(null);
         boolean paid = basis != null && !orders.isDefaultPlan(basis.planId());
         switch (request.operation()) {
-            case PURCHASE -> { if (paid) throw conflict("Existing paid subscription requires renewal or change"); }
+            case PURCHASE -> {
+                if (paid) throw conflict("Existing paid subscription requires renewal or change");
+                if (!cancellations.scheduledChanges(farm).isEmpty())
+                    throw conflict("A purchased plan change is still scheduled");
+            }
             case RENEW, CHANGE -> {
                 if (basis == null || !paid || basis.expiresAt() == null) throw conflict("A finite active paid subscription is required");
                 boolean same = basis.planId().equals(offer.id());

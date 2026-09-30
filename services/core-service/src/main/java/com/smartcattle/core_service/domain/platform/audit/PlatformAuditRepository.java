@@ -21,6 +21,48 @@ public class PlatformAuditRepository {
                 UNION ALL
                 SELECT id, 'SUPPORT_TICKET' AS source, ticket_id AS target_id, actor_id,
                        action, created_at FROM support_ticket_audit_logs
+                UNION ALL
+                SELECT id, 'USER_STATUS' AS source, user_id AS target_id, actor_id,
+                       'CHANGE_STATUS' AS action, created_at FROM user_status_audit_logs
+                UNION ALL
+                SELECT o.id, 'SUBSCRIPTION_ORDER' AS source, o.id AS target_id, o.actor_id,
+                       'ORDER_PREPARED' AS action, o.created_at FROM subscription_orders o
+                UNION ALL
+                SELECT e.id, 'PAYMENT_EVENT' AS source, e.id AS target_id, NULL::uuid AS actor_id,
+                       'WEBHOOK_RECEIVED' AS action, e.received_at AS created_at
+                FROM subscription_payment_events e
+                UNION ALL
+                SELECT s.id, 'PAYMENT_APPLIED' AS source, s.subscription_order_id AS target_id, NULL::uuid AS actor_id,
+                       'SETTLEMENT_APPLIED' AS action, s.applied_at AS created_at
+                FROM subscription_payment_settlements s
+                WHERE s.status='APPLIED' AND s.applied_at IS NOT NULL
+                UNION ALL
+                SELECT c.id, 'SUBSCRIPTION_CHANGE' AS source, c.id AS target_id, NULL::uuid AS actor_id,
+                       'CHANGE_SCHEDULED' AS action, c.created_at
+                FROM farm_subscription_changes c
+                UNION ALL
+                SELECT c.id, 'SUBSCRIPTION_CHANGE_APPLIED' AS source, c.id AS target_id,
+                       NULL::uuid AS actor_id,
+                       'CHANGE_APPLIED' AS action, c.applied_at AS created_at
+                FROM farm_subscription_changes c
+                WHERE c.status='APPLIED' AND c.applied_at IS NOT NULL
+                UNION ALL
+                SELECT c.id, 'SUBSCRIPTION_CANCELLATION' AS source, c.id AS target_id, c.requested_by AS actor_id,
+                       'CANCELLATION_REQUESTED' AS action, c.requested_at AS created_at
+                FROM farm_subscription_cancellations c
+                UNION ALL
+                SELECT c.id, 'SUBSCRIPTION_CANCELLATION_RESOLVED' AS source, c.id AS target_id,
+                       NULL::uuid AS actor_id,
+                       CASE WHEN c.status='APPLIED' THEN 'CANCELLATION_APPLIED'
+                            ELSE 'CANCELLATION_SUPERSEDED' END AS action, c.resolved_at AS created_at
+                FROM farm_subscription_cancellations c
+                WHERE c.status IN ('APPLIED','SUPERSEDED') AND c.resolved_at IS NOT NULL
+                UNION ALL
+                SELECT e.id, 'AGENT_ACTION' AS source, e.proposal_id AS target_id,
+                       CASE WHEN e.event_type IN ('EXPIRE','EXEC_EXPIRE') THEN NULL::uuid
+                            ELSE e.actor_id END AS actor_id,
+                       e.event_type AS action, e.created_at
+                FROM agent_action_proposal_events e
             )
             """;
 

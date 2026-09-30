@@ -1,0 +1,37 @@
+package com.smartcattle.core_service.domain.agent;
+
+import com.smartcattle.core_service.common.exception.AppException;
+import com.smartcattle.core_service.common.exception.ErrorCode;
+
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+
+/** Bounds the complete exchange, including a response body stalled after headers. */
+final class GeminiHttpExchange {
+    private GeminiHttpExchange() { }
+
+    static HttpResponse<byte[]> send(HttpClient http, HttpRequest request, int maxBodyBytes) {
+        CompletableFuture<HttpResponse<byte[]>> pending = http.sendAsync(request,
+                info -> new GeminiBoundedBody(maxBodyBytes,
+                        info.headers().firstValueAsLong("Content-Length").orElse(0) > maxBodyBytes));
+        try {
+            long timeoutNanos = request.timeout().orElse(Duration.ofSeconds(10)).toNanos();
+            return pending.get(timeoutNanos, TimeUnit.NANOSECONDS);
+        } catch (TimeoutException exception) {
+            pending.cancel(true);
+            throw new AppException(ErrorCode.SERVICE_UNAVAILABLE, "Agent planner timed out");
+        } catch (InterruptedException exception) {
+            pending.cancel(true);
+            Thread.currentThread().interrupt();
+            throw new AppException(ErrorCode.SERVICE_UNAVAILABLE, "Agent planner interrupted");
+        } catch (ExecutionException exception) {
+            throw new AppException(ErrorCode.SERVICE_UNAVAILABLE, "Agent planner is temporarily unavailable");
+        }
+    }
+}

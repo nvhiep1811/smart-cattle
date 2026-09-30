@@ -18,6 +18,9 @@ paths:
         batch. Invalid batch structure fails before writes. Business errors are
         per-operation results. Retry unchanged operations with their original IDs.
         HTTP 200 does not mean every operation succeeded. Limit 30 requests/minute.
+        For WORK_TASK_* operations, entityId is the task ID. Queue start -> progress
+        -> complete with monotonically increasing expectedVersion; stop/refetch on
+        failure. Reassignment revokes an old worker's access even to a replay receipt.
       parameters:
         - in: header
           name: X-Farm-Id
@@ -82,11 +85,11 @@ components:
         operationId: {type: string, format: uuid}
         type:
           type: string
-          enum: [GROWTH_RECORD_CREATE, FEED_LOG_CREATE, CARE_RECORD_CREATE, VACCINATION_RECORD_CREATE]
+          enum: [GROWTH_RECORD_CREATE, FEED_LOG_CREATE, CARE_RECORD_CREATE, VACCINATION_RECORD_CREATE, WORK_TASK_START, WORK_TASK_PROGRESS, WORK_TASK_COMPLETE]
         entityId:
           type: [string, 'null']
           format: uuid
-          description: Cattle ID, required only for growth; absent or null for other types
+          description: Cattle ID for growth; task ID for WORK_TASK_*; absent or null for other types
         payload: {type: object}
       oneOf:
         - properties:
@@ -116,3 +119,18 @@ components:
             entityId: {type: 'null'}
             payload:
               $ref: './openapi-health-v1.json#/components/schemas/VaccinationRecordRequest'
+        - properties:
+            type: {const: WORK_TASK_START}
+            entityId: {type: string, format: uuid}
+            payload: {$ref: './openapi-operations-v1.json#/components/schemas/WorkTaskVersionRequest'}
+          required: [entityId]
+        - properties:
+            type: {const: WORK_TASK_PROGRESS}
+            entityId: {type: string, format: uuid}
+            payload: {$ref: './openapi-operations-v1.json#/components/schemas/WorkTaskProgressRequest'}
+          required: [entityId]
+        - properties:
+            type: {const: WORK_TASK_COMPLETE}
+            entityId: {type: string, format: uuid}
+            payload: {$ref: './openapi-operations-v1.json#/components/schemas/WorkTaskCompleteRequest'}
+          required: [entityId]

@@ -20,6 +20,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.io.ByteArrayInputStream;
+import java.math.BigDecimal;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -66,6 +69,31 @@ class ReportExportIntegrationTest {
     MockHttpServletResponse export(Actor a, String type, String format, String extra, int expected) throws Exception {
         return mvc.perform(as(get("/reports/" + type + "/export?from=2026-02-01&to=2026-03-01&format=" + format + extra), a))
                 .andExpect(status().is(expected)).andReturn().getResponse();
+    }
+    MockHttpServletResponse exportRaw(Actor a, String type, String query, int expected) throws Exception {
+        return mvc.perform(as(get("/reports/" + type + "/export" + query), a))
+                .andExpect(status().is(expected)).andReturn().getResponse();
+    }
+    Map<String, String> metadata(XSSFWorkbook book) {
+        var values = new LinkedHashMap<String, String>();
+        for (var row : book.getSheet("Metadata")) {
+            var key = row.getCell(0);
+            var value = row.getCell(1);
+            if (key == null) continue;
+            String text = value == null || value.getCellType() == CellType.BLANK ? ""
+                    : value.getCellType() == CellType.NUMERIC
+                    ? BigDecimal.valueOf(value.getNumericCellValue()).stripTrailingZeros().toPlainString()
+                    : value.getStringCellValue();
+            values.put(key.getStringCellValue(), text);
+        }
+        return values;
+    }
+    int column(XSSFWorkbook book, String name) {
+        var header = book.getSheet("Data").getRow(0);
+        for (int index = 0; index < header.getLastCellNum(); index++) {
+            if (name.equals(header.getCell(index).getStringCellValue())) return index;
+        }
+        throw new AssertionError("Missing export column " + name);
     }
     void expenses(Actor a, int count) {
         jdbc.update("""
@@ -219,5 +247,162 @@ class ReportExportIntegrationTest {
             assertThat(rows.getRow(1).getCell(5).getNumericCellValue()).isEqualTo(300);
             assertThat(rows.getRow(1).getCell(6).getNumericCellValue()).isEqualTo(3000);
         }
+    }
+
+    @Test void exportsHerdHealthAndFeedingInBothFormats() throws Exception {
+        Actor a = owner();
+        String cattle = create(a, "/cattle", Map.of("code", "RH" + UUID.randomUUID(), "breed", "Brahman", "sex", "FEMALE",
+                "birthDate", "2024-01-01", "source", "Purchased", "entryDate", "2026-01-01", "purchasePrice", 1000,
+                "initialWeightKg", 200, "initialHealthStatus", "HEALTHY")).path("id").asText();
+        create(a, "/health-records", Map.of("cattleId", cattle, "observedAt", "2026-02-02T08:00:00",
+                "symptoms", "Recorded symptom", "severity", "MODERATE", "followUp", "Observe"));
+        String barn = create(a, "/barns", Map.of("name", "Export barn " + UUID.randomUUID(), "capacity", 10))
+                .path("id").asText();
+        String feed = create(a, "/feed-types", Map.of("name", "Export feed " + UUID.randomUUID(), "unit", "kg",
+                "kgPerUnit", 1, "referencePrice", 3)).path("id").asText();
+        create(a, "/daily-feed-logs", Map.of("barnId", barn, "feedTypeId", feed, "actualQuantity", 2,
+                "fedAt", "2026-02-02T09:00:00"));
+
+        for (String type : List.of("herd", "health", "feeding")) {
+            for (String format : List.of("pdf", "xlsx")) {
+                String query = type.equals("herd") ? "?format=" + format
+                        : "?from=2026-02-01&to=2026-03-01&format=" + format;
+                MockHttpServletResponse response = exportRaw(a, type, query, 200);
+                assertThat(response.getHeader("Content-Disposition")).contains("attachment");
+                if (type.equals("herd")) {
+                    assertThat(response.getHeader("Content-Disposition"))
+                            .contains("smartcattle-herd-snapshot." + format);
+                }
+                assertThat(response.getHeader("Cache-Control")).contains("no-store");
+                assertThat(response.getContentLength()).isPositive();
+                if (format.equals("xlsx")) {
+                    try (var book = new XSSFWorkbook(new ByteArrayInputStream(response.getContentAsByteArray()))) {
+                        Map<String, String> exported = metadata(book);
+                        if (type.equals("herd")) {
+                            assertThat(exported.get("totalCattleCount")).isEqualTo("1");
+                            assertThat(exported.get("activeCattleCount")).isEqualTo("1");
+                            var data = book.getSheet("Data");
+                            assertThat(data.getLastRowNum()).isEqualTo(5);
+                            assertThat(data.getRow(4).getCell(column(book, "dimension")).getStringCellValue())
+                                    .isEqualTo("barn");
+                            assertThat(data.getRow(4).getCell(column(book, "unassigned")).getStringCellValue())
+                                    .isEqualTo("true");
+                            assertThat(data.getRow(5).getCell(column(book, "dimension")).getStringCellValue())
+                                    .isEqualTo("productionBatch");
+                            assertThat(data.getRow(5).getCell(column(book, "unassigned")).getStringCellValue())
+                                    .isEqualTo("true");
+                        } else if (type.equals("health")) {
+                            assertThat(exported.get("observationCount")).isEqualTo("1");
+                            assertThat(exported.get("treatmentCount")).isEqualTo("0");
+                            assertThat(exported.get("vaccinationCount")).isEqualTo("0");
+                            assertThat(book.getSheet("Data").getRow(1).getCell(column(book, "symptoms"))
+                                    .getStringCellValue()).isEqualTo("Recorded symptom");
+                        } else {
+                            assertThat(exported.get("activeLogCount")).isEqualTo("1");
+                            assertThat(new BigDecimal(exported.get("totalCost"))).isEqualByComparingTo("6");
+                            assertThat(exported.get("byFeedType[0].convertedLogCount")).isEqualTo("1");
+                            assertThat(book.getSheet("Data").getRow(1).getCell(column(book, "quantity"))
+                                    .getNumericCellValue()).isEqualTo(2);
+                        }
+                    }
+                } else {
+                    try (var pdf = Loader.loadPDF(response.getContentAsByteArray())) {
+                        String text = new PDFTextStripper().getText(pdf);
+                        assertThat(text).contains("SmartCattle - " + type);
+                        if (type.equals("health")) assertThat(text).contains("Recorded symptom");
+                        if (type.equals("feeding")) assertThat(text).contains("activeLogCount", "6");
+                    }
+                }
+            }
+        }
+
+        Actor workerIdentity = owner();
+        jdbc.update("INSERT INTO farm_memberships(id,farm_id,user_id,farm_role,status) VALUES (?,?,?,'FIELD_WORKER','ACTIVE')",
+                UUID.randomUUID(), a.farm(), workerIdentity.user());
+        Actor worker = new Actor(workerIdentity.token(), a.farm(), workerIdentity.user());
+        for (String type : List.of("herd", "health", "feeding")) {
+            String query = type.equals("herd") ? "?format=pdf"
+                    : "?from=2026-02-01&to=2026-03-01&format=pdf";
+            exportRaw(worker, type, query, 403);
+        }
+    }
+
+    record ExportFcrFixture(Actor actor, String batch, String cattle, String from, String to) { }
+
+    ExportFcrFixture fcrExportFixture() throws Exception {
+        Actor a = owner();
+        String batch = create(a, "/production-batches", Map.of("name", "FCR export " + UUID.randomUUID(),
+                "startDate", "2026-01-01")).path("id").asText();
+        var animal = new HashMap<String, Object>(Map.of("code", "EF" + UUID.randomUUID(), "breed", "Brahman",
+                "sex", "MALE", "birthDate", "2024-01-01", "source", "Purchased", "entryDate", "2026-01-01",
+                "purchasePrice", 1000, "initialWeightKg", 200, "initialHealthStatus", "HEALTHY"));
+        animal.put("productionBatchId", batch);
+        String cattle = create(a, "/cattle", animal).path("id").asText();
+        create(a, "/cattle/" + cattle + "/growth-records", Map.of("measuredAt", "2026-09-01T00:00:00", "weightKg", 200));
+        create(a, "/cattle/" + cattle + "/growth-records", Map.of("measuredAt", "2026-09-02T00:00:00", "weightKg", 220));
+        String feed = create(a, "/feed-types", Map.of("name", "FCR kg " + UUID.randomUUID(), "unit", "kg",
+                "kgPerUnit", 1, "referencePrice", 1)).path("id").asText();
+        create(a, "/daily-feed-logs", Map.of("productionBatchId", batch, "feedTypeId", feed,
+                "actualQuantity", 100, "fedAt", "2026-09-01T08:00:00"));
+        create(a, "/production-batches/" + batch + "/feed-completeness-confirmations", Map.of(
+                "from", "2026-09-01T00:00:00", "to", "2026-09-02T00:00:00", "confirmed", true));
+        return new ExportFcrFixture(a, batch, cattle, "2026-09-01T00:00:00", "2026-09-02T00:00:00");
+    }
+
+    JsonNode fcrReport(Actor actor, String batch, String from, String to) throws Exception {
+        String path = "/production-batches/" + batch + "/fcr?from=" + from + "&to=" + to;
+        return json.readTree(mvc.perform(as(get(path), actor)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString()).path("data");
+    }
+
+    @Test void fcrExportMatchesCanonicalEligibleAndIneligibleResults() throws Exception {
+        ExportFcrFixture eligible = fcrExportFixture();
+        JsonNode canonical = fcrReport(eligible.actor(), eligible.batch(), eligible.from(), eligible.to());
+        assertThat(canonical.path("fcr").decimalValue()).isEqualByComparingTo("5");
+        String eligibleQuery = "?batchId=" + eligible.batch() + "&from=" + eligible.from() + "&to="
+                + eligible.to() + "&format=xlsx";
+        MockHttpServletResponse eligibleExport = exportRaw(eligible.actor(), "fcr", eligibleQuery, 200);
+        assertThat(eligibleExport.getHeader("Content-Disposition")).contains("smartcattle-fcr-"
+                + eligible.batch() + "-20260901T000000-20260902T000000.xlsx");
+        try (var book = new XSSFWorkbook(new ByteArrayInputStream(eligibleExport.getContentAsByteArray()))) {
+            Map<String, String> metadata = metadata(book);
+            assertThat(new BigDecimal(metadata.get("fcr"))).isEqualByComparingTo(canonical.path("fcr").decimalValue());
+            assertThat(new BigDecimal(metadata.get("totalFeedKg"))).isEqualByComparingTo(canonical.path("totalFeedKg").decimalValue());
+            assertThat(new BigDecimal(metadata.get("totalGainKg"))).isEqualByComparingTo(canonical.path("totalGainKg").decimalValue());
+            assertThat(metadata.get("reasons.count")).isEqualTo("0");
+            assertThat(book.getSheet("Data").getLastRowNum()).isEqualTo(1);
+            assertThat(book.getSheet("Data").getRow(1).getCell(column(book, "cattleId")).getStringCellValue())
+                    .isEqualTo(eligible.cattle());
+        }
+
+        Actor ineligibleActor = owner();
+        String emptyBatch = create(ineligibleActor, "/production-batches", Map.of("name", "Ineligible " + UUID.randomUUID(),
+                "startDate", "2026-01-01")).path("id").asText();
+        JsonNode ineligible = fcrReport(ineligibleActor, emptyBatch, eligible.from(), eligible.to());
+        assertThat(ineligible.path("fcr").isNull()).isTrue();
+        String query = "?batchId=" + emptyBatch + "&from=" + eligible.from() + "&to=" + eligible.to() + "&format=xlsx";
+        MockHttpServletResponse ineligibleExport = exportRaw(ineligibleActor, "fcr", query, 200);
+        try (var book = new XSSFWorkbook(new ByteArrayInputStream(ineligibleExport.getContentAsByteArray()))) {
+            Map<String, String> metadata = metadata(book);
+            assertThat(metadata.get("fcr")).isEmpty();
+            assertThat(metadata.get("reasons.count")).isEqualTo(Integer.toString(ineligible.path("reasons").size()));
+            for (int index = 0; index < ineligible.path("reasons").size(); index++) {
+                assertThat(metadata.get("reasons[" + index + "]"))
+                        .isEqualTo(ineligible.path("reasons").get(index).asText());
+            }
+            assertThat(book.getSheet("Data").getLastRowNum()).isZero();
+        }
+    }
+
+    @Test void rejectsMissingRepeatedOrTypeIncompatibleExportParameters() throws Exception {
+        Actor a = owner();
+        exportRaw(a, "herd", "", 400);
+        exportRaw(a, "herd", "?format=pdf&from=2026-02-01&to=2026-03-01", 400);
+        exportRaw(a, "health", "?format=pdf&from=2026-02-01", 400);
+        exportRaw(a, "feeding", "?from=2026-02-01&to=2026-03-01&format=pdf&format=xlsx", 400);
+        exportRaw(a, "health", "?from=2026-02-01&to=2026-03-01&format=pdf&cattleId=" + UUID.randomUUID(), 400);
+        exportRaw(a, "fcr", "?from=2026-02-01T00:00:00&to=2026-03-01T00:00:00&format=pdf", 400);
+        exportRaw(a, "fcr", "?batchId=" + UUID.randomUUID() + "&from=2026-02-01&to=2026-03-01&format=pdf", 400);
+        exportRaw(a, "fcr", "?batchId=" + UUID.randomUUID() + "&from=2026-01-01T00:00:00&to=2027-01-03T00:00:00&format=pdf", 400);
     }
 }

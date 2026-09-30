@@ -31,6 +31,7 @@ public enum ErrorCode {
     INVALID_INPUT("INVALID_INPUT", "Invalid input data provided", HttpStatus.BAD_REQUEST),
     UNAUTHORIZED("UNAUTHORIZED", "Unauthorized access or session expired", HttpStatus.UNAUTHORIZED),
     FORBIDDEN("FORBIDDEN", "Access denied for this role or farm", HttpStatus.FORBIDDEN),
+    PASSWORD_CHANGE_REQUIRED("PASSWORD_CHANGE_REQUIRED", "Change your temporary password before using the application", HttpStatus.FORBIDDEN),
     CONFLICT("CONFLICT", "Data conflicts with an existing record", HttpStatus.CONFLICT),
     SUPPORT_TICKET_QUOTA_EXCEEDED("SUPPORT_TICKET_QUOTA_EXCEEDED", "Support ticket limit reached", HttpStatus.CONFLICT),
     SYNC_CURSOR_INVALID("SYNC_CURSOR_INVALID", "Invalid synchronization cursor", HttpStatus.BAD_REQUEST),

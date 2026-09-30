@@ -114,9 +114,11 @@ class SyncOperationProjectionSerializationIntegrationTest {
 
     @Test void workProjectionContainsOnlyOperationalTaskFields() {
         var node = wire(mapper.workTask(new WorkTask(id, farm, other, null, null,
-                LocalDateTime.of(2026, 9, 21, 8, 30), other, "PLANNED", other, audit, audit)));
+                LocalDateTime.of(2026, 9, 21, 8, 30), other, "PLANNED", other, audit, audit,
+                null,null,null,null,null,0,null,null,null,null,null,0)));
         assertThat(names(node)).isEqualTo(Set.of("id", "farmId", "feedingScheduleId", "careScheduleId",
                 "vaccinationScheduleId", "scheduledAt", "assignedMembershipId", "status", "createdBy",
-                "createdAt", "updatedAt"));
+                "createdAt", "updatedAt", "sourceType", "title", "description", "dueAt", "priority",
+                "progressPercent", "progressNote", "result", "cancellationReason", "startedAt", "completedAt", "version"));
     }
 }

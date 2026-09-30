@@ -21,10 +21,10 @@ Implemented source contract; this is not a public deployment assertion. Base URL
 | Void feed actual | POST `/daily-feed-logs/{id}/void` | Owner, reason required; returns 200 |
 | Care schedules | POST/GET `/care-schedules`; GET/PATCH `/care-schedules/{id}` | Owner |
 | Care actuals | POST/GET `/care-records`; GET `/care-records/{id}` | Owner/member; scheduled worker must be assigned |
-| Source work tasks | GET `/work-tasks`; GET `/work-tasks/{id}` | Read-only: owner all; worker own assigned tasks |
+| Work tasks | GET `/work-tasks`; GET `/work-tasks/{id}` | Owner all; worker own assigned tasks. See [UC27/28 lifecycle](uc27-28-work-lifecycle.md) for standalone writes. |
 | Materialize work window | POST `/work-tasks/materialize` | Owner/member; worker only own assigned schedules |
 
-POST creates return 201. PATCH, reads, void and materialize return 200. Owners read all selected-farm schedules; workers read only schedules assigned to their verified membership (filtering applies before pagination and total count). Unassigned/another worker's schedule detail returns 404. Catalog and actual-record reads remain farm-member-readable. Work-task detail hides another worker's task with 404. There are no arbitrary task state mutation, schedule deletion or actual edit endpoints.
+POST creates return 201. PATCH, reads, void and materialize return 200. Owners read all selected-farm schedules; workers read only schedules assigned to their verified membership (filtering applies before pagination and total count). Unassigned/another worker's schedule detail returns 404. Catalog and actual-record reads remain farm-member-readable. Work-task detail hides another worker's task with 404. Source-derived tasks continue to follow their source schedule and actual-record APIs; no schedule deletion or actual edit endpoints are added here.
 
 ## Feed types and immutable snapshots
 

@@ -73,9 +73,9 @@ class WorkReminderIntegrationTest {
                 values (?,?,?,'Care',?,'NORMAL',?,'PLANNED',?)
                 """,source,a.farm(),barn,LocalDateTime.parse(at),a.member(),a.user());
         jdbc.update("""
-                insert into work_tasks(id,farm_id,care_schedule_id,scheduled_at,assigned_membership_id,status,created_by)
-                values (?,?,?,?,?,?,?)
-                """,task,a.farm(),source,LocalDateTime.parse(at),a.member(),state,a.user());
+                insert into work_tasks(id,farm_id,care_schedule_id,scheduled_at,assigned_membership_id,status,created_by,progress_percent)
+                values (?,?,?,?,?,?,?,?)
+                """,task,a.farm(),source,LocalDateTime.parse(at),a.member(),state,a.user(),state.equals("COMPLETED")?100:0);
         return task;
     }
     private int count(UUID farm) {

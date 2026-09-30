@@ -120,7 +120,10 @@ public class ServicePlanAdminRepository {
 
     private boolean hasSubscriptionHistory(UUID planId) {
         return Boolean.TRUE.equals(jdbc.queryForObject(
-                "SELECT EXISTS(SELECT 1 FROM farm_subscriptions WHERE service_plan_id=?)", Boolean.class, planId));
+                """
+                SELECT EXISTS(SELECT 1 FROM farm_subscriptions WHERE service_plan_id=?)
+                    OR EXISTS(SELECT 1 FROM subscription_orders WHERE plan_id=?)
+                """, Boolean.class, planId, planId));
     }
 
     private void assertVersion(PlanState plan, long expectedVersion) {

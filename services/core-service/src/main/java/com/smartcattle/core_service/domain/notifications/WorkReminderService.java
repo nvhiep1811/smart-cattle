@@ -25,6 +25,7 @@ public class WorkReminderService {
         if(!repository.lockActiveFarm(farm)) return 0;
         // Read time after lock acquisition: lock waits must not send overdue reminders.
         var now=clock.now();
-        return repository.insertDue(farm,now,now.plusMinutes(leadMinutes));
+        var until=now.plusMinutes(leadMinutes);
+        return repository.insertDue(farm,now,until)+repository.insertUnassignedDue(farm,now,until);
     }
 }

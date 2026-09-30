@@ -19,6 +19,7 @@ import java.net.URI;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -42,6 +43,7 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest
@@ -447,6 +449,87 @@ class PaymentSettlementIntegrationTest {
                 .isEqualTo("SCHEDULED");
     }
 
+    @Test void twoPaidChangesToTheSamePlanPreserveBothPurchasedTerms() {
+        secondPlan = UUID.randomUUID();
+        jdbc.update("INSERT INTO service_plans(id,code,name,price,currency,billing_period_months,status) "
+                + "VALUES (?,?,'Next plan',20000,'VND',1,'ACTIVE')", secondPlan, "QUEUED_" + secondPlan);
+        var purchase = settlements.accept("test-channel", event(providerCode(), "bank-ref-queue-purchase", 10000, true, "00"));
+        settlements.apply(purchase.eventId());
+
+        order = prepareAndDispatch(Operation.CHANGE, secondPlan);
+        var first = settlements.accept("test-channel", event(providerCode(), "bank-ref-queue-first", 20000, true, "00"));
+        settlements.apply(first.eventId());
+        UUID firstOrder = order;
+
+        order = prepareAndDispatch(Operation.CHANGE, secondPlan);
+        var second = settlements.accept("test-channel", event(providerCode(), "bank-ref-queue-second", 20000, true, "00"));
+        settlements.apply(second.eventId());
+
+        Instant firstExpiry = jdbc.queryForObject(
+                "SELECT expires_at FROM farm_subscription_changes WHERE source_order_id=?", Instant.class, firstOrder);
+        Instant secondEffective = jdbc.queryForObject(
+                "SELECT effective_at FROM farm_subscription_changes WHERE source_order_id=?", Instant.class, order);
+        assertThat(secondEffective).isEqualTo(firstExpiry);
+
+        Instant due = Instant.now().truncatedTo(ChronoUnit.MICROS).minus(Duration.ofDays(62));
+        Instant firstDueExpiry = due.plus(Duration.ofDays(31));
+        Instant secondDueExpiry = due.plus(Duration.ofDays(93));
+        jdbc.update("UPDATE farm_subscriptions SET started_at=?,expires_at=? WHERE farm_id=? AND status='ACTIVE'",
+                Timestamp.from(due.minus(Duration.ofDays(31))), Timestamp.from(due), farm);
+        jdbc.update("UPDATE farm_subscription_changes SET effective_at=?,expires_at=? WHERE source_order_id=?",
+                Timestamp.from(due), Timestamp.from(firstDueExpiry), firstOrder);
+        jdbc.update("UPDATE farm_subscription_changes SET effective_at=?,expires_at=? WHERE source_order_id=?",
+                Timestamp.from(firstDueExpiry), Timestamp.from(secondDueExpiry), order);
+
+        changeActivation.activateDue();
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_subscription_changes WHERE farm_id=? AND status='APPLIED'",
+                Integer.class, farm)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT expires_at FROM farm_subscriptions WHERE farm_id=? AND status='ACTIVE'",
+                Instant.class, farm)).isEqualTo(secondDueExpiry);
+    }
+
+    @Test void purchaseAfterAnUncancelledPaidTermExpiresGrantsAFullNewTerm() {
+        var first = settlements.accept("test-channel", event(providerCode(), "bank-ref-expired-first", 10000, true, "00"));
+        settlements.apply(first.eventId());
+        UUID expiredSubscription = jdbc.queryForObject(
+                "SELECT id FROM farm_subscriptions WHERE farm_id=? AND status='ACTIVE'", UUID.class, farm);
+        jdbc.update("UPDATE farm_subscriptions SET started_at=now()-interval '2 months', "
+                + "expires_at=now()-interval '1 minute' WHERE id=?", expiredSubscription);
+
+        order = prepareAndDispatch(Operation.PURCHASE, plan);
+        var second = settlements.accept("test-channel", event(providerCode(), "bank-ref-expired-second", 10000, true, "00"));
+        settlements.apply(second.eventId());
+
+        UUID currentSubscription = jdbc.queryForObject(
+                "SELECT id FROM farm_subscriptions WHERE farm_id=? AND status='ACTIVE'", UUID.class, farm);
+        assertThat(currentSubscription).isNotEqualTo(expiredSubscription);
+        assertThat(jdbc.queryForObject("SELECT status FROM farm_subscriptions WHERE id=?", String.class, expiredSubscription))
+                .isEqualTo("EXPIRED");
+        assertThat(jdbc.queryForObject("SELECT expires_at FROM farm_subscriptions WHERE id=?", Instant.class,
+                currentSubscription)).isAfter(Instant.now().plus(Duration.ofDays(27)));
+    }
+
+    @Test void overduePurchasedChangeBlocksAnotherPurchaseUntilActivation() {
+        secondPlan = UUID.randomUUID();
+        jdbc.update("INSERT INTO service_plans(id,code,name,price,currency,billing_period_months,status) "
+                + "VALUES (?,?,'Scheduled plan',20000,'VND',1,'ACTIVE')", secondPlan, "OVERDUE_" + secondPlan);
+        var purchase = settlements.accept("test-channel", event(providerCode(), "bank-ref-overdue-first", 10000, true, "00"));
+        settlements.apply(purchase.eventId());
+        order = prepareAndDispatch(Operation.CHANGE, secondPlan);
+        var change = settlements.accept("test-channel", event(providerCode(), "bank-ref-overdue-change", 20000, true, "00"));
+        settlements.apply(change.eventId());
+        Instant expiredAt = Instant.now().truncatedTo(ChronoUnit.MICROS).minus(Duration.ofMinutes(1));
+        jdbc.update("UPDATE farm_subscriptions SET started_at=?,expires_at=? WHERE farm_id=? AND status='ACTIVE'",
+                Timestamp.from(expiredAt.minus(Duration.ofDays(60))), Timestamp.from(expiredAt), farm);
+        jdbc.update("UPDATE farm_subscription_changes SET effective_at=?,expires_at=? WHERE source_order_id=?",
+                Timestamp.from(expiredAt), Timestamp.from(expiredAt.plus(Duration.ofDays(30))), order);
+
+        assertThatThrownBy(() -> orders.prepare(farm, UUID.randomUUID().toString(),
+                new PrepareSubscriptionOrderRequest(plan, 0L, Operation.PURCHASE)))
+                .isInstanceOf(AppException.class).hasMessageContaining("scheduled");
+    }
+
     @Test void failedFirstActivationBatchDoesNotStarveLaterDueChanges() {
         secondPlan = UUID.randomUUID();
         jdbc.update("INSERT INTO service_plans(id,code,name,price,currency,billing_period_months,status) VALUES (?,?,'Second',20000,'VND',1,'ACTIVE')",
@@ -504,6 +587,50 @@ class PaymentSettlementIntegrationTest {
                         + "VALUES (?,?,?,?,?,?,'SCHEDULED',now())",
                 changeId, targetFarm, sourceOrder, secondPlan, Timestamp.from(effectiveAt), Timestamp.from(expiresAt));
         return changeId;
+    }
+
+    @Test void lockedFarmDoesNotKeepChangeScanWaitingAndIsRetried() throws Exception {
+        secondPlan = UUID.randomUUID();
+        jdbc.update("INSERT INTO service_plans(id,code,name,price,currency,billing_period_months,status) "
+                + "VALUES (?,?,'Next plan',20000,'VND',1,'ACTIVE')", secondPlan, "LOCK_WAIT_" + secondPlan);
+        otherFarm = UUID.randomUUID();
+        String otherName = "lock_wait_owner_" + UUID.randomUUID().toString().replace("-", "");
+        otherOwner = users.saveAndFlush(User.builder().username(otherName).email(otherName + "@example.test")
+                .password("unused").build());
+        jdbc.update("INSERT INTO farms(id,name) VALUES (?,'Other activation fixture')", otherFarm);
+        jdbc.update("INSERT INTO farm_memberships(id,farm_id,user_id,farm_role) VALUES (?,?,?,'FARM_OWNER')",
+                UUID.randomUUID(), otherFarm, otherOwner.getId());
+        Instant due = Instant.now().minus(Duration.ofMinutes(5));
+        jdbc.update("UPDATE farm_subscriptions SET service_plan_id=?,started_at=?,expires_at=? "
+                + "WHERE farm_id=? AND status='ACTIVE'", plan,
+                Timestamp.from(due.minus(Duration.ofDays(60))), Timestamp.from(due.minus(Duration.ofMinutes(10))), farm);
+        jdbc.update("INSERT INTO farm_subscriptions(id,farm_id,service_plan_id,status,started_at,expires_at) "
+                + "VALUES (?,?,?,'ACTIVE',?,?)", UUID.randomUUID(), otherFarm, plan,
+                Timestamp.from(due.minus(Duration.ofDays(60))), Timestamp.from(due.minus(Duration.ofMinutes(10))));
+        UUID blockedFarm = jdbc.queryForObject("SELECT LEAST(?::uuid, ?::uuid)", UUID.class, farm, otherFarm);
+        UUID freeFarm = blockedFarm.equals(farm) ? otherFarm : farm;
+        UUID blockedChange = insertDueChange(blockedFarm, blockedFarm.equals(farm) ? owner : otherOwner,
+                due, due.plus(Duration.ofDays(30)));
+        UUID freeChange = insertDueChange(freeFarm, freeFarm.equals(farm) ? owner : otherOwner,
+                due, due.plus(Duration.ofDays(30)));
+        var pool = Executors.newSingleThreadExecutor();
+        try {
+            new TransactionTemplate(transactions).executeWithoutResult(tx -> {
+                jdbc.queryForObject("SELECT id FROM farms WHERE id=? FOR UPDATE", UUID.class, blockedFarm);
+                var scan = pool.submit(changeActivation::activateDue);
+                assertThatCode(() -> scan.get(4, TimeUnit.SECONDS)).doesNotThrowAnyException();
+                assertThat(jdbc.queryForObject("SELECT status FROM farm_subscription_changes WHERE id=?",
+                        String.class, blockedChange)).isEqualTo("SCHEDULED");
+                assertThat(jdbc.queryForObject("SELECT status FROM farm_subscription_changes WHERE id=?",
+                        String.class, freeChange)).isEqualTo("APPLIED");
+            });
+            changeActivation.activateDue();
+            assertThat(jdbc.queryForObject("SELECT status FROM farm_subscription_changes WHERE id=?",
+                    String.class, blockedChange)).isEqualTo("APPLIED");
+        } finally {
+            pool.shutdownNow();
+            assertThat(pool.awaitTermination(10, TimeUnit.SECONDS)).isTrue();
+        }
     }
 
     @Test void schedulesDifferentPlanAtCurrentTermEndAndActivatesItLater() {

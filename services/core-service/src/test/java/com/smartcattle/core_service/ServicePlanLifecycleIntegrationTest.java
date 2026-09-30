@@ -285,6 +285,30 @@ class ServicePlanLifecycleIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT price FROM service_plans WHERE id=?", Integer.class, id)).isEqualTo(1000);
     }
 
+    @Test void pendingPaidOrderPreventsEditingItsPublishedOfferAfterDisabling() throws Exception {
+        UUID id = plan();
+        String admin = token(true);
+        User owner = users.saveAndFlush(User.builder().username("offer_" + UUID.randomUUID())
+                .email(UUID.randomUUID() + "@example.test").password("unused-test-hash").build());
+        UUID farm = UUID.randomUUID();
+        jdbc.update("INSERT INTO farms(id,name) VALUES (?,'Offer snapshot farm')", farm);
+        jdbc.update("UPDATE service_plans SET status='ACTIVE' WHERE id=?", id);
+        jdbc.update("""
+                INSERT INTO subscription_orders(id,farm_id,actor_id,idempotency_key,plan_id,plan_version,
+                    operation,offer,status,created_at,expires_at,provider_order_code,provider_channel,
+                    dispatch_token,dispatched_at,provider_request,provider_link)
+                VALUES (?,?,?,?,?,0,'PURCHASE',jsonb_build_object('price',1000,'features',jsonb_build_array('ORIGINAL')),
+                    'PENDING',now(),now()+interval '15 minutes',nextval('subscription_provider_order_code_seq'),
+                    'test-channel',?,now(),'{}'::jsonb,'{}'::jsonb)
+                """, UUID.randomUUID(), farm, owner.getId(), UUID.randomUUID().toString(), id, UUID.randomUUID());
+
+        mvc.perform(patch(route(id) + "/status").header("Authorization", admin)
+                .contentType("application/json").content(state(0, "DISABLED"))).andExpect(status().isOk());
+        mvc.perform(put(route(id)).header("Authorization", admin)
+                .contentType("application/json").content(edit(id, 1))).andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("SELECT price FROM service_plans WHERE id=?", Integer.class, id)).isEqualTo(1000);
+    }
+
     @Test void protectsDefaultPublishedAndIncompleteOffers() throws Exception {
         String token = token(true); UUID id = plan();
         UUID defaultId = UUID.fromString("00000000-0000-0000-0000-000000000001");

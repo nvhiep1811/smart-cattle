@@ -15,7 +15,11 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @PreAuthorize("hasRole('SUPER_ADMIN')")
 public class PlatformAuditService {
-    private static final Set<String> SOURCES = Set.of("FARM_STATUS", "SERVICE_PLAN", "SUPPORT_TICKET");
+    private static final Set<String> SOURCES = Set.of(
+            "FARM_STATUS", "SERVICE_PLAN", "SUPPORT_TICKET", "USER_STATUS",
+            "SUBSCRIPTION_ORDER", "PAYMENT_EVENT", "PAYMENT_APPLIED",
+            "SUBSCRIPTION_CHANGE", "SUBSCRIPTION_CHANGE_APPLIED",
+            "SUBSCRIPTION_CANCELLATION", "SUBSCRIPTION_CANCELLATION_RESOLVED", "AGENT_ACTION");
     private final PlatformAuditRepository repository;
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)

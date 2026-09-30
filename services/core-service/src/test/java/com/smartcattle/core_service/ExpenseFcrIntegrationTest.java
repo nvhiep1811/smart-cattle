@@ -351,7 +351,7 @@ class ExpenseFcrIntegrationTest {
         var result=read(a,query,200);
         assertThat(result.path("fcr").decimalValue()).isEqualByComparingTo("5");
         assertThat(result.path("boundaries")).hasSize(1);
-        read(worker(a),query,200);read(owner(),query,404);
+        read(worker(a),query,403);read(owner(),query,404);
         String b=barn(a);
         write(a,"/daily-feed-logs",Map.of("barnId",b,"feedTypeId",f,"actualQuantity",500,"fedAt","2026-09-01T08:00:00"),201);
         assertThat(read(a,query,200).path("fcr").decimalValue()).isEqualByComparingTo("5");

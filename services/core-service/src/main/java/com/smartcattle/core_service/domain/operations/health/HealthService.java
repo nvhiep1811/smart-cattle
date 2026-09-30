@@ -5,6 +5,7 @@ import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
 import com.smartcattle.core_service.domain.operations.shared.OperationsRepository;
 import com.smartcattle.core_service.domain.operations.health.HealthDtos.*;
 import com.smartcattle.core_service.domain.operations.expense.SourceExpenseService;
+import com.smartcattle.core_service.domain.notifications.HealthNotificationRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,6 +23,7 @@ public class HealthService {
     private final HealthRepository health;
     private final CattleCommandGuard guard;
     private final SourceExpenseService expenses;
+    private final HealthNotificationRepository notifications;
     @Transactional public Medication createMedication(UUID farm,String key,MedicationRequest r) {
         return guard.execute(farm,true,"POST","/medications",key,r,Medication.class,()->{
             UUID id=UUID.randomUUID();
@@ -51,7 +53,9 @@ public class HealthService {
             health.actualCattle(farm,r.cattleId(),r.observedAt());UUID id=UUID.randomUUID(),actor=guard.authorize(farm,false);
             repo.insert(HEALTH_RECORD,values("id",id,"farm_id",farm,"cattle_id",r.cattleId(),"observed_at",r.observedAt(),
                     "symptoms",r.symptoms().trim(),"temperature",r.temperature(),"severity",r.severity().name(),"follow_up",r.followUp(),"note",r.note(),"created_by",actor));
-            repo.audit(farm,actor,"CREATE",HEALTH_RECORD,id,null);return repo.get(HEALTH_RECORD,farm,id,HealthRecord.class);
+            repo.audit(farm,actor,"CREATE",HEALTH_RECORD,id,null);
+            notifications.recorded(farm,id);
+            return repo.get(HEALTH_RECORD,farm,id,HealthRecord.class);
         });
     }
     @Transactional public TreatmentRecord createTreatment(UUID farm,String key,TreatmentRequest r) {

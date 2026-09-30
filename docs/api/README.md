@@ -24,6 +24,11 @@ Các biến đã được khai báo trong `.env.example` và Compose dev chuyể
 
 ## Quy ước request
 
+UC29 mới: [lịch chưa phân công và thông báo sức khỏe](uc29-owner-notifications.md),
+gồm quy tắc người nhận và ánh xạ resource để FE mở chi tiết. API inbox không đổi.
+
+UC27/28: [giao việc và tiến độ](uc27-28-work-lifecycle.md) — đọc trước khi tích hợp task list, enum `IN_PROGRESS` và queue offline.
+
 - Gửi `Authorization: Bearer <accessToken>` cho API cần đăng nhập. API theo trang trại cần `X-Farm-Id` của trang trại đang thao tác; header này chỉ chọn phạm vi, không cấp quyền.
 - Backend là nguồn quyết định quyền của `SUPER_ADMIN`, `FARM_OWNER` và `FIELD_WORKER`. Ẩn menu/nút theo role để hỗ trợ UX nhưng không thay thế kiểm tra quyền phía server.
 - Chỉ gửi `Idempotency-Key` cho command mà contract yêu cầu. Khi retry do mất response, giữ nguyên key và payload; nếu payload thay đổi, tạo thao tác/key mới.
@@ -39,7 +44,11 @@ Model hiện phân loại ảnh toàn bộ theo hai nhãn `HEALTHY` và `LSD`; c
 
 ## OpenAPI theo miền
 
-- Nền tảng, xác thực, farm, cattle, diagnosis và mục lục đầy đủ các route Core: [openapi-core-v1.yaml](openapi-core-v1.yaml); metadata/audit cấp nền tảng: [OpenAPI Platform Administration](openapi-platform-admin-v1.yaml); chi tiết lifecycle/fixture: [Phase 1C FE handoff](phase1c-frontend-handoff.md).
+- Quản lý nhân viên UC03: [OpenAPI](openapi-farm-workers-v1.yaml), [ghi chú tích hợp](uc03-farm-workers.md). Chủ trại tạo tài khoản mới và bật/tắt membership; không tự gắn tài khoản đã có.
+- Hồ sơ cá nhân UC24: [profile-update.md](profile-update.md); quản trị tài khoản UC25: [platform-accounts.md](platform-accounts.md), [OpenAPI](openapi-platform-accounts-v1.yaml). Checklist FE chưa kiểm thử được ghi riêng trong từng tài liệu.
+- Hủy gói cuối kỳ UC37 và trạng thái chuyển gói: [subscription-lifecycle.md](subscription-lifecycle.md), [OpenAPI](openapi-subscription-lifecycle-v1.yaml).
+- Xuất thống kê nền tảng UC39 (Super Admin): [platform-regional-export.md](platform-regional-export.md), [OpenAPI](openapi-platform-regional-export.yaml); doanh thu trong báo cáo là doanh thu gói dịch vụ.
+- Nền tảng, xác thực, farm, cattle, diagnosis và mục lục đầy đủ các route Core: [openapi-core-v1.yaml](openapi-core-v1.yaml); metadata/audit cấp nền tảng: [OpenAPI Platform Administration](openapi-platform-admin-v1.yaml), [ghi chú UC41](uc41-platform-audit-completion.md); chi tiết lifecycle/fixture: [Phase 1C FE handoff](phase1c-frontend-handoff.md).
 - Cho ăn, chăm sóc, công việc: [openapi-operations-v1.json](openapi-operations-v1.json); sức khỏe/tiêm phòng: [openapi-health-v1.json](openapi-health-v1.json); FCR: [openapi-fcr-v1.json](openapi-fcr-v1.json).
 - Kế hoạch bán, giao dịch bán, kết thúc nuôi: [openapi-sale-plans-v1.yaml](openapi-sale-plans-v1.yaml), [openapi-sale-transactions-v1.yaml](openapi-sale-transactions-v1.yaml), [openapi-cattle-exits-v1.yaml](openapi-cattle-exits-v1.yaml); cả ba contract đều được tham chiếu trong OpenAPI tổng hợp.
 - Tài chính và báo cáo: [chi phí](openapi-finance-v1.json), [tổng hợp](openapi-financial-summary-v1.yaml), [theo cá thể/đợt](openapi-scoped-financial-v1.yaml), [chi tiết](openapi-financial-details-v1.json), [tăng trưởng](openapi-growth-report-v1.yaml), [xuất báo cáo](openapi-report-export-v1.yaml).
@@ -47,7 +56,7 @@ Model hiện phân loại ảnh toàn bộ theo hai nhãn `HEALTHY` và `LSD`; c
 - Gói dịch vụ/thanh toán: [catalog](openapi-service-plan-catalog-v1.yaml), [quản trị gói](openapi-service-plan-admin-v1.yaml), [đăng ký/đơn hàng](openapi-subscription-read-v1.yaml), [checkout](openapi-subscription-orders-v1.yaml), [PayOS webhook](openapi-payos-v1.yaml). Webhook là luồng server-to-server, không gọi từ FE.
 - Mobile offline: [device registry](openapi-sync-devices-v1.yaml), [push](openapi-sync-push-v1.yaml), [changes](openapi-sync-changes-v1.yaml), [bootstrap](openapi-sync-bootstrap-v1.yaml), [ack](openapi-sync-ack-v1.yaml), [quy tắc UC13](phase2d-offline-sync-contract.md). Backend contract không đồng nghĩa mobile queue đã tích hợp/kiểm chứng.
 
-AI Agent thuộc Phase 3A; không dùng các giao diện hoặc mock để gọi một endpoint Agent chưa có trong contract hiện tại.
+- AI Agent: [OpenAPI Agent](openapi-agent-v1.yaml), [phạm vi và bằng chứng backend](phase3a-agent-contract.md), [bàn giao tám action và checklist FE](uc11-agent-completion.md). Backend đã có read tools và tám action xác nhận; action routes tắt mặc định. Chưa coi UC11 là hoàn tất E2E trước khi tích hợp web/mobile và smoke provider thực tế cho các action mới.
 
 ## Gate bàn giao và giới hạn đã biết
 

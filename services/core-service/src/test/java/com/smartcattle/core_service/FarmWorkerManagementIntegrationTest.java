@@ -1,0 +1,335 @@
+package com.smartcattle.core_service;
+
+import com.smartcattle.core_service.domain.auth.entity.PlatformRole;
+import com.smartcattle.core_service.domain.auth.entity.User;
+import com.smartcattle.core_service.domain.auth.repository.UserRepository;
+import com.smartcattle.core_service.domain.auth.service.JwtService;
+import com.smartcattle.core_service.domain.auth.service.PasswordResetRedisService;
+import com.smartcattle.core_service.domain.farm.entity.Farm;
+import com.smartcattle.core_service.domain.farm.entity.FarmMembership;
+import com.smartcattle.core_service.domain.farm.entity.FarmRole;
+import com.smartcattle.core_service.domain.farm.repository.FarmMembershipRepository;
+import com.smartcattle.core_service.domain.farm.repository.FarmRepository;
+import jakarta.persistence.EntityManager;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Transactional
+class FarmWorkerManagementIntegrationTest {
+    @Autowired MockMvc mvc;
+    @Autowired UserRepository users;
+    @Autowired FarmRepository farms;
+    @Autowired FarmMembershipRepository memberships;
+    @Autowired JwtService jwt;
+    @Autowired PasswordResetRedisService resetTokens;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired EntityManager em;
+    private final ObjectMapper json = new ObjectMapper();
+    private final String loginTestIp = "198.18." + ThreadLocalRandom.current().nextInt(256)
+            + "." + ThreadLocalRandom.current().nextInt(256);
+
+    private RequestPostProcessor isolatedLoginClient() {
+        return request -> {
+            request.setRemoteAddr(loginTestIp);
+            return request;
+        };
+    }
+
+    private User account(PlatformRole role) {
+        String username = "worker_" + UUID.randomUUID().toString().replace("-", "");
+        return users.saveAndFlush(User.builder().username(username).email(username + "@example.test")
+                .password("unused-hash").displayName("Fixture").platformRole(role).enabled(true).build());
+    }
+
+    private Farm farm(User owner) {
+        Farm farm = new Farm();
+        farm.setName("Fixture farm");
+        farm = farms.saveAndFlush(farm);
+        membership(farm, owner, FarmRole.FARM_OWNER);
+        return farm;
+    }
+
+    private FarmMembership membership(Farm farm, User user, FarmRole role) {
+        FarmMembership membership = new FarmMembership();
+        membership.setFarm(farm);
+        membership.setUser(user);
+        membership.setFarmRole(role);
+        return memberships.saveAndFlush(membership);
+    }
+
+    private String bearer(User user) { return "Bearer " + jwt.generateToken(user); }
+
+    private String newWorker(String username, String email) {
+        return json.writeValueAsString(Map.of("username", username, "email", email,
+                "displayName", "New worker", "password", "InitialPass123!"));
+    }
+
+    @Test void ownerCreatesWorkerWithoutIssuingCredentialsAndCanReadOnlyOwnFarmWorkers() throws Exception {
+        User owner = account(null);
+        Farm farm = farm(owner);
+        String username = "new_" + UUID.randomUUID().toString().replace("-", "");
+        String email = username + "@example.test";
+        String path = "/farms/" + farm.getId() + "/workers";
+
+        String body = mvc.perform(post(path).header("Authorization", bearer(owner))
+                        .header("X-Farm-Id", farm.getId()).contentType(APPLICATION_JSON)
+                        .content(newWorker(username, email)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.role").value("FIELD_WORKER"))
+                .andExpect(jsonPath("$.data.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.data.email").value(email))
+                .andExpect(jsonPath("$.data.password").doesNotExist())
+                .andExpect(jsonPath("$.data.token").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+        UUID membershipId = UUID.fromString(json.readTree(body).path("data").path("id").asText());
+        em.flush();
+        em.clear();
+        assertThat(users.findByEmail(email)).isPresent();
+        assertThat(memberships.findById(membershipId).orElseThrow().getFarmRole()).isEqualTo(FarmRole.FIELD_WORKER);
+        assertThat(jdbc.queryForObject("select count(*) from refresh_tokens where user_id=(select id from users where email=?)",
+                Integer.class, email)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from operations_audit_logs where farm_id=? and source_type='FARM_MEMBERSHIP' and source_id=? and action='CREATE'",
+                Integer.class, farm.getId(), membershipId)).isEqualTo(1);
+        mvc.perform(get(path).header("Authorization", bearer(owner)).header("X-Farm-Id", farm.getId()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.page.totalElements").value(1))
+                .andExpect(jsonPath("$.data.items[0].id").value(membershipId.toString()));
+        mvc.perform(get(path + "/" + membershipId).header("Authorization", bearer(owner))
+                        .header("X-Farm-Id", farm.getId()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.username").value(username));
+        mvc.perform(post("/auth/login").with(isolatedLoginClient()).contentType(APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("usernameOrEmail", email, "password", "InitialPass123!"))))
+                .andExpect(status().isOk());
+    }
+
+    @Test void newlyCreatedWorkerMustChangeTemporaryPasswordBeforeUsingFarmApis() throws Exception {
+        User owner = account(null);
+        Farm farm = farm(owner);
+        String username = "new_" + UUID.randomUUID().toString().replace("-", "");
+        String email = username + "@example.test";
+        mvc.perform(post("/farms/{farmId}/workers", farm.getId())
+                        .header("Authorization", bearer(owner)).header("X-Farm-Id", farm.getId())
+                        .contentType(APPLICATION_JSON).content(newWorker(username, email)))
+                .andExpect(status().isCreated());
+
+        String login = mvc.perform(post("/auth/login").with(isolatedLoginClient()).contentType(APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("usernameOrEmail", username,
+                                "password", "InitialPass123!"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.user.mustChangePassword").value(true))
+                .andReturn().getResponse().getContentAsString();
+        String token = "Bearer " + json.readTree(login).path("data").path("token").asText();
+
+        mvc.perform(get("/farms/{farmId}", farm.getId()).header("Authorization", token))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("PASSWORD_CHANGE_REQUIRED"));
+        mvc.perform(get("/auth/me").header("Authorization", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.mustChangePassword").value(true));
+        mvc.perform(post("/auth/change-password").header("Authorization", token)
+                        .contentType(APPLICATION_JSON).content(json.writeValueAsString(Map.of(
+                                "oldPassword", "InitialPass123!", "newPassword", "InitialPass123!"))))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/auth/change-password").header("Authorization", token)
+                        .contentType(APPLICATION_JSON).content(json.writeValueAsString(Map.of(
+                                "oldPassword", "InitialPass123!", "newPassword", "NewPrivatePass123!"))))
+                .andExpect(status().isOk());
+
+        mvc.perform(get("/farms/{farmId}", farm.getId()).header("Authorization", token))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/auth/login").with(isolatedLoginClient()).contentType(APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("usernameOrEmail", username,
+                                "password", "InitialPass123!"))))
+                .andExpect(status().isUnauthorized());
+        String updatedLogin = mvc.perform(post("/auth/login").with(isolatedLoginClient()).contentType(APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("usernameOrEmail", username,
+                                "password", "NewPrivatePass123!"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.user.mustChangePassword").value(false))
+                .andReturn().getResponse().getContentAsString();
+        String updatedToken = "Bearer " + json.readTree(updatedLogin).path("data").path("token").asText();
+        mvc.perform(get("/farms/{farmId}", farm.getId()).header("Authorization", updatedToken))
+                .andExpect(status().isOk());
+    }
+
+    @Test void refreshAndPasskeyEnrollmentCannotBypassTemporaryPasswordRestriction() throws Exception {
+        User owner = account(null);
+        Farm farm = farm(owner);
+        String username = "new_" + UUID.randomUUID().toString().replace("-", "");
+        mvc.perform(post("/farms/{farmId}/workers", farm.getId())
+                        .header("Authorization", bearer(owner)).header("X-Farm-Id", farm.getId())
+                        .contentType(APPLICATION_JSON)
+                        .content(newWorker(username, username + "@example.test")))
+                .andExpect(status().isCreated());
+        String login = mvc.perform(post("/auth/login").with(isolatedLoginClient()).contentType(APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("usernameOrEmail", username,
+                                "password", "InitialPass123!"))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String refreshToken = json.readTree(login).path("data").path("refreshToken").asText();
+        String rotated = mvc.perform(post("/auth/refresh").contentType(APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("refreshToken", refreshToken))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.user.mustChangePassword").value(true))
+                .andReturn().getResponse().getContentAsString();
+        String token = "Bearer " + json.readTree(rotated).path("data").path("token").asText();
+        mvc.perform(get("/farms/{farmId}", farm.getId()).header("Authorization", token))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("PASSWORD_CHANGE_REQUIRED"));
+        mvc.perform(post("/auth/passkey/register-options").header("Authorization", token))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("PASSWORD_CHANGE_REQUIRED"));
+    }
+
+    @Test void passwordResetCannotReuseTemporaryPasswordAndClearsRestriction() throws Exception {
+        User owner = account(null);
+        Farm farm = farm(owner);
+        String username = "new_" + UUID.randomUUID().toString().replace("-", "");
+        String email = username + "@example.test";
+        mvc.perform(post("/farms/{farmId}/workers", farm.getId())
+                        .header("Authorization", bearer(owner)).header("X-Farm-Id", farm.getId())
+                        .contentType(APPLICATION_JSON).content(newWorker(username, email)))
+                .andExpect(status().isCreated());
+        UUID userId = users.findByEmail(email).orElseThrow().getId();
+        String resetToken = UUID.randomUUID().toString();
+        resetTokens.saveResetToken(resetToken, userId, 15);
+
+        mvc.perform(post("/auth/reset-password").contentType(APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("resetToken", resetToken,
+                                "newPassword", "InitialPass123!"))))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/auth/reset-password").contentType(APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("resetToken", resetToken,
+                                "newPassword", "ResetPrivatePass123!"))))
+                .andExpect(status().isOk());
+        String login = mvc.perform(post("/auth/login").with(isolatedLoginClient()).contentType(APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("usernameOrEmail", username,
+                                "password", "ResetPrivatePass123!"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.user.mustChangePassword").value(false))
+                .andReturn().getResponse().getContentAsString();
+        String token = "Bearer " + json.readTree(login).path("data").path("token").asText();
+        mvc.perform(get("/farms/{farmId}", farm.getId()).header("Authorization", token))
+                .andExpect(status().isOk());
+    }
+
+    @Test void workerAdminAndForeignOwnerCannotManageWorkers() throws Exception {
+        User owner = account(null);
+        User foreignOwner = account(null);
+        User worker = account(null);
+        User admin = account(PlatformRole.SUPER_ADMIN);
+        Farm farm = farm(owner);
+        farm(foreignOwner);
+        membership(farm, worker, FarmRole.FIELD_WORKER);
+        String path = "/farms/" + farm.getId() + "/workers";
+        String payload = newWorker("new_" + UUID.randomUUID().toString().replace("-", ""),
+                "test_" + UUID.randomUUID() + "@example.test");
+        for (User forbidden : new User[]{worker, admin, foreignOwner}) {
+            mvc.perform(get(path).header("Authorization", bearer(forbidden))
+                            .header("X-Farm-Id", farm.getId())).andExpect(status().isForbidden());
+            mvc.perform(post(path).header("Authorization", bearer(forbidden))
+                            .header("X-Farm-Id", farm.getId()).contentType(APPLICATION_JSON).content(payload))
+                    .andExpect(status().isForbidden());
+        }
+        mvc.perform(post(path).header("Authorization", bearer(owner))
+                        .header("X-Farm-Id", UUID.randomUUID()).contentType(APPLICATION_JSON).content(payload))
+                .andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject("select count(*) from farm_memberships where farm_id=? and farm_role='FIELD_WORKER'",
+                Integer.class, farm.getId())).isEqualTo(1);
+    }
+
+    @Test void duplicateExistingAccountIsNotSilentlyAttachedToFarm() throws Exception {
+        User owner = account(null);
+        User existing = account(null);
+        Farm farm = farm(owner);
+        mvc.perform(post("/farms/{farmId}/workers", farm.getId()).header("Authorization", bearer(owner))
+                        .header("X-Farm-Id", farm.getId()).contentType(APPLICATION_JSON)
+                        .content(newWorker("another_" + UUID.randomUUID().toString().replace("-", ""), existing.getEmail())))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("EMAIL_ALREADY_EXISTS"));
+        assertThat(memberships.findByFarmIdAndUserId(farm.getId(), existing.getId())).isEmpty();
+    }
+
+    @Test void usernameCannotImpersonateAnEmailLoginIdentifier() throws Exception {
+        User owner = account(null);
+        Farm farm = farm(owner);
+        mvc.perform(post("/farms/{farmId}/workers", farm.getId()).header("Authorization", bearer(owner))
+                        .header("X-Farm-Id", farm.getId()).contentType(APPLICATION_JSON)
+                        .content(newWorker("fake@example.test", "other_" + UUID.randomUUID() + "@example.test")))
+                .andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject("select count(*) from farm_memberships where farm_id=? and farm_role='FIELD_WORKER'",
+                Integer.class, farm.getId())).isZero();
+    }
+
+    @Test void disabledWorkerLosesFarmAccessAndStaleStatusCommandCannotRestoreIt() throws Exception {
+        User owner = account(null);
+        User worker = account(null);
+        Farm farm = farm(owner);
+        FarmMembership membership = membership(farm, worker, FarmRole.FIELD_WORKER);
+        String path = "/farms/" + farm.getId() + "/workers/" + membership.getId() + "/status";
+        String workerToken = bearer(worker);
+        mvc.perform(get("/farms/{farmId}", farm.getId()).header("Authorization", workerToken))
+                .andExpect(status().isOk());
+        mvc.perform(patch(path).header("Authorization", bearer(owner)).header("X-Farm-Id", farm.getId())
+                        .contentType(APPLICATION_JSON).content("{\"active\":false,\"expectedVersion\":0}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("DISABLED"))
+                .andExpect(jsonPath("$.data.version").value(1));
+        em.flush();
+        em.clear();
+        mvc.perform(get("/farms/{farmId}", farm.getId()).header("Authorization", workerToken))
+                .andExpect(status().isForbidden());
+        mvc.perform(patch(path).header("Authorization", bearer(owner)).header("X-Farm-Id", farm.getId())
+                        .contentType(APPLICATION_JSON).content("{\"active\":true,\"expectedVersion\":0}"))
+                .andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("select sync_scope_version from farm_memberships where id=?",
+                Long.class, membership.getId())).isEqualTo(1L);
+        assertThat(jdbc.queryForObject("select count(*) from operations_audit_logs where farm_id=? and source_type='FARM_MEMBERSHIP' and source_id=? and action='DISABLE'",
+                Integer.class, farm.getId(), membership.getId())).isEqualTo(1);
+        mvc.perform(patch(path).header("Authorization", bearer(owner)).header("X-Farm-Id", farm.getId())
+                        .contentType(APPLICATION_JSON).content("{\"active\":true,\"expectedVersion\":1}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("ACTIVE"));
+        em.flush();
+        em.clear();
+        mvc.perform(get("/farms/{farmId}", farm.getId()).header("Authorization", workerToken))
+                .andExpect(status().isOk());
+    }
+
+    @Test void ownerMembershipCannotBeChangedThroughWorkerRouteAndForeignMembershipIsHidden() throws Exception {
+        User owner = account(null);
+        User foreignOwner = account(null);
+        Farm farm = farm(owner);
+        Farm foreignFarm = farm(foreignOwner);
+        FarmMembership ownerMembership = memberships.findByFarmIdAndUserId(farm.getId(), owner.getId()).orElseThrow();
+        FarmMembership foreignWorker = membership(foreignFarm, account(null), FarmRole.FIELD_WORKER);
+        for (UUID target : new UUID[]{ownerMembership.getId(), foreignWorker.getId()}) {
+            mvc.perform(get("/farms/{farmId}/workers/{membershipId}", farm.getId(), target)
+                            .header("Authorization", bearer(owner)).header("X-Farm-Id", farm.getId()))
+                    .andExpect(status().isNotFound());
+            mvc.perform(patch("/farms/{farmId}/workers/{membershipId}/status", farm.getId(), target)
+                            .header("Authorization", bearer(owner)).header("X-Farm-Id", farm.getId())
+                            .contentType(APPLICATION_JSON).content("{\"active\":false,\"expectedVersion\":0}"))
+                    .andExpect(status().isNotFound());
+        }
+        assertThat(memberships.findById(ownerMembership.getId()).orElseThrow().getStatus())
+                .isEqualTo(FarmMembership.Status.ACTIVE);
+        assertThat(memberships.findById(foreignWorker.getId()).orElseThrow().getStatus())
+                .isEqualTo(FarmMembership.Status.ACTIVE);
+    }
+}

@@ -13,8 +13,8 @@ Slice này hoàn thiện vòng đời quản trị catalog trước khi triển 
 
 - Chỉ `SUPER_ADMIN` được thực hiện các endpoint này.
 - `expectedVersion` bắt buộc và phải không âm. Server khóa dòng gói bằng `FOR UPDATE`, kiểm tra phiên bản rồi mới cập nhật và tăng phiên bản.
-- Chỉ gói không mặc định, đang `DISABLED` và chưa từng được tham chiếu bởi `farm_subscriptions` mới được sửa cấu hình.
-- `code` không được thay đổi. Lịch sử subscription, kể cả bản ghi đã hết hạn, vẫn chặn sửa cấu hình vì dữ liệu snapshot giá/quyền lợi chưa được triển khai.
+- Chỉ gói không mặc định, đang `DISABLED` và chưa từng được tham chiếu bởi `subscription_orders` hoặc `farm_subscriptions` mới được sửa cấu hình.
+- `code` không được thay đổi. Mọi đơn hàng và lịch sử subscription, kể cả bản ghi đã hết hạn, đều chặn sửa cấu hình để nội dung gói không lệch với offer đã lưu khi khách mua.
 - Khi chuyển sang `ACTIVE`, gói phải có currency `VND`, giá nguyên dương và kỳ hạn tháng dương.
 - Chuyển sang `DISABLED` chỉ gỡ gói khỏi catalog công khai; không hủy, không sửa và không làm mất subscription hiện có.
 - Gói mặc định được bảo vệ khỏi thao tác đổi trạng thái.

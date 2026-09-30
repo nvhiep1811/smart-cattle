@@ -50,6 +50,11 @@ public class WebSecurityConfig {
                         }))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.GET, "/service-plans", "/provinces").permitAll()
+                        .requestMatchers(HttpMethod.GET,
+                                "/actuator/health",
+                                "/actuator/health/liveness",
+                                "/actuator/health/readiness")
+                        .permitAll()
                         // Public Auth Endpoints
                         .requestMatchers(
                                 "/onboarding/farms",
@@ -61,7 +66,6 @@ public class WebSecurityConfig {
                                 "/auth/passkey/login-options",
                                 "/auth/passkey/login-verify",
                                 "/webhooks/payos",
-                                "/actuator/health",
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html")

@@ -20,6 +20,7 @@ public class UserDto {
     private String email;
     private String displayName;
     private boolean hasPasskey;
+    private boolean mustChangePassword;
     private PlatformRole platformRole;
     private List<MembershipDto> memberships;
 }

@@ -36,10 +36,56 @@ public class WorkReminderRepository {
                 JOIN farm_memberships m ON m.farm_id=t.farm_id AND m.id=t.assigned_membership_id AND m.status='ACTIVE'
                 JOIN users u ON u.id=m.user_id AND u.enabled=true
                 LEFT JOIN notification_preferences p ON p.farm_membership_id=m.id
-                WHERE t.farm_id=? AND t.status='PLANNED' AND t.scheduled_at>=? AND t.scheduled_at<=?
+                WHERE t.farm_id=? AND t.status IN ('PLANNED','IN_PROGRESS') AND t.scheduled_at>=? AND t.scheduled_at<=?
                   AND (p.id IS NULL OR ('SCHEDULE'=ANY(p.enabled_types) AND 'IN_APP'=ANY(p.channels)))
                 ON CONFLICT (farm_id,recipient_user_id,related_resource_id,reminder_scheduled_at)
                   WHERE reminder_scheduled_at IS NOT NULL DO NOTHING
+                """,farm,now,until);
+    }
+
+    /** Called under the same farm lock as assigned-task reminders and source commands. */
+    public int insertUnassignedDue(UUID farm, LocalDateTime now, LocalDateTime until) {
+        return jdbc.update("""
+                WITH reminder_window AS (
+                    SELECT CAST(? AS uuid) farm, CAST(? AS timestamp) starts, CAST(? AS timestamp) ends
+                ), candidates AS (
+                    SELECT s.id,s.farm_id,'CARE_SCHEDULE' resource_type,s.scheduled_at at
+                    FROM care_schedules s CROSS JOIN reminder_window w
+                    WHERE s.farm_id=w.farm AND s.assigned_membership_id IS NULL
+                      AND s.status IN ('PLANNED','IN_PROGRESS') AND s.scheduled_at BETWEEN w.starts AND w.ends
+                      AND NOT EXISTS (SELECT 1 FROM care_records r WHERE r.farm_id=s.farm_id AND r.schedule_id=s.id)
+                    UNION ALL
+                    SELECT s.id,s.farm_id,'FEEDING_SCHEDULE',d.day::date+s.scheduled_time
+                    FROM feeding_schedules s CROSS JOIN reminder_window w
+                    CROSS JOIN LATERAL generate_series(w.starts::date::timestamp,w.ends::date::timestamp,interval '1 day') d(day)
+                    WHERE s.farm_id=w.farm AND s.assigned_membership_id IS NULL
+                      AND s.status IN ('PLANNED','IN_PROGRESS')
+                      AND d.day::date>=s.start_date AND (s.end_date IS NULL OR d.day::date<=s.end_date)
+                      AND d.day::date+s.scheduled_time BETWEEN w.starts AND w.ends
+                      AND NOT EXISTS (SELECT 1 FROM daily_feed_logs r WHERE r.farm_id=s.farm_id
+                          AND r.schedule_id=s.id AND r.occurrence_at=d.day::date+s.scheduled_time AND r.status='ACTIVE')
+                    UNION ALL
+                    SELECT s.id,s.farm_id,'VACCINATION_SCHEDULE',s.scheduled_date::timestamp
+                    FROM vaccination_schedules s CROSS JOIN reminder_window w
+                    WHERE s.farm_id=w.farm AND s.assigned_membership_id IS NULL
+                      AND s.status IN ('PLANNED','IN_PROGRESS')
+                      AND s.scheduled_date::timestamp BETWEEN w.starts AND w.ends
+                      AND EXISTS (SELECT 1 FROM vaccination_targets t WHERE t.farm_id=s.farm_id
+                          AND t.schedule_id=s.id AND t.selected AND t.status IN ('PENDING','POSTPONED'))
+                )
+                INSERT INTO notifications(id,recipient_user_id,farm_id,type,title,content,priority,
+                    related_resource_type,related_resource_id,reminder_scheduled_at)
+                SELECT gen_random_uuid(),m.user_id,s.farm_id,'SCHEDULE','Lịch chưa được phân công',
+                    'Lịch thực hiện: ' || to_char(s.at,'DD/MM/YYYY HH24:MI') || '. Vui lòng phân công người thực hiện.',
+                    'NORMAL',s.resource_type,s.id,s.at
+                FROM candidates s
+                JOIN farms f ON f.id=s.farm_id AND f.status='ACTIVE'
+                JOIN farm_memberships m ON m.farm_id=s.farm_id AND m.farm_role='FARM_OWNER' AND m.status='ACTIVE'
+                JOIN users u ON u.id=m.user_id AND u.enabled=true
+                LEFT JOIN notification_preferences p ON p.farm_membership_id=m.id
+                WHERE (p.id IS NULL OR ('SCHEDULE'=ANY(p.enabled_types) AND 'IN_APP'=ANY(p.channels)))
+                ON CONFLICT (farm_id,recipient_user_id,related_resource_id,reminder_scheduled_at)
+                    WHERE reminder_scheduled_at IS NOT NULL DO NOTHING
                 """,farm,now,until);
     }
 }

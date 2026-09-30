@@ -200,8 +200,12 @@ public class AuthService {
         if (!passwordService.matches(request.getOldPassword(), currentUser.getPassword())) {
             throw new AppException(ErrorCode.INVALID_OLD_PASSWORD);
         }
+        if (passwordService.matches(request.getNewPassword(), currentUser.getPassword())) {
+            throw new AppException(ErrorCode.INVALID_INPUT, "New password must differ from the current password");
+        }
 
         currentUser.setPassword(passwordService.encode(request.getNewPassword()));
+        currentUser.setMustChangePassword(false);
         currentUser.setTokenVersion(currentUser.getTokenVersion() + 1);
         userRepository.save(currentUser);
 
@@ -250,13 +254,21 @@ public class AuthService {
     public void resetPassword(ResetPasswordRequest request) {
         passwordService.validateNewPassword(request.getNewPassword());
         String token = request.getResetToken().trim();
-        UUID userId = passwordResetRedisService.consumeResetToken(token)
+        UUID userId = passwordResetRedisService.getUserIdByResetToken(token)
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_RESET_TOKEN));
 
         User user = lockUserForUpdate(userId);
 
         if (!user.isEnabled()) throw new AppException(ErrorCode.INVALID_RESET_TOKEN);
+        if (user.isMustChangePassword()
+                && passwordService.matches(request.getNewPassword(), user.getPassword())) {
+            throw new AppException(ErrorCode.INVALID_INPUT, "New password must differ from the temporary password");
+        }
+        UUID consumedUserId = passwordResetRedisService.consumeResetToken(token)
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_RESET_TOKEN));
+        if (!userId.equals(consumedUserId)) throw new AppException(ErrorCode.INVALID_RESET_TOKEN);
         user.setPassword(passwordService.encode(request.getNewPassword()));
+        user.setMustChangePassword(false);
         user.setTokenVersion(user.getTokenVersion() + 1);
         userRepository.save(user);
 
@@ -303,6 +315,7 @@ public class AuthService {
                 .email(user.getEmail())
                 .displayName(user.getDisplayName())
                 .hasPasskey(hasPasskey)
+                .mustChangePassword(user.isMustChangePassword())
                 .platformRole(user.getPlatformRole())
                 .memberships(memberships.findByUserId(user.getId()).stream()
                         .map(MembershipDto::from).toList())

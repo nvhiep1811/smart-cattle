@@ -1,5 +1,7 @@
 # Phase 2C.1b — Inbox và trạng thái đã đọc
 
+Producer lịch chưa phân công và sức khỏe: [UC29](uc29-owner-notifications.md).
+
 Producer support được bổ sung tại [Phase 2C.4e](phase2c4e-ticket-notifications.md), dùng inbox và cơ chế phân quyền dưới đây mà không đổi API. Kết quả kiểm thử và giới hạn của slice 2C.1b bên dưới được giữ làm lịch sử.
 
 - GET `/api/v1/notifications?page=0&size=20&unreadOnly=false`.

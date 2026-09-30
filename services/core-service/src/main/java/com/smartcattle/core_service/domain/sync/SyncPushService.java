@@ -8,6 +8,7 @@ import com.smartcattle.core_service.domain.operations.care.CareDtos;
 import com.smartcattle.core_service.domain.operations.feed.FeedDtos;
 import com.smartcattle.core_service.domain.operations.shared.OperationsNotFoundException;
 import com.smartcattle.core_service.domain.operations.vaccination.VaccinationDtos;
+import com.smartcattle.core_service.domain.operations.work.WorkTaskRequestDecoder;
 import com.smartcattle.core_service.domain.sync.SyncPushDtos.Operation;
 import com.smartcattle.core_service.domain.sync.SyncPushDtos.Prepared;
 import com.smartcattle.core_service.domain.sync.SyncPushDtos.Request;
@@ -35,6 +36,7 @@ import tools.jackson.databind.json.JsonMapper;
 public class SyncPushService {
     private final SyncPushWorker worker;
     private final Validator validator;
+    private final WorkTaskRequestDecoder workTaskDecoder;
     private final JsonMapper mapper = JsonMapper.builder()
             .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
 
@@ -52,7 +54,7 @@ public class SyncPushService {
         for (Operation operation : request.operations()) {
             if (operation == null || operation.operationId() == null || !ids.add(operation.operationId())
                     || operation.type() == null || operation.payload() == null || !operation.payload().isObject()
-                    || (operation.type() == Type.GROWTH_RECORD_CREATE) != (operation.entityId() != null)) {
+                    || requiresEntityId(operation.type()) != (operation.entityId() != null)) {
                 throw new AppException(ErrorCode.INVALID_INPUT);
             }
             commands.add(prepare(operation));
@@ -78,13 +80,19 @@ public class SyncPushService {
     private Prepared prepare(Operation operation) {
         Object payload;
         try {
+            if (operation.type() == Type.WORK_TASK_START) payload = workTaskDecoder.start(operation.payload());
+            else if (operation.type() == Type.WORK_TASK_PROGRESS) payload = workTaskDecoder.progress(operation.payload());
+            else if (operation.type() == Type.WORK_TASK_COMPLETE) payload = workTaskDecoder.complete(operation.payload());
+            else {
             Class<?> type = switch (operation.type()) {
                 case GROWTH_RECORD_CREATE -> GrowthRequest.class;
                 case FEED_LOG_CREATE -> FeedDtos.LogRequest.class;
                 case CARE_RECORD_CREATE -> CareDtos.RecordRequest.class;
                 case VACCINATION_RECORD_CREATE -> VaccinationDtos.RecordRequest.class;
+                default -> throw new AppException(ErrorCode.INVALID_INPUT);
             };
             payload = mapper.treeToValue(operation.payload(), type);
+            }
         } catch (RuntimeException ex) { throw new AppException(ErrorCode.INVALID_INPUT); }
         if (!validator.validate(payload).isEmpty()) throw new AppException(ErrorCode.INVALID_INPUT);
         String normalized = operation.type() + "|" + operation.entityId() + "|" + mapper.writeValueAsString(payload);
@@ -93,5 +101,10 @@ public class SyncPushService {
                     .digest(normalized.getBytes(StandardCharsets.UTF_8)));
             return new Prepared(operation.operationId(), operation.type(), operation.entityId(), payload, hash);
         } catch (NoSuchAlgorithmException ex) { throw new IllegalStateException("SHA-256 unavailable", ex); }
+    }
+
+    private boolean requiresEntityId(Type type) {
+        return type == Type.GROWTH_RECORD_CREATE || type == Type.WORK_TASK_START
+                || type == Type.WORK_TASK_PROGRESS || type == Type.WORK_TASK_COMPLETE;
     }
 }

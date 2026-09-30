@@ -49,6 +49,7 @@ class AuthHardeningTest {
                 realPasswords, jwt, memberships, resetDelivery, passwordLoginThrottle);
         var user = User.builder().id(UUID.randomUUID()).enabled(true)
                 .password("old-hash").tokenVersion(4).build();
+        when(resetTokens.getUserIdByResetToken("reset-token")).thenReturn(Optional.of(user.getId()));
         when(resetTokens.consumeResetToken("reset-token")).thenReturn(Optional.of(user.getId()));
         when(users.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
         var request = new ResetPasswordRequest();
@@ -60,8 +61,9 @@ class AuthHardeningTest {
         assertThat(realPasswords.matches(request.getNewPassword(), user.getPassword())).isTrue();
         assertThat(user.getTokenVersion()).isEqualTo(5);
         var order = inOrder(resetTokens, users, refreshTokens);
-        order.verify(resetTokens).consumeResetToken("reset-token");
+        order.verify(resetTokens).getUserIdByResetToken("reset-token");
         order.verify(users).findByIdForUpdate(user.getId());
+        order.verify(resetTokens).consumeResetToken("reset-token");
         order.verify(users).save(user);
         order.verify(refreshTokens).deleteByUser(user);
         verifyNoMoreInteractions(resetTokens, users, refreshTokens);

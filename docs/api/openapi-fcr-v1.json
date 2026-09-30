@@ -3,7 +3,7 @@
   "info": {
     "title": "SmartCattle FCR API",
     "version": "1.0.0",
-    "description": "Current implemented contract; final Phase1D review remains pending."
+    "description": "Current FCR contract. Farm-owner authorization is enforced; FCR is a nonfinancial batch metric."
   },
   "servers": [
     {
@@ -109,7 +109,7 @@
         ],
         "operationId": "assessBatchFcr",
         "summary": "Assess FCR for a production batch",
-        "description": "Farm members may read this nonfinancial metric. Historical [from,to), maximum 366 days. Only ACTIVE batch feed counts, never barn inference. Exact boundary weights and stable known membership required. Returns 200 with null ratio and reasons when ineligible; does not invent missing samples.",
+        "description": "Only the farm owner may read this nonfinancial metric. Historical [from,to), maximum 366 days. Only ACTIVE batch feed counts, never barn inference. Exact boundary weights and stable known membership required. Returns 200 with null ratio and reasons when ineligible; does not invent missing samples.",
         "parameters": [
           {
             "name": "from",
@@ -128,7 +128,7 @@
             "schema": {
               "type": "string",
               "description": "Business local date-time in Asia/Ho_Chi_Minh, without UTC offset.",
-              "example": "2026-09-01T00:00:00"
+              "example": "2026-09-02T00:00:00"
             }
           }
         ],
@@ -187,7 +187,7 @@
           "to": {
             "type": "string",
             "description": "Business local date-time in Asia/Ho_Chi_Minh, without UTC offset.",
-            "example": "2026-09-01T00:00:00"
+            "example": "2026-09-02T00:00:00"
           },
           "confirmed": {
             "type": "boolean",
@@ -225,7 +225,7 @@
           "to": {
             "type": "string",
             "description": "Business local date-time in Asia/Ho_Chi_Minh, without UTC offset.",
-            "example": "2026-09-01T00:00:00"
+            "example": "2026-09-02T00:00:00"
           },
           "sourceRevision": {
             "type": "integer",
@@ -280,7 +280,7 @@
           "to": {
             "type": "string",
             "description": "Business local date-time in Asia/Ho_Chi_Minh, without UTC offset.",
-            "example": "2026-09-01T00:00:00"
+            "example": "2026-09-02T00:00:00"
           },
           "toKg": {
             "type": [

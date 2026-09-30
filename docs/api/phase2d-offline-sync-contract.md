@@ -520,3 +520,14 @@ PostgreSQL `127.0.0.1:55432/smartcattle_test` và Redis `127.0.0.1:16379` DB15.
 Lát cắt này chỉ chuẩn bị watermark nội bộ. Chưa mở pull/bootstrap/ACK, chưa trả lỗi
 `SYNC_SCOPE_CHANGED`, chưa có retention/cursor và chưa tích hợp mobile SQLite/offline
 restart. UC13 vẫn chưa được tuyên bố hoàn tất.
+
+### Bổ sung UC27/28 (2026-09-27)
+
+Snapshot và event WORK_TASK mới có `sourceType`, `version`, tiến độ và các trường
+lifecycle. Payload journal cũ không được sửa hồi tố; client gặp event thiếu `version`
+phải refetch/bootstrap, không mặc định version=0. Sync push thêm
+`WORK_TASK_START`, `WORK_TASK_PROGRESS`, `WORK_TASK_COMPLETE` với `entityId` là
+task ID. Gửi lệnh phụ thuộc theo thứ tự, chỉ tăng expectedVersion sau APPLIED hoặc
+REPLAYED; dừng/refetch khi CONFLICT/REJECTED. Giao lại tăng scope version cho hai
+membership và chặn worker cũ cả khi replay receipt. Chi tiết:
+[UC27/28 work lifecycle](uc27-28-work-lifecycle.md).

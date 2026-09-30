@@ -94,6 +94,65 @@ class FarmLocationIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.countryCode").value("VN"));
     }
 
+    @Test void ownerCanUpdateFarmDetailsWithoutOverwritingOmittedFieldsAndCanClearAddress() throws Exception {
+        JsonNode auth = onboard(null);
+        UUID farm = farmId(auth);
+        String bearer = "Bearer " + auth.path("token").asText();
+
+        mvc.perform(patch("/farms/{id}", farm).header("Authorization", bearer)
+                        .contentType("application/json").content("{\"address\":\"  12 Farm Road  \"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.name").value("Geo farm"))
+                .andExpect(jsonPath("$.data.address").value("12 Farm Road"));
+
+        mvc.perform(patch("/farms/{id}", farm).header("Authorization", bearer)
+                        .contentType("application/json").content("{\"name\":\"Updated farm\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.name").value("Updated farm"))
+                .andExpect(jsonPath("$.data.address").value("12 Farm Road"));
+
+        mvc.perform(patch("/farms/{id}", farm).header("Authorization", bearer)
+                        .contentType("application/json").content("{\"address\":null}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.name").value("Updated farm"))
+                .andExpect(jsonPath("$.data.address").value((String) null));
+
+        mvc.perform(patch("/farms/{id}", farm).header("Authorization", bearer)
+                        .contentType("application/json").content("{\"address\":\"Temporary address\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.address").value("Temporary address"));
+        mvc.perform(patch("/farms/{id}", farm).header("Authorization", bearer)
+                        .contentType("application/json").content("{\"address\":\"  \"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.name").value("Updated farm"))
+                .andExpect(jsonPath("$.data.address").value((String) null));
+    }
+
+    @Test void workerCannotUpdateFarmAddress() throws Exception {
+        JsonNode auth = onboard(null);
+        UUID farm = farmId(auth);
+        jdbc.update("UPDATE farm_memberships SET farm_role='FIELD_WORKER' WHERE farm_id=?", farm);
+        entities.clear();
+
+        mvc.perform(patch("/farms/{id}", farm)
+                        .header("Authorization", "Bearer " + auth.path("token").asText())
+                        .contentType("application/json").content("{\"address\":\"Worker edit\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test void farmDetailsPatchRejectsEmptyUnknownAndMalformedFields() throws Exception {
+        JsonNode auth = onboard(null);
+        UUID farm = farmId(auth);
+        String bearer = "Bearer " + auth.path("token").asText();
+        String longName = "{\"name\":\"" + "n".repeat(151) + "\"}";
+        String longAddress = "{\"address\":\"" + "a".repeat(501) + "\"}";
+        for (String body : new String[]{"{}", "{\"unknown\":\"value\"}", "{\"name\":\"  \"}",
+                "{\"address\":12}", longName, longAddress}) {
+            mvc.perform(patch("/farms/{id}", farm).header("Authorization", bearer)
+                            .contentType("application/json").content(body))
+                    .andExpect(status().isBadRequest());
+        }
+    }
+
     @Test void rejectsNullCountryUnknownPatchFieldAndUnknownCountry() throws Exception {
         JsonNode auth = onboard(null);
         UUID farm = farmId(auth);

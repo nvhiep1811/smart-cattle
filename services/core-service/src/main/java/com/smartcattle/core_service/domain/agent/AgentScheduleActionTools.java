@@ -1,0 +1,116 @@
+package com.smartcattle.core_service.domain.agent;
+
+import com.smartcattle.core_service.common.exception.AppException;
+import com.smartcattle.core_service.common.exception.ErrorCode;
+import com.smartcattle.core_service.domain.agent.AgentActionProposalDtos.ExecutionResult;
+import com.smartcattle.core_service.domain.operations.feed.FeedDtos;
+import com.smartcattle.core_service.domain.operations.feed.FeedDtos.FeedSchedule;
+import com.smartcattle.core_service.domain.operations.feed.FeedDtos.FeedStatus;
+import com.smartcattle.core_service.domain.operations.feed.FeedDtos.FeedType;
+import com.smartcattle.core_service.domain.operations.feed.FeedDtos.Frequency;
+import com.smartcattle.core_service.domain.operations.feed.FeedService;
+import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
+import com.smartcattle.core_service.domain.operations.shared.OperationsPolicy;
+import com.smartcattle.core_service.domain.operations.shared.OperationsRepository.Table;
+import com.smartcattle.core_service.domain.operations.vaccination.VaccinationDtos;
+import com.smartcattle.core_service.domain.operations.vaccination.VaccinationDtos.TargetScope;
+import com.smartcattle.core_service.domain.operations.vaccination.VaccinationDtos.VaccinationSchedule;
+import com.smartcattle.core_service.domain.operations.vaccination.VaccinationRepository;
+import com.smartcattle.core_service.domain.operations.vaccination.VaccinationService;
+import com.smartcattle.core_service.domain.operations.work.WorkService.WorkTask;
+import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.CreateRequest;
+import com.smartcattle.core_service.domain.operations.work.WorkTaskLifecycleService;
+import com.smartcattle.core_service.domain.operations.work.WorkTaskRequestDecoder;
+import java.util.UUID;
+import java.util.HashSet;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.json.JsonMapper;
+
+@Component
+@RequiredArgsConstructor
+public class AgentScheduleActionTools {
+    private final WorkTaskRequestDecoder workDecoder;
+    private final WorkTaskLifecycleService workService;
+    private final FeedService feedService;
+    private final VaccinationRepository vaccinationRepository;
+    private final VaccinationService vaccinationService;
+    private final OperationsPolicy policy;
+    private final OperationsClock clock;
+    private final JsonMapper json;
+
+    AgentActionToolRegistry.ValidatedAction validateWork(UUID farmId, CreateRequest request) {
+        CreateRequest canonical = workDecoder.create(json.readTree(json.writeValueAsString(request)));
+        if (!canonical.equals(request)) {
+            throw new AppException(ErrorCode.INVALID_INPUT, "Work task payload is not canonical");
+        }
+        OperationsPolicy.valid(canonical.scheduledAt().isAfter(clock.now()),
+                "Work task must be scheduled in the future");
+        policy.assignee(farmId, canonical.assignedMembershipId());
+        return new AgentActionToolRegistry.ValidatedAction(new AgentActionCommand.WorkTask(canonical),
+                "FARM", farmId, canonical);
+    }
+
+    ExecutionResult executeWork(UUID farmId, UUID proposalId, CreateRequest request) {
+        WorkTask created = workService.create(farmId, "agent-proposal:" + proposalId, request);
+        return new ExecutionResult("WORK_TASK", created.id(), created.createdAt());
+    }
+
+    AgentActionToolRegistry.ValidatedAction validateFeeding(UUID farmId, FeedDtos.ScheduleRequest request) {
+        if (request == null || request.feedTypeId() == null || request.plannedQuantity() == null
+                || request.scheduledTime() == null || request.startDate() == null
+                || request.endDate() == null || request.frequency() == null) {
+            throw new AppException(ErrorCode.INVALID_INPUT, "Feeding schedule has missing fields");
+        }
+        OperationsPolicy.valid(request.plannedQuantity().signum() > 0
+                && request.plannedQuantity().precision() <= 12, "Invalid feeding quantity");
+        OperationsPolicy.valid(request.startDate().atTime(request.scheduledTime()).isAfter(clock.now()),
+                "Feeding schedule must start in the future");
+        OperationsPolicy.valid(!request.endDate().isBefore(request.startDate()), "Invalid feeding date range");
+        OperationsPolicy.valid(request.frequency() != Frequency.ONCE
+                || request.startDate().equals(request.endDate()), "ONCE requires equal start/end date");
+        policy.scope(farmId, request.barnId(), request.productionBatchId(), false);
+        FeedType type = feedService.get(farmId, request.feedTypeId(), Table.FEED_TYPE, FeedType.class);
+        OperationsPolicy.available(type.status() == FeedStatus.ACTIVE, "Feed type inactive");
+        policy.assignee(farmId, request.assignedMembershipId());
+        UUID targetId = request.barnId() == null ? request.productionBatchId() : request.barnId();
+        String targetKind = request.barnId() == null ? "PRODUCTION_BATCH" : "BARN";
+        return new AgentActionToolRegistry.ValidatedAction(new AgentActionCommand.FeedingSchedule(request),
+                targetKind, targetId, request);
+    }
+
+    ExecutionResult executeFeeding(UUID farmId, UUID proposalId, FeedDtos.ScheduleRequest request) {
+        FeedSchedule created = feedService.createSchedule(farmId, "agent-proposal:" + proposalId, request);
+        return new ExecutionResult("FEEDING_SCHEDULE", created.id(), created.createdAt());
+    }
+
+    AgentActionToolRegistry.ValidatedAction validateVaccination(UUID farmId,
+            VaccinationDtos.ScheduleRequest request) {
+        if (request == null || request.targetScope() != TargetScope.CATTLE || request.barnId() != null
+                || request.cattleIds() == null || request.cattleIds().isEmpty()
+                || request.cattleIds().size() > 20 || request.cattleIds().contains(null)
+                || new HashSet<>(request.cattleIds()).size() != request.cattleIds().size()
+                || request.status() != null || request.scheduledDate() == null
+                || request.vaccineName() == null || request.vaccineName().isBlank()
+                || request.vaccineName().length() > 150
+                || request.preventedDisease() == null || request.preventedDisease().isBlank()
+                || request.preventedDisease().length() > 200
+                || request.plannedDosage() == null || request.plannedDosage().isBlank()
+                || request.plannedDosage().length() > 500) {
+            throw new AppException(ErrorCode.INVALID_INPUT, "Invalid explicit-cattle vaccination schedule");
+        }
+        OperationsPolicy.valid(request.scheduledDate().isAfter(clock.now().toLocalDate()),
+                "Vaccination date must be in the future");
+        policy.assignee(farmId, request.assignedMembershipId());
+        vaccinationRepository.resolve(farmId, TargetScope.CATTLE, null, request.cattleIds());
+        return new AgentActionToolRegistry.ValidatedAction(new AgentActionCommand.VaccinationSchedule(request),
+                "FARM", farmId, request);
+    }
+
+    ExecutionResult executeVaccination(UUID farmId, UUID proposalId,
+            VaccinationDtos.ScheduleRequest request) {
+        VaccinationSchedule created = vaccinationService.createSchedule(farmId,
+                "agent-proposal:" + proposalId, request);
+        return new ExecutionResult("VACCINATION_SCHEDULE", created.id(), created.createdAt());
+    }
+}

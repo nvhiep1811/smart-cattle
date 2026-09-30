@@ -6,6 +6,7 @@ import com.smartcattle.core_service.domain.operations.feed.FeedDtos.Frequency;
 import com.smartcattle.core_service.domain.operations.feed.FeedDtos.ScheduleStatus;
 import com.smartcattle.core_service.domain.operations.vaccination.VaccinationDtos.TargetScope;
 import com.smartcattle.core_service.domain.operations.vaccination.VaccinationDtos.TargetStatus;
+import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.SourceType;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -53,5 +54,8 @@ public final class SyncOperationProjections {
 
     public record OfflineWorkTask(UUID id, UUID farmId, UUID feedingScheduleId, UUID careScheduleId,
             UUID vaccinationScheduleId, LocalDateTime scheduledAt, UUID assignedMembershipId,
-            String status, UUID createdBy, Instant createdAt, Instant updatedAt) { }
+            String status, UUID createdBy, Instant createdAt, Instant updatedAt,
+            SourceType sourceType, String title, String description, LocalDateTime dueAt, Priority priority,
+            int progressPercent, String progressNote, String result, String cancellationReason,
+            LocalDateTime startedAt, LocalDateTime completedAt, long version) { }
 }
