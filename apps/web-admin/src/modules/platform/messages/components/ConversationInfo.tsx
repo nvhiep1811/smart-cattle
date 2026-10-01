@@ -1,9 +1,12 @@
 import React from 'react';
-import { CalendarDays, MapPin, Plus, Ticket, UserRound } from 'lucide-react';
+import { Link, useLocation } from 'react-router-dom';
+import { BadgeCheck, CalendarDays, MapPin, UserRound } from 'lucide-react';
 import type { PlatformFarm } from '@/api/admin/farms';
 import type { Conversation } from '@/api/admin/support';
 import { FarmStatusBadge } from '@/components/domain/FarmStatusBadge';
-import { Button } from '@/components/ui/Button';
+import { MEMBER_ROLE, ticketCode } from '@/components/domain/ticketLabels';
+import { useTicketPage } from '@/hooks/queries/admin/useSupportTickets';
+import { DESK_STATUS } from '@/modules/platform/tickets/statusLabels';
 import { formatDate, formatDateTime, formatInboxTime } from '@/utils/format';
 
 const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
@@ -26,6 +29,66 @@ const Row: React.FC<{ icon: React.ReactNode; label: string; children: React.Reac
     <span className="text-ink font-medium break-words">{children}</span>
   </div>
 );
+
+const FARM_TICKET_PREVIEW = 3;
+
+/** The farm's latest tickets (newest activity first) and a link to all of them. */
+const FarmTickets: React.FC<{ farmId: string }> = ({ farmId }) => {
+  const { pathname } = useLocation();
+  const tickets = useTicketPage({ farmId }, 0, FARM_TICKET_PREVIEW);
+  const items = tickets.data?.items ?? [];
+
+  if (tickets.isLoading) {
+    return (
+      <div className="h-16 rounded-2xl bg-surface-sunken animate-pulse" aria-label="Đang tải" />
+    );
+  }
+  if (tickets.error) {
+    return <p className="m-0 text-xs leading-4 text-danger">Không tải được đơn hỗ trợ của trại.</p>;
+  }
+  return (
+    <div className="flex flex-col gap-1">
+      {items.length === 0 ? (
+        <p className="m-0 text-xs leading-4 text-ink-muted">Trại chưa gửi đơn hỗ trợ nào.</p>
+      ) : (
+        <ul className="m-0 list-none p-0">
+          {items.map((t) => (
+            <li key={t.id}>
+              <Link
+                to={`/tickets/${t.id}`}
+                className="flex flex-col gap-0.5 rounded-lg py-2 no-underline hover:bg-surface-sunken"
+              >
+                <span className="truncate text-[13px] font-semibold leading-[18px] text-ink">
+                  {t.title}
+                </span>
+                <span className="flex items-center gap-1.5 text-[11px] leading-4 text-ink-muted">
+                  <span className="font-mono font-bold">{ticketCode(t.id)}</span>
+                  <span aria-hidden>·</span>
+                  <span
+                    aria-hidden
+                    className={`h-1.5 w-1.5 rounded-full ${DESK_STATUS[t.status].dot}`}
+                  />
+                  {DESK_STATUS[t.status].label}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      {items.length > 0 && (
+        <Link
+          to={`/tickets/farm/${farmId}`}
+          state={{ from: pathname, label: 'Tin nhắn' }}
+          className="mt-1 w-fit text-xs font-bold leading-4 text-brand-ink no-underline hover:underline"
+        >
+          Xem tất cả đơn của trại
+          {(tickets.data?.page.totalElements ?? 0) > items.length &&
+            ` (${tickets.data?.page.totalElements})`}
+        </Link>
+      )}
+    </div>
+  );
+};
 
 interface ConversationInfoProps {
   conversation: Conversation;
@@ -76,30 +139,21 @@ export const ConversationInfo: React.FC<ConversationInfoProps> = ({ conversation
       </Section>
 
       <Section title="Người gửi">
-        <Row icon={<UserRound className={icon} />} label="Mở hội thoại">
+        <Row icon={<UserRound className={icon} />} label="Họ tên">
+          {conversation.openedByName}
+        </Row>
+        <Row icon={<BadgeCheck className={icon} />} label="Vai trò">
+          {conversation.openedByRole
+            ? MEMBER_ROLE[conversation.openedByRole]
+            : 'Không còn trong trại'}
+        </Row>
+        <Row icon={<CalendarDays className={icon} />} label="Mở hội thoại">
           {formatDateTime(conversation.createdAt)}
         </Row>
-        <p className="m-0 text-xs leading-4 text-ink-muted">
-          Họ tên, số điện thoại và email người gửi chưa khả dụng: API hội thoại mới trả mã người
-          dùng.
-        </p>
       </Section>
 
-      <Section title="Ticket liên quan">
-        <p className="m-0 flex items-center gap-2 text-xs leading-4 text-ink-muted">
-          <Ticket className="w-4 h-4 shrink-0" aria-hidden="true" />
-          Chưa có ticket nào gắn với hội thoại này.
-        </p>
-        <Button
-          variant="secondary"
-          size="sm"
-          className="self-start"
-          disabled
-          title="Chờ backend hỗ trợ chuyển hội thoại thành ticket"
-          icon={<Plus className="w-4 h-4" aria-hidden="true" />}
-        >
-          Tạo ticket
-        </Button>
+      <Section title="Đơn hỗ trợ của trại">
+        <FarmTickets farmId={conversation.farmId} />
       </Section>
     </div>
   );

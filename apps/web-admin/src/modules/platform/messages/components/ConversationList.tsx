@@ -7,6 +7,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { QueryState } from '@/components/ui/QueryState';
 import { formatInboxTime } from '@/utils/format';
+import { Select } from '@/components/ui/Select';
 
 // Case- and accent-insensitive match, so "dong xanh" finds "Đồng Xanh".
 const fold = (text: string) =>
@@ -86,19 +87,16 @@ export const ConversationList: React.FC<ConversationListProps> = ({
           <label htmlFor="inbox-farm" className="text-xs leading-4 font-bold text-ink-muted">
             Trang trại
           </label>
-          <select
+          <Select
             id="inbox-farm"
             value={farmFilter ?? ''}
-            onChange={(e) => onFarmFilterChange(e.target.value || undefined)}
-            className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-line-strong bg-surface text-sm leading-5 font-medium text-ink focus-visible:outline-2 focus-visible:outline-focus"
-          >
-            <option value="">Tất cả trang trại</option>
-            {farmOptions.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.name}
-              </option>
-            ))}
-          </select>
+            onChange={(v) => onFarmFilterChange(v || undefined)}
+            options={[
+              { value: '', label: 'Tất cả trang trại' },
+              ...farmOptions.map((f) => ({ value: f.id, label: f.name })),
+            ]}
+            className="flex-1"
+          />
         </div>
       </div>
 

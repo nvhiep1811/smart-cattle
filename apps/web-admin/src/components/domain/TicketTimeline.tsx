@@ -1,7 +1,9 @@
 import React, { useMemo } from 'react';
-import { CheckCircle2, Lock, Star } from 'lucide-react';
-import type { TicketDetail, TicketMessage } from '@/api/tickets';
+import { CheckCircle2, Lock, RotateCcw, Wrench } from 'lucide-react';
+import type { TicketDetail, TicketEvent, TicketMessage } from '@/api/tickets';
 import { formatDayLabel, formatTime } from '@/utils/format';
+import { RatingStars } from './RatingStars';
+import { TicketAttachments } from './TicketAttachments';
 
 interface TimelineProps {
   ticket: TicketDetail;
@@ -11,30 +13,44 @@ interface TimelineProps {
   /** Wording for the viewer; the farm portal says "Bạn", the admin desk the customer's name. */
   memberLabel?: string;
   supportLabel?: string;
+  /** Who reads the timeline; words the lifecycle marks for the member or for support. */
+  audience?: 'member' | 'admin';
+  /** A last, open-ended entry saying who the ticket is waiting on ("Chờ bạn phản hồi"). */
+  tail?: { title: string; sub: string; tone: 'warning' | 'brand' };
+  /**
+   * Lifecycle steps from the audit log (admin desk). Without them the timeline shows only the latest
+   * resolution and the close, read from the ticket itself.
+   */
+  events?: TicketEvent[];
 }
+
+type EventTone = 'brand' | 'muted' | 'warning';
+type EventIcon = 'check' | 'lock' | 'wrench' | 'reopen';
 
 type Entry =
   | { kind: 'origin'; at: string }
   | { kind: 'message'; at: string; message: TicketMessage; fromMember: boolean; result: boolean }
-  | {
-      kind: 'event';
-      at: string;
-      tone: 'brand' | 'muted';
-      icon: 'check' | 'lock';
-      text: React.ReactNode;
-    };
+  | { kind: 'event'; at: string; tone: EventTone; icon: EventIcon; text: React.ReactNode };
 
-const Stars = ({ value }: { value: number }) => (
-  <span aria-label={`${value}/5 sao`} className="inline-flex gap-px align-[-2px]">
-    {[1, 2, 3, 4, 5].map((n) => (
-      <Star
-        key={n}
-        className={`h-3 w-3 ${n <= value ? 'fill-amber-400 text-amber-400' : 'text-line-strong'}`}
-        aria-hidden
-      />
-    ))}
-  </span>
-);
+const EVENT_ICONS: Record<EventIcon, React.ReactNode> = {
+  check: <CheckCircle2 className="h-3.5 w-3.5" />,
+  lock: <Lock className="h-3 w-3" />,
+  wrench: <Wrench className="h-3 w-3" />,
+  reopen: <RotateCcw className="h-3 w-3" />,
+};
+
+const EVENT_TONES: Record<EventTone, { dot: string; text: string }> = {
+  brand: { dot: 'bg-brand text-on-brand', text: 'text-brand-ink' },
+  muted: { dot: 'bg-surface-sunken text-ink-muted', text: 'text-ink-muted' },
+  warning: {
+    dot: 'bg-[color-mix(in_srgb,var(--color-warning)_14%,var(--color-surface))] text-warning',
+    text: 'text-warning',
+  },
+};
+
+// Entries at the same instant keep a reading order: the request, then a step, then the message it
+// came with (a "Chưa ổn" step and its reason are written together).
+const RANK: Record<Entry['kind'], number> = { origin: 0, event: 1, message: 2 };
 
 const Marker = ({ initials, support }: { initials: string; support: boolean }) => (
   <span
@@ -57,8 +73,26 @@ export const TicketTimeline: React.FC<TimelineProps> = ({
   memberInitials,
   memberLabel = 'Bạn',
   supportLabel = 'Hỗ trợ SmartCattle',
+  audience = 'member',
+  tail,
+  events,
 }) => {
   const entries = useMemo(() => {
+    const closeText = (): React.ReactNode =>
+      ticket.closeReason === 'MEMBER_ACCEPTED' ? (
+        <>
+          {memberLabel} xác nhận đã ổn{' '}
+          {ticket.rating ? <RatingStars value={ticket.rating} /> : null}, yêu cầu đã đóng
+        </>
+      ) : ticket.closeReason === 'AUTO' ? (
+        'Không có xác nhận sau 72 giờ, yêu cầu tự đóng'
+      ) : audience === 'admin' ? (
+        'Bạn đã đóng yêu cầu'
+      ) : (
+        'Hỗ trợ đã đóng yêu cầu'
+      );
+    const support = audience === 'admin' ? 'Bạn' : 'Hỗ trợ';
+    const waiting = `chờ ${audience === 'admin' ? 'khách' : 'bạn'} xác nhận`;
     const resolvedAt = ticket.resolvedAt ?? (ticket.status === 'CLOSED' ? ticket.closedAt : null);
     const resultId =
       resolvedAt &&
@@ -75,41 +109,62 @@ export const TicketTimeline: React.FC<TimelineProps> = ({
         result: m.id === resultId,
       })),
     ];
-    if (ticket.resolvedAt) {
-      list.push({
-        kind: 'event',
-        at: ticket.resolvedAt,
-        tone: 'brand',
-        icon: 'check',
-        text: ticket.status === 'RESOLVED' ? 'Đã giải quyết, chờ bạn xác nhận' : 'Đã giải quyết',
+    if (events) {
+      events.forEach((e, i) => {
+        const last = i === events.length - 1;
+        const step = (tone: EventTone, icon: EventIcon, text: React.ReactNode) =>
+          list.push({ kind: 'event', at: e.at, tone, icon, text });
+        switch (e.type) {
+          case 'ACCEPTED':
+            step('muted', 'wrench', `${support} đã nhận xử lý`);
+            break;
+          case 'RESOLVED':
+            step(
+              'brand',
+              'check',
+              last && ticket.status === 'RESOLVED' ? `Đã giải quyết, ${waiting}` : 'Đã giải quyết',
+            );
+            break;
+          case 'REOPENED':
+            step(
+              'warning',
+              'reopen',
+              e.actorRole === 'MEMBER'
+                ? `${memberLabel} báo chưa ổn, yêu cầu mở lại`
+                : `${support} đã mở lại xử lý`,
+            );
+            break;
+          default:
+            step('muted', 'lock', closeText());
+        }
       });
+    } else {
+      if (ticket.resolvedAt) {
+        list.push({
+          kind: 'event',
+          at: ticket.resolvedAt,
+          tone: 'brand',
+          icon: 'check',
+          text: ticket.status === 'RESOLVED' ? `Đã giải quyết, ${waiting}` : 'Đã giải quyết',
+        });
+      }
+      if (ticket.status === 'CLOSED' && ticket.closedAt) {
+        list.push({
+          kind: 'event',
+          at: ticket.closedAt,
+          tone: 'muted',
+          icon: 'lock',
+          text: closeText(),
+        });
+      }
     }
-    if (ticket.status === 'CLOSED' && ticket.closedAt) {
-      list.push({
-        kind: 'event',
-        at: ticket.closedAt,
-        tone: 'muted',
-        icon: 'lock',
-        text:
-          ticket.closeReason === 'MEMBER_ACCEPTED' ? (
-            <>
-              {memberLabel} xác nhận đã ổn {ticket.rating ? <Stars value={ticket.rating} /> : null},
-              yêu cầu đã đóng
-            </>
-          ) : ticket.closeReason === 'AUTO' ? (
-            'Không có xác nhận sau 72 giờ, yêu cầu tự đóng'
-          ) : (
-            'Hỗ trợ đã đóng yêu cầu'
-          ),
-      });
-    }
-    list.sort((a, b) => a.at.localeCompare(b.at));
+    list.sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || RANK[a.kind] - RANK[b.kind]);
     // Day dividers: a label wherever the calendar day changes.
     return list.map((entry, i) => {
       const day = formatDayLabel(entry.at);
       return { entry, day, newDay: i === 0 || day !== formatDayLabel(list[i - 1].at) };
     });
-  }, [ticket, messages, memberLabel]);
+  }, [ticket, messages, memberLabel, audience, events]);
 
   return (
     <ol className="relative m-0 flex list-none flex-col gap-4 p-0">
@@ -131,20 +186,12 @@ export const TicketTimeline: React.FC<TimelineProps> = ({
               <li className="relative grid grid-cols-[28px_minmax(0,1fr)] items-center gap-3">
                 <span
                   aria-hidden
-                  className={`relative z-[1] mx-auto flex h-[22px] w-[22px] items-center justify-center rounded-full shadow-[0_0_0_4px_var(--color-surface)] ${
-                    entry.tone === 'brand'
-                      ? 'bg-brand text-on-brand'
-                      : 'bg-surface-sunken text-ink-muted'
-                  }`}
+                  className={`relative z-[1] mx-auto flex h-[22px] w-[22px] items-center justify-center rounded-full shadow-[0_0_0_4px_var(--color-surface)] ${EVENT_TONES[entry.tone].dot}`}
                 >
-                  {entry.icon === 'check' ? (
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                  ) : (
-                    <Lock className="h-3 w-3" />
-                  )}
+                  {EVENT_ICONS[entry.icon]}
                 </span>
                 <span
-                  className={`flex items-baseline gap-2 text-[13px] font-semibold ${entry.tone === 'brand' ? 'text-brand-ink' : 'text-ink-muted'}`}
+                  className={`flex items-baseline gap-2 text-[13px] font-semibold ${EVENT_TONES[entry.tone].text}`}
                 >
                   <span className="min-w-0">{entry.text}</span>
                   <span className="ml-auto shrink-0 text-xs font-normal tabular-nums text-ink-muted">
@@ -187,6 +234,18 @@ export const TicketTimeline: React.FC<TimelineProps> = ({
               </p>
             </div>
           );
+        } else if (entry.message.kind === 'REOPEN_REASON') {
+          body = (
+            <div className="flex flex-col gap-2 rounded-[10px] border border-[color-mix(in_srgb,var(--color-warning)_35%,transparent)] bg-[color-mix(in_srgb,var(--color-warning)_7%,var(--color-surface))] px-3 py-2.5">
+              <span className="inline-flex items-center gap-1.5 text-[13px] font-extrabold text-warning">
+                <RotateCcw className="h-[15px] w-[15px]" aria-hidden />
+                Lý do chưa ổn
+              </span>
+              <p className="m-0 whitespace-pre-wrap text-sm leading-[21px] text-ink">
+                {entry.message.content}
+              </p>
+            </div>
+          );
         } else if (entry.result) {
           body = (
             <div className="flex flex-col gap-2 rounded-[10px] border border-brand/35 bg-brand-soft/60 px-3 py-2.5">
@@ -215,11 +274,32 @@ export const TicketTimeline: React.FC<TimelineProps> = ({
               <div className="flex min-w-0 flex-col gap-2 pt-1">
                 {header}
                 {body}
+                {entry.kind === 'message' && (
+                  <TicketAttachments items={entry.message.attachments} />
+                )}
               </div>
             </li>
           </React.Fragment>
         );
       })}
+      {tail && (
+        <li className="relative grid grid-cols-[28px_minmax(0,1fr)] items-start gap-3">
+          <span
+            aria-hidden
+            className={`relative z-[1] mx-auto mt-0.5 h-[18px] w-[18px] rounded-full border-[3.5px] bg-surface shadow-[0_0_0_4px_var(--color-surface)] ${
+              tail.tone === 'warning' ? 'border-[#f97316]' : 'border-brand'
+            }`}
+          />
+          <span className="flex flex-col gap-0.5">
+            <strong
+              className={`text-[13px] font-bold ${tail.tone === 'warning' ? 'text-warning' : 'text-brand-ink'}`}
+            >
+              {tail.title}
+            </strong>
+            <span className="text-[13px] text-ink-muted">{tail.sub}</span>
+          </span>
+        </li>
+      )}
     </ol>
   );
 };

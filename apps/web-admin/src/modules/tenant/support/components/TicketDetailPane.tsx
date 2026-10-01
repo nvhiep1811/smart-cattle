@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ChevronLeft, Info, Lock } from 'lucide-react';
 import { ChatComposer } from '@/components/domain/ChatComposer';
 import { TicketStepper } from '@/components/domain/TicketStepper';
+import { TicketStripe } from '@/components/domain/TicketStripe';
 import { TicketTimeline } from '@/components/domain/TicketTimeline';
 import {
   TICKET_CATEGORY,
@@ -22,19 +23,6 @@ import { RateTicketDialog } from './RateTicketDialog';
 import { ReopenReasonForm } from './ReopenReasonForm';
 import { TicketActionBar } from './TicketActionBar';
 import { TicketInfoMenu } from './TicketInfoMenu';
-
-/** Diagonal brand stripe under the action bar (the "shipping label" edge of the design). */
-const Stripe = () => (
-  <div
-    aria-hidden
-    className="h-[3px] shrink-0"
-    style={{
-      backgroundImage:
-        'repeating-linear-gradient(45deg, var(--color-brand) 0 16px, transparent 16px 24px, color-mix(in srgb, var(--color-brand) 45%, var(--color-surface)) 24px 40px, transparent 40px 48px)',
-      backgroundSize: '68px 3px',
-    }}
-  />
-);
 
 const Note = ({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) => (
   <div className="flex items-center gap-2 rounded-lg bg-surface-sunken px-3 py-2.5 text-xs text-ink-muted">
@@ -122,7 +110,7 @@ export const TicketDetailPane: React.FC<{ ticketId: string }> = ({ ticketId }) =
                   onNotOk={() => setReopening(true)}
                   onCancelReopen={() => setReopening(false)}
                 />
-                <Stripe />
+                <TicketStripe />
               </div>
 
               <div className="flex min-h-0 flex-1 flex-col">

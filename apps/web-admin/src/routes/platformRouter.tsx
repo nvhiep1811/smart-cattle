@@ -12,6 +12,8 @@ const tabs: Record<string, React.LazyExoticComponent<React.FC>> = {
   // Optional id opens one conversation: /messages/:conversationId
   'messages/:conversationId?': lazy(() => import('@/modules/platform/messages/pages/MessagesPage')),
   'tickets/:ticketId?': lazy(() => import('@/modules/platform/tickets/pages/TicketsPage')),
+  // Every ticket of one farm, linked from a conversation's side panel.
+  'tickets/farm/:farmId': lazy(() => import('@/modules/platform/tickets/pages/FarmTicketsPage')),
   settings: lazy(() => import('@/modules/platform/settings/pages/SettingsPage')),
 };
 

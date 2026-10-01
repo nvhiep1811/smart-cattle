@@ -2,9 +2,12 @@ import { apiRequest, type PageResponse } from '@/api/http';
 import {
   TICKET_MESSAGE_PAGE_SIZE,
   type TicketCategory,
+  type TicketCloseReason,
   type TicketDetail,
+  type TicketEvent,
   type TicketMessage,
   type TicketPriority,
+  type TicketStats,
   type TicketStatus,
   type TicketSummary,
 } from '@/api/tickets';
@@ -12,10 +15,34 @@ import {
 // Contract: docs/api/openapi-support-v1.yaml (admin support tickets). Shared types live in api/tickets.ts.
 export * from '@/api/tickets';
 
-export const listTickets = (params: { page: number; status?: TicketStatus; farmId?: string }) =>
+export interface TicketListFilter {
+  status?: TicketStatus;
+  farmId?: string;
+  closeReason?: TicketCloseReason;
+  /** Closed at or after this ISO instant. */
+  closedFrom?: string;
+  /** Title, farm name or ticket code ("#7F3A2C"); matched on the server. */
+  q?: string;
+}
+
+export const TICKET_PAGE_SIZE = 20;
+
+export const listTickets = ({
+  page,
+  size = TICKET_PAGE_SIZE,
+  ...filter
+}: TicketListFilter & { page: number; size?: number }) =>
   apiRequest<PageResponse<TicketSummary>>('/admin/support-tickets', {
-    query: { page: params.page, size: 20, status: params.status, farmId: params.farmId },
+    query: { page, size, ...filter, q: filter.q?.trim() || undefined },
   });
+
+/** Closed-ticket numbers for the whole platform (or one farm), not just the loaded pages. */
+export const getTicketStats = (params: { farmId?: string; closedFrom?: string } = {}) =>
+  apiRequest<TicketStats>('/admin/support-tickets/stats', { query: params });
+
+/** Lifecycle steps from the audit log, oldest first. */
+export const listTicketEvents = (id: string) =>
+  apiRequest<TicketEvent[]>(`/admin/support-tickets/${id}/events`);
 
 export const getTicket = (id: string) => apiRequest<TicketDetail>(`/admin/support-tickets/${id}`);
 

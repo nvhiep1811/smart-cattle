@@ -9,7 +9,11 @@ export type TicketStatus = components['schemas']['TicketStatus'];
 export type TicketCategory = components['schemas']['TicketCategory'];
 export type TicketPriority = components['schemas']['TicketPriority'];
 export type TicketQuota = components['schemas']['TicketQuota'];
-export type TicketCloseReason = NonNullable<TicketSummary['closeReason']>;
+export type TicketCloseReason = components['schemas']['TicketCloseReason'];
+export type TicketStats = components['schemas']['TicketStats'];
+export type TicketEvent = components['schemas']['TicketEvent'];
+export type TicketAttachment = components['schemas']['TicketAttachment'];
+export type MemberRole = components['schemas']['MemberRole'];
 
 export const TICKET_MESSAGE_PAGE_SIZE = 50;
 

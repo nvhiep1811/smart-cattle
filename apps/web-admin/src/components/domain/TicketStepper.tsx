@@ -13,15 +13,15 @@ interface Step {
  * The five-stage ticket lifecycle as seen by the farm owner:
  * sent → in progress → resolved → you confirm → closed.
  */
-const stepsFor = (t: TicketDetail): { steps: Step[]; current: number } => {
+const stepsFor = (t: TicketDetail, memberLabel: string): { steps: Step[]; current: number } => {
   const accepted = t.closeReason === 'MEMBER_ACCEPTED';
   const steps: Step[] = [
     { icon: Send, label: 'Đã gửi yêu cầu', time: formatShortDateTime(t.createdAt) },
-    { icon: Wrench, label: 'Đang xử lý' },
+    { icon: Wrench, label: 'Đang xử lý', time: formatShortDateTime(t.acceptedAt) },
     { icon: Check, label: 'Đã giải quyết', time: formatShortDateTime(t.resolvedAt) },
     {
       icon: Hand,
-      label: t.closeReason === 'AUTO' ? 'Tự xác nhận' : 'Bạn xác nhận',
+      label: t.closeReason === 'AUTO' ? 'Tự xác nhận' : `${memberLabel} xác nhận`,
       time: t.autoCloseAt
         ? `trước ${formatShortDateTime(t.autoCloseAt).split(' ')[1]}`
         : accepted
@@ -38,9 +38,15 @@ const stepsFor = (t: TicketDetail): { steps: Step[]; current: number } => {
   return { steps, current };
 };
 
-/** Icon-over-label stepper; completed stages are outlined, the current one filled. */
-export const TicketStepper: React.FC<{ ticket: TicketDetail }> = ({ ticket }) => {
-  const { steps, current } = stepsFor(ticket);
+/**
+ * Icon-over-label stepper; completed stages are outlined, the current one filled.
+ * `memberLabel` names who confirms: "Bạn" in the farm portal, "Khách" on the admin desk.
+ */
+export const TicketStepper: React.FC<{ ticket: TicketDetail; memberLabel?: string }> = ({
+  ticket,
+  memberLabel = 'Bạn',
+}) => {
+  const { steps, current } = stepsFor(ticket, memberLabel);
   return (
     <ol aria-label="Tiến trình yêu cầu" className="m-0 grid list-none grid-cols-5 p-0">
       {steps.map((step, i) => {

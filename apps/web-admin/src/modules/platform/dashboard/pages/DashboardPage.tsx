@@ -13,6 +13,7 @@ import { RegionSection } from '../components/RegionSection';
 import { RevenueByMonthCard } from '../components/RevenueByMonthCard';
 import { RevenueByPlanCard } from '../components/RevenueByPlanCard';
 import { PERIODS, periodRange, type PeriodKey } from '../period';
+import { Select } from '@/components/ui/Select';
 
 // Design: "Dashboard tổng · Có dữ liệu" — https://claude.ai/artifact/B7xvqgUidP2a3RNhjZHMXW
 export const DashboardPage: React.FC = () => {
@@ -30,18 +31,14 @@ export const DashboardPage: React.FC = () => {
             <label htmlFor="dashboard-period" className="text-xs leading-4 font-bold text-ink">
               Kỳ
             </label>
-            <select
+            <Select
               id="dashboard-period"
+              size="sm"
+              align="end"
               value={period}
-              onChange={(e) => setPeriod(e.target.value as PeriodKey)}
-              className="text-sm px-3 py-2 border border-line-strong rounded-xl bg-surface text-ink focus-visible:outline-2 focus-visible:outline-focus"
-            >
-              {PERIODS.map((p) => (
-                <option key={p.key} value={p.key}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
+              onChange={setPeriod}
+              options={PERIODS.map((p) => ({ value: p.key, label: p.label }))}
+            />
             <Button
               variant="secondary"
               size="sm"

@@ -1,4 +1,4 @@
-import type { TicketCategory, TicketPriority, TicketStatus } from '@/api/tickets';
+import type { MemberRole, TicketCategory, TicketPriority, TicketStatus } from '@/api/tickets';
 import type { BadgeTone } from '@/components/ui/Badge';
 
 // Vietnamese labels for ticket enums, shared by the ticket list, detail and badges.
@@ -28,6 +28,22 @@ export const TICKET_PRIORITY: Record<TicketPriority, string> = {
   NORMAL: 'Thường',
   HIGH: 'Cao',
 };
+
+/** The sender's role in their farm. */
+export const MEMBER_ROLE: Record<MemberRole, string> = {
+  FARM_OWNER: 'Chủ trại',
+  FIELD_WORKER: 'Nhân viên trại',
+};
+
+/** Rail initials from a Vietnamese name: the last two words, "Nguyễn Văn Hùng" → "VH". */
+export const initialsOf = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(-2)
+    .map((w) => w[0])
+    .join('')
+    .toLocaleUpperCase('vi') || 'K';
 
 /** Short, human-readable ticket code shown in lists and headers: "#7F3A2C". */
 export const ticketCode = (id: string) => `#${id.replace(/-/g, '').slice(0, 6).toUpperCase()}`;
