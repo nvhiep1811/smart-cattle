@@ -61,6 +61,8 @@ class InferenceRuntime:
                     processing_time_ms=round((perf_counter() - started) * 1000, 3),
                     disclaimer='Preliminary image-based support only; not a clinical diagnosis or treatment recommendation.',
                 ))
+            except VisionError:
+                raise
             except Exception as exc:
                 logger.error('Inference failed or produced an invalid response.')
                 raise VisionError(500, 'INFERENCE_FAILED', 'Image assessment could not be completed.') from exc

@@ -10,6 +10,8 @@ import numpy as np
 import onnxruntime as ort
 from PIL import Image
 
+from .errors import VisionError
+
 logger = logging.getLogger(__name__)
 
 
@@ -20,32 +22,53 @@ class OnnxInferenceBackend:
         self,
         session: ort.InferenceSession,
         metadata: Mapping[str, object],
+        *,
+        max_resize_pixels: int = 20_000_000,
     ):
         self.session: ort.InferenceSession | None = session
         self.metadata = metadata
-        self.input_name = session.get_inputs()[0].name
-        self.output_name = session.get_outputs()[0].name
+        inputs, outputs = session.get_inputs(), session.get_outputs()
+        if len(inputs) != 1 or len(outputs) != 1 or not isinstance(metadata, Mapping):
+            raise ValueError("Unsupported ONNX model contract")
+        self.input_name = inputs[0].name
+        self.output_name = outputs[0].name
         self.model_version = str(metadata.get("model_version", "1.0.0")).strip() or "1.0.0"
-
-        input_cfg = metadata.get("input", {})
-        if isinstance(input_cfg, Mapping):
-            self.resize_size = int(input_cfg.get("resize", 256))
-            self.crop_size = int(input_cfg.get("crop", 224))
-            mean_val = input_cfg.get("mean", [0.485, 0.456, 0.406])
-            std_val = input_cfg.get("std", [0.229, 0.224, 0.225])
-            self.mean = np.array(mean_val, dtype=np.float32)
-            self.std = np.array(std_val, dtype=np.float32)
-        else:
-            self.resize_size = 256
-            self.crop_size = 224
-            self.mean = np.array([0.485, 0.456, 0.406], dtype=np.float32)
-            self.std = np.array([0.229, 0.224, 0.225], dtype=np.float32)
-
-        decision_cfg = metadata.get("decision", {})
-        if isinstance(decision_cfg, Mapping):
-            self.threshold = float(decision_cfg.get("lsd_probability_threshold", 0.5))
-        else:
-            self.threshold = 0.5
+        input_cfg, decision_cfg = metadata.get("input"), metadata.get("decision")
+        if not isinstance(input_cfg, Mapping) or not isinstance(decision_cfg, Mapping):
+            raise ValueError("Missing model preprocessing or decision metadata")
+        if (metadata.get("classes") != ["healthy", "lumpy"]
+                or metadata.get("class_to_idx") != {"healthy": 0, "lumpy": 1}
+                or metadata.get("idx_to_label") != {"0": "HEALTHY", "1": "LSD"}
+                or decision_cfg.get("positive_class") != "LSD"
+                or decision_cfg.get("positive_class_index") != 1):
+            raise ValueError("Unsupported model class mapping")
+        self.resize_size, self.crop_size = input_cfg.get("resize"), input_cfg.get("crop")
+        if (type(self.resize_size) is not int or type(self.crop_size) is not int
+                or not 0 < self.crop_size <= self.resize_size
+                or input_cfg.get("channels") != 3 or input_cfg.get("size") != self.crop_size):
+            raise ValueError("Invalid preprocessing dimensions")
+        self.mean = np.asarray(input_cfg.get("mean"), dtype=np.float32)
+        self.std = np.asarray(input_cfg.get("std"), dtype=np.float32)
+        self.threshold = float(decision_cfg.get("lsd_probability_threshold", float("nan")))
+        if (self.mean.shape != (3,) or self.std.shape != (3,)
+                or not np.isfinite(self.mean).all() or not np.isfinite(self.std).all()
+                or not (self.std > 0).all() or not np.isfinite(self.threshold)
+                or not 0 <= self.threshold <= 1):
+            raise ValueError("Invalid normalization or decision threshold")
+        self.max_resize_pixels = max_resize_pixels
+        if type(max_resize_pixels) is not int or max_resize_pixels <= 0:
+            raise ValueError("Resize pixel limit must be positive")
+        if self.resize_size * self.resize_size > max_resize_pixels:
+            raise ValueError("Model preprocessing exceeds the resize pixel limit")
+        input_shape, output_shape = inputs[0].shape, outputs[0].shape
+        # Only the batch dimension may be symbolic; spatial dimensions must match metadata.
+        batch_ok = lambda value: value == 1 or value is None or isinstance(value, str)
+        if (inputs[0].type != "tensor(float)" or outputs[0].type != "tensor(float)"
+                or len(input_shape) != 4 or len(output_shape) != 2
+                or not batch_ok(input_shape[0]) or not batch_ok(output_shape[0])
+                or list(input_shape[1:]) != [3, self.crop_size, self.crop_size]
+                or output_shape[1] != 2):
+            raise ValueError("Model tensors do not match preprocessing and class metadata")
 
     @classmethod
     def from_files(cls, model_path: Path | str, metadata_path: Path | str) -> "OnnxInferenceBackend":
@@ -69,12 +92,12 @@ class OnnxInferenceBackend:
             sess_options=session_opts,
             providers=["CPUExecutionProvider"],
         )
-        return cls(session=session, metadata=metadata)
+        return cls(session=session, metadata=metadata,
+                   max_resize_pixels=int(os.getenv("AI_MAX_IMAGE_PIXELS", "20000000")))
 
     def preprocess(self, image: Image.Image) -> np.ndarray:
         """Preprocess PIL Image matching ImageNet transform (Resize shorter edge -> CenterCrop)."""
-        img = image.convert("RGB")
-        w, h = img.size
+        w, h = image.size
         if w < h:
             new_w = self.resize_size
             new_h = int(round(h * (self.resize_size / w)))
@@ -82,13 +105,14 @@ class OnnxInferenceBackend:
             new_h = self.resize_size
             new_w = int(round(w * (self.resize_size / h)))
 
-        img_resized = img.resize((new_w, new_h), resample=Image.Resampling.BILINEAR)
-
+        if new_w * new_h > self.max_resize_pixels:
+            raise VisionError(413, "IMAGE_TOO_LARGE", "Image exceeds the preprocessing pixel limit.")
         left = (new_w - self.crop_size) // 2
         top = (new_h - self.crop_size) // 2
-        img_cropped = img_resized.crop((left, top, left + self.crop_size, top + self.crop_size))
-
-        arr = np.asarray(img_cropped, dtype=np.float32) / 255.0
+        with image.convert("RGB") as img:
+            with img.resize((new_w, new_h), resample=Image.Resampling.BILINEAR) as resized:
+                with resized.crop((left, top, left + self.crop_size, top + self.crop_size)) as cropped:
+                    arr = np.asarray(cropped, dtype=np.float32) / 255.0
         arr = (arr - self.mean) / self.std
         arr = arr.transpose((2, 0, 1))
         return np.expand_dims(arr, axis=0)
@@ -99,12 +123,22 @@ class OnnxInferenceBackend:
             raise RuntimeError("Inference session has been closed.")
 
         tensor = self.preprocess(image)
+        if not np.isfinite(tensor).all():
+            raise ValueError("Invalid preprocessed model input")
         outputs = self.session.run([self.output_name], {self.input_name: tensor})
-        logits = outputs[0]
+        if len(outputs) != 1:
+            raise ValueError("Invalid number of model outputs")
+        logits = np.asarray(outputs[0])
+        if (logits.shape != (1, 2) or not np.issubdtype(logits.dtype, np.floating)
+                or not np.isfinite(logits).all()):
+            raise ValueError("Invalid model logits")
+        logits = logits.astype(np.float64)
 
         # Numerically stable softmax
         exp_logits = np.exp(logits - np.max(logits, axis=-1, keepdims=True))
         probs = exp_logits / np.sum(exp_logits, axis=-1, keepdims=True)
+        if not np.isfinite(probs).all():
+            raise ValueError("Invalid model probabilities")
         p_lsd = float(probs[0, 1])
 
         if p_lsd >= self.threshold:
