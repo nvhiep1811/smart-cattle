@@ -8,7 +8,7 @@ import { TenantSidebar } from './tenant/TenantSidebar';
  * Pages rebuilt on the design tokens (light/dark, full-bleed panes). Every other tenant page is still a
  * dark mock and keeps its own dark, padded frame until it is rebuilt.
  */
-const TOKEN_PAGES = ['/app/support'];
+const TOKEN_PAGES = ['/app/support', '/app/barns'];
 
 export const AppLayout: React.FC = () => {
   const { pathname } = useLocation();

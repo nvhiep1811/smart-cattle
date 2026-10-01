@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   LifeBuoy,
   Smartphone,
+  Warehouse,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -30,6 +31,7 @@ export const tenantNav: TenantNavGroup[] = [
       { to: '/app', label: 'Bảng điều khiển', icon: LayoutDashboard, end: true },
       { to: '/app/approvals', label: 'Duyệt dữ liệu thực địa', icon: ClipboardCheck },
       { to: '/app/cattle', label: 'Hồ sơ đàn bò', icon: Layers },
+      { to: '/app/barns', label: 'Chuồng trại', icon: Warehouse },
       { to: '/app/reports', label: 'Báo cáo & tăng trọng', icon: BarChart3 },
       { to: '/app/ai-scan', label: 'AI chẩn đoán bệnh', icon: Camera },
       { to: '/app/staff', label: 'Cấp tài khoản mobile', icon: Smartphone },
