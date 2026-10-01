@@ -37,6 +37,7 @@ paths:
       tags: [Support]
       operationId: createSupportTicket
       summary: Create a support ticket
+      description: A newly accepted ticket queues a receipt for its creator and a separate platform notice. Email never contains the ticket title or body; idempotent request replay does not queue another notice.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -238,6 +239,7 @@ paths:
       tags: [Support]
       operationId: replyToSupportTicketAsAdmin
       summary: Add a platform-administrator reply
+      description: A new admin reply queues one creator email containing only the ticket ID, update type and link. Member replies and idempotent replays do not queue this email.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -265,6 +267,7 @@ paths:
       operationId: changeSupportTicketStatus
       summary: Change support-ticket status
       description: Allowed transitions are OPEN→IN_PROGRESS, IN_PROGRESS→RESOLVED, and RESOLVED→IN_PROGRESS or CLOSED. CLOSED is terminal. The expected version prevents stale updates.
+      x-email-notice: A committed admin transition queues one creator update email; assignment and classification do not.
       requestBody:
         required: true
         content:

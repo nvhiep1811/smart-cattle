@@ -8,6 +8,20 @@ info:
     Action routes remain
     disabled by default with APP_AGENT_ACTIONS_ENABLED=false. Confirmation
     alone never creates a business record.
+    In ENFORCE, new conversations, messages, drafts, proposals, first confirmations and
+    first executions require AI_AGENT. Missing capability returns 403
+    FEATURE_NOT_INCLUDED; unresolved policy returns 503
+    SUBSCRIPTION_POLICY_UNAVAILABLE before new work. Authorized history, rejection
+    and successful confirmation/execution replay remain available after downgrade. OFF and
+    OBSERVE do not commercially block calls; global enablement and authorization
+    still apply. Message and natural-language draft inference share the farm's monthly
+    Agent pool when an explicit schema-2 policy is configured; technical throttling is
+    separate: messages 20/minute and drafts 10/minute, each checked by IP and trusted
+    authenticated account independently of selected farm. Shared NAT can hit the IP
+    ceiling. Retries still pass throttling but never consume another monthly unit.
+    Redis unavailable returns 503 rather than allowing inference. Already admitted
+    provider work may finish. Inference retries require the
+    original Idempotency-Key and unchanged input and never dispatch a second call.
 servers:
   - url: /api/v1
 security:
@@ -32,6 +46,7 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /agent/conversations/{id}:
     get:
       tags: [Agent]
@@ -81,9 +96,13 @@ paths:
         non-READ replies have null toolName/data and server-owned text. Advice is
         general reference only, not clinical diagnosis or treatment. No streaming
         is provided. Provider responses not ending in STOP fail closed with 503.
+        Idempotency-Key is required; reuse the same key and content on a lost response.
+        Pending work returns 409 AI_REQUEST_IN_PROGRESS with own operationId/deadline
+        and Retry-After. Never automatically replace a pending key with a new one.
       parameters:
         - $ref: '#/components/parameters/FarmContext'
         - $ref: '#/components/parameters/ConversationId'
+        - $ref: './openapi-core-v1.yaml#/components/parameters/AiRequestKey'
       requestBody:
         required: true
         content:
@@ -99,7 +118,7 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
-        '409': {$ref: '#/components/responses/Error'}
+        '409': {$ref: './openapi-core-v1.yaml#/components/responses/AiRequestConflict'}
         '429': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
   /agent/conversations/{conversationId}/action-drafts:
@@ -119,13 +138,16 @@ paths:
         a generic failure exchange if the database remains available.
         APP_AGENT_ACTIONS_ENABLED=false by default. The external model never receives
         farm records, credentials or conversation history from Core.
-        This creation route has no idempotency key: do not automatically retry on
-        a lost response. Persist proposalId from a successful response for later
+        This inference route requires Idempotency-Key. Reuse the original key and
+        unchanged content on a lost response; do not automatically create a new key.
+        Pending returns 409 AI_REQUEST_IN_PROGRESS with own operationId/deadline
+        and Retry-After, not permission to create another draft. Persist proposalId for later
         GET/confirm/execute; conversation messages do not embed the proposal.
         Provider responses not ending in STOP fail closed with 503.
       parameters:
         - $ref: '#/components/parameters/FarmContext'
         - $ref: '#/components/parameters/ActionConversationId'
+        - $ref: './openapi-core-v1.yaml#/components/parameters/AiRequestKey'
       requestBody:
         required: true
         content:
@@ -146,7 +168,7 @@ paths:
         '401': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
-        '409': {$ref: '#/components/responses/Error'}
+        '409': {$ref: './openapi-core-v1.yaml#/components/responses/AiRequestConflict'}
         '429': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
   /agent/conversations/{conversationId}/action-proposals:

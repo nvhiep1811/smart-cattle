@@ -65,6 +65,11 @@ paths:
         or unchanged state returns 409. Every successful change revokes refresh
         sessions and advances tokenVersion, so reactivation does not revive old
         access/refresh tokens. Does not change roles or farm memberships.
+        Enabling an account in ENFORCE checks positive worker-seat deltas across
+        its active memberships under ordered farm locks. Exhaustion returns 409
+        SUBSCRIPTION_LIMIT_EXCEEDED and unresolved policy returns 503
+        SUBSCRIPTION_POLICY_UNAVAILABLE; the whole activation rolls back. Disabling
+        remains available and does not delete farm data.
       parameters:
         - {$ref: '#/components/parameters/AccountId'}
       requestBody:
@@ -85,7 +90,8 @@ paths:
         '401': {$ref: './openapi-core-v1.yaml#/components/responses/Unauthorized'}
         '403': {description: Live SUPER_ADMIN authority required}
         '404': {description: USER_NOT_FOUND}
-        '409': {description: Self-disable, stale version or unchanged state}
+        '409': {description: 'Self-disable, stale version, unchanged state or SUBSCRIPTION_LIMIT_EXCEEDED'}
+        '503': {$ref: './openapi-core-v1.yaml#/components/responses/ExternalUnavailable'}
 components:
   securitySchemes:
     bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}

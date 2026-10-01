@@ -28,12 +28,12 @@ paths:
       summary: Create a new account and FIELD_WORKER membership (FARM_OWNER only)
       description: >-
         Creates a new account and farm membership atomically. Existing username/email
-        returns 409; an existing account is never attached implicitly. The owner
-        provides a unique temporary password and must communicate it securely.
-        The worker must change it on first login before accessing farm APIs.
-        Auth responses expose user.mustChangePassword; protected routes return
-        403 PASSWORD_CHANGE_REQUIRED until a different password is set.
-        No worker token or plaintext password is returned.
+        returns 409; an existing account is never attached implicitly. The new account
+        remains disabled until its 24-hour email invitation is accepted with a
+        worker-chosen password. No invitation token, temporary password or session is returned.
+        In ENFORCE the invitation reserves one worker seat atomically; exhaustion
+        returns 409 SUBSCRIPTION_LIMIT_EXCEEDED and unresolved policy returns 503
+        SUBSCRIPTION_POLICY_UNAVAILABLE. Owners do not occupy worker seats.
       parameters:
         - {$ref: '#/components/parameters/FarmId'}
         - {$ref: '#/components/parameters/FarmHeader'}
@@ -44,11 +44,10 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [username, email, password]
+              required: [username, email]
               properties:
                 username: {type: string, minLength: 3, maxLength: 50, description: No whitespace or @ sign}
                 email: {type: string, format: email, maxLength: 255}
-                password: {type: string, format: password, minLength: 8, description: At most 72 UTF-8 bytes}
                 displayName: {type: string, maxLength: 150}
       responses:
         '201': {$ref: '#/components/responses/WorkerSuccess'}
@@ -56,6 +55,7 @@ paths:
         '401': {$ref: './openapi-core-v1.yaml#/components/responses/Unauthorized'}
         '403': {$ref: './openapi-core-v1.yaml#/components/responses/Forbidden'}
         '409': {$ref: './openapi-core-v1.yaml#/components/responses/Conflict'}
+        '503': {$ref: './openapi-core-v1.yaml#/components/responses/ExternalUnavailable'}
   /farms/{farmId}/workers/{membershipId}:
     get:
       tags: [Farm workers]
@@ -81,6 +81,9 @@ paths:
         the worker's global login can still succeed. A successful transition bumps
         the sync scope version and writes a farm-scoped audit event. Stale version
         or unchanged state returns 409. FE should clear inaccessible offline farm data.
+        A positive worker-seat delta in ENFORCE also requires available capacity
+        (409 SUBSCRIPTION_LIMIT_EXCEEDED; unresolved policy is 503
+        SUBSCRIPTION_POLICY_UNAVAILABLE). Disabling or a capacity-neutral change is not gated.
       parameters:
         - {$ref: '#/components/parameters/FarmId'}
         - {$ref: '#/components/parameters/FarmHeader'}
@@ -103,6 +106,59 @@ paths:
         '403': {$ref: './openapi-core-v1.yaml#/components/responses/Forbidden'}
         '404': {$ref: './openapi-core-v1.yaml#/components/responses/NotFound'}
         '409': {$ref: './openapi-core-v1.yaml#/components/responses/Conflict'}
+        '503': {$ref: './openapi-core-v1.yaml#/components/responses/ExternalUnavailable'}
+  /farms/{farmId}/workers/{membershipId}/invitation:
+    post:
+      tags: [Farm workers]
+      operationId: resendFarmWorkerInvitation
+      summary: Rotate and resend a pending worker invitation (FARM_OWNER only)
+      description: >-
+        Previous invitation token becomes invalid; the new single-use link expires
+        after 24 hours. Resending an unexpired reserved invitation is capacity-neutral;
+        after expiry a new reservation requires an available worker seat in ENFORCE
+        (409 SUBSCRIPTION_LIMIT_EXCEEDED; unresolved policy is 503
+        SUBSCRIPTION_POLICY_UNAVAILABLE). Expired reservations release capacity without waiting for cleanup.
+      parameters:
+        - {$ref: '#/components/parameters/FarmId'}
+        - {$ref: '#/components/parameters/FarmHeader'}
+        - {$ref: '#/components/parameters/MembershipId'}
+      responses:
+        '200': {description: Invitation queued}
+        '401': {$ref: './openapi-core-v1.yaml#/components/responses/Unauthorized'}
+        '403': {$ref: './openapi-core-v1.yaml#/components/responses/Forbidden'}
+        '404': {$ref: './openapi-core-v1.yaml#/components/responses/NotFound'}
+        '409': {$ref: './openapi-core-v1.yaml#/components/responses/Conflict'}
+        '503': {$ref: './openapi-core-v1.yaml#/components/responses/ExternalUnavailable'}
+  /auth/worker-invitations/accept:
+    post:
+      tags: [Farm workers]
+      operationId: acceptFarmWorkerInvitation
+      security: []
+      summary: Set a password using a single-use worker invitation
+      description: >-
+        Activates and verifies the account. Sign in separately after acceptance.
+        A valid invitation already reserves its own seat, so acceptance remains
+        capacity-neutral after downgrade. If enabling this global account adds an
+        unreserved seat in another active worker membership, ENFORCE checks that
+        farm too: 409 SUBSCRIPTION_LIMIT_EXCEEDED or 503 SUBSCRIPTION_POLICY_UNAVAILABLE.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token, password]
+              properties:
+                token: {type: string, minLength: 1}
+                password: {type: string, format: password, minLength: 8, maxLength: 72}
+      responses:
+        '200': {description: Invitation accepted}
+        '400': {$ref: './openapi-core-v1.yaml#/components/responses/InvalidInput'}
+        '409': {$ref: './openapi-core-v1.yaml#/components/responses/Conflict'}
+        '503': {$ref: './openapi-core-v1.yaml#/components/responses/ExternalUnavailable'}
+        '413': {$ref: './openapi-core-v1.yaml#/components/responses/RequestTooLarge'}
+        '429': {$ref: './openapi-core-v1.yaml#/components/responses/TooManyRequests'}
 components:
   securitySchemes:
     bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
@@ -126,7 +182,7 @@ components:
   schemas:
     Worker:
       type: object
-      required: [id, farmId, userId, username, email, role, status, version, createdAt]
+      required: [id, farmId, userId, username, email, role, status, invitationPending, version, createdAt]
       properties:
         id: {type: string, format: uuid, description: Farm membership ID}
         farmId: {type: string, format: uuid}
@@ -137,6 +193,7 @@ components:
         role: {type: string, enum: [FIELD_WORKER]}
         status: {type: string, enum: [ACTIVE, DISABLED]}
         version: {type: integer, format: int64}
+        invitationPending: {type: boolean, description: True until the invitation is accepted}
         createdAt: {type: string, format: date-time}
   responses:
     WorkerSuccess:

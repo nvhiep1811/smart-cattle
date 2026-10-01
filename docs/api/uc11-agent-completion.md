@@ -6,7 +6,7 @@ Trạng thái: backend action allowlist đã triển khai; action route vẫn m�
 
 Gửi JWT và `X-Farm-Id` của membership đang hoạt động cho mọi request. Tạo hội thoại bằng `POST /api/v1/agent/conversations`, rồi:
 
-1. `POST /api/v1/agent/conversations/{conversationId}/action-drafts` với `{ "content": "..." }`. `data.kind=PROPOSAL` mới có `data.proposal`; `CLARIFICATION`/`UNSUPPORTED` không có hành động để xác nhận.
+1. `POST /api/v1/agent/conversations/{conversationId}/action-drafts` với `{ "content": "..." }` và `Idempotency-Key` dạng `YYYY-MM:<UUID>` (tháng UTC của server). `data.kind=PROPOSAL` mới có `data.proposal`; `CLARIFICATION`/`UNSUPPORTED` không có hành động để xác nhận.
 2. Hiển thị `proposal.toolName`, `targetResource`, toàn bộ `proposedChanges`, `expiresAt`. Không tự động xác nhận hoặc thực thi. Đừng suy diễn giá trị thiếu từ nội dung Gemini.
 3. Khi chính người tạo đồng ý, gọi `POST /api/v1/agent/action-proposals/{proposalId}/confirm`; trạng thái lúc này là `CONFIRMED_PENDING_EXECUTION` và `NOT_EXECUTED`, chưa có bản ghi nghiệp vụ.
 4. Gọi `POST /api/v1/agent/action-proposals/{proposalId}/execute`; chỉ khi `executionStatus=SUCCEEDED` và có `executionResult.resourceId` mới báo thành công. Có thể `GET /api/v1/agent/action-proposals/{proposalId}` để khôi phục trạng thái khi mạng chập chờn.
@@ -26,7 +26,9 @@ Các bản ghi thực tế đòi thời điểm và kết quả/số lượng/li
 
 ## Retry và lỗi
 
-- Không tự retry `POST /action-drafts` hoặc route proposal có cấu trúc khi mất response: việc tạo proposal không có idempotency key từ client. Tin nhắn hội thoại không chứa `proposalId`, nên nếu chưa lưu ID thì không thể GET lại proposal chỉ từ hội thoại; cho người dùng quyết định gửi lại bản nháp, và tránh báo chắc rằng request trước chưa tạo proposal.
+- `POST /messages` và `POST /action-drafts` bắt buộc `Idempotency-Key`; khi mất response, chỉ retry cùng key và nội dung gốc. Replay thành công trả cùng kết quả/ID và không suy luận hoặc trừ lượt lần nữa. Route tạo proposal có cấu trúc không thuộc cơ chế inference key này: không tự retry khi mất response.
+- `409 AI_REQUEST_IN_PROGRESS` trả `data={operationId,deadline}` của chính người gọi và `Retry-After` 1–5 giây (CORS đã expose). Đây là thời gian chờ gợi ý, không bảo đảm hoàn tất hay quyền tạo request mới. Giữ key/payload kể cả qua tháng; không tự rekey pending/uncertain. Usage tháng nằm trong entitlement; poll `GET /farms/{farmId}/ai-requests/{operationId}` chỉ bằng chính người gọi. Xem [hướng dẫn usage/status](subscription-entitlements-handoff.md#usage-tháng-và-status-riêng-của-người-gọi); Task 7–8 vẫn chưa chốt bàn giao.
+- `409 AI_USAGE_LIMIT_EXCEEDED` khác `429 TOO_MANY_REQUESTS`: hết pool tháng của farm khác throttling kỹ thuật. `AI_REQUEST_EXPIRED` không được tự gửi lại key mới; cần quyết định mới của người dùng. Missing/malformed key trả `400 INVALID_INPUT`; cùng key đổi input hoặc key tháng cũ chưa từng được admit trả `409 CONFLICT`.
 - `POST /execute` dùng idempotency key nội bộ `agent-proposal:{proposalId}`. Gọi lại sau thành công trả cùng resource; nhấn hai lần đồng thời không được tạo hai bản ghi.
 - `409`: thường là hết hạn, quyết định xung đột hoặc đối tượng/phân công đã đổi. GET proposal và cho người dùng tạo bản nháp mới khi cần; không tự xác nhận lại.
 - `403/404`: không đổi farm/người dùng để bypass. `429`: dừng gửi dồn. `503`: feature đang tắt hoặc provider/hạ tầng không sẵn sàng; tuyệt đối không hiển thị là đã thực thi. FE điều khiển bằng `code`/`kind`/trạng thái, không so sánh chuỗi `message`.
