@@ -3124,6 +3124,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/barns/overview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Barns with occupancy, health attention, weights, today's care and farm totals in one read
+     * @description Owners and field workers of the farm. Health counts cover the last `days` days including today in the business zone (Asia/Ho_Chi_Minh). Daily gain is the mean, over animals weighed on at least two different days in the last 30 days, of (last - first) / days; weeklyGain holds 8 weeks ending today, each the mean of the per-weigh-in gain the cattle growth history shows (intake counts as the first weigh-in).
+     */
+    get: operations['getBarnOverview'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/barns/{barnId}': {
     parameters: {
       query?: never;
@@ -3730,6 +3750,98 @@ export interface components {
         items: components['schemas']['Farm'][];
         page: components['schemas']['PageMetadata'];
       };
+    };
+    BarnOverview: {
+      /** Format: date */
+      today: string;
+      /**
+       * Format: date
+       * @description First day of the health window.
+       */
+      healthFrom: string;
+      farm: components['schemas']['BarnOverviewFarm'];
+      barns: components['schemas']['BarnSummary'][];
+    };
+    BarnOverviewFarm: {
+      /** @description Active barns. */
+      barnCount: number;
+      /**
+       * Format: int64
+       * @description Sum over active barns.
+       */
+      capacity: number;
+      /**
+       * Format: int64
+       * @description Active cattle in active barns.
+       */
+      occupancy: number;
+      /**
+       * Format: int64
+       * @description Active cattle (with or without a barn) whose worst record in the window is SEVERE.
+       */
+      attentionSevere: number;
+      /**
+       * Format: int64
+       * @description Same
+       */
+      attentionModerate: number;
+      /**
+       * Format: int64
+       * @description Active cattle without a barn.
+       */
+      unassignedCount: number;
+      /** @description First codes in code order. */
+      unassignedCodes: string[];
+      /** @description kg per day over the last 30 days; null without data. */
+      dailyGainKg: number | null;
+      /** @description The 30 days before that. */
+      previousDailyGainKg: number | null;
+      weeklyGain: {
+        /** Format: date */
+        weekStart: string;
+        dailyGainKg: number | null;
+      }[];
+    };
+    BarnSummary: {
+      /** Format: uuid */
+      id: string;
+      name: string;
+      /** @enum {string} */
+      status: 'ACTIVE' | 'INACTIVE';
+      capacity: number;
+      /** Format: int64 */
+      occupancy: number;
+      description: string | null;
+      /** @description Active cattle in the barn with a MODERATE or SEVERE record in the window, worst first, then by code. */
+      attention: {
+        /** Format: uuid */
+        cattleId: string;
+        code: string;
+        /** @enum {string} */
+        severity: 'MODERATE' | 'SEVERE';
+      }[];
+      /**
+       * Format: int64
+       * @description Every health record in the window (MILD too) for cattle now in the barn.
+       */
+      caseCount: number;
+      /** Format: int64 */
+      severeCaseCount: number;
+      /** @description Mean of each animal's latest weigh-in */
+      averageWeightKg: number | null;
+      /**
+       * Format: date-time
+       * @description Latest weigh-in in the barn (local time); intake is not a weigh-in.
+       */
+      lastWeighedAt: string | null;
+      /**
+       * Format: int64
+       * @description Today's PLANNED or IN_PROGRESS care schedules for the barn or its cattle.
+       */
+      careDueToday: number;
+    };
+    BarnOverviewEnvelope: components['schemas']['ApiResponse'] & {
+      data?: components['schemas']['BarnOverview'];
     };
     BarnEnvelope: components['schemas']['ApiResponse'] & {
       data?: components['schemas']['Barn'];
@@ -13320,6 +13432,33 @@ export interface operations {
       400: components['responses']['InvalidInput'];
       403: components['responses']['Forbidden'];
       409: components['responses']['Conflict'];
+    };
+  };
+  getBarnOverview: {
+    parameters: {
+      query?: {
+        days?: number;
+      };
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Barn overview */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BarnOverviewEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      403: components['responses']['Forbidden'];
     };
   };
   getBarn: {

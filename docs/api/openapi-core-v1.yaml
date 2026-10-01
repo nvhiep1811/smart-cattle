@@ -821,6 +821,32 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
+  /barns/overview:
+    get:
+      tags: [Barns]
+      operationId: getBarnOverview
+      summary: Barns with occupancy, health attention, weights, today's care and farm totals in one read
+      description: >-
+        Owners and field workers of the farm. Health counts cover the last `days` days including today in the
+        business zone (Asia/Ho_Chi_Minh). Daily gain is the mean, over animals weighed on at least two different
+        days in the last 30 days, of (last - first) / days; weeklyGain holds 8 weeks ending today, each the mean
+        of the per-weigh-in gain the cattle growth history shows (intake counts as the first weigh-in).
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - name: days
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 90, default: 14}
+      responses:
+        '200':
+          description: Barn overview
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BarnOverviewEnvelope'
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /barns/{barnId}:
     parameters:
       - $ref: '#/components/parameters/FarmContext'
@@ -2040,6 +2066,69 @@ components:
                     $ref: '#/components/schemas/Farm'
                 page:
                   $ref: '#/components/schemas/PageMetadata'
+    BarnOverview:
+      type: object
+      required: [today, healthFrom, farm, barns]
+      properties:
+        today: {type: string, format: date}
+        healthFrom: {type: string, format: date, description: First day of the health window.}
+        farm: {$ref: '#/components/schemas/BarnOverviewFarm'}
+        barns: {type: array, items: {$ref: '#/components/schemas/BarnSummary'}}
+    BarnOverviewFarm:
+      type: object
+      required: [barnCount, capacity, occupancy, attentionSevere, attentionModerate, unassignedCount, unassignedCodes, dailyGainKg, previousDailyGainKg, weeklyGain]
+      properties:
+        barnCount: {type: integer, description: Active barns.}
+        capacity: {type: integer, format: int64, description: Sum over active barns.}
+        occupancy: {type: integer, format: int64, description: Active cattle in active barns.}
+        attentionSevere: {type: integer, format: int64, description: Active cattle (with or without a barn) whose worst record in the window is SEVERE.}
+        attentionModerate: {type: integer, format: int64, description: Same, worst record MODERATE.}
+        unassignedCount: {type: integer, format: int64, description: Active cattle without a barn.}
+        unassignedCodes: {type: array, maxItems: 5, items: {type: string}, description: First codes in code order.}
+        dailyGainKg: {type: [number, 'null'], description: kg per day over the last 30 days; null without data.}
+        previousDailyGainKg: {type: [number, 'null'], description: The 30 days before that.}
+        weeklyGain:
+          type: array
+          minItems: 8
+          maxItems: 8
+          items:
+            type: object
+            required: [weekStart, dailyGainKg]
+            properties:
+              weekStart: {type: string, format: date}
+              dailyGainKg: {type: [number, 'null']}
+    BarnSummary:
+      type: object
+      required: [id, name, status, capacity, occupancy, description, attention, caseCount, severeCaseCount, averageWeightKg, lastWeighedAt, careDueToday]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        status: {type: string, enum: [ACTIVE, INACTIVE]}
+        capacity: {type: integer}
+        occupancy: {type: integer, format: int64}
+        description: {type: [string, 'null']}
+        attention:
+          type: array
+          description: Active cattle in the barn with a MODERATE or SEVERE record in the window, worst first, then by code.
+          items:
+            type: object
+            required: [cattleId, code, severity]
+            properties:
+              cattleId: {type: string, format: uuid}
+              code: {type: string}
+              severity: {type: string, enum: [MODERATE, SEVERE]}
+        caseCount: {type: integer, format: int64, description: Every health record in the window (MILD too) for cattle now in the barn.}
+        severeCaseCount: {type: integer, format: int64}
+        averageWeightKg: {type: [number, 'null'], description: Mean of each animal's latest weigh-in, else its intake weight.}
+        lastWeighedAt: {type: [string, 'null'], format: date-time, description: Latest weigh-in in the barn (local time); intake is not a weigh-in.}
+        careDueToday: {type: integer, format: int64, description: Today's PLANNED or IN_PROGRESS care schedules for the barn or its cattle.}
+    BarnOverviewEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/BarnOverview'
     BarnEnvelope:
       allOf:
         - $ref: '#/components/schemas/ApiResponse'
