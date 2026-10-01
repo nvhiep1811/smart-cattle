@@ -119,7 +119,7 @@ export interface paths {
     };
     /**
      * List safe platform audit metadata
-     * @description Returns allowlisted audit metadata only; raw audit payloads and tenant operational data are not exposed.
+     * @description Returns allowlisted audit metadata only; raw audit payloads and tenant operational data are not exposed. actorId is null for provider-origin or automated milestones.
      */
     get: operations['listPlatformAuditLogs'];
     put?: never;
@@ -217,12 +217,24 @@ export interface components {
       /** Format: uuid */
       id: string;
       /** @enum {string} */
-      source: 'FARM_STATUS' | 'SERVICE_PLAN' | 'SUPPORT_TICKET';
+      source:
+        | 'FARM_STATUS'
+        | 'SERVICE_PLAN'
+        | 'SUPPORT_TICKET'
+        | 'USER_STATUS'
+        | 'SUBSCRIPTION_ORDER'
+        | 'PAYMENT_EVENT'
+        | 'PAYMENT_APPLIED'
+        | 'SUBSCRIPTION_CHANGE'
+        | 'SUBSCRIPTION_CHANGE_APPLIED'
+        | 'SUBSCRIPTION_CANCELLATION'
+        | 'SUBSCRIPTION_CANCELLATION_RESOLVED'
+        | 'AGENT_ACTION';
       /** Format: uuid */
       targetId: string;
       /**
        * Format: uuid
-       * @description Null for system actions such as SUPPORT_TICKET AUTO_CLOSE.
+       * @description Null for provider-origin and automated milestones
        */
       actorId: string | null;
       action: string;
@@ -465,7 +477,19 @@ export interface operations {
     parameters: {
       query?: {
         /** @description Omitted or empty returns all supported sources. */
-        source?: 'FARM_STATUS' | 'SERVICE_PLAN' | 'SUPPORT_TICKET';
+        source?:
+          | 'FARM_STATUS'
+          | 'SERVICE_PLAN'
+          | 'SUPPORT_TICKET'
+          | 'USER_STATUS'
+          | 'SUBSCRIPTION_ORDER'
+          | 'PAYMENT_EVENT'
+          | 'PAYMENT_APPLIED'
+          | 'SUBSCRIPTION_CHANGE'
+          | 'SUBSCRIPTION_CHANGE_APPLIED'
+          | 'SUBSCRIPTION_CANCELLATION'
+          | 'SUBSCRIPTION_CANCELLATION_RESOLVED'
+          | 'AGENT_ACTION';
         targetId?: string;
         actorId?: string;
         page?: components['parameters']['Page'];

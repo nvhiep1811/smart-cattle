@@ -49,6 +49,7 @@ export interface components {
       priority?: string;
       sentAt?: string;
       readAt?: string | null;
+      /** @description Resource used for navigation, not an authorization grant. Owner reminders use FEEDING_SCHEDULE, CARE_SCHEDULE or VACCINATION_SCHEDULE; saved health observations use HEALTH_RECORD. Existing WORK_TASK and support resource types remain supported. See uc29-owner-notifications.md. */
       relatedResourceType?: string | null;
       relatedResourceId?: string | null;
     };

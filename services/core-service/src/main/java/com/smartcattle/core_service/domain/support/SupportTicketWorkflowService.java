@@ -82,7 +82,7 @@ public class SupportTicketWorkflowService {
         requireResolved(before);
         String reason = request.reason().strip();
         if (reason.indexOf('\0') >= 0) throw new AppException(ErrorCode.INVALID_INPUT);
-        workflow.insertMessage(before, actor, "reopen:" + UUID.randomUUID(), reason);
+        workflow.insertMessage(before, actor, SupportTicketWorkflowRepository.REOPEN_KEY_PREFIX + UUID.randomUUID(), reason);
         workflow.updateAndAudit(before, actor, "CHANGE_STATUS", Status.IN_PROGRESS, before.assignee());
         return tickets.findMine(farm, actor, id).orElseThrow(SupportTicketNotFoundException::new);
     }
@@ -91,6 +91,13 @@ public class SupportTicketWorkflowService {
         validate(request);
         if (key == null || key.isBlank() || key.length()>128 || key.indexOf('\0')>=0 || request.content().indexOf('\0')>=0) {
             throw new AppException(ErrorCode.INVALID_INPUT);
+        }
+        // The reopen prefix marks a "Chưa ổn" reason; a reply using it would pass as one.
+        if (key.startsWith(SupportTicketWorkflowRepository.REOPEN_KEY_PREFIX)) {
+            throw new AppException(ErrorCode.INVALID_INPUT, "Idempotency-Key uses a reserved prefix");
+        }
+        if (request.attachmentIds() != null && !request.attachmentIds().isEmpty()) {
+            throw new AppException(ErrorCode.ATTACHMENTS_NOT_SUPPORTED);
         }
         String content = request.content().strip();
         var replay = workflow.replay(before.id(), actor, key);

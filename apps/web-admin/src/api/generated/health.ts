@@ -665,7 +665,7 @@ export interface components {
         'application/json': components['schemas']['ErrorResponse'];
       };
     };
-    /** @description Insufficient role or farm membership */
+    /** @description Insufficient role/farm membership, or PASSWORD_CHANGE_REQUIRED for accounts still using a temporary password */
     Forbidden: {
       headers: {
         [name: string]: unknown;

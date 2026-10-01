@@ -52,7 +52,7 @@ export interface components {
       operation: 'UPSERT' | 'DELETE';
       /** Format: date-time */
       changedAt: string;
-      /** @description Stored offline projection allowlist (SyncCoreProjections and SyncOperationProjections), preserving decimal numeric values. Null only for DELETE. No purchase prices, costs, actor/device audit metadata or derived occupancy/ADG. Noncontiguous visible sequences are normal when permission filtering hides scanned events. */
+      /** @description Stored offline projection allowlist (SyncCoreProjections and SyncOperationProjections), preserving decimal numeric values. Null only for DELETE. No purchase prices, costs, actor/device audit metadata or derived occupancy/ADG. Noncontiguous visible sequences are normal when permission filtering hides scanned events. New WORK_TASK UPSERT records include sourceType, version, progress and lifecycle fields. Historical journal payloads are not rewritten; if version is absent, refetch or bootstrap before submitting commands. */
       data: Record<string, never> | null;
     };
   };

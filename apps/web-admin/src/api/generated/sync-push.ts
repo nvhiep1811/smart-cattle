@@ -20,6 +20,9 @@ export interface paths {
      *     batch. Invalid batch structure fails before writes. Business errors are
      *     per-operation results. Retry unchanged operations with their original IDs.
      *     HTTP 200 does not mean every operation succeeded. Limit 30 requests/minute.
+     *     For WORK_TASK_* operations, entityId is the task ID. Queue start -> progress
+     *     -> complete with monotonically increasing expectedVersion; stop/refetch on
+     *     failure. Reassignment revokes an old worker's access even to a replay receipt.
      */
     post: operations['pushOfflineOperations'];
     delete?: never;
@@ -40,10 +43,13 @@ export interface components {
         | 'GROWTH_RECORD_CREATE'
         | 'FEED_LOG_CREATE'
         | 'CARE_RECORD_CREATE'
-        | 'VACCINATION_RECORD_CREATE';
+        | 'VACCINATION_RECORD_CREATE'
+        | 'WORK_TASK_START'
+        | 'WORK_TASK_PROGRESS'
+        | 'WORK_TASK_COMPLETE';
       /**
        * Format: uuid
-       * @description Cattle ID, required only for growth; absent or null for other types
+       * @description Cattle ID for growth; task ID for WORK_TASK_*; absent or null for other types
        */
       entityId?: string | null;
       payload: Record<string, never>;
@@ -77,6 +83,27 @@ export interface components {
           type?: 'VACCINATION_RECORD_CREATE';
           entityId?: null;
           payload?: components['schemas']['VaccinationRecordRequest'];
+        }
+      | {
+          /** @constant */
+          type?: 'WORK_TASK_START';
+          /** Format: uuid */
+          entityId: string;
+          payload?: components['schemas']['WorkTaskVersionRequest'];
+        }
+      | {
+          /** @constant */
+          type?: 'WORK_TASK_PROGRESS';
+          /** Format: uuid */
+          entityId: string;
+          payload?: components['schemas']['WorkTaskProgressRequest'];
+        }
+      | {
+          /** @constant */
+          type?: 'WORK_TASK_COMPLETE';
+          /** Format: uuid */
+          entityId: string;
+          payload?: components['schemas']['WorkTaskCompleteRequest'];
         }
     );
     /** @description Exactly one non-null barnId or productionBatchId is required. References must belong to the selected farm. scheduleId and occurrenceAt must be provided together for scheduled recordings; scope and feed type must match the schedule. */
@@ -119,6 +146,18 @@ export interface components {
       vaccineLot?: string | null;
       reaction?: string | null;
       note?: string | null;
+    };
+    WorkTaskVersionRequest: {
+      expectedVersion: number;
+    };
+    WorkTaskProgressRequest: {
+      expectedVersion: number;
+      progressPercent: number;
+      progressNote: string;
+    };
+    WorkTaskCompleteRequest: {
+      expectedVersion: number;
+      result: string;
     };
   };
   responses: never;

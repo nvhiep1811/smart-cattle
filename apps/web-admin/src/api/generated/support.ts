@@ -163,6 +163,48 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/support-tickets/stats': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Summarise closed tickets for platform administration
+     * @description Counts tickets whose closedAt falls in [closedFrom, closedTo). Both bounds are optional.
+     */
+    get: operations['getSupportTicketStatsForAdmin'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/support-tickets/{id}/events': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['TicketId'];
+      };
+      cookie?: never;
+    };
+    /**
+     * List a support ticket's lifecycle steps
+     * @description Status steps read from the audit log in order. Creation, replies and classification are not events.
+     */
+    get: operations['listSupportTicketEventsForAdmin'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/support-tickets/{id}': {
     parameters: {
       query?: never;
@@ -409,6 +451,13 @@ export interface components {
     /** @enum {string} */
     TicketPriority: 'LOW' | 'NORMAL' | 'HIGH';
     /** @enum {string} */
+    TicketCloseReason: 'MEMBER_ACCEPTED' | 'AUTO' | 'ADMIN';
+    /**
+     * @description The user's role in the farm (farm_memberships.farm_role).
+     * @enum {string}
+     */
+    MemberRole: 'FARM_OWNER' | 'FIELD_WORKER';
+    /** @enum {string} */
     TicketStatus: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED';
     CreateTicketRequest: {
       /** @description Must contain non-whitespace text; surrounding whitespace is trimmed. */
@@ -421,6 +470,8 @@ export interface components {
     ReplyRequest: {
       /** @description Plain text; whitespace is trimmed and NUL is rejected. */
       content: string;
+      /** @description Reserved for file attachments. Omit it or send an empty list; any id is refused with 400 ATTACHMENTS_NOT_SUPPORTED until uploads exist. */
+      attachmentIds?: string[] | null;
     };
     AcceptTicketRequest: {
       /** Format: int64 */
@@ -494,12 +545,71 @@ export interface components {
       closedAt: string | null;
       /** @enum {string|null} */
       closeReason: 'MEMBER_ACCEPTED' | 'AUTO' | 'ADMIN' | null;
+      /** @description The creator's display name */
+      createdByName: string;
+      /** @description The creator's role in this farm; null once they no longer belong to it. */
+      createdByRole: components['schemas']['MemberRole'] | null;
+      /** @description Only with closeReason MEMBER_ACCEPTED. */
+      rating: number | null;
+      /**
+       * Format: date-time
+       * @description When support first moved the ticket from OPEN to IN_PROGRESS.
+       */
+      acceptedAt: string | null;
+      /** @description How many times the creator sent the ticket back with "Chưa ổn". */
+      reopenCount: number;
+      /** Format: date-time */
+      lastReopenedAt: string | null;
     };
     TicketDetail: components['schemas']['TicketSummary'] & {
       content: string;
-      /** @description Only with closeReason MEMBER_ACCEPTED. */
-      rating: number | null;
       ratingComment: string | null;
+    };
+    TicketStats: {
+      /** Format: int64 */
+      closedCount: number;
+      /** @description Mean of rated tickets */
+      avgRating: number | null;
+      /**
+       * Format: int64
+       * @description Mean minutes from createdAt to closedAt
+       */
+      avgHandleMinutes: number | null;
+      byCloseReason: {
+        /** Format: int64 */
+        MEMBER_ACCEPTED: number;
+        /** Format: int64 */
+        AUTO: number;
+        /** Format: int64 */
+        ADMIN: number;
+      };
+    };
+    TicketEvent: {
+      /** @enum {string} */
+      type: 'ACCEPTED' | 'RESOLVED' | 'REOPENED' | 'CLOSED' | 'AUTO_CLOSED';
+      /** Format: date-time */
+      at: string;
+      /**
+       * Format: uuid
+       * @description Null for SYSTEM.
+       */
+      actorId: string | null;
+      /** @enum {string} */
+      actorRole: 'MEMBER' | 'ADMIN' | 'SYSTEM';
+      /** @description The text the member sent with "Chưa ổn"; REOPENED only. */
+      reason: string | null;
+      /** @description CLOSED and AUTO_CLOSED only. */
+      closeReason: components['schemas']['TicketCloseReason'] | null;
+    };
+    /** @description Reserved shape; messages carry an empty list until uploads exist. */
+    TicketAttachment: {
+      /** Format: uuid */
+      id: string;
+      name: string;
+      /** Format: int64 */
+      size: number;
+      contentType: string;
+      url: string;
     };
     TicketQuota: {
       /**
@@ -532,6 +642,12 @@ export interface components {
       sequence: number;
       /** Format: date-time */
       createdAt: string;
+      /**
+       * @description REOPEN_REASON is the text the member sent with "Chưa ổn".
+       * @enum {string}
+       */
+      kind: 'REPLY' | 'REOPEN_REASON';
+      attachments: components['schemas']['TicketAttachment'][];
     };
     Conversation: {
       /** Format: uuid */
@@ -546,6 +662,10 @@ export interface components {
       updatedAt: string;
       /** Format: int64 */
       messageCount: number;
+      /** @description The opener's display name */
+      openedByName: string;
+      /** @description The opener's role in this farm; null once they no longer belong to it. */
+      openedByRole: components['schemas']['MemberRole'] | null;
     };
     ConversationMessage: {
       /** Format: uuid */
@@ -580,6 +700,12 @@ export interface components {
     TicketDetailEnvelope: components['schemas']['ApiResponse'] & {
       data?: components['schemas']['TicketDetail'];
     };
+    TicketStatsEnvelope: components['schemas']['ApiResponse'] & {
+      data?: components['schemas']['TicketStats'];
+    };
+    TicketEventListEnvelope: components['schemas']['ApiResponse'] & {
+      data?: components['schemas']['TicketEvent'][];
+    };
     TicketMessageEnvelope: components['schemas']['ApiResponse'] & {
       data?: components['schemas']['TicketMessage'];
     };
@@ -609,7 +735,7 @@ export interface components {
     };
   };
   responses: {
-    /** @description Invalid body, header, path or pagination value. */
+    /** @description Invalid body, header, path or pagination value. A reply that lists attachmentIds gets code ATTACHMENTS_NOT_SUPPORTED. */
     InvalidInput: {
       headers: {
         [name: string]: unknown;
@@ -676,10 +802,14 @@ export interface components {
   parameters: {
     /** @description Selects the tenant scope; authorization still comes from server-side role and membership checks. */
     FarmContext: string;
-    /** @description 1–128 characters and not whitespace-only. Reuse the same key and payload when retrying an uncertain command response. Message commands also reject NUL characters in this header. */
+    /** @description 1–128 characters and not whitespace-only. Reuse the same key and payload when retrying an uncertain command response. Message commands also reject NUL characters in this header. Ticket replies reject keys starting with `reopen:`, which the server reserves for "Chưa ổn". */
     IdempotencyKey: string;
     TicketId: string;
     ConversationId: string;
+    /** @description Inclusive lower bound on closedAt (ISO-8601 instant, e.g. 2026-09-01T00:00:00Z). */
+    ClosedFrom: string;
+    /** @description Exclusive upper bound on closedAt. Must be after closedFrom when both are given. */
+    ClosedTo: string;
     Page: number;
     Size: number;
   };
@@ -726,7 +856,7 @@ export interface operations {
       header: {
         /** @description Selects the tenant scope; authorization still comes from server-side role and membership checks. */
         'X-Farm-Id': components['parameters']['FarmContext'];
-        /** @description 1–128 characters and not whitespace-only. Reuse the same key and payload when retrying an uncertain command response. Message commands also reject NUL characters in this header. */
+        /** @description 1–128 characters and not whitespace-only. Reuse the same key and payload when retrying an uncertain command response. Message commands also reject NUL characters in this header. Ticket replies reject keys starting with `reopen:`, which the server reserves for "Chưa ổn". */
         'Idempotency-Key': components['parameters']['IdempotencyKey'];
       };
       path?: never;
@@ -856,7 +986,7 @@ export interface operations {
       header: {
         /** @description Selects the tenant scope; authorization still comes from server-side role and membership checks. */
         'X-Farm-Id': components['parameters']['FarmContext'];
-        /** @description 1–128 characters and not whitespace-only. Reuse the same key and payload when retrying an uncertain command response. Message commands also reject NUL characters in this header. */
+        /** @description 1–128 characters and not whitespace-only. Reuse the same key and payload when retrying an uncertain command response. Message commands also reject NUL characters in this header. Ticket replies reject keys starting with `reopen:`, which the server reserves for "Chưa ổn". */
         'Idempotency-Key': components['parameters']['IdempotencyKey'];
       };
       path: {
@@ -962,6 +1092,13 @@ export interface operations {
       query?: {
         farmId?: string;
         status?: components['schemas']['TicketStatus'];
+        closeReason?: components['schemas']['TicketCloseReason'];
+        /** @description Inclusive lower bound on closedAt (ISO-8601 instant, e.g. 2026-09-01T00:00:00Z). */
+        closedFrom?: components['parameters']['ClosedFrom'];
+        /** @description Exclusive upper bound on closedAt. Must be after closedFrom when both are given. */
+        closedTo?: components['parameters']['ClosedTo'];
+        /** @description Case-insensitive text matched against the ticket title, the farm name and the ticket code (the id without dashes; a leading `#` is ignored). `%` and `_` match literally. Max 100 characters. */
+        q?: string;
         page?: components['parameters']['Page'];
         size?: components['parameters']['Size'];
       };
@@ -983,6 +1120,62 @@ export interface operations {
       400: components['responses']['InvalidInput'];
       401: components['responses']['Unauthorized'];
       403: components['responses']['Forbidden'];
+      429: components['responses']['RateLimited'];
+    };
+  };
+  getSupportTicketStatsForAdmin: {
+    parameters: {
+      query?: {
+        farmId?: string;
+        /** @description Inclusive lower bound on closedAt (ISO-8601 instant, e.g. 2026-09-01T00:00:00Z). */
+        closedFrom?: components['parameters']['ClosedFrom'];
+        /** @description Exclusive upper bound on closedAt. Must be after closedFrom when both are given. */
+        closedTo?: components['parameters']['ClosedTo'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Closed-ticket statistics. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TicketStatsEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      429: components['responses']['RateLimited'];
+    };
+  };
+  listSupportTicketEventsForAdmin: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['TicketId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Lifecycle events, oldest first. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TicketEventListEnvelope'];
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['TicketNotFound'];
       429: components['responses']['RateLimited'];
     };
   };
@@ -1046,7 +1239,7 @@ export interface operations {
     parameters: {
       query?: never;
       header: {
-        /** @description 1–128 characters and not whitespace-only. Reuse the same key and payload when retrying an uncertain command response. Message commands also reject NUL characters in this header. */
+        /** @description 1–128 characters and not whitespace-only. Reuse the same key and payload when retrying an uncertain command response. Message commands also reject NUL characters in this header. Ticket replies reject keys starting with `reopen:`, which the server reserves for "Chưa ổn". */
         'Idempotency-Key': components['parameters']['IdempotencyKey'];
       };
       path: {
@@ -1209,7 +1402,7 @@ export interface operations {
       header: {
         /** @description Selects the tenant scope; authorization still comes from server-side role and membership checks. */
         'X-Farm-Id': components['parameters']['FarmContext'];
-        /** @description 1–128 characters and not whitespace-only. Reuse the same key and payload when retrying an uncertain command response. Message commands also reject NUL characters in this header. */
+        /** @description 1–128 characters and not whitespace-only. Reuse the same key and payload when retrying an uncertain command response. Message commands also reject NUL characters in this header. Ticket replies reject keys starting with `reopen:`, which the server reserves for "Chưa ổn". */
         'Idempotency-Key': components['parameters']['IdempotencyKey'];
       };
       path?: never;
@@ -1305,7 +1498,7 @@ export interface operations {
       header: {
         /** @description Selects the tenant scope; authorization still comes from server-side role and membership checks. */
         'X-Farm-Id': components['parameters']['FarmContext'];
-        /** @description 1–128 characters and not whitespace-only. Reuse the same key and payload when retrying an uncertain command response. Message commands also reject NUL characters in this header. */
+        /** @description 1–128 characters and not whitespace-only. Reuse the same key and payload when retrying an uncertain command response. Message commands also reject NUL characters in this header. Ticket replies reject keys starting with `reopen:`, which the server reserves for "Chưa ổn". */
         'Idempotency-Key': components['parameters']['IdempotencyKey'];
       };
       path: {
@@ -1424,7 +1617,7 @@ export interface operations {
     parameters: {
       query?: never;
       header: {
-        /** @description 1–128 characters and not whitespace-only. Reuse the same key and payload when retrying an uncertain command response. Message commands also reject NUL characters in this header. */
+        /** @description 1–128 characters and not whitespace-only. Reuse the same key and payload when retrying an uncertain command response. Message commands also reject NUL characters in this header. Ticket replies reject keys starting with `reopen:`, which the server reserves for "Chưa ổn". */
         'Idempotency-Key': components['parameters']['IdempotencyKey'];
       };
       path: {

@@ -301,12 +301,13 @@ export interface paths {
       cookie?: never;
     };
     /**
-     * List assigned source work tasks
-     * @description Owners see farm records; workers see records assigned to their membership.
+     * List standalone and source work tasks
+     * @description Owners see farm records; workers see records assigned to their membership. Filters combine with AND; from/to bound scheduledAt inclusively.
      */
     get: operations['listWorkTasks'];
     put?: never;
-    post?: never;
+    /** Create a standalone work task (owner) */
+    post: operations['createStandaloneWorkTask'];
     delete?: never;
     options?: never;
     head?: never;
@@ -329,6 +330,71 @@ export interface paths {
     get: operations['getWorkTask'];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Edit standalone task (owner) */
+    patch: operations['patchStandaloneWorkTask'];
+    trace?: never;
+  };
+  '/work-tasks/{id}/start': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['startWorkTask'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-tasks/{id}/progress': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch: operations['progressWorkTask'];
+    trace?: never;
+  };
+  '/work-tasks/{id}/complete': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['completeStandaloneWorkTask'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-tasks/{id}/cancel': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['cancelStandaloneWorkTask'];
     delete?: never;
     options?: never;
     head?: never;
@@ -599,7 +665,7 @@ export interface components {
       result: string;
       note?: string | null;
     };
-    /** @description A task has exactly one source: feedingScheduleId, careScheduleId or vaccinationScheduleId. Vaccination task status reflects the current aggregate schedule progress; completed target results remain immutable when the owner adds new pending targets. */
+    /** @description Standalone tasks have no schedule source; source-derived tasks have exactly one feeding, care or vaccination source. Source completion follows actual business records. */
     WorkTask: {
       /** Format: uuid */
       id: string;
@@ -617,9 +683,26 @@ export interface components {
       /** Format: uuid */
       assignedMembershipId: string;
       /** @enum {string} */
-      status: 'PLANNED' | 'COMPLETED' | 'CANCELLED';
+      status: 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
       /** Format: date-time */
       updatedAt?: string;
+      /** @enum {string} */
+      sourceType: 'STANDALONE' | 'FEEDING' | 'CARE' | 'VACCINATION';
+      title?: string | null;
+      description?: string | null;
+      /** @description Local business date-time without offset */
+      dueAt?: string | null;
+      /** @enum {string|null} */
+      priority?: 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT' | null;
+      progressPercent: number;
+      progressNote?: string | null;
+      result?: string | null;
+      cancellationReason?: string | null;
+      /** @description Local business date-time without offset */
+      startedAt?: string | null;
+      /** @description Local business date-time without offset */
+      completedAt?: string | null;
+      version: number;
     };
     FeedTypeEnvelope: components['schemas']['ApiResponse'] & {
       data?: components['schemas']['FeedType'];
@@ -691,6 +774,48 @@ export interface components {
         };
       };
     };
+    WorkTaskCreateRequest: {
+      title: string;
+      description?: string | null;
+      /** @description Local date-time without offset */
+      scheduledAt: string;
+      /** @description Local date-time without offset; not before scheduledAt */
+      dueAt: string;
+      /** @enum {string} */
+      priority: 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT';
+      /** Format: uuid */
+      assignedMembershipId: string;
+    };
+    WorkTaskPatchRequest: {
+      expectedVersion: number;
+      title?: string;
+      /** @description Omit to keep; null to clear */
+      description?: string | null;
+      /** @description Local date-time without offset */
+      scheduledAt?: string;
+      /** @description Local date-time without offset */
+      dueAt?: string;
+      /** @enum {string} */
+      priority?: 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT';
+      /** Format: uuid */
+      assignedMembershipId?: string;
+    };
+    WorkTaskVersionRequest: {
+      expectedVersion: number;
+    };
+    WorkTaskProgressRequest: {
+      expectedVersion: number;
+      progressPercent: number;
+      progressNote: string;
+    };
+    WorkTaskCompleteRequest: {
+      expectedVersion: number;
+      result: string;
+    };
+    WorkTaskCancelRequest: {
+      expectedVersion: number;
+      reason: string;
+    };
     WorkTaskEnvelope: components['schemas']['ApiResponse'] & {
       data?: components['schemas']['WorkTask'];
     };
@@ -735,7 +860,7 @@ export interface components {
         'application/json': components['schemas']['ErrorResponse'];
       };
     };
-    /** @description Insufficient role or farm membership */
+    /** @description Insufficient role/farm membership, or PASSWORD_CHANGE_REQUIRED for accounts still using a temporary password */
     Forbidden: {
       headers: {
         [name: string]: unknown;
@@ -764,6 +889,7 @@ export interface components {
     };
   };
   parameters: {
+    WorkTaskId: string;
     /** @description Selected farm only; server validates membership before creating TenantContext. */
     FarmContext: string;
     Page: number;
@@ -1398,6 +1524,11 @@ export interface operations {
       query?: {
         page?: components['parameters']['Page'];
         size?: components['parameters']['Size'];
+        status?: 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+        sourceType?: 'STANDALONE' | 'FEEDING' | 'CARE' | 'VACCINATION';
+        assignedMembershipId?: string;
+        from?: string;
+        to?: string;
       };
       header: {
         /** @description Selected farm only; server validates membership before creating TenantContext. */
@@ -1424,6 +1555,40 @@ export interface operations {
       409: components['responses']['Conflict'];
     };
   };
+  createStandaloneWorkTask: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WorkTaskCreateRequest'];
+      };
+    };
+    responses: {
+      /** @description Created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WorkTaskEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+    };
+  };
   getWorkTask: {
     parameters: {
       query?: never;
@@ -1439,6 +1604,186 @@ export interface operations {
     requestBody?: never;
     responses: {
       /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WorkTaskEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+    };
+  };
+  patchStandaloneWorkTask: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WorkTaskPatchRequest'];
+      };
+    };
+    responses: {
+      /** @description Updated */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WorkTaskEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+    };
+  };
+  startWorkTask: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        id: components['parameters']['WorkTaskId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WorkTaskVersionRequest'];
+      };
+    };
+    responses: {
+      /** @description Started */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WorkTaskEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+    };
+  };
+  progressWorkTask: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        id: components['parameters']['WorkTaskId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WorkTaskProgressRequest'];
+      };
+    };
+    responses: {
+      /** @description Progress saved */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WorkTaskEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+    };
+  };
+  completeStandaloneWorkTask: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        id: components['parameters']['WorkTaskId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WorkTaskCompleteRequest'];
+      };
+    };
+    responses: {
+      /** @description Completed */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WorkTaskEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+    };
+  };
+  cancelStandaloneWorkTask: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        id: components['parameters']['WorkTaskId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WorkTaskCancelRequest'];
+      };
+    };
+    responses: {
+      /** @description Cancelled */
       200: {
         headers: {
           [name: string]: unknown;

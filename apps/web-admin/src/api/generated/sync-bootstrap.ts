@@ -52,7 +52,7 @@ export interface components {
         | 'WORK_TASK';
       /** Format: uuid */
       entityId: string;
-      /** @description Explicit offline record allowlist in SyncCoreProjections and SyncOperationProjections. Does not contain purchasePrice, referencePrice, unitPrice, costAmount, occupancy or adgKgPerDay. Audit timestamps are UTC instants; business dates/times retain their LocalDate/LocalTime/LocalDateTime semantics. */
+      /** @description Explicit offline record allowlist in SyncCoreProjections and SyncOperationProjections. Does not contain purchasePrice, referencePrice, unitPrice, costAmount, occupancy or adgKgPerDay. Audit timestamps are UTC instants; business dates/times retain their LocalDate/LocalTime/LocalDateTime semantics. WORK_TASK records include sourceType, version and lifecycle fields described by openapi-operations-v1.json#/components/schemas/WorkTask. Older retained records can lack these fields; refetch before updates. */
       data: Record<string, never>;
     };
   };

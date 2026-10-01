@@ -14,6 +14,10 @@ public final class SupportTicketDtos {
     public enum Status { OPEN, IN_PROGRESS, RESOLVED, CLOSED }
     public enum SenderRole { MEMBER, ADMIN }
     public enum CloseReason { MEMBER_ACCEPTED, AUTO, ADMIN }
+    /** The creator's role in the ticket's farm (farm_memberships.farm_role). */
+    public enum MemberRole { FARM_OWNER, FIELD_WORKER }
+    public enum EventType { ACCEPTED, RESOLVED, REOPENED, CLOSED, AUTO_CLOSED }
+    public enum ActorRole { MEMBER, ADMIN, SYSTEM }
 
     public record CreateRequest(
             @NotBlank @Size(max = 200) String title,
@@ -21,18 +25,39 @@ public final class SupportTicketDtos {
             @NotNull Category category,
             @NotNull Priority priority) { }
 
+    /**
+     * createdByName: display name, else username. createdByRole: null when the creator no longer has a
+     * membership in the farm. acceptedAt, reopenCount and lastReopenedAt come from the audit log: the first
+     * OPEN → IN_PROGRESS, and each RESOLVED → IN_PROGRESS made by the creator ("Chưa ổn").
+     */
     public record Summary(UUID id, UUID farmId, UUID createdBy, String title,
             Category category, Priority priority, Status status, UUID assignedAdminId,
             Instant createdAt, Instant updatedAt, long version,
             SenderRole lastMessageBy, Instant lastMessageAt,
-            Instant resolvedAt, Instant autoCloseAt, Instant closedAt, CloseReason closeReason) { }
+            Instant resolvedAt, Instant autoCloseAt, Instant closedAt, CloseReason closeReason,
+            String createdByName, MemberRole createdByRole, Integer rating,
+            Instant acceptedAt, int reopenCount, Instant lastReopenedAt) { }
 
     public record Detail(UUID id, UUID farmId, UUID createdBy, String title, String content,
             Category category, Priority priority, Status status, UUID assignedAdminId,
             Instant createdAt, Instant updatedAt, long version,
             SenderRole lastMessageBy, Instant lastMessageAt,
             Instant resolvedAt, Instant autoCloseAt, Instant closedAt, CloseReason closeReason,
-            Integer rating, String ratingComment) { }
+            Integer rating, String ratingComment,
+            String createdByName, MemberRole createdByRole,
+            Instant acceptedAt, int reopenCount, Instant lastReopenedAt) { }
+
+    /** Admin list filters; null means "any". closedTo is exclusive. */
+    public record AdminFilter(UUID farmId, Status status, CloseReason closeReason,
+            Instant closedFrom, Instant closedTo, String query) { }
+
+    /** Closed tickets in a period. avgRating counts rated tickets only; both averages are null with no data. */
+    public record Stats(long closedCount, Double avgRating, Long avgHandleMinutes,
+            java.util.Map<CloseReason, Long> byCloseReason) { }
+
+    /** A lifecycle step read from the audit log. reason: the "Chưa ổn" text; closeReason: on the close step. */
+    public record Event(EventType type, Instant at, UUID actorId, ActorRole actorRole,
+            String reason, CloseReason closeReason) { }
 
     /** Creation limits for the calling member in the selected farm. */
     public record Quota(long activeCount, int activeLimit, long createdToday, int dailyLimit, Instant dailyResetsAt) { }

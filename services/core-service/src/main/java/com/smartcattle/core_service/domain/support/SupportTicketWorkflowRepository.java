@@ -8,6 +8,7 @@ import com.smartcattle.core_service.domain.support.SupportTicketDtos.Category;
 import com.smartcattle.core_service.domain.support.SupportTicketDtos.CloseReason;
 import com.smartcattle.core_service.domain.support.SupportTicketDtos.Priority;
 import com.smartcattle.core_service.domain.support.SupportTicketWorkflowDtos.Message;
+import com.smartcattle.core_service.domain.support.SupportTicketWorkflowDtos.MessageKind;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
@@ -21,7 +22,9 @@ import org.springframework.stereotype.Repository;
 @RequiredArgsConstructor
 public class SupportTicketWorkflowRepository {
     private final JdbcTemplate jdbc;
-    private static final String MESSAGE_COLUMNS = "id,ticket_id,sender_user_id,content,sequence,created_at";
+    private static final String MESSAGE_COLUMNS = "id,ticket_id,sender_user_id,content,sequence,created_at,command_key";
+    /** Command-key prefix of the message a member's "Chưa ổn" writes; replies may not use it. */
+    public static final String REOPEN_KEY_PREFIX = "reopen:";
     public record State(UUID id, UUID farmId, UUID creator, Status status, UUID assignee, long version) { }
 
     public State lockMine(UUID id, UUID farm, UUID actor) {
@@ -61,7 +64,7 @@ public class SupportTicketWorkflowRepository {
     public Message insertMessage(State before, UUID actor, String key, String content) {
         return jdbc.queryForObject("""
                 INSERT INTO support_ticket_messages(id,ticket_id,sender_user_id,command_key,content,sequence)
-                VALUES (?,?,?,?,?,?) RETURNING id,ticket_id,sender_user_id,content,sequence,created_at
+                VALUES (?,?,?,?,?,?) RETURNING id,ticket_id,sender_user_id,content,sequence,created_at,command_key
                 """, this::message, UUID.randomUUID(), before.id(), actor, key, content, before.version()+1);
     }
 
@@ -137,8 +140,10 @@ public class SupportTicketWorkflowRepository {
     }
 
     private Message message(ResultSet row, int number) throws SQLException {
+        MessageKind kind = row.getString("command_key").startsWith(REOPEN_KEY_PREFIX) ? MessageKind.REOPEN_REASON : MessageKind.REPLY;
+        // Attachments are reserved in the contract; none are stored yet.
         return new Message(row.getObject("id", UUID.class), row.getObject("ticket_id", UUID.class),
                 row.getObject("sender_user_id", UUID.class), row.getString("content"), row.getLong("sequence"),
-                row.getTimestamp("created_at").toInstant());
+                row.getTimestamp("created_at").toInstant(), kind, List.of());
     }
 }

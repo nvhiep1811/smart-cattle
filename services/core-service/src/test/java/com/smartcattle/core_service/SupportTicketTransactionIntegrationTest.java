@@ -5,6 +5,7 @@ import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
 import com.smartcattle.core_service.domain.auth.service.JwtService;
 import com.smartcattle.core_service.domain.support.SupportTicketAdminService;
+import com.smartcattle.core_service.domain.support.SupportTicketDtos.AdminFilter;
 import com.smartcattle.core_service.domain.support.SupportTicketDtos.CreateRequest;
 import com.smartcattle.core_service.domain.support.SupportTicketDtos.Detail;
 import com.smartcattle.core_service.domain.support.SupportTicketRepository;
@@ -120,7 +121,11 @@ class SupportTicketTransactionIntegrationTest {
     @Test
     @WithMockUser(roles = "FARM_OWNER")
     void directServiceCannotBypassAdminAuthorization() {
-        assertThatThrownBy(() -> adminService.list(null, null, 0, 20)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> adminService.list(
+                new AdminFilter(null, null, null, null, null, null), 0, 20))
+                .isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> adminService.get(UUID.randomUUID())).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> adminService.stats(null, null, null)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> adminService.events(UUID.randomUUID())).isInstanceOf(AccessDeniedException.class);
     }
 }

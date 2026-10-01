@@ -11,7 +11,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** @description Owner-only export using the same calculations and tenant checks as JSON reports. Includes all matching rows, at most 1000; exceeding the limit fails without truncation. Content is limited to 32767 characters/value, 1000000 characters overall and 400 PDF pages. Unknown or repeated query parameters are rejected. No page/size inputs. All pages and totals share one database snapshot. Rendering occurs after the read transaction. At most two concurrent exports per application instance and ten requests/minute/IP. */
+    /** @description Farm-owner-only export using the same calculations and tenant checks as JSON reports. Includes all matching rows, at most 1000; exceeding the limit fails without truncation. Content is limited to 32767 characters/value, 1000000 characters overall and 400 PDF pages. Supported types are summary, expenses, sales, growth, herd, health, feeding and fcr. Query parameters are type-specific; unknown, repeated, empty and incompatible parameters are rejected. Herd is a current snapshot with lifecycle counts and barn/batch groups. Health and feeding use inclusive from and exclusive to calendar dates. FCR uses a batchId and inclusive/exclusive local timestamps in yyyy-MM-dd'T'HH:mm:ss form, matching the canonical FCR endpoint. No page/size inputs. All pages and totals share one database snapshot. Rendering occurs after the read transaction. At most two concurrent exports per application instance and ten requests/minute/IP. */
     get: operations['exportReport'];
     put?: never;
     post?: never;
@@ -36,25 +36,28 @@ export interface operations {
   exportReport: {
     parameters: {
       query: {
-        /** @description Inclusive date. Period must be positive and at most 366 days. */
-        from: string;
-        /** @description Exclusive date. */
-        to: string;
+        /** @description Required for summary, expenses, sales, growth, health and feeding as an inclusive calendar date; required for fcr as an inclusive local timestamp in yyyy-MM-dd'T'HH:mm:ss form. Not accepted for herd. */
+        from?: string;
+        /** @description Required for summary, expenses, sales, growth, health and feeding as an exclusive calendar date; required for fcr as an exclusive local timestamp in yyyy-MM-dd'T'HH:mm:ss form. Not accepted for herd. All periods must be positive and at most 366 days. */
+        to?: string;
         format: 'pdf' | 'xlsx';
         /** @description Optional growth filter only; rejected for other report types. */
         cattleId?: string;
+        /** @description Required for fcr only; rejected for all other report types. */
+        batchId?: string;
       };
       header: {
         'X-Farm-Id': string;
       };
       path: {
-        reportType: 'summary' | 'expenses' | 'sales' | 'growth';
+        reportType:
+          'summary' | 'expenses' | 'sales' | 'growth' | 'herd' | 'health' | 'feeding' | 'fcr';
       };
       cookie?: never;
     };
     requestBody?: never;
     responses: {
-      /** @description Binary attachment, not an ApiResponse JSON envelope. XLSX has Metadata and Data sheets; summary values are in Metadata. High-precision numbers are text to avoid Excel rounding. PDF uses an embedded Vietnamese font, wrapped labeled records and page numbers. */
+      /** @description Binary attachment, not an ApiResponse JSON envelope. XLSX has Metadata and Data sheets; report totals, counts, and nested bounded arrays are represented in Metadata; record rows and herd lifecycle/barn/batch dimensions are in Data. FCR metadata matches the canonical assessment, including null values and indexed ineligible reasons. High-precision numbers are text to avoid Excel rounding. PDF uses an embedded Vietnamese font, wrapped labeled records and page numbers. */
       200: {
         headers: {
           /** @description Attachment with server-generated ASCII filename. */
@@ -68,7 +71,7 @@ export interface operations {
           'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': string;
         };
       };
-      /** @description JSON error: 400 invalid parameters, over 1000 rows, unsupported PDF glyph (use XLSX), or content/page limits exceeded; 401 unauthenticated; 403 permission/tenant denied; 404 cattle unavailable; 429 rate/capacity limit; 500 unexpected rendering failure. */
+      /** @description JSON error: 400 invalid or incompatible parameters, over 1000 rows, unsupported PDF glyph (use XLSX), or content/page limits exceeded; 401 unauthenticated; 403 non-owner or tenant denied; 404 requested cattle/batch unavailable; 429 rate/capacity limit; 500 unexpected rendering failure. */
       default: {
         headers: {
           [name: string]: unknown;

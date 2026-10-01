@@ -43,7 +43,7 @@ export interface paths {
     };
     /**
      * Assess FCR for a production batch
-     * @description Farm members may read this nonfinancial metric. Historical [from,to), maximum 366 days. Only ACTIVE batch feed counts, never barn inference. Exact boundary weights and stable known membership required. Returns 200 with null ratio and reasons when ineligible; does not invent missing samples.
+     * @description Only the farm owner may read this nonfinancial metric. Historical [from,to), maximum 366 days. Only ACTIVE batch feed counts, never barn inference. Exact boundary weights and stable known membership required. Returns 200 with null ratio and reasons when ineligible; does not invent missing samples.
      */
     get: operations['assessBatchFcr'];
     put?: never;
@@ -66,7 +66,7 @@ export interface components {
       from: string;
       /**
        * @description Business local date-time in Asia/Ho_Chi_Minh, without UTC offset.
-       * @example 2026-09-01T00:00:00
+       * @example 2026-09-02T00:00:00
        */
       to: string;
       /** @constant */
@@ -84,7 +84,7 @@ export interface components {
       from: string;
       /**
        * @description Business local date-time in Asia/Ho_Chi_Minh, without UTC offset.
-       * @example 2026-09-01T00:00:00
+       * @example 2026-09-02T00:00:00
        */
       to: string;
       /** Format: int64 */
@@ -108,7 +108,7 @@ export interface components {
       fromKg: number | null;
       /**
        * @description Business local date-time in Asia/Ho_Chi_Minh, without UTC offset.
-       * @example 2026-09-01T00:00:00
+       * @example 2026-09-02T00:00:00
        */
       to: string;
       toKg: number | null;
@@ -167,7 +167,7 @@ export interface components {
         'application/json': components['schemas']['ErrorResponse'];
       };
     };
-    /** @description Insufficient role or farm membership */
+    /** @description Insufficient role/farm membership, or PASSWORD_CHANGE_REQUIRED for accounts still using a temporary password */
     Forbidden: {
       headers: {
         [name: string]: unknown;

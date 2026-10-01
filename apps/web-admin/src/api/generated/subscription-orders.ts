@@ -22,7 +22,8 @@ export interface paths {
      * @description FARM_OWNER of an active farm required. Same farm/actor/key and identical plan/version/operation
      *     returns the existing order even after catalog changes or expiry. A different payload returns 409.
      *     Only one unexpired local order per farm. Price and terms come from the server catalog.
-     *     PURCHASE requires no effective paid subscription. RENEW requires the same finite active paid plan;
+     *     PURCHASE requires no effective paid subscription and no purchased plan change awaiting activation;
+     *     an elapsed paid term does not block a new purchase. RENEW requires the same finite active paid plan;
      *     CHANGE requires a different paid plan. Neither operation changes subscription rights here.
      */
     post: operations['prepareSubscriptionOrder'];
@@ -275,7 +276,7 @@ export interface operations {
         };
         content?: never;
       };
-      /** @description Stale or unavailable offer, operation mismatch, conflicting key or unresolved order */
+      /** @description Stale or unavailable offer, operation mismatch, conflicting key, unresolved order or purchased change awaiting activation */
       409: {
         headers: {
           [name: string]: unknown;

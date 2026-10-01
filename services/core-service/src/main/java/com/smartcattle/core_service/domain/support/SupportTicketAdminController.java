@@ -3,9 +3,15 @@ package com.smartcattle.core_service.domain.support;
 import com.smartcattle.core_service.common.ApiResponse;
 import com.smartcattle.core_service.common.annotation.RateLimit;
 import com.smartcattle.core_service.common.paging.PageResponse;
+import com.smartcattle.core_service.domain.support.SupportTicketDtos.AdminFilter;
+import com.smartcattle.core_service.domain.support.SupportTicketDtos.CloseReason;
 import com.smartcattle.core_service.domain.support.SupportTicketDtos.Detail;
+import com.smartcattle.core_service.domain.support.SupportTicketDtos.Event;
+import com.smartcattle.core_service.domain.support.SupportTicketDtos.Stats;
 import com.smartcattle.core_service.domain.support.SupportTicketDtos.Status;
 import com.smartcattle.core_service.domain.support.SupportTicketDtos.Summary;
+import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -26,8 +32,27 @@ public class SupportTicketAdminController {
     @RateLimit(limit = 120, keyPrefix = "support_admin_read:")
     public ApiResponse<PageResponse<Summary>> list(@RequestParam(required = false) UUID farmId,
             @RequestParam(required = false) Status status,
+            @RequestParam(required = false) CloseReason closeReason,
+            @RequestParam(required = false) Instant closedFrom,
+            @RequestParam(required = false) Instant closedTo,
+            @RequestParam(required = false) String q,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
-        return ApiResponse.success("SUCCESS", "Support tickets", service.list(farmId, status, page, size));
+        return ApiResponse.success("SUCCESS", "Support tickets", service.list(
+                new AdminFilter(farmId, status, closeReason, closedFrom, closedTo, q), page, size));
+    }
+
+    @GetMapping("/stats")
+    @RateLimit(limit = 60, keyPrefix = "support_admin_stats:")
+    public ApiResponse<Stats> stats(@RequestParam(required = false) UUID farmId,
+            @RequestParam(required = false) Instant closedFrom,
+            @RequestParam(required = false) Instant closedTo) {
+        return ApiResponse.success("SUCCESS", "Support ticket stats", service.stats(farmId, closedFrom, closedTo));
+    }
+
+    @GetMapping("/{id}/events")
+    @RateLimit(limit = 120, keyPrefix = "support_admin_read:")
+    public ApiResponse<List<Event>> events(@PathVariable UUID id) {
+        return ApiResponse.success("SUCCESS", "Support ticket events", service.events(id));
     }
 
     @GetMapping("/{id}")
