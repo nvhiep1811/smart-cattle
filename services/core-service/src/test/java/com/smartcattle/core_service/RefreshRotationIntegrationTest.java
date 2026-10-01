@@ -9,6 +9,8 @@ import com.smartcattle.core_service.domain.auth.service.AuthService;
 import com.smartcattle.core_service.domain.auth.service.JwtService;
 import com.smartcattle.core_service.domain.farm.dto.OnboardingRequest;
 import com.smartcattle.core_service.domain.farm.service.OnboardingService;
+import com.smartcattle.core_service.domain.farm.service.FarmEmailVerificationService;
+import com.smartcattle.core_service.integration.email.EmailOutboxPayloadCipher;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -24,9 +26,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 
-@SpringBootTest
+@SpringBootTest(properties = {
+        "app.email.public-web-origin=https://smartcattle.test",
+        "app.email.outbox.encryption-key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+})
 class RefreshRotationIntegrationTest {
     @Autowired OnboardingService onboarding;
+    @Autowired FarmEmailVerificationService verification;
+    @Autowired EmailOutboxPayloadCipher cipher;
     @Autowired AuthService auth;
     @Autowired UserRepository users;
     @Autowired JdbcTemplate jdbc;
@@ -35,7 +42,7 @@ class RefreshRotationIntegrationTest {
 
     @Test void simultaneousRefreshRequestsCannotBothRotateOneToken() throws Exception {
         String name = "race_" + UUID.randomUUID().toString().replace("-", "");
-        var session = onboarding.register(new OnboardingRequest(name, name + "@example.test", "StrongPass!123", name, "Race farm", null));
+        var session = registerVerified(new OnboardingRequest(name, name + "@example.test", "StrongPass!123", name, "Race farm", null));
         UUID userId = session.getUser().getId();
         UUID farmId = session.getUser().getMemberships().getFirst().farmId();
         try (var executor = Executors.newFixedThreadPool(2)) {
@@ -59,13 +66,14 @@ class RefreshRotationIntegrationTest {
                 jdbc.update("delete from farm_memberships where farm_id=?", farmId);
                 jdbc.update("delete from farms where id=?", farmId);
                 jdbc.update("delete from users where id=?", userId);
+                jdbc.update("delete from email_outbox where idempotency_key like ?", "farm-verify:" + name + ":%");
             });
         }
     }
 
     @Test void replayRevokesOnlyTheRotatedRefreshFamily() {
         String name = "replay_" + UUID.randomUUID().toString().replace("-", "");
-        var firstSession = onboarding.register(new OnboardingRequest(name, name + "@example.test",
+        var firstSession = registerVerified(new OnboardingRequest(name, name + "@example.test",
                 "StrongPass!123", name, "Replay farm", null));
         UUID userId = firstSession.getUser().getId();
         UUID farmId = firstSession.getUser().getMemberships().getFirst().farmId();
@@ -106,13 +114,14 @@ class RefreshRotationIntegrationTest {
                 jdbc.update("delete from farm_memberships where farm_id=?", farmId);
                 jdbc.update("delete from farms where id=?", farmId);
                 jdbc.update("delete from users where id=?", userId);
+                jdbc.update("delete from email_outbox where idempotency_key like ?", "farm-verify:" + name + ":%");
             });
         }
     }
 
     @Test void refreshRacingLogoutAllCannotLeaveUsableRefreshSession() throws Exception {
         String name = "race_logout_" + UUID.randomUUID().toString().replace("-", "");
-        var session = onboarding.register(new OnboardingRequest(name, name + "@example.test", "StrongPass!123", name, "Race farm", null));
+        var session = registerVerified(new OnboardingRequest(name, name + "@example.test", "StrongPass!123", name, "Race farm", null));
         UUID userId = session.getUser().getId();
         UUID farmId = session.getUser().getMemberships().getFirst().farmId();
         User user = users.findById(userId).orElseThrow();
@@ -158,13 +167,14 @@ class RefreshRotationIntegrationTest {
                 jdbc.update("delete from farm_memberships where farm_id=?", farmId);
                 jdbc.update("delete from farms where id=?", farmId);
                 jdbc.update("delete from users where id=?", userId);
+                jdbc.update("delete from email_outbox where idempotency_key like ?", "farm-verify:" + name + ":%");
             });
         }
     }
 
     @Test void logoutDuringRefreshRotationRevokesItsSuccessorButPreservesOtherSessionFamilies() throws Exception {
-        String name = "race_logout_session_" + UUID.randomUUID().toString().replace("-", "");
-        var session = onboarding.register(new OnboardingRequest(name, name + "@example.test",
+        String name = "race_session_" + UUID.randomUUID().toString().replace("-", "");
+        var session = registerVerified(new OnboardingRequest(name, name + "@example.test",
                 "StrongPass!123", name, "Race farm", null));
         UUID userId = session.getUser().getId();
         UUID farmId = session.getUser().getMemberships().getFirst().farmId();
@@ -216,8 +226,20 @@ class RefreshRotationIntegrationTest {
                 jdbc.update("delete from farm_memberships where farm_id=?", farmId);
                 jdbc.update("delete from farms where id=?", farmId);
                 jdbc.update("delete from users where id=?", userId);
+                jdbc.update("delete from email_outbox where idempotency_key like ?", "farm-verify:" + name + ":%");
             });
         }
+    }
+
+    private AuthResponse registerVerified(OnboardingRequest request) {
+        onboarding.register(request);
+        byte[] encrypted = jdbc.queryForObject("""
+                SELECT o.secret_payload FROM email_outbox o
+                JOIN farm_registration_drafts d ON d.email_key=o.idempotency_key
+                WHERE d.email=?
+                """, byte[].class, request.email());
+        String link = cipher.decrypt(encrypted).get("actionUrl");
+        return verification.confirm(link.substring(link.indexOf("#token=") + 7));
     }
 
     private void awaitLockWaiterBlockedBy(int blockingPid) throws InterruptedException {

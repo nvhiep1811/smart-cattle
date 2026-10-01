@@ -32,7 +32,7 @@ class AgentActionProposalDisabledIntegrationTest {
     @Test
     void allActionRoutesReturnUnavailableWhileReadOnlyConversationRemainsAvailable() throws Exception {
         String name = "disabled_agent_" + UUID.randomUUID().toString().replace("-", "");
-        String registration = mvc.perform(post("/onboarding/farms")
+        String registration = mvc.perform(post("/test/farms")
                         .with(request -> { request.setRemoteAddr(name); return request; })
                         .contentType("application/json")
                         .content(json.writeValueAsString(Map.of("username", name, "email", name + "@example.test",

@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class PaymentSettlementService {
     private final PaymentSettlementRepository payments;
     private final SubscriptionEntitlementService entitlements;
+    private final PaymentReceiptEmailPublisher receipts;
 
     @Transactional
     public PaymentSettlementDto accept(String channel, PayOsWebhook event) {
@@ -101,6 +102,7 @@ public class PaymentSettlementService {
         }
         entitlements.apply(pending);
         payments.markApplied(pending);
+        receipts.publish(pending);
         return new PaymentSettlementDto(pending.eventId(), pending.settlementId(), pending.orderId(), "APPLIED");
     }
 

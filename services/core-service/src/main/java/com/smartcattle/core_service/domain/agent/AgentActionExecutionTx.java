@@ -5,6 +5,8 @@ import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.agent.AgentActionProposalDtos.ProposalResponse;
 import com.smartcattle.core_service.domain.agent.AgentActionProposalDtos.ExecutionResult;
 import com.smartcattle.core_service.domain.agent.AgentActionProposalRepository.ProposalRow;
+import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.Capability;
+import com.smartcattle.core_service.domain.subscription.entitlement.SubscriptionFeatureGuard;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -19,6 +21,7 @@ public class AgentActionExecutionTx {
     private final AgentActionProposalRepository proposals;
     private final AgentConversationRepository conversations;
     private final AgentActionToolRegistry registry;
+    private final SubscriptionFeatureGuard features;
 
     @Transactional
     public ProposalResponse execute(UUID farmId, UUID proposalId) {
@@ -34,6 +37,7 @@ public class AgentActionExecutionTx {
         }
         conversations.get(farmId, actorId, row.conversationId());
         AgentActionToolRegistry.ValidatedAction action = registry.validateStored(row, actorId);
+        features.requireCapability(farmId, Capability.AI_AGENT);
         ExecutionResult created = registry.execute(farmId, proposalId, action);
         if (!proposals.markSucceeded(proposalId, created.resourceId())) {
             throw new AgentActionProposalExpiredException();

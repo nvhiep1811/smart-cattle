@@ -5,6 +5,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartcattle.core_service.domain.subscription.dto.ServicePlanDto;
 import com.smartcattle.core_service.domain.subscription.dto.PaymentSettlementDto;
 import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest.Operation;
+import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.PolicySnapshot;
+import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.PolicyState;
+import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementPolicyCodec;
 import com.smartcattle.core_service.integration.payment.PayOsWebhook;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -22,6 +25,7 @@ import org.springframework.stereotype.Repository;
 public class PaymentSettlementRepository {
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
+    private final EntitlementPolicyCodec policies;
 
     public Optional<ExistingEvent> findDuplicate(String channel, PayOsWebhook event) {
         return jdbc.query("""
@@ -79,7 +83,8 @@ public class PaymentSettlementRepository {
                 SELECT s.id AS settlement_id,s.subscription_order_id,s.payment_event_id,s.farm_id,s.status,
                        s.expected_amount,s.paid_amount,s.currency,e.state,e.provider_channel,e.provider_order_code,
                        e.payment_link_id,e.provider_reference,o.operation,o.plan_id,o.offer::text AS offer,
-                       o.basis_subscription_id,o.basis_expires_at
+                       o.basis_subscription_id,o.basis_expires_at,o.entitlement_policy_origin,
+                       o.entitlement_policy_snapshot,o.entitlement_policy_revision
                 FROM subscription_payment_settlements s
                 JOIN subscription_payment_events e ON e.id=s.payment_event_id
                 JOIN subscription_orders o ON o.id=s.subscription_order_id
@@ -106,7 +111,7 @@ public class PaymentSettlementRepository {
     public void markRetryable(PendingSettlement settlement, String reason) {
         jdbc.update("""
                 UPDATE subscription_payment_settlements
-                SET status='RETRYABLE',attempt_count=attempt_count+1,last_error=?
+                SET status='RETRYABLE',attempt_count=attempt_count+1,last_error=?,last_attempt_at=CURRENT_TIMESTAMP
                 WHERE id=? AND status IN ('VERIFIED_PENDING_APPLY','RETRYABLE')
                 """, reason, settlement.settlementId());
     }
@@ -115,7 +120,7 @@ public class PaymentSettlementRepository {
         return jdbc.query("""
                 SELECT payment_event_id FROM subscription_payment_settlements
                 WHERE status IN ('VERIFIED_PENDING_APPLY','RETRYABLE')
-                ORDER BY created_at
+                ORDER BY COALESCE(last_attempt_at,created_at),id
                 LIMIT 50
                 """, (rs, row) -> rs.getObject("payment_event_id", UUID.class));
     }
@@ -146,7 +151,11 @@ public class PaymentSettlementRepository {
                 rs.getString("provider_channel"), rs.getLong("provider_order_code"), rs.getString("payment_link_id"),
                 rs.getString("provider_reference"), Operation.valueOf(rs.getString("operation")),
                 rs.getObject("plan_id", UUID.class), decodeOffer(rs.getString("offer")),
-                rs.getObject("basis_subscription_id", UUID.class), instant(rs, "basis_expires_at"));
+                rs.getObject("basis_subscription_id", UUID.class), instant(rs, "basis_expires_at"),
+                PolicyState.valueOf(rs.getString("entitlement_policy_origin")),
+                rs.getString("entitlement_policy_snapshot") == null ? null
+                    : new PolicySnapshot(rs.getObject("plan_id", UUID.class), rs.getLong("entitlement_policy_revision"),
+                        policies.decode(rs.getString("entitlement_policy_snapshot"))));
     }
 
     private Instant instant(ResultSet rs, String column) throws SQLException {
@@ -170,5 +179,6 @@ public class PaymentSettlementRepository {
                                     long expectedAmount, long paidAmount, String currency, String eventState,
                                     String providerChannel, long providerOrderCode, String paymentLinkId,
                                     String providerReference, Operation operation, UUID planId, ServicePlanDto offer,
-                                    UUID basisSubscriptionId, Instant basisExpiresAt) { }
+                                    UUID basisSubscriptionId, Instant basisExpiresAt,
+                                    PolicyState policyState, PolicySnapshot policySnapshot) { }
 }

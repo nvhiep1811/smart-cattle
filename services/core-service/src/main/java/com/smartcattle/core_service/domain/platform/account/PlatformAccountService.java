@@ -4,6 +4,9 @@ import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.common.paging.PageResponse;
 import com.smartcattle.core_service.domain.auth.entity.User;
+import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.Capacity;
+import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementUsageRepository;
+import com.smartcattle.core_service.domain.subscription.entitlement.SubscriptionFeatureGuard;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -12,6 +15,7 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
+import java.time.Instant;
 
 @Service
 @RequiredArgsConstructor
@@ -19,6 +23,8 @@ import java.util.UUID;
 @Transactional(readOnly = true)
 public class PlatformAccountService {
     private final PlatformAccountRepository accounts;
+    private final SubscriptionFeatureGuard features;
+    private final EntitlementUsageRepository usage;
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PageResponse<PlatformAccountView> list(String query, Boolean enabled, int page, int size) {
@@ -37,6 +43,8 @@ public class PlatformAccountService {
         if (authentication == null || !(authentication.getPrincipal() instanceof User actor)) {
             throw new AppException(ErrorCode.FORBIDDEN);
         }
+        // Multi-farm accounts use one ordered farm-lock set, then the existing ordered actor/target locks.
+        var workerFarms = usage.lockWorkerFarms(id, null);
         var locked = accounts.lockActorAndTarget(actor.getId(), id);
         var liveActor = locked.stream().filter(row -> row.id().equals(actor.getId()))
                 .findFirst().orElseThrow(() -> new AppException(ErrorCode.FORBIDDEN));
@@ -48,6 +56,12 @@ public class PlatformAccountService {
         if ((!request.enabled() && id.equals(actor.getId())) || target.version() != request.expectedVersion()
                 || target.enabled() == request.enabled()) {
             throw new AppException(ErrorCode.CONFLICT);
+        }
+        if (request.enabled()) {
+            Instant at = Instant.now();
+            for (UUID farm : workerFarms) {
+                features.requireIncrease(farm, Capacity.WORKER_SEATS, usage.workerSeatIncreaseOnAccountEnable(farm, id, at));
+            }
         }
         accounts.change(target, request, actor.getId());
         return accounts.get(id);

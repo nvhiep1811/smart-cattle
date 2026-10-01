@@ -28,7 +28,7 @@ class WorkTaskLifecycleIntegrationTest {
 
     Actor owner() throws Exception {
         String name="wl_"+UUID.randomUUID().toString().replace("-","");
-        var response=mvc.perform(post("/onboarding/farms").with(r->{r.setRemoteAddr(name);return r;})
+        var response=mvc.perform(post("/test/farms").with(r->{r.setRemoteAddr(name);return r;})
                 .contentType("application/json").content(json.writeValueAsString(Map.of("username",name,"email",name+"@example.test",
                         "password","StrongPass!123","farmName",name)))).andExpect(status().isCreated()).andReturn();
         var data=json.readTree(response.getResponse().getContentAsString()).path("data");

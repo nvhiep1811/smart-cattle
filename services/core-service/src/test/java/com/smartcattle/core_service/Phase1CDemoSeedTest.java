@@ -47,7 +47,7 @@ class Phase1CDemoSeedTest {
         assertThat(jdbc.queryForObject("select count(*) from users", Integer.class))
                 .as("Demo schema must be empty; this fixture never replaces existing users").isZero();
 
-        JsonNode auth = json.readTree(mvc.perform(post("/onboarding/farms")
+        JsonNode auth = json.readTree(mvc.perform(post("/test/farms")
                 .contentType("application/json").content(json.writeValueAsString(Map.of(
                         "username", "demo_owner", "email", "demo_owner@example.test", "password", password,
                         "displayName", "Demo Owner", "farmName", "SmartCattle Demo"))))
@@ -55,10 +55,10 @@ class Phase1CDemoSeedTest {
         String farm = auth.path("user").path("memberships").get(0).path("farmId").asText();
         String token = auth.path("token").asText();
 
-        // Staff-management API belongs to a later phase. Only the demo identity uses direct SQL.
+        // This test-only identity fixture avoids real invitation email delivery.
         UUID worker = UUID.randomUUID();
-        jdbc.update("insert into users(id,username,email,password,display_name,role,enabled,created_at) "
-                        + "values (?,?,?,?,?,'ROLE_WORKER',true,current_timestamp)", worker,
+        jdbc.update("insert into users(id,username,email,password,display_name,enabled,created_at) "
+                        + "values (?,?,?,?,?,true,current_timestamp)", worker,
                 "demo_worker", "demo_worker@example.test", encoder.encode(password), "Demo Worker");
         jdbc.update("insert into farm_memberships(id,farm_id,user_id,farm_role,status) "
                 + "values (?,?,?,'FIELD_WORKER','ACTIVE')", UUID.randomUUID(), UUID.fromString(farm), worker);

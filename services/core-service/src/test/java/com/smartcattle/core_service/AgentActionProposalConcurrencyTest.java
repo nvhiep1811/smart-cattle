@@ -51,7 +51,7 @@ class AgentActionProposalConcurrencyTest {
 
     private Actor owner() throws Exception {
         String name = "race_agent_" + UUID.randomUUID().toString().replace("-", "");
-        String response = mvc.perform(post("/onboarding/farms")
+        String response = mvc.perform(post("/test/farms")
                         .with(request -> { request.setRemoteAddr(name); return request; })
                         .contentType("application/json")
                         .content(json.writeValueAsString(Map.of("username", name, "email", name + "@example.test",
@@ -81,7 +81,8 @@ class AgentActionProposalConcurrencyTest {
                 jdbc.update("DELETE FROM care_schedules WHERE farm_id=?", farmId);
                 jdbc.update("DELETE FROM sale_plan_items WHERE farm_id=?", farmId);
                 jdbc.update("DELETE FROM sale_plans WHERE farm_id=?", farmId);
-                for (String table : List.of("feed_completeness_confirmations", "batch_feed_revisions",
+                for (String table : List.of("farm_ai_operations", "farm_ai_usage_buckets",
+                        "feed_completeness_confirmations", "batch_feed_revisions",
                         "cattle_batch_memberships", "operations_audit_logs", "expense_records",
                         "cattle_command_receipts", "cattle_audit_logs", "growth_records",
                         "cattle_movement_records", "cattle_intake_records", "cattle", "barns",
@@ -179,6 +180,7 @@ class AgentActionProposalConcurrencyTest {
                 "sale_plan.create", json.readTree(json.writeValueAsString(Map.of(
                         "name", "Đợt D", "expectedSaleDate", date.toString(), "items", List.of())))));
         String proposal = mvc.perform(post("/agent/conversations/{id}/action-drafts", conversationId)
+                        .header("Idempotency-Key", AgentRetryTestFixtures.key())
                         .header("Authorization", "Bearer " + actor.token())
                         .header("X-Farm-Id", actor.farmId())
                         .contentType("application/json")

@@ -10,6 +10,8 @@ import com.smartcattle.core_service.domain.farm.entity.FarmMembership;
 import com.smartcattle.core_service.domain.farm.entity.FarmRole;
 import com.smartcattle.core_service.domain.farm.repository.FarmMembershipRepository;
 import com.smartcattle.core_service.domain.farm.repository.FarmRepository;
+import com.smartcattle.core_service.domain.farm.service.FarmWorkerInvitationService;
+import com.smartcattle.core_service.integration.email.EmailOutboxPayloadCipher;
 import jakarta.persistence.EntityManager;
 import java.util.Map;
 import java.util.UUID;
@@ -32,7 +34,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
+@SpringBootTest(properties = {
+        "app.email.public-web-origin=https://smartcattle.test",
+        "app.email.outbox.encryption-key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+})
 @AutoConfigureMockMvc
 @Transactional
 class FarmWorkerManagementIntegrationTest {
@@ -43,6 +48,8 @@ class FarmWorkerManagementIntegrationTest {
     @Autowired JwtService jwt;
     @Autowired PasswordResetRedisService resetTokens;
     @Autowired JdbcTemplate jdbc;
+    @Autowired EmailOutboxPayloadCipher emailCipher;
+    @Autowired FarmWorkerInvitationService invitations;
     @Autowired EntityManager em;
     private final ObjectMapper json = new ObjectMapper();
     private final String loginTestIp = "198.18." + ThreadLocalRandom.current().nextInt(256)
@@ -81,7 +88,25 @@ class FarmWorkerManagementIntegrationTest {
 
     private String newWorker(String username, String email) {
         return json.writeValueAsString(Map.of("username", username, "email", email,
-                "displayName", "New worker", "password", "InitialPass123!"));
+                "displayName", "New worker"));
+    }
+
+    private String invitationToken(String email) {
+        byte[] payload = jdbc.queryForObject("""
+                SELECT o.secret_payload FROM email_outbox o
+                JOIN farm_worker_invitations i ON i.email_key=o.idempotency_key
+                JOIN users u ON u.id=i.user_id
+                WHERE u.email=? AND i.status='PENDING'
+                """, byte[].class, email);
+        String url = emailCipher.decrypt(payload).get("actionUrl");
+        return url.substring(url.indexOf("#token=") + 7);
+    }
+
+    private void acceptInvitation(String email, String password) throws Exception {
+        mvc.perform(post("/auth/worker-invitations/accept").with(isolatedLoginClient()).contentType(APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("token", invitationToken(email),
+                                "password", password))))
+                .andExpect(status().isOk());
     }
 
     @Test void ownerCreatesWorkerWithoutIssuingCredentialsAndCanReadOnlyOwnFarmWorkers() throws Exception {
@@ -116,12 +141,14 @@ class FarmWorkerManagementIntegrationTest {
         mvc.perform(get(path + "/" + membershipId).header("Authorization", bearer(owner))
                         .header("X-Farm-Id", farm.getId()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.username").value(username));
+        assertThat(users.findByEmail(email).orElseThrow().isEnabled()).isFalse();
+        assertThat(users.findByEmail(email).orElseThrow().isEmailVerified()).isFalse();
         mvc.perform(post("/auth/login").with(isolatedLoginClient()).contentType(APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("usernameOrEmail", email, "password", "InitialPass123!"))))
-                .andExpect(status().isOk());
+                .andExpect(status().isUnauthorized());
     }
 
-    @Test void newlyCreatedWorkerMustChangeTemporaryPasswordBeforeUsingFarmApis() throws Exception {
+    @Test void newlyCreatedWorkerAcceptsInvitationBeforeUsingFarmApis() throws Exception {
         User owner = account(null);
         Farm farm = farm(owner);
         String username = "new_" + UUID.randomUUID().toString().replace("-", "");
@@ -130,48 +157,28 @@ class FarmWorkerManagementIntegrationTest {
                         .header("Authorization", bearer(owner)).header("X-Farm-Id", farm.getId())
                         .contentType(APPLICATION_JSON).content(newWorker(username, email)))
                 .andExpect(status().isCreated());
-
-        String login = mvc.perform(post("/auth/login").with(isolatedLoginClient()).contentType(APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of("usernameOrEmail", username,
-                                "password", "InitialPass123!"))))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.user.mustChangePassword").value(true))
-                .andReturn().getResponse().getContentAsString();
-        String token = "Bearer " + json.readTree(login).path("data").path("token").asText();
-
-        mvc.perform(get("/farms/{farmId}", farm.getId()).header("Authorization", token))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("PASSWORD_CHANGE_REQUIRED"));
-        mvc.perform(get("/auth/me").header("Authorization", token))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.mustChangePassword").value(true));
-        mvc.perform(post("/auth/change-password").header("Authorization", token)
-                        .contentType(APPLICATION_JSON).content(json.writeValueAsString(Map.of(
-                                "oldPassword", "InitialPass123!", "newPassword", "InitialPass123!"))))
-                .andExpect(status().isBadRequest());
-        mvc.perform(post("/auth/change-password").header("Authorization", token)
-                        .contentType(APPLICATION_JSON).content(json.writeValueAsString(Map.of(
-                                "oldPassword", "InitialPass123!", "newPassword", "NewPrivatePass123!"))))
-                .andExpect(status().isOk());
-
-        mvc.perform(get("/farms/{farmId}", farm.getId()).header("Authorization", token))
-                .andExpect(status().isUnauthorized());
         mvc.perform(post("/auth/login").with(isolatedLoginClient()).contentType(APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("usernameOrEmail", username,
                                 "password", "InitialPass123!"))))
                 .andExpect(status().isUnauthorized());
-        String updatedLogin = mvc.perform(post("/auth/login").with(isolatedLoginClient()).contentType(APPLICATION_JSON)
+        String invitation = invitationToken(email);
+        acceptInvitation(email, "NewPrivatePass123!");
+        mvc.perform(post("/auth/worker-invitations/accept").with(isolatedLoginClient()).contentType(APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("token", invitation,
+                                "password", "OtherPrivatePass123!"))))
+                .andExpect(status().isBadRequest());
+        String login = mvc.perform(post("/auth/login").with(isolatedLoginClient()).contentType(APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("usernameOrEmail", username,
                                 "password", "NewPrivatePass123!"))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.user.mustChangePassword").value(false))
+                .andExpect(jsonPath("$.data.user.mustChangePassword").doesNotExist())
                 .andReturn().getResponse().getContentAsString();
-        String updatedToken = "Bearer " + json.readTree(updatedLogin).path("data").path("token").asText();
-        mvc.perform(get("/farms/{farmId}", farm.getId()).header("Authorization", updatedToken))
+        String bearer = "Bearer " + json.readTree(login).path("data").path("token").asText();
+        mvc.perform(get("/farms/{farmId}", farm.getId()).header("Authorization", bearer))
                 .andExpect(status().isOk());
     }
 
-    @Test void refreshAndPasskeyEnrollmentCannotBypassTemporaryPasswordRestriction() throws Exception {
+    @Test void pendingWorkerCannotObtainRefreshOrPasskeySession() throws Exception {
         User owner = account(null);
         Farm farm = farm(owner);
         String username = "new_" + UUID.randomUUID().toString().replace("-", "");
@@ -180,26 +187,16 @@ class FarmWorkerManagementIntegrationTest {
                         .contentType(APPLICATION_JSON)
                         .content(newWorker(username, username + "@example.test")))
                 .andExpect(status().isCreated());
-        String login = mvc.perform(post("/auth/login").with(isolatedLoginClient()).contentType(APPLICATION_JSON)
+        mvc.perform(post("/auth/login").with(isolatedLoginClient()).contentType(APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("usernameOrEmail", username,
                                 "password", "InitialPass123!"))))
-                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        String refreshToken = json.readTree(login).path("data").path("refreshToken").asText();
-        String rotated = mvc.perform(post("/auth/refresh").contentType(APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of("refreshToken", refreshToken))))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.user.mustChangePassword").value(true))
-                .andReturn().getResponse().getContentAsString();
-        String token = "Bearer " + json.readTree(rotated).path("data").path("token").asText();
-        mvc.perform(get("/farms/{farmId}", farm.getId()).header("Authorization", token))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("PASSWORD_CHANGE_REQUIRED"));
-        mvc.perform(post("/auth/passkey/register-options").header("Authorization", token))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("PASSWORD_CHANGE_REQUIRED"));
+                .andExpect(status().isUnauthorized());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM refresh_tokens WHERE user_id=?", Integer.class,
+                users.findByUsername(username).orElseThrow().getId())).isZero();
+        mvc.perform(post("/auth/passkey/register-options")).andExpect(status().isUnauthorized());
     }
 
-    @Test void passwordResetCannotReuseTemporaryPasswordAndClearsRestriction() throws Exception {
+    @Test void pendingWorkerCannotResetPasswordBeforeAcceptingInvitation() throws Exception {
         User owner = account(null);
         Farm farm = farm(owner);
         String username = "new_" + UUID.randomUUID().toString().replace("-", "");
@@ -216,6 +213,7 @@ class FarmWorkerManagementIntegrationTest {
                         .content(json.writeValueAsString(Map.of("resetToken", resetToken,
                                 "newPassword", "InitialPass123!"))))
                 .andExpect(status().isBadRequest());
+        acceptInvitation(email, "InitialPass123!");
         mvc.perform(post("/auth/reset-password").contentType(APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("resetToken", resetToken,
                                 "newPassword", "ResetPrivatePass123!"))))
@@ -224,11 +222,78 @@ class FarmWorkerManagementIntegrationTest {
                         .content(json.writeValueAsString(Map.of("usernameOrEmail", username,
                                 "password", "ResetPrivatePass123!"))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.user.mustChangePassword").value(false))
+                .andExpect(jsonPath("$.data.user.mustChangePassword").doesNotExist())
                 .andReturn().getResponse().getContentAsString();
         String token = "Bearer " + json.readTree(login).path("data").path("token").asText();
         mvc.perform(get("/farms/{farmId}", farm.getId()).header("Authorization", token))
                 .andExpect(status().isOk());
+    }
+
+    @Test void ownerResendRevokesOldInvitationAndForeignOwnerCannotResend() throws Exception {
+        User owner = account(null);
+        User foreign = account(null);
+        Farm farm = farm(owner);
+        farm(foreign);
+        String username = "new_" + UUID.randomUUID().toString().replace("-", "");
+        String email = username + "@example.test";
+        String response = mvc.perform(post("/farms/{farmId}/workers", farm.getId())
+                        .with(isolatedLoginClient())
+                        .header("Authorization", bearer(owner)).header("X-Farm-Id", farm.getId())
+                        .contentType(APPLICATION_JSON).content(newWorker(username, email)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        UUID membershipId = UUID.fromString(json.readTree(response).path("data").path("id").asText());
+        String oldToken = invitationToken(email);
+        String oldKey = jdbc.queryForObject("""
+                SELECT email_key FROM farm_worker_invitations WHERE membership_id=? AND status='PENDING'
+                """, String.class, membershipId);
+        mvc.perform(post("/farms/{farmId}/workers/{membershipId}/invitation", farm.getId(), membershipId)
+                        .with(isolatedLoginClient())
+                        .header("Authorization", bearer(foreign)).header("X-Farm-Id", farm.getId()))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/farms/{farmId}/workers/{membershipId}/invitation", farm.getId(), membershipId)
+                        .with(isolatedLoginClient())
+                        .header("Authorization", bearer(owner)).header("X-Farm-Id", farm.getId()))
+                .andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("SELECT status FROM email_outbox WHERE idempotency_key=?",
+                String.class, oldKey)).isEqualTo("CANCELED");
+        assertThat(jdbc.queryForObject("SELECT secret_payload FROM email_outbox WHERE idempotency_key=?",
+                byte[].class, oldKey)).isNull();
+        mvc.perform(post("/auth/worker-invitations/accept").with(isolatedLoginClient()).contentType(APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("token", oldToken,
+                                "password", "NewPrivatePass123!"))))
+                .andExpect(status().isBadRequest());
+        acceptInvitation(email, "NewPrivatePass123!");
+        mvc.perform(post("/farms/{farmId}/workers/{membershipId}/invitation", farm.getId(), membershipId)
+                        .header("Authorization", bearer(owner)).header("X-Farm-Id", farm.getId()))
+                .andExpect(status().isConflict());
+    }
+
+    @Test void expiredInvitationCannotActivateWorkerAndClearsQueuedSecret() throws Exception {
+        User owner = account(null);
+        Farm farm = farm(owner);
+        String username = "new_" + UUID.randomUUID().toString().replace("-", "");
+        String email = username + "@example.test";
+        mvc.perform(post("/farms/{farmId}/workers", farm.getId())
+                        .header("Authorization", bearer(owner)).header("X-Farm-Id", farm.getId())
+                        .contentType(APPLICATION_JSON).content(newWorker(username, email)))
+                .andExpect(status().isCreated());
+        String token = invitationToken(email);
+        String key = jdbc.queryForObject("""
+                SELECT email_key FROM farm_worker_invitations i JOIN users u ON u.id=i.user_id
+                WHERE u.email=? AND i.status='PENDING'
+                """, String.class, email);
+        jdbc.update("UPDATE farm_worker_invitations SET token_expires_at=now()-interval '1 second' WHERE email_key=?",
+                key);
+        mvc.perform(post("/auth/worker-invitations/accept").with(isolatedLoginClient()).contentType(APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("token", token,
+                                "password", "NewPrivatePass123!"))))
+                .andExpect(status().isBadRequest());
+        invitations.cleanupExpired();
+        assertThat(jdbc.queryForObject("SELECT status FROM farm_worker_invitations WHERE email_key=?",
+                String.class, key)).isEqualTo("REVOKED");
+        assertThat(jdbc.queryForObject("SELECT secret_payload FROM email_outbox WHERE idempotency_key=?",
+                byte[].class, key)).isNull();
+        assertThat(users.findByEmail(email).orElseThrow().isEnabled()).isFalse();
     }
 
     @Test void workerAdminAndForeignOwnerCannotManageWorkers() throws Exception {
@@ -246,11 +311,13 @@ class FarmWorkerManagementIntegrationTest {
             mvc.perform(get(path).header("Authorization", bearer(forbidden))
                             .header("X-Farm-Id", farm.getId())).andExpect(status().isForbidden());
             mvc.perform(post(path).header("Authorization", bearer(forbidden))
-                            .header("X-Farm-Id", farm.getId()).contentType(APPLICATION_JSON).content(payload))
+                            .header("X-Farm-Id", farm.getId()).contentType(APPLICATION_JSON).content(payload)
+                            .with(request -> { request.setRemoteAddr("workers_forbidden_" + farm.getId()); return request; }))
                     .andExpect(status().isForbidden());
         }
         mvc.perform(post(path).header("Authorization", bearer(owner))
-                        .header("X-Farm-Id", UUID.randomUUID()).contentType(APPLICATION_JSON).content(payload))
+                        .header("X-Farm-Id", UUID.randomUUID()).contentType(APPLICATION_JSON).content(payload)
+                        .with(request -> { request.setRemoteAddr("workers_forbidden_" + farm.getId()); return request; }))
                 .andExpect(status().isBadRequest());
         assertThat(jdbc.queryForObject("select count(*) from farm_memberships where farm_id=? and farm_role='FIELD_WORKER'",
                 Integer.class, farm.getId())).isEqualTo(1);

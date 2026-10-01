@@ -10,6 +10,8 @@ import com.smartcattle.core_service.common.exception.*;
 import com.smartcattle.core_service.common.paging.PageResponse;
 import com.smartcattle.core_service.domain.operations.expense.SourceExpenseService;
 import com.smartcattle.core_service.domain.operations.fcr.BatchMembershipService;
+import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.Capacity;
+import com.smartcattle.core_service.domain.subscription.entitlement.SubscriptionFeatureGuard;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,6 +29,7 @@ public class CattleService {
     private final CatalogRepository catalogs;
     private final SourceExpenseService expenses;
     private final BatchMembershipService memberships;
+    private final SubscriptionFeatureGuard features;
     public CattleResponse get(UUID farm,UUID id) { guard.authorize(farm,false); return repo.get(farm,id); }
     public PageResponse<CattleResponse> list(UUID farm,CattleFilter filter,int page,int size) {
         guard.authorize(farm,false); PageResponse.validate(page,size);
@@ -39,6 +42,7 @@ public class CattleService {
     @Transactional
     public CattleResponse create(UUID farm,String key,CreateCattleRequest r) {
         return guard.execute(farm,true,"POST","/cattle",key,r,CattleResponse.class,()->{
+            features.requireIncrease(farm,Capacity.ACTIVE_CATTLE,1);
             validateAge(r.birthDate(),r.estimatedAgeMonths(),r.entryDate());
             if(r.barnId()!=null) allocate(farm,r.barnId());
             if(r.productionBatchId()!=null) activeBatch(farm,r.productionBatchId(),r.entryDate());

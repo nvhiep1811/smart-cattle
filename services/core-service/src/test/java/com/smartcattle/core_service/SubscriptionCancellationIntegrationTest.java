@@ -78,6 +78,12 @@ class SubscriptionCancellationIntegrationTest {
         SecurityContextHolder.clearContext();
         RequestContextHolder.resetRequestAttributes();
         if (farm != null) {
+            EntitlementTestFixtures.cleanTerms(jdbc, farm);
+            jdbc.update("DELETE FROM email_outbox WHERE idempotency_key LIKE ?", "subscription-cancellation:" + farm + ":%");
+            jdbc.update("DELETE FROM email_outbox WHERE idempotency_key IN "
+                    + "(SELECT 'payment-settlement:' || id FROM subscription_payment_settlements WHERE farm_id=?)", farm);
+            jdbc.update("DELETE FROM email_outbox WHERE idempotency_key IN "
+                    + "(SELECT 'subscription-change:' || id || ':applied' FROM farm_subscription_changes WHERE farm_id=?)", farm);
             jdbc.update("DELETE FROM cattle_command_receipts WHERE farm_id=?", farm);
             jdbc.update("DELETE FROM farm_subscription_cancellations WHERE farm_id=?", farm);
             jdbc.update("DELETE FROM subscription_payment_settlements WHERE farm_id=?", farm);
@@ -102,6 +108,7 @@ class SubscriptionCancellationIntegrationTest {
         membership(owner, "FARM_OWNER");
         jdbc.update("INSERT INTO service_plans(id,code,name,price,currency,billing_period_months,status) "
                 + "VALUES (?,?,'Paid cancellation fixture',10000,'VND',1,'ACTIVE')", plan, "CANCEL_" + plan);
+        EntitlementTestFixtures.configure(jdbc, plan);
         jdbc.update("INSERT INTO farm_subscriptions(id,farm_id,service_plan_id,status,started_at,expires_at) "
                 + "VALUES (?,?,?,'ACTIVE',?,?)", subscription, farm, plan,
                 Timestamp.from(Instant.now().minus(10, ChronoUnit.DAYS)), Timestamp.from(expiry));
@@ -116,6 +123,8 @@ class SubscriptionCancellationIntegrationTest {
         cancel(owner, "request-2", body()).andExpect(status().isConflict());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_subscription_cancellations WHERE farm_id=?",
                 Integer.class, farm)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM email_outbox WHERE idempotency_key LIKE ?",
+                Long.class, "subscription-cancellation:" + farm + ":scheduled:%")).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT status FROM farm_subscriptions WHERE id=?", String.class, subscription))
                 .isEqualTo("ACTIVE");
         mvc.perform(get(base() + "/lifecycle").header("Authorization", bearer(owner)))
@@ -192,6 +201,8 @@ class SubscriptionCancellationIntegrationTest {
                 Integer.class, farm)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT status FROM farm_subscription_cancellations WHERE farm_id=?",
                 String.class, farm)).isEqualTo("APPLIED");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM email_outbox WHERE idempotency_key LIKE ?",
+                Long.class, "subscription-cancellation:" + farm + ":%")).isEqualTo(2);
         mvc.perform(get(base() + "/lifecycle").header("Authorization", bearer(owner)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.cancellation.status").value("APPLIED"))
                 .andExpect(jsonPath("$.data.active.expiresAt").isEmpty());
@@ -235,6 +246,8 @@ class SubscriptionCancellationIntegrationTest {
                 .isEqualTo("SUPERSEDED");
         assertThat(jdbc.queryForObject("SELECT resolution FROM farm_subscription_cancellations WHERE farm_id=?", String.class, farm))
                 .isEqualTo("PAYMENT_APPLIED");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM email_outbox WHERE idempotency_key LIKE ?",
+                Long.class, "subscription-cancellation:" + farm + ":%")).isEqualTo(2);
         scheduler.scan();
         assertThat(activePlan()).isEqualTo(plan);
     }

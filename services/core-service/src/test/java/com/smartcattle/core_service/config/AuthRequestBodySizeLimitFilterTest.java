@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -31,6 +33,38 @@ class AuthRequestBodySizeLimitFilterTest {
         assertThat(new ObjectMapper().readTree(response.getContentAsString(StandardCharsets.UTF_8))
                 .path("code").asText()).isEqualTo("REQUEST_TOO_LARGE");
         assertThat(chain.getRequest()).isNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/auth/email/verification/confirm", "/auth/email/verification/resend",
+            "/auth/worker-invitations/accept"})
+    void rejectsOversizedEmailOnboardingBodiesEvenWithUnknownLength(String path) throws Exception {
+        var request = new ChunkedMockHttpServletRequest("/api/v1" + path,
+                new byte[AUTH_BODY_LIMIT + 1]);
+        var response = new MockHttpServletResponse();
+        var chain = new MockFilterChain();
+
+        filter().doFilter(request, response, chain);
+
+        assertThat(response.getStatus()).isEqualTo(413);
+        assertThat(new ObjectMapper().readTree(response.getContentAsString()).path("code").asText())
+                .isEqualTo("REQUEST_TOO_LARGE");
+        assertThat(chain.getRequest()).isNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/auth/email/verification/confirm", "/auth/email/verification/resend",
+            "/auth/worker-invitations/accept"})
+    void preservesValidEmailOnboardingBodiesForMvc(String path) throws Exception {
+        byte[] body = "{\"token\":\"example\"}".getBytes(StandardCharsets.UTF_8);
+        var request = request("/api/v1" + path, body);
+        var response = new MockHttpServletResponse();
+        var chain = new MockFilterChain();
+
+        filter().doFilter(request, response, chain);
+
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(chain.getRequest().getInputStream().readAllBytes()).containsExactly(body);
     }
 
     @Test

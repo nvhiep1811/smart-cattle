@@ -25,7 +25,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
+@SpringBootTest(properties = {"app.email.support-to=support@example.test",
+        "app.email.public-web-origin=https://smartcattle.test"})
 @AutoConfigureMockMvc
 @Transactional
 class SupportTicketIntegrationTest {
@@ -91,6 +92,11 @@ class SupportTicketIntegrationTest {
                 .andExpect(jsonPath("$.data.assignedAdminId").isEmpty())
                 .andExpect(jsonPath("$.data.version").value(0)).andReturn();
         UUID id = UUID.fromString(json.readTree(result.getResponse().getContentAsString()).path("data").path("id").asText());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM email_outbox WHERE idempotency_key LIKE ?",
+                Long.class, "support-ticket:" + id + ":%")).isEqualTo(2);
+        String queued = jdbc.queryForObject("SELECT plain_variables::text FROM email_outbox WHERE idempotency_key=?",
+                String.class, "support-ticket:" + id + ":receipt");
+        assertThat(queued).doesNotContain("Không xem được thông báo", "Private body");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM support_ticket_audit_logs WHERE ticket_id=? AND actor_id=? AND farm_id=? AND action='CREATE'",
                 Long.class, id, worker.getId(), farm)).isEqualTo(1);
         mvc.perform(auth(get("/support-tickets/{id}", id), worker).header("X-Farm-Id", farm))

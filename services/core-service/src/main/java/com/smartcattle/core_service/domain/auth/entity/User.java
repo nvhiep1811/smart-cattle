@@ -44,8 +44,9 @@ public class User {
     @Builder.Default
     private boolean enabled = true;
 
-    @Column(name = "must_change_password", nullable = false)
-    private boolean mustChangePassword;
+    @Builder.Default
+    @Column(name = "email_verified", nullable = false)
+    private boolean emailVerified = true;
 
     @Builder.Default
     @Column(name = "created_at", nullable = false, updatable = false)

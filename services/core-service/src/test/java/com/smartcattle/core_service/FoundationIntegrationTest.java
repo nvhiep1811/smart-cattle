@@ -30,7 +30,7 @@ class FoundationIntegrationTest {
         String name = "verify_" + UUID.randomUUID().toString().replace("-", "");
         String body = json.writeValueAsString(Map.of("username", name,
                 "email", name + "@example.test", "password", "StrongPass!123", "farmName", "Test farm"));
-        String result = mvc.perform(post("/onboarding/farms").with(r -> { r.setRemoteAddr(name); return r; })
+        String result = mvc.perform(post("/test/farms").with(r -> { r.setRemoteAddr(name); return r; })
                         .contentType("application/json").content(body))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         return json.readTree(result).path("data");
@@ -216,7 +216,7 @@ class FoundationIntegrationTest {
             String name = "rollback_" + UUID.randomUUID().toString().replace("-", "");
             String body = json.writeValueAsString(Map.of("username", name, "email", name + "@example.test",
                     "password", "StrongPass!123", "farmName", "Rollback farm"));
-            mvc.perform(post("/onboarding/farms").contentType("application/json").content(body))
+            mvc.perform(post("/test/farms").contentType("application/json").content(body))
                     .andExpect(status().isServiceUnavailable());
             assertThat(jdbc.queryForObject("select count(*) from users", Integer.class)).isEqualTo(before);
             assertThat(jdbc.queryForObject("select count(*) from farms where name='Rollback farm'", Integer.class)).isZero();

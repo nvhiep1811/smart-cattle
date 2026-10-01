@@ -15,9 +15,12 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.junit.jupiter.api.AfterAll;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Map;
 import java.util.UUID;
@@ -33,8 +36,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.jpa.properties.hibernate.default_schema=phase3a1_verify",
         "spring.datasource.hikari.schema=phase3a1_verify"})
 @AutoConfigureMockMvc
-@Transactional
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class AgentReadOnlyIntegrationTest {
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+    @DynamicPropertySource static void ownedSchema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+    @AfterAll static void cleanupSchema(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
+
     @TestConfiguration
     static class PlannerFixture {
         @Bean @Primary AgentIntentPlanner agentIntentPlannerFixture() {
@@ -64,7 +71,7 @@ class AgentReadOnlyIntegrationTest {
         String name = "agent_" + UUID.randomUUID().toString().replace("-", "");
         String body = json.writeValueAsString(Map.of("username", name, "email", name + "@example.test",
                 "password", "StrongPass!123", "farmName", name));
-        String response = mvc.perform(post("/onboarding/farms")
+        String response = mvc.perform(post("/test/farms")
                         .with(request -> { request.setRemoteAddr(name); return request; })
                         .contentType("application/json").content(body))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
@@ -120,6 +127,7 @@ class AgentReadOnlyIntegrationTest {
 
     private JsonNode ask(Actor owner, String conversationId, String content, int expectedStatus) throws Exception {
         String response = mvc.perform(post("/agent/conversations/" + conversationId + "/messages")
+                        .header("Idempotency-Key", AgentRetryTestFixtures.key())
                         .with(uniqueIp())
                         .header("Authorization", "Bearer " + owner.token())
                         .header("X-Farm-Id", owner.farmId())
@@ -183,6 +191,7 @@ class AgentReadOnlyIntegrationTest {
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         String conversation = json.readTree(response).at("/data/id").asText();
         String answer = mvc.perform(post("/agent/conversations/" + conversation + "/messages")
+                        .header("Idempotency-Key", AgentRetryTestFixtures.key())
                         .with(uniqueIp())
                         .header("Authorization", "Bearer " + worker.token())
                         .header("X-Farm-Id", owner.farmId())

@@ -34,7 +34,7 @@ class NotificationPreferenceIntegrationTest {
         String name = "prefs_" + UUID.randomUUID().toString().replace("-", "");
         String body = json.writeValueAsString(Map.of("username", name, "email", name + "@example.test",
                 "password", "StrongPass!123", "farmName", "Preferences test"));
-        return json.readTree(mvc.perform(post("/onboarding/farms").with(r -> {r.setRemoteAddr(name); return r;})
+        return json.readTree(mvc.perform(post("/test/farms").with(r -> {r.setRemoteAddr(name); return r;})
                 .contentType("application/json").content(body)).andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString()).path("data");
     }

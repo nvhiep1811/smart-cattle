@@ -44,7 +44,7 @@ class WorkNotificationIntegrationTest {
     record Actor(UUID user, UUID farm, UUID member, String token) {}
     private Actor owner() throws Exception {
         String n = "notify_" + UUID.randomUUID().toString().replace("-", "");
-        JsonNode d = json.readTree(mvc.perform(post("/onboarding/farms")
+        JsonNode d = json.readTree(mvc.perform(post("/test/farms")
                 .with(r -> {r.setRemoteAddr(n); return r;}).contentType("application/json")
                 .content(json.writeValueAsString(Map.of("username", n, "email", n + "@example.test",
                         "password", "StrongPass!123", "farmName", n))))

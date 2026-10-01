@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class SupportTicketService {
     private final CattleCommandGuard guard;
     private final SupportTicketRepository tickets;
+    private final SupportTicketEmailPublisher emails;
     private final Validator validator;
 
     @Transactional
@@ -30,7 +31,11 @@ public class SupportTicketService {
         }
         CreateRequest normalized = new CreateRequest(request.title().strip(), request.content().strip(), request.category(), request.priority());
         return guard.execute(farm, false, "POST", "/support-tickets", key, normalized, Detail.class,
-                () -> tickets.create(farm, creator, normalized));
+                () -> {
+                    Detail created = tickets.create(farm, creator, normalized);
+                    emails.created(created.id());
+                    return created;
+                });
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)

@@ -49,7 +49,7 @@ class AgentActionProposalIntegrationTest {
 
     private Actor owner() throws Exception {
         String name = "agentproposal_" + UUID.randomUUID().toString().replace("-", "");
-        String response = mvc.perform(post("/onboarding/farms")
+        String response = mvc.perform(post("/test/farms")
                         .with(request -> { request.setRemoteAddr(name); return request; })
                         .contentType("application/json")
                         .content(json.writeValueAsString(Map.of("username", name, "email", name + "@example.test",

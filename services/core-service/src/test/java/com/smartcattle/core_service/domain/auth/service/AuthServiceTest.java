@@ -18,6 +18,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.Arrays;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -57,6 +58,9 @@ class AuthServiceTest {
     @Mock
     private PasswordLoginThrottle passwordLoginThrottle;
 
+    @Mock
+    private AuthEmailNotices emailNotices;
+
     @InjectMocks
     private AuthService authService;
 
@@ -77,44 +81,10 @@ class AuthServiceTest {
     }
 
     @Test
-    @DisplayName("Register should not depend on the legacy role")
-    void register_Success() {
-        RegisterRequest request = new RegisterRequest();
-        request.setUsername("testuser");
-        request.setEmail("test@smartcattle.com");
-        request.setPassword("password123");
-
-        when(userRepository.existsByUsername(anyString())).thenReturn(false);
-        when(userRepository.existsByEmail(anyString())).thenReturn(false);
-        when(passwordService.encode("password123")).thenReturn("encodedPassword");
-        when(userRepository.save(any(User.class))).thenReturn(sampleUser);
-        when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(sampleUser));
-        when(jwtService.generateToken(any(User.class))).thenReturn("jwt_access_token");
-        when(jwtService.generateRefreshTokenString()).thenReturn("refresh_token_string");
-        when(jwtService.getJwtRefreshExpirationMs()).thenReturn(604800000L);
-        when(refreshTokenRepository.save(any(RefreshToken.class))).thenAnswer(i -> i.getArgument(0));
-
-        AuthResponse response = authService.register(request);
-
-        assertNotNull(response);
-        assertEquals("jwt_access_token", response.getToken());
-        assertEquals("refresh_token_string", response.getRefreshToken());
-        assertNull(response.getUser().getPlatformRole());
-        verify(userRepository, times(1)).save(any(User.class));
-    }
-
-    @Test
-    @DisplayName("Register should throw AppException if username exists")
-    void register_DuplicateUsername_ThrowsAppException() {
-        RegisterRequest request = new RegisterRequest();
-        request.setUsername("testuser");
-        request.setEmail("test@smartcattle.com");
-        request.setPassword("password123");
-
-        when(userRepository.existsByUsername("testuser")).thenReturn(true);
-
-        AppException exception = assertThrows(AppException.class, () -> authService.register(request));
-        assertEquals(ErrorCode.USERNAME_ALREADY_EXISTS, exception.getErrorCode());
+    @DisplayName("Auth service must not expose standalone account registration")
+    void standaloneRegistrationIsRemovedFromAuthService() {
+        assertFalse(Arrays.stream(AuthService.class.getDeclaredMethods())
+                .anyMatch(method -> method.getName().equals("register")));
     }
 
     @Test
@@ -208,6 +178,20 @@ class AuthServiceTest {
 
         verify(userRepository, times(1)).save(sampleUser);
         verify(refreshTokenRepository, times(1)).deleteByUser(sampleUser);
+        verify(emailNotices).passwordReset(sampleUser);
         assertEquals("newEncodedPassword", sampleUser.getPassword());
+    }
+
+    @Test
+    void unverifiedAccountCannotUsePasswordLogin() {
+        sampleUser.setEmailVerified(false);
+        PasswordLoginRequest request = new PasswordLoginRequest();
+        request.setUsernameOrEmail("testuser");
+        request.setPassword("password123");
+        when(userRepository.findByUsernameOrEmail("testuser", "testuser"))
+                .thenReturn(Optional.of(sampleUser));
+
+        assertThrows(AppException.class, () -> authService.passwordLogin(request));
+        verifyNoInteractions(jwtService);
     }
 }

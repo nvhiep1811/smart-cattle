@@ -60,12 +60,13 @@ public class DiagnosisPreviewRepository {
             ready.version(), before.id(), before.farmId(), before.createdBy(), before.version(), timestamp(now)) == 1;
     }
 
+    /** A failed upload may be queued; accepted READY/history must never be invalidated by an error catch. */
     public boolean markCleanupPending(UUID farm, UUID actor, UUID previewId, Instant now) {
         return jdbc.update("""
             UPDATE diagnosis_previews
             SET storage_state='CLEANUP_PENDING',storage_lease_expires_at=NULL,next_cleanup_at=?,version=version+1
             WHERE id=? AND farm_id=? AND created_by=? AND state IN ('PENDING_SAVE','EXPIRED')
-                AND storage_state IN ('UPLOADING','READY','CLEANUP_PENDING')
+                AND storage_state IN ('UPLOADING','CLEANUP_PENDING')
             """, timestamp(now), previewId, farm, actor) == 1;
     }
 

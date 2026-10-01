@@ -26,7 +26,7 @@ class WorkTaskLifecycleAuthorizationTest {
     record Actor(UUID user,UUID farm,UUID member,String token) { }
     private Actor owner() throws Exception {
         String name="wa_"+UUID.randomUUID().toString().replace("-","");
-        var data=json.readTree(mvc.perform(post("/onboarding/farms").with(r->{r.setRemoteAddr(name);return r;}).contentType("application/json")
+        var data=json.readTree(mvc.perform(post("/test/farms").with(r->{r.setRemoteAddr(name);return r;}).contentType("application/json")
                 .content(json.writeValueAsString(Map.of("username",name,"email",name+"@example.test","password","StrongPass!123","farmName",name))))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).path("data");
         UUID farm=UUID.fromString(data.at("/user/memberships/0/farmId").asText()),user=UUID.fromString(data.at("/user/id").asText());

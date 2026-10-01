@@ -16,19 +16,20 @@ public final class FarmWorkerDtos {
     public record CreateRequest(
             @NotBlank @Size(min = 3, max = 50) String username,
             @NotBlank @Email @Size(max = 255) String email,
-            @NotBlank String password,
             @Size(max = 150) String displayName) { }
 
     public record StatusRequest(@NotNull Boolean active, @NotNull @Min(0) Long expectedVersion) { }
 
     public record WorkerView(UUID id, UUID farmId, UUID userId, String username, String email,
                              String displayName, FarmRole role, FarmMembership.Status status,
+                             boolean invitationPending,
                              long version, Instant createdAt) {
         public static WorkerView from(FarmMembership membership) {
             var user = membership.getUser();
             return new WorkerView(membership.getId(), membership.getFarm().getId(), user.getId(),
                     user.getUsername(), user.getEmail(), user.getDisplayName(),
-                    membership.getFarmRole(), membership.getStatus(), membership.getVersion(),
+                    membership.getFarmRole(), membership.getStatus(),
+                    !user.isEnabled() || !user.isEmailVerified(), membership.getVersion(),
                     membership.getCreatedAt());
         }
     }

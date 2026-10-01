@@ -29,7 +29,7 @@ class NotificationInboxIntegrationTest {
         String name = "inbox_" + UUID.randomUUID().toString().replace("-", "");
         String body = json.writeValueAsString(Map.of("username", name, "email", name + "@example.test",
                 "password", "StrongPass!123", "farmName", "Inbox farm"));
-        JsonNode result = json.readTree(mvc.perform(post("/onboarding/farms").with(r -> {r.setRemoteAddr(name); return r;})
+        JsonNode result = json.readTree(mvc.perform(post("/test/farms").with(r -> {r.setRemoteAddr(name); return r;})
                 .contentType("application/json").content(body)).andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString()).path("data");
         return new Actor(UUID.fromString(result.path("user").path("id").asText()),

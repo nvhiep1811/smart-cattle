@@ -53,18 +53,20 @@ public final class HttpVisionClient implements VisionClient, AutoCloseable {
     }
 
     @Override public VisionResult diagnose(byte[] image, String mediaType) {
-        if (closed) throw failure(UNAVAILABLE);
-        if (!properties.enabled()) throw failure(NOT_CONFIGURED);
+        if (closed) throw failure(UNAVAILABLE, AiFailureEvidence.NO_DISPATCH);
+        if (!properties.enabled()) throw failure(NOT_CONFIGURED, AiFailureEvidence.NO_DISPATCH);
         if (image == null || image.length == 0 || image.length > 10485760
-            || !("image/jpeg".equals(mediaType) || "image/png".equals(mediaType))) throw failure(INVALID_INPUT);
-        if (!bulkhead.tryAcquirePermission()) throw failure(BUSY);
+            || !("image/jpeg".equals(mediaType) || "image/png".equals(mediaType))) {
+            throw failure(INVALID_INPUT, AiFailureEvidence.NO_DISPATCH);
+        }
+        if (!bulkhead.tryAcquirePermission()) throw failure(BUSY, AiFailureEvidence.NO_DISPATCH);
         try {
             byte[] snapshot = image.clone();
             return circuit.executeCallable(() -> exchange(snapshot, mediaType));
         } catch (CallNotPermittedException e) {
-            throw failure(CIRCUIT_OPEN);
+            throw failure(CIRCUIT_OPEN, AiFailureEvidence.NO_DISPATCH);
         } catch (InvalidVisionInput e) {
-            throw failure(INVALID_INPUT);
+            throw failure(INVALID_INPUT, AiFailureEvidence.COMPLETE_NO_RESULT);
         } catch (VisionClientException e) {
             throw e;
         } catch (Exception e) {
@@ -75,13 +77,13 @@ public final class HttpVisionClient implements VisionClient, AutoCloseable {
     }
 
     @Override public CompletableFuture<VisionResult> diagnoseAsync(byte[] image, String mediaType) {
-        if (closed) return CompletableFuture.failedFuture(failure(UNAVAILABLE));
-        if (!properties.enabled()) return CompletableFuture.failedFuture(failure(NOT_CONFIGURED));
+        if (closed) return CompletableFuture.failedFuture(failure(UNAVAILABLE, AiFailureEvidence.NO_DISPATCH));
+        if (!properties.enabled()) return CompletableFuture.failedFuture(failure(NOT_CONFIGURED, AiFailureEvidence.NO_DISPATCH));
         if (image == null || image.length == 0 || image.length > 10485760
             || !("image/jpeg".equals(mediaType) || "image/png".equals(mediaType))) {
-            return CompletableFuture.failedFuture(failure(INVALID_INPUT));
+            return CompletableFuture.failedFuture(failure(INVALID_INPUT, AiFailureEvidence.NO_DISPATCH));
         }
-        if (!bulkhead.tryAcquirePermission()) return CompletableFuture.failedFuture(failure(BUSY));
+        if (!bulkhead.tryAcquirePermission()) return CompletableFuture.failedFuture(failure(BUSY, AiFailureEvidence.NO_DISPATCH));
 
         byte[] snapshot = image.clone();
         CompletableFuture<VisionResult> result = new CompletableFuture<>();
@@ -91,7 +93,7 @@ public final class HttpVisionClient implements VisionClient, AutoCloseable {
         });
         synchronized (lifecycle) {
             if (closed) {
-                result.completeExceptionally(failure(UNAVAILABLE));
+                result.completeExceptionally(failure(UNAVAILABLE, AiFailureEvidence.NO_DISPATCH));
                 return result;
             }
             activeResults.add(result);
@@ -101,9 +103,9 @@ public final class HttpVisionClient implements VisionClient, AutoCloseable {
                         VisionResult res = circuit.executeCallable(() -> exchange(snapshot, mediaType));
                         result.complete(res);
                     } catch (CallNotPermittedException e) {
-                        result.completeExceptionally(failure(CIRCUIT_OPEN));
+                        result.completeExceptionally(failure(CIRCUIT_OPEN, AiFailureEvidence.NO_DISPATCH));
                     } catch (InvalidVisionInput e) {
-                        result.completeExceptionally(failure(INVALID_INPUT));
+                        result.completeExceptionally(failure(INVALID_INPUT, AiFailureEvidence.COMPLETE_NO_RESULT));
                     } catch (VisionClientException e) {
                         result.completeExceptionally(e);
                     } catch (Exception e) {
@@ -111,7 +113,7 @@ public final class HttpVisionClient implements VisionClient, AutoCloseable {
                     }
                 });
             } catch (RejectedExecutionException e) {
-                result.completeExceptionally(failure(closed ? UNAVAILABLE : BUSY));
+                result.completeExceptionally(failure(closed ? UNAVAILABLE : BUSY, AiFailureEvidence.NO_DISPATCH));
             }
         }
         return result;
@@ -122,14 +124,19 @@ public final class HttpVisionClient implements VisionClient, AutoCloseable {
         byte[] prefix = ("--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"image\"\r\n"
             + "Content-Type: " + mediaType + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII);
         byte[] suffix = ("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.US_ASCII);
-        HttpRequest request = HttpRequest.newBuilder(properties.baseUrl().resolve("/api/v1/ai/diagnose"))
-            .timeout(properties.requestTimeout()).header("X-Service-Token", properties.serviceToken())
-            .header("Content-Type", "multipart/form-data; boundary=" + boundary)
-            .header("Accept", "application/json")
-            .POST(HttpRequest.BodyPublishers.ofByteArrays(List.of(prefix, image, suffix))).build();
+        HttpRequest request;
+        try {
+            request = HttpRequest.newBuilder(properties.baseUrl().resolve("/api/v1/ai/diagnose"))
+                .timeout(properties.requestTimeout()).header("X-Service-Token", properties.serviceToken())
+                .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+                .header("Accept", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofByteArrays(List.of(prefix, image, suffix))).build();
+        } catch (RuntimeException e) {
+            throw failure(NOT_CONFIGURED, AiFailureEvidence.NO_DISPATCH);
+        }
         CompletableFuture<HttpResponse<byte[]>> future;
         synchronized (lifecycle) {
-            if (closed) throw failure(UNAVAILABLE);
+            if (closed) throw failure(UNAVAILABLE, AiFailureEvidence.NO_DISPATCH);
             future = http.sendAsync(request, info -> new BoundedVisionBody(properties.maxResponseBytes(),
                 info.headers().firstValueAsLong("Content-Length").orElse(0) > properties.maxResponseBytes()));
             active.add(future);
@@ -139,8 +146,14 @@ public final class HttpVisionClient implements VisionClient, AutoCloseable {
             int status = response.statusCode();
             if (status != 200) throwStatus(status, response.body());
             String mime = response.headers().firstValue("Content-Type").orElse("").split(";",2)[0].trim();
-            if (!"application/json".equalsIgnoreCase(mime)) throw failure(INVALID_RESPONSE);
-            return decoder.decode(response.body());
+            if (!"application/json".equalsIgnoreCase(mime)) {
+                throw failure(INVALID_RESPONSE, AiFailureEvidence.COMPLETE_NO_RESULT);
+            }
+            try {
+                return decoder.decode(response.body());
+            } catch (VisionClientException invalid) {
+                throw failure(invalid.reason(), AiFailureEvidence.COMPLETE_NO_RESULT);
+            }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw failure(UNAVAILABLE);
@@ -164,8 +177,8 @@ public final class HttpVisionClient implements VisionClient, AutoCloseable {
 
     private void throwStatus(int status, byte[] body) {
         if (status == 400 || status == 413 || status == 415 || status == 422) throw new InvalidVisionInput();
-        if (status == 401 || status == 403) throw failure(UPSTREAM_AUTH_FAILED);
-        if (status == 429) throw failure(BUSY);
+        if (status == 401 || status == 403) throw failure(UPSTREAM_AUTH_FAILED, AiFailureEvidence.COMPLETE_NO_RESULT);
+        if (status == 429) throw failure(BUSY, AiFailureEvidence.COMPLETE_NO_RESULT);
         if (status == 503) {
             String code = "";
             try {
@@ -173,13 +186,13 @@ public final class HttpVisionClient implements VisionClient, AutoCloseable {
                 if (root != null && root.path("code").isTextual()) code = root.path("code").textValue();
             } catch (Exception ignored) { /* Status-based fallback, never upstream details. */ }
             switch (code) {
-                case "MODEL_NOT_READY" -> throw failure(MODEL_NOT_READY);
-                case "SERVICE_NOT_CONFIGURED" -> throw failure(UPSTREAM_NOT_CONFIGURED);
-                case "SERVICE_BUSY" -> throw failure(BUSY);
-                default -> throw failure(UNAVAILABLE);
+                case "MODEL_NOT_READY" -> throw failure(MODEL_NOT_READY, AiFailureEvidence.COMPLETE_NO_RESULT);
+                case "SERVICE_NOT_CONFIGURED" -> throw failure(UPSTREAM_NOT_CONFIGURED, AiFailureEvidence.COMPLETE_NO_RESULT);
+                case "SERVICE_BUSY" -> throw failure(BUSY, AiFailureEvidence.COMPLETE_NO_RESULT);
+                default -> throw failure(UNAVAILABLE, AiFailureEvidence.COMPLETE_NO_RESULT);
             }
         }
-        throw failure(status >= 500 ? UNAVAILABLE : INVALID_RESPONSE);
+        throw failure(status >= 500 ? UNAVAILABLE : INVALID_RESPONSE, AiFailureEvidence.COMPLETE_NO_RESULT);
     }
 
     @Override public void close() {
@@ -199,6 +212,10 @@ public final class HttpVisionClient implements VisionClient, AutoCloseable {
 
     private static VisionClientException failure(VisionClientException.Reason reason) {
         return new VisionClientException(reason);
+    }
+
+    private static VisionClientException failure(VisionClientException.Reason reason, AiFailureEvidence evidence) {
+        return new VisionClientException(reason, evidence);
     }
 
     /** Internal marker ignored by the circuit; sanitized at the public port. */

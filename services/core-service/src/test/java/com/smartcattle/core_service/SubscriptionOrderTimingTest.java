@@ -10,11 +10,16 @@ import com.smartcattle.core_service.domain.subscription.repository.SubscriptionC
 import com.smartcattle.core_service.domain.subscription.repository.SubscriptionOrderRepository;
 import com.smartcattle.core_service.domain.subscription.repository.SubscriptionReadRepository;
 import com.smartcattle.core_service.domain.subscription.service.SubscriptionOrderService;
+import com.smartcattle.core_service.domain.subscription.entitlement.PlanPolicyRepository;
+import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.EntitlementPolicy;
+import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.PolicyLimits;
+import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.PolicySnapshot;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
@@ -31,9 +36,12 @@ class SubscriptionOrderTimingTest {
         var orders = mock(SubscriptionOrderRepository.class);
         var subscriptions = mock(SubscriptionReadRepository.class);
         var cancellations = mock(SubscriptionCancellationRepository.class);
-        var service = new SubscriptionOrderService(access, orders, subscriptions, cancellations);
+        var policies = mock(PlanPolicyRepository.class);
+        var service = new SubscriptionOrderService(access, orders, subscriptions, cancellations, policies);
         ReflectionTestUtils.setField(service, "preparationMinutes", 15);
         UUID farm = UUID.randomUUID(); UUID plan = UUID.randomUUID(); UUID user = UUID.randomUUID();
+        when(policies.requireSnapshot(plan)).thenReturn(new PolicySnapshot(plan, 1,
+                new EntitlementPolicy(1, Set.of(), new PolicyLimits(null, null))));
         FarmMembership member = new FarmMembership();
         member.setUser(User.builder().id(user).build());
         when(access.require(farm, true)).thenReturn(member);

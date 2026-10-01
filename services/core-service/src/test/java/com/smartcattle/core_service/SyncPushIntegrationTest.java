@@ -45,7 +45,7 @@ class SyncPushIntegrationTest {
     private UUID id(JsonNode node) { return UUID.fromString(node.path("id").asText()); }
     private Actor fixture() throws Exception {
         String name = "push_" + UUID.randomUUID().toString().replace("-", "");
-        var created = call(null, UUID.randomUUID(), "/onboarding/farms", Map.of("username", name,
+        var created = call(null, UUID.randomUUID(), "/test/farms", Map.of("username", name,
                 "email", name + "@example.test", "password", "StrongPass!123", "farmName", name), 201);
         String token = created.path("token").asText();
         UUID farm = UUID.fromString(created.at("/user/memberships/0/farmId").asText());

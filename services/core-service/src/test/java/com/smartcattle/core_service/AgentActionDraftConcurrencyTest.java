@@ -13,6 +13,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.junit.jupiter.api.AfterAll;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -42,7 +46,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.datasource.hikari.schema=phase3a3b_concurrency_verify",
         "APP_AGENT_ACTIONS_ENABLED=true"})
 @AutoConfigureMockMvc
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class AgentActionDraftConcurrencyTest {
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+    @DynamicPropertySource static void ownedSchema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+    @AfterAll static void cleanupSchema(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
+
     private static final AtomicInteger IP = new AtomicInteger();
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
@@ -92,9 +101,16 @@ class AgentActionDraftConcurrencyTest {
                 .when(proposals).create(any(UUID.class), any(UUID.class), any(UUID.class), any(CreateRequest.class));
         String prompt = "Vệ sinh chuồng cho " + code + " ngày "
                 + at.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
-        assertThat(statusCode(owner, conversation, prompt)).isEqualTo(500);
+        // The quota SQL boundary sanitizes repository/transaction failures as 503.
+        assertThat(statusCode(owner, conversation, prompt)).isEqualTo(503);
         assertThat(messageCount(conversation)).isZero();
         assertThat(proposalCount(conversation)).isZero();
+        assertThat(jdbc.queryForObject("SELECT coalesce(sum(used),0) FROM farm_ai_usage_buckets WHERE farm_id=?",
+                Long.class, owner.farmId())).isZero();
+        assertThat(jdbc.queryForObject("SELECT coalesce(sum(reserved),0) FROM farm_ai_usage_buckets WHERE farm_id=?",
+                Long.class, owner.farmId())).isZero();
+        assertThat(jdbc.queryForObject("SELECT state FROM farm_ai_operations WHERE farm_id=?",
+                String.class, owner.farmId())).isEqualTo("FAILED");
     }
 
     @Test
@@ -112,6 +128,7 @@ class AgentActionDraftConcurrencyTest {
 
     private int statusCode(Actor actor, UUID conversation, String content) throws Exception {
         return mvc.perform(post("/agent/conversations/{id}/action-drafts", conversation)
+                        .header("Idempotency-Key", AgentRetryTestFixtures.key())
                         .with(request -> { request.setRemoteAddr("203.0.113." + IP.incrementAndGet()); return request; })
                         .header("Authorization", "Bearer " + actor.token())
                         .header("X-Farm-Id", actor.farmId())
@@ -139,7 +156,7 @@ class AgentActionDraftConcurrencyTest {
 
     private Actor owner() throws Exception {
         String name = "draft_concurrent_" + UUID.randomUUID().toString().replace("-", "");
-        String response = mvc.perform(post("/onboarding/farms")
+        String response = mvc.perform(post("/test/farms")
                         .with(request -> { request.setRemoteAddr(name); return request; })
                         .contentType("application/json")
                         .content(json.writeValueAsString(Map.of("username", name, "email", name + "@example.test",

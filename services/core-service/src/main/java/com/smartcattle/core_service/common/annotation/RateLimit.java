@@ -9,4 +9,6 @@ public @interface RateLimit {
     int limit() default 5;
     int durationSeconds() default 60;
     String keyPrefix() default "rate_limit:";
+    boolean actorScoped() default false;
+    String limitProperty() default "";
 }

@@ -63,6 +63,9 @@ public class WebSecurityConfig {
                                 "/auth/logout",
                                 "/auth/forgot-password",
                                 "/auth/reset-password",
+                                "/auth/email/verification/confirm",
+                                "/auth/email/verification/resend",
+                                "/auth/worker-invitations/accept",
                                 "/auth/passkey/login-options",
                                 "/auth/passkey/login-verify",
                                 "/webhooks/payos",
@@ -98,6 +101,7 @@ public class WebSecurityConfig {
                 .map(origin -> origin.trim()).filter(origin -> !origin.isEmpty()).toList());
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
+        configuration.setExposedHeaders(List.of("Retry-After"));
         configuration.setAllowCredentials(true);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

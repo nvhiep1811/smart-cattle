@@ -46,6 +46,7 @@ class PasskeyServiceTest {
     @Mock StringRedisTemplate stringRedisTemplate;
     @Mock ValueOperations<String, String> values;
     @Mock RelyingParty relyingParty;
+    @Mock AuthEmailNotices emailNotices;
     @Spy ObjectMapper objectMapper = new ObjectMapper();
     @InjectMocks PasskeyService service;
 
@@ -247,6 +248,7 @@ class PasskeyServiceTest {
             verify(userRepository).findByIdForUpdate(owner.getId());
             verify(userRepository, never()).findById(owner.getId());
             verify(webAuthnCredentialRepository).save(saved);
+            verify(emailNotices).securityEvent(owner, "PASSKEY_ADDED");
             verifyNoMoreInteractions(webAuthnCredentialRepository);
             AppException replay = assertThrows(AppException.class, () -> service.verifyRegistration(request, httpRequest));
             assertEquals(ErrorCode.PASSKEY_REGISTRATION_FAILED, replay.getErrorCode());

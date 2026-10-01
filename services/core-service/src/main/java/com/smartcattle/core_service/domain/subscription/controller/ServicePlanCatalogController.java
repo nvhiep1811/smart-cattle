@@ -1,7 +1,7 @@
 package com.smartcattle.core_service.domain.subscription.controller;
 
 import com.smartcattle.core_service.common.ApiResponse;
-import com.smartcattle.core_service.domain.subscription.dto.ServicePlanDto;
+import com.smartcattle.core_service.domain.subscription.dto.CatalogServicePlanDto;
 import com.smartcattle.core_service.domain.subscription.service.ServicePlanCatalogService;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -17,7 +17,7 @@ public class ServicePlanCatalogController {
     private final ServicePlanCatalogService service;
 
     @GetMapping
-    public ResponseEntity<ApiResponse<List<ServicePlanDto>>> list() {
+    public ResponseEntity<ApiResponse<List<CatalogServicePlanDto>>> list() {
         return ResponseEntity.ok(ApiResponse.success("Service plans retrieved", service.list()));
     }
 }

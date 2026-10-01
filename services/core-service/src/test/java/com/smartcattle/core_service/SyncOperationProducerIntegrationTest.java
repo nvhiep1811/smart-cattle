@@ -55,7 +55,7 @@ class SyncOperationProducerIntegrationTest {
 
     Actor owner() throws Exception {
         String username = "opprod_" + UUID.randomUUID().toString().replace("-", "");
-        JsonNode data = call(post("/onboarding/farms").with(request -> {
+        JsonNode data = call(post("/test/farms").with(request -> {
             request.setRemoteAddr(username);
             return request;
         }), Map.of("username", username, "email", username + "@example.test",

@@ -24,6 +24,7 @@ public class SubscriptionCancellationActivationService {
     private final SubscriptionCancellationRepository cancellations;
     private final SubscriptionOrderRepository orders;
     private final PlatformTransactionManager transactions;
+    private final SubscriptionLifecycleEmailPublisher emails;
 
     public void activateDue() {
         Instant cutoff = Instant.now();
@@ -56,6 +57,7 @@ public class SubscriptionCancellationActivationService {
         if (active == null || !active.id().equals(cancellation.subscriptionId())
                 || !cancellation.effectiveAt().equals(active.expiresAt())) {
             cancellations.resolve(candidate.id(), "SUPERSEDED", "BASIS_CHANGED", now);
+            emails.cancellationResolved(candidate.farmId(), candidate.id(), "SUPERSEDED", cancellation.effectiveAt());
             return;
         }
         orders.expireLocalOrders(candidate.farmId(), now);
@@ -70,6 +72,7 @@ public class SubscriptionCancellationActivationService {
                 VALUES (?,?,?,'ACTIVE',?,false)
                 """, UUID.randomUUID(), candidate.farmId(), defaultPlan, Timestamp.from(cancellation.effectiveAt()));
         cancellations.resolve(candidate.id(), "APPLIED", "DEFAULT_ENROLLED", now);
+        emails.cancellationResolved(candidate.farmId(), candidate.id(), "APPLIED", cancellation.effectiveAt());
     }
 
     private record Active(UUID id, Instant expiresAt) { }

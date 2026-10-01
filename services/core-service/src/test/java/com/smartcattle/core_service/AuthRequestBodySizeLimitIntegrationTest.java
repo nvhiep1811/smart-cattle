@@ -1,6 +1,8 @@
 package com.smartcattle.core_service;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -33,6 +35,16 @@ class AuthRequestBodySizeLimitIntegrationTest {
         mvc.perform(post("/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(new byte[65]))
+                .andExpect(status().isContentTooLarge())
+                .andExpect(jsonPath("$.code").value("REQUEST_TOO_LARGE"))
+                .andExpect(jsonPath("$.success").value(false));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/auth/email/verification/confirm", "/auth/email/verification/resend",
+            "/auth/worker-invitations/accept"})
+    void rejectsOversizedEmailOnboardingBeforeMvcOrDomainMutation(String path) throws Exception {
+        mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(new byte[65]))
                 .andExpect(status().isContentTooLarge())
                 .andExpect(jsonPath("$.code").value("REQUEST_TOO_LARGE"))
                 .andExpect(jsonPath("$.success").value(false));

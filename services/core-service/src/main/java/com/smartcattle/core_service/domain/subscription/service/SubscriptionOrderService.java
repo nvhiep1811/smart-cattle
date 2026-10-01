@@ -8,6 +8,8 @@ import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionO
 import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest.Operation;
 import com.smartcattle.core_service.domain.subscription.dto.ServicePlanDto;
 import com.smartcattle.core_service.domain.subscription.dto.SubscriptionOrderDto;
+import com.smartcattle.core_service.domain.subscription.entitlement.PlanPolicyRepository;
+import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.PolicyState;
 import com.smartcattle.core_service.domain.subscription.repository.SubscriptionCancellationRepository;
 import com.smartcattle.core_service.domain.subscription.repository.SubscriptionOrderRepository;
 import com.smartcattle.core_service.domain.subscription.repository.SubscriptionReadRepository;
@@ -26,6 +28,7 @@ public class SubscriptionOrderService {
     private final SubscriptionOrderRepository orders;
     private final SubscriptionReadRepository subscriptions;
     private final SubscriptionCancellationRepository cancellations;
+    private final PlanPolicyRepository policies;
     @Value("${app.subscription.orders.preparation-minutes:15}")
     private int preparationMinutes;
 
@@ -47,6 +50,7 @@ public class SubscriptionOrderService {
         orders.expireLocalOrders(farm, now);
         if (orders.hasUnresolved(farm)) throw conflict("Farm already has an unresolved subscription order");
         var selected = orders.lockOffer(request.planId());
+        var policy = policies.requireSnapshot(request.planId());
         // Catalog contention must not consume the new order's lifetime or use a stale subscription boundary.
         now = Instant.now().truncatedTo(ChronoUnit.MICROS);
         ServicePlanDto offer = selected.plan();
@@ -70,8 +74,8 @@ public class SubscriptionOrderService {
         }
         SubscriptionOrderDto order = new SubscriptionOrderDto(UUID.randomUUID(), farm, selected.version(), request.operation(),
                 offer, basis == null ? null : basis.id(), (paid && basis != null) ? basis.expiresAt() : null,
-                "PREPARED", now, now.plus(preparationMinutes, ChronoUnit.MINUTES));
-        orders.insert(order, actor, key);
+                "PREPARED", now, now.plus(preparationMinutes, ChronoUnit.MINUTES), PolicyState.EXPLICIT, policy);
+        orders.insert(order, actor, key, policy);
         return order;
     }
 

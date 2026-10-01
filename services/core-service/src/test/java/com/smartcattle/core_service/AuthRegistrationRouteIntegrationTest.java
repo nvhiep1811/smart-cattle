@@ -17,7 +17,10 @@ import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
+@SpringBootTest(properties = {
+        "app.email.public-web-origin=https://smartcattle.test",
+        "app.email.outbox.encryption-key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+})
 @AutoConfigureMockMvc
 @Transactional
 class AuthRegistrationRouteIntegrationTest {
@@ -57,9 +60,11 @@ class AuthRegistrationRouteIntegrationTest {
         mvc.perform(post("/onboarding/farms")
                         .contentType(APPLICATION_JSON)
                         .content(body))
-                .andExpect(status().isCreated());
+                .andExpect(status().isAccepted());
 
         assertThat(jdbc.queryForObject("select count(*) from users where username = ?", Integer.class, username))
-                .isEqualTo(1);
+                .isZero();
+        assertThat(jdbc.queryForObject("select count(*) from farm_registration_drafts where username = ?",
+                Integer.class, username)).isEqualTo(1);
     }
 }

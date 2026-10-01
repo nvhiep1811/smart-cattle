@@ -4,8 +4,10 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityManager;
 import com.smartcattle.core_service.domain.subscription.repository.SubscriptionReadRepository;
+import com.smartcattle.core_service.domain.farm.repository.DefaultSubscriptionRepository;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -19,6 +21,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.mockStatic;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -29,6 +33,7 @@ class SubscriptionReadIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired EntityManager entities;
     @Autowired SubscriptionReadRepository subscriptions;
+    @Autowired DefaultSubscriptionRepository defaults;
 
     record Actor(UUID user, UUID farm, String token) {
         String route() { return "/farms/" + farm + "/subscription/active"; }
@@ -36,7 +41,7 @@ class SubscriptionReadIntegrationTest {
 
     private Actor actor() throws Exception {
         String name = "sub_" + UUID.randomUUID().toString().replace("-", "");
-        JsonNode data = json.readTree(mvc.perform(post("/onboarding/farms")
+        JsonNode data = json.readTree(mvc.perform(post("/test/farms")
                 .with(r -> { r.setRemoteAddr(name); return r; })
                 .contentType("application/json").content(json.writeValueAsString(Map.of(
                         "username", name, "email", name + "@example.test", "password", "StrongPass!123", "farmName", "Subscription farm"))))
@@ -53,6 +58,30 @@ class SubscriptionReadIntegrationTest {
                 .andExpect(jsonPath("$.data.planCode").value("DEFAULT"))
                 .andExpect(jsonPath("$.data.autoRenew").value(false))
                 .andExpect(jsonPath("$.data.expiresAt").isEmpty());
+    }
+
+    @Test void defaultEnrollmentUsesTheApplicationClockAndIsImmediatelyReadable() {
+        UUID farm = UUID.randomUUID();
+        jdbc.update("INSERT INTO farms(id,name) VALUES (?,'Default enrollment clock fixture')", farm);
+        Instant before = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        defaults.enroll(farm);
+        Instant after = Instant.now();
+        Instant stored = jdbc.queryForObject("SELECT started_at FROM farm_subscriptions WHERE farm_id=?", Timestamp.class, farm).toInstant();
+        assertThat(stored).as("default start shares the application clock used by subscription lookup")
+                .isBetween(before, after);
+        assertThat(subscriptions.findActive(farm, after)).isPresent();
+    }
+
+    @Test void defaultEnrollmentRemainsReadableWhenDatabaseClockIsAheadOfApplicationClock() {
+        UUID farm = UUID.randomUUID();
+        jdbc.update("INSERT INTO farms(id,name) VALUES (?,'Clock skew fixture')", farm);
+        Instant applicationNow = Instant.now().minusSeconds(3).truncatedTo(ChronoUnit.MICROS);
+        // Mock only the application clock boundary; PostgreSQL and repository reads remain real.
+        try (var clock = mockStatic(Instant.class, CALLS_REAL_METHODS)) {
+            clock.when(Instant::now).thenReturn(applicationNow);
+            defaults.enroll(farm);
+            assertThat(subscriptions.findActive(farm, applicationNow)).isPresent();
+        }
     }
 
     @Test void rejectsAnonymousOtherOwnerAndMismatchedSelector() throws Exception {

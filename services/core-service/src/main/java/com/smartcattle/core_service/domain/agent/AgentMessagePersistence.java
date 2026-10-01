@@ -1,0 +1,47 @@
+package com.smartcattle.core_service.domain.agent;
+
+import com.smartcattle.core_service.common.exception.AppException;
+import com.smartcattle.core_service.common.exception.ErrorCode;
+import com.smartcattle.core_service.domain.agent.AgentDtos.AgentTurn;
+import com.smartcattle.core_service.domain.agent.AgentDtos.Message;
+import com.smartcattle.core_service.domain.auth.entity.User;
+import com.smartcattle.core_service.domain.subscription.usage.AiAdmissionHandle;
+import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiCompletion;
+import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiOperationKind;
+import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiResultRef;
+import com.smartcattle.core_service.domain.subscription.usage.AiUsageService;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.security.core.context.SecurityContextHolder;
+
+/** SQL-only result finalization; callers must finish provider/read-tool work beforehand. */
+@Service
+@RequiredArgsConstructor
+public class AgentMessagePersistence {
+    private final AiUsageService usage;
+    private final AgentConversationRepository conversations;
+
+    public Message complete(AiAdmissionHandle handle, UUID conversationId, String normalizedPrompt, AgentTurn turn) {
+        return usage.complete(handle, () -> {
+            Message message = conversations.saveExchange(handle.farmId(), handle.actorId(),
+                    conversationId, normalizedPrompt, turn);
+            return new AiCompletion<>(message,
+                    new AiResultRef(AiOperationKind.AGENT_MESSAGE, message.id(), null, null, null));
+        });
+    }
+
+    public Message replay(UUID farmId, UUID actorId, UUID conversationId, AiResultRef result) {
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !authentication.isAuthenticated()
+                || !(authentication.getPrincipal() instanceof User user) || !user.isEnabled()) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
+        if (!user.getId().equals(actorId)) throw new AppException(ErrorCode.FORBIDDEN);
+        if (result == null || result.kind() != AiOperationKind.AGENT_MESSAGE || result.resourceId() == null
+                || result.draftKind() != null || result.safeDraftMessage() != null || result.proposalId() != null) {
+            throw new AppException(ErrorCode.CONFLICT);
+        }
+        return conversations.getMessage(farmId, actorId, conversationId, result.resourceId());
+    }
+}

@@ -187,6 +187,7 @@ class ServicePlanLifecycleIntegrationTest {
                 INSERT INTO service_plans(id,code,name,price,currency,billing_period_months,status)
                 VALUES (?,?,'Initial',1000,'VND',1,'DISABLED')
                 """, id, "LIFE_" + id.toString().replace("-", "").toUpperCase(Locale.ROOT));
+        configureFixturePolicy(id);
     }
 
     @Test void sameStatusDoesNotChangeVersionOrAudit() throws Exception {
@@ -231,7 +232,17 @@ class ServicePlanLifecycleIntegrationTest {
                 INSERT INTO service_plans(id,code,name,price,currency,billing_period_months,status)
                 VALUES (?,?,'Initial',1000,'VND',1,'DISABLED')
                 """, id, "LIFE_" + id.toString().replace("-", "").toUpperCase(Locale.ROOT));
+        configureFixturePolicy(id);
         return id;
+    }
+
+    private void configureFixturePolicy(UUID id) {
+        // Explicit fixture only: no production policy/quota is inferred from marketing metadata.
+        jdbc.update("""
+                UPDATE service_plans SET entitlement_policy_revision=1,
+                    entitlement_policy='{"schemaVersion":2,"capabilities":[],"limits":{"activeCattle":null,"workerSeats":null,"aiAgentMonthly":0,"aiVisionMonthly":0}}'::jsonb
+                WHERE id=?
+                """, id);
     }
 
     private String route(UUID id) { return "/admin/service-plans/" + id; }

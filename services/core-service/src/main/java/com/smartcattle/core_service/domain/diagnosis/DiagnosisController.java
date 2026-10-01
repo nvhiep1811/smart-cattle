@@ -1,6 +1,7 @@
 package com.smartcattle.core_service.domain.diagnosis;
 
 import com.smartcattle.core_service.common.ApiResponse;
+import com.smartcattle.core_service.common.annotation.RateLimit;
 import com.smartcattle.core_service.common.paging.PageResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -20,12 +21,15 @@ public class DiagnosisController {
 
     @PostMapping(value = "/preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
+    @RateLimit(limit = 10, keyPrefix = "diagnosis_preview:", actorScoped = true,
+        limitProperty = "app.ai.usage.vision-requests-per-minute")
     public ApiResponse<PreviewResponse> preview(
         @RequestHeader(value = "X-Farm-Id", required = false) UUID farm,
         @RequestParam UUID cattleId,
         @RequestPart("image") MultipartFile image,
-        @RequestPart(value = "note", required = false) String note) {
-        return ok(service.preview(farm, cattleId, image, note));
+        @RequestPart(value = "note", required = false) String note,
+        @RequestHeader("Idempotency-Key") String requestKey) {
+        return ok(service.preview(farm, cattleId, image, note, requestKey));
     }
 
     @PostMapping("/{id}/save")

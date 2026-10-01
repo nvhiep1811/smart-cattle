@@ -1,0 +1,43 @@
+package com.smartcattle.core_service.domain.subscription.entitlement;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiUsageView;
+import java.time.Instant;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+public final class EntitlementDtos {
+    private EntitlementDtos() {}
+
+    public enum Capability { AI_AGENT, AI_VISION }
+    public enum Capacity { ACTIVE_CATTLE, WORKER_SEATS }
+    public enum PolicyState { EXPLICIT, LEGACY_COMPAT, UNCONFIGURED }
+    public enum EnforcementMode { OFF, OBSERVE, ENFORCE }
+    public record PolicyLimits(Long activeCattle, Long workerSeats,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Long aiAgentMonthly,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Long aiVisionMonthly) {
+        public PolicyLimits(Long activeCattle, Long workerSeats) {
+            this(activeCattle, workerSeats, null, null);
+        }
+    }
+    public record EntitlementPolicy(int schemaVersion, Set<Capability> capabilities, PolicyLimits limits) {
+        public EntitlementPolicy {
+            if (capabilities != null) capabilities = Collections.unmodifiableSet(new HashSet<>(capabilities));
+        }
+    }
+    public record PolicySnapshot(UUID planId, long policyRevision, EntitlementPolicy policy) {}
+    public record EffectivePolicy(UUID farmId, UUID planId, PolicyState state,
+            PolicySnapshot snapshot, Instant effectiveAt, Instant expiresAt) {}
+    public record CapacityUsage(long activeCattle, long workerSeats) {}
+    public record PolicyUpdate(long expectedVersion, EntitlementPolicy policy) {}
+    public record PlanPolicyView(UUID planId, long planVersion, long policyRevision,
+            PolicyState state, EntitlementPolicy policy) {}
+    public record EntitlementView(EffectivePolicy effective, CapacityUsage usage, EnforcementMode mode, AiUsageView aiUsage) {}
+    public record CoverageIssue(UUID farmId, UUID orderId, String reason) {}
+    public record LegacyCoverageReport(Instant cutoff, long termCount, long dispatchedOrderCount,
+            List<CoverageIssue> blockers) {}
+    public record ReadinessReport(boolean ready, List<CoverageIssue> blockers) {}
+}

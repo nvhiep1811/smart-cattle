@@ -41,9 +41,10 @@ public class AgentConversationController {
 
     @PostMapping("/{id}/messages")
     @ResponseStatus(HttpStatus.CREATED)
-    @RateLimit(limit = 20, keyPrefix = "agent_conversation_message:")
+    @RateLimit(limit = 20, keyPrefix = "agent_conversation_message:", actorScoped = true)
     public ApiResponse<Message> send(@RequestHeader(value = "X-Farm-Id", required = false) UUID farmId,
-                                     @PathVariable UUID id, @Valid @RequestBody MessageRequest request) {
-        return ApiResponse.success("SUCCESS", "Agent response", service.send(farmId, id, request));
+                                     @PathVariable UUID id, @Valid @RequestBody MessageRequest request,
+                                     @RequestHeader("Idempotency-Key") String requestKey) {
+        return ApiResponse.success("SUCCESS", "Agent response", service.send(farmId, id, request, requestKey));
     }
 }
