@@ -1,0 +1,38 @@
+package com.smartcattle.core_service.integration.email;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+import java.time.Duration;
+import java.util.Locale;
+
+@ConfigurationProperties("app.email")
+public record EmailProperties(String provider, String from, String supportTo, String publicWebOrigin,
+                              String defaultLocale, Outbox outbox) {
+    public EmailProperties {
+        provider = provider == null || provider.isBlank() ? "smtp" : provider.trim().toLowerCase(Locale.ROOT);
+        from = from == null ? "" : from.trim();
+        supportTo = supportTo == null ? "" : supportTo.trim();
+        publicWebOrigin = publicWebOrigin == null ? "" : publicWebOrigin.trim();
+        defaultLocale = defaultLocale == null || defaultLocale.isBlank() ? "vi" : defaultLocale.trim().toLowerCase(Locale.ROOT);
+        outbox = outbox == null ? new Outbox(false, "", null, 0, null, null, 0) : outbox;
+    }
+
+    public record Outbox(boolean deliveryEnabled, String encryptionKey, Duration pollDelay,
+                         int batchSize, Duration leaseDuration, Duration retryBaseDelay, int maxAttempts) {
+        public Outbox {
+            encryptionKey = encryptionKey == null ? "" : encryptionKey.trim();
+            pollDelay = pollDelay == null ? Duration.ofSeconds(30) : pollDelay;
+            batchSize = batchSize == 0 ? 20 : batchSize;
+            leaseDuration = leaseDuration == null ? Duration.ofMinutes(1) : leaseDuration;
+            retryBaseDelay = retryBaseDelay == null ? Duration.ofSeconds(30) : retryBaseDelay;
+            maxAttempts = maxAttempts == 0 ? 5 : maxAttempts;
+            if (pollDelay.isNegative() || pollDelay.isZero() || batchSize < 1 || batchSize > 100
+                    || leaseDuration.compareTo(Duration.ofSeconds(10)) < 0
+                    || leaseDuration.compareTo(Duration.ofMinutes(10)) > 0
+                    || retryBaseDelay.isNegative() || retryBaseDelay.isZero()
+                    || maxAttempts < 1 || maxAttempts > 20) {
+                throw new IllegalArgumentException("Invalid email outbox settings");
+            }
+        }
+    }
+}
