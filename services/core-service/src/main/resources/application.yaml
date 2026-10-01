@@ -52,6 +52,9 @@ spring:
   flyway:
     enabled: true
     baseline-on-migrate: false
+    # Branches merge migrations with interleaved versions (Phase 2's V52–V54 before Phase 3A's V48–V51).
+    # Apply a lower pending version instead of refusing to start; V55 stays a no-op on such databases.
+    out-of-order: true
 
 app:
   sync:
