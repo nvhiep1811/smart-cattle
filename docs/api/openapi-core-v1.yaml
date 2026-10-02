@@ -847,6 +847,26 @@ paths:
           $ref: '#/components/responses/InvalidInput'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /barns/area-norms:
+    get:
+      tags: [Barns]
+      operationId: listBarnAreaNorms
+      summary: Suggested floor area per head by barn purpose
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+      responses:
+        '200':
+          description: One entry per purpose, in purpose order
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: {type: array, items: {$ref: '#/components/schemas/AreaNorm'}}
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /barns/{barnId}:
     parameters:
       - $ref: '#/components/parameters/FarmContext'
@@ -1679,17 +1699,42 @@ components:
               items: {$ref: '#/components/schemas/Province'}
     UpdateBarnRequest:
       type: object
+      description: >-
+        On update, layout replaces the whole setup when sent; an omitted capacity keeps the current one, except
+        that a new TIE_STALL or PEN layout derives it. Capacity can never drop below the cattle in the barn (409).
       properties:
         name: {type: string, minLength: 1, maxLength: 150}
-        capacity: {type: integer, minimum: 0}
+        capacity: {type: integer, minimum: 0, description: Required for GROUP housing; must equal rowCount × slotsPerRow (or be omitted) for TIE_STALL and PEN.}
         status: {type: string, enum: [ACTIVE, INACTIVE]}
         description: {type: string, maxLength: 1000}
+        layout: {$ref: '#/components/schemas/BarnLayout'}
     CreateBarnRequest:
-      description: status defaults to ACTIVE when omitted.
+      description: status defaults to ACTIVE and layout to GROUP housing with no size when omitted.
       allOf:
         - $ref: '#/components/schemas/UpdateBarnRequest'
         - type: object
-          required: [name, capacity]
+          required: [name]
+    BarnLayout:
+      type: object
+      description: >-
+        Barn setup. lengthM and widthM go together. GROUP has no rows or slots; TIE_STALL and PEN need both and
+        hold exactly rowCount × slotsPerRow. Invalid combinations give 400.
+      required: [layoutType]
+      properties:
+        purpose:
+          type: [string, 'null']
+          enum: [FATTENING, YOUNG_STOCK, WEANED_CALF, BREEDING, PRE_SALE, ISOLATION, OTHER, null]
+        layoutType: {type: string, enum: [GROUP, TIE_STALL, PEN]}
+        lengthM: {type: [number, 'null'], exclusiveMinimum: 0, maximum: 9999.99}
+        widthM: {type: [number, 'null'], exclusiveMinimum: 0, maximum: 9999.99}
+        rowCount: {type: [integer, 'null'], minimum: 1, maximum: 20}
+        slotsPerRow: {type: [integer, 'null'], minimum: 1, maximum: 200}
+    AreaNorm:
+      type: object
+      required: [purpose, areaPerHeadM2]
+      properties:
+        purpose: {type: string, enum: [FATTENING, YOUNG_STOCK, WEANED_CALF, BREEDING, PRE_SALE, ISOLATION, OTHER]}
+        areaPerHeadM2: {type: number, description: Suggested floor area per head; configured under app.barns.area-per-head.}
     Barn:
       allOf:
         - $ref: '#/components/schemas/UpdateBarnRequest'
@@ -1700,6 +1745,7 @@ components:
             occupancy: {type: integer, minimum: 0}
             createdAt: {type: string, format: date-time}
             updatedAt: {type: string, format: date-time}
+            layout: {$ref: '#/components/schemas/BarnLayout'}
     UpdateProductionBatchRequest:
       type: object
       properties:
@@ -2099,7 +2145,7 @@ components:
               dailyGainKg: {type: [number, 'null']}
     BarnSummary:
       type: object
-      required: [id, name, status, capacity, occupancy, description, attention, caseCount, severeCaseCount, averageWeightKg, lastWeighedAt, careDueToday]
+      required: [id, name, status, capacity, occupancy, description, attention, caseCount, severeCaseCount, averageWeightKg, lastWeighedAt, careDueToday, layout]
       properties:
         id: {type: string, format: uuid}
         name: {type: string}
@@ -2122,6 +2168,7 @@ components:
         averageWeightKg: {type: [number, 'null'], description: Mean of each animal's latest weigh-in, else its intake weight.}
         lastWeighedAt: {type: [string, 'null'], format: date-time, description: Latest weigh-in in the barn (local time); intake is not a weigh-in.}
         careDueToday: {type: integer, format: int64, description: Today's PLANNED or IN_PROGRESS care schedules for the barn or its cattle.}
+        layout: {$ref: '#/components/schemas/BarnLayout'}
     BarnOverviewEnvelope:
       allOf:
         - $ref: '#/components/schemas/ApiResponse'

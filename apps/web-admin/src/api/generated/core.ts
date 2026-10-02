@@ -3144,6 +3144,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/barns/area-norms': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Suggested floor area per head by barn purpose */
+    get: operations['listBarnAreaNorms'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/barns/{barnId}': {
     parameters: {
       query?: never;
@@ -3520,15 +3537,50 @@ export interface components {
     ProvinceListEnvelope: components['schemas']['ApiResponse'] & {
       data?: components['schemas']['Province'][];
     };
+    /** @description On update, layout replaces the whole setup when sent; an omitted capacity keeps the current one, except that a new TIE_STALL or PEN layout derives it. Capacity can never drop below the cattle in the barn (409). */
     UpdateBarnRequest: {
       name?: string;
+      /** @description Required for GROUP housing; must equal rowCount × slotsPerRow (or be omitted) for TIE_STALL and PEN. */
       capacity?: number;
       /** @enum {string} */
       status?: 'ACTIVE' | 'INACTIVE';
       description?: string;
+      layout?: components['schemas']['BarnLayout'];
     };
-    /** @description status defaults to ACTIVE when omitted. */
+    /** @description status defaults to ACTIVE and layout to GROUP housing with no size when omitted. */
     CreateBarnRequest: components['schemas']['UpdateBarnRequest'] & Record<string, never>;
+    /** @description Barn setup. lengthM and widthM go together. GROUP has no rows or slots; TIE_STALL and PEN need both and hold exactly rowCount × slotsPerRow. Invalid combinations give 400. */
+    BarnLayout: {
+      /** @enum {string|null} */
+      purpose?:
+        | 'FATTENING'
+        | 'YOUNG_STOCK'
+        | 'WEANED_CALF'
+        | 'BREEDING'
+        | 'PRE_SALE'
+        | 'ISOLATION'
+        | 'OTHER'
+        | null;
+      /** @enum {string} */
+      layoutType: 'GROUP' | 'TIE_STALL' | 'PEN';
+      lengthM?: number | null;
+      widthM?: number | null;
+      rowCount?: number | null;
+      slotsPerRow?: number | null;
+    };
+    AreaNorm: {
+      /** @enum {string} */
+      purpose:
+        | 'FATTENING'
+        | 'YOUNG_STOCK'
+        | 'WEANED_CALF'
+        | 'BREEDING'
+        | 'PRE_SALE'
+        | 'ISOLATION'
+        | 'OTHER';
+      /** @description Suggested floor area per head; configured under app.barns.area-per-head. */
+      areaPerHeadM2: number;
+    };
     Barn: components['schemas']['UpdateBarnRequest'] & {
       /** Format: uuid */
       id?: string;
@@ -3539,6 +3591,7 @@ export interface components {
       createdAt?: string;
       /** Format: date-time */
       updatedAt?: string;
+      layout?: components['schemas']['BarnLayout'];
     };
     UpdateProductionBatchRequest: {
       name?: string;
@@ -3839,6 +3892,7 @@ export interface components {
        * @description Today's PLANNED or IN_PROGRESS care schedules for the barn or its cattle.
        */
       careDueToday: number;
+      layout: components['schemas']['BarnLayout'];
     };
     BarnOverviewEnvelope: components['schemas']['ApiResponse'] & {
       data?: components['schemas']['BarnOverview'];
@@ -13458,6 +13512,32 @@ export interface operations {
         };
       };
       400: components['responses']['InvalidInput'];
+      403: components['responses']['Forbidden'];
+    };
+  };
+  listBarnAreaNorms: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description One entry per purpose, in purpose order */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['AreaNorm'][];
+          };
+        };
+      };
       403: components['responses']['Forbidden'];
     };
   };

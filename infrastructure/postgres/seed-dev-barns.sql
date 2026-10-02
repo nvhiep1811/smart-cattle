@@ -1,5 +1,5 @@
 -- SmartCattle development seed: barns with cattle, recent health cases, weigh-ins and today's care.
--- Run AFTER seed-dev.sql (it reuses the demo farm, accounts and barns A/B). Transactional and idempotent:
+-- Run AFTER seed-dev.sql (it reuses the demo farm, accounts and barns A/B) on a database at V67 or later. Transactional and idempotent:
 -- re-running deletes and recreates its own rows (barns 30000000-…-0003..0007, cattle 43000000-…,
 -- intake 44…, growth 45…, health 46…, care 47…). Times are relative to the current day in
 -- Asia/Ho_Chi_Minh, so the barn overview always has data for "today", the last 14 days and the last 60 days.
@@ -40,12 +40,12 @@ DELETE FROM barns WHERE id IN ('30000000-0000-0000-0000-000000000003', '30000000
 
 -- ---------------------------------------------------------------- barns (A and B come from seed-dev.sql)
 
-INSERT INTO barns (id, farm_id, name, capacity, status, description) VALUES
-    ('30000000-0000-0000-0000-000000000003', '20000000-0000-0000-0000-000000000001', 'Chuồng C - Bê cai sữa', 32, 'ACTIVE', 'Bê sau cai sữa, cho ăn ba bữa mỗi ngày.'),
-    ('30000000-0000-0000-0000-000000000004', '20000000-0000-0000-0000-000000000001', 'Chuồng D - Bò sinh sản', 20, 'ACTIVE', 'Bò cái sinh sản và bò chửa.'),
-    ('30000000-0000-0000-0000-000000000005', '20000000-0000-0000-0000-000000000001', 'Chuồng cách ly', 6, 'ACTIVE', 'Theo dõi bò bệnh, tách khỏi đàn.'),
-    ('30000000-0000-0000-0000-000000000006', '20000000-0000-0000-0000-000000000001', 'Chuồng F - Bò chờ xuất bán', 16, 'ACTIVE', 'Bò đạt trọng lượng, chờ xuất bán.'),
-    ('30000000-0000-0000-0000-000000000007', '20000000-0000-0000-0000-000000000001', 'Chuồng G - Dự phòng', 20, 'INACTIVE', 'Đang sửa mái, chưa dùng.');
+INSERT INTO barns (id, farm_id, name, capacity, status, description, purpose, layout_type, length_m, width_m, row_count, slots_per_row) VALUES
+    ('30000000-0000-0000-0000-000000000003', '20000000-0000-0000-0000-000000000001', 'Chuồng C - Bê cai sữa', 32, 'ACTIVE', 'Bê sau cai sữa, cho ăn ba bữa mỗi ngày.', 'WEANED_CALF', 'PEN', 16, 6, 2, 16),
+    ('30000000-0000-0000-0000-000000000004', '20000000-0000-0000-0000-000000000001', 'Chuồng D - Bò sinh sản', 20, 'ACTIVE', 'Bò cái sinh sản và bò chửa.', 'BREEDING', 'TIE_STALL', 20, 10, 2, 10),
+    ('30000000-0000-0000-0000-000000000005', '20000000-0000-0000-0000-000000000001', 'Chuồng cách ly', 6, 'ACTIVE', 'Theo dõi bò bệnh, tách khỏi đàn.', 'ISOLATION', 'PEN', 9, 4, 2, 3),
+    ('30000000-0000-0000-0000-000000000006', '20000000-0000-0000-0000-000000000001', 'Chuồng F - Bò chờ xuất bán', 16, 'ACTIVE', 'Bò đạt trọng lượng, chờ xuất bán.', 'PRE_SALE', 'GROUP', 12, 6, NULL, NULL),
+    ('30000000-0000-0000-0000-000000000007', '20000000-0000-0000-0000-000000000001', 'Chuồng G - Dự phòng', 20, 'INACTIVE', 'Đang sửa mái, chưa dùng.', NULL, 'GROUP', NULL, NULL, NULL, NULL);
 
 -- ---------------------------------------------------------------- cattle, intake and weigh-ins
 

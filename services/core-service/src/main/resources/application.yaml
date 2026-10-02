@@ -66,6 +66,17 @@ app:
       enabled: ${NOTIFICATION_REMINDERS_ENABLED:true}
       lead-minutes: ${NOTIFICATION_REMINDERS_LEAD_MINUTES:30}
       scan-delay: ${NOTIFICATION_REMINDERS_SCAN_DELAY:PT5M}
+  barns:
+    # Suggested floor area per head (m²) by barn purpose for the barn setup screen. Placeholder values
+    # until a livestock adviser confirms them; purposes left out keep the defaults in BarnAreaProperties.
+    area-per-head:
+      FATTENING: 4.5
+      YOUNG_STOCK: 3.5
+      WEANED_CALF: 2.5
+      BREEDING: 5
+      PRE_SALE: 4
+      ISOLATION: 6
+      OTHER: 4.5
   support:
     active-limit: ${SUPPORT_ACTIVE_LIMIT:3}
     daily-limit: ${SUPPORT_DAILY_LIMIT:5}

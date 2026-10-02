@@ -1,6 +1,7 @@
 package com.smartcattle.core_service.domain.catalog.repository;
 
 import com.smartcattle.core_service.domain.catalog.dto.BarnOverviewDtos.AttentionCattle;
+import com.smartcattle.core_service.domain.catalog.dto.CatalogDtos.BarnLayout;
 import com.smartcattle.core_service.domain.catalog.dto.CatalogDtos.BarnStatus;
 import com.smartcattle.core_service.domain.operations.health.HealthDtos.Severity;
 import java.math.BigDecimal;
@@ -23,7 +24,8 @@ public class BarnOverviewRepository {
 
     private static final String ACTIVE_CATTLE = "c.status='ACTIVE' AND c.deleted_at IS NULL";
 
-    public record BarnRow(UUID id, String name, BarnStatus status, int capacity, String description, long occupancy) { }
+    public record BarnRow(UUID id, String name, BarnStatus status, int capacity, String description, long occupancy,
+            BarnLayout layout) { }
     public record AttentionRow(UUID barnId, AttentionCattle cattle) { }
     public record Cases(long total, long severe) { }
     public record Weight(BigDecimal average, LocalDateTime lastWeighedAt) { }
@@ -31,12 +33,12 @@ public class BarnOverviewRepository {
 
     public List<BarnRow> barns(UUID farm) {
         return jdbc.query("""
-                SELECT b.id,b.name,b.status,b.capacity,b.description,
+                SELECT b.*,
                   (SELECT count(*) FROM cattle c WHERE c.farm_id=b.farm_id AND c.barn_id=b.id AND %s) occupancy
                 FROM barns b WHERE b.farm_id=? ORDER BY b.created_at,b.id
                 """.formatted(ACTIVE_CATTLE), (r, n) -> new BarnRow(r.getObject("id", UUID.class), r.getString("name"),
                 BarnStatus.valueOf(r.getString("status")), r.getInt("capacity"), r.getString("description"),
-                r.getLong("occupancy")), farm);
+                r.getLong("occupancy"), CatalogRepository.layout(r)), farm);
     }
 
     /** Active cattle with a MODERATE or SEVERE record in [from, to), worst first, then by code. */

@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.domain.catalog.dto;
 
+import com.smartcattle.core_service.domain.catalog.dto.CatalogDtos.BarnLayout;
 import com.smartcattle.core_service.domain.catalog.dto.CatalogDtos.BarnStatus;
 import com.smartcattle.core_service.domain.operations.health.HealthDtos.Severity;
 import java.math.BigDecimal;
@@ -29,11 +30,11 @@ public final class BarnOverviewDtos {
      * attention: active cattle in this barn with a MODERATE or SEVERE record in the window, worst first.
      * caseCount counts every health record in the window (MILD too) for cattle now in the barn.
      * averageWeightKg uses each animal's latest weigh-in, else its intake weight; lastWeighedAt ignores intake.
-     * careDueToday counts today's unfinished care schedules for the barn or for cattle in it.
+     * careDueToday counts today's unfinished care schedules for the barn or for cattle in it. layout is the barn setup.
      */
     public record BarnSummary(UUID id, String name, BarnStatus status, int capacity, long occupancy, String description,
             List<AttentionCattle> attention, long caseCount, long severeCaseCount, BigDecimal averageWeightKg,
-            LocalDateTime lastWeighedAt, long careDueToday) { }
+            LocalDateTime lastWeighedAt, long careDueToday, BarnLayout layout) { }
 
     public record AttentionCattle(UUID cattleId, String code, Severity severity) { }
 
