@@ -66,9 +66,15 @@ nhưng không tính thêm usage tháng hay gọi provider lại. Redis không kh
 fail closed `503 SERVICE_UNAVAILABLE`, không bỏ qua limiter để gọi inference.
 
 Usage/status cùng rollout wiring và sửa admission-clock đã qua backend regression
-cuối (243 suites / 1.753 tests, zero failure/error, ten opt-in skips), package mới
-Boot 4.1.1 và review độc lập. FE/mobile/provider thật, quota thương mại và activation
-vẫn chưa chốt. Đọc [bàn giao monthly AI](ai-monthly-usage-handoff.md) để phân
+tại checkpoint tương ứng (243 suites / 1.753 tests, zero failure/error, ten opt-in
+skips), package Boot 4.1.1 và review độc lập. Checkpoint full mới nhất sau sửa
+query Agent và test policy thương mại là 248 suites / 1.777 tests, zero
+failure/error, 13 opt-in skips; workload
+pool nhỏ và live provider BE có các lượt kiểm chứng riêng.
+Đọc [runtime acceptance](backend-runtime-acceptance-2026-10-02.md) để xem phạm vi
+và receipt. [Quota thương mại v1](commercial-plan-policy-v1.md) đã duyệt riêng;
+mapping/áp dụng catalog thực, FE/mobile và activation vẫn chưa chốt.
+Đọc [bàn giao monthly AI](ai-monthly-usage-handoff.md) để phân
 biệt contract retry, technical knobs và gate chọn quota. Fixture không phải chính
 sách thương mại đã duyệt.
 
@@ -88,7 +94,7 @@ hiện tại; việc nhận một proposal không bảo đảm thao tác tiếp 
 
 SUPER_ADMIN dùng GET/PUT `/api/v1/admin/service-plans/{id}/policy`. PUT gửi `expectedVersion` là **catalog version**, cùng policy đủ khóa. Update tăng catalog version và policyRevision, ghi audit trước/sau, không tự publish hoặc đổi giá. Default/subscribed plan được sửa policy riêng; các restriction sửa marketing/giá vẫn giữ nguyên. Policy mặc định được resolve hiện tại, nên sửa policy default có hiệu lực ngay với quyền default; policy đã mua giữ snapshot theo kỳ.
 
-Các số 50/10/1 trong test chỉ là fixture, không phải quota thương mại được đề xuất hay nạp lên môi trường thật. Giá và mức quota do operator/product chốt riêng.
+Các số 50/10/1 trong test chỉ là fixture, không phải quota thương mại hay giá trị nạp lên môi trường thật. [Ma trận v1 đã duyệt](commercial-plan-policy-v1.md) cung cấp ba file schema-2; operator ánh xạ UUID và GET version trước PUT qua API hiện có. Không tự nạp bằng commit/build/migration, không đổi giá hoặc snapshot đã mua. Activation ENFORCE vẫn là bước riêng.
 
 ## Rollout vận hành
 
@@ -104,7 +110,7 @@ Quay về OBSERVE/OFF là rollback việc chặn thương mại, không phải r
 
 ## Kiểm chứng và phần FE còn lại
 
-Backend: API owner/worker/BOLA, policy strict validation và audit, immutable checkout/timeline, legacy cutoff, cạnh tranh last-slot bò/nhân viên, invitation/account enablement, AI downgrade/replay/admitted work, OFF/OBSERVE và startup ENFORCE. Các test dùng PostgreSQL test 55432, Redis test 16379 và schema riêng; provider thật không được gọi. Test ENFORCE dùng bootstrap policy synthetic nằm trong `src/test`, không có bypass production.
+Backend: API owner/worker/BOLA, policy strict validation và audit, immutable checkout/timeline, legacy cutoff, cạnh tranh last-slot bò/nhân viên, invitation/account enablement, AI downgrade/replay/admitted work, OFF/OBSERVE và startup ENFORCE. Các test dùng PostgreSQL test 55432, Redis test 16379 và schema riêng; nhóm hồi quy policy dùng provider doubles, không gọi provider thật. Test ENFORCE dùng bootstrap policy synthetic nằm trong `src/test`, không có bypass production. Live Gemini/ONNX/R2 BE opt-in đã được kiểm chứng riêng và ghi trong [runtime acceptance](backend-runtime-acceptance-2026-10-02.md); không coi đó là nghiệm thu FE/mobile hoặc production.
 
 Chốt backend ngày 01/10/2026: **214 suites / 1.440 test, 0 failure/error**, clean/package thành công, giữ Spring Boot 4.1.1. Có 10 conditional skips: live Gemini (6), live Vision (1), optional demo seed (1), retention benchmarks (2). Review độc lập phát hiện lỗi draft đã admit bị mất kết quả khi downgrade giữa request; đã tái hiện cả hai nhánh proposal và sửa, qua 91 test tập trung cùng toàn bộ hồi quy cuối. Compose dev/prod hợp lệ với OFF/NONE; 35 tài liệu API và 1.655 reference nội bộ đã kiểm tra. Không xem kết quả này là bằng chứng đã chạy test FE hoặc provider thật.
 

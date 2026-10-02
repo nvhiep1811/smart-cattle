@@ -4,13 +4,16 @@ Tài liệu này là điểm bắt đầu khi tích hợp FE với Core API. [Op
 
 ## Quyền gói dịch vụ hiện hành
 
-Đọc [bàn giao quyền/hạn mức](subscription-entitlements-handoff.md): API entitlement dành cho owner/worker, policy admin, catalog `purchasable`, snapshot quyền của đơn mua, các lỗi thương mại và rollout OFF/OBSERVE/ENFORCE. `features`/`limits` mô tả không phải nguồn enforcement; chưa bật enforcement trên môi trường thật hay chốt quota thương mại bằng fixture test.
+Đọc [bàn giao quyền/hạn mức](subscription-entitlements-handoff.md): API entitlement dành cho owner/worker, policy admin, catalog `purchasable`, snapshot quyền của đơn mua, các lỗi thương mại và rollout OFF/OBSERVE/ENFORCE. `features`/`limits` mô tả không phải nguồn enforcement. [Ma trận thương mại v1](commercial-plan-policy-v1.md) đã được duyệt riêng, kèm ba file policy operator; chưa áp catalog thực hoặc bật ENFORCE thật. Không dùng số fixture test làm quota bán hàng.
 
 ## Auth/onboarding hiện hành
 
 AI tháng: đọc [contract metering/retry và gate rollout](ai-monthly-usage-handoff.md)
 trước khi tích hợp inference. Tasks 1–8 đã qua kiểm chứng backend và review/package
-sau sửa; quota thương mại, activation thật và FE/mobile acceptance vẫn là gate riêng.
+sau sửa; quota thương mại v1 đã duyệt, còn áp dụng catalog thực, activation và FE/mobile acceptance là gate riêng.
+Kiểm chứng provider/hạ tầng mới nhất: [backend runtime acceptance 02/10/2026](backend-runtime-acceptance-2026-10-02.md).
+
+Probe tải BE 100/500 bò và bản sửa JDBC đã qua regression pool nhỏ: [farm workload 02/10/2026](backend-farm-workload-2026-10-02.md).
 
 Đọc [bàn giao module email](core-email-module-handoff.md) trước khi tích hợp đăng ký và nhân viên:
 
@@ -69,7 +72,7 @@ Usage tháng có trong `GET /farms/{farmId}/subscription/entitlements`; status r
 ở `GET /farms/{farmId}/ai-requests/{operationId}`. Xem [luồng polling/retry](subscription-entitlements-handoff.md#usage-tháng-và-status-riêng-của-người-gọi).
 Status không trả ảnh/prompt/nội dung AI và owner không được đọc operation của worker.
 Preview có giới hạn kỹ thuật theo IP lẫn tài khoản (mặc định 10/phút), khác pool tháng.
-Task 7–8 vẫn chưa chốt bàn giao toàn phần hoặc bật quota thương mại trên môi trường thật.
+Kiểm chứng backend Tasks 7–8 không đồng nghĩa đã nghiệm thu FE/mobile hoặc bật quota thương mại trên môi trường thật.
 
 Model hiện phân loại ảnh toàn bộ theo hai nhãn `HEALTHY` và `LSD`; confidence là điểm mô hình, không phải xác suất lâm sàng đã hiệu chuẩn. Kết quả chỉ hỗ trợ sàng lọc sơ bộ, không phải chẩn đoán hoặc chỉ định điều trị. Thông tin model, tiền xử lý và giới hạn xem [AI Service README](../../services/ai-service/README.md) và [Vision contract](phase1e-vision-foundation.md).
 
