@@ -42,9 +42,12 @@ public class AgentConversationRepository {
                         """, (result, row) -> new Conversation(
                         result.getObject("id", UUID.class), result.getObject("farm_id", UUID.class),
                         result.getObject("created_at", Timestamp.class).toInstant(),
-                        result.getObject("updated_at", Timestamp.class).toInstant(), messages(id, farmId)),
+                        result.getObject("updated_at", Timestamp.class).toInstant(), List.of()),
                 id, farmId, userId);
-        return rows.stream().findFirst().orElseThrow(AgentConversationNotFoundException::new);
+        Conversation conversation = rows.stream().findFirst().orElseThrow(AgentConversationNotFoundException::new);
+        // Finish the header query before loading messages; a nested row-mapper query can exhaust the pool.
+        return new Conversation(conversation.id(), conversation.farmId(), conversation.createdAt(),
+                conversation.updatedAt(), messages(id, farmId));
     }
 
     public List<String> recentUserText(UUID farmId, UUID userId, UUID conversationId) {
