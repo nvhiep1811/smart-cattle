@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 2,
+  "capabilities": ["AI_AGENT", "AI_VISION"],
+  "limits": {
+    "activeCattle": 300,
+    "workerSeats": 5,
+    "aiAgentMonthly": 1000,
+    "aiVisionMonthly": 150
+  }
+}
