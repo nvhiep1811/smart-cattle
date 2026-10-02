@@ -58,6 +58,9 @@ credentials/
 .gitnexus/
 .agents/scratch/
 .brain/
+# Local acceptance receipts and provider/workload evidence; keep tests/scripts versioned.
+/.superpowers/provider-e2e/
+/.superpowers/farm-workload/
 
 # ==================================================
 # Logs
