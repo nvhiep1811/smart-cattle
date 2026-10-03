@@ -1,5 +1,5 @@
 -- SmartCattle development seed: barns with cattle, recent health cases, weigh-ins and today's care.
--- Run AFTER seed-dev.sql (it reuses the demo farm, accounts and barns A/B) on a database at V68 or later. Transactional and idempotent:
+-- Run AFTER seed-dev.sql (it reuses the demo farm, accounts and barns A/B) on a database at V79 or later. Transactional and idempotent:
 -- re-running deletes and recreates its own rows (barns 30000000-…-0003..0007, cattle 43000000-…,
 -- intake 44…, growth 45…, health 46…, care 47…, vaccination schedules 48… and targets 49…, vaccination records
 -- 4b…, AI skin scans 4a…). Times are relative to the current day in
@@ -103,7 +103,7 @@ BEGIN
     END LOOP;
 END $$;
 
--- ---------------------------------------------------------------- slots (V68)
+-- ---------------------------------------------------------------- slots (V79)
 
 -- Pen and tie-stall cattle spread over their rows, leaving free slots in between.
 UPDATE cattle c SET slot_no = s.slot
