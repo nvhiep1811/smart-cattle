@@ -68,7 +68,7 @@ fail closed `503 SERVICE_UNAVAILABLE`, không bỏ qua limiter để gọi infer
 Usage/status cùng rollout wiring và sửa admission-clock đã qua backend regression
 tại checkpoint tương ứng (243 suites / 1.753 tests, zero failure/error, ten opt-in
 skips), package Boot 4.1.1 và review độc lập. Checkpoint full mới nhất sau sửa
-query Agent và test policy thương mại là 248 suites / 1.777 tests, zero
+query Agent, test policy thương mại và telemetry admin là 251 suites / 1.788 tests, zero
 failure/error, 13 opt-in skips; workload
 pool nhỏ và live provider BE có các lượt kiểm chứng riêng.
 Đọc [runtime acceptance](backend-runtime-acceptance-2026-10-02.md) để xem phạm vi
@@ -98,15 +98,42 @@ Các số 50/10/1 trong test chỉ là fixture, không phải quota thương m�
 
 ## Rollout vận hành
 
-Mặc định `.env.example` và Compose dev/prod: `SUBSCRIPTION_ENTITLEMENTS_MODE=off`, `SUBSCRIPTION_ENTITLEMENTS_LEGACY_REVIEW=none`. Chưa bật ENFORCE trên môi trường thật.
+`.env.example` đề xuất `SUBSCRIPTION_ENTITLEMENTS_MODE=observe`; Compose dev/prod và Core vẫn fallback `off` khi biến chưa được cấu hình. `SUBSCRIPTION_ENTITLEMENTS_LEGACY_REVIEW=none`. Copy file mẫu và rebuild không thay thế kiểm tra policy/legacy coverage; chưa bật ENFORCE trên môi trường thật.
 
 1. Operator kiểm tra DB/backup và trạng thái payment reconciliation; cấu hình policy hợp lệ cho default và mọi ACTIVE paid plan. Không bật ENFORCE khi còn offer hoặc quyền đã mua chưa rõ.
 2. Giữ OFF/OBSERVE, chọn `SUBSCRIPTION_ENTITLEMENTS_LEGACY_REVIEW=inspect` cho một lần khởi động Core. Đây là đọc-only: log tổng hợp readiness, số blockers, nhóm nguyên nhân và số legacy terms/orders; không ghi token, prompt, credential hoặc ID người dùng/trang trại. Xem inventory/đơn liên quan trực tiếp trong DB quản trị nếu cần đối chiếu chi tiết.
 3. Sau đối chiếu, operator chọn `review` cho một lần khởi động trong OFF/OBSERVE. Nó khóa review rồi các farm theo thứ tự, backfill chỉ phần quyền đã mua được inventory đóng băng chứng minh, và ghi trạng thái reviewed trong transaction. Có mâu thuẫn thì rollback và từ chối startup; không đoán quyền, kéo dài kỳ hay sửa order/provider. Thao tác có thể giữ nhiều farm lock: làm trong cửa sổ bảo trì, không coi đây là request thường xuyên.
-4. Khôi phục `legacy-review=none`, dùng OBSERVE và xem metric `smartcattle.subscription.would_deny` (reason/target hữu hạn, không nhãn farm). Offer mới vẫn bắt buộc policy dù runtime OFF/OBSERVE. Giải quyết old preparation chưa dispatch; giữ nguyên dispatched/verified reconciliation và kỳ trả trước.
+4. Khôi phục `legacy-review=none`, dùng OBSERVE và xem hai metric `smartcattle.subscription.would_deny` và `smartcattle.ai.usage.would_deny` qua API admin bên dưới (reason/target/meter hữu hạn, không nhãn farm). Offer mới vẫn bắt buộc policy dù runtime OFF/OBSERVE. Giải quyết old preparation chưa dispatch; giữ nguyên dispatched/verified reconciliation và kỳ trả trước.
 5. Sau hồi quy, review contract và UI, operator mới chọn ENFORCE. Startup sau Flyway từ chối nếu policy default/offered hoặc coverage/review chưa sẵn sàng. Không gộp INSPECT/REVIEW với ENFORCE trong cùng lần khởi động. Protected work tiếp tục resolve quyền hiện tại; startup green không biến dữ liệu thiếu/sai về sau thành unlimited.
 
 Quay về OBSERVE/OFF là rollback việc chặn thương mại, không phải rollback Flyway, xóa snapshot/terms, xóa dữ liệu hoặc bỏ verification PayOS. `legacy-review` là cấu hình vận hành nội bộ, không có tenant HTTP endpoint để kích hoạt. Không tự sửa `.env`, migrate/reset DB dev hay chạy REVIEW thật trong kiểm thử backend.
+
+## Đọc telemetry OBSERVE
+
+`GET /api/v1/admin/subscription/observation` yêu cầu JWT của SUPER_ADMIN; anonymous
+trả 401, Chủ trang trại/Nhân viên trả 403 dù có `X-Farm-Id`. API trả `ApiResponse`
+với `mode`, `processStartedAt`, `collectedAt`, `scope=PROCESS_LOCAL`,
+`subscriptionWouldDeny` (reason/target/count) và `aiUsageWouldDeny`
+(reason/meter/count). Không có tên metric tùy ý, tenant/user ID, prompt hoặc secret.
+Không sửa policy, ledger, order, snapshot; `Cache-Control: no-store`. Chỉ đọc snapshot
+bộ nhớ, không quét toàn bộ farm/usage DB. Poll tối đa một lần/phút; giới hạn kỹ thuật
+30 request/60 giây và Redis rate-limit vẫn áp dụng.
+
+Counter cộng dồn của **một JVM**, reset khi restart, không bền vững và không tự cộng
+qua nhiều replica. Hai nhóm không phải snapshot nguyên tử; không cộng chúng thành
+số request duy nhất vì một thao tác có thể ghi cả hai nhóm. Mảng rỗng chỉ nói chưa
+có counter trong tiến trình, **không chứng minh** không có would-deny trong quá khứ,
+đã có đủ tải đại diện, hoặc sẵn sàng ENFORCE. Operator lưu mẫu ngoài backend theo
+`processStartedAt` và `collectedAt`, không lấy delta qua lần restart; nếu có nhiều
+replica cần thu thập riêng từng instance bằng kênh vận hành được quản lý. Lát cắt
+này không mở general Actuator `/metrics`, không cung cấp API đổi mode hoặc reset counter.
+
+Ngày 02/10/2026, endpoint đã được build và kiểm chứng trên Docker dev qua cả Core
+trực tiếp và gateway: SUPER_ADMIN 200, owner 403, anonymous 401, `no-store`, mode
+OBSERVE. Catalog, quyền đã mua, audit policy và Flyway không đổi; PostgreSQL,
+Redis, AI và gateway không bị recreate. Counter rỗng sau khởi động **không** phải
+nghiệm thu cửa sổ tải OBSERVE hoặc cho phép bật ENFORCE. Các môi trường khác cần
+deploy phiên bản Core có endpoint này.
 
 ## Kiểm chứng và phần FE còn lại
 

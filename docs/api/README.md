@@ -19,7 +19,13 @@ Không đưa samples/evidence/GPS vào Sync; FE/mobile và quy trình thực đ�
 
 ## Quyền gói dịch vụ hiện hành
 
-Đọc [bàn giao quyền/hạn mức](subscription-entitlements-handoff.md): API entitlement dành cho owner/worker, policy admin, catalog `purchasable`, snapshot quyền của đơn mua, các lỗi thương mại và rollout OFF/OBSERVE/ENFORCE. `features`/`limits` mô tả không phải nguồn enforcement. [Ma trận thương mại v1](commercial-plan-policy-v1.md) đã được duyệt riêng, kèm ba file policy operator; chưa áp catalog thực hoặc bật ENFORCE thật. Không dùng số fixture test làm quota bán hàng.
+Đọc [bàn giao quyền/hạn mức](subscription-entitlements-handoff.md): API entitlement dành cho owner/worker, policy admin, catalog `purchasable`, snapshot quyền của đơn mua, các lỗi thương mại và rollout OFF/OBSERVE/ENFORCE. `features`/`limits` mô tả không phải nguồn enforcement. [Ma trận thương mại v1](commercial-plan-policy-v1.md) đã được duyệt riêng, kèm ba file policy operator. Ngày 02/10/2026, riêng dev đã áp Free vào `DEFAULT` qua Admin API, hoàn tất legacy review và chuyển OBSERVE; chưa cấu hình giá/policy các gói trả phí hoặc bật ENFORCE thật. Không dùng số fixture test làm quota bán hàng.
+
+SUPER_ADMIN đọc hai nhóm counter would-deny tại `GET /admin/subscription/observation`;
+đọc giới hạn [telemetry theo tiến trình](subscription-entitlements-handoff.md#đọc-telemetry-observe)
+trước khi đánh giá rollout. Đây là API ứng dụng có kiểm soát quyền, không mở
+general Actuator metrics. Đã build và kiểm chứng trên Docker dev ngày 02/10/2026;
+môi trường khác cần deploy Core chứa endpoint mới trước khi dùng.
 
 ## Auth/onboarding hiện hành
 

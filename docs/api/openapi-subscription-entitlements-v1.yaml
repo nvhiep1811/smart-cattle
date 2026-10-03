@@ -8,6 +8,43 @@ servers:
 security:
   - bearerAuth: []
 paths:
+  /admin/subscription/observation:
+    get:
+      tags: [Platform Administration]
+      operationId: getAdminSubscriptionObservation
+      summary: Read process-local commercial would-deny counters
+      description: |
+        SUPER_ADMIN only; farm membership or X-Farm-Id never grants access.
+        Read-only bounded projection of smartcattle.subscription.would_deny and
+        smartcattle.ai.usage.would_deny. No tenant/user IDs, prompts, secrets or
+        unrelated metric names/tags. Only whitelisted reason/target/meter values.
+        Counts are cumulative for this JVM and reset on restart; no fleet-wide,
+        durable, atomic or time-window aggregation is implied. processStartedAt
+        identifies a reset boundary, collectedAt is the server UTC sample time.
+        Empty arrays mean no registered counters in this process, not validated
+        commercial readiness or permission to enable ENFORCE. Mode is current
+        configuration; counters can include earlier process activity.
+        Does not mutate policy, usage, orders or purchased snapshots. Cache-Control
+        no-store; poll at most once per minute. General Actuator metrics stay closed.
+      responses:
+        '200':
+          description: Per-process bounded observation snapshot
+          headers:
+            Cache-Control:
+              schema: {type: string, const: no-store}
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data: {$ref: '#/components/schemas/SubscriptionObservation'}
+        '401': {description: UNAUTHORIZED; missing, invalid or revoked authentication}
+        '403': {description: FORBIDDEN; SUPER_ADMIN required}
+        '429': {$ref: './openapi-core-v1.yaml#/components/responses/TooManyRequests'}
+        '503': {$ref: './openapi-core-v1.yaml#/components/responses/ExternalUnavailable'}
   /farms/{farmId}/subscription/entitlements:
     get:
       operationId: getFarmSubscriptionEntitlements
@@ -143,6 +180,37 @@ components:
   securitySchemes:
     bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
   schemas:
+    SubscriptionObservation:
+      type: object
+      additionalProperties: false
+      required: [mode, processStartedAt, collectedAt, scope, subscriptionWouldDeny, aiUsageWouldDeny]
+      properties:
+        mode: {type: string, enum: ['OFF', OBSERVE, ENFORCE]}
+        processStartedAt: {type: string, format: date-time, description: JVM start in UTC; counters reset across this boundary}
+        collectedAt: {type: string, format: date-time}
+        scope: {type: string, const: PROCESS_LOCAL}
+        subscriptionWouldDeny:
+          type: array
+          maxItems: 12
+          items:
+            type: object
+            additionalProperties: false
+            required: [reason, target, count]
+            properties:
+              reason: {type: string, enum: [FEATURE_NOT_INCLUDED, SUBSCRIPTION_LIMIT_EXCEEDED, SUBSCRIPTION_POLICY_UNAVAILABLE]}
+              target: {type: string, enum: [AI_AGENT, AI_VISION, ACTIVE_CATTLE, WORKER_SEATS]}
+              count: {type: number, format: double, minimum: 0}
+        aiUsageWouldDeny:
+          type: array
+          maxItems: 6
+          items:
+            type: object
+            additionalProperties: false
+            required: [reason, meter, count]
+            properties:
+              reason: {type: string, enum: [FEATURE_NOT_INCLUDED, AI_USAGE_LIMIT_EXCEEDED, SUBSCRIPTION_POLICY_UNAVAILABLE]}
+              meter: {type: string, enum: [AGENT, VISION]}
+              count: {type: number, format: double, minimum: 0}
     Envelope:
       type: object
       required: [success, code, message]

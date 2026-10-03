@@ -171,6 +171,8 @@ paths:
     $ref: './openapi-service-plan-admin-v1.yaml#/paths/~1admin~1service-plans~1{id}~1status'
   /admin/service-plans/{id}/policy:
     $ref: './openapi-subscription-entitlements-v1.yaml#/paths/~1admin~1service-plans~1{id}~1policy'
+  /admin/subscription/observation:
+    $ref: './openapi-subscription-entitlements-v1.yaml#/paths/~1admin~1subscription~1observation'
   /farms/{farmId}/subscription/entitlements:
     $ref: './openapi-subscription-entitlements-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1entitlements'
   /farms/{farmId}/ai-requests/{operationId}:
