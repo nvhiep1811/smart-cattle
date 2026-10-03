@@ -1,4 +1,4 @@
-# Barn overview and barn setup — FE integration (2026-10-01)
+# Barn overview, barn setup and slots — FE integration (2026-10-02)
 
 Base path `/api/v1`. Source of truth: [OpenAPI core](openapi-core-v1.yaml) (`GET /barns/overview`). Tests: `BarnOverviewIntegrationTest`. Screen: farm portal `/app/barns`, design canvas https://claude.ai/artifact/JChZ4szwARiAswdmpKQmQN.
 
@@ -25,6 +25,8 @@ The overview is a read model over `barns`, `cattle`, `cattle_intake_records`, `g
 | `barns[].averageWeightKg`, `lastWeighedAt` | Mean of each animal's latest weigh-in, else its intake weight; the latest weigh-in time (intake excluded). |
 | `barns[].careDueToday` | Today's PLANNED or IN_PROGRESS care schedules for the barn or for cattle in it. |
 | `barns[].layout` | The barn setup below; draw tie-stall and pen barns as `rowCount` rows of `slotsPerRow`. |
+| `barns[].occupiedSlots` | Slots active cattle stand in, ascending; empty for group housing. |
+| `barns[].attention[].slotNo` | The flagged animal's slot, `null` in group housing. |
 
 Barns come in creation order and include INACTIVE ones.
 
@@ -46,10 +48,25 @@ Barns come in creation order and include INACTIVE ones.
 
 Tests: `BarnLayoutIntegrationTest`.
 
+## Slots (owner moves, everyone reads)
+
+`V68__cattle_slots.sql` adds `cattle.slot_no` (one active animal per slot, enforced by a partial unique index) and `cattle_movement_records.to_slot_no`. Slots are numbered row by row from 1, so slot *n* sits in row `(n - 1) / slotsPerRow`. Group housing has no slots. Cattle already in tie-stall or pen barns took slots in code order.
+
+- `GET /barns/{id}/slots` (owners and workers): the barn (`capacity`, `occupancy`, `layout`) and `cattle[]` by slot, then code: `id, code, breed, sex, slotNo, latestWeightKg` (latest weigh-in, else intake), `lastWeighedAt` (weigh-ins only), `latestHealth {id, severity, observedAt, symptoms, temperature}` or `null`.
+- `POST /cattle/{id}/movements` takes an optional `slotNo`. Into a tie-stall or pen barn the animal takes it, or the lowest free slot when omitted; outside 1..capacity or into group housing is 400, a taken slot 409. Moving into group housing clears the slot. The response adds `toSlotNo`.
+- `PUT /cattle/{id}/slot` `{slotNo}` (owner, `Idempotency-Key`): another free slot of the animal's own barn; 400 outside the barn, in group housing or without a barn, 409 when taken. Audited as `SLOT_CHANGE`.
+- `POST /cattle` into a tie-stall or pen barn takes the lowest free slot.
+- `PATCH /barns/{id}` keeps slots consistent: switching to group housing clears them; a slotted layout seats cattle without a slot in code order; shrinking below an occupied slot is 409 (move those cattle first).
+- Event times (`movedAt`, `measuredAt`, `observedAt`, …) are local business time; `@PastOrPresent` now compares them with now in Asia/Ho_Chi_Minh rather than the server zone (containers run in UTC, which used to reject anything in the last 7 hours).
+
+Each `cattle[]` entry also carries `healthIndex`: a 0–100 `score` from five `factors` (TEMPERATURE 25, DAILY_GAIN 25, HEALTH_CASES 20, VACCINATION 15, SKIN_SCAN 15) scored only over the groups the farm has data for (`points: null` otherwise), plus the facts behind them (`temperature`, `dailyGain`, `cases`, `vaccination`, `skinScan`). Rules live in `HealthIndexRules` and the OpenAPI `HealthIndex` schema; thresholds follow the design and are placeholders until a veterinarian confirms them. The screen colours each animal by the worse of its index band (healthy from 80, watch 60–79, risk below 60) and its overview attention.
+
+Tests: `BarnSlotIntegrationTest`, `HealthIndexRulesTest`. Screen: `/app/barns/{id}` (plan with every animal in its slot, the selected animal as the design's hologram render coloured by health tone, move and change-slot dialogs).
+
 ## Dev data
 
-`infrastructure/postgres/seed-dev-barns.sql` (after `seed-dev.sql`, database at V67+): 7 barns (one inactive; C, D and the isolation barn set up as pens or tie stalls), 56 cattle with weekly weigh-ins over 8 weeks, health cases at every severity in the last 14 days, care schedules today, 3 cattle without a barn. Idempotent; times are relative to the current day.
+`infrastructure/postgres/seed-dev-barns.sql` (after `seed-dev.sql`, database at V68+): 7 barns (one inactive; C, D and the isolation barn set up as pens or tie stalls, with cattle spread over their slots), 56 cattle with weekly weigh-ins over 8 weeks, a vaccination plan (on time in barn D, overdue in isolation), AI skin scans, health cases at every severity in the last 14 days, care schedules today, 3 cattle without a barn. Idempotent; times are relative to the current day.
 
 ## Not in this handoff
 
-Placing each animal in a specific slot (barn slots table, `cattle.slot_id`, the move-cattle screen and mobile).
+Mobile sync projections do not carry `slotNo` yet; a live, rotatable 3D model (the screen shows still renders).

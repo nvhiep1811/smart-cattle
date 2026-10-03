@@ -867,6 +867,35 @@ paths:
                       data: {type: array, items: {$ref: '#/components/schemas/AreaNorm'}}
         '403':
           $ref: '#/components/responses/Forbidden'
+  /barns/{barnId}/slots:
+    get:
+      tags: [Barns]
+      operationId: getBarnSlots
+      summary: The barn and where each of its active cattle stands
+      description: >-
+        Owners and field workers. Slots are numbered row by row from 1 (row = (slotNo - 1) / slotsPerRow); group
+        housing has none. Cattle come by slot (cattle without one last), then by code.
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - name: barnId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Barn slots
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: {$ref: '#/components/schemas/BarnSlots'}
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /barns/{barnId}:
     parameters:
       - $ref: '#/components/parameters/FarmContext'
@@ -1155,6 +1184,9 @@ paths:
       tags: [Cattle]
       operationId: createCattleMovement
       summary: Record a cattle movement between barns
+      description: >-
+        Owners only. In a tie-stall or pen barn the animal takes `slotNo`, or the lowest free slot when omitted; a slot
+        outside 1..capacity or into group housing is 400, a taken slot 409. Moving into group housing clears the slot.
       parameters:
         - $ref: '#/components/parameters/FarmContext'
         - $ref: '#/components/parameters/CattleId'
@@ -1172,6 +1204,47 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MovementEnvelope'
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /cattle/{cattleId}/slot:
+    put:
+      tags: [Barns]
+      operationId: changeCattleSlot
+      summary: Move an animal to another free slot of its tie-stall or pen barn (owner only)
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/CattleId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [slotNo]
+              properties:
+                slotNo: {type: integer, minimum: 1}
+      responses:
+        '200':
+          description: Slot changed (audited as SLOT_CHANGE)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: {$ref: '#/components/schemas/SlotAssignment'}
+        '400':
+          description: Slot outside 1..capacity, group housing, or the animal has no barn
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse'
         '403':
           $ref: '#/components/responses/Forbidden'
         '409':
@@ -1935,6 +2008,10 @@ components:
           type: string
           minLength: 1
           maxLength: 1000
+        slotNo:
+          type: integer
+          minimum: 1
+          description: Slot in a tie-stall or pen target barn; omit for the lowest free slot. Not allowed for group housing.
     CreateGrowthRecordRequest:
       type: object
       required: [measuredAt, weightKg]
@@ -1969,7 +2046,119 @@ components:
             id: {type: string, format: uuid}
             cattleId: {type: string, format: uuid}
             fromBarnId: {type: [string, 'null'], format: uuid}
+            toSlotNo: {type: [integer, 'null'], description: Slot taken in the target barn; null for group housing.}
             createdAt: {type: string, format: date-time}
+    SlotAssignment:
+      type: object
+      required: [cattleId, barnId, slotNo]
+      properties:
+        cattleId: {type: string, format: uuid}
+        barnId: {type: string, format: uuid}
+        slotNo: {type: integer}
+    BarnSlots:
+      type: object
+      required: [id, name, status, capacity, occupancy, layout, cattle]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        status: {type: string, enum: [ACTIVE, INACTIVE]}
+        capacity: {type: integer}
+        occupancy: {type: integer, format: int64}
+        layout: {$ref: '#/components/schemas/BarnLayout'}
+        cattle:
+          type: array
+          items: {$ref: '#/components/schemas/SlotCattle'}
+    SlotCattle:
+      type: object
+      required: [id, code, breed, sex, slotNo, latestWeightKg, lastWeighedAt, latestHealth, healthIndex]
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: string}
+        breed: {type: string}
+        sex: {type: string, enum: [MALE, FEMALE]}
+        slotNo: {type: [integer, 'null'], description: Null in group housing.}
+        latestWeightKg: {type: [number, 'null'], description: Latest weigh-in, else the intake weight.}
+        lastWeighedAt: {type: [string, 'null'], description: Latest weigh-in (local time); intake is not a weigh-in.}
+        latestHealth:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [id, severity, observedAt, symptoms, temperature]
+              properties:
+                id: {type: string, format: uuid}
+                severity: {type: string, enum: [MILD, MODERATE, SEVERE]}
+                observedAt: {type: string, description: Local business time.}
+                symptoms: {type: string}
+                temperature: {type: [number, 'null'], description: °C, when recorded.}
+        healthIndex: {$ref: '#/components/schemas/HealthIndex'}
+    HealthIndex:
+      type: object
+      description: >-
+        0–100 from five groups (TEMPERATURE 25, DAILY_GAIN 25, HEALTH_CASES 20, VACCINATION 15, SKIN_SCAN 15), scaled
+        over the groups with data. Temperature: latest in 14 days, 38.0–39.3 °C 25, up to 39.8 or below 38.0 15,
+        above 39.8 5. Daily gain: first to last weigh-in on different days in 30 days, from 0.80 kg/day 25, 0.60 18,
+        0.40 10, any gain 5, loss 0. Cases: worst record in 14 days, none 20, MILD 15, MODERATE 8, SEVERE 0.
+        Vaccination: a pending dose past its date 0, else 15 (only for cattle in a vaccination plan or with a dose).
+        Skin scan: latest AI scan in 30 days, HEALTHY 15, LSD 3. Thresholds are placeholders pending a veterinarian.
+      required: [score, factors, temperature, dailyGain, cases, vaccination, skinScan]
+      properties:
+        score: {type: [integer, 'null']}
+        factors:
+          type: array
+          minItems: 5
+          maxItems: 5
+          items:
+            type: object
+            required: [kind, points, maxPoints]
+            properties:
+              kind: {type: string, enum: [TEMPERATURE, DAILY_GAIN, HEALTH_CASES, VACCINATION, SKIN_SCAN]}
+              points: {type: [integer, 'null'], description: Null without data; the group is left out of the score.}
+              maxPoints: {type: integer}
+        temperature:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [celsius, observedAt]
+              properties:
+                celsius: {type: number}
+                observedAt: {type: string, description: Local business time.}
+        dailyGain:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [kgPerDay, gainKg, days]
+              properties:
+                kgPerDay: {type: number}
+                gainKg: {type: number}
+                days: {type: integer}
+        cases:
+          type: object
+          required: [worst, symptoms, observedAt]
+          properties:
+            worst: {type: [string, 'null'], enum: [MILD, MODERATE, SEVERE, null]}
+            symptoms: {type: [string, 'null']}
+            observedAt: {type: [string, 'null']}
+        vaccination:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [overdue, nextVaccine, nextDate, lastVaccine, lastVaccinatedAt]
+              properties:
+                overdue: {type: integer}
+                nextVaccine: {type: [string, 'null']}
+                nextDate: {type: [string, 'null'], format: date}
+                lastVaccine: {type: [string, 'null']}
+                lastVaccinatedAt: {type: [string, 'null']}
+        skinScan:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [label, diseaseName, confidence, analyzedAt]
+              properties:
+                label: {type: string, enum: [LSD, HEALTHY]}
+                diseaseName: {type: string}
+                confidence: {type: number}
+                analyzedAt: {type: string, format: date-time}
     GrowthEnvelope:
       allOf:
         - $ref: '#/components/schemas/ApiResponse'
@@ -2145,7 +2334,7 @@ components:
               dailyGainKg: {type: [number, 'null']}
     BarnSummary:
       type: object
-      required: [id, name, status, capacity, occupancy, description, attention, caseCount, severeCaseCount, averageWeightKg, lastWeighedAt, careDueToday, layout]
+      required: [id, name, status, capacity, occupancy, description, attention, caseCount, severeCaseCount, averageWeightKg, lastWeighedAt, careDueToday, layout, occupiedSlots]
       properties:
         id: {type: string, format: uuid}
         name: {type: string}
@@ -2158,17 +2347,22 @@ components:
           description: Active cattle in the barn with a MODERATE or SEVERE record in the window, worst first, then by code.
           items:
             type: object
-            required: [cattleId, code, severity]
+            required: [cattleId, code, severity, slotNo]
             properties:
               cattleId: {type: string, format: uuid}
               code: {type: string}
               severity: {type: string, enum: [MODERATE, SEVERE]}
+              slotNo: {type: [integer, 'null'], description: Null in group housing.}
         caseCount: {type: integer, format: int64, description: Every health record in the window (MILD too) for cattle now in the barn.}
         severeCaseCount: {type: integer, format: int64}
         averageWeightKg: {type: [number, 'null'], description: Mean of each animal's latest weigh-in, else its intake weight.}
         lastWeighedAt: {type: [string, 'null'], format: date-time, description: Latest weigh-in in the barn (local time); intake is not a weigh-in.}
         careDueToday: {type: integer, format: int64, description: Today's PLANNED or IN_PROGRESS care schedules for the barn or its cattle.}
         layout: {$ref: '#/components/schemas/BarnLayout'}
+        occupiedSlots:
+          type: array
+          items: {type: integer}
+          description: Slots active cattle stand in, ascending; empty for group housing.
     BarnOverviewEnvelope:
       allOf:
         - $ref: '#/components/schemas/ApiResponse'

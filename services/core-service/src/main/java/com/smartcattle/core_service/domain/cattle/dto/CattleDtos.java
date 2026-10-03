@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import java.time.*;
 import java.util.UUID;
 import com.fasterxml.jackson.annotation.JsonAnySetter;
+import com.fasterxml.jackson.annotation.JsonInclude;
 
 /** Explicit request/response contracts; no entity binding or exposure. */
 public final class CattleDtos {
@@ -28,8 +29,11 @@ public final class CattleDtos {
             throw new IllegalArgumentException("Unsupported cattle profile field: " + field);
         }
     }
+    /** slotNo: a free slot of a tie-stall or pen barn (omitted = lowest free); group housing takes none. */
     public record MovementRequest(@NotNull UUID toBarnId, @NotNull @PastOrPresent LocalDateTime movedAt,
-            @NotBlank @Size(max=1000) String reason) { }
+            @NotBlank @Size(max=1000) String reason, @JsonInclude(JsonInclude.Include.NON_NULL) @Min(1) Integer slotNo) {
+        public MovementRequest(UUID toBarnId, LocalDateTime movedAt, String reason) { this(toBarnId,movedAt,reason,null); }
+    }
     public record GrowthRequest(@NotNull @PastOrPresent LocalDateTime measuredAt,
             @NotNull @DecimalMin(value="0",inclusive=false) @Digits(integer=9,fraction=3) BigDecimal weightKg,
             @Size(max=1000) String note) { }
@@ -40,7 +44,10 @@ public final class CattleDtos {
     public record GrowthResponse(UUID id, UUID cattleId, LocalDateTime measuredAt, BigDecimal weightKg,
             BigDecimal adgKgPerDay, String note, Instant createdAt) { }
     public record MovementResponse(UUID id, UUID cattleId, UUID fromBarnId, UUID toBarnId,
-            LocalDateTime movedAt, String reason, Instant createdAt) { }
+            LocalDateTime movedAt, String reason, Instant createdAt, Integer toSlotNo) {
+        public MovementResponse(UUID id, UUID cattleId, UUID fromBarnId, UUID toBarnId, LocalDateTime movedAt, String reason,
+                Instant createdAt) { this(id,cattleId,fromBarnId,toBarnId,movedAt,reason,createdAt,null); }
+    }
     public record IntakeResponse(UUID id, UUID cattleId, String source, LocalDate entryDate,
             BigDecimal purchasePrice, BigDecimal initialWeightKg, String initialHealthStatus,
             UUID createdBy, Instant createdAt) { }

@@ -30,13 +30,24 @@ public final class BarnOverviewDtos {
      * attention: active cattle in this barn with a MODERATE or SEVERE record in the window, worst first.
      * caseCount counts every health record in the window (MILD too) for cattle now in the barn.
      * averageWeightKg uses each animal's latest weigh-in, else its intake weight; lastWeighedAt ignores intake.
-     * careDueToday counts today's unfinished care schedules for the barn or for cattle in it. layout is the barn setup.
+     * careDueToday counts today's unfinished care schedules for the barn or for cattle in it. layout is the barn setup;
+     * occupiedSlots lists the slots active cattle stand in (empty for group housing).
      */
     public record BarnSummary(UUID id, String name, BarnStatus status, int capacity, long occupancy, String description,
             List<AttentionCattle> attention, long caseCount, long severeCaseCount, BigDecimal averageWeightKg,
-            LocalDateTime lastWeighedAt, long careDueToday, BarnLayout layout) { }
+            LocalDateTime lastWeighedAt, long careDueToday, BarnLayout layout, List<Integer> occupiedSlots) {
+        public BarnSummary(UUID id, String name, BarnStatus status, int capacity, long occupancy, String description,
+                List<AttentionCattle> attention, long caseCount, long severeCaseCount, BigDecimal averageWeightKg,
+                LocalDateTime lastWeighedAt, long careDueToday, BarnLayout layout) {
+            this(id, name, status, capacity, occupancy, description, attention, caseCount, severeCaseCount, averageWeightKg,
+                    lastWeighedAt, careDueToday, layout, List.of());
+        }
+    }
 
-    public record AttentionCattle(UUID cattleId, String code, Severity severity) { }
+    /** slotNo is null in group housing and for cattle without a barn. */
+    public record AttentionCattle(UUID cattleId, String code, Severity severity, Integer slotNo) {
+        public AttentionCattle(UUID cattleId, String code, Severity severity) { this(cattleId, code, severity, null); }
+    }
 
     public record WeeklyGain(LocalDate weekStart, BigDecimal dailyGainKg) { }
 }

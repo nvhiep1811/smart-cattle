@@ -12,6 +12,7 @@ import com.smartcattle.core_service.domain.catalog.repository.BarnOverviewReposi
 import com.smartcattle.core_service.domain.catalog.repository.BarnOverviewRepository.Cases;
 import com.smartcattle.core_service.domain.catalog.repository.BarnOverviewRepository.Gain;
 import com.smartcattle.core_service.domain.catalog.repository.BarnOverviewRepository.Weight;
+import com.smartcattle.core_service.domain.catalog.repository.BarnSlotRepository;
 import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
 import com.smartcattle.core_service.domain.operations.health.HealthDtos.Severity;
 import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
@@ -38,6 +39,7 @@ public class BarnOverviewService {
     private final CattleCommandGuard guard;
     private final BarnOverviewRepository repo;
     private final OperationsClock clock;
+    private final BarnSlotRepository slots;
 
     /** Owners and field workers of the farm; health counts cover the last {@code days} days including today. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -52,6 +54,7 @@ public class BarnOverviewService {
         var cases = repo.cases(farm, healthFrom.atStartOfDay(), end);
         var weights = repo.weights(farm);
         var care = repo.careDue(farm, today.atStartOfDay(), end);
+        var occupied = slots.occupied(farm);
 
         List<BarnSummary> barns = new ArrayList<>();
         int barnCount = 0;
@@ -66,7 +69,8 @@ public class BarnOverviewService {
             Cases c = cases.getOrDefault(b.id(), new Cases(0, 0));
             Weight w = weights.getOrDefault(b.id(), new Weight(null, null));
             barns.add(new BarnSummary(b.id(), b.name(), b.status(), b.capacity(), b.occupancy(), b.description(), flagged,
-                    c.total(), c.severe(), w.average(), w.lastWeighedAt(), care.getOrDefault(b.id(), 0L), b.layout()));
+                    c.total(), c.severe(), w.average(), w.lastWeighedAt(), care.getOrDefault(b.id(), 0L), b.layout(),
+                    occupied.getOrDefault(b.id(), List.of())));
         }
 
         long severe = attention.stream().filter(a -> a.cattle().severity() == Severity.SEVERE).count();

@@ -6,6 +6,7 @@ import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.*;
 import com.smartcattle.core_service.domain.cattle.repository.CattleRepository;
 import com.smartcattle.core_service.domain.catalog.repository.CatalogRepository;
 import com.smartcattle.core_service.domain.catalog.dto.CatalogDtos.*;
+import com.smartcattle.core_service.domain.catalog.service.BarnSlotService;
 import com.smartcattle.core_service.common.exception.*;
 import com.smartcattle.core_service.common.paging.PageResponse;
 import com.smartcattle.core_service.domain.operations.expense.SourceExpenseService;
@@ -27,6 +28,7 @@ public class CattleService {
     private final CatalogRepository catalogs;
     private final SourceExpenseService expenses;
     private final BatchMembershipService memberships;
+    private final BarnSlotService slots;
     public CattleResponse get(UUID farm,UUID id) { guard.authorize(farm,false); return repo.get(farm,id); }
     public PageResponse<CattleResponse> list(UUID farm,CattleFilter filter,int page,int size) {
         guard.authorize(farm,false); PageResponse.validate(page,size);
@@ -40,10 +42,10 @@ public class CattleService {
     public CattleResponse create(UUID farm,String key,CreateCattleRequest r) {
         return guard.execute(farm,true,"POST","/cattle",key,r,CattleResponse.class,()->{
             validateAge(r.birthDate(),r.estimatedAgeMonths(),r.entryDate());
-            if(r.barnId()!=null) allocate(farm,r.barnId());
+            Integer slot=r.barnId()==null?null:slots.entering(farm,allocate(farm,r.barnId()),null);
             if(r.productionBatchId()!=null) activeBatch(farm,r.productionBatchId(),r.entryDate());
             UUID id=UUID.randomUUID(),user=guard.authorize(farm,true);
-            repo.insert(farm,id,user,r); repo.audit(farm,id,user,"CREATE");
+            repo.insert(farm,id,user,r,slot); repo.audit(farm,id,user,"CREATE");
             expenses.intake(farm,id,user);
             memberships.intake(farm,id,r.productionBatchId(),r.entryDate());
             var result=repo.get(farm,id);
@@ -94,9 +96,9 @@ public class CattleService {
             LocalDateTime previous=repo.lastMovement(farm,id);
             if(r.movedAt().toLocalDate().isBefore(old.entryDate()) || (previous!=null && r.movedAt().isBefore(previous)))
                 throw new AppException(ErrorCode.INVALID_INPUT,"Movement cannot precede intake or last movement");
-            allocate(farm,r.toBarnId());
+            Integer slot=slots.entering(farm,allocate(farm,r.toBarnId()),r.slotNo());
             UUID user=guard.authorize(farm,true);
-            var moved=repo.move(farm,id,user,old.barnId(),r); repo.audit(farm,id,user,"MOVEMENT");
+            var moved=repo.move(farm,id,user,old.barnId(),r,slot); repo.audit(farm,id,user,"MOVEMENT");
             changes.cattle(user,repo.get(farm,id)); return moved;
         });
     }
@@ -125,9 +127,10 @@ public class CattleService {
         if(cow.status()!=Status.ACTIVE) throw new AppException(ErrorCode.CONFLICT,"Cattle is no longer active");
         return cow;
     }
-    private void allocate(UUID farm,UUID barn) {
+    private BarnResponse allocate(UUID farm,UUID barn) {
         var target=catalogs.barn(farm,barn);
         if(target.status()!=BarnStatus.ACTIVE || target.occupancy()>=target.capacity()) throw new AppException(ErrorCode.CONFLICT,"Barn is inactive or full");
+        return target;
     }
     private void activeBatch(UUID farm,UUID batch,LocalDate entry) {
         var target=catalogs.batch(farm,batch);

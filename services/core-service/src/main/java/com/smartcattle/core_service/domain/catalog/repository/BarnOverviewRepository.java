@@ -44,13 +44,13 @@ public class BarnOverviewRepository {
     /** Active cattle with a MODERATE or SEVERE record in [from, to), worst first, then by code. */
     public List<AttentionRow> attention(UUID farm, LocalDateTime from, LocalDateTime to) {
         return jdbc.query("""
-                SELECT c.id,c.code,c.barn_id,bool_or(h.severity='SEVERE') severe
+                SELECT c.id,c.code,c.barn_id,c.slot_no,bool_or(h.severity='SEVERE') severe
                 FROM health_records h JOIN cattle c ON c.farm_id=h.farm_id AND c.id=h.cattle_id
                 WHERE h.farm_id=? AND h.observed_at>=? AND h.observed_at<? AND h.severity IN ('MODERATE','SEVERE') AND %s
-                GROUP BY c.id,c.code,c.barn_id ORDER BY bool_or(h.severity='SEVERE') DESC,c.code
+                GROUP BY c.id,c.code,c.barn_id,c.slot_no ORDER BY bool_or(h.severity='SEVERE') DESC,c.code
                 """.formatted(ACTIVE_CATTLE), (r, n) -> new AttentionRow(r.getObject("barn_id", UUID.class),
                 new AttentionCattle(r.getObject("id", UUID.class), r.getString("code"),
-                        r.getBoolean("severe") ? Severity.SEVERE : Severity.MODERATE)), farm, from, to);
+                        r.getBoolean("severe") ? Severity.SEVERE : Severity.MODERATE, r.getObject("slot_no", Integer.class))), farm, from, to);
     }
 
     public Map<UUID, Cases> cases(UUID farm, LocalDateTime from, LocalDateTime to) {

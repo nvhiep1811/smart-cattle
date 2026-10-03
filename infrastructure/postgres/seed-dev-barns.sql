@@ -1,7 +1,8 @@
 -- SmartCattle development seed: barns with cattle, recent health cases, weigh-ins and today's care.
--- Run AFTER seed-dev.sql (it reuses the demo farm, accounts and barns A/B) on a database at V67 or later. Transactional and idempotent:
+-- Run AFTER seed-dev.sql (it reuses the demo farm, accounts and barns A/B) on a database at V68 or later. Transactional and idempotent:
 -- re-running deletes and recreates its own rows (barns 30000000-…-0003..0007, cattle 43000000-…,
--- intake 44…, growth 45…, health 46…, care 47…). Times are relative to the current day in
+-- intake 44…, growth 45…, health 46…, care 47…, vaccination schedules 48… and targets 49…, vaccination records
+-- 4b…, AI skin scans 4a…). Times are relative to the current day in
 -- Asia/Ho_Chi_Minh, so the barn overview always has data for "today", the last 14 days and the last 60 days.
 --   docker cp infrastructure/postgres/seed-dev-barns.sql smartcattle-db:/tmp/seed-dev-barns.sql
 --   docker exec smartcattle-db psql -v ON_ERROR_STOP=1 -U smartcattle -d smartcattle_db -f /tmp/seed-dev-barns.sql
@@ -30,6 +31,11 @@ BEGIN
         DELETE FROM cattle_audit_logs WHERE cattle_id = ANY(ids);
     END IF;
 END $$;
+DELETE FROM diagnosis_records WHERE id::text LIKE '4a000000-%';
+DELETE FROM diagnosis_previews WHERE id::text LIKE '4a000000-%';
+DELETE FROM vaccination_records WHERE id::text LIKE '4b000000-%';
+DELETE FROM vaccination_targets WHERE id::text LIKE '49000000-%';
+DELETE FROM vaccination_schedules WHERE id::text LIKE '48000000-%';
 DELETE FROM care_schedules WHERE id::text LIKE '47000000-%';
 DELETE FROM health_records WHERE id::text LIKE '46000000-%';
 DELETE FROM growth_records WHERE id::text LIKE '45000000-%';
@@ -97,6 +103,15 @@ BEGIN
     END LOOP;
 END $$;
 
+-- ---------------------------------------------------------------- slots (V68)
+
+-- Pen and tie-stall cattle spread over their rows, leaving free slots in between.
+UPDATE cattle c SET slot_no = s.slot
+FROM (VALUES (25, 1), (26, 2), (27, 4), (28, 5), (29, 7), (30, 10), (31, 17), (32, 18), (33, 20), (34, 23), (35, 26), (36, 30),
+             (37, 1), (38, 2), (39, 3), (40, 5), (41, 6), (42, 11), (43, 12), (44, 14), (45, 15),
+             (46, 1), (47, 4)) AS s(n, slot)
+WHERE c.id = pg_temp.uid('43000000', s.n);
+
 -- ---------------------------------------------------------------- health cases in the last 14 days
 
 -- cattle numbers: A 1–15, B 16–24, C 25–36, D 37–45, cách ly 46–47, F 48–53, chưa xếp chuồng 54–56
@@ -112,7 +127,8 @@ FROM (VALUES
     (6, 46, -2, 'Viêm da nổi cục, sốt.', 40.2, 'SEVERE', 'Cách ly, điều trị theo phác đồ thú y.'),
     (7, 47, -5, 'Chảy dãi, loét miệng nhẹ.', 39.5, 'MODERATE', 'Theo dõi lở mồm long móng.'),
     (8, 55, -3, 'Ho khan.', 39.3, 'MODERATE', 'Xếp vào chuồng cách ly nếu nặng hơn.'),
-    (9, 5,  -20, 'Sốt nhẹ (đã khỏi).', 39.2, 'MODERATE', 'Đã ổn.')
+    (9, 5,  -20, 'Sốt nhẹ (đã khỏi).', 39.2, 'MODERATE', 'Đã ổn.'),
+    (10, 40, -3, 'Sưng khớp chân trước, đi khập khiễng.', 39.0, 'MODERATE', 'Hạn chế vận động, theo dõi khớp.')
 ) AS x(n, cow, day_offset, symptoms, temp, severity, follow_up);
 
 -- ---------------------------------------------------------------- care schedules
@@ -136,5 +152,43 @@ FROM (VALUES
     (11, '30000000-0000-0000-0000-000000000002', NULL, 'Cân định kỳ cả chuồng', 1, '07:30', 'NORMAL', 'PLANNED'),
     (12, '30000000-0000-0000-0000-000000000006', NULL, 'Chuẩn bị hồ sơ xuất bán', 2, '09:00', 'NORMAL', 'PLANNED')
 ) AS x(n, barn, cow, task, day_offset, at, priority, status);
+
+-- ---------------------------------------------------------------- vaccination and AI skin scans (health index)
+
+-- Barn D: LMLM due in 6 days (on time). Isolation barn: haemorrhagic septicaemia was due 3 days ago (overdue).
+INSERT INTO vaccination_schedules (id, farm_id, target_scope, barn_id, vaccine_name, prevented_disease, planned_dosage, scheduled_date, status, created_by)
+VALUES (pg_temp.uid('48000000', 1), '20000000-0000-0000-0000-000000000001', 'BARN', '30000000-0000-0000-0000-000000000004',
+        'LMLM mũi 2', 'Lở mồm long móng', '2 ml tiêm bắp', pg_temp.local_day(6), 'PLANNED', '10000000-0000-0000-0000-000000000002'),
+       (pg_temp.uid('48000000', 2), '20000000-0000-0000-0000-000000000001', 'BARN', '30000000-0000-0000-0000-000000000005',
+        'Tụ huyết trùng', 'Tụ huyết trùng trâu bò', '2 ml tiêm dưới da', pg_temp.local_day(-3), 'PLANNED', '10000000-0000-0000-0000-000000000002');
+INSERT INTO vaccination_targets (id, farm_id, schedule_id, cattle_id, selected, status)
+SELECT pg_temp.uid('49000000', n), '20000000-0000-0000-0000-000000000001',
+       pg_temp.uid('48000000', CASE WHEN n <= 45 THEN 1 ELSE 2 END), pg_temp.uid('43000000', n), true, 'PENDING'
+FROM generate_series(37, 47) AS n;
+-- Barn C: first dose given 20 days ago.
+INSERT INTO vaccination_records (id, farm_id, cattle_id, vaccine_name, dosage, vaccinated_at, created_by)
+SELECT pg_temp.uid('4b000000', n), '20000000-0000-0000-0000-000000000001', pg_temp.uid('43000000', n),
+       'LMLM mũi 1', '2 ml tiêm bắp', pg_temp.local_at(-20, '08:00'), '10000000-0000-0000-0000-000000000003'
+FROM generate_series(25, 36) AS n;
+
+-- Saved AI skin scans: lumpy skin disease suspected on cows 46 and 3, the rest of barn D healthy.
+INSERT INTO diagnosis_previews (id, farm_id, cattle_id, created_by, result, image_sha256, media_type, image_object_key,
+                                created_at, expires_at, next_cleanup_at, state, version, attempt_token, diagnosis_id)
+SELECT pg_temp.uid('4a000000', x.cow), '20000000-0000-0000-0000-000000000001', pg_temp.uid('43000000', x.cow),
+       '10000000-0000-0000-0000-000000000002', '{}'::jsonb, repeat('b', 64), 'image/jpeg',
+       'farms/20000000-0000-0000-0000-000000000001/diagnosis-previews/' || pg_temp.uid('4a000000', x.cow) || '/' || repeat('b', 64) || '.jpg',
+       now() - make_interval(days => x.days_ago), now() - make_interval(days => x.days_ago) + interval '1 hour',
+       now() - make_interval(days => x.days_ago) + interval '1 hour', 'SAVED', 1, gen_random_uuid(), pg_temp.uid('4a000000', x.cow)
+FROM (VALUES (46, 1), (3, 2), (37, 9), (38, 9), (39, 13), (41, 6), (42, 21), (43, 4), (44, 9), (45, 13)) AS x(cow, days_ago);
+INSERT INTO diagnosis_records (id, farm_id, cattle_id, preview_id, created_by, image_object_key, media_type, predicted_label,
+                               confidence, model_version, disease_name, description, is_healthy, processing_time_ms, disclaimer, analyzed_at)
+SELECT p.id, p.farm_id, p.cattle_id, p.id, p.created_by, 'dev/seed/skin.jpg', 'image/jpeg', x.label, x.confidence, 'dev-seed',
+       CASE WHEN x.label = 'LSD' THEN 'Viêm da nổi cục' ELSE 'Khoẻ mạnh' END,
+       CASE WHEN x.label = 'LSD' THEN 'Nốt sần nổi trên da vùng cổ và vai.' ELSE 'Không thấy tổn thương da.' END,
+       x.label = 'HEALTHY', 820, 'Kết quả AI chỉ để tham khảo, cần bác sĩ thú y xác nhận.', p.created_at
+FROM diagnosis_previews p
+JOIN (VALUES (46, 'LSD', 81.0), (3, 'LSD', 74.0), (37, 'HEALTHY', 97.0), (38, 'HEALTHY', 95.0), (39, 'HEALTHY', 91.0),
+             (41, 'HEALTHY', 96.0), (42, 'HEALTHY', 93.0), (43, 'HEALTHY', 98.0), (44, 'HEALTHY', 92.0), (45, 'HEALTHY', 94.0))
+     AS x(cow, label, confidence) ON p.id = pg_temp.uid('4a000000', x.cow);
 
 COMMIT;

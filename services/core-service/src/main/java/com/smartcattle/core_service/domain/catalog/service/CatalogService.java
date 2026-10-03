@@ -24,6 +24,7 @@ public class CatalogService {
     private final CattleCommandGuard guard;
     private final CatalogRepository repo;
     private final BarnAreaProperties areaProperties;
+    private final BarnSlotService slots;
     public BarnResponse barn(UUID farm,UUID id) { guard.authorize(farm,false); return repo.barn(farm,id); }
     public BatchResponse batch(UUID farm,UUID id) { guard.authorize(farm,false); return repo.batch(farm,id); }
     public PageResponse<BarnResponse> barns(UUID farm,int page,int size) {
@@ -50,8 +51,10 @@ public class CatalogService {
         BarnStatus status=r.status()==null?old.status():r.status();
         if(setup.capacity()<old.occupancy() || (status==BarnStatus.INACTIVE && old.occupancy()>0))
             throw new AppException(ErrorCode.CONFLICT,"Active occupancy prevents this barn change");
+        slots.checkLayout(farm,id,setup.layout(),setup.capacity());
         var result=repo.updateBarn(farm,id,name(r.name(),old.name()),setup.capacity(),status,
                 r.description()==null?old.description():r.description(),setup.layout());
+        slots.settle(farm,result);
         changes.barn(actor,result); return result;
     }
     /** Owners and field workers read the suggested area per head, in purpose order. */

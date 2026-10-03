@@ -55,12 +55,12 @@ public class CattleRepository {
     private static void equal(StringBuilder sql,List<Object> args,String column,Object value) {
         if(value!=null) { sql.append(" AND ").append(column).append("=?"); args.add(value); }
     }
-    public void insert(UUID farm, UUID id, UUID user, CreateCattleRequest r) {
+    public void insert(UUID farm, UUID id, UUID user, CreateCattleRequest r, Integer slot) {
         jdbc.update("""
-                INSERT INTO cattle(id,farm_id,code,breed,sex,birth_date,estimated_age_months,barn_id,production_batch_id,note)
-                VALUES (?,?,?,?,?,?,?,?,?,?)
+                INSERT INTO cattle(id,farm_id,code,breed,sex,birth_date,estimated_age_months,barn_id,production_batch_id,note,slot_no)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?)
                 """,id,farm,r.code().trim(),r.breed().trim(),r.sex().name(),r.birthDate(),r.estimatedAgeMonths(),
-                r.barnId(),r.productionBatchId(),r.note());
+                r.barnId(),r.productionBatchId(),r.note(),slot);
         jdbc.update("""
                 INSERT INTO cattle_intake_records(id,farm_id,cattle_id,source,entry_date,purchase_price,initial_weight_kg,initial_health_status,created_by)
                 VALUES (?,?,?,?,?,?,?,?,?)
@@ -95,13 +95,13 @@ public class CattleRepository {
     public void audit(UUID farm,UUID id,UUID user,String action) {
         jdbc.update("INSERT INTO cattle_audit_logs(id,farm_id,cattle_id,actor_id,action) VALUES (?,?,?,?,?)",UUID.randomUUID(),farm,id,user,action);
     }
-    public MovementResponse move(UUID farm,UUID id,UUID user,UUID from,MovementRequest r) {
+    public MovementResponse move(UUID farm,UUID id,UUID user,UUID from,MovementRequest r,Integer slot) {
         UUID movement=UUID.randomUUID();
         jdbc.update("""
-                INSERT INTO cattle_movement_records(id,farm_id,cattle_id,from_barn_id,to_barn_id,moved_at,reason,created_by)
-                VALUES (?,?,?,?,?,?,?,?)
-                """,movement,farm,id,from,r.toBarnId(),r.movedAt(),r.reason().trim(),user);
-        jdbc.update("UPDATE cattle SET barn_id=?,updated_at=now() WHERE farm_id=? AND id=?",r.toBarnId(),farm,id);
+                INSERT INTO cattle_movement_records(id,farm_id,cattle_id,from_barn_id,to_barn_id,moved_at,reason,created_by,to_slot_no)
+                VALUES (?,?,?,?,?,?,?,?,?)
+                """,movement,farm,id,from,r.toBarnId(),r.movedAt(),r.reason().trim(),user,slot);
+        jdbc.update("UPDATE cattle SET barn_id=?,slot_no=?,updated_at=now() WHERE farm_id=? AND id=?",r.toBarnId(),slot,farm,id);
         return jdbc.query("SELECT * FROM cattle_movement_records WHERE farm_id=? AND id=?",movementMapper,farm,movement).getFirst();
     }
     public LocalDateTime lastMovement(UUID farm,UUID id) {
@@ -110,7 +110,7 @@ public class CattleRepository {
     }
     private final RowMapper<MovementResponse> movementMapper=(r,n)->new MovementResponse(r.getObject("id",UUID.class),
             r.getObject("cattle_id",UUID.class),r.getObject("from_barn_id",UUID.class),r.getObject("to_barn_id",UUID.class),
-            r.getObject("moved_at",LocalDateTime.class),r.getString("reason"),instant(r,"created_at"));
+            r.getObject("moved_at",LocalDateTime.class),r.getString("reason"),instant(r,"created_at"),r.getObject("to_slot_no",Integer.class));
 
     // ADG is derived at read time, so backdated measurements also correct their chronological successor.
     // Intake is the first valid measurement. A same-day predecessor deliberately yields NULL.
