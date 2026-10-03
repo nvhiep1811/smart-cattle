@@ -3161,6 +3161,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/barns/{barnId}/slots': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The barn and where each of its active cattle stands
+     * @description Owners and field workers. Slots are numbered row by row from 1 (row = (slotNo - 1) / slotsPerRow); group housing has none. Cattle come by slot (cattle without one last), then by code.
+     */
+    get: operations['getBarnSlots'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/barns/{barnId}': {
     parameters: {
       query?: never;
@@ -3298,8 +3318,28 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** Record a cattle movement between barns */
+    /**
+     * Record a cattle movement between barns
+     * @description Owners only. In a tie-stall or pen barn the animal takes `slotNo`, or the lowest free slot when omitted; a slot outside 1..capacity or into group housing is 400, a taken slot 409. Moving into group housing clears the slot.
+     */
     post: operations['createCattleMovement'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/cattle/{cattleId}/slot': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Move an animal to another free slot of its tie-stall or pen barn (owner only) */
+    put: operations['changeCattleSlot'];
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -3706,6 +3746,8 @@ export interface components {
       /** @description Local business event time without UTC offset, e.g. 2026-09-09T08:30:00. */
       movedAt: string;
       reason: string;
+      /** @description Slot in a tie-stall or pen target barn; omit for the lowest free slot. Not allowed for group housing. */
+      slotNo?: number;
     };
     CreateGrowthRecordRequest: {
       /** @description Local business event time, without UTC offset; must not be in the future. */
@@ -3730,8 +3772,98 @@ export interface components {
       cattleId?: string;
       /** Format: uuid */
       fromBarnId?: string | null;
+      /** @description Slot taken in the target barn; null for group housing. */
+      toSlotNo?: number | null;
       /** Format: date-time */
       createdAt?: string;
+    };
+    SlotAssignment: {
+      /** Format: uuid */
+      cattleId: string;
+      /** Format: uuid */
+      barnId: string;
+      slotNo: number;
+    };
+    BarnSlots: {
+      /** Format: uuid */
+      id: string;
+      name: string;
+      /** @enum {string} */
+      status: 'ACTIVE' | 'INACTIVE';
+      capacity: number;
+      /** Format: int64 */
+      occupancy: number;
+      layout: components['schemas']['BarnLayout'];
+      cattle: components['schemas']['SlotCattle'][];
+    };
+    SlotCattle: {
+      /** Format: uuid */
+      id: string;
+      code: string;
+      breed: string;
+      /** @enum {string} */
+      sex: 'MALE' | 'FEMALE';
+      /** @description Null in group housing. */
+      slotNo: number | null;
+      /** @description Latest weigh-in */
+      latestWeightKg: number | null;
+      /** @description Latest weigh-in (local time); intake is not a weigh-in. */
+      lastWeighedAt: string | null;
+      latestHealth: null | {
+        /** Format: uuid */
+        id: string;
+        /** @enum {string} */
+        severity: 'MILD' | 'MODERATE' | 'SEVERE';
+        /** @description Local business time. */
+        observedAt: string;
+        symptoms: string;
+        /** @description °C */
+        temperature: number | null;
+      };
+      healthIndex: components['schemas']['HealthIndex'];
+    };
+    /** @description 0–100 from five groups (TEMPERATURE 25, DAILY_GAIN 25, HEALTH_CASES 20, VACCINATION 15, SKIN_SCAN 15), scaled over the groups with data. Temperature: latest in 14 days, 38.0–39.3 °C 25, up to 39.8 or below 38.0 15, above 39.8 5. Daily gain: first to last weigh-in on different days in 30 days, from 0.80 kg/day 25, 0.60 18, 0.40 10, any gain 5, loss 0. Cases: worst record in 14 days, none 20, MILD 15, MODERATE 8, SEVERE 0. Vaccination: a pending dose past its date 0, else 15 (only for cattle in a vaccination plan or with a dose). Skin scan: latest AI scan in 30 days, HEALTHY 15, LSD 3. Thresholds are placeholders pending a veterinarian. */
+    HealthIndex: {
+      score: number | null;
+      factors: {
+        /** @enum {string} */
+        kind: 'TEMPERATURE' | 'DAILY_GAIN' | 'HEALTH_CASES' | 'VACCINATION' | 'SKIN_SCAN';
+        /** @description Null without data; the group is left out of the score. */
+        points: number | null;
+        maxPoints: number;
+      }[];
+      temperature: null | {
+        celsius: number;
+        /** @description Local business time. */
+        observedAt: string;
+      };
+      dailyGain: null | {
+        kgPerDay: number;
+        gainKg: number;
+        days: number;
+      };
+      cases: {
+        /** @enum {string|null} */
+        worst: 'MILD' | 'MODERATE' | 'SEVERE' | null;
+        symptoms: string | null;
+        observedAt: string | null;
+      };
+      vaccination: null | {
+        overdue: number;
+        nextVaccine: string | null;
+        /** Format: date */
+        nextDate: string | null;
+        lastVaccine: string | null;
+        lastVaccinatedAt: string | null;
+      };
+      skinScan: null | {
+        /** @enum {string} */
+        label: 'LSD' | 'HEALTHY';
+        diseaseName: string;
+        confidence: number;
+        /** Format: date-time */
+        analyzedAt: string;
+      };
     };
     GrowthEnvelope: components['schemas']['ApiResponse'] & {
       data?: components['schemas']['GrowthRecord'];
@@ -3872,6 +4004,8 @@ export interface components {
         code: string;
         /** @enum {string} */
         severity: 'MODERATE' | 'SEVERE';
+        /** @description Null in group housing. */
+        slotNo: number | null;
       }[];
       /**
        * Format: int64
@@ -3893,6 +4027,8 @@ export interface components {
        */
       careDueToday: number;
       layout: components['schemas']['BarnLayout'];
+      /** @description Slots active cattle stand in, ascending; empty for group housing. */
+      occupiedSlots: number[];
     };
     BarnOverviewEnvelope: components['schemas']['ApiResponse'] & {
       data?: components['schemas']['BarnOverview'];
@@ -13541,6 +13677,35 @@ export interface operations {
       403: components['responses']['Forbidden'];
     };
   };
+  getBarnSlots: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        barnId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Barn slots */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['BarnSlots'];
+          };
+        };
+      };
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+    };
+  };
   getBarn: {
     parameters: {
       query?: never;
@@ -13914,6 +14079,53 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['MovementEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      403: components['responses']['Forbidden'];
+      409: components['responses']['Conflict'];
+    };
+  };
+  changeCattleSlot: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        cattleId: components['parameters']['CattleId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          slotNo: number;
+        };
+      };
+    };
+    responses: {
+      /** @description Slot changed (audited as SLOT_CHANGE) */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['SlotAssignment'];
+          };
+        };
+      };
+      /** @description Slot outside 1..capacity, group housing, or the animal has no barn */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'];
         };
       };
       403: components['responses']['Forbidden'];

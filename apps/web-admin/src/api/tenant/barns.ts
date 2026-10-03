@@ -29,3 +29,43 @@ export const createBarn = (farmId: string, body: BarnInput & { name: string }) =
 /** Owner only. layout replaces the whole setup when sent. */
 export const updateBarn = (farmId: string, id: string, body: BarnInput) =>
   apiRequest<Barn>(`/barns/${id}`, { method: 'PATCH', farmId, body });
+
+// Slots (docs/api/barn-overview.md): tie-stall and pen barns number their places row by row from 1,
+// so slot n sits in row floor((n - 1) / slotsPerRow). Group housing has none.
+export type BarnSlots = components['schemas']['BarnSlots'];
+export type SlotCattle = components['schemas']['SlotCattle'];
+export type MovementInput = components['schemas']['CreateMovementRequest'];
+export type Movement = components['schemas']['MovementRecord'];
+export type SlotAssignment = components['schemas']['SlotAssignment'];
+
+/** The barn and where each of its active cattle stands; owners and workers. */
+export const getBarnSlots = (farmId: string, barnId: string) =>
+  apiRequest<BarnSlots>(`/barns/${barnId}/slots`, { farmId });
+
+/** Owner only. Omitting slotNo takes the lowest free slot of a tie-stall or pen barn. */
+export const moveCattle = (
+  farmId: string,
+  cattleId: string,
+  body: MovementInput,
+  idempotencyKey: string,
+) =>
+  apiRequest<Movement>(`/cattle/${cattleId}/movements`, {
+    method: 'POST',
+    farmId,
+    body,
+    idempotencyKey,
+  });
+
+/** Owner only. Another free slot of the animal's own barn. */
+export const changeCattleSlot = (
+  farmId: string,
+  cattleId: string,
+  slotNo: number,
+  idempotencyKey: string,
+) =>
+  apiRequest<SlotAssignment>(`/cattle/${cattleId}/slot`, {
+    method: 'PUT',
+    farmId,
+    body: { slotNo },
+    idempotencyKey,
+  });

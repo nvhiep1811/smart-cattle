@@ -1,5 +1,6 @@
 import React from 'react';
 import { Settings } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import type { BarnSummary } from '@/api/tenant/barns';
 import { BarnPlan } from './BarnPlan';
 
@@ -22,7 +23,10 @@ interface BarnCardProps {
   onSetup?: () => void;
 }
 
-/** Barn card: name and attention chip, a plan with one cell per place, and four numbers pinned to the bottom. */
+/**
+ * Barn card: name and attention chip, a plan with one cell per place, and four numbers pinned to the bottom.
+ * The whole card opens the barn; the settings button sits above that link.
+ */
 export const BarnCard: React.FC<BarnCardProps> = ({ barn, onSetup }) => {
   const inactive = barn.status === 'INACTIVE';
   const severe = barn.attention.filter((a) => a.severity === 'SEVERE').length;
@@ -58,11 +62,16 @@ export const BarnCard: React.FC<BarnCardProps> = ({ barn, onSetup }) => {
   return (
     <article
       aria-label={barn.name}
-      className={`flex min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface ${inactive ? 'opacity-70' : ''}`}
+      className={`relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface transition-colors hover:border-line-strong ${inactive ? 'opacity-70' : ''}`}
     >
       <header className="flex items-center justify-between gap-3 px-4 py-3">
         <h3 className="m-0 min-w-0 truncate text-[15px] font-extrabold leading-5 text-ink">
-          {barn.name}
+          <Link
+            to={`/app/barns/${barn.id}`}
+            className="text-inherit no-underline outline-none after:absolute after:inset-0 after:rounded-2xl after:content-[''] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-focus"
+          >
+            {barn.name}
+          </Link>
         </h3>
         <span className="flex shrink-0 items-center gap-2">
           <span
@@ -77,7 +86,7 @@ export const BarnCard: React.FC<BarnCardProps> = ({ barn, onSetup }) => {
               onClick={onSetup}
               aria-label={`Thiết lập ${barn.name}`}
               title="Thiết lập chuồng"
-              className="flex h-7 w-7 items-center justify-center rounded-lg text-ink-muted cursor-pointer hover:bg-surface-sunken hover:text-ink focus-visible:outline-2 focus-visible:outline-focus"
+              className="relative z-10 flex h-7 w-7 items-center justify-center rounded-lg text-ink-muted cursor-pointer hover:bg-surface-sunken hover:text-ink focus-visible:outline-2 focus-visible:outline-focus"
             >
               <Settings className="h-4 w-4" aria-hidden />
             </button>
@@ -95,6 +104,7 @@ export const BarnCard: React.FC<BarnCardProps> = ({ barn, onSetup }) => {
           occupancy={barn.occupancy}
           attention={barn.attention}
           slotsPerRow={slotted ? barn.layout.slotsPerRow : null}
+          occupiedSlots={slotted ? barn.occupiedSlots : undefined}
         />
       </div>
 

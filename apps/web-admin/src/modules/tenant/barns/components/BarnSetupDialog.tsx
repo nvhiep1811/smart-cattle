@@ -3,17 +3,8 @@ import { Minus, Plus, TriangleAlert, X } from 'lucide-react';
 import { ApiError } from '@/api/http';
 import type { BarnLayoutType, BarnPurpose, BarnSummary } from '@/api/tenant/barns';
 import { useAreaNorms, useSaveBarn } from '@/hooks/queries/tenant/useBarns';
+import { PURPOSES } from '../barnLabels';
 import { BarnPlan } from './BarnPlan';
-
-const PURPOSES: { key: BarnPurpose; label: string }[] = [
-  { key: 'FATTENING', label: 'Vỗ béo' },
-  { key: 'YOUNG_STOCK', label: 'Bò tơ' },
-  { key: 'WEANED_CALF', label: 'Bê cai sữa' },
-  { key: 'BREEDING', label: 'Sinh sản' },
-  { key: 'PRE_SALE', label: 'Chờ xuất' },
-  { key: 'ISOLATION', label: 'Cách ly' },
-  { key: 'OTHER', label: 'Khác' },
-];
 
 const LAYOUTS: { key: BarnLayoutType; label: string; hint: string }[] = [
   { key: 'GROUP', label: 'Nhốt chung', hint: 'Bò đi lại tự do trong chuồng, chỉ cần sức chứa.' },
