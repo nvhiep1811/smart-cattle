@@ -4,6 +4,7 @@ import com.smartcattle.core_service.common.ApiResponse;
 import com.smartcattle.core_service.common.annotation.RateLimit;
 import com.smartcattle.core_service.common.paging.PageResponse;
 import com.smartcattle.core_service.domain.support.SupportConversationDtos.Content;
+import com.smartcattle.core_service.domain.support.SupportConversationDtos.CreateContent;
 import com.smartcattle.core_service.domain.support.SupportConversationDtos.Conversation;
 import com.smartcattle.core_service.domain.support.SupportConversationDtos.Message;
 import jakarta.validation.Valid;
@@ -32,7 +33,7 @@ public class SupportConversationController {
     public ApiResponse<Conversation> create(
             @RequestHeader(value = "X-Farm-Id", required = false) UUID farm,
             @RequestHeader(value = "Idempotency-Key", required = false) String key,
-            @Valid @RequestBody Content request) {
+            @Valid @RequestBody CreateContent request) {
         return ApiResponse.success("SUCCESS", "Support conversation created", service.create(farm, key, request));
     }
 

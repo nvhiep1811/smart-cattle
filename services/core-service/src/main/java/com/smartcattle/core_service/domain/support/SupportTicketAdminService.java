@@ -5,6 +5,12 @@ import com.smartcattle.core_service.domain.support.SupportTicketDtos.Detail;
 import com.smartcattle.core_service.domain.support.SupportTicketDtos.Status;
 import com.smartcattle.core_service.domain.support.SupportTicketDtos.Summary;
 import java.util.UUID;
+import com.smartcattle.core_service.domain.attachment.AttachmentModels.Caller;
+import com.smartcattle.core_service.domain.attachment.AttachmentModels.AccessChannel;
+import com.smartcattle.core_service.domain.auth.entity.User;
+import com.smartcattle.core_service.common.exception.AppException;
+import com.smartcattle.core_service.common.exception.ErrorCode;
+import org.springframework.security.core.context.SecurityContextHolder;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -16,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 @PreAuthorize("hasRole('SUPER_ADMIN')")
 public class SupportTicketAdminService {
     private final SupportTicketRepository tickets;
+    private final SupportTicketAttachmentService attachmentDetails;
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PageResponse<Summary> list(UUID farm, Status status, int page, int size) {
@@ -26,6 +33,9 @@ public class SupportTicketAdminService {
 
     @Transactional(readOnly = true)
     public Detail get(UUID id) {
-        return tickets.findAdmin(id).orElseThrow(SupportTicketNotFoundException::new);
+        var authentication=SecurityContextHolder.getContext().getAuthentication();
+        if(authentication==null || !(authentication.getPrincipal() instanceof User actor)) throw new AppException(ErrorCode.FORBIDDEN);
+        Detail ticket=tickets.findAdmin(id).orElseThrow(SupportTicketNotFoundException::new);
+        return attachmentDetails.detail(ticket,new Caller(actor.getId(),ticket.farmId(),AccessChannel.ADMIN));
     }
 }

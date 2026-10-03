@@ -3,6 +3,11 @@ package com.smartcattle.core_service.domain.communication;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.common.paging.PageResponse;
+import com.smartcattle.core_service.domain.attachment.AttachmentBindingService;
+import com.smartcattle.core_service.domain.attachment.AttachmentModels.AccessChannel;
+import com.smartcattle.core_service.domain.attachment.AttachmentModels.BindingTarget;
+import com.smartcattle.core_service.domain.attachment.AttachmentModels.Caller;
+import com.smartcattle.core_service.domain.attachment.AttachmentModels.Purpose;
 import com.smartcattle.core_service.domain.auth.entity.PlatformRole;
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
@@ -31,6 +36,7 @@ public class FarmChatService {
     private final CattleCommandGuard guard;
     private final FarmChatRepository conversations;
     private final Validator validator;
+    private final AttachmentBindingService attachments;
 
     @Transactional
     public Conversation create(UUID farm, String key, CreateConversationRequest request) {
@@ -92,12 +98,20 @@ public class FarmChatService {
         requireChatUser();
         String commandKey = key(key);
         String content = messageContent(request);
+        List<UUID> ids = List.copyOf(request.attachmentIds());
         UUID actorId = guard.lock(farm, false);
         UUID senderMembership = activeMembership(farm, actorId);
         FarmChatRepository.State state = conversations.lockMine(farm, id, senderMembership);
-        return conversations.replay(id, senderMembership, commandKey)
-                .map(replayed -> replayOrConflict(replayed, content))
-                .orElseGet(() -> conversations.insertMessage(state, senderMembership, commandKey, content));
+        Caller caller = new Caller(actorId, farm, AccessChannel.TENANT);
+        var replay = conversations.replay(id, senderMembership, commandKey);
+        if (replay.isPresent()) {
+            Message previous = replay.get().withAttachments(attachments.listForResources(caller, Purpose.FARM_CHAT_MESSAGE,
+                    List.of(replay.get().id())).get(replay.get().id()));
+            return replayOrConflict(previous, content, ids);
+        }
+        Message message = conversations.insertMessage(state, senderMembership, commandKey, content);
+        if (ids.isEmpty()) return message;
+        return message.withAttachments(attachments.bind(caller, new BindingTarget(farm, Purpose.FARM_CHAT_MESSAGE, id, message.id()), ids));
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -107,7 +121,10 @@ public class FarmChatService {
         UUID membership = activeMembership(farm, actor);
         conversations.findMine(farm, membership, id)
                 .orElseThrow(() -> new AppException(ErrorCode.FARM_CHAT_CONVERSATION_NOT_FOUND));
-        return PageResponse.of(conversations.listMessages(id, size, (long) page * size), page, size,
+        List<Message> rows = conversations.listMessages(id, size, (long) page * size);
+        var files = attachments.listForResources(new Caller(actor, farm, AccessChannel.TENANT), Purpose.FARM_CHAT_MESSAGE,
+                rows.stream().map(Message::id).toList());
+        return PageResponse.of(rows.stream().map(row -> row.withAttachments(files.get(row.id()))).toList(), page, size,
                 conversations.countMessages(id));
     }
 
@@ -167,10 +184,16 @@ public class FarmChatService {
     }
 
     private String messageContent(MessageRequest request) {
-        if (request == null || request.content() == null || !validator.validate(request).isEmpty()) {
+        if (request == null || !validator.validate(request).isEmpty()
+                || new HashSet<>(request.attachmentIds()).size() != request.attachmentIds().size()) {
             throw new AppException(ErrorCode.INVALID_INPUT);
         }
-        return normalizeOptionalMessage(request.content());
+        String content = request.content();
+        if (content == null || content.isBlank()) {
+            if (request.attachmentIds().isEmpty()) throw new AppException(ErrorCode.INVALID_INPUT);
+            return "";
+        }
+        return normalizeOptionalMessage(content);
     }
 
     private String key(String value) {
@@ -212,8 +235,8 @@ public class FarmChatService {
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_INPUT));
     }
 
-    private Message replayOrConflict(Message replayed, String content) {
-        if (!replayed.content().equals(content)) {
+    private Message replayOrConflict(Message replayed, String content, List<UUID> ids) {
+        if (!replayed.content().equals(content) || !replayed.attachments().stream().map(file -> file.id()).toList().equals(ids)) {
             throw new AppException(ErrorCode.CONFLICT, "Idempotency key was used with different content");
         }
         return replayed;

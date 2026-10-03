@@ -56,6 +56,10 @@ public class EmailTemplateRenderer {
 
     private TemplateSpec specification(EmailTemplate template) {
         return switch (template) {
+            case VACCINATION_REVIEW_NOTICE -> spec(Set.of("sessionId"), Set.of(), Set.of(), Set.of(),
+                    "SmartCattle - Đợt tiêm cần kiểm tra", "SmartCattle - Vaccination review needed",
+                    "Đợt tiêm %{sessionId} cần kiểm tra. Mở SmartCattle để xem vật tư và kết quả xác nhận.",
+                    "Vaccination session %{sessionId} needs review. Open SmartCattle to check materials and confirmation results.");
             case PASSWORD_RESET -> spec(Set.of(), Set.of(), Set.of("token"), Set.of("actionUrl"),
                     "SmartCattle - Đặt lại mật khẩu", "SmartCattle - Reset password",
                     "Dùng mã một lần sau để đặt lại mật khẩu: %{token}\nLiên kết: %{actionUrl}\nNếu bạn không yêu cầu, hãy bỏ qua email này.",

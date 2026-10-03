@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.domain.sync;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.smartcattle.core_service.domain.operations.care.CareDtos.Priority;
 import com.smartcattle.core_service.domain.operations.feed.FeedDtos.FeedStatus;
 import com.smartcattle.core_service.domain.operations.feed.FeedDtos.Frequency;
@@ -50,7 +51,15 @@ public final class SyncOperationProjections {
 
     public record VaccinationRecord(UUID id, UUID farmId, UUID cattleId, UUID scheduleId, UUID targetId,
             String vaccineName, String dosage, LocalDateTime vaccinatedAt, String vaccineLot,
-            String reaction, String note, UUID createdBy, Instant createdAt) { }
+            String reaction, String note, UUID createdBy, Instant createdAt,
+            @JsonInclude(JsonInclude.Include.NON_NULL) UUID executionSessionId) {
+        public VaccinationRecord(UUID id, UUID farmId, UUID cattleId, UUID scheduleId, UUID targetId,
+                String vaccineName, String dosage, LocalDateTime vaccinatedAt, String vaccineLot,
+                String reaction, String note, UUID createdBy, Instant createdAt) {
+            this(id, farmId, cattleId, scheduleId, targetId, vaccineName, dosage, vaccinatedAt,
+                    vaccineLot, reaction, note, createdBy, createdAt, null);
+        }
+    }
 
     public record OfflineWorkTask(UUID id, UUID farmId, UUID feedingScheduleId, UUID careScheduleId,
             UUID vaccinationScheduleId, LocalDateTime scheduledAt, UUID assignedMembershipId,

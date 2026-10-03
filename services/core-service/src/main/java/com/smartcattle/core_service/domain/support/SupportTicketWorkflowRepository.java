@@ -53,8 +53,15 @@ public class SupportTicketWorkflowRepository {
     }
 
     public Optional<Message> replay(UUID ticket, UUID actor, String key) {
-        return jdbc.query("SELECT " + MESSAGE_COLUMNS + " FROM support_ticket_messages WHERE ticket_id=? AND sender_user_id=? AND command_key=?",
+        return jdbc.query("SELECT " + MESSAGE_COLUMNS + " FROM support_ticket_messages WHERE ticket_id=? AND sender_user_id=? AND command_key=? AND command_scope='MESSAGE'",
                 this::message, ticket, actor, key).stream().findFirst();
+    }
+
+    public Message insertOpening(Detail ticket, String key) {
+        return jdbc.queryForObject("""
+                INSERT INTO support_ticket_messages(id,ticket_id,sender_user_id,command_key,content,sequence,command_scope)
+                VALUES (?,?,?,?,?,0,'OPENING') RETURNING id,ticket_id,sender_user_id,content,sequence,created_at
+                """, this::message,UUID.randomUUID(),ticket.id(),ticket.createdBy(),key,ticket.content());
     }
 
     public Message insertMessage(State before, UUID actor, String key, String content) {

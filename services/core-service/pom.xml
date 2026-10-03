@@ -187,8 +187,72 @@
 	<build>
 		<plugins>
 			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-jar-plugin</artifactId>
+				<configuration>
+					<!-- Shade must never consume a previous Boot-repackaged artifact. -->
+					<forceCreation>true</forceCreation>
+				</configuration>
+			</plugin>
+			<!-- Standalone parser artifact, built from the plain JAR before Boot repackage. -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-shade-plugin</artifactId>
+				<version>3.6.2</version>
+				<executions>
+					<!-- Disable Boot parent's default whole-application Shade execution. -->
+					<execution>
+						<id>default</id>
+						<phase>none</phase>
+					</execution>
+					<execution>
+						<id>attachment-validator</id>
+						<phase>package</phase>
+						<goals><goal>shade</goal></goals>
+						<configuration>
+							<shadedArtifactAttached>true</shadedArtifactAttached>
+							<shadedClassifierName>attachment-validator</shadedClassifierName>
+							<createDependencyReducedPom>false</createDependencyReducedPom>
+							<artifactSet>
+								<includes>
+									<include>org.apache.pdfbox:pdfbox</include>
+									<include>org.apache.pdfbox:pdfbox-io</include>
+									<include>org.apache.pdfbox:fontbox</include>
+									<include>commons-logging:commons-logging</include>
+								</includes>
+							</artifactSet>
+							<filters>
+								<filter>
+									<artifact>com.smartcattle:core-service</artifact>
+									<includes>
+										<include>com/smartcattle/core_service/integration/attachment/AttachmentValidationMain.class</include>
+										<include>com/smartcattle/core_service/integration/attachment/AttachmentValidationMain$*.class</include>
+									</includes>
+								</filter>
+								<filter>
+									<artifact>*:*</artifact>
+									<excludes>
+										<exclude>META-INF/*.SF</exclude>
+										<exclude>META-INF/*.DSA</exclude>
+										<exclude>META-INF/*.RSA</exclude>
+									</excludes>
+								</filter>
+							</filters>
+							<transformers>
+								<transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
+									<mainClass>com.smartcattle.core_service.integration.attachment.AttachmentValidationMain</mainClass>
+								</transformer>
+							</transformers>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
+			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
+				<configuration>
+					<mainClass>com.smartcattle.core_service.CoreServiceApplication</mainClass>
+				</configuration>
 			</plugin>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>

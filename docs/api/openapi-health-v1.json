@@ -2153,6 +2153,11 @@
       "VaccinationRecordRequest": {
         "type": "object",
         "properties": {
+          "executionSessionId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Optional same-farm execution session. Omit for legacy/ad-hoc recording; absent/null preserves the old request hash shape. Must match scope/assignee/product context. Delayed actuals after freeze are saved as LATE, not silently added to the cohort."
+          },
           "cattleId": {
             "type": "string",
             "format": "uuid"
@@ -2239,6 +2244,11 @@
       "VaccinationRecord": {
         "type": "object",
         "properties": {
+          "executionSessionId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Additive link only; older stored receipts may lack it. Clinical completion does not imply VERIFIED. Read private verification from /vaccination-records/verification."
+          },
           "cattleId": {
             "type": "string",
             "format": "uuid"

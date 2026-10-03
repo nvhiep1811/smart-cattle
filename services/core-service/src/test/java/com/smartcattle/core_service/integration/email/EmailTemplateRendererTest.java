@@ -83,7 +83,8 @@ class EmailTemplateRendererTest {
                 Map.entry(EmailTemplate.SUBSCRIPTION_EXPIRY_REMINDER, Map.of("planName", "Plus", "expiryAt", "2026-10-01", "days", "1", "downgradeAt", "2026-10-01")),
                 Map.entry(EmailTemplate.SUPPORT_TICKET_RECEIPT, Map.of("ticketId", "T1", "ticketUrl", "https://smartcattle.test/support/T1")),
                 Map.entry(EmailTemplate.SUPPORT_TICKET_PLATFORM_NOTICE, Map.of("ticketId", "T1", "ticketUrl", "https://smartcattle.test/support/T1")),
-                Map.entry(EmailTemplate.SUPPORT_TICKET_UPDATE, Map.of("ticketId", "T1", "status", "CLOSED", "ticketUrl", "https://smartcattle.test/support/T1"))
+                Map.entry(EmailTemplate.SUPPORT_TICKET_UPDATE, Map.of("ticketId", "T1", "status", "CLOSED", "ticketUrl", "https://smartcattle.test/support/T1")),
+                Map.entry(EmailTemplate.VACCINATION_REVIEW_NOTICE, Map.of("sessionId", "S1"))
         );
         for (EmailTemplate template : EmailTemplate.values()) {
             for (Locale locale : new Locale[] {Locale.forLanguageTag("vi"), Locale.ENGLISH}) {

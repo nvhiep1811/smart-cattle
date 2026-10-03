@@ -57,6 +57,7 @@ public enum ErrorCode {
     INVALID_RESET_TOKEN("INVALID_RESET_TOKEN", "Invalid or expired reset token", HttpStatus.BAD_REQUEST),
     TOO_MANY_REQUESTS("TOO_MANY_REQUESTS", "Too many requests. Please try again later.", HttpStatus.TOO_MANY_REQUESTS),
     REQUEST_TOO_LARGE("REQUEST_TOO_LARGE", "Request body exceeds the supported size.", HttpStatus.CONTENT_TOO_LARGE),
+    UNSUPPORTED_MEDIA_TYPE("UNSUPPORTED_MEDIA_TYPE", "Attachment media type is unsupported.", HttpStatus.UNSUPPORTED_MEDIA_TYPE),
     FARM_CHAT_CONVERSATION_NOT_FOUND("FARM_CHAT_CONVERSATION_NOT_FOUND", "Farm chat conversation not found", HttpStatus.NOT_FOUND),
     
     // Passkey Errors

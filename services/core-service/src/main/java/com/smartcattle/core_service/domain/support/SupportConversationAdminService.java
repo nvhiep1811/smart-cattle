@@ -43,7 +43,7 @@ public class SupportConversationAdminService {
     public PageResponse<Message> messages(UUID id, int page, int size) {
         conversations.findAdmin(id).orElseThrow(SupportConversationNotFoundException::new);
         PageResponse.validate(page, size);
-        return PageResponse.of(conversations.listMessages(id, size, (long) page * size), page, size,
+        return PageResponse.of(service.messageFiles(service.adminCaller(), conversations.listMessages(id, size, (long) page * size)), page, size,
                 conversations.countMessages(id));
     }
 }

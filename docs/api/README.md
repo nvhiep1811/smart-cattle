@@ -1,6 +1,21 @@
 # Hướng dẫn bàn giao API cho Web/Mobile
 
-Tài liệu này là điểm bắt đầu khi tích hợp FE với Core API. [OpenAPI tổng hợp](openapi-core-v1.yaml) là mục lục máy đọc được cho các route ứng dụng đã triển khai trong Core Service; các Path Item theo miền được lưu ở những tệp OpenAPI lân cận và được tham chiếu bằng đường dẫn tương đối. Các endpoint framework như Swagger UI/OpenAPI và endpoint vận hành không thuộc contract ứng dụng này. Nếu ghi chú nghiệp vụ và schema khác nhau, dùng request/response trong OpenAPI cùng ghi chú của miền tương ứng để xác định hành vi.
+Tài liệu này là điểm bắt đầu khi tích hợp FE với Core API. [OpenAPI tổng hợp](openapi-core-v1.yaml) là mục lục máy đọc được cho các route ứng dụng đã triển khai trong Core Service; các Path Item theo miền được lưu ở những tệp OpenAPI lân cận và được tham chiếu bằng đường dẫn tương đối. Các endpoint framework như Swagger UI/OpenAPI và Actuator không thuộc contract ứng dụng này; API admin có kiểm soát quyền như attachment readiness vẫn được ghi trong contract. Nếu ghi chú nghiệp vụ và schema khác nhau, dùng request/response trong OpenAPI cùng ghi chú của miền tương ứng để xác định hành vi.
+
+## Tệp đính kèm dùng chung — chưa bật deployment
+
+Đọc [bàn giao attachment](core-attachments-handoff.md) và [OpenAPI attachment](openapi-attachments-v1.yaml)
+cho chat, hội thoại hỗ trợ và ticket. Chỉ bind file READY; download phải là BOUND và còn quyền đọc.
+Đã có bằng chứng fixture ClamAV/private R2 thật A7, nhưng không coi tài liệu này là
+cho phép bật production. `GET /admin/attachments/readiness` dành riêng SUPER_ADMIN, tách khỏi
+health text chat; DEPENDENCIES_READY không xác nhận bucket private. Đọc handoff để phân biệt fixture, deployment và FE acceptance.
+
+## Kiểm chứng tiêm phòng
+
+Đọc [bàn giao kiểm chứng tiêm phòng](core-vaccination-verification-handoff.md) và
+[OpenAPI kiểm chứng](openapi-vaccination-verification-v1.yaml): clinical COMPLETED khác VERIFIED,
+session/lot/balance, ảnh private, reviewer độc lập, samples và amendment LATE versioned.
+Không đưa samples/evidence/GPS vào Sync; FE/mobile và quy trình thực địa vẫn là gate riêng.
 
 ## Quyền gói dịch vụ hiện hành
 
