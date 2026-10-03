@@ -12,6 +12,7 @@ import com.smartcattle.core_service.domain.subscription.service.PaymentReconcili
 import com.smartcattle.core_service.domain.subscription.service.PaymentSettlementService;
 import com.smartcattle.core_service.domain.subscription.service.SubscriptionChangeActivationService;
 import com.smartcattle.core_service.domain.subscription.service.SubscriptionOrderService;
+import com.smartcattle.core_service.domain.subscription.repository.PaymentSettlementRepository;
 import com.smartcattle.core_service.integration.payment.PayOsClient;
 import com.smartcattle.core_service.integration.payment.PayOsQueryClient;
 import com.smartcattle.core_service.integration.payment.PayOsWebhook;
@@ -53,6 +54,7 @@ class PaymentSettlementIntegrationTest {
     @Autowired SubscriptionOrderService orders;
     @Autowired PaymentDispatchService ledger;
     @Autowired PaymentSettlementService settlements;
+    @Autowired PaymentSettlementRepository settlementRepository;
     @Autowired PlatformStatsRepository regionalStats;
     @Autowired PlatformTransactionManager transactions;
     @Autowired SubscriptionChangeActivationService changeActivation;
@@ -78,6 +80,7 @@ class PaymentSettlementIntegrationTest {
                 UUID.randomUUID(), farm);
         jdbc.update("INSERT INTO service_plans(id,code,name,price,currency,billing_period_months,status) VALUES (?,?,'Paid',10000,'VND',1,'ACTIVE')",
                 plan, "SETTLEMENT_" + plan);
+        EntitlementTestFixtures.configure(jdbc, plan);
         requestAttributes = authenticate();
         order = orders.prepare(farm, UUID.randomUUID().toString(),
                 new PrepareSubscriptionOrderRequest(plan, 0L, Operation.PURCHASE)).id();
@@ -99,6 +102,11 @@ class PaymentSettlementIntegrationTest {
         RequestContextHolder.resetRequestAttributes();
         if (requestAttributes != null) requestAttributes.requestCompleted();
         if (farm != null) {
+            EntitlementTestFixtures.cleanTerms(jdbc, farm);
+            jdbc.update("""
+                    DELETE FROM email_outbox WHERE idempotency_key IN (
+                        SELECT 'payment-settlement:' || id::text FROM subscription_payment_settlements WHERE farm_id=?)
+                    """, farm);
             jdbc.update("DELETE FROM subscription_payment_settlements WHERE farm_id=?", farm);
             jdbc.update("DELETE FROM subscription_payment_events WHERE provider_channel='test-channel' AND "
                     + "(subscription_order_id IN (SELECT id FROM subscription_orders WHERE farm_id=?) "
@@ -110,6 +118,7 @@ class PaymentSettlementIntegrationTest {
             jdbc.update("DELETE FROM farms WHERE id=?", farm);
         }
         if (otherFarm != null) {
+            EntitlementTestFixtures.cleanTerms(jdbc, otherFarm);
             jdbc.update("DELETE FROM farm_subscription_changes WHERE farm_id=?", otherFarm);
             jdbc.update("DELETE FROM subscription_orders WHERE farm_id=?", otherFarm);
             jdbc.update("DELETE FROM farm_subscriptions WHERE farm_id=?", otherFarm);
@@ -120,6 +129,24 @@ class PaymentSettlementIntegrationTest {
         if (plan != null) jdbc.update("DELETE FROM service_plans WHERE id=?", plan);
         if (secondPlan != null) jdbc.update("DELETE FROM service_plans WHERE id=?", secondPlan);
         if (owner != null) users.deleteById(owner.getId());
+    }
+
+    @Test void defaultClosureRemainsPositiveAtDatabaseTimestampPrecision() {
+        Instant start = Instant.now().plusSeconds(60).truncatedTo(ChronoUnit.MICROS);
+        UUID previous = jdbc.queryForObject("SELECT id FROM farm_subscriptions WHERE farm_id=? AND status='ACTIVE'",
+                UUID.class, farm);
+        // A DB/application clock skew must not turn the 1 ns fallback into a zero-length stored period.
+        jdbc.update("UPDATE farm_subscriptions SET started_at=? WHERE id=?", Timestamp.from(start), previous);
+        var accepted = settlements.accept("test-channel",
+                event(providerCode(), "bank-ref-microsecond", 10000, true, "00"));
+
+        assertThatCode(() -> settlements.apply(accepted.eventId())).doesNotThrowAnyException();
+        assertThat(jdbc.queryForObject("SELECT status FROM subscription_payment_settlements WHERE id=?",
+                String.class, accepted.settlementId())).isEqualTo("APPLIED");
+        assertThat(jdbc.queryForObject("SELECT expires_at FROM farm_subscriptions WHERE id=?",
+                Timestamp.class, previous).toInstant()).isEqualTo(start.plus(1, ChronoUnit.MICROS));
+        assertThat(jdbc.queryForObject("SELECT service_plan_id FROM farm_subscriptions WHERE farm_id=? AND status='ACTIVE'",
+                UUID.class, farm)).isEqualTo(plan);
     }
 
     @Test void acceptsSignedBindingAsVerifiedAndDeduplicatesReplay() {
@@ -243,6 +270,72 @@ class PaymentSettlementIntegrationTest {
                 Integer.class, farm, plan)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_subscriptions WHERE farm_id=? AND status='ACTIVE'",
                 Integer.class, farm)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM email_outbox WHERE idempotency_key=?",
+                Integer.class, "payment-settlement:" + applied.settlementId())).isEqualTo(1);
+    }
+
+    @Test void literalPlaceholderInPlanNameDoesNotRollbackPaidEntitlement() {
+        String literal = "Premium %{literal} %{reference}";
+        jdbc.update("UPDATE subscription_orders SET offer=jsonb_set(offer,'{name}',to_jsonb(?::text)) WHERE id=?",
+                literal, order);
+        var accepted = settlements.accept("test-channel",
+                event(providerCode(), "bank-ref-literal-plan", 10000, true, "00"));
+
+        assertThat(settlements.apply(accepted.eventId()).state()).isEqualTo("APPLIED");
+        assertThat(settlements.apply(accepted.eventId()).state()).isEqualTo("APPLIED");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM email_outbox WHERE idempotency_key=?",
+                Integer.class, "payment-settlement:" + accepted.settlementId())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT plain_variables->>'planName' FROM email_outbox WHERE idempotency_key=?",
+                String.class, "payment-settlement:" + accepted.settlementId())).isEqualTo(literal);
+        assertThat(jdbc.queryForObject("SELECT service_plan_id FROM farm_subscriptions WHERE farm_id=? AND status='ACTIVE'",
+                UUID.class, farm)).isEqualTo(plan);
+    }
+
+    @Test void failingSettlementBatchDoesNotStarveLaterValidPayment() {
+        var accepted = settlements.accept("test-channel",
+                event(providerCode(), "bank-ref-fair-valid", 10000, true, "00"));
+        Instant old = Instant.now().minus(1, ChronoUnit.HOURS);
+        for (int i = 0; i < 50; i++) {
+            UUID oldOrder = UUID.randomUUID();
+            UUID oldEvent = UUID.randomUUID();
+            Timestamp created = Timestamp.from(old.plusSeconds(i));
+            jdbc.update("""
+                    INSERT INTO subscription_orders(id,farm_id,actor_id,idempotency_key,plan_id,plan_version,
+                      operation,offer,status,created_at,expires_at)
+                    SELECT ?,farm_id,actor_id,?,plan_id,plan_version,operation,offer,'EXPIRED',?,?
+                    FROM subscription_orders WHERE id=?
+                    """, oldOrder, "fair-" + oldOrder, created, Timestamp.from(old.plus(30, ChronoUnit.DAYS)), order);
+            jdbc.update("""
+                    INSERT INTO subscription_payment_events(id,provider_channel,event_hash,provider_order_code,
+                      payment_link_id,provider_reference,amount,currency,provider_code,provider_success,
+                      received_at,state,subscription_order_id)
+                    SELECT ?,provider_channel,?,?,payment_link_id,?,amount,currency,provider_code,provider_success,
+                      ?,'VERIFIED',? FROM subscription_payment_events WHERE id=?
+                    """, oldEvent, String.format("%064d", i), 1000L + i, "bank-ref-fair-" + i,
+                    created, oldOrder, accepted.eventId());
+            jdbc.update("""
+                    INSERT INTO subscription_payment_settlements(id,subscription_order_id,payment_event_id,
+                      farm_id,status,expected_amount,paid_amount,currency,created_at)
+                    VALUES (?,?,?,?,'RETRYABLE',10000,10000,'VND',?)
+                    """, UUID.randomUUID(), oldOrder, oldEvent, farm, created);
+        }
+        List<UUID> first = settlementRepository.pendingEventIds();
+        assertThat(first).hasSize(50).doesNotContain(accepted.eventId());
+        first.forEach(id -> settlements.markRetryable(id, "Synthetic persistent application failure"));
+
+        assertThat(settlementRepository.pendingEventIds()).contains(accepted.eventId());
+        assertThat(settlements.apply(accepted.eventId()).state()).isEqualTo("APPLIED");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM subscription_payment_settlements "
+                + "WHERE farm_id=? AND status='RETRYABLE'", Integer.class, farm)).isEqualTo(50);
+    }
+
+    @Test void paidEntitlementStillAppliesWhenPayerAccountIsDisabledAfterCheckout() {
+        jdbc.update("UPDATE users SET enabled=false WHERE id=?", owner.getId());
+        var accepted = settlements.accept("test-channel", event(providerCode(), "bank-ref-disabled-payer", 10000, true, "00"));
+        var applied = settlements.apply(accepted.eventId());
+        assertThat(applied.state()).isEqualTo("APPLIED");
+        assertThat(jdbc.queryForObject("SELECT recipient FROM email_outbox WHERE idempotency_key=?",
+                String.class, "payment-settlement:" + applied.settlementId())).isEqualTo(owner.getEmail());
     }
 
     @Test void capturesLocationOnlyWhenSettlementIsAppliedAndNeverMovesItOnReplay() {
@@ -402,6 +495,7 @@ class PaymentSettlementIntegrationTest {
         secondPlan = UUID.randomUUID();
         jdbc.update("INSERT INTO service_plans(id,code,name,price,currency,billing_period_months,status) VALUES (?,?,'Second',20000,'VND',1,'ACTIVE')",
                 secondPlan, "SETTLEMENT_NEXT_" + secondPlan.toString().substring(0, 8));
+        EntitlementTestFixtures.configure(jdbc, secondPlan);
 
         var accepted = settlements.accept("test-channel", event(providerCode(), "bank-ref-next", 10000, true, "00"));
         settlements.apply(accepted.eventId());
@@ -496,6 +590,11 @@ class PaymentSettlementIntegrationTest {
                 "SELECT id FROM farm_subscriptions WHERE farm_id=? AND status='ACTIVE'", UUID.class, farm);
         jdbc.update("UPDATE farm_subscriptions SET started_at=now()-interval '2 months', "
                 + "expires_at=now()-interval '1 minute' WHERE id=?", expiredSubscription);
+        // Advance the owned paid interval with its subscription, not only the old display row.
+        jdbc.update("""
+                UPDATE farm_entitlement_terms t SET effective_at=s.started_at,expires_at=s.expires_at
+                FROM farm_subscriptions s WHERE t.subscription_id=s.id AND s.id=?
+                """, expiredSubscription);
 
         order = prepareAndDispatch(Operation.PURCHASE, plan);
         var second = settlements.accept("test-channel", event(providerCode(), "bank-ref-expired-second", 10000, true, "00"));
@@ -663,6 +762,7 @@ class PaymentSettlementIntegrationTest {
     }
 
     private UUID prepareAndDispatch(Operation operation, UUID selectedPlan) {
+        EntitlementTestFixtures.configure(jdbc, selectedPlan);
         UUID prepared = orders.prepare(farm, UUID.randomUUID().toString(),
                 new PrepareSubscriptionOrderRequest(selectedPlan, 0L, operation)).id();
         var intent = ledger.begin(farm, prepared, "test-channel", URI.create("https://app.example/cancel"),

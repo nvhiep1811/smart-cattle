@@ -8,6 +8,8 @@ servers:
 security:
   - bearerAuth: []
 paths:
+  /admin/service-plans/{id}/policy:
+    $ref: './openapi-subscription-entitlements-v1.yaml#/paths/~1admin~1service-plans~1{id}~1policy'
   /admin/service-plans:
     get:
       operationId: listAdminServicePlans
@@ -97,7 +99,7 @@ paths:
       operationId: changeServicePlanStatus
       summary: Publish or disable a service plan
       description: |
-        Requires SUPER_ADMIN and an expectedVersion. ACTIVE validates a complete paid VND configuration. DISABLED
+        Requires SUPER_ADMIN and an expectedVersion. ACTIVE validates complete paid VND configuration and explicit typed policy. DISABLED
         changes catalog availability only and does not cancel or rewrite existing farm subscriptions. The default plan
         is protected. A successful status change increments version and writes an audit record; repeating the current
         status is an idempotent no-op.
@@ -171,10 +173,14 @@ components:
         status: {type: string, enum: [ACTIVE, DISABLED]}
     AdminPlan:
       type: object
-      required: [plan, status, version]
+      required: [plan, status, version, policyState, policyRevision, policy, purchasable]
       properties:
         status: {type: string, enum: [ACTIVE, DISABLED]}
         version: {type: integer, format: int64, minimum: 0}
+        policyState: {type: string, enum: [EXPLICIT, UNCONFIGURED]}
+        policyRevision: {type: integer, format: int64, minimum: 0}
+        policy: {$ref: './openapi-subscription-entitlements-v1.yaml#/components/schemas/NullablePolicy'}
+        purchasable: {type: boolean, description: Computed eligibility for a new paid offer, not a historical subscription check}
         plan:
           type: object
           required: [id, code, name, price, currency, billingPeriodMonths, defaultPlan, features, limits, version]

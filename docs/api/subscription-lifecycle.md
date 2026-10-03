@@ -32,6 +32,13 @@ do not truncate precision or submit a locally formatted date.
 Success: `SUBSCRIPTION_CANCELLATION_SCHEDULED`, data = cancellation DTO.
 The paid term stays active until effectiveAt. There is no refund, immediate
 revocation, automatic provider charge, or deletion of cattle/farm records.
+The backend queues an owner email when cancellation is scheduled, and a final
+APPLIED/SUPERSEDED notice when it resolves. An applied settlement queues a
+VND payment receipt with the recorded effective date; replay does not queue a
+second receipt. Paid-term expiry notices are deduplicated per subscription at
+the 7-day and 1-day windows and expire with the term. A committed future paid
+entitlement suppresses the obsolete reminder. These are supplementary emails,
+not proof of mailbox delivery or automatic payment.
 
 - 400 INVALID_INPUT: bad body/header/selector, missing idempotency key.
 - 401: missing/invalid token.

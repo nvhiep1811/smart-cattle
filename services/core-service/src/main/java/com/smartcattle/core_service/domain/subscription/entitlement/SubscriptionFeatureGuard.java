@@ -1,0 +1,77 @@
+package com.smartcattle.core_service.domain.subscription.entitlement;
+
+import com.smartcattle.core_service.common.exception.AppException;
+import com.smartcattle.core_service.common.exception.ErrorCode;
+import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.Capacity;
+import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.Capability;
+import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.EffectivePolicy;
+import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.EnforcementMode;
+import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.PolicyState;
+import io.micrometer.core.instrument.MeterRegistry;
+import java.time.Instant;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Commercial checks do not grant tenant access. Authorize first; never hold a farm lock across AI I/O. */
+@Service
+@RequiredArgsConstructor
+public class SubscriptionFeatureGuard {
+    private final SubscriptionPolicyProperties properties;
+    private final EntitlementResolver resolver;
+    private final EntitlementUsageRepository usage;
+    private final JdbcTemplate jdbc;
+    private final MeterRegistry metrics;
+
+    public void requireCapability(UUID farm, Capability capability) {
+        if (farm == null || capability == null) throw new AppException(ErrorCode.INVALID_INPUT);
+        if (properties.mode() == EnforcementMode.OFF) return;
+        EffectivePolicy effective = policy(farm, Instant.now(), capability.name());
+        if (effective == null || effective.state() == PolicyState.LEGACY_COMPAT) return;
+        if (!effective.snapshot().policy().capabilities().contains(capability)) {
+            deny(ErrorCode.FEATURE_NOT_INCLUDED, capability.name());
+        }
+    }
+
+    /** Farm serialization and the actual increment belong to the same caller transaction. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void requireIncrease(UUID farm, Capacity capacity, long delta) {
+        if (farm == null || capacity == null || delta < 0) throw new AppException(ErrorCode.INVALID_INPUT);
+        if (delta == 0 || properties.mode() == EnforcementMode.OFF) return;
+        jdbc.queryForObject("SELECT id FROM farms WHERE id=? FOR UPDATE", UUID.class, farm);
+        Instant at = Instant.now();
+        EffectivePolicy effective = policy(farm, at, capacity.name());
+        if (effective == null || effective.state() == PolicyState.LEGACY_COMPAT) return;
+        var limits = effective.snapshot().policy().limits();
+        Long limit = capacity == Capacity.ACTIVE_CATTLE ? limits.activeCattle() : limits.workerSeats();
+        if (limit == null) return; // Explicit unlimited, never missing-policy fallback.
+        var current = usage.count(farm, at);
+        long used = capacity == Capacity.ACTIVE_CATTLE ? current.activeCattle() : current.workerSeats();
+        // Subtract only after checking overage; adding delta could overflow Long.MAX_VALUE.
+        if (used > limit || delta > limit - used) deny(ErrorCode.SUBSCRIPTION_LIMIT_EXCEEDED, capacity.name());
+    }
+
+    private EffectivePolicy policy(UUID farm, Instant at, String target) {
+        try {
+            EffectivePolicy effective = resolver.resolve(farm, at);
+            if (effective.state() == PolicyState.UNCONFIGURED
+                    || (effective.state() == PolicyState.EXPLICIT && effective.snapshot() == null)) {
+                deny(ErrorCode.SUBSCRIPTION_POLICY_UNAVAILABLE, target);
+                return null;
+            }
+            return effective;
+        } catch (AppException failure) {
+            if (failure.getErrorCode() != ErrorCode.SERVICE_UNAVAILABLE) throw failure;
+            deny(ErrorCode.SUBSCRIPTION_POLICY_UNAVAILABLE, target);
+            return null;
+        }
+    }
+
+    private void deny(ErrorCode reason, String target) {
+        if (properties.mode() == EnforcementMode.ENFORCE) throw new AppException(reason);
+        metrics.counter("smartcattle.subscription.would_deny", "reason", reason.name(), "target", target).increment();
+    }
+}

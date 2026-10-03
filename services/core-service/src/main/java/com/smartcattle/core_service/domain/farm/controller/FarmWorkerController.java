@@ -1,6 +1,7 @@
 package com.smartcattle.core_service.domain.farm.controller;
 
 import com.smartcattle.core_service.common.ApiResponse;
+import com.smartcattle.core_service.common.annotation.RateLimit;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.common.paging.PageResponse;
@@ -8,6 +9,7 @@ import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.CreateRequest
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.StatusRequest;
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.WorkerView;
 import com.smartcattle.core_service.domain.farm.service.FarmWorkerService;
+import com.smartcattle.core_service.domain.farm.service.FarmWorkerInvitationService;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -28,6 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class FarmWorkerController {
     private final FarmWorkerService workers;
+    private final FarmWorkerInvitationService invitations;
 
     @GetMapping
     public ApiResponse<PageResponse<WorkerView>> list(@PathVariable UUID farmId,
@@ -45,11 +48,21 @@ public class FarmWorkerController {
     }
 
     @PostMapping
+    @RateLimit(limit = 10, durationSeconds = 60)
     public ResponseEntity<ApiResponse<WorkerView>> create(@PathVariable UUID farmId,
             @RequestHeader("X-Farm-Id") UUID selectedFarm, @Valid @RequestBody CreateRequest request) {
         checkSelector(farmId, selectedFarm);
         return ResponseEntity.status(HttpStatus.CREATED).body(
                 ApiResponse.success("SUCCESS", "Worker created", workers.create(farmId, request)));
+    }
+
+    @PostMapping("/{membershipId}/invitation")
+    @RateLimit(limit = 3, durationSeconds = 900)
+    public ApiResponse<Void> resendInvitation(@PathVariable UUID farmId, @PathVariable UUID membershipId,
+            @RequestHeader("X-Farm-Id") UUID selectedFarm) {
+        checkSelector(farmId, selectedFarm);
+        invitations.resend(farmId, membershipId);
+        return ApiResponse.success("WORKER_INVITATION_SENT", "Worker invitation queued", null);
     }
 
     @PatchMapping("/{membershipId}/status")

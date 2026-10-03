@@ -7,8 +7,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.junit.jupiter.api.AfterAll;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Map;
 import java.util.UUID;
@@ -23,8 +26,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.datasource.hikari.schema=phase3a3b_disabled_verify",
         "APP_AGENT_ACTIONS_ENABLED=false"})
 @AutoConfigureMockMvc
-@Transactional
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class AgentActionDraftDisabledIntegrationTest {
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+    @DynamicPropertySource static void ownedSchema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+    @AfterAll static void cleanupSchema(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
+
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
@@ -32,7 +39,7 @@ class AgentActionDraftDisabledIntegrationTest {
     @Test
     void disabledActionDraftCannotPersistMessagesOrProposal() throws Exception {
         String name = "draft_disabled_" + UUID.randomUUID().toString().replace("-", "");
-        String onboarding = mvc.perform(post("/onboarding/farms")
+        String onboarding = mvc.perform(post("/test/farms")
                         .with(request -> { request.setRemoteAddr(name); return request; })
                         .contentType("application/json")
                         .content(json.writeValueAsString(Map.of("username", name, "email", name + "@example.test",
@@ -47,6 +54,7 @@ class AgentActionDraftDisabledIntegrationTest {
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         UUID conversation = UUID.fromString(json.readTree(conversationResponse).at("/data/id").asText());
         mvc.perform(post("/agent/conversations/{id}/action-drafts", conversation)
+                        .header("Idempotency-Key", AgentRetryTestFixtures.key())
                         .with(request -> { request.setRemoteAddr("disabled-" + UUID.randomUUID()); return request; })
                         .header("Authorization", "Bearer " + token).header("X-Farm-Id", farm)
                         .contentType("application/json").content("{\"content\":\"Vệ sinh BO-01 ngày mai\"}"))

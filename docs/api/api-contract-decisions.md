@@ -1,10 +1,17 @@
 # SmartCattle Core API — Contract decisions
 
-> Trạng thái: chốt cho Phase 1A. Tài liệu này là hợp đồng triển khai hiện tại giữa Core Service, Web, Mobile và AI integration. Khi có thay đổi ở Phase sau, phải cập nhật tài liệu, OpenAPI và implementation trong cùng một thay đổi.
+> Tài liệu quyết định theo từng phase, có phần lịch sử chưa mô tả toàn bộ implementation hiện tại. Khi tích hợp FE, ưu tiên [API index](README.md), OpenAPI và ghi chú miền hiện hành; các cập nhật sau thay thế quyết định cũ. Auth/email được cập nhật ngày 2026-09-30.
+
+## Bổ sung quyền gói — 2026-10-01
+
+- Quyết định metadata-only trước đây được bổ sung bằng typed policy schema 1; `features`/`limits` cũ vẫn chỉ mô tả. Capabilities AI_AGENT/AI_VISION và capacity activeCattle/workerSeats dùng registry đóng, null/zero/thiếu policy có ý nghĩa riêng.
+- Policy đã mua được snapshot theo từng kỳ, không thay bởi catalog edit. Legacy giữ đúng khoảng đã trả tiền có chứng cứ, không gán quota tưởng tượng. Default policy được resolve hiện tại; không xóa dữ liệu hay khóa chăm sóc khi hạ gói.
+- API entitlement cho owner/worker trả aggregate, không danh tính hoặc payment secrets. Đơn mua trả policyState/policySnapshot; catalog/admin trả policyState/policyRevision/policy/purchasable. Các trường cũ giữ nguyên.
+- Rollout OFF/OBSERVE/ENFORCE; ENFORCE cần startup readiness sau migration. Maintenance NONE/INSPECT/REVIEW là lựa chọn operator riêng, không tenant API hoặc tự bật production. Xem [bàn giao quyền gói](subscription-entitlements-handoff.md) cho reservation, replay, lỗi 403/409/503 và checklist tích hợp.
 
 ## 1. Nguồn và phạm vi
 
-- `BCKL.pdf` là nguồn quyết định nghiệp vụ.
+- `BCKL.pdf` là tài liệu tham chiếu nghiệp vụ; các thay đổi đã duyệt và contract hiện hành bổ sung/thay thế những phần báo cáo chưa cập nhật.
 - `docs/architecture/smartcattle-architecture-decisions.md` là nguồn quyết định kiến trúc.
 - `docs/api/openapi-core-v1.yaml` là hợp đồng máy đọc được cho Core API.
 - Phase 1A chỉ chốt nền tảng Auth, tenant context, farm/cattle contract và Core → AI diagnosis boundary; chưa triển khai toàn bộ 47 bảng.
@@ -118,7 +125,7 @@ DELETE /auth/passkey/{credentialId}
 
 Đăng ký chủ trại là onboarding nghiệp vụ tại `POST /onboarding/farms`; API không cung cấp đăng ký tài khoản độc lập qua `/auth/register`.
 
-`AuthResponse` tiếp tục có access token, refresh token, token type và user summary trong Phase 1B. User summary chỉ công bố `platformRole` ở cấp nền tảng và `memberships[].role` ở cấp trang trại; field `role` legacy không còn được trả trong API mới. Cột `users.role` vẫn được giữ trong database để tương thích dữ liệu và lịch sử migration, nhưng không được đọc để cấp quyền.
+`AuthResponse` có access token, refresh token, token type và user summary khi đăng nhập hoặc xác minh email đăng ký thành công; `POST /onboarding/farms` chỉ trả 202 yêu cầu xác minh. User summary chỉ công bố `platformRole` ở cấp nền tảng và `memberships[].role` ở cấp trang trại; không trả `role` legacy hoặc `mustChangePassword`. V70 loại hai cột dư khỏi database; lịch sử migration vẫn được giữ nguyên. Chi tiết hiện hành xem [bàn giao module email](core-email-module-handoff.md).
 
 ## 9. Migration order
 
@@ -135,7 +142,7 @@ Không sửa lại `V1` chỉ để làm cho nó giống mô hình mới. Nếu 
 
 ## 10. Cattle và diagnosis contract trong Phase 1A
 
-Các endpoint được chuẩn bị contract trước khi implementation:
+Danh sách lịch sử được chuẩn bị trước implementation Phase 1A, không phải inventory endpoint hiện tại (đặc biệt diagnosis đã chuyển sang preview/save). Dùng OpenAPI khi tích hợp:
 
 ```text
 GET    /farms
@@ -181,16 +188,16 @@ Phase 1A được xem là đạt khi:
 
 ## 13. Điều chỉnh khi triển khai Phase 1B (2026-09-09)
 
-- Quyết định ban đầu giữ `/auth/register` làm alias tương thích đã được thay thế ngày 2026-09-24. API công khai chỉ dùng `POST /onboarding/farms` để tạo tài khoản chủ trại cùng trang trại, membership và subscription mặc định trong một transaction; không cung cấp đăng ký tài khoản độc lập hoặc `POST /farms` để tự tạo thêm trang trại.
-- Onboarding tạo user, farm, membership `FARM_OWNER`, subscription mặc định và refresh session trong một transaction PostgreSQL. Không nhận role hoặc lựa chọn gói trả phí từ client. Subscription foundation (`service_plans`, `farm_subscriptions`) được tạo sớm ở V2 vì UC19 cần; nghiệp vụ thanh toán tiếp tục ở phase sau.
+- Quyết định ban đầu giữ `/auth/register` làm alias tương thích đã được thay thế ngày 2026-09-24. API công khai chỉ dùng `POST /onboarding/farms`; không cung cấp đăng ký tài khoản độc lập hoặc `POST /farms` để tự tạo thêm trang trại.
+- Onboarding hiện hành lưu bản nháp và email outbox rồi trả 202, không cấp session. Xác minh email tạo user, farm, membership `FARM_OWNER`, subscription mặc định và refresh session trong một transaction PostgreSQL. Không nhận role hoặc lựa chọn gói trả phí từ client. Subscription foundation (`service_plans`, `farm_subscriptions`) được tạo sớm ở V2 vì UC19 cần; thanh toán được mô tả trong contract subscription hiện hành.
 - `User.platformRole` chỉ có `SUPER_ADMIN` hoặc null. `memberships[].role` mới mang `FARM_OWNER`/`FIELD_WORKER`. Field `User.role` đã được loại khỏi entity/DTO và không còn xuất hiện trong contract API.
-- V2 vẫn ánh xạ dữ liệu legacy `ROLE_ADMIN` thành platform admin trong lúc nâng cấp. Cột `users.role` và các giá trị legacy khác được giữ nguyên để tương thích dữ liệu nhưng không còn là nguồn cấp quyền; không suy đoán trang trại cho user cũ. Membership cũ chưa có dữ liệu phải được đối chiếu trước khi bổ sung. Schema V1 giữ nguyên.
+- V2 ánh xạ dữ liệu legacy `ROLE_ADMIN` thành platform admin trong lúc nâng cấp; V70 bỏ cột `users.role` sau bước ánh xạ này. Không suy đoán trang trại cho user cũ. Membership cũ chưa có dữ liệu phải được đối chiếu trước khi bổ sung. Migration V1/V2 giữ nguyên; V70 chặn nếu còn mật khẩu tạm chưa được xử lý.
 - JWT mới không phát hành claim `role`. Access token cũ còn claim này vẫn chỉ được chấp nhận nếu vượt qua các kiểm tra chữ ký, `ver`, user và trạng thái; claim legacy bị bỏ qua.
 - `GET/PATCH /farms/{farmId}` đã triển khai làm vertical slice kiểm chứng tenant policy. PATCH hiện chỉ đổi `name`, giới hạn 150 ký tự, owner-only. X-Farm-Id nếu có phải trùng path; không có membership hợp lệ trả 403, kể cả SUPER_ADMIN. `GET /farms`, cattle và diagnosis mới là contract chờ phase tiếp theo.
 - `TenantContext` là request scope; `TenantAccessPolicy` chỉ gán sau khi kiểm tra membership ACTIVE, farm ACTIVE và role. Các API nghiệp vụ mới phải gọi policy trong application service trước mọi truy cập dữ liệu.
 - Refresh rotation khóa bản ghi PostgreSQL, mỗi token chỉ dùng một lần. Logout lặp lại một refresh token không tạo hiệu ứng thêm. Logout-all/change/reset tăng token version để vô hiệu hóa access token và refresh phiên cũ. Token legacy thiếu claim `ver` bị từ chối; đăng nhập lại hoặc refresh hợp lệ để nhận token mới.
 - Auth không tự retry mutation. Onboarding gửi lại identity đã tồn tại trả 409, không tạo farm thứ hai; refresh/challenge/reset token đã dùng trả lỗi, không replay kết quả chứa secret. PATCH đổi tên là phép gán có hiệu ứng idempotent; chưa dùng kho Idempotency-Key chung cho các command phase sau.
-- Forgot-password chỉ trả thông báo chung, không trả reset token hoặc expiry riêng của user. Gửi link qua SMTP; thiếu cấu hình gửi trả 503 cho mọi yêu cầu. Email chưa được kiểm chứng với nhà cung cấp thật. Reset token TTL 15 phút, Redis GETDEL một lần; nếu gửi mail lỗi token bị hủy và response vẫn không tiết lộ sự tồn tại của tài khoản.
+- Forgot-password chỉ trả thông báo chung, không trả reset token hoặc expiry riêng của user. Gửi link qua email provider trong Core; thiếu cấu hình gửi trả 503 cho mọi yêu cầu. SMTP đã kiểm chứng TLS/auth và provider acceptance ngày 2026-09-30; chưa quan sát inbox thực tế. Reset token TTL 15 phút, Redis GETDEL một lần; nếu gửi mail lỗi token bị hủy và response vẫn không tiết lộ sự tồn tại của tài khoản. Xem [bằng chứng email](core-email-module-handoff.md).
 - Passkey chỉ dùng RP ID/origin cấu hình server, không tin các header do client gửi; challenge Redis có TTL 5 phút, tiêu thụ nguyên tử, registration phải khớp chủ session đã xác thực. deviceId chỉ là metadata.
 - Mật khẩu mới: ít nhất 8 ký tự, tối đa 72 byte UTF-8 (giới hạn BCrypt). Access token mặc định 15 phút; cấu hình JWT_EXPIRATION cũ có thể ghi đè nên cần kiểm tra khi triển khai. JWT_SECRET bắt buộc, không dùng fallback key công khai.
 - Rate limit dùng sliding window Redis nguyên tử, định danh remoteAddr + handler; không tin X-Forwarded-For trực tiếp. Khi đặt sau NGINX phải cấu hình trusted proxy để có remoteAddr đúng; nếu chưa cấu hình, các request có thể dùng chung hạn mức theo IP proxy.

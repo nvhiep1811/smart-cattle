@@ -54,7 +54,7 @@ class ReportExportIntegrationTest {
     Actor owner() throws Exception {
         assertThat(jdbc.queryForObject("select current_schema()", String.class)).isEqualTo("phase2a4e_export_verify");
         String n = "export_" + UUID.randomUUID().toString().replace("-", "");
-        var response = mvc.perform(post("/onboarding/farms").with(r -> {r.setRemoteAddr(n); return r;})
+        var response = mvc.perform(post("/test/farms").with(r -> {r.setRemoteAddr(n); return r;})
                 .contentType("application/json").content(json.writeValueAsString(Map.of("username", n,
                         "email", n + "@example.test", "password", "StrongPass!123", "farmName", n))))
                 .andExpect(status().isCreated()).andReturn().getResponse();

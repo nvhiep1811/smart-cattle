@@ -1,7 +1,8 @@
 package com.smartcattle.core_service.domain.agent;
 
-import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
+import com.smartcattle.core_service.integration.ai.AiFailureEvidence;
+import com.smartcattle.core_service.integration.ai.AiProviderFailure;
 
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -17,21 +18,32 @@ final class GeminiHttpExchange {
     private GeminiHttpExchange() { }
 
     static HttpResponse<byte[]> send(HttpClient http, HttpRequest request, int maxBodyBytes) {
-        CompletableFuture<HttpResponse<byte[]>> pending = http.sendAsync(request,
-                info -> new GeminiBoundedBody(maxBodyBytes,
-                        info.headers().firstValueAsLong("Content-Length").orElse(0) > maxBodyBytes));
+        CompletableFuture<HttpResponse<byte[]>> pending;
+        try {
+            pending = http.sendAsync(request,
+                    info -> new GeminiBoundedBody(maxBodyBytes,
+                            info.headers().firstValueAsLong("Content-Length").orElse(0) > maxBodyBytes));
+        } catch (RuntimeException exception) {
+            // A generic client exception is not proof that nothing was sent.
+            throw new AiProviderFailure(ErrorCode.SERVICE_UNAVAILABLE,
+                    "Agent planner is temporarily unavailable", AiFailureEvidence.UNKNOWN);
+        }
         try {
             long timeoutNanos = request.timeout().orElse(Duration.ofSeconds(10)).toNanos();
             return pending.get(timeoutNanos, TimeUnit.NANOSECONDS);
         } catch (TimeoutException exception) {
             pending.cancel(true);
-            throw new AppException(ErrorCode.SERVICE_UNAVAILABLE, "Agent planner timed out");
+            throw new AiProviderFailure(ErrorCode.SERVICE_UNAVAILABLE, "Agent planner timed out",
+                    AiFailureEvidence.UNKNOWN);
         } catch (InterruptedException exception) {
             pending.cancel(true);
             Thread.currentThread().interrupt();
-            throw new AppException(ErrorCode.SERVICE_UNAVAILABLE, "Agent planner interrupted");
-        } catch (ExecutionException exception) {
-            throw new AppException(ErrorCode.SERVICE_UNAVAILABLE, "Agent planner is temporarily unavailable");
+            throw new AiProviderFailure(ErrorCode.SERVICE_UNAVAILABLE, "Agent planner interrupted",
+                    AiFailureEvidence.UNKNOWN);
+        } catch (ExecutionException | RuntimeException exception) {
+            pending.cancel(true);
+            throw new AiProviderFailure(ErrorCode.SERVICE_UNAVAILABLE,
+                    "Agent planner is temporarily unavailable", AiFailureEvidence.UNKNOWN);
         }
     }
 }

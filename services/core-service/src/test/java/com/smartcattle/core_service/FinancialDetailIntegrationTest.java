@@ -30,7 +30,7 @@ class FinancialDetailIntegrationTest {
     Actor owner() throws Exception {
         assertThat(jdbc.queryForObject("select current_schema()",String.class)).isEqualTo("phase2a4c_report_verify");
         String n="detail_"+UUID.randomUUID().toString().replace("-","");
-        var d=call(post("/onboarding/farms").with(r->{r.setRemoteAddr(n);return r;}),Map.of("username",n,"email",n+"@example.test","password","StrongPass!123","farmName",n),201);
+        var d=call(post("/test/farms").with(r->{r.setRemoteAddr(n);return r;}),Map.of("username",n,"email",n+"@example.test","password","StrongPass!123","farmName",n),201);
         return new Actor(d.path("token").asText(),UUID.fromString(d.at("/user/memberships/0/farmId").asText()),UUID.fromString(d.at("/user/id").asText()));
     }
     MockHttpServletRequestBuilder as(MockHttpServletRequestBuilder r,Actor a) {return r.header("Authorization","Bearer "+a.token()).header("X-Farm-Id",a.farm());}

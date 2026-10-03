@@ -7,6 +7,9 @@ import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest.Operation;
 import com.smartcattle.core_service.domain.subscription.dto.ServicePlanDto;
 import com.smartcattle.core_service.domain.subscription.dto.SubscriptionOrderDto;
+import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.PolicySnapshot;
+import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.PolicyState;
+import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementPolicyCodec;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -22,6 +25,7 @@ import org.springframework.stereotype.Repository;
 public class SubscriptionOrderRepository {
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
+    private final EntitlementPolicyCodec policies;
 
     public void lockFarm(UUID farmId) {
         jdbc.queryForObject("SELECT id FROM farms WHERE id=? FOR UPDATE", UUID.class, farmId);
@@ -62,6 +66,19 @@ public class SubscriptionOrderRepository {
                 """, Boolean.class, farm));
     }
 
+    public void requireExplicitPolicyForDispatch(UUID farm, UUID order) {
+        var snapshots = jdbc.query("""
+                SELECT entitlement_policy_snapshot FROM subscription_orders
+                WHERE id=? AND farm_id=? AND entitlement_policy_origin='EXPLICIT' AND entitlement_policy_revision>0
+                """, (rs, row) -> rs.getString(1), order, farm);
+        if (snapshots.size() != 1 || snapshots.getFirst() == null) {
+            throw new AppException(ErrorCode.CONFLICT, "A new payment dispatch requires an explicit purchased policy");
+        }
+        if (policies.decode(snapshots.getFirst()).schemaVersion() != 2) {
+            throw new AppException(ErrorCode.CONFLICT, "A new payment dispatch requires a schema-2 purchased policy");
+        }
+    }
+
     public record Offer(ServicePlanDto plan, long version, String status) { }
 
     public boolean isDefaultPlan(UUID id) {
@@ -78,16 +95,21 @@ public class SubscriptionOrderRepository {
                 .stream().findFirst().orElseThrow(() -> new AppException(ErrorCode.SERVICE_PLAN_NOT_FOUND));
     }
 
-    public void insert(SubscriptionOrderDto order, UUID actor, String key) {
+    public void insert(SubscriptionOrderDto order, UUID actor, String key, PolicySnapshot policy) {
+        if (policy == null || !order.offer().id().equals(policy.planId()) || policy.policyRevision() <= 0) {
+            throw new AppException(ErrorCode.CONFLICT, "Order policy does not match the selected plan");
+        }
         try {
             jdbc.update("""
                     INSERT INTO subscription_orders(id,farm_id,actor_id,idempotency_key,plan_id,plan_version,
-                        operation,offer,basis_subscription_id,basis_expires_at,status,created_at,expires_at)
-                    VALUES (?,?,?,?,?,?,?,?::jsonb,?,?,'PREPARED',?,?)
+                        operation,offer,basis_subscription_id,basis_expires_at,status,created_at,expires_at,
+                        entitlement_policy_snapshot,entitlement_policy_revision,entitlement_policy_origin)
+                    VALUES (?,?,?,?,?,?,?,?::jsonb,?,?,'PREPARED',?,?,?::jsonb,?,'EXPLICIT')
                     """, order.id(), order.farmId(), actor, key, order.offer().id(), order.planVersion(),
                     order.operation().name(), json.writeValueAsString(order.offer()), order.basisSubscriptionId(),
                     order.basisExpiresAt() == null ? null : Timestamp.from(order.basisExpiresAt()),
-                    Timestamp.from(order.createdAt()), Timestamp.from(order.expiresAt()));
+                    Timestamp.from(order.createdAt()), Timestamp.from(order.expiresAt()),
+                    policies.encode(policy.policy()), policy.policyRevision());
         } catch (JsonProcessingException exception) {
             throw new IllegalStateException("Cannot encode order snapshot", exception);
         }
@@ -103,10 +125,14 @@ public class SubscriptionOrderRepository {
         Timestamp basisExpiry = rs.getTimestamp("basis_expires_at");
         String status = rs.getString("status");
         if ("PREPARED".equals(status) && !expiry.isAfter(now)) status = "EXPIRED";
+        ServicePlanDto offer = storedOffer(rs);
+        String policy = rs.getString("entitlement_policy_snapshot");
         return new SubscriptionOrderDto(rs.getObject("id", UUID.class), rs.getObject("farm_id", UUID.class),
-                rs.getLong("plan_version"), Operation.valueOf(rs.getString("operation")), storedOffer(rs),
+                rs.getLong("plan_version"), Operation.valueOf(rs.getString("operation")), offer,
                 rs.getObject("basis_subscription_id", UUID.class), basisExpiry == null ? null : basisExpiry.toInstant(),
-                status, rs.getTimestamp("created_at").toInstant(), expiry);
+                status, rs.getTimestamp("created_at").toInstant(), expiry,
+                PolicyState.valueOf(rs.getString("entitlement_policy_origin")),
+                policy == null ? null : new PolicySnapshot(offer.id(), rs.getLong("entitlement_policy_revision"), policies.decode(policy)));
     }
 
     private ServicePlanDto storedOffer(ResultSet rs) throws SQLException {

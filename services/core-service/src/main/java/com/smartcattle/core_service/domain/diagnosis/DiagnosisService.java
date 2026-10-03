@@ -9,17 +9,32 @@ import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.CattleResponse;
 import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.Status;
 import com.smartcattle.core_service.domain.cattle.repository.CattleRepository;
 import com.smartcattle.core_service.domain.cattle.service.CattleNotFoundException;
+import com.smartcattle.core_service.domain.subscription.usage.AiAdmissionHandle;
+import com.smartcattle.core_service.domain.subscription.usage.AiRequestFingerprint;
+import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.Accepted;
+import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiAdmission;
+import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiOperationKind;
+import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiRequest;
+import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiResultRef;
+import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.Pending;
+import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.Replay;
+import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.Terminal;
+import com.smartcattle.core_service.domain.subscription.usage.AiUsageService;
+import com.smartcattle.core_service.domain.subscription.usage.AiUsageException;
+import com.smartcattle.core_service.integration.ai.AiFailureEvidence;
 import com.smartcattle.core_service.integration.ai.VisionClient;
 import com.smartcattle.core_service.integration.ai.VisionClientException;
 import com.smartcattle.core_service.integration.ai.VisionResult;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HexFormat;
@@ -42,49 +57,100 @@ public class DiagnosisService {
     private final DiagnosisRecordRepository records;
     private final DiagnosisPersistenceService persistence;
     private final DiagnosisProperties properties;
+    private final AiUsageService usage;
+    private final Clock aiUsageClock;
 
-    public DiagnosisDtos.PreviewResponse preview(UUID farm, UUID cattleId, MultipartFile image, String note) {
+    public DiagnosisDtos.PreviewResponse preview(UUID farm, UUID cattleId, MultipartFile image, String note, String requestKey) {
         UUID actor = authorize(farm);
         requireActiveCattle(farm, cattleId);
         String mediaType = validateImagePart(image);
         byte[] bytes = readImage(image);
         String digest = sha256(bytes);
         String normalizedNote = normalizeNote(note);
-        UUID previewId = UUID.randomUUID();
-        VisionResult result;
+        var admission = usage.admit(new AiRequest(farm, actor, AiOperationKind.VISION_PREVIEW, cattleId,
+                requestKey, AiRequestFingerprint.vision(cattleId, digest, mediaType, normalizedNote)));
+        if (admission instanceof Replay replay) return replay(farm, actor, cattleId, replay.result());
+        AiAdmissionHandle handle = accepted(admission);
+        AiFailureEvidence evidence = AiFailureEvidence.NO_DISPATCH;
+        DiagnosisPreview upload = null;
+        boolean finalizing = false;
         try {
-            result = vision.diagnose(bytes, mediaType);
-        } catch (VisionClientException ex) {
-            throw mapVision(ex);
-        }
-
-        String objectKey = DiagnosisImageObjectKeys.preview(farm, previewId, digest, mediaType);
-        Instant createdAt = Instant.now();
-        DiagnosisPreview value = DiagnosisPreview.createUploadingWithKey(previewId, farm, cattleId, actor, result,
-            digest, mediaType, objectKey, normalizedNote, createdAt, properties.previewTtl(), UPLOAD_INTENT_LEASE);
-        previews.insert(value);
-
-        try {
+            if (!usage.dispatch(handle)) throw new AppException(ErrorCode.AI_REQUEST_EXPIRED);
+            evidence = AiFailureEvidence.UNKNOWN;
+            VisionResult result = vision.diagnose(bytes, mediaType);
+            evidence = AiFailureEvidence.COMPLETE_NO_RESULT;
+            UUID previewId = handle.operationId();
+            String objectKey = DiagnosisImageObjectKeys.preview(farm, previewId, digest, mediaType);
+            upload = DiagnosisPreview.createUploadingWithKey(previewId, farm, cattleId, actor, result,
+                    digest, mediaType, objectKey, normalizedNote, aiUsageClock.instant(), properties.previewTtl(), UPLOAD_INTENT_LEASE);
+            // This intent commits before PUT; no transaction spans Vision or storage I/O.
+            previews.insert(upload);
+            evidence = AiFailureEvidence.UNKNOWN;
             DiagnosisImageStorage.StoredImage stored = storage.putTemporary(objectKey, bytes, mediaType);
             if (stored == null || !objectKey.equals(stored.objectKey())) {
                 throw new DiagnosisStorageException(DiagnosisStorageException.Reason.UNKNOWN);
             }
-        } catch (DiagnosisStorageException ex) {
-            markCleanupPending(value, ex);
-            throw mapStorage(ex);
+            finalizing = true;
+            return persistence.finalizeMeteredPreview(handle, previewId, aiUsageClock.instant());
+        } catch (RuntimeException error) {
+            throw settlePreview(handle, upload, error, evidence, finalizing);
         }
+    }
 
+    private DiagnosisDtos.PreviewResponse replay(UUID farm, UUID actor, UUID cattleId, AiResultRef result) {
+        if (result == null || result.kind() != AiOperationKind.VISION_PREVIEW || result.resourceId() == null) {
+            throw new AppException(ErrorCode.AI_REQUEST_EXPIRED);
+        }
         try {
-            if (!previews.markStorageReady(value, Instant.now())) {
-                throw new AppException(ErrorCode.CONFLICT, "Diagnosis preview upload could not be finalized");
+            DiagnosisPreview preview = previews.find(farm, actor, result.resourceId())
+                    .orElseThrow(() -> new AppException(ErrorCode.AI_REQUEST_EXPIRED));
+            if (!preview.cattleId().equals(cattleId) || !preview.storageReady()
+                    || preview.state() == DiagnosisPreview.State.EXPIRED
+                    || preview.state() != DiagnosisPreview.State.SAVED && !aiUsageClock.instant().isBefore(preview.expiresAt())) {
+                throw new AppException(ErrorCode.AI_REQUEST_EXPIRED);
             }
-        } catch (RuntimeException ex) {
-            markCleanupPending(value, ex);
-            throw ex;
+            if (preview.state() == DiagnosisPreview.State.SAVED && records.find(farm, preview.id()).isEmpty()) {
+                throw new AppException(ErrorCode.AI_REQUEST_EXPIRED);
+            }
+            return new DiagnosisDtos.PreviewResponse(preview.id(), preview.cattleId(), preview.result(),
+                    preview.createdAt(), preview.expiresAt(), preview.state() == DiagnosisPreview.State.PENDING_SAVE);
+        } catch (DataAccessException error) {
+            throw new AppException(ErrorCode.SERVICE_UNAVAILABLE);
         }
+    }
 
-        return new DiagnosisDtos.PreviewResponse(value.id(), value.cattleId(), value.result(), value.createdAt(),
-            value.expiresAt(), true);
+    private static AiAdmissionHandle accepted(AiAdmission admission) {
+        if (admission instanceof Accepted accepted) return accepted.handle();
+        if (admission instanceof Pending pending) throw new AiUsageException(pending.operationId(), pending.deadline());
+        if (admission instanceof Terminal terminal) {
+            ErrorCode code;
+            try { code = ErrorCode.valueOf(terminal.errorCode()); }
+            catch (IllegalArgumentException | NullPointerException invalid) { code = ErrorCode.SERVICE_UNAVAILABLE; }
+            throw new AppException(code.getHttpStatus().isError() ? code : ErrorCode.SERVICE_UNAVAILABLE);
+        }
+        throw new AppException(ErrorCode.CONFLICT);
+    }
+
+    private AppException settlePreview(AiAdmissionHandle handle, DiagnosisPreview upload, RuntimeException error,
+                                        AiFailureEvidence fallback, boolean finalizing) {
+        AppException response;
+        AiFailureEvidence evidence = fallback;
+        if (error instanceof VisionClientException visionError) {
+            evidence = visionError.evidence();
+            response = mapVision(visionError);
+        } else if (error instanceof DiagnosisStorageException storageError) {
+            evidence = storageError.safeToRelease() ? AiFailureEvidence.COMPLETE_NO_RESULT : AiFailureEvidence.UNKNOWN;
+            response = mapStorage(storageError);
+        } else {
+            response = error instanceof AppException app ? app : new AppException(ErrorCode.SERVICE_UNAVAILABLE);
+            // Business rejections prove no accepted result; a finalization 503 may have lost its commit acknowledgement.
+            if (finalizing && response.getErrorCode() != ErrorCode.SERVICE_UNAVAILABLE) evidence = AiFailureEvidence.COMPLETE_NO_RESULT;
+        }
+        // For an uncertain PUT/commit, retain the durable UPLOADING lease; existing recovery owns cleanup.
+        if (upload != null && evidence != AiFailureEvidence.UNKNOWN) markCleanupPending(upload, response);
+        try { usage.fail(handle, evidence, response.getErrorCode()); }
+        catch (RuntimeException accountingFailure) { log.warn("Could not reconcile Vision failure accounting"); }
+        return response;
     }
 
     public DiagnosisDtos.DiagnosisRecordResponse save(UUID farm, UUID previewId) {
@@ -171,7 +237,7 @@ public class DiagnosisService {
 
     private void markCleanupPending(DiagnosisPreview preview, RuntimeException originalFailure) {
         try {
-            previews.markCleanupPending(preview.farmId(), preview.createdBy(), preview.id(), Instant.now());
+            previews.markCleanupPending(preview.farmId(), preview.createdBy(), preview.id(), aiUsageClock.instant());
         } catch (RuntimeException cleanupFailure) {
             if (cleanupFailure != originalFailure) originalFailure.addSuppressed(cleanupFailure);
             log.warn("Diagnosis preview cleanup intent remains in upload recovery state ({})",

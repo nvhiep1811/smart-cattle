@@ -48,7 +48,7 @@ class SyncCursorAckIntegrationTest {
 
     private JsonNode owner() throws Exception {
         String name = "cursor_" + UUID.randomUUID().toString().replace("-", "");
-        return json.readTree(mvc.perform(post("/onboarding/farms")
+        return json.readTree(mvc.perform(post("/test/farms")
                 .with(r -> { r.setRemoteAddr(name); return r; })
                 .contentType("application/json").content(json.writeValueAsString(Map.of(
                         "username", name, "email", name + "@example.test", "password", "StrongPass!123", "farmName", "Cursor test"))))

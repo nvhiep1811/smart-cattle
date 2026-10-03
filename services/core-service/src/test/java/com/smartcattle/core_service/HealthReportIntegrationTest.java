@@ -45,7 +45,7 @@ class HealthReportIntegrationTest {
 
     private Actor owner() throws Exception {
         String name = "health_report_" + UUID.randomUUID().toString().replace("-", "");
-        String body = mvc.perform(post("/onboarding/farms")
+        String body = mvc.perform(post("/test/farms")
                         .with(request -> { request.setRemoteAddr(name); return request; })
                         .contentType("application/json")
                         .content(json.writeValueAsString(Map.of("username", name,

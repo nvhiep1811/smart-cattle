@@ -1,6 +1,6 @@
 package com.smartcattle.core_service.domain.subscription.service;
 
-import com.smartcattle.core_service.domain.subscription.dto.ServicePlanDto;
+import com.smartcattle.core_service.domain.subscription.dto.CatalogServicePlanDto;
 import com.smartcattle.core_service.domain.subscription.repository.ServicePlanCatalogRepository;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -13,7 +13,7 @@ public class ServicePlanCatalogService {
     private final ServicePlanCatalogRepository plans;
 
     @Transactional(readOnly = true)
-    public List<ServicePlanDto> list() {
+    public List<CatalogServicePlanDto> list() {
         return plans.findPublished();
     }
 }

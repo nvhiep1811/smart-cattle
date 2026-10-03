@@ -57,6 +57,27 @@ spring:
     out-of-order: true
 
 app:
+  ai:
+    usage:
+      deadline: ${AI_USAGE_DEADLINE:PT15M}
+      poll-delay: ${AI_USAGE_POLL_DELAY:PT1M}
+      batch-size: ${AI_USAGE_BATCH_SIZE:100}
+      vision-requests-per-minute: ${AI_VISION_REQUESTS_PER_MINUTE:10}
+  email:
+    provider: ${EMAIL_PROVIDER:smtp}
+    from: ${MAIL_FROM:${spring.mail.username:}}
+    support-to: ${SUPPORT_EMAIL_TO:}
+    public-web-origin: ${APP_PUBLIC_WEB_ORIGIN:}
+    default-locale: ${EMAIL_DEFAULT_LOCALE:vi}
+    outbox:
+      delivery-enabled: ${EMAIL_OUTBOX_DELIVERY_ENABLED:false}
+      encryption-key: ${EMAIL_OUTBOX_ENCRYPTION_KEY:}
+      poll-delay: ${EMAIL_OUTBOX_POLL_DELAY:PT30S}
+      expiry-scan-delay: ${EMAIL_OUTBOX_EXPIRY_SCAN_DELAY:PT5M}
+      batch-size: ${EMAIL_OUTBOX_BATCH_SIZE:20}
+      lease-duration: ${EMAIL_OUTBOX_LEASE_DURATION:PT1M}
+      retry-base-delay: ${EMAIL_OUTBOX_RETRY_BASE_DELAY:PT30S}
+      max-attempts: ${EMAIL_OUTBOX_MAX_ATTEMPTS:5}
   sync:
     retention:
       enabled: ${SYNC_RETENTION_ENABLED:true}
@@ -86,7 +107,6 @@ app:
       enabled: ${SUPPORT_AUTO_CLOSE_ENABLED:true}
       scan-delay: ${SUPPORT_AUTO_CLOSE_SCAN_DELAY:PT5M}
   password-reset:
-    from: ${MAIL_FROM:${spring.mail.username:}}
     url: ${PASSWORD_RESET_URL:http://localhost:5173/reset-password}
   r2:
     endpoint: ${R2_ENDPOINT_URL:}
@@ -117,6 +137,11 @@ app:
     return-url: ${PAYOS_RETURN_URL:}
     settlement-scan-delay: ${PAYOS_SETTLEMENT_SCAN_DELAY:PT10S}
   subscription:
+    entitlements:
+      mode: ${SUBSCRIPTION_ENTITLEMENTS_MODE:off}
+      legacy-review: ${SUBSCRIPTION_ENTITLEMENTS_LEGACY_REVIEW:none}
+    email-reminders:
+      scan-delay: ${EMAIL_SUBSCRIPTION_REMINDER_SCAN_DELAY:PT30M}
     changes:
       scan-delay: ${SUBSCRIPTION_CHANGES_SCAN_DELAY:PT1M}
 

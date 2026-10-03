@@ -59,6 +59,7 @@ class PaymentDispatchIntegrationTest {
                 UUID.randomUUID(), farm, owner.getId());
         jdbc.update("INSERT INTO service_plans(id,code,name,price,currency,billing_period_months,status) VALUES (?,?,'Paid',10000,'VND',1,'ACTIVE')",
                 plan, "DISPATCH_" + plan);
+        EntitlementTestFixtures.configure(jdbc, plan);
         requestAttributes = authenticate();
         order = orders.prepare(farm, UUID.randomUUID().toString(), new PrepareSubscriptionOrderRequest(plan, 0L, Operation.PURCHASE)).id();
     }
@@ -101,6 +102,24 @@ class PaymentDispatchIntegrationTest {
     private PayOsClient.PaymentLink link(PayOsClient.CreateLink request) {
         return new PayOsClient.PaymentLink(request.orderCode(), request.amount(), "test-link",
                 URI.create("https://pay.payos.vn/web/test-link"), "qr-test");
+    }
+
+    @Test void ambiguousPreparedOfferCannotAllocateProviderIdentity() {
+        jdbc.update("UPDATE subscription_orders SET entitlement_policy_origin='UNCONFIGURED',entitlement_policy_snapshot=NULL,entitlement_policy_revision=NULL WHERE id=?", order);
+        assertThatThrownBy(() -> ledger.begin(farm, order, "test", CANCEL, RETURN)).isInstanceOf(AppException.class);
+        assertThat(jdbc.queryForObject("SELECT provider_order_code FROM subscription_orders WHERE id=?", Long.class, order)).isNull();
+        assertThat(jdbc.queryForObject("SELECT status FROM subscription_orders WHERE id=?", String.class, order)).isEqualTo("PREPARED");
+    }
+
+    @Test void schemaOneUndispatchedOrderCannotAllocateProviderIdentity() {
+        jdbc.update("""
+                UPDATE subscription_orders SET entitlement_policy_snapshot=
+                    '{"schemaVersion":1,"capabilities":["AI_AGENT"],"limits":{"activeCattle":50,"workerSeats":10}}'::jsonb
+                WHERE id=?
+                """, order);
+        assertThatThrownBy(() -> ledger.begin(farm, order, "test", CANCEL, RETURN)).isInstanceOf(AppException.class);
+        assertThat(jdbc.queryForObject("SELECT provider_order_code FROM subscription_orders WHERE id=?", Long.class, order)).isNull();
+        assertThat(jdbc.queryForObject("SELECT status FROM subscription_orders WHERE id=?", String.class, order)).isEqualTo("PREPARED");
     }
 
     @Test void commitsIntentBeforeHttpAndReplaysWithoutSecondDispatch() {

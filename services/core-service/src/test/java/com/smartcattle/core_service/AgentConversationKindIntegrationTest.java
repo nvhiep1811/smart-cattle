@@ -18,8 +18,11 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.junit.jupiter.api.AfterAll;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Map;
 import java.util.UUID;
@@ -37,8 +40,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.jpa.properties.hibernate.default_schema=phase3a1_verify",
         "spring.datasource.hikari.schema=phase3a1_verify"})
 @AutoConfigureMockMvc
-@Transactional
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class AgentConversationKindIntegrationTest {
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+    @DynamicPropertySource static void ownedSchema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+    @AfterAll static void cleanupSchema(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
+
     @TestConfiguration
     static class PlannerFixture {
         @Bean @Primary AgentIntentPlanner agentIntentPlannerFixture() {
@@ -55,7 +62,7 @@ class AgentConversationKindIntegrationTest {
     @Test
     void legacyRowsKeepNullKindAndNewReadRowsCarryKindAndSources() throws Exception {
         String name = "kind_" + UUID.randomUUID().toString().replace("-", "");
-        String registration = mvc.perform(post("/onboarding/farms")
+        String registration = mvc.perform(post("/test/farms")
                         .contentType("application/json")
                         .content(json.writeValueAsString(Map.of("username", name, "email", name + "@example.test",
                                 "password", "StrongPass!123", "farmName", name))))
@@ -89,6 +96,7 @@ class AgentConversationKindIntegrationTest {
         entityManager.clear();
 
         String sent = mvc.perform(post("/agent/conversations/" + conversationId + "/messages")
+                        .header("Idempotency-Key", AgentRetryTestFixtures.key())
                         .header("Authorization", "Bearer " + token)
                         .header("X-Farm-Id", farmId)
                         .contentType("application/json")
@@ -116,7 +124,7 @@ class AgentConversationKindIntegrationTest {
     @Test
     void invalidSourceRefsCannotGrowStoredResult() throws Exception {
         String name = "sources_" + UUID.randomUUID().toString().replace("-", "");
-        String registration = mvc.perform(post("/onboarding/farms")
+        String registration = mvc.perform(post("/test/farms")
                         .contentType("application/json")
                         .content(json.writeValueAsString(Map.of("username", name, "email", name + "@example.test",
                                 "password", "StrongPass!123", "farmName", name))))

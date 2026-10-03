@@ -16,8 +16,11 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.junit.jupiter.api.AfterAll;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
@@ -32,8 +35,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.jpa.properties.hibernate.default_schema=phase3a1_verify",
         "spring.datasource.hikari.schema=phase3a1_verify"})
 @AutoConfigureMockMvc
-@Transactional
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class AgentConversationModesIntegrationTest {
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+    @DynamicPropertySource static void ownedSchema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+    @AfterAll static void cleanupSchema(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
+
     static class CapturingPlanner implements AgentIntentPlanner {
         private List<String> history = List.of();
         private Runnable onPlan = () -> { };
@@ -71,7 +78,7 @@ class AgentConversationModesIntegrationTest {
 
     private Actor owner() throws Exception {
         String name = "modes_" + UUID.randomUUID().toString().replace("-", "");
-        String body = mvc.perform(post("/onboarding/farms")
+        String body = mvc.perform(post("/test/farms")
                         .with(request -> { request.setRemoteAddr(name); return request; })
                         .contentType("application/json")
                         .content(json.writeValueAsString(Map.of("username", name,
@@ -94,6 +101,7 @@ class AgentConversationModesIntegrationTest {
 
     private JsonNode ask(Actor actor, UUID id, String content, int expected) throws Exception {
         String body = mvc.perform(post("/agent/conversations/" + id + "/messages")
+                        .header("Idempotency-Key", AgentRetryTestFixtures.key())
                         .with(request -> { request.setRemoteAddr(actor.user().toString()); return request; })
                         .header("Authorization", actor.bearer()).header("X-Farm-Id", actor.farm())
                         .contentType("application/json")

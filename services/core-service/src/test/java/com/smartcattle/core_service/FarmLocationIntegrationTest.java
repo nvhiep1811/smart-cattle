@@ -42,7 +42,7 @@ class FarmLocationIntegrationTest {
                 "password", "StrongPass!123", "farmName", "Geo farm"));
         if (country != null) body.put("countryCode", country);
         if (province != null) body.put("provinceCode", province);
-        String response = mvc.perform(post("/onboarding/farms")
+        String response = mvc.perform(post("/test/farms")
                         .with(request -> { request.setRemoteAddr(name); return request; })
                         .contentType("application/json").content(json.writeValueAsString(body)))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();

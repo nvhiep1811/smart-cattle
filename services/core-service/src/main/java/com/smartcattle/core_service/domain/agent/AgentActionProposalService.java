@@ -8,7 +8,11 @@ import com.smartcattle.core_service.domain.agent.AgentActionProposalDtos.Executi
 import com.smartcattle.core_service.domain.agent.AgentActionProposalDtos.ProposalResponse;
 import com.smartcattle.core_service.domain.agent.AgentActionProposalDtos.TargetResource;
 import com.smartcattle.core_service.domain.agent.AgentActionProposalRepository.ProposalRow;
+import com.smartcattle.core_service.domain.agent.AgentActionDraftService.Admission;
+import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.Capability;
+import com.smartcattle.core_service.domain.subscription.entitlement.SubscriptionFeatureGuard;
 import java.util.UUID;
+import java.util.Objects;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,18 +24,21 @@ public class AgentActionProposalService {
     private final AgentActionProposalRepository proposals;
     private final CareScheduleProposalPolicy policy;
     private final AgentActionToolRegistry registry;
+    private final SubscriptionFeatureGuard features;
 
     private final boolean actionsEnabled;
 
     public AgentActionProposalService(TenantAccessPolicy access, AgentConversationRepository conversations,
                                       AgentActionProposalRepository proposals, CareScheduleProposalPolicy policy,
                                       AgentActionToolRegistry registry,
+                                      SubscriptionFeatureGuard features,
                                       @Value("${APP_AGENT_ACTIONS_ENABLED:false}") boolean actionsEnabled) {
         this.access = access;
         this.conversations = conversations;
         this.proposals = proposals;
         this.policy = policy;
         this.registry = registry;
+        this.features = features;
         this.actionsEnabled = actionsEnabled;
     }
 
@@ -42,9 +49,20 @@ public class AgentActionProposalService {
 
     @Transactional
     public ProposalResponse create(UUID farmId, UUID conversationId, CreateRequest request) {
+        return createCareProposal(farmId, conversationId, request, null);
+    }
+
+    // Called only inside the draft persistence transaction with a server-issued admission.
+    ProposalResponse createAdmittedDraft(UUID farmId, UUID conversationId, CreateRequest request, Admission admission) {
+        return createCareProposal(farmId, conversationId, request, Objects.requireNonNull(admission));
+    }
+
+    private ProposalResponse createCareProposal(UUID farmId, UUID conversationId, CreateRequest request, Admission admission) {
         UUID actorId = owner(farmId);
         conversations.get(farmId, actorId, conversationId);
         policy.validate(farmId, request);
+        if (admission == null) features.requireCapability(farmId, Capability.AI_AGENT);
+        else admission.requireFor(farmId, actorId, conversationId);
         CreateRequest normalized = new CreateRequest(request.barnId(), request.cattleId(),
                 request.taskContent().trim(), request.scheduledAt(), request.priority(),
                 request.assignedMembershipId());
@@ -54,6 +72,16 @@ public class AgentActionProposalService {
     @Transactional
     public ProposalResponse createTyped(UUID farmId, UUID conversationId, String toolName,
                                         AgentActionToolRegistry.ValidatedAction action) {
+        return createTypedProposal(farmId, conversationId, toolName, action, null);
+    }
+
+    ProposalResponse createTypedAdmittedDraft(UUID farmId, UUID conversationId, String toolName,
+            AgentActionToolRegistry.ValidatedAction action, Admission admission) {
+        return createTypedProposal(farmId, conversationId, toolName, action, Objects.requireNonNull(admission));
+    }
+
+    private ProposalResponse createTypedProposal(UUID farmId, UUID conversationId, String toolName,
+            AgentActionToolRegistry.ValidatedAction action, Admission admission) {
         UUID actorId = actor(farmId);
         conversations.get(farmId, actorId, conversationId);
         AgentActionToolRegistry.ValidatedAction current = registry.validateStored(
@@ -62,6 +90,8 @@ public class AgentActionProposalService {
                 || !current.targetId().equals(action.targetId())) {
             throw new AppException(ErrorCode.INVALID_INPUT, "Action target changed before proposal creation");
         }
+        if (admission == null) features.requireCapability(farmId, Capability.AI_AGENT);
+        else admission.requireFor(farmId, actorId, conversationId);
         return response(proposals.createTyped(farmId, actorId, conversationId, toolName,
                 current.targetKind(), current.targetId(), current.command()));
     }
@@ -85,6 +115,7 @@ public class AgentActionProposalService {
             throw new AgentActionProposalExpiredException();
         }
         registry.validateStored(row, actorId);
+        features.requireCapability(farmId, Capability.AI_AGENT);
         if (!proposals.trySetDecisionStatus(row.id(), "CONFIRMED_PENDING_EXECUTION")) {
             expire(row, actorId);
             throw new AgentActionProposalExpiredException();

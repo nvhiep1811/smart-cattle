@@ -14,8 +14,13 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.junit.jupiter.api.AfterAll;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.Map;
@@ -30,8 +35,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.jpa.properties.hibernate.default_schema=phase3a1_verify",
         "spring.datasource.hikari.schema=phase3a1_verify"})
 @AutoConfigureMockMvc
-@Transactional
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class AgentFarmReportReadIntegrationTest {
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+    @DynamicPropertySource static void ownedSchema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+    @AfterAll static void cleanupSchema(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
+
     @TestConfiguration
     static class PlannerFixture {
         @Bean @Primary AgentIntentPlanner reportPlanner() {
@@ -83,13 +92,14 @@ class AgentFarmReportReadIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
+    @Autowired PlatformTransactionManager transactions;
     @Autowired EntityManager entityManager;
 
     record Actor(UUID user, UUID farm, String bearer) { }
 
     private Actor owner() throws Exception {
         String name = "report_" + UUID.randomUUID().toString().replace("-", "");
-        JsonNode data = json.readTree(mvc.perform(post("/onboarding/farms")
+        JsonNode data = json.readTree(mvc.perform(post("/test/farms")
                         .with(request -> { request.setRemoteAddr(name); return request; })
                         .contentType("application/json")
                         .content(json.writeValueAsString(Map.of("username", name,
@@ -121,6 +131,7 @@ class AgentFarmReportReadIntegrationTest {
 
     private JsonNode ask(Actor actor, UUID conversation, String content, int expected) throws Exception {
         String body = mvc.perform(post("/agent/conversations/" + conversation + "/messages")
+                        .header("Idempotency-Key", AgentRetryTestFixtures.key())
                         .with(request -> { request.setRemoteAddr(actor.user().toString()); return request; })
                         .header("Authorization", actor.bearer()).header("X-Farm-Id", actor.farm())
                         .contentType("application/json")
@@ -331,15 +342,17 @@ class AgentFarmReportReadIntegrationTest {
 
     private UUID cattle(Actor actor) {
         UUID cattle = UUID.randomUUID();
-        jdbc.update("""
-                INSERT INTO cattle(id,farm_id,code,breed,sex,birth_date,status)
-                VALUES (?,?,?,'Brahman','MALE','2024-01-01','ACTIVE')
-                """, cattle, actor.farm(), "report-" + cattle);
-        jdbc.update("""
-                INSERT INTO cattle_intake_records(id,farm_id,cattle_id,source,entry_date,purchase_price,
-                                                  initial_weight_kg,initial_health_status,created_by)
-                VALUES (?,?,?,'Test intake','2024-01-01',0,100,'Healthy',?)
-                """, UUID.randomUUID(), actor.farm(), cattle, actor.user());
+        new TransactionTemplate(transactions).executeWithoutResult(tx -> {
+            jdbc.update("""
+                    INSERT INTO cattle(id,farm_id,code,breed,sex,birth_date,status)
+                    VALUES (?,?,?,'Brahman','MALE','2024-01-01','ACTIVE')
+                    """, cattle, actor.farm(), "report-" + cattle);
+            jdbc.update("""
+                    INSERT INTO cattle_intake_records(id,farm_id,cattle_id,source,entry_date,purchase_price,
+                        initial_weight_kg,initial_health_status,created_by)
+                    VALUES (?,?,?,'Test intake','2024-01-01',0,100,'Healthy',?)
+                    """, UUID.randomUUID(), actor.farm(), cattle, actor.user());
+        });
         return cattle;
     }
 

@@ -1,0 +1,79 @@
+package com.smartcattle.core_service.domain.farm.repository;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+@Repository
+@RequiredArgsConstructor
+public class FarmWorkerInvitationRepository {
+    private final JdbcTemplate jdbc;
+
+    public void insert(Invitation invitation) {
+        jdbc.update("""
+                INSERT INTO farm_worker_invitations(id,farm_id,membership_id,user_id,token_hash,
+                    token_expires_at,email_key,status,created_at,updated_at)
+                VALUES (?,?,?,?,?,?,?,'PENDING',?,?)
+                """, invitation.id(), invitation.farmId(), invitation.membershipId(), invitation.userId(),
+                invitation.tokenHash(), Timestamp.from(invitation.tokenExpiresAt()), invitation.emailKey(),
+                Timestamp.from(invitation.createdAt()), Timestamp.from(invitation.createdAt()));
+    }
+
+    public Invitation lockPendingByTokenHash(String hash) {
+        return jdbc.query("""
+                SELECT * FROM farm_worker_invitations
+                WHERE token_hash=? AND status='PENDING' FOR UPDATE
+                """, this::map, hash).stream().findFirst().orElse(null);
+    }
+
+    /** Only locate the farm. Acceptance must lock that farm and then reread this token under lock. */
+    public Invitation findPendingByTokenHash(String hash) {
+        return jdbc.query("""
+                SELECT * FROM farm_worker_invitations WHERE token_hash=? AND status='PENDING'
+                """, this::map, hash).stream().findFirst().orElse(null);
+    }
+
+    public Invitation lockPendingByMembership(UUID farmId, UUID membershipId) {
+        return jdbc.query("""
+                SELECT * FROM farm_worker_invitations
+                WHERE farm_id=? AND membership_id=? AND status='PENDING' FOR UPDATE
+                """, this::map, farmId, membershipId).stream().findFirst().orElse(null);
+    }
+
+    public List<Invitation> lockExpired(Instant now, int limit) {
+        return jdbc.query("""
+                SELECT * FROM farm_worker_invitations
+                WHERE status='PENDING' AND token_expires_at<=?
+                ORDER BY token_expires_at LIMIT ? FOR UPDATE SKIP LOCKED
+                """, this::map, Timestamp.from(now), limit);
+    }
+
+    public void markAccepted(UUID id, Instant now) {
+        jdbc.update("UPDATE farm_worker_invitations SET status='ACCEPTED',updated_at=? WHERE id=? AND status='PENDING'",
+                Timestamp.from(now), id);
+    }
+
+    public void revoke(UUID id, Instant now) {
+        jdbc.update("UPDATE farm_worker_invitations SET status='REVOKED',updated_at=? WHERE id=? AND status='PENDING'",
+                Timestamp.from(now), id);
+    }
+
+    private Invitation map(ResultSet rs, int row) throws SQLException {
+        return new Invitation(rs.getObject("id", UUID.class), rs.getObject("farm_id", UUID.class),
+                rs.getObject("membership_id", UUID.class), rs.getObject("user_id", UUID.class),
+                rs.getString("token_hash"), rs.getTimestamp("token_expires_at").toInstant(),
+                rs.getString("email_key"), rs.getTimestamp("created_at").toInstant());
+    }
+
+    public record Invitation(UUID id, UUID farmId, UUID membershipId, UUID userId, String tokenHash,
+                             Instant tokenExpiresAt, String emailKey, Instant createdAt) {
+        @Override public String toString() { return "FarmWorkerInvitation[id=" + id + ", redacted]"; }
+    }
+}

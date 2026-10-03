@@ -43,6 +43,7 @@ public class PaymentDispatchService {
             return prior;
         }
         if (!"PREPARED".equals(current.status())) throw new AppException(ErrorCode.CONFLICT, "Local order expired");
+        orders.requireExplicitPolicyForDispatch(farm, order);
         long amount;
         try { amount = current.offer().price().longValueExact(); }
         catch (ArithmeticException invalid) { throw new AppException(ErrorCode.INVALID_INPUT); }

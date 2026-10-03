@@ -26,12 +26,13 @@ class AuthHardeningTest {
     @Mock FarmMembershipRepository memberships;
     @Mock PasswordResetDelivery resetDelivery;
     @Mock PasswordLoginThrottle passwordLoginThrottle;
+    @Mock AuthEmailNotices emailNotices;
     @InjectMocks AuthService service;
 
     @Test void resetRejectsOverlongUtf8PasswordBeforeConsumingTokenOrAccessingRepositories() {
         var realPasswords = new PasswordService();
         var resetService = new AuthService(users, credentials, refreshTokens, resetTokens,
-                realPasswords, jwt, memberships, resetDelivery, passwordLoginThrottle);
+                realPasswords, jwt, memberships, resetDelivery, passwordLoginThrottle, emailNotices);
         var request = new ResetPasswordRequest();
         request.setResetToken("reset-token");
         request.setNewPassword("ắ".repeat(30));
@@ -46,7 +47,7 @@ class AuthHardeningTest {
     @Test void resetAcceptsUtf8PasswordAtByteLimitAndRevokesExistingSessions() {
         var realPasswords = new PasswordService();
         var resetService = new AuthService(users, credentials, refreshTokens, resetTokens,
-                realPasswords, jwt, memberships, resetDelivery, passwordLoginThrottle);
+                realPasswords, jwt, memberships, resetDelivery, passwordLoginThrottle, emailNotices);
         var user = User.builder().id(UUID.randomUUID()).enabled(true)
                 .password("old-hash").tokenVersion(4).build();
         when(resetTokens.getUserIdByResetToken("reset-token")).thenReturn(Optional.of(user.getId()));
@@ -127,6 +128,15 @@ class AuthHardeningTest {
         verify(refreshTokens).deleteByUser(user);
     }
 
+    @Test void rejectedPasswordChangeDoesNotScheduleEmail() {
+        var user = User.builder().id(UUID.randomUUID()).password("old-hash").build();
+        when(users.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
+        assertThatThrownBy(() -> service.changePassword(user,
+                new ChangePasswordRequest("wrong", "NewPrivatePass123!")))
+                .isInstanceOf(AppException.class);
+        verifyNoInteractions(emailNotices);
+    }
+
     @Test void changePasswordInvalidatesExistingAccessTokensAndRefreshSessions() {
         var user = User.builder().id(UUID.randomUUID()).password("old-hash").tokenVersion(4).build();
         var request = new ChangePasswordRequest("old-password", "new-password");
@@ -140,6 +150,7 @@ class AuthHardeningTest {
         assertThat(user.getTokenVersion()).isEqualTo(5);
         verify(users).save(user);
         verify(refreshTokens).deleteByUser(user);
+        verify(emailNotices).securityEvent(user, "PASSWORD_CHANGED");
     }
 
     @Test void newRefreshTokenCapturesCurrentUserTokenVersion() {

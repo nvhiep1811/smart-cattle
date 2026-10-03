@@ -2,6 +2,25 @@
 
 Tài liệu này là điểm bắt đầu khi tích hợp FE với Core API. [OpenAPI tổng hợp](openapi-core-v1.yaml) là mục lục máy đọc được cho các route ứng dụng đã triển khai trong Core Service; các Path Item theo miền được lưu ở những tệp OpenAPI lân cận và được tham chiếu bằng đường dẫn tương đối. Các endpoint framework như Swagger UI/OpenAPI và endpoint vận hành không thuộc contract ứng dụng này. Nếu ghi chú nghiệp vụ và schema khác nhau, dùng request/response trong OpenAPI cùng ghi chú của miền tương ứng để xác định hành vi.
 
+## Quyền gói dịch vụ hiện hành
+
+Đọc [bàn giao quyền/hạn mức](subscription-entitlements-handoff.md): API entitlement dành cho owner/worker, policy admin, catalog `purchasable`, snapshot quyền của đơn mua, các lỗi thương mại và rollout OFF/OBSERVE/ENFORCE. `features`/`limits` mô tả không phải nguồn enforcement; chưa bật enforcement trên môi trường thật hay chốt quota thương mại bằng fixture test.
+
+## Auth/onboarding hiện hành
+
+AI tháng: đọc [contract metering/retry và gate rollout](ai-monthly-usage-handoff.md)
+trước khi tích hợp inference. Tasks 1–8 đã qua kiểm chứng backend và review/package
+sau sửa; quota thương mại, activation thật và FE/mobile acceptance vẫn là gate riêng.
+
+Đọc [bàn giao module email](core-email-module-handoff.md) trước khi tích hợp đăng ký và nhân viên:
+
+- `POST /onboarding/farms` trả `202 EMAIL_VERIFICATION_REQUIRED`, **không trả session**. Xác minh email mới tạo chủ trại/trang trại và cấp session.
+- Nhân viên nhận lời mời qua email, tự chọn mật khẩu rồi đăng nhập; chủ trại không cấp mật khẩu tạm. Xem [UC03](uc03-farm-workers.md).
+- User response không có `mustChangePassword` hoặc `role` tài khoản cũ; quyền dùng `platformRole` và `memberships[].role`. Luồng đổi/khôi phục mật khẩu thông thường vẫn còn.
+- `/auth/register` đã bị loại bỏ. Web/mobile demo trong repo không phải nguồn contract cho FE tích hợp mới.
+
+Cấu hình mẫu hiện dùng `APP_AI_BASE_URL`/`APP_AI_REQUEST_TIMEOUT`, `DIAGNOSIS_MAX_IMAGE_BYTES` và các giới hạn `AI_MAX_*`; các biến demo `AI_SERVICE_URL`, `AI_SERVICE_TIMEOUT`, `MAX_FILE_SIZE_MB`, `ALLOWED_IMAGE_TYPES`, `APP_NAME`, `APP_ENV` không có consumer backend và đã được bỏ khỏi `.env.example`. Core R2 dùng endpoint, access key, secret key và bucket; `R2_ACCOUNT_ID`/`R2_PUBLIC_DOMAIN` không còn được yêu cầu bởi Compose. Không công khai bucket để thay thế URL ký; không cần xóa hoặc ghi đè `.env` hiện có.
+
 ## Địa chỉ và cấu hình local
 
 | Thành phần | Địa chỉ local | Ghi chú |
@@ -39,6 +58,18 @@ UC27/28: [giao việc và tiến độ](uc27-28-work-lifecycle.md) — đọc tr
 ## Luồng chẩn đoán ảnh UC10
 
 Web/Mobile gửi ảnh đến Core (`POST /api/v1/diagnoses/preview`), kèm quyền và dữ liệu cá thể theo OpenAPI. Core mới là nơi xác thực người dùng, giới hạn farm/cattle, gọi AI Service nội bộ và tạo bản xem trước. Sau khi người dùng xác nhận, gọi `POST /api/v1/diagnoses/{id}/save`; lịch sử đọc qua `GET /api/v1/diagnoses`. Không gửi `X-Service-Token` từ FE và không gọi `/api/v1/ai/diagnose` trực tiếp từ trình duyệt/thiết bị.
+
+Preview bắt buộc `Idempotency-Key` dạng `YYYY-MM:<UUID>` theo tháng UTC server.
+Retry giữ nguyên key, cattleId, byte ảnh/media type và note; không cần giữ multipart
+boundary hay tên file. Thành công replay cùng preview, không suy luận/upload lần nữa.
+`409 AI_REQUEST_IN_PROGRESS` trả `{operationId,deadline}` và `Retry-After` 1–5 giây;
+giữ key khi chờ, không tự rekey kể cả sang tháng. `AI_USAGE_LIMIT_EXCEEDED` là hết
+pool tháng, không phải throttling `429`; save/history không dùng thêm lượt suy luận.
+Usage tháng có trong `GET /farms/{farmId}/subscription/entitlements`; status riêng
+ở `GET /farms/{farmId}/ai-requests/{operationId}`. Xem [luồng polling/retry](subscription-entitlements-handoff.md#usage-tháng-và-status-riêng-của-người-gọi).
+Status không trả ảnh/prompt/nội dung AI và owner không được đọc operation của worker.
+Preview có giới hạn kỹ thuật theo IP lẫn tài khoản (mặc định 10/phút), khác pool tháng.
+Task 7–8 vẫn chưa chốt bàn giao toàn phần hoặc bật quota thương mại trên môi trường thật.
 
 Model hiện phân loại ảnh toàn bộ theo hai nhãn `HEALTHY` và `LSD`; confidence là điểm mô hình, không phải xác suất lâm sàng đã hiệu chuẩn. Kết quả chỉ hỗ trợ sàng lọc sơ bộ, không phải chẩn đoán hoặc chỉ định điều trị. Thông tin model, tiền xử lý và giới hạn xem [AI Service README](../../services/ai-service/README.md) và [Vision contract](phase1e-vision-foundation.md).
 

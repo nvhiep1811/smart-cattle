@@ -45,7 +45,7 @@ class ExpenseFcrIntegrationTest {
     Actor owner() throws Exception {
         assertThat(jdbc.queryForObject("select current_schema()",String.class)).isEqualTo("phase1d_finance_verify");
         String n="finance_"+UUID.randomUUID().toString().replace("-","");
-        var data=call(post("/onboarding/farms").with(r->{r.setRemoteAddr(n);return r;}),
+        var data=call(post("/test/farms").with(r->{r.setRemoteAddr(n);return r;}),
                 Map.of("username",n,"email",n+"@example.test","password","StrongPass!123","farmName",n),201);
         return new Actor(data.path("token").asText(),UUID.fromString(data.at("/user/memberships/0/farmId").asText()),
                 UUID.fromString(data.at("/user/id").asText()));

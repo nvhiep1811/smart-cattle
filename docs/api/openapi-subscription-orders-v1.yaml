@@ -19,6 +19,9 @@ paths:
         FARM_OWNER of an active farm required. Same farm/actor/key and identical plan/version/operation
         returns the existing order even after catalog changes or expiry. A different payload returns 409.
         Only one unexpired local order per farm. Price and terms come from the server catalog.
+        Every new preparation requires an explicit typed entitlement policy even in
+        OFF/OBSERVE, otherwise 409 CONFLICT. policyState/policySnapshot disclose the
+        frozen purchased revision; later catalog changes never replace this snapshot.
         PURCHASE requires no effective paid subscription and no purchased plan change awaiting activation;
         an elapsed paid term does not block a new purchase. RENEW requires the same finite active paid plan;
         CHANGE requires a different paid plan. Neither operation changes subscription rights here.
@@ -103,6 +106,8 @@ paths:
         observation under the stored provider identity. PAID becomes settlement evidence only when
         the provider reference, amount, currency and local order binding all match; entitlement
         application is asynchronous and separate from dispatch status.
+        On HTTP 429 (TOO_MANY_REQUESTS), wait for the configured reconciliation cooldown
+        before retrying (30 seconds by default); do not poll the reconciliation command continuously.
       responses:
         '200': {$ref: '#/components/responses/Checkout'}
         '400': {description: Invalid UUID or mismatched farm selector}
@@ -110,6 +115,7 @@ paths:
         '403': {description: Active farm owner access required}
         '404': {description: Order not found within the authorized farm}
         '409': {description: Order has no active provider identity or observation does not match}
+        '429': {$ref: './openapi-core-v1.yaml#/components/responses/TooManyRequests'}
         '503': {description: PayOS reconciliation is disabled or unavailable}
 components:
   securitySchemes:
@@ -153,11 +159,15 @@ components:
   schemas:
     Order:
       type: object
-      required: [id, farmId, planVersion, operation, offer, basisSubscriptionId, basisExpiresAt, status, createdAt, expiresAt]
+      required: [id, farmId, planVersion, operation, offer, basisSubscriptionId, basisExpiresAt, status, createdAt, expiresAt, policyState, policySnapshot]
       properties:
         id: {type: string, format: uuid}
         farmId: {type: string, format: uuid}
         planVersion: {type: integer, format: int64, minimum: 0}
+        policyState: {$ref: './openapi-subscription-entitlements-v1.yaml#/components/schemas/PolicyState'}
+        policySnapshot:
+          $ref: './openapi-subscription-entitlements-v1.yaml#/components/schemas/NullableSnapshot'
+          description: Immutable purchased policy, independent of offer marketing metadata; null for legacy/unconfigured history, never implicit unlimited
         operation: {type: string, enum: [PURCHASE, RENEW, CHANGE]}
         offer:
           type: object

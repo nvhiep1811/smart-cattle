@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class SupportTicketService {
     private final CattleCommandGuard guard;
     private final SupportTicketRepository tickets;
+    private final SupportTicketEmailPublisher emails;
     private final Validator validator;
     private final SupportTicketPolicy policy;
 
@@ -42,7 +43,9 @@ public class SupportTicketService {
                 throw new AppException(ErrorCode.SUPPORT_TICKET_QUOTA_EXCEEDED,
                         "Daily limit of " + policy.dailyLimit() + " support tickets reached");
             }
-            return tickets.create(farm, creator, normalized);
+            Detail created = tickets.create(farm, creator, normalized);
+            emails.created(created.id());
+            return created;
         });
     }
 

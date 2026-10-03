@@ -10,6 +10,9 @@ import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.Sex;
 import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.Status;
 import com.smartcattle.core_service.domain.cattle.repository.CattleRepository;
 import com.smartcattle.core_service.domain.farm.entity.FarmMembership;
+import com.smartcattle.core_service.domain.subscription.usage.AiAdmissionHandle;
+import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.Accepted;
+import com.smartcattle.core_service.domain.subscription.usage.AiUsageService;
 import com.smartcattle.core_service.integration.ai.VisionClient;
 import com.smartcattle.core_service.integration.ai.VisionResult;
 import org.junit.jupiter.api.BeforeEach;
@@ -20,6 +23,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.mock.web.MockMultipartFile;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -45,6 +49,10 @@ class DiagnosisServiceTest {
     private final DiagnosisPreviewRepository previews = mock(DiagnosisPreviewRepository.class);
     private final DiagnosisRecordRepository records = mock(DiagnosisRecordRepository.class);
     private final DiagnosisPersistenceService persistence = mock(DiagnosisPersistenceService.class);
+    private final AiUsageService usage = mock(AiUsageService.class);
+    private final AiAdmissionHandle handle = mock(AiAdmissionHandle.class);
+    private static final UUID OPERATION = UUID.fromString("44444444-4444-4444-4444-444444444444");
+    private DiagnosisPreview uploadIntent;
     private DiagnosisService service;
 
     @BeforeEach
@@ -55,9 +63,17 @@ class DiagnosisServiceTest {
         when(membership.getUser()).thenReturn(user);
         when(access.require(FARM, false)).thenReturn(membership);
         when(cattle.get(FARM, CATTLE)).thenReturn(activeCattle());
-        when(previews.markStorageReady(any(DiagnosisPreview.class), any(Instant.class))).thenReturn(true);
+        when(handle.operationId()).thenReturn(OPERATION);
+        when(usage.admit(any())).thenReturn(new Accepted(handle));
+        when(usage.dispatch(handle)).thenReturn(true);
+        doAnswer(invocation -> { uploadIntent = invocation.getArgument(0); return null; })
+                .when(previews).insert(any(DiagnosisPreview.class));
+        when(persistence.finalizeMeteredPreview(eq(handle), eq(OPERATION), any()))
+                .thenAnswer(invocation -> new DiagnosisDtos.PreviewResponse(uploadIntent.id(), uploadIntent.cattleId(),
+                        uploadIntent.result(), uploadIntent.createdAt(), uploadIntent.expiresAt(), true));
         service = new DiagnosisService(access, cattle, vision, storage, previews, records, persistence,
-            new DiagnosisProperties(Duration.ofMinutes(15), Duration.ofSeconds(30), 5 * 1024 * 1024));
+            new DiagnosisProperties(Duration.ofMinutes(15), Duration.ofSeconds(30), 5 * 1024 * 1024),
+            usage, Clock.systemUTC());
     }
 
     @Test
@@ -69,13 +85,14 @@ class DiagnosisServiceTest {
             .thenAnswer(invocation -> new DiagnosisImageStorage.StoredImage(
                 invocation.getArgument(0), "image/png", image.length));
 
-        var response = service.preview(FARM, CATTLE, multipart, "observe lesion");
+        var response = service.preview(FARM, CATTLE, multipart, "observe lesion", "retry-key");
 
         assertThat(response.cattleId()).isEqualTo(CATTLE);
         assertThat(response.result()).isEqualTo(RESULT);
         assertThat(response.canSave()).isTrue();
         verify(previews).insert(any(DiagnosisPreview.class));
-        verifyNoInteractions(records, persistence);
+        verifyNoInteractions(records);
+        verify(persistence).finalizeMeteredPreview(eq(handle), eq(OPERATION), any());
     }
 
     @Test
@@ -87,14 +104,15 @@ class DiagnosisServiceTest {
             .thenAnswer(invocation -> new DiagnosisImageStorage.StoredImage(
                 invocation.getArgument(0), "image/png", image.length));
 
-        service.preview(FARM, CATTLE, multipart, null);
+        service.preview(FARM, CATTLE, multipart, null, "retry-key");
 
         InOrder order = inOrder(previews, storage);
         ArgumentCaptor<DiagnosisPreview> intent = ArgumentCaptor.forClass(DiagnosisPreview.class);
         order.verify(previews).insert(intent.capture());
         order.verify(storage).putTemporary(anyString(), eq(image), eq("image/png"));
         assertThat(intent.getValue().storageState()).isEqualTo(DiagnosisPreview.StorageState.UPLOADING);
-        verify(previews).markStorageReady(eq(intent.getValue()), any(Instant.class));
+        verify(persistence).finalizeMeteredPreview(eq(handle), eq(intent.getValue().id()), any(Instant.class));
+        verify(previews, never()).markStorageReady(any(), any());
     }
 
     @Test
@@ -106,8 +124,8 @@ class DiagnosisServiceTest {
         when(vision.diagnose(image, "image/png")).thenReturn(RESULT);
         doThrow(persistenceFailure).when(previews).insert(any(DiagnosisPreview.class));
 
-        assertThatThrownBy(() -> service.preview(FARM, CATTLE, multipart, null))
-            .isSameAs(persistenceFailure);
+        assertThatThrownBy(() -> service.preview(FARM, CATTLE, multipart, null, "retry-key"))
+            .isInstanceOfSatisfying(AppException.class, ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.SERVICE_UNAVAILABLE));
 
         verify(previews).insert(any(DiagnosisPreview.class));
         verifyNoInteractions(storage);
@@ -121,13 +139,14 @@ class DiagnosisServiceTest {
         DiagnosisStorageException storageFailure = new DiagnosisStorageException(DiagnosisStorageException.Reason.TIMEOUT);
         doThrow(storageFailure).when(storage).putTemporary(anyString(), eq(image), eq("image/png"));
 
-        assertThatThrownBy(() -> service.preview(FARM, CATTLE, multipart, null))
+        assertThatThrownBy(() -> service.preview(FARM, CATTLE, multipart, null, "retry-key"))
             .isInstanceOf(AppException.class);
 
         ArgumentCaptor<DiagnosisPreview> intent = ArgumentCaptor.forClass(DiagnosisPreview.class);
         verify(previews).insert(intent.capture());
         assertThat(intent.getValue().storageState()).isEqualTo(DiagnosisPreview.StorageState.UPLOADING);
-        verify(previews).markCleanupPending(eq(FARM), eq(USER), eq(intent.getValue().id()), any(Instant.class));
+        // An uncertain PUT keeps its existing lease so cleanup cannot race an in-flight upload.
+        verify(previews, never()).markCleanupPending(any(), any(), any(), any());
     }
 
     @Test
@@ -139,7 +158,7 @@ class DiagnosisServiceTest {
             .thenAnswer(invocation -> new DiagnosisImageStorage.StoredImage(
                 invocation.getArgument(0), "image/png", image.length));
 
-        assertThatThrownBy(() -> service.preview(FARM, CATTLE, multipart, "n".repeat(1001)))
+        assertThatThrownBy(() -> service.preview(FARM, CATTLE, multipart, "n".repeat(1001), "retry-key"))
             .isInstanceOfSatisfying(AppException.class,
                 exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.INVALID_INPUT))
             .hasMessage("Note is too long");
@@ -157,7 +176,7 @@ class DiagnosisServiceTest {
             .thenAnswer(invocation -> new DiagnosisImageStorage.StoredImage(
                 invocation.getArgument(0), "image/png", image.length));
 
-        service.preview(FARM, CATTLE, multipart, note);
+        service.preview(FARM, CATTLE, multipart, note, "retry-key");
 
         ArgumentCaptor<DiagnosisPreview> preview = ArgumentCaptor.forClass(DiagnosisPreview.class);
         verify(previews).insert(preview.capture());
@@ -168,7 +187,7 @@ class DiagnosisServiceTest {
     void previewKeepsMalformedImageValidationAheadOfOversizedNoteValidation() {
         var multipart = new MockMultipartFile("image", "skin.png", "image/png", new byte[]{1, 2, 3});
 
-        assertThatThrownBy(() -> service.preview(FARM, CATTLE, multipart, "n".repeat(1001)))
+        assertThatThrownBy(() -> service.preview(FARM, CATTLE, multipart, "n".repeat(1001), "retry-key"))
             .isInstanceOf(AppException.class)
             .hasMessage("Image content does not match its media type");
 
@@ -180,7 +199,7 @@ class DiagnosisServiceTest {
         when(cattle.get(FARM, CATTLE)).thenReturn(cattle(Status.EXITED));
         var image = new MockMultipartFile("image", "skin.png", "image/png", png());
 
-        assertThatThrownBy(() -> service.preview(FARM, CATTLE, image, null))
+        assertThatThrownBy(() -> service.preview(FARM, CATTLE, image, null, "retry-key"))
             .isInstanceOf(AppException.class);
         verifyNoInteractions(vision, storage, previews);
     }

@@ -8,9 +8,16 @@ import com.smartcattle.core_service.domain.agent.AgentDtos.AgentTurn;
 import com.smartcattle.core_service.domain.agent.AgentDtos.Message;
 import com.smartcattle.core_service.domain.agent.AgentDtos.MessageRequest;
 import com.smartcattle.core_service.domain.agent.AgentDtos.ReplyKind;
+import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.Capability;
+import com.smartcattle.core_service.domain.subscription.entitlement.SubscriptionFeatureGuard;
+import com.smartcattle.core_service.domain.subscription.usage.AiAdmissionHandle;
+import com.smartcattle.core_service.domain.subscription.usage.AiRequestFingerprint;
+import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiOperationKind;
+import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiRequest;
+import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.Replay;
+import com.smartcattle.core_service.domain.subscription.usage.AiUsageService;
+import com.smartcattle.core_service.integration.ai.AiFailureEvidence;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,7 +26,6 @@ import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
-@Slf4j
 public class AgentConversationService {
     private static final String PLANNER_FAILURE_REPLY =
             "AI Agent hiện không thể xử lý yêu cầu. Vui lòng thử lại sau.";
@@ -27,10 +33,16 @@ public class AgentConversationService {
     private final AgentConversationRepository conversations;
     private final AgentIntentPlanner planner;
     private final AgentReadTools tools;
+    private final SubscriptionFeatureGuard features;
+    private final AiUsageService usage;
+    private final AgentMessagePersistence persistence;
+    private final AgentUsageFailures failures;
 
     @Transactional
     public Conversation create(UUID farmId) {
-        return conversations.create(farmId, user(farmId));
+        UUID actorId = user(farmId);
+        features.requireCapability(farmId, Capability.AI_AGENT);
+        return conversations.create(farmId, actorId);
     }
 
     @Transactional(readOnly = true)
@@ -38,7 +50,7 @@ public class AgentConversationService {
         return conversations.get(farmId, user(farmId), id);
     }
 
-    public Message send(UUID farmId, UUID conversationId, MessageRequest request) {
+    public Message send(UUID farmId, UUID conversationId, MessageRequest request, String requestKey) {
         if (request == null || request.content() == null || request.content().isBlank()
                 || request.content().length() > 2000 || request.content().indexOf('\0') >= 0) {
             throw new AppException(ErrorCode.INVALID_INPUT, "Invalid agent message");
@@ -50,27 +62,36 @@ public class AgentConversationService {
         }
         UUID userId = user(farmId);
         conversations.get(farmId, userId, conversationId);
-
-        List<String> history = conversations.recentUserText(farmId, userId, conversationId).stream()
-                .filter(message -> !AgentPromptPrivacyPolicy.containsSensitiveData(message)).toList();
-        AgentIntent intent;
+        var admission = usage.admit(new AiRequest(farmId, userId, AiOperationKind.AGENT_MESSAGE,
+                conversationId, requestKey, AiRequestFingerprint.agent(AiOperationKind.AGENT_MESSAGE, conversationId, prompt)));
+        if (admission instanceof Replay replay) return persistence.replay(farmId, userId, conversationId, replay.result());
+        AiAdmissionHandle handle = AgentUsageFailures.accepted(admission);
+        AiFailureEvidence evidence = AiFailureEvidence.NO_DISPATCH;
+        boolean plannerFinished = false;
         try {
-            intent = planner.plan(prompt, history);
+            if (!usage.dispatch(handle)) throw new AppException(ErrorCode.AI_REQUEST_EXPIRED);
+            List<String> history = conversations.recentUserText(farmId, userId, conversationId).stream()
+                    .filter(message -> !AgentPromptPrivacyPolicy.containsSensitiveData(message)).toList();
+            evidence = AiFailureEvidence.UNKNOWN;
+            AgentIntent intent = planner.plan(prompt, history);
+            evidence = AiFailureEvidence.COMPLETE_NO_RESULT;
             if (intent == null || intent.kind() == null) {
                 throw new AppException(ErrorCode.SERVICE_UNAVAILABLE, "Agent planner returned no safe intent");
             }
-        } catch (AppException error) {
-            if (error.getErrorCode() != ErrorCode.SERVICE_UNAVAILABLE) throw error;
+            plannerFinished = true;
+            AgentTurn turn = turn(farmId, intent);
             user(farmId);
-            try {
-                conversations.saveExchange(farmId, userId, conversationId, prompt,
-                        new AgentTurn(ReplyKind.FAILURE, null, PLANNER_FAILURE_REPLY, null, null));
-            } catch (DataAccessException persistenceError) {
-                log.warn("Could not persist AI Agent planner failure exchange");
-            }
-            throw new AppException(ErrorCode.SERVICE_UNAVAILABLE);
+            return persistence.complete(handle, conversationId, prompt, turn);
+        } catch (RuntimeException error) {
+            Runnable history = plannerFinished ? null : () -> conversations.saveExchange(
+                    farmId, userId, conversationId, prompt,
+                    new AgentTurn(ReplyKind.FAILURE, null, PLANNER_FAILURE_REPLY, null, null));
+            throw failures.settle(handle, error, evidence, history);
         }
-        AgentTurn turn = switch (intent.kind()) {
+    }
+
+    private AgentTurn turn(UUID farmId, AgentIntent intent) {
+        return switch (intent.kind()) {
             case READ -> {
                 AgentReadTools.Result result = tools.execute(farmId, intent);
                 yield new AgentTurn(ReplyKind.READ, result.toolName(), result.reply(),
@@ -88,8 +109,6 @@ public class AgentConversationService {
                     "Agent planner returned an invalid reply kind");
         };
 
-        user(farmId);
-        return conversations.saveExchange(farmId, userId, conversationId, prompt, turn);
     }
 
     private static AgentTurn noToolTurn(AgentIntent intent, ReplyKind kind, String reply) {

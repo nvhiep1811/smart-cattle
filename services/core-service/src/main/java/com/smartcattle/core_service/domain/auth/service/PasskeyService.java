@@ -46,6 +46,7 @@ public class PasskeyService {
     private final WebAuthnCredentialRepository webAuthnCredentialRepository;
     private final StringRedisTemplate stringRedisTemplate;
     private final ObjectMapper objectMapper;
+    private final AuthEmailNotices emailNotices;
 
     @Data
     @NoArgsConstructor
@@ -190,7 +191,9 @@ public class PasskeyService {
                 .deviceId(deviceId != null && !deviceId.isBlank() ? deviceId.trim() : null)
                 .build();
 
-        return webAuthnCredentialRepository.save(credential);
+        WebAuthnCredential saved = webAuthnCredentialRepository.save(credential);
+        emailNotices.securityEvent(user, "PASSKEY_ADDED");
+        return saved;
     }
 
     public PasskeyLoginOptionsResponse createLoginOptions(PasskeyLoginOptionsRequest request, HttpServletRequest httpRequest) {

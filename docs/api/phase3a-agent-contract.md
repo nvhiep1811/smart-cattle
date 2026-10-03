@@ -115,6 +115,20 @@ Response dùng `ApiResponse<T>` hiện hành (`success`, `code`, `message`, `dat
 (nullable, chỉ có kết quả khi thành công). Lỗi dùng envelope lỗi chung,
 không có trường lỗi riêng trong proposal. Không trả secret, token hoặc dữ liệu ngoài tenant scope.
 
+Hai POST inference `/messages` và `/action-drafts` bắt buộc `Idempotency-Key` dạng
+`YYYY-MM:<UUID>` theo tháng UTC của server. Retry giữ nguyên key và payload, kể cả
+khi sang tháng mới; thành công được replay cùng resource, không gọi lại provider.
+`409 AI_REQUEST_IN_PROGRESS` trả riêng `{operationId, deadline}` trong `data` và
+`Retry-After` 1–5 giây, đọc được qua CORS. Không tự đổi key khi pending/uncertain.
+Không áp dụng yêu cầu header inference này cho create/confirm/reject/execute proposal.
+Usage tháng nằm trong entitlement của farm. Poll operation ở
+`GET /farms/{farmId}/ai-requests/{operationId}` bằng chính người gọi; response chỉ có
+trạng thái/reference, không chứa nội dung AI. Messages 20/phút và drafts 10/phút
+kiểm tra cả IP và tài khoản; đổi IP/farm không reset cửa sổ tài khoản. Retry vẫn có
+thể nhận 429 nhưng không tính thêm inference. Xem [hướng dẫn usage/status](subscription-entitlements-handoff.md#usage-tháng-và-status-riêng-của-người-gọi).
+Phần quota tháng đang triển khai Task 7–8; chưa xem contract usage/status hoặc rollout
+ENFORCE là đã bàn giao hoàn chỉnh.
+
 Route proposal có cấu trúc của 3A.2 vẫn chỉ chấp nhận `care_schedule.create`;
 route `/action-drafts` riêng mới phân tích ngôn ngữ tự nhiên cho tám tool. Proposal hết hạn sau 10 phút theo đồng hồ PostgreSQL;
 confirm/reject xung đột hoặc quá hạn trả 409. `CONFIRMED_PENDING_EXECUTION` không đồng nghĩa

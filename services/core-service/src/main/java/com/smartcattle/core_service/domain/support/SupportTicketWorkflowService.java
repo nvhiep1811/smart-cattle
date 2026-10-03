@@ -33,6 +33,7 @@ public class SupportTicketWorkflowService {
     private final SupportTicketRepository tickets;
     private final SupportTicketWorkflowRepository workflow;
     private final SupportTicketNotificationRepository notifications;
+    private final SupportTicketEmailPublisher emails;
     private final Validator validator;
     private final SupportTicketPolicy policy;
 
@@ -111,7 +112,10 @@ public class SupportTicketWorkflowService {
         }
         Message message = workflow.insertMessage(before, actor, key, content);
         workflow.updateAndAudit(before, actor, "REPLY", before.status(), before.assignee());
-        if (adminReply) notifications.changed(before.id(), actor, Event.REPLY);
+        if (adminReply) {
+            notifications.changed(before.id(), actor, Event.REPLY);
+            emails.adminUpdated(before.id(), "reply:" + message.id(), "ADMIN_REPLY");
+        }
         return message;
     }
 
@@ -150,6 +154,7 @@ public class SupportTicketWorkflowService {
         if (!allowed) throw new AppException(ErrorCode.CONFLICT, "Ticket status transition is not allowed");
         workflow.updateAndAudit(before, actor, "CHANGE_STATUS", request.status(), before.assignee());
         notifications.changed(before.id(), actor, Event.STATUS_CHANGED);
+        emails.adminUpdated(before.id(), "status:" + (before.version() + 1), request.status().name());
         return tickets.findAdmin(id).orElseThrow(SupportTicketNotFoundException::new);
     }
 

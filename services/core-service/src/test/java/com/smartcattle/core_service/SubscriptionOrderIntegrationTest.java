@@ -95,13 +95,25 @@ class SubscriptionOrderIntegrationTest {
                 .contentType("application/json").content(body(p, 0, "PURCHASE"))).andExpect(status().isForbidden());
     }
 
+    @Test void schemaOneCannotPrepareNewOrderEvenInOffMode() throws Exception {
+        Actor owner = actor(); UUID selected = plan();
+        jdbc.update("""
+                UPDATE service_plans SET entitlement_policy=
+                    '{"schemaVersion":1,"capabilities":["AI_AGENT"],"limits":{"activeCattle":50,"workerSeats":10}}'::jsonb
+                WHERE id=?
+                """, selected);
+        mvc.perform(post(owner.route()).header("Authorization", owner.token()).header("Idempotency-Key", "old-policy")
+                .contentType("application/json").content(body(selected, 0, "PURCHASE"))).andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM subscription_orders WHERE farm_id=?", Long.class, owner.farm())).isZero();
+    }
+
     record Actor(UUID farm, UUID user, String token) {
         String route() { return "/farms/" + farm + "/subscription/orders"; }
     }
 
     private Actor actor() throws Exception {
         String name = "order_" + UUID.randomUUID().toString().replace("-", "");
-        JsonNode data = json.readTree(mvc.perform(post("/onboarding/farms")
+        JsonNode data = json.readTree(mvc.perform(post("/test/farms")
                 .with(r -> { r.setRemoteAddr(name); return r; }).contentType("application/json")
                 .content(json.writeValueAsString(Map.of("username", name, "email", name + "@example.test",
                         "password", "StrongPass!123", "farmName", "Order test farm"))))
@@ -116,6 +128,7 @@ class SubscriptionOrderIntegrationTest {
                 INSERT INTO service_plans(id,code,name,price,currency,billing_period_months,status,features,limits)
                 VALUES (?,?,'Paid offer',250000,'VND',3,'ACTIVE','["REPORTING"]','{"cattle":50}')
                 """, id, "ORDER_" + id.toString().replace("-", ""));
+        EntitlementTestFixtures.configure(jdbc, id);
         return id;
     }
 
@@ -133,11 +146,27 @@ class SubscriptionOrderIntegrationTest {
         Actor a = actor(); UUID p = plan(); String key = UUID.randomUUID().toString();
         JsonNode first = prepare(a, key, p, "PURCHASE");
         assertThat(first.path("status").asText()).isEqualTo("PREPARED");
+        assertThat(first.path("policyState").asText()).isEqualTo("EXPLICIT");
+        assertThat(first.at("/policySnapshot/planId").asText()).isEqualTo(p.toString());
+        assertThat(first.at("/policySnapshot/policyRevision").asLong()).isEqualTo(1L);
+        assertThat(first.at("/policySnapshot/policy/limits/activeCattle").asLong()).isEqualTo(50L);
         assertThat(first.path("offer").path("price").decimalValue()).isEqualByComparingTo("250000");
         assertThat(first.path("offer").path("billingPeriodMonths").asInt()).isEqualTo(3);
         assertThat(first.path("offer").path("limits").path("cattle").asInt()).isEqualTo(50);
+        UUID orderId = UUID.fromString(first.path("id").asText());
+        assertThat(jdbc.queryForObject("SELECT entitlement_policy_origin FROM subscription_orders WHERE id=?",
+                String.class, orderId)).isEqualTo("EXPLICIT");
+        assertThat(jdbc.queryForObject("SELECT entitlement_policy_revision FROM subscription_orders WHERE id=?",
+                Long.class, orderId)).isEqualTo(1L);
+        assertThat(jdbc.queryForObject("SELECT entitlement_policy_snapshot->'limits'->>'activeCattle' FROM subscription_orders WHERE id=?",
+                String.class, orderId)).isEqualTo("50");
+        jdbc.update("UPDATE service_plans SET entitlement_policy=NULL,entitlement_policy_revision=0 WHERE id=?", p);
         jdbc.update("UPDATE service_plans SET name='Changed',price=900000,status='DISABLED',version=version+1 WHERE id=?", p);
         assertThat(prepare(a, key, p, "PURCHASE")).isEqualTo(first);
+        assertThat(jdbc.queryForObject("SELECT entitlement_policy_revision FROM subscription_orders WHERE id=?",
+                Long.class, orderId)).isEqualTo(1L);
+        assertThat(jdbc.queryForObject("SELECT entitlement_policy_snapshot->'limits'->>'activeCattle' FROM subscription_orders WHERE id=?",
+                String.class, orderId)).isEqualTo("50");
         JsonNode fetched = json.readTree(mvc.perform(get(a.route() + "/" + first.path("id").asText())
                 .header("Authorization", a.token())).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString()).path("data");
@@ -145,6 +174,30 @@ class SubscriptionOrderIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM subscription_orders WHERE farm_id=?", Integer.class, a.farm())).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT service_plan_id::text FROM farm_subscriptions WHERE farm_id=? AND status='ACTIVE'", String.class, a.farm()))
                 .isEqualTo("00000000-0000-0000-0000-000000000001");
+    }
+
+    @Test void newCheckoutRejectsUnconfiguredPolicyWithoutCreatingAnOrderEvenWhenEnforcementIsOff() throws Exception {
+        Actor a = actor(); UUID p = plan();
+        jdbc.update("UPDATE service_plans SET entitlement_policy=NULL,entitlement_policy_revision=0 WHERE id=?", p);
+        mvc.perform(post(a.route()).header("Authorization", a.token()).header("Idempotency-Key", "no-policy")
+                .contentType("application/json").content(body(p, 0, "PURCHASE"))).andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM subscription_orders WHERE farm_id=?", Integer.class, a.farm()))
+                .isZero();
+    }
+
+    @Test void unconfiguredHistoricalOrderDoesNotInventAPurchasedPolicy() throws Exception {
+        Actor a = actor(); UUID p = plan();
+        JsonNode order = prepare(a, "historical", p, "PURCHASE");
+        UUID id = UUID.fromString(order.path("id").asText());
+        jdbc.update("""
+                UPDATE subscription_orders SET status='EXPIRED',entitlement_policy_origin='UNCONFIGURED',
+                    entitlement_policy_snapshot=NULL,entitlement_policy_revision=NULL WHERE id=?
+                """, id);
+        JsonNode read = json.readTree(mvc.perform(get(a.route() + "/" + id).header("Authorization", a.token()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).path("data");
+        assertThat(read.path("policyState").asText()).isEqualTo("UNCONFIGURED");
+        assertThat(read.path("policySnapshot").isNull()).isTrue();
+        assertThat(read.path("status").asText()).isEqualTo("EXPIRED");
     }
 
     @Test void rejectsChangedPayloadAndSecondUnresolvedOrder() throws Exception {

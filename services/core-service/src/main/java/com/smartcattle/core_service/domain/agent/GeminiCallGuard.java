@@ -2,6 +2,8 @@ package com.smartcattle.core_service.domain.agent;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
+import com.smartcattle.core_service.integration.ai.AiFailureEvidence;
+import com.smartcattle.core_service.integration.ai.AiProviderFailure;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
@@ -25,7 +27,8 @@ final class GeminiCallGuard {
         try {
             return circuit.executeSupplier(request);
         } catch (CallNotPermittedException exception) {
-            throw new AppException(ErrorCode.SERVICE_UNAVAILABLE, "Agent planner is temporarily unavailable");
+            throw new AiProviderFailure(ErrorCode.SERVICE_UNAVAILABLE,
+                    "Agent planner is temporarily unavailable", AiFailureEvidence.NO_DISPATCH);
         }
     }
 }

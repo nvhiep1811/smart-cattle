@@ -35,7 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Real transactions; every fixture and concurrent executor is local to one test. */
-@SpringBootTest
+@SpringBootTest(properties = "app.email.public-web-origin=https://smartcattle.test")
 @AutoConfigureMockMvc
 class SupportTicketNotificationIntegrationTest {
     @Autowired MockMvc mvc;
@@ -82,6 +82,7 @@ class SupportTicketNotificationIntegrationTest {
         reset(target);
         if (farm != null) jdbc.update("DELETE FROM notifications WHERE farm_id=?", farm);
         if (ticket != null) {
+            jdbc.update("DELETE FROM email_outbox WHERE idempotency_key LIKE ?", "support-ticket:" + ticket + ":%");
             jdbc.update("DELETE FROM support_ticket_audit_logs WHERE ticket_id=?", ticket);
             jdbc.update("DELETE FROM support_ticket_messages WHERE ticket_id=?", ticket);
             jdbc.update("DELETE FROM support_tickets WHERE id=?", ticket);
@@ -155,9 +156,13 @@ class SupportTicketNotificationIntegrationTest {
         assertThat(transition("RESOLVED", 2).getResponse().getStatus()).isEqualTo(200);
         assertThat(transition("CLOSED", 3).getResponse().getStatus()).isEqualTo(200);
         assertThat(count()).isEqualTo(4);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM email_outbox WHERE idempotency_key LIKE ?",
+                Long.class, "support-ticket:" + ticket + ":update:%")).isEqualTo(4);
         assertThat(reply("original").getResponse().getStatus()).isEqualTo(201);
         assertThat(reply("new").getResponse().getStatus()).isEqualTo(409);
         assertThat(count()).isEqualTo(4);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM email_outbox WHERE idempotency_key LIKE ?",
+                Long.class, "support-ticket:" + ticket + ":update:%")).isEqualTo(4);
     }
 
     @Test void memberReplyAssignmentAndClassificationDoNotNotify() throws Exception {

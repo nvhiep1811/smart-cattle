@@ -48,7 +48,7 @@ class DiagnosisPreviewPersistenceIntegrationTest {
 
     private Owner owner() throws Exception {
         String name = "preview_" + UUID.randomUUID().toString().replace("-", "");
-        JsonNode account = json.readTree(mvc.perform(post("/onboarding/farms").with(r -> {
+        JsonNode account = json.readTree(mvc.perform(post("/test/farms").with(r -> {
                 r.setRemoteAddr(name); return r;
             }).contentType("application/json").content(json.writeValueAsString(Map.of("username", name,
                 "email", name + "@example.test", "password", "StrongPass!123", "farmName", name))))

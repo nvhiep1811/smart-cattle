@@ -22,6 +22,7 @@ public class SubscriptionChangeActivationService {
 
     private final JdbcTemplate jdbc;
     private final PlatformTransactionManager transactionManager;
+    private final SubscriptionLifecycleEmailPublisher emails;
 
     public void activateDue() {
         TransactionTemplate transaction = new TransactionTemplate(transactionManager);
@@ -87,6 +88,7 @@ public class SubscriptionChangeActivationService {
                 jdbc.update("UPDATE farm_subscriptions SET expires_at=? WHERE id=? AND status='ACTIVE'",
                         Timestamp.from(locked.expiresAt()), active.id());
                 markApplied(locked.id());
+                emails.changeApplied(locked.farmId(), locked.id(), locked.planId(), locked.effectiveAt());
                 return;
             }
         }
@@ -103,6 +105,7 @@ public class SubscriptionChangeActivationService {
                 """, UUID.randomUUID(), locked.farmId(), locked.planId(), Timestamp.from(locked.effectiveAt()),
                 Timestamp.from(locked.expiresAt()));
         markApplied(locked.id());
+        emails.changeApplied(locked.farmId(), locked.id(), locked.planId(), locked.effectiveAt());
     }
 
     private void markApplied(UUID id) {

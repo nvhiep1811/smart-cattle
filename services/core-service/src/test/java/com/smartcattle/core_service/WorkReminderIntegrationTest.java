@@ -58,7 +58,7 @@ class WorkReminderIntegrationTest {
     record Actor(UUID user,UUID farm,UUID member) {}
     private Actor owner() throws Exception {
         String n="remind_"+UUID.randomUUID().toString().replace("-", "");
-        JsonNode d=json.readTree(mvc.perform(post("/onboarding/farms").with(r->{r.setRemoteAddr(n);return r;})
+        JsonNode d=json.readTree(mvc.perform(post("/test/farms").with(r->{r.setRemoteAddr(n);return r;})
                 .contentType("application/json").content(json.writeValueAsString(Map.of("username",n,"email",n+"@example.test",
                         "password","StrongPass!123","farmName",n))))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).path("data");

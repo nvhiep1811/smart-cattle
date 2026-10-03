@@ -12,9 +12,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.junit.jupiter.api.AfterAll;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.time.LocalDate;
@@ -40,8 +43,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.datasource.hikari.schema=phase3a3b_draft_verify",
         "APP_AGENT_ACTIONS_ENABLED=true"})
 @AutoConfigureMockMvc
-@Transactional
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class AgentActionDraftIntegrationTest {
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+    @DynamicPropertySource static void ownedSchema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+    @AfterAll static void cleanupSchema(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
+
     private static final AtomicInteger IP = new AtomicInteger();
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
@@ -908,6 +915,7 @@ class AgentActionDraftIntegrationTest {
         };
         for (String body : invalidBodies) {
             mvc.perform(post("/agent/conversations/{id}/action-drafts", conversation)
+                        .header("Idempotency-Key", AgentRetryTestFixtures.key())
                             .with(request -> { request.setRemoteAddr("198.51.100." + IP.incrementAndGet()); return request; })
                             .header("Authorization", "Bearer " + owner.token())
                             .header("X-Farm-Id", owner.farmId())
@@ -915,6 +923,7 @@ class AgentActionDraftIntegrationTest {
                     .andExpect(status().isBadRequest());
         }
         mvc.perform(post("/agent/conversations/{id}/action-drafts", conversation)
+                        .header("Idempotency-Key", AgentRetryTestFixtures.key())
                         .with(request -> { request.setRemoteAddr("198.51.100." + IP.incrementAndGet()); return request; })
                         .header("Authorization", "Bearer " + owner.token())
                         .contentType("application/json").content("{\"content\":\"Vệ sinh BO-01\"}"))
@@ -930,6 +939,7 @@ class AgentActionDraftIntegrationTest {
     private String draft(Actor actor, UUID selectedFarm, UUID conversation,
                          String content, int expectedStatus) throws Exception {
         return mvc.perform(post("/agent/conversations/{id}/action-drafts", conversation)
+                        .header("Idempotency-Key", AgentRetryTestFixtures.key())
                         .with(request -> { request.setRemoteAddr("198.51.100." + IP.incrementAndGet()); return request; })
                         .header("Authorization", "Bearer " + actor.token())
                         .header("X-Farm-Id", selectedFarm)
@@ -977,7 +987,7 @@ class AgentActionDraftIntegrationTest {
 
     private Actor owner() throws Exception {
         String name = "draft_" + UUID.randomUUID().toString().replace("-", "");
-        String response = mvc.perform(post("/onboarding/farms")
+        String response = mvc.perform(post("/test/farms")
                         .with(request -> { request.setRemoteAddr(name); return request; })
                         .contentType("application/json")
                         .content(json.writeValueAsString(Map.of("username", name, "email", name + "@example.test",

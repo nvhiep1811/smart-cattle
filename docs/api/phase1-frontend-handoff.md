@@ -2,6 +2,10 @@
 
 Tài liệu này là điểm vào cho FE khi tích hợp các chức năng đã xây dựng trong Phase 1. OpenAPI và ghi chú theo từng lát cắt mới là nguồn chính xác cho request/response; trang này chỉ gom phạm vi, cách kết nối và các lưu ý dễ gây lỗi.
 
+## Cập nhật auth/onboarding
+
+[Module email hiện hành](core-email-module-handoff.md) thay thế luồng đăng ký cũ trả session ngay: đăng ký trang trại trả 202, xác minh email mới cấp session; nhân viên nhận lời mời và tự chọn mật khẩu. Response không còn `mustChangePassword` hay role tài khoản legacy. Fixture test/demo không thay thế các endpoint thật trong OpenAPI.
+
 ## Phạm vi đã có
 
 - Xác thực, thông tin người dùng/trang trại, quản lý chuồng, đợt nuôi và vòng đời cá thể bò: [OpenAPI Core](openapi-core-v1.yaml), [hướng dẫn Phase 1C và fixture demo](phase1c-frontend-handoff.md).

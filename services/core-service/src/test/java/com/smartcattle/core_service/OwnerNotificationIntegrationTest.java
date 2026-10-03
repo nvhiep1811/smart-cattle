@@ -41,7 +41,7 @@ class OwnerNotificationIntegrationTest {
 
     Actor owner() throws Exception {
         String name="notice_"+UUID.randomUUID().toString().replace("-", "");
-        var response=mvc.perform(post("/onboarding/farms").with(r->{r.setRemoteAddr(name);return r;})
+        var response=mvc.perform(post("/test/farms").with(r->{r.setRemoteAddr(name);return r;})
                 .contentType("application/json").content(json.writeValueAsString(Map.of("username",name,
                         "email",name+"@example.test","password","StrongPass!123","farmName",name))))
                 .andExpect(status().isCreated()).andReturn().getResponse();

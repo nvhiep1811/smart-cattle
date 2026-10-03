@@ -26,6 +26,7 @@ public class SubscriptionCancellationService {
     private final SubscriptionReadRepository subscriptions;
     private final SubscriptionOrderRepository orders;
     private final SubscriptionCancellationRepository cancellations;
+    private final SubscriptionLifecycleEmailPublisher emails;
 
     @Transactional
     public SubscriptionCancellationDto schedule(UUID farm, String key, SubscriptionCancellationRequest request) {
@@ -44,7 +45,9 @@ public class SubscriptionCancellationService {
                     }
                     if (cancellations.hasScheduled(farm)) throw conflict("Cancellation is already scheduled");
                     UUID actor = access.require(farm, true).getUser().getId();
-                    return cancellations.insert(farm, actor, active.id(), active.expiresAt(), now);
+                    SubscriptionCancellationDto scheduled = cancellations.insert(farm, actor, active.id(), active.expiresAt(), now);
+                    emails.cancellationScheduled(farm, scheduled.id(), scheduled.effectiveAt());
+                    return scheduled;
                 });
     }
 

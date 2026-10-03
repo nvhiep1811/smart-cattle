@@ -13,6 +13,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -22,6 +23,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {
+        "spring.flyway.default-schema=payos_webhook_verify",
+        "spring.jpa.properties.hibernate.default_schema=payos_webhook_verify",
+        "spring.datasource.hikari.schema=payos_webhook_verify",
         "app.payos.enabled=true",
         "app.payos.client-id=test-client-id",
         "app.payos.api-key=test-api-key",
@@ -31,6 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "app.payos.channel=payos-test"
 })
 @AutoConfigureMockMvc
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @Transactional
 class PayOsWebhookIntegrationTest {
     private static final String CHECKSUM_KEY = "test-checksum-key";

@@ -44,7 +44,7 @@ class GrowthReportIntegrationTest {
     Actor owner() throws Exception {
         assertThat(jdbc.queryForObject("select current_schema()", String.class)).isEqualTo("phase2a4d_growth_verify");
         String name = "growth_" + UUID.randomUUID().toString().replace("-", "");
-        var data = call(post("/onboarding/farms").with(r -> { r.setRemoteAddr(name); return r; }),
+        var data = call(post("/test/farms").with(r -> { r.setRemoteAddr(name); return r; }),
                 Map.of("username", name, "email", name + "@example.test", "password", "StrongPass!123", "farmName", name), 201);
         return new Actor(data.path("token").asText(), UUID.fromString(data.at("/user/memberships/0/farmId").asText()),
                 UUID.fromString(data.at("/user/id").asText()));

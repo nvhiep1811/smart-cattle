@@ -102,18 +102,36 @@ public class AgentConversationRepository {
     }
 
     @Transactional
-    public void saveDraftExchange(UUID farmId, UUID userId, UUID conversationId,
+    public UUID saveDraftExchange(UUID farmId, UUID userId, UUID conversationId,
                                   String prompt, String safeReply) {
         lockForTwoMessages(farmId, userId, conversationId);
         jdbc.update("""
                 INSERT INTO agent_messages(id,conversation_id,farm_id,role,content,created_at)
                 VALUES (?,?,?,'USER',?,clock_timestamp())
                 """, UUID.randomUUID(), conversationId, farmId, prompt);
+        UUID assistantId = UUID.randomUUID();
         jdbc.update("""
                 INSERT INTO agent_messages(id,conversation_id,farm_id,role,content,created_at)
                 VALUES (?,?,?,'ASSISTANT',?,clock_timestamp())
-                """, UUID.randomUUID(), conversationId, farmId, safeReply);
+                """, assistantId, conversationId, farmId, safeReply);
         jdbc.update("UPDATE agent_conversations SET updated_at=clock_timestamp() WHERE id=?", conversationId);
+        return assistantId;
+    }
+
+    @Transactional(readOnly = true)
+    public void requireDraftMessage(UUID farmId, UUID userId, UUID conversationId, UUID messageId) {
+        Boolean owned = jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM agent_messages m
+                    JOIN agent_conversations c ON c.id=m.conversation_id AND c.farm_id=m.farm_id
+                    JOIN farms f ON f.id=c.farm_id
+                    JOIN farm_memberships fm ON fm.farm_id=f.id AND fm.user_id=c.created_by
+                    JOIN users u ON u.id=fm.user_id
+                    WHERE m.id=? AND c.id=? AND c.farm_id=? AND c.created_by=?
+                        AND m.role='ASSISTANT' AND m.reply_kind IS NULL
+                        AND f.status='ACTIVE' AND fm.status='ACTIVE'
+                        AND fm.farm_role IN ('FARM_OWNER','FIELD_WORKER') AND u.enabled=true AND u.platform_role IS NULL)
+                """, Boolean.class, messageId, conversationId, farmId, userId);
+        if (!Boolean.TRUE.equals(owned)) throw new AgentConversationNotFoundException();
     }
 
     private void lockForTwoMessages(UUID farmId, UUID userId, UUID conversationId) {
@@ -151,6 +169,29 @@ public class AgentConversationRepository {
                 row.getString("content"), row.getString("tool_name"), decode(row.getString("tool_result")),
                 decodeKind(row.getString("reply_kind")), decodeSources(row.getString("source_refs")),
                 row.getObject("created_at", Timestamp.class).toInstant()), id, conversationId).getFirst();
+    }
+
+    /** Exact saved result lookup, not the conversation's bounded recent-history window. */
+    @Transactional(readOnly = true)
+    public Message getMessage(UUID farmId, UUID actorId, UUID conversationId, UUID messageId) {
+        return jdbc.query("""
+                SELECT m.id,m.role,m.content,m.tool_name,m.tool_result::text AS tool_result,
+                       m.reply_kind,m.source_refs::text AS source_refs,m.created_at
+                FROM agent_messages m
+                JOIN agent_conversations c ON c.id=m.conversation_id AND c.farm_id=m.farm_id
+                JOIN farms f ON f.id=c.farm_id
+                JOIN farm_memberships membership ON membership.farm_id=c.farm_id AND membership.user_id=c.created_by
+                JOIN users u ON u.id=c.created_by
+                WHERE m.id=? AND c.id=? AND c.farm_id=? AND c.created_by=?
+                  AND m.role='ASSISTANT' AND m.reply_kind IS NOT NULL AND m.reply_kind<>'FAILURE'
+                  AND f.status='ACTIVE' AND membership.status='ACTIVE'
+                  AND membership.farm_role IN ('FARM_OWNER','FIELD_WORKER')
+                  AND u.enabled=true AND u.platform_role IS NULL
+                """, (row, number) -> new Message(row.getObject("id", UUID.class), row.getString("role"),
+                row.getString("content"), row.getString("tool_name"), decode(row.getString("tool_result")),
+                decodeKind(row.getString("reply_kind")), decodeSources(row.getString("source_refs")),
+                row.getObject("created_at", Timestamp.class).toInstant()), messageId, conversationId, farmId, actorId)
+                .stream().findFirst().orElseThrow(AgentConversationNotFoundException::new);
     }
 
     private static ReplyKind decodeKind(String value) {

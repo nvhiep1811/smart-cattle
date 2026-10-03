@@ -178,7 +178,7 @@ class BarnOverviewIntegrationTest {
 
     Actor owner() throws Exception {
         String n = "barnov_" + UUID.randomUUID().toString().replace("-", "");
-        var d = call(post("/onboarding/farms").with(r -> { r.setRemoteAddr(n); return r; }),
+        var d = call(post("/test/farms").with(r -> { r.setRemoteAddr(n); return r; }),
                 Map.of("username", n, "email", n + "@example.test", "password", "StrongPass!123", "farmName", n), 201);
         Actor a = new Actor(d.path("token").asText(), UUID.fromString(d.at("/user/memberships/0/farmId").asText()),
                 UUID.fromString(d.at("/user/id").asText()));

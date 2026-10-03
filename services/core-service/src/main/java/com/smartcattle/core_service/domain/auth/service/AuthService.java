@@ -41,30 +41,7 @@ public class AuthService {
     private final FarmMembershipRepository memberships;
     private final PasswordResetDelivery resetDelivery;
     private final PasswordLoginThrottle passwordLoginThrottle;
-
-    @Transactional
-    public AuthResponse register(RegisterRequest request) {
-        request.setUsername(request.getUsername().trim());
-        request.setEmail(request.getEmail().trim().toLowerCase(Locale.ROOT));
-        if (userRepository.existsByUsername(request.getUsername())) {
-            throw new AppException(ErrorCode.USERNAME_ALREADY_EXISTS);
-        }
-        if (userRepository.existsByEmail(request.getEmail())) {
-            throw new AppException(ErrorCode.EMAIL_ALREADY_EXISTS);
-        }
-
-        User user = User.builder()
-                .username(request.getUsername())
-                .email(request.getEmail())
-                .password(passwordService.encode(request.getPassword()))
-                .displayName(request.getDisplayName() != null ? request.getDisplayName().trim() : request.getUsername())
-                .enabled(true)
-                .build();
-
-        user = userRepository.save(user);
-
-        return createAuthResponse(user);
-    }
+    private final AuthEmailNotices emailNotices;
 
     @Transactional
     public AuthResponse passwordLogin(PasswordLoginRequest request) {
@@ -81,7 +58,7 @@ public class AuthService {
             passwordLoginThrottle.checkAllowedForAccount(user.getId());
         }
 
-        if (user == null || !user.isEnabled()
+        if (user == null || !user.isEnabled() || !user.isEmailVerified()
                 || !passwordService.matches(request.getPassword(), user.getPassword())) {
             passwordLoginThrottle.recordFailure(identifier);
             if (user != null) {
@@ -99,6 +76,8 @@ public class AuthService {
     @Transactional
     public AuthResponse createAuthResponse(User user) {
         User currentUser = lockUserForUpdate(user.getId());
+        if (!currentUser.isEnabled() || !currentUser.isEmailVerified())
+            throw new AppException(ErrorCode.INVALID_CREDENTIALS);
         String accessToken = jwtService.generateToken(currentUser);
         RefreshToken refreshToken = createRefreshToken(currentUser);
 
@@ -151,7 +130,7 @@ public class AuthService {
             throw new AppException(ErrorCode.REFRESH_TOKEN_EXPIRED);
         }
 
-        if (!user.isEnabled()) {
+        if (!user.isEnabled() || !user.isEmailVerified()) {
             throw new AppException(ErrorCode.UNAUTHORIZED, "Account has been disabled. Please contact administrator.");
         }
 
@@ -205,11 +184,11 @@ public class AuthService {
         }
 
         currentUser.setPassword(passwordService.encode(request.getNewPassword()));
-        currentUser.setMustChangePassword(false);
         currentUser.setTokenVersion(currentUser.getTokenVersion() + 1);
         userRepository.save(currentUser);
 
         refreshTokenRepository.deleteByUser(currentUser);
+        emailNotices.securityEvent(currentUser, "PASSWORD_CHANGED");
     }
 
     @Transactional
@@ -244,9 +223,9 @@ public class AuthService {
     private void invalidateResetToken(String token, Throwable failure) {
         try {
             passwordResetRedisService.consumeResetToken(token);
-            log.warn("Password reset delivery failed; token invalidated: {}", failure.getMessage());
+            log.warn("Password reset delivery failed; token invalidated");
         } catch (RuntimeException cleanupFailure) {
-            log.error("Password reset delivery failed and token cleanup also failed", cleanupFailure);
+            log.error("Password reset delivery failed and token cleanup also failed");
         }
     }
 
@@ -260,20 +239,16 @@ public class AuthService {
         User user = lockUserForUpdate(userId);
 
         if (!user.isEnabled()) throw new AppException(ErrorCode.INVALID_RESET_TOKEN);
-        if (user.isMustChangePassword()
-                && passwordService.matches(request.getNewPassword(), user.getPassword())) {
-            throw new AppException(ErrorCode.INVALID_INPUT, "New password must differ from the temporary password");
-        }
         UUID consumedUserId = passwordResetRedisService.consumeResetToken(token)
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_RESET_TOKEN));
         if (!userId.equals(consumedUserId)) throw new AppException(ErrorCode.INVALID_RESET_TOKEN);
         user.setPassword(passwordService.encode(request.getNewPassword()));
-        user.setMustChangePassword(false);
         user.setTokenVersion(user.getTokenVersion() + 1);
         userRepository.save(user);
 
         // Revoke all active refresh sessions on all devices for safety
         refreshTokenRepository.deleteByUser(user);
+        emailNotices.passwordReset(user);
         log.info("Password successfully reset via Redis token for user {}", user.getUsername());
     }
 
@@ -304,6 +279,7 @@ public class AuthService {
         }
 
         webAuthnCredentialRepository.delete(credential);
+        emailNotices.securityEvent(credential.getUser(), "PASSKEY_REMOVED");
     }
 
     @Transactional(readOnly = true)
@@ -315,7 +291,6 @@ public class AuthService {
                 .email(user.getEmail())
                 .displayName(user.getDisplayName())
                 .hasPasskey(hasPasskey)
-                .mustChangePassword(user.isMustChangePassword())
                 .platformRole(user.getPlatformRole())
                 .memberships(memberships.findByUserId(user.getId()).stream()
                         .map(MembershipDto::from).toList())

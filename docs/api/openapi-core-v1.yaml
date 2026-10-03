@@ -115,6 +115,12 @@ paths:
     $ref: './openapi-service-plan-admin-v1.yaml#/paths/~1admin~1service-plans~1{id}'
   /admin/service-plans/{id}/status:
     $ref: './openapi-service-plan-admin-v1.yaml#/paths/~1admin~1service-plans~1{id}~1status'
+  /admin/service-plans/{id}/policy:
+    $ref: './openapi-subscription-entitlements-v1.yaml#/paths/~1admin~1service-plans~1{id}~1policy'
+  /farms/{farmId}/subscription/entitlements:
+    $ref: './openapi-subscription-entitlements-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1entitlements'
+  /farms/{farmId}/ai-requests/{operationId}:
+    $ref: './openapi-subscription-entitlements-v1.yaml#/paths/~1farms~1{farmId}~1ai-requests~1{operationId}'
   /service-plans:
     $ref: './openapi-service-plan-catalog-v1.yaml#/paths/~1service-plans'
   /provinces:
@@ -143,6 +149,10 @@ paths:
     $ref: './openapi-farm-workers-v1.yaml#/paths/~1farms~1{farmId}~1workers~1{membershipId}'
   /farms/{farmId}/workers/{membershipId}/status:
     $ref: './openapi-farm-workers-v1.yaml#/paths/~1farms~1{farmId}~1workers~1{membershipId}~1status'
+  /farms/{farmId}/workers/{membershipId}/invitation:
+    $ref: './openapi-farm-workers-v1.yaml#/paths/~1farms~1{farmId}~1workers~1{membershipId}~1invitation'
+  /auth/worker-invitations/accept:
+    $ref: './openapi-farm-workers-v1.yaml#/paths/~1auth~1worker-invitations~1accept'
   /sale-plans:
     $ref: './openapi-sale-plans-v1.yaml#/paths/~1sale-plans'
   /sale-plans/{id}:
@@ -332,8 +342,8 @@ paths:
       tags: [Farms]
       operationId: onboardFarm
       security: []
-      summary: Create owner, primary farm, membership and default subscription atomically
-      description: No paid-plan selection. A duplicate identity returns 409; clients must not blindly retry registration.
+      summary: Start farm registration with email verification
+      description: Stores a pending draft for up to 7 days and queues a 24-hour verification link. No user, farm, membership, subscription or session is created before verification. No paid-plan selection.
       requestBody:
         required: true
         content:
@@ -341,25 +351,73 @@ paths:
             schema:
               $ref: '#/components/schemas/OnboardingRequest'
       responses:
-        '201':
-          description: Farm and owner registered
+        '202':
+          description: Verification email queued; no access or refresh token
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AuthResponseEnvelope'
+                $ref: '#/components/schemas/OnboardingPendingEnvelope'
         '400':
           $ref: '#/components/responses/InvalidInput'
         '409':
           $ref: '#/components/responses/Conflict'
         '503':
           description: Default subscription configuration unavailable; entire operation rolled back
+  /auth/email/verification/confirm:
+    post:
+      tags: [Auth]
+      operationId: confirmFarmEmail
+      security: []
+      summary: Consume the single-use email token and complete farm registration
+      description: Token expires after 24 hours. On success, the user, farm, owner membership and default subscription are committed together, then a session is returned.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              additionalProperties: false
+              properties:
+                token: {type: string, minLength: 1}
+      responses:
+        '200':
+          description: Farm registered and session returned
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AuthResponseEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '413': {$ref: '#/components/responses/RequestTooLarge'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /auth/email/verification/resend:
+    post:
+      tags: [Auth]
+      operationId: resendFarmEmailVerification
+      security: []
+      summary: Request another verification link
+      description: Returns the same generic response even when no registration is pending. A new link invalidates the prior token.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              additionalProperties: false
+              properties:
+                email: {type: string, format: email}
+      responses:
+        '200': {description: Generic acknowledgement}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '413': {$ref: '#/components/responses/RequestTooLarge'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
   /auth/login:
     post:
       tags: [Auth]
       operationId: login
       security: []
       summary: Login with username/email and password
-      description: New FIELD_WORKER accounts return user.mustChangePassword=true and must change their temporary password before using protected APIs.
+      description: Invited FIELD_WORKER accounts cannot log in until the invitation is accepted and a password is chosen.
       requestBody:
         required: true
         content:
@@ -428,7 +486,7 @@ paths:
       tags: [Auth]
       operationId: changePassword
       summary: Change password and invalidate existing sessions
-      description: New password must differ from the current one. Clears mustChangePassword; client must log in again after success.
+      description: New password must differ from the current one; client must log in again after success.
       requestBody:
         required: true
         content:
@@ -531,7 +589,7 @@ paths:
       operationId: resetPassword
       security: []
       summary: Reset a password
-      description: A successful reset clears mustChangePassword. A temporary password cannot be reused as the new password.
+      description: A successful reset invalidates existing sessions; client must log in again.
       requestBody:
         required: true
         content:
@@ -1075,7 +1133,12 @@ paths:
       tags: [Cattle]
       operationId: createCattle
       summary: Create cattle and its initial intake atomically (owner only)
-      description: A single command creates an ACTIVE cattle and intake. Do not follow this request with POST intake.
+      description: >-
+        A single command creates an ACTIVE cattle and intake. Do not follow this request
+        with POST intake. In ENFORCE a new create atomically checks active-cattle capacity;
+        exhaustion returns 409 SUBSCRIPTION_LIMIT_EXCEEDED and unresolved policy returns
+        503 SUBSCRIPTION_POLICY_UNAVAILABLE. Authorized successful replay remains
+        available after downgrade; reading, care and reducing usage are not gated.
       parameters:
         - $ref: '#/components/parameters/FarmContext'
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -1098,6 +1161,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: './openapi-subscription-entitlements-v1.yaml#/components/responses/PolicyUnavailable'
   /cattle/{cattleId}:
     delete:
       tags: [Cattle]
@@ -1324,9 +1389,27 @@ paths:
       tags: [Diagnosis]
       operationId: createDiagnosisPreview
       summary: Analyze an image and create a saveable preliminary preview
-      description: Analysis creates only a technical preview. The client must call the save endpoint after explicit user confirmation to create permanent history.
+      description: >-
+        Analysis creates only a technical preview. The client must call the save endpoint
+        after explicit user confirmation to create permanent history. In ENFORCE a new
+        preview requires AI_VISION; missing capability returns 403
+        FEATURE_NOT_INCLUDED and unresolved policy returns 503
+        SUBSCRIPTION_POLICY_UNAVAILABLE before new inference/storage. Already admitted
+        inference may finish. History and saving an existing valid preview do not
+        require another inference or capability check; normal ownership/expiry checks apply.
+        Idempotency-Key is required. Retry with the same key, cattle, image bytes,
+        image media type and note; do not create a fresh key after a lost response.
+        Pending returns 409 AI_REQUEST_IN_PROGRESS with own operationId/deadline
+        and Retry-After. Successful replay returns the existing preview without
+        another inference or upload. Monthly exhaustion is AI_USAGE_LIMIT_EXCEEDED;
+        technical 429 remains separate. Saving does not consume a second AI unit.
+        Preview is limited by IP and authenticated account in independent sliding
+        windows (default 10/minute; app.ai.usage.vision-requests-per-minute).
+        Changing IP or farm does not reset the account window; shared NAT can hit
+        the IP ceiling. Redis/ledger failure returns 503 before outbound work.
       parameters:
         - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/AiRequestKey'
       requestBody:
         required: true
         content:
@@ -1353,10 +1436,17 @@ paths:
                 $ref: '#/components/schemas/DiagnosisPreviewEnvelope'
         '400':
           $ref: '#/components/responses/InvalidInput'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/AiRequestConflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ExternalUnavailable'
+          description: Provider/Redis/ledger unavailable or SUBSCRIPTION_POLICY_UNAVAILABLE; inspect the machine-readable code.
   /diagnoses/{id}/save:
     post:
       tags: [Diagnosis]
@@ -1427,6 +1517,19 @@ components:
         type: string
         minLength: 1
         maxLength: 128
+    AiRequestKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: >-
+        YYYY-MM followed by a colon and UUID. The month must be the server's current
+        UTC month for new work. Preserve key and original input on retries, including
+        across month rollover; an unknown old-month key is CONFLICT, not new inference.
+        Case-insensitive UUIDs are canonicalized. Missing/malformed key is INVALID_INPUT.
+      schema:
+        type: string
+        pattern: '^[0-9]{4}-(0[1-9]|1[0-2]):[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+      example: '2026-10:11111111-1111-4111-8111-111111111111'
     FarmId:
       name: farmId
       in: path
@@ -1464,6 +1567,31 @@ components:
         maximum: 50
         default: 20
   responses:
+    AiRequestConflict:
+      description: >-
+        AI_REQUEST_IN_PROGRESS has only the caller's operationId/deadline in data
+        and an advisory Retry-After (seconds, exposed by CORS). Keep the original
+        key/input. AI_REQUEST_EXPIRED, AI_USAGE_LIMIT_EXCEEDED and CONFLICT have
+        null data and no pending metadata. Never automatically rekey unresolved work.
+      headers:
+        Retry-After:
+          description: Present for pending work only; advisory polling delay, not permission to redispatch.
+          schema: {type: integer, minimum: 1, maximum: 5}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/AiRequestConflictEnvelope'}
+    RequestTooLarge:
+      description: REQUEST_TOO_LARGE; authentication/onboarding JSON body exceeds the configured limit (16 KiB by default), rejected before MVC parsing.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    TooManyRequests:
+      description: TOO_MANY_REQUESTS; rate limit or reconciliation cooldown reached. Back off before retrying.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
     InvalidInput:
       description: Invalid request
       content:
@@ -1477,7 +1605,7 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
     Forbidden:
-      description: Insufficient role/farm membership, or PASSWORD_CHANGE_REQUIRED for accounts still using a temporary password
+      description: Insufficient role or farm membership
       content:
         application/json:
           schema:
@@ -1513,6 +1641,22 @@ components:
           schema:
             $ref: '#/components/schemas/ApiResponse'
   schemas:
+    AiRequestConflictEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            success: {const: false}
+            code:
+              type: string
+              enum: [AI_REQUEST_IN_PROGRESS, AI_REQUEST_EXPIRED, AI_USAGE_LIMIT_EXCEEDED, CONFLICT]
+            data:
+              type: [object, 'null']
+              additionalProperties: false
+              required: [operationId, deadline]
+              properties:
+                operationId: {type: string, format: uuid}
+                deadline: {type: string, format: date-time}
     ApiResponse:
       type: object
       required: [success, code, message, data]
@@ -1667,7 +1811,7 @@ components:
           $ref: '#/components/schemas/User'
     User:
       type: object
-      required: [id, username, email, platformRole, hasPasskey, mustChangePassword]
+      required: [id, username, email, platformRole, hasPasskey]
       properties:
         id:
           type: string
@@ -1685,9 +1829,6 @@ components:
           description: Platform administration only; farm authorization comes from active memberships.
         hasPasskey:
           type: boolean
-        mustChangePassword:
-          type: boolean
-          description: When true, only account information, password change and logout are available; other authenticated APIs return 403 PASSWORD_CHANGE_REQUIRED.
         memberships:
           type: array
           items:
@@ -1743,6 +1884,16 @@ components:
           maxLength: 500
           description: Optional replacement address; omitted to preserve the current value, null or blank to clear it.
       additionalProperties: false
+    OnboardingPendingEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [status]
+              properties:
+                status: {type: string, enum: [EMAIL_VERIFICATION_REQUIRED]}
     UpdateFarmLocationRequest:
       type: object
       minProperties: 1

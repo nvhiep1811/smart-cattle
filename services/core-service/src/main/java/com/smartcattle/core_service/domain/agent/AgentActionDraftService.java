@@ -9,6 +9,13 @@ import com.smartcattle.core_service.domain.agent.AgentActionProposalDtos.CreateR
 import com.smartcattle.core_service.domain.agent.AgentActionToolRegistry.ValidatedAction;
 import com.smartcattle.core_service.domain.operations.shared.OperationsNotFoundException;
 import com.smartcattle.core_service.domain.sales.SalePlanDtos;
+import com.smartcattle.core_service.domain.subscription.usage.AiAdmissionHandle;
+import com.smartcattle.core_service.domain.subscription.usage.AiRequestFingerprint;
+import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiOperationKind;
+import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiRequest;
+import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.Replay;
+import com.smartcattle.core_service.domain.subscription.usage.AiUsageService;
+import com.smartcattle.core_service.integration.ai.AiFailureEvidence;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
@@ -26,31 +33,58 @@ public class AgentActionDraftService {
     private final AgentActionDraftPersistence persistence;
     private final AgentActionToolRegistry registry;
     private final JsonMapper json;
+    private final AiUsageService usage;
+    private final AgentUsageFailures failures;
 
-    public DraftResponse draft(UUID farmId, UUID conversationId, String content) {
+    /** Server-issued only after admission; never accepted from a request or planner output. */
+    static final class Admission {
+        private final UUID farmId;
+        private final UUID actorId;
+        private final UUID conversationId;
+
+        private Admission(UUID farmId, UUID actorId, UUID conversationId) {
+            this.farmId = farmId;
+            this.actorId = actorId;
+            this.conversationId = conversationId;
+        }
+
+        void requireFor(UUID farmId, UUID actorId, UUID conversationId) {
+            if (!this.farmId.equals(farmId) || !this.actorId.equals(actorId)
+                    || !this.conversationId.equals(conversationId)) throw new AgentConversationNotFoundException();
+        }
+    }
+
+    public DraftResponse draft(UUID farmId, UUID conversationId, String content, String requestKey) {
         if (content == null || content.isBlank() || content.length() > 2000 || content.indexOf('\0') >= 0) {
             throw new AppException(ErrorCode.INVALID_INPUT, "Invalid agent message");
         }
         String prompt = content.strip();
+        if (AgentPromptPrivacyPolicy.containsSensitiveData(prompt)) {
+            throw new AppException(ErrorCode.INVALID_INPUT, "Do not include credentials or payment details in agent messages");
+        }
         UUID actorId = proposals.actor(farmId);
         conversations.get(farmId, actorId, conversationId);
-        AgentActionDraftChoice choice;
+        var result = usage.admit(new AiRequest(farmId, actorId, AiOperationKind.AGENT_DRAFT,
+                conversationId, requestKey, AiRequestFingerprint.agent(AiOperationKind.AGENT_DRAFT, conversationId, prompt)));
+        if (result instanceof Replay replay) return persistence.replay(farmId, actorId, conversationId, replay.result());
+        AiAdmissionHandle handle = AgentUsageFailures.accepted(result);
+        Admission admission = new Admission(farmId, actorId, conversationId);
+        AiFailureEvidence evidence = AiFailureEvidence.NO_DISPATCH;
+        boolean plannerFinished = false;
         try {
-            choice = planner.plan(prompt);
-        } catch (AppException error) {
-            if (error.getErrorCode() != ErrorCode.SERVICE_UNAVAILABLE) throw error;
+            if (!usage.dispatch(handle)) throw new AppException(ErrorCode.AI_REQUEST_EXPIRED);
+            evidence = AiFailureEvidence.UNKNOWN;
+            AgentActionDraftChoice choice = planner.plan(prompt);
+            evidence = AiFailureEvidence.COMPLETE_NO_RESULT;
+            plannerFinished = true;
             reauthorize(farmId, actorId, conversationId);
-            try {
-                persistence.persistFailureExchange(farmId, actorId, conversationId, prompt);
-            } catch (RuntimeException persistenceError) {
-                if (persistenceError instanceof AgentConversationNotFoundException
-                        || persistenceError instanceof AppException appError
-                        && appError.getErrorCode() == ErrorCode.FORBIDDEN) throw persistenceError;
-            }
-            throw new AppException(ErrorCode.SERVICE_UNAVAILABLE, "Agent planner is temporarily unavailable");
+            return persistence.complete(handle, farmId, actorId, conversationId, prompt,
+                    decide(farmId, actorId, prompt, choice), admission);
+        } catch (RuntimeException error) {
+            Runnable history = plannerFinished ? null : () -> persistence.persistFailureExchange(
+                    farmId, actorId, conversationId, prompt);
+            throw failures.settle(handle, error, evidence, history);
         }
-        reauthorize(farmId, actorId, conversationId);
-        return persistence.persist(farmId, actorId, conversationId, prompt, decide(farmId, actorId, prompt, choice));
     }
 
     private void reauthorize(UUID farmId, UUID actorId, UUID conversationId) {

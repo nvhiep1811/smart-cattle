@@ -26,14 +26,15 @@ public class AgentActionDraftController {
 
     @PostMapping("/{conversationId}/action-drafts")
     @ResponseStatus(HttpStatus.CREATED)
-    @RateLimit(limit = 10, keyPrefix = "agent_action_draft:")
+    @RateLimit(limit = 10, keyPrefix = "agent_action_draft:", actorScoped = true)
     public ApiResponse<DraftResponse> draft(@RequestHeader(value = "X-Farm-Id", required = false) UUID farmId,
-                                            @PathVariable UUID conversationId, @RequestBody JsonNode body) {
+                                            @PathVariable UUID conversationId, @RequestBody JsonNode body,
+                                            @RequestHeader("Idempotency-Key") String requestKey) {
         if (body == null || !body.isObject() || body.size() != 1
                 || !body.has("content") || !body.path("content").isTextual()) {
             throw new AppException(ErrorCode.INVALID_INPUT, "Invalid action draft request");
         }
         return ApiResponse.success("SUCCESS", "Agent action draft", service.draft(
-                farmId, conversationId, body.path("content").asText()));
+                farmId, conversationId, body.path("content").asText(), requestKey));
     }
 }

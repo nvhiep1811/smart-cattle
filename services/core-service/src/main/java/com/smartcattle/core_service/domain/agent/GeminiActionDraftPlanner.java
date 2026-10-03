@@ -4,6 +4,8 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
+import com.smartcattle.core_service.integration.ai.AiFailureEvidence;
+import com.smartcattle.core_service.integration.ai.AiProviderFailure;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -181,24 +183,38 @@ public class GeminiActionDraftPlanner implements AgentActionDraftPlanner {
     @Override
     public AgentActionDraftChoice plan(String content) {
         if (content == null || content.isBlank() || content.length() > 2000 || content.indexOf('\0') >= 0) {
-            throw new AppException(ErrorCode.INVALID_INPUT, "Invalid agent message");
+            throw new AiProviderFailure(ErrorCode.INVALID_INPUT, "Invalid agent message",
+                    AiFailureEvidence.NO_DISPATCH);
         }
         if (apiKey == null || apiKey.isBlank() || model == null
                 || !model.matches("[A-Za-z0-9._-]{1,80}")) {
-            throw new AppException(ErrorCode.SERVICE_UNAVAILABLE, "Agent planner is not configured");
+            throw new AiProviderFailure(ErrorCode.SERVICE_UNAVAILABLE, "Agent planner is not configured",
+                    AiFailureEvidence.NO_DISPATCH);
         }
-        HttpRequest request = HttpRequest.newBuilder(endpoint)
-                .timeout(Duration.ofSeconds(10))
-                .header("Content-Type", "application/json")
-                .header("x-goog-api-key", apiKey)
-                .POST(HttpRequest.BodyPublishers.ofString(payload(content), StandardCharsets.UTF_8))
-                .build();
+        HttpRequest request;
+        try {
+            request = HttpRequest.newBuilder(endpoint)
+                    .timeout(Duration.ofSeconds(10))
+                    .header("Content-Type", "application/json")
+                    .header("x-goog-api-key", apiKey)
+                    .POST(HttpRequest.BodyPublishers.ofString(payload(content), StandardCharsets.UTF_8))
+                    .build();
+        } catch (RuntimeException exception) {
+            throw new AiProviderFailure(ErrorCode.SERVICE_UNAVAILABLE, "Agent planner is not configured",
+                    AiFailureEvidence.NO_DISPATCH);
+        }
         return guard.execute(() -> {
             HttpResponse<byte[]> response = GeminiHttpExchange.send(http, request, 32768);
             if (response.statusCode() != 200) {
-                throw new AppException(ErrorCode.SERVICE_UNAVAILABLE, "Agent planner is temporarily unavailable");
+                throw new AiProviderFailure(ErrorCode.SERVICE_UNAVAILABLE,
+                        "Agent planner is temporarily unavailable", AiFailureEvidence.COMPLETE_NO_RESULT);
             }
-            return decoder.decode(new String(response.body(), StandardCharsets.UTF_8));
+            try {
+                return decoder.decode(new String(response.body(), StandardCharsets.UTF_8));
+            } catch (AppException exception) {
+                throw new AiProviderFailure(exception.getErrorCode(), exception.getMessage(),
+                        AiFailureEvidence.COMPLETE_NO_RESULT);
+            }
         });
     }
 
