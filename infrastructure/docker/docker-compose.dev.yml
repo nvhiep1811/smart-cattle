@@ -137,7 +137,30 @@ services:
       R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY}
       R2_BUCKET_NAME: ${R2_BUCKET_NAME:-smartcattle-images}
       R2_ENDPOINT_URL: ${R2_ENDPOINT_URL}
+      ATTACHMENTS_ENABLED: ${ATTACHMENTS_ENABLED:-false}
+      ATTACHMENTS_STORAGE_MAX_BYTES: ${ATTACHMENTS_STORAGE_MAX_BYTES:-0}
+      ATTACHMENTS_FARM_STORAGE_MAX_BYTES: ${ATTACHMENTS_FARM_STORAGE_MAX_BYTES:-0}
+      ATTACHMENTS_PRIVATE_BUCKET: ${ATTACHMENTS_PRIVATE_BUCKET:-}
+      ATTACHMENTS_SCANNER_HOST: ${ATTACHMENTS_SCANNER_HOST:-clamav}
+      ATTACHMENTS_SCANNER_PORT: ${ATTACHMENTS_SCANNER_PORT:-3310}
+      ATTACHMENTS_VALIDATOR_CLASSPATH: ${ATTACHMENTS_VALIDATOR_CLASSPATH:-/app/attachment-validator.jar}
+      # Match the image's existing APP_ variable: environment precedence must not mask a custom path.
+      APP_ATTACHMENTS_VALIDATOR_CLASSPATH: ${ATTACHMENTS_VALIDATOR_CLASSPATH:-/app/attachment-validator.jar}
+      ATTACHMENTS_SPOOL_DIR: ${ATTACHMENTS_SPOOL_DIR:-/tmp}
+      ATTACHMENTS_UPLOAD_DEADLINE: ${ATTACHMENTS_UPLOAD_DEADLINE:-PT120S}
+      ATTACHMENTS_RECOVERY_DEADLINE: ${ATTACHMENTS_RECOVERY_DEADLINE:-PT120S}
+      ATTACHMENTS_DOWNLOAD_DEADLINE: ${ATTACHMENTS_DOWNLOAD_DEADLINE:-PT120S}
+      ATTACHMENTS_WORKER_ENABLED: ${ATTACHMENTS_WORKER_ENABLED:-false}
+      ATTACHMENTS_WORKER_POLL_DELAY: ${ATTACHMENTS_WORKER_POLL_DELAY:-PT30S}
+      JAVA_OPTS: ${CORE_JAVA_OPTS:--XX:+UseG1GC -Xms128m -Xmx768m -XX:MaxDirectMemorySize=128m -XX:MaxMetaspaceSize=256m -XX:+ExitOnOutOfMemoryError}
       MANAGEMENT_HEALTH_MAIL_ENABLED: "false"
+    mem_limit: ${CORE_MEMORY_LIMIT:-3072M}
+    pids_limit: 256
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=256m,mode=1777
+    networks:
+      - default
+      - attachment_private
     ports:
       - "8080:8080"
     depends_on:
@@ -160,6 +183,48 @@ services:
       watch:
         - action: rebuild
           path: ../../services/core-service/src
+
+  clamav:
+    image: ${CLAMAV_IMAGE:-clamav/clamav:1.5.4_base-debian@sha256:974ff8d90d274ce85a0b9bb417497a6fd5201ef30f2fc83cb073b916f97727d5}
+    profiles: [attachments]
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 30s
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      TZ: UTC
+      CLAMAV_NO_CLAMD: "false"
+      CLAMAV_NO_FRESHCLAMD: "false"
+      CLAMAV_NO_MILTERD: "true"
+      CLAMD_STARTUP_TIMEOUT: "1800"
+      FRESHCLAM_CHECKS: "12"
+    volumes:
+      - clamav_data:/var/lib/clamav
+      - ../clamav/clamd.conf:/etc/clamav/clamd.conf:ro
+      - ../clamav/freshclam.conf:/etc/clamav/freshclam.conf:ro
+      - ../clamav/healthcheck.sh:/usr/local/bin/smartcattle-clamav-health.sh:ro
+    # No published TCP3310. Only Core joins the scan network; updates need separate egress.
+    networks:
+      - attachment_private
+      - attachment_updates
+    expose: ["3310"]
+    mem_limit: 4g
+    pids_limit: 256
+    cpus: 2
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=256m,mode=1777
+    healthcheck:
+      test: ["CMD", "sh", "/usr/local/bin/smartcattle-clamav-health.sh"]
+      interval: 30s
+      timeout: 8s
+      retries: 3
+      start_period: 5m
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "3"
 
   ai-service:
     build:
@@ -230,3 +295,10 @@ services:
 volumes:
   postgres_data:
   redis_data:
+  clamav_data:
+
+networks:
+  default:
+  attachment_private:
+    internal: true
+  attachment_updates:
