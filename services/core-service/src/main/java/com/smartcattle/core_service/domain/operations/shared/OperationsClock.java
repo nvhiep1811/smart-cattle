@@ -23,4 +23,9 @@ public class OperationsClock {
     public LocalDateTime now() {
         return LocalDateTime.now(clock);
     }
+
+    /** The business-zone clock, also used by Bean Validation for @Past / @PastOrPresent. */
+    public Clock clock() {
+        return clock;
+    }
 }
