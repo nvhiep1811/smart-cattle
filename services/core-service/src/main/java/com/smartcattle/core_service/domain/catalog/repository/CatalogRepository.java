@@ -22,7 +22,7 @@ public class CatalogRepository {
     private final RowMapper<BarnResponse> barnMapper=(r,n)->new BarnResponse(r.getObject("id",UUID.class),r.getObject("farm_id",UUID.class),
             r.getString("name"),r.getInt("capacity"),BarnStatus.valueOf(r.getString("status")),r.getString("description"),
             r.getLong("occupancy"),instant(r,"created_at"),instant(r,"updated_at"),layout(r));
-    /** Reads the V78 setup columns of a barns row. */
+    /** Reads the V89 setup columns of a barns row. */
     public static BarnLayout layout(ResultSet r) throws SQLException {
         String purpose=r.getString("purpose");
         return new BarnLayout(purpose==null?null:BarnPurpose.valueOf(purpose),BarnLayoutType.valueOf(r.getString("layout_type")),
