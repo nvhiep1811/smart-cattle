@@ -1,6 +1,7 @@
 package com.smartcattle.core_service.domain.operations.vaccination;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.validation.constraints.*;
 import java.time.*;
 import java.util.List;
@@ -28,8 +29,19 @@ public final class VaccinationDtos {
             String reason,Instant createdAt,Instant updatedAt) {}
     public record RecordRequest(@NotNull UUID cattleId,UUID scheduleId,UUID targetId,
             @NotBlank @Size(max=150) String vaccineName,@NotBlank @Size(max=500) String dosage,@NotNull LocalDateTime vaccinatedAt,
-            @Size(max=200) String vaccineLot,@Size(max=2000) String reaction,@Size(max=2000) String note) {}
+            @Size(max=200) String vaccineLot,@Size(max=2000) String reaction,@Size(max=2000) String note,
+            @JsonInclude(JsonInclude.Include.NON_NULL) UUID executionSessionId) {
+        public RecordRequest(UUID cattleId,UUID scheduleId,UUID targetId,String vaccineName,String dosage,LocalDateTime vaccinatedAt,
+                String vaccineLot,String reaction,String note) {
+            this(cattleId,scheduleId,targetId,vaccineName,dosage,vaccinatedAt,vaccineLot,reaction,note,null);
+        }
+    }
     @JsonIgnoreProperties(ignoreUnknown=true)
     public record VaccinationRecord(UUID id,UUID farmId,UUID cattleId,UUID scheduleId,UUID targetId,String vaccineName,
-            String dosage,LocalDateTime vaccinatedAt,String vaccineLot,String reaction,String note,UUID createdBy,Instant createdAt) {}
+            String dosage,LocalDateTime vaccinatedAt,String vaccineLot,String reaction,String note,UUID createdBy,Instant createdAt,UUID executionSessionId) {
+        public VaccinationRecord(UUID id,UUID farmId,UUID cattleId,UUID scheduleId,UUID targetId,String vaccineName,String dosage,
+                LocalDateTime vaccinatedAt,String vaccineLot,String reaction,String note,UUID createdBy,Instant createdAt) {
+            this(id,farmId,cattleId,scheduleId,targetId,vaccineName,dosage,vaccinatedAt,vaccineLot,reaction,note,createdBy,createdAt,null);
+        }
+    }
 }

@@ -66,9 +66,15 @@ nhưng không tính thêm usage tháng hay gọi provider lại. Redis không kh
 fail closed `503 SERVICE_UNAVAILABLE`, không bỏ qua limiter để gọi inference.
 
 Usage/status cùng rollout wiring và sửa admission-clock đã qua backend regression
-cuối (243 suites / 1.753 tests, zero failure/error, ten opt-in skips), package mới
-Boot 4.1.1 và review độc lập. FE/mobile/provider thật, quota thương mại và activation
-vẫn chưa chốt. Đọc [bàn giao monthly AI](ai-monthly-usage-handoff.md) để phân
+tại checkpoint tương ứng (243 suites / 1.753 tests, zero failure/error, ten opt-in
+skips), package Boot 4.1.1 và review độc lập. Checkpoint full mới nhất sau sửa
+query Agent, test policy thương mại và telemetry admin là 251 suites / 1.788 tests, zero
+failure/error, 13 opt-in skips; workload
+pool nhỏ và live provider BE có các lượt kiểm chứng riêng.
+Đọc [runtime acceptance](backend-runtime-acceptance-2026-10-02.md) để xem phạm vi
+và receipt. [Quota thương mại v1](commercial-plan-policy-v1.md) đã duyệt riêng;
+mapping/áp dụng catalog thực, FE/mobile và activation vẫn chưa chốt.
+Đọc [bàn giao monthly AI](ai-monthly-usage-handoff.md) để phân
 biệt contract retry, technical knobs và gate chọn quota. Fixture không phải chính
 sách thương mại đã duyệt.
 
@@ -88,23 +94,50 @@ hiện tại; việc nhận một proposal không bảo đảm thao tác tiếp 
 
 SUPER_ADMIN dùng GET/PUT `/api/v1/admin/service-plans/{id}/policy`. PUT gửi `expectedVersion` là **catalog version**, cùng policy đủ khóa. Update tăng catalog version và policyRevision, ghi audit trước/sau, không tự publish hoặc đổi giá. Default/subscribed plan được sửa policy riêng; các restriction sửa marketing/giá vẫn giữ nguyên. Policy mặc định được resolve hiện tại, nên sửa policy default có hiệu lực ngay với quyền default; policy đã mua giữ snapshot theo kỳ.
 
-Các số 50/10/1 trong test chỉ là fixture, không phải quota thương mại được đề xuất hay nạp lên môi trường thật. Giá và mức quota do operator/product chốt riêng.
+Các số 50/10/1 trong test chỉ là fixture, không phải quota thương mại hay giá trị nạp lên môi trường thật. [Ma trận v1 đã duyệt](commercial-plan-policy-v1.md) cung cấp ba file schema-2; operator ánh xạ UUID và GET version trước PUT qua API hiện có. Không tự nạp bằng commit/build/migration, không đổi giá hoặc snapshot đã mua. Activation ENFORCE vẫn là bước riêng.
 
 ## Rollout vận hành
 
-Mặc định `.env.example` và Compose dev/prod: `SUBSCRIPTION_ENTITLEMENTS_MODE=off`, `SUBSCRIPTION_ENTITLEMENTS_LEGACY_REVIEW=none`. Chưa bật ENFORCE trên môi trường thật.
+`.env.example` đề xuất `SUBSCRIPTION_ENTITLEMENTS_MODE=observe`; Compose dev/prod và Core vẫn fallback `off` khi biến chưa được cấu hình. `SUBSCRIPTION_ENTITLEMENTS_LEGACY_REVIEW=none`. Copy file mẫu và rebuild không thay thế kiểm tra policy/legacy coverage; chưa bật ENFORCE trên môi trường thật.
 
 1. Operator kiểm tra DB/backup và trạng thái payment reconciliation; cấu hình policy hợp lệ cho default và mọi ACTIVE paid plan. Không bật ENFORCE khi còn offer hoặc quyền đã mua chưa rõ.
 2. Giữ OFF/OBSERVE, chọn `SUBSCRIPTION_ENTITLEMENTS_LEGACY_REVIEW=inspect` cho một lần khởi động Core. Đây là đọc-only: log tổng hợp readiness, số blockers, nhóm nguyên nhân và số legacy terms/orders; không ghi token, prompt, credential hoặc ID người dùng/trang trại. Xem inventory/đơn liên quan trực tiếp trong DB quản trị nếu cần đối chiếu chi tiết.
 3. Sau đối chiếu, operator chọn `review` cho một lần khởi động trong OFF/OBSERVE. Nó khóa review rồi các farm theo thứ tự, backfill chỉ phần quyền đã mua được inventory đóng băng chứng minh, và ghi trạng thái reviewed trong transaction. Có mâu thuẫn thì rollback và từ chối startup; không đoán quyền, kéo dài kỳ hay sửa order/provider. Thao tác có thể giữ nhiều farm lock: làm trong cửa sổ bảo trì, không coi đây là request thường xuyên.
-4. Khôi phục `legacy-review=none`, dùng OBSERVE và xem metric `smartcattle.subscription.would_deny` (reason/target hữu hạn, không nhãn farm). Offer mới vẫn bắt buộc policy dù runtime OFF/OBSERVE. Giải quyết old preparation chưa dispatch; giữ nguyên dispatched/verified reconciliation và kỳ trả trước.
+4. Khôi phục `legacy-review=none`, dùng OBSERVE và xem hai metric `smartcattle.subscription.would_deny` và `smartcattle.ai.usage.would_deny` qua API admin bên dưới (reason/target/meter hữu hạn, không nhãn farm). Offer mới vẫn bắt buộc policy dù runtime OFF/OBSERVE. Giải quyết old preparation chưa dispatch; giữ nguyên dispatched/verified reconciliation và kỳ trả trước.
 5. Sau hồi quy, review contract và UI, operator mới chọn ENFORCE. Startup sau Flyway từ chối nếu policy default/offered hoặc coverage/review chưa sẵn sàng. Không gộp INSPECT/REVIEW với ENFORCE trong cùng lần khởi động. Protected work tiếp tục resolve quyền hiện tại; startup green không biến dữ liệu thiếu/sai về sau thành unlimited.
 
 Quay về OBSERVE/OFF là rollback việc chặn thương mại, không phải rollback Flyway, xóa snapshot/terms, xóa dữ liệu hoặc bỏ verification PayOS. `legacy-review` là cấu hình vận hành nội bộ, không có tenant HTTP endpoint để kích hoạt. Không tự sửa `.env`, migrate/reset DB dev hay chạy REVIEW thật trong kiểm thử backend.
 
+## Đọc telemetry OBSERVE
+
+`GET /api/v1/admin/subscription/observation` yêu cầu JWT của SUPER_ADMIN; anonymous
+trả 401, Chủ trang trại/Nhân viên trả 403 dù có `X-Farm-Id`. API trả `ApiResponse`
+với `mode`, `processStartedAt`, `collectedAt`, `scope=PROCESS_LOCAL`,
+`subscriptionWouldDeny` (reason/target/count) và `aiUsageWouldDeny`
+(reason/meter/count). Không có tên metric tùy ý, tenant/user ID, prompt hoặc secret.
+Không sửa policy, ledger, order, snapshot; `Cache-Control: no-store`. Chỉ đọc snapshot
+bộ nhớ, không quét toàn bộ farm/usage DB. Poll tối đa một lần/phút; giới hạn kỹ thuật
+30 request/60 giây và Redis rate-limit vẫn áp dụng.
+
+Counter cộng dồn của **một JVM**, reset khi restart, không bền vững và không tự cộng
+qua nhiều replica. Hai nhóm không phải snapshot nguyên tử; không cộng chúng thành
+số request duy nhất vì một thao tác có thể ghi cả hai nhóm. Mảng rỗng chỉ nói chưa
+có counter trong tiến trình, **không chứng minh** không có would-deny trong quá khứ,
+đã có đủ tải đại diện, hoặc sẵn sàng ENFORCE. Operator lưu mẫu ngoài backend theo
+`processStartedAt` và `collectedAt`, không lấy delta qua lần restart; nếu có nhiều
+replica cần thu thập riêng từng instance bằng kênh vận hành được quản lý. Lát cắt
+này không mở general Actuator `/metrics`, không cung cấp API đổi mode hoặc reset counter.
+
+Ngày 02/10/2026, endpoint đã được build và kiểm chứng trên Docker dev qua cả Core
+trực tiếp và gateway: SUPER_ADMIN 200, owner 403, anonymous 401, `no-store`, mode
+OBSERVE. Catalog, quyền đã mua, audit policy và Flyway không đổi; PostgreSQL,
+Redis, AI và gateway không bị recreate. Counter rỗng sau khởi động **không** phải
+nghiệm thu cửa sổ tải OBSERVE hoặc cho phép bật ENFORCE. Các môi trường khác cần
+deploy phiên bản Core có endpoint này.
+
 ## Kiểm chứng và phần FE còn lại
 
-Backend: API owner/worker/BOLA, policy strict validation và audit, immutable checkout/timeline, legacy cutoff, cạnh tranh last-slot bò/nhân viên, invitation/account enablement, AI downgrade/replay/admitted work, OFF/OBSERVE và startup ENFORCE. Các test dùng PostgreSQL test 55432, Redis test 16379 và schema riêng; provider thật không được gọi. Test ENFORCE dùng bootstrap policy synthetic nằm trong `src/test`, không có bypass production.
+Backend: API owner/worker/BOLA, policy strict validation và audit, immutable checkout/timeline, legacy cutoff, cạnh tranh last-slot bò/nhân viên, invitation/account enablement, AI downgrade/replay/admitted work, OFF/OBSERVE và startup ENFORCE. Các test dùng PostgreSQL test 55432, Redis test 16379 và schema riêng; nhóm hồi quy policy dùng provider doubles, không gọi provider thật. Test ENFORCE dùng bootstrap policy synthetic nằm trong `src/test`, không có bypass production. Live Gemini/ONNX/R2 BE opt-in đã được kiểm chứng riêng và ghi trong [runtime acceptance](backend-runtime-acceptance-2026-10-02.md); không coi đó là nghiệm thu FE/mobile hoặc production.
 
 Chốt backend ngày 01/10/2026: **214 suites / 1.440 test, 0 failure/error**, clean/package thành công, giữ Spring Boot 4.1.1. Có 10 conditional skips: live Gemini (6), live Vision (1), optional demo seed (1), retention benchmarks (2). Review độc lập phát hiện lỗi draft đã admit bị mất kết quả khi downgrade giữa request; đã tái hiện cả hai nhánh proposal và sửa, qua 91 test tập trung cùng toàn bộ hồi quy cuối. Compose dev/prod hợp lệ với OFF/NONE; 35 tài liệu API và 1.655 reference nội bộ đã kiểm tra. Không xem kết quả này là bằng chứng đã chạy test FE hoặc provider thật.
 

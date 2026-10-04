@@ -57,8 +57,14 @@ public class SupportTicketWorkflowRepository {
     }
 
     public Optional<Message> replay(UUID ticket, UUID actor, String key) {
-        return jdbc.query("SELECT " + MESSAGE_COLUMNS + " FROM support_ticket_messages WHERE ticket_id=? AND sender_user_id=? AND command_key=?",
+        return jdbc.query("SELECT " + MESSAGE_COLUMNS + " FROM support_ticket_messages WHERE ticket_id=? AND sender_user_id=? AND command_key=? AND command_scope='MESSAGE'",
                 this::message, ticket, actor, key).stream().findFirst();
+    }
+
+    public Message insertOpening(Detail ticket, String key) {
+        return jdbc.queryForObject("INSERT INTO support_ticket_messages(id,ticket_id,sender_user_id,command_key,content,sequence,command_scope)"
+                + " VALUES (?,?,?,?,?,0,'OPENING') RETURNING " + MESSAGE_COLUMNS,
+                this::message,UUID.randomUUID(),ticket.id(),ticket.createdBy(),key,ticket.content());
     }
 
     public Message insertMessage(State before, UUID actor, String key, String content) {
@@ -141,7 +147,7 @@ public class SupportTicketWorkflowRepository {
 
     private Message message(ResultSet row, int number) throws SQLException {
         MessageKind kind = row.getString("command_key").startsWith(REOPEN_KEY_PREFIX) ? MessageKind.REOPEN_REASON : MessageKind.REPLY;
-        // Attachments are reserved in the contract; none are stored yet.
+        // Files are attached by SupportTicketWorkflowService from the attachment bindings.
         return new Message(row.getObject("id", UUID.class), row.getObject("ticket_id", UUID.class),
                 row.getObject("sender_user_id", UUID.class), row.getString("content"), row.getLong("sequence"),
                 row.getTimestamp("created_at").toInstant(), kind, List.of());

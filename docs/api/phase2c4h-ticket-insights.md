@@ -33,11 +33,11 @@ All admin endpoints stay `SUPER_ADMIN` only (403 otherwise); `/stats` is limited
 
 ## Attachments (reserved, not built)
 
-The contract has a place for files, but uploads do not exist yet:
+Files on tickets:
 
-- `ReplyRequest.attachmentIds` is accepted; omit it or send `[]`. Any id gets 400 `ATTACHMENTS_NOT_SUPPORTED`.
-- `TicketMessage.attachments` is `TicketAttachment[]` (`id, name, size, contentType, url`) and is always empty today.
-- web-admin shows a disabled paperclip ("Đính kèm · sắp có") in the reply box, and the timeline already renders `attachments` when present (`TicketAttachments`).
+- Replies and new tickets carry real files since the attachments module (`core-attachments-handoff.md`): `attachmentIds` up to 5 uploaded file ids; `ATTACHMENTS_NOT_SUPPORTED` is gone.
+- `TicketMessage.attachments` and `TicketDetail.attachments` are `FileSummary[]` (`id, fileName, mediaType, sizeBytes, state, downloadPath`) from `openapi-attachments-v1.yaml`.
+- web-admin still shows the paperclip as "sắp có" until the upload flow is wired; the timeline renders `attachments` when present.
 
 ## Not in this handoff
 

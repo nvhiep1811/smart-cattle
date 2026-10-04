@@ -73,7 +73,8 @@ public class SyncOperationProjectionMapper {
         Objects.requireNonNull(source, "source");
         return new SyncOperationProjections.VaccinationRecord(source.id(), source.farmId(), source.cattleId(),
                 source.scheduleId(), source.targetId(), source.vaccineName(), source.dosage(), source.vaccinatedAt(),
-                source.vaccineLot(), source.reaction(), source.note(), source.createdBy(), source.createdAt());
+                source.vaccineLot(), source.reaction(), source.note(), source.createdBy(), source.createdAt(),
+                source.executionSessionId());
     }
 
     public OfflineWorkTask workTask(WorkTask source) {

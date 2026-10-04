@@ -21,6 +21,10 @@ paths:
         For WORK_TASK_* operations, entityId is the task ID. Queue start -> progress
         -> complete with monotonically increasing expectedVersion; stop/refetch on
         failure. Reassignment revokes an old worker's access even to a replay receipt.
+        VACCINATION_RECORD_CREATE optionally carries executionSessionId from the clinical
+        request schema. A valid delayed actual remains LATE after cohort freeze; it does
+        not reroll samples or alter the frozen cohort. Review/evidence/resolution commands
+        are online-only and are not added to the SyncPush type allowlist.
       parameters:
         - in: header
           name: X-Farm-Id

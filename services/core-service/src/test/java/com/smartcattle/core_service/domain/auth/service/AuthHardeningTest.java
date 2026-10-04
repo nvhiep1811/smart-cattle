@@ -14,6 +14,8 @@ import java.util.*;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import com.smartcattle.core_service.common.exception.ErrorCode;
+import jakarta.persistence.EntityManager;
+import com.smartcattle.core_service.domain.auth.service.PasswordResetRedisService.ResetToken;
 
 @ExtendWith(MockitoExtension.class)
 class AuthHardeningTest {
@@ -27,12 +29,13 @@ class AuthHardeningTest {
     @Mock PasswordResetDelivery resetDelivery;
     @Mock PasswordLoginThrottle passwordLoginThrottle;
     @Mock AuthEmailNotices emailNotices;
+    @Mock EntityManager entities;
     @InjectMocks AuthService service;
 
     @Test void resetRejectsOverlongUtf8PasswordBeforeConsumingTokenOrAccessingRepositories() {
         var realPasswords = new PasswordService();
         var resetService = new AuthService(users, credentials, refreshTokens, resetTokens,
-                realPasswords, jwt, memberships, resetDelivery, passwordLoginThrottle, emailNotices);
+                realPasswords, jwt, memberships, resetDelivery, passwordLoginThrottle, emailNotices, entities);
         var request = new ResetPasswordRequest();
         request.setResetToken("reset-token");
         request.setNewPassword("ắ".repeat(30));
@@ -47,11 +50,12 @@ class AuthHardeningTest {
     @Test void resetAcceptsUtf8PasswordAtByteLimitAndRevokesExistingSessions() {
         var realPasswords = new PasswordService();
         var resetService = new AuthService(users, credentials, refreshTokens, resetTokens,
-                realPasswords, jwt, memberships, resetDelivery, passwordLoginThrottle, emailNotices);
+                realPasswords, jwt, memberships, resetDelivery, passwordLoginThrottle, emailNotices, entities);
         var user = User.builder().id(UUID.randomUUID()).enabled(true)
                 .password("old-hash").tokenVersion(4).build();
         when(resetTokens.getUserIdByResetToken("reset-token")).thenReturn(Optional.of(user.getId()));
-        when(resetTokens.consumeResetToken("reset-token")).thenReturn(Optional.of(user.getId()));
+        when(resetTokens.consumeResetToken("reset-token"))
+                .thenReturn(Optional.of(ResetToken.forCredential(user.getId(), user.getPassword())));
         when(users.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
         var request = new ResetPasswordRequest();
         request.setResetToken("  reset-token  ");

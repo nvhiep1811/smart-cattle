@@ -19,10 +19,14 @@ Thông báo WORK_TASK đã có không đổi. Khi mở chi tiết vẫn kiểm t
 
 ## Quy tắc
 
+Các quy tắc phần này áp dụng các lịch chưa phân công và hồ sơ sức khỏe trong bảng trên.
+Notice kiểm chứng tiêm phòng dùng resource và preference riêng như mục bổ sung bên dưới.
+
 - Chỉ Chủ trang trại ACTIVE, tài khoản enabled, trang trại ACTIVE nhận các sự kiện
   mới này. Không phát cho mọi nhân viên hay Quản trị viên hệ thống.
 - Chưa có tùy chọn: mặc định nhận. Nếu đã cấu hình, cần bật đúng SCHEDULE/HEALTH
   và IN_APP. Giờ yên lặng không trì hoãn inbox thụ động. Không gửi email/push.
+
 - Lịch chưa phân công: `assignedMembershipId=null`, trạng thái PLANNED hoặc
   IN_PROGRESS. Dùng cửa sổ nhắc hiện có `[now, now + leadMinutes]` (mặc định 30 phút),
   đọc giờ sau khi khóa farm; không gửi bù quá hạn.
@@ -72,3 +76,14 @@ thu hồi khi preference đổi. Inbox nền tảng (`farmId=null`) đã hỗ tr
 cụ thể, nhưng hiện **không có sự kiện nền tảng được duyệt để tự động phát**;
 không tự suy diễn việc thiếu producer nền tảng thành yêu cầu gửi thông báo cho
 mọi SUPER_ADMIN. Đây là giới hạn phạm vi, không phải bằng chứng đã kiểm thử UI.
+
+## Bổ sung: notice kiểm chứng tiêm phòng
+
+Đọc [handoff](core-vaccination-verification-handoff.md). Notice có type HEALTH, priority NORMAL,
+relatedResourceType VACCINATION_SESSION; relatedResourceId mở `/vaccination-execution-sessions/{id}`,
+không phải vaccination schedule/actual ID. API đích tiếp tục kiểm tra quyền private hiện hành.
+Chỉ owner ACTIVE, enabled/email verified, không có platform role nhận notice; không phát cho worker/admin.
+Submit/amend hoặc review inconclusive/dispute enqueue cùng transaction, dedupe session/version/type/recipient.
+In-app mặc định khi chưa có preference; nếu đã cấu hình cần HEALTH+IN_APP.
+Riêng notice này có email opt-in HEALTH+EMAIL qua outbox delivery đang bật; không gửi ảnh/GPS/nội dung review hoặc allegation.
+Đây là ngoại lệ bổ sung cho notice V, không đổi chính sách email/push của các lịch/health record UC29 phía trên.

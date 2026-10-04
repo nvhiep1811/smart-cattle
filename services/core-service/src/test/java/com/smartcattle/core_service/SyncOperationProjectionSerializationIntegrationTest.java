@@ -121,4 +121,13 @@ class SyncOperationProjectionSerializationIntegrationTest {
                 "createdAt", "updatedAt", "sourceType", "title", "description", "dueAt", "priority",
                 "progressPercent", "progressNote", "result", "cancellationReason", "startedAt", "completedAt", "version"));
     }
+
+    @Test void vaccinationSessionLinkIsAdditiveWithoutPrivateReviewFields() {
+        var node = wire(mapper.vaccinationRecord(new VaccinationRecord(id, farm, other, null, null,
+                "LSD vaccine", "2 ml", LocalDateTime.of(2026, 9, 21, 10, 0), "LOT-1", null, null,
+                other, audit, id)));
+        assertThat(node.path("executionSessionId").asString()).isEqualTo(id.toString());
+        assertThat(node.toString()).doesNotContain("samples", "reviewRequired", "reviewInputVersion",
+                "latitude", "longitude", "downloadPath", "attachmentIds", "verificationStatus");
+    }
 }

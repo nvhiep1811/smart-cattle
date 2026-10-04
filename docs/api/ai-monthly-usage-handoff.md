@@ -9,8 +9,13 @@ Policy máy đọc tách khỏi `features`/`limits` marketing. Đọc cùng
 
 **Trạng thái:** Tasks 1–8 đã hoàn tất triển khai và kiểm chứng phía backend,
 bao gồm wiring, review độc lập, sửa finding và package sau sửa.
-Chưa có ma trận quota thương mại được duyệt, chưa bật ENFORCE thật và chưa chứng
-nhận FE/mobile/provider thật. Các số trong test chỉ là fixture.
+[Ma trận quota thương mại v1](commercial-plan-policy-v1.md) đã được duyệt ngày
+02/10/2026 và có ba file policy áp dụng qua API Admin. Chưa áp catalog thực,
+chưa bật ENFORCE thật và chưa nghiệm thu FE/mobile. Kiểm chứng BE live Gemini/ONNX/R2 giới hạn đã qua; không đồng nghĩa
+đã nghiệm thu luồng FE → Gateway → Core → provider hoặc năng lực tải production.
+Các số quota trong test chỉ là fixture. Bằng chứng cập nhật tập trung tại
+[backend runtime acceptance](backend-runtime-acceptance-2026-10-02.md) và
+[farm workload/pool regression](backend-farm-workload-2026-10-02.md).
 
 ## Contract FE bắt buộc cập nhật
 
@@ -104,7 +109,8 @@ activation; test bootstrap nằm riêng trong src/test, không có production by
 
 ## Gate chọn quota cho trại 100–500 bò
 
-Chưa chốt số. Lập riêng hai scenario 100 và 500 bò:
+Ma trận v1 đã duyệt; khi đánh giá telemetry/điều chỉnh về sau, vẫn tách hai
+scenario 100 và 500 bò:
 
 - Agent: người dùng AI hoạt động/ngày × ngày hoạt động/tháng × intentional
   message/draft mỗi người/ngày. Tính thêm workload cao điểm/headroom có lý do.
@@ -115,10 +121,25 @@ Chưa chốt số. Lập riêng hai scenario 100 và 500 bò:
 - So OBSERVE completed/reserved và projected denials với workload/chi phí; kiểm
   tra free-plan experience đủ dùng và paid workload/headroom trước quyết định.
 
-Approval số cụ thể, giá và rollout thật là bước riêng. Không dùng quota fixture,
-20/10 minh họa hay quota free của provider như chính sách bán hàng mặc định.
+Số cụ thể đã được duyệt riêng trong [policy thương mại v1](commercial-plan-policy-v1.md),
+không suy từ fixture, 20/10 minh họa hay quota free của provider. Hai scenario
+trên và dự toán token là giả định sizing, chưa thay telemetry/cost thực.
+Giá, mapping catalog thực và rollout thật vẫn là bước vận hành riêng.
 
 ## Evidence và acceptance còn lại
+
+Checkpoint full mới nhất ngày 02/10/2026, sau sửa query lồng Agent và bổ sung
+test policy thương mại: **248 suites / 1.777 tests, 0 failure/error,
+13 opt-in skips**, full run exit 0 lúc `08:02:01Z`. Regression pool
+một connection qua 3/3; ba lượt workload bốn client/pool bốn connection qua 6/6
+kịch bản 100/500 bò, không HTTP 500 hay tính quota trùng. Hai test BE opt-in
+Core → Gemini và Core → ONNX/R2/persistence trước đó qua 2/2 với provider thật;
+replay không gọi provider/tính quota lần hai và fixture đã được dọn.
+Đây là các invocation riêng, không cộng vào số test của full run.
+Xem receipt, phạm vi, package và cleanup ở
+[runtime acceptance](backend-runtime-acceptance-2026-10-02.md).
+
+### Checkpoint lịch sử: admission-clock
 
 Full Core sau sửa admission-clock: **243 suites / 1.753 tests, 0 failure/error,
 10 opt-in skips**, exit 0 ngày 02/10/2026 (`final-full-recovery`). Các skips: live Gemini 6, live Vision 1,
@@ -135,12 +156,16 @@ Lượt `final-full-regression` trước đó bị ngắt với report chưa đ�
 là pass hoặc cộng vào lượt recovery hoàn chỉnh. Đây là checkpoint backend,
 không phải chứng nhận production hoặc tích hợp FE.
 
-FE/mobile/provider/Gateway còn cần test: key persistence/restart/offline, rollover
+### Acceptance còn lại
+
+FE/mobile/Gateway còn cần test: key persistence/restart/offline, rollover
 UTC, polling và Retry-After qua proxy thật, private worker status, quota vs throttle
 UX, revoked/downgraded account, preview expiry/save, request concurrency/load thực,
-live Gemini/Vision/R2 và chi phí outcome uncertain. MockMvc/SQL/stub không thay thế
-các acceptance này. Contract/backend có thể chuyển sang review commit và tích
-hợp; chưa commit/push, chưa chốt quota thương mại hay acceptance toàn hệ thống.
+và luồng UI → provider thật. Các live test BE nêu trên không chứng minh accuracy
+lâm sàng, SLA, quota thương mại, chi phí outcome uncertain hay tải provider/R2
+đại diện. MockMvc/SQL/stub không thay thế các acceptance này.
+Contract/backend có thể chuyển sang review commit và tích hợp. Quota v1 đã duyệt
+và có file operator; chưa áp DB thực/ENFORCE hoặc chốt acceptance toàn hệ thống.
 
 ## Quyết định triển khai và chi phí/giới hạn
 

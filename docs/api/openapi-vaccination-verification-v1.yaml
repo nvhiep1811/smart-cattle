@@ -1,0 +1,620 @@
+openapi: 3.1.0
+info:
+  title: SmartCattle Vaccination Verification API
+  version: 1.0.0
+  description: |
+    Clinical COMPLETED is reported work, never automatic VERIFIED.
+    Owner-controlled immutable cohorts, exact per-lot declaration reconciliation,
+    independent review and private JPEG/PNG evidence. No injection/fraud guarantee.
+    All commands use existing farm locks/receipts and expectedVersion when provided.
+    See core-vaccination-verification-handoff.md for sequencing and FE/field gates.
+servers:
+  - url: http://localhost:8080/api/v1
+security:
+  - bearerAuth: []
+tags:
+  - name: Vaccination verification
+paths:
+  /vaccination-execution-sessions:
+    parameters: [{"$ref":"#/components/parameters/FarmContext"}]
+    post:
+      tags: ["Vaccination verification"]
+      operationId: "createVaccinationSession"
+      summary: "Create draft execution session"
+      description: "Owner only. One schedule may have multiple product sessions; this does not duplicate clinical schedules."
+      parameters: [{"$ref":"#/components/parameters/IdempotencyKey"}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/CreateSession"}}}}
+      responses: {"201":{"description":"Successful command or original matching replay; reads return current authorized state.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/SessionEnvelope"}}}},"400":{"$ref":"#/components/responses/InvalidInput"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"413":{"$ref":"#/components/responses/TooLarge"},"429":{"$ref":"#/components/responses/RateLimited"}}
+    get:
+      tags: ["Vaccination verification"]
+      operationId: "listVaccinationSessions"
+      summary: "List visible execution sessions"
+      description: "Owner lists farm sessions; worker lists assigned or currently designated sessions only."
+      parameters: [{"$ref":"#/components/parameters/Page"},{"$ref":"#/components/parameters/Size"}]
+      responses: {"200":{"description":"Successful command or original matching replay; reads return current authorized state.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/SessionPageEnvelope"}}}},"400":{"$ref":"#/components/responses/InvalidInput"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"413":{"$ref":"#/components/responses/TooLarge"},"429":{"$ref":"#/components/responses/RateLimited"}}
+  /vaccination-execution-sessions/{id}:
+    parameters: [{"$ref":"#/components/parameters/FarmContext"},{"$ref":"#/components/parameters/SessionId"}]
+    get:
+      tags: ["Vaccination verification"]
+      operationId: "getVaccinationSession"
+      summary: "Get authorized execution session"
+      description: "Fresh same-farm owner, assignee or designated reviewer; no platform administrator access."
+      responses: {"200":{"description":"Successful command or original matching replay; reads return current authorized state.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/SessionEnvelope"}}}},"400":{"$ref":"#/components/responses/InvalidInput"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"413":{"$ref":"#/components/responses/TooLarge"},"429":{"$ref":"#/components/responses/RateLimited"}}
+  /vaccination-execution-sessions/{id}/open:
+    parameters: [{"$ref":"#/components/parameters/FarmContext"},{"$ref":"#/components/parameters/SessionId"}]
+    post:
+      tags: ["Vaccination verification"]
+      operationId: "openVaccinationSession"
+      summary: "Open draft and lock policy"
+      description: "Owner only. PHOTO/DUAL require enabled attachment capability. Changes policy neither on replay nor by another command."
+      parameters: [{"$ref":"#/components/parameters/IdempotencyKey"}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/VersionCommand"}}}}
+      responses: {"200":{"description":"Successful command or original matching replay; reads return current authorized state.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/SessionEnvelope"}}}},"400":{"$ref":"#/components/responses/InvalidInput"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"413":{"$ref":"#/components/responses/TooLarge"},"429":{"$ref":"#/components/responses/RateLimited"}}
+  /vaccine-lots:
+    parameters: [{"$ref":"#/components/parameters/FarmContext"}]
+    post:
+      tags: ["Vaccination verification"]
+      operationId: "createVaccineLot"
+      summary: "Create product-specific lot metadata"
+      description: "Owner only. Metadata freezes at first ISSUE; this module is not inventory procurement."
+      parameters: [{"$ref":"#/components/parameters/IdempotencyKey"}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/CreateLot"}}}}
+      responses: {"201":{"description":"Successful command or original matching replay; reads return current authorized state.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/LotEnvelope"}}}},"400":{"$ref":"#/components/responses/InvalidInput"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"413":{"$ref":"#/components/responses/TooLarge"},"429":{"$ref":"#/components/responses/RateLimited"}}
+    get:
+      tags: ["Vaccination verification"]
+      operationId: "listVaccineLots"
+      summary: "List farm vaccine lot metadata"
+      description: "Current farm-member authorization."
+      parameters: [{"$ref":"#/components/parameters/Page"},{"$ref":"#/components/parameters/Size"}]
+      responses: {"200":{"description":"Successful command or original matching replay; reads return current authorized state.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/LotPageEnvelope"}}}},"400":{"$ref":"#/components/responses/InvalidInput"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"413":{"$ref":"#/components/responses/TooLarge"},"429":{"$ref":"#/components/responses/RateLimited"}}
+  /vaccination-execution-sessions/{id}/movements:
+    parameters: [{"$ref":"#/components/parameters/FarmContext"},{"$ref":"#/components/parameters/SessionId"}]
+    post:
+      tags: ["Vaccination verification"]
+      operationId: "declareVaccineMovement"
+      summary: "Append material movement"
+      description: "OPEN only; owner or assigned worker by movement kind. No automatic confirmation."
+      parameters: [{"$ref":"#/components/parameters/IdempotencyKey"}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Movement"}}}}
+      responses: {"200":{"description":"Successful command or original matching replay; reads return current authorized state.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/SessionEnvelope"}}}},"400":{"$ref":"#/components/responses/InvalidInput"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"413":{"$ref":"#/components/responses/TooLarge"},"429":{"$ref":"#/components/responses/RateLimited"}}
+    get:
+      tags: ["Vaccination verification"]
+      operationId: "listVaccineMovements"
+      summary: "List movement IDs and confirmation state"
+      description: "Authorized session member; IDs address independent confirmation."
+      parameters: [{"$ref":"#/components/parameters/Page"},{"$ref":"#/components/parameters/Size"}]
+      responses: {"200":{"description":"Successful command or original matching replay; reads return current authorized state.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/MovementViewPageEnvelope"}}}},"400":{"$ref":"#/components/responses/InvalidInput"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"413":{"$ref":"#/components/responses/TooLarge"},"429":{"$ref":"#/components/responses/RateLimited"}}
+  /vaccination-execution-sessions/{id}/movements/{movementId}/confirm:
+    parameters: [{"$ref":"#/components/parameters/FarmContext"},{"$ref":"#/components/parameters/SessionId"},{"$ref":"#/components/parameters/MovementId"}]
+    post:
+      tags: ["Vaccination verification"]
+      operationId: "confirmVaccineMovement"
+      summary: "Independently confirm material declaration"
+      description: "Owner or designated reviewer, not movement declarer. OPEN/SUBMITTED/UNDER_REVIEW/DISPUTED. Fresh purpose permission is checked on replay."
+      parameters: [{"$ref":"#/components/parameters/IdempotencyKey"}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ConfirmMovement"}}}}
+      responses: {"200":{"description":"Successful command or original matching replay; reads return current authorized state.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/SessionEnvelope"}}}},"400":{"$ref":"#/components/responses/InvalidInput"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"413":{"$ref":"#/components/responses/TooLarge"},"429":{"$ref":"#/components/responses/RateLimited"}}
+  /vaccination-execution-sessions/{id}/allocations:
+    parameters: [{"$ref":"#/components/parameters/FarmContext"},{"$ref":"#/components/parameters/SessionId"}]
+    post:
+      tags: ["Vaccination verification"]
+      operationId: "allocateVaccineDose"
+      summary: "Replace live structured record allocations"
+      description: "OPEN only, owner or assigned performer. Once frozen, owner must use versioned amendment."
+      parameters: [{"$ref":"#/components/parameters/IdempotencyKey"}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Allocate"}}}}
+      responses: {"200":{"description":"Successful command or original matching replay; reads return current authorized state.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/SessionEnvelope"}}}},"400":{"$ref":"#/components/responses/InvalidInput"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"413":{"$ref":"#/components/responses/TooLarge"},"429":{"$ref":"#/components/responses/RateLimited"}}
+  /vaccination-execution-sessions/{id}/reconciliation:
+    parameters: [{"$ref":"#/components/parameters/FarmContext"},{"$ref":"#/components/parameters/SessionId"}]
+    get:
+      tags: ["Vaccination verification"]
+      operationId: "getVaccineReconciliation"
+      summary: "Read exact per-lot declared balance"
+      description: "Authorized session member. A zero balance is not an independent medical verification."
+      responses: {"200":{"description":"Successful command or original matching replay; reads return current authorized state.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ReconciliationLineListEnvelope"}}}},"400":{"$ref":"#/components/responses/InvalidInput"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"413":{"$ref":"#/components/responses/TooLarge"},"429":{"$ref":"#/components/responses/RateLimited"}}
+  /vaccination-execution-sessions/{id}/submissions:
+    parameters: [{"$ref":"#/components/parameters/FarmContext"},{"$ref":"#/components/parameters/SessionId"}]
+    post:
+      tags: ["Vaccination verification"]
+      operationId: "submitVaccinationCohort"
+      summary: "Freeze nonempty allocated balanced cohort"
+      description: "Owner only. Persist immutable sample, policy/material snapshots and owner notice atomically. PHOTO/DUAL need BEFORE plus AFTER-or-EMPTY and every cattle photo. Independent reviews follow submission."
+      parameters: [{"$ref":"#/components/parameters/IdempotencyKey"}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/VersionCommand"}}}}
+      responses: {"200":{"description":"Successful command or original matching replay; reads return current authorized state.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/SessionEnvelope"}}}},"400":{"$ref":"#/components/responses/InvalidInput"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"413":{"$ref":"#/components/responses/TooLarge"},"429":{"$ref":"#/components/responses/RateLimited"}}
+  /vaccination-execution-sessions/{id}/samples:
+    parameters: [{"$ref":"#/components/parameters/FarmContext"},{"$ref":"#/components/parameters/SessionId"}]
+    get:
+      tags: ["Vaccination verification"]
+      operationId: "getVaccinationSamples"
+      summary: "Read persisted random sample"
+      description: "Owner/designated reviewer only. No performer-only access. Samples remain private, original IDs persist through amendments."
+      responses: {"200":{"description":"Successful command or original matching replay; reads return current authorized state.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/SampleListEnvelope"}}}},"400":{"$ref":"#/components/responses/InvalidInput"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"413":{"$ref":"#/components/responses/TooLarge"},"429":{"$ref":"#/components/responses/RateLimited"}}
+  /vaccination-execution-sessions/{id}/evidence:
+    parameters: [{"$ref":"#/components/parameters/FarmContext"},{"$ref":"#/components/parameters/SessionId"}]
+    post:
+      tags: ["Vaccination verification"]
+      operationId: "declareVaccinationEvidence"
+      summary: "Bind ready private evidence files"
+      description: "Owner/assignee submit performed evidence; independent designated reviewer alone submits REVIEW_OBSERVATION. Reject DRAFT/ACCEPTED/CANCELLED. No camera-only or geofence guarantee."
+      parameters: [{"$ref":"#/components/parameters/IdempotencyKey"}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DeclareEvidence"}}}}
+      responses: {"201":{"description":"Successful command or original matching replay; reads return current authorized state.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/EvidenceEnvelope"}}}},"400":{"$ref":"#/components/responses/InvalidInput"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"413":{"$ref":"#/components/responses/TooLarge"},"429":{"$ref":"#/components/responses/RateLimited"}}
+    get:
+      tags: ["Vaccination verification"]
+      operationId: "listVaccinationEvidence"
+      summary: "Read authorized private evidence metadata"
+      description: "Owner sees session evidence; uploader sees own; designated reviewer is limited by independence. No farm-wide Sync or platform-admin access."
+      parameters: [{"$ref":"#/components/parameters/Page"},{"$ref":"#/components/parameters/Size"}]
+      responses: {"200":{"description":"Successful command or original matching replay; reads return current authorized state.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/EvidencePageEnvelope"}}}},"400":{"$ref":"#/components/responses/InvalidInput"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"413":{"$ref":"#/components/responses/TooLarge"},"429":{"$ref":"#/components/responses/RateLimited"}}
+  /vaccination-execution-sessions/{id}/reviewers:
+    parameters: [{"$ref":"#/components/parameters/FarmContext"},{"$ref":"#/components/parameters/SessionId"}]
+    post:
+      tags: ["Vaccination verification"]
+      operationId: "designateVaccinationReviewer"
+      summary: "Designate active independent reviewer"
+      description: "Owner only; append designation audit without deleting historical decisions."
+      parameters: [{"$ref":"#/components/parameters/IdempotencyKey"}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DesignateReviewer"}}}}
+      responses: {"200":{"description":"Successful command or original matching replay; reads return current authorized state.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/SessionEnvelope"}}}},"400":{"$ref":"#/components/responses/InvalidInput"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"413":{"$ref":"#/components/responses/TooLarge"},"429":{"$ref":"#/components/responses/RateLimited"}}
+    get:
+      tags: ["Vaccination verification"]
+      operationId: "getVaccinationReviewer"
+      summary: "Read current designation and live eligibility"
+      description: "Owner or designated reviewer only. data may be null if never designated."
+      responses: {"200":{"description":"Successful command or original matching replay; reads return current authorized state.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ReviewerEnvelope"}}}},"400":{"$ref":"#/components/responses/InvalidInput"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"413":{"$ref":"#/components/responses/TooLarge"},"429":{"$ref":"#/components/responses/RateLimited"}}
+  /vaccination-execution-sessions/{id}/reviews:
+    parameters: [{"$ref":"#/components/parameters/FarmContext"},{"$ref":"#/components/parameters/SessionId"}]
+    post:
+      tags: ["Vaccination verification"]
+      operationId: "reviewVaccinationRecord"
+      summary: "Append independent observed outcome"
+      description: "Owner or designated reviewer, different from record performer. Current required cohort record in SUBMITTED/UNDER_REVIEW/DISPUTED. A dispute does not reset clinical completion."
+      parameters: [{"$ref":"#/components/parameters/IdempotencyKey"}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Review"}}}}
+      responses: {"200":{"description":"Successful command or original matching replay; reads return current authorized state.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/SessionEnvelope"}}}},"400":{"$ref":"#/components/responses/InvalidInput"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"413":{"$ref":"#/components/responses/TooLarge"},"429":{"$ref":"#/components/responses/RateLimited"}}
+    get:
+      tags: ["Vaccination verification"]
+      operationId: "listVaccinationReviews"
+      summary: "Read append-only decision history"
+      description: "Owner/designated reviewer; history preserves superseded outcomes."
+      parameters: [{"$ref":"#/components/parameters/Page"},{"$ref":"#/components/parameters/Size"}]
+      responses: {"200":{"description":"Successful command or original matching replay; reads return current authorized state.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ReviewViewPageEnvelope"}}}},"400":{"$ref":"#/components/responses/InvalidInput"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"413":{"$ref":"#/components/responses/TooLarge"},"429":{"$ref":"#/components/responses/RateLimited"}}
+  /vaccination-execution-sessions/{id}/cohort-records:
+    parameters: [{"$ref":"#/components/parameters/FarmContext"},{"$ref":"#/components/parameters/SessionId"}]
+    get:
+      tags: ["Vaccination verification"]
+      operationId: "listVaccinationCohortRecords"
+      summary: "Read bounded current review context"
+      description: "Owner sees cohort; designated reviewer sees only required records not performed by themselves. This is not a grant for farm-wide medical history."
+      parameters: [{"$ref":"#/components/parameters/Page"},{"$ref":"#/components/parameters/Size"}]
+      responses: {"200":{"description":"Successful command or original matching replay; reads return current authorized state.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/CohortRecordPageEnvelope"}}}},"400":{"$ref":"#/components/responses/InvalidInput"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"413":{"$ref":"#/components/responses/TooLarge"},"429":{"$ref":"#/components/responses/RateLimited"}}
+  /vaccination-execution-sessions/{id}/resolutions:
+    parameters: [{"$ref":"#/components/parameters/FarmContext"},{"$ref":"#/components/parameters/SessionId"}]
+    post:
+      tags: ["Vaccination verification"]
+      operationId: "resolveVaccinationSession"
+      summary: "Accept, dispute or cancel frozen work"
+      description: "Owner only. Check fresh purpose before receipts; acceptance cannot override a missing/inconclusive/disputed review. Cancel preserves actuals/history, stops new verification grants."
+      parameters: [{"$ref":"#/components/parameters/IdempotencyKey"}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Resolve"}}}}
+      responses: {"200":{"description":"Successful command or original matching replay; reads return current authorized state.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/SessionEnvelope"}}}},"400":{"$ref":"#/components/responses/InvalidInput"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"413":{"$ref":"#/components/responses/TooLarge"},"429":{"$ref":"#/components/responses/RateLimited"}}
+  /vaccination-execution-sessions/{id}/amendments:
+    parameters: [{"$ref":"#/components/parameters/FarmContext"},{"$ref":"#/components/parameters/SessionId"}]
+    post:
+      tags: ["Vaccination verification"]
+      operationId: "amendVaccinationCohort"
+      summary: "Append owner-authorized cohort amendment"
+      description: "Only frozen noncancelled sessions. Late actuals never silently join prior cohort. Unchanged confirmed input retains its review; changed/new input requires independent verification."
+      parameters: [{"$ref":"#/components/parameters/IdempotencyKey"}]
+      requestBody: {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Amendment"}}}}
+      responses: {"200":{"description":"Successful command or original matching replay; reads return current authorized state.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/SessionEnvelope"}}}},"400":{"$ref":"#/components/responses/InvalidInput"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"413":{"$ref":"#/components/responses/TooLarge"},"429":{"$ref":"#/components/responses/RateLimited"}}
+  /vaccination-records/verification:
+    parameters: [{"$ref":"#/components/parameters/FarmContext"}]
+    get:
+      tags: ["Vaccination verification"]
+      operationId: "getVaccinationRecordVerification"
+      summary: "Read separate private verification projection"
+      description: "At most 50 unique IDs. Owner or current scoped reviewer; never infer private sample status from clinical receipt. Historical clinical responses remain unchanged."
+      parameters: [{"$ref":"#/components/parameters/RecordIds"}]
+      responses: {"200":{"description":"Successful command or original matching replay; reads return current authorized state.","content":{"application/json":{"schema":{"$ref":"#/components/schemas/VerificationMapEnvelope"}}}},"400":{"$ref":"#/components/responses/InvalidInput"},"401":{"$ref":"#/components/responses/Unauthorized"},"403":{"$ref":"#/components/responses/Forbidden"},"404":{"$ref":"#/components/responses/NotFound"},"409":{"$ref":"#/components/responses/Conflict"},"413":{"$ref":"#/components/responses/TooLarge"},"429":{"$ref":"#/components/responses/RateLimited"}}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  parameters:
+    FarmContext: {"name":"X-Farm-Id","in":"header","required":true,"schema":{"type":"string","format":"uuid"},"description":"Selects tenant scope; never grants access."}
+    SessionId: {"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+    MovementId: {"name":"movementId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}
+    IdempotencyKey: {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","maxLength":128},"description":"Same actor/farm/route/key + identical payload replays the original reply, only after live authorization. Keep key/payload on lost response; changed commands use a new key."}
+    Page: {"name":"page","in":"query","schema":{"type":"integer","minimum":0,"default":0}}
+    Size: {"name":"size","in":"query","schema":{"type":"integer","minimum":1,"maximum":50,"default":20}}
+    RecordIds: {"name":"recordIds","in":"query","required":true,"style":"form","explode":true,"schema":{"type":"array","minItems":1,"maxItems":50,"items":{"type":"string","format":"uuid"}}}
+  responses:
+    InvalidInput: {"description":"Invalid shape, units, independent actor or observation input (400).","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ErrorEnvelope"}}}}
+    Unauthorized: {"description":"Missing or invalid session (401).","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ErrorEnvelope"}}}}
+    Forbidden: {"description":"Current role/purpose denied (403).","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ErrorEnvelope"}}}}
+    NotFound: {"description":"Missing or out-of-scope farm/session/record (404).","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ErrorEnvelope"}}}}
+    Conflict: {"description":"Stale version/key conflict/state/evidence/material/review precondition (409).","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ErrorEnvelope"}}}}
+    TooLarge: {"description":"Verification JSON exceeds the pre-MVC 16 KiB bound (413).","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ErrorEnvelope"}}}}
+    RateLimited: {"description":"Existing Redis actor-scoped throttle exceeded (429).","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ErrorEnvelope"}}}}
+  schemas:
+    Policy:
+      type: object
+      required: ["mode","samplePercent"]
+      properties:
+        mode: {"type":"string","enum":["BASIC","PHOTO","DUAL_CONFIRMATION"]}
+        samplePercent: {"type":"integer","minimum":1,"maximum":100}
+    CreateSession:
+      type: object
+      description: "policy omitted or null defaults to BASIC/10%. Policy becomes immutable at OPEN. Schedule/assignment, if supplied, must match the farm."
+      required: ["productCode","vaccineName","doseDefinition"]
+      properties:
+        scheduleId: {"type":["string","null"],"format":"uuid"}
+        assignedMembershipId: {"type":["string","null"],"format":"uuid"}
+        productCode: {"type":"string","minLength":1,"maxLength":100}
+        vaccineName: {"type":"string","minLength":1,"maxLength":150}
+        doseDefinition: {"type":"string","minLength":1,"maxLength":500}
+        policy: {"anyOf":[{"$ref":"#/components/schemas/Policy"},{"type":"null"}]}
+    Session:
+      type: object
+      properties:
+        id: {"type":"string","format":"uuid"}
+        farmId: {"type":"string","format":"uuid"}
+        scheduleId: {"type":["string","null"],"format":"uuid"}
+        assignedMembershipId: {"type":["string","null"],"format":"uuid"}
+        productCode: {"type":"string"}
+        vaccineName: {"type":"string"}
+        doseDefinition: {"type":"string"}
+        policy: {"$ref":"#/components/schemas/Policy"}
+        status: {"type":"string","enum":["DRAFT","OPEN","SUBMITTED","UNDER_REVIEW","ACCEPTED","DISPUTED","CANCELLED"]}
+        version: {"type":"integer","minimum":1,"description":"Current Session.version. All nested amendment commands use this same value."}
+        createdBy: {"type":"string","format":"uuid"}
+        createdAt: {"type":"string","format":"date-time","description":"UTC audit instant."}
+        updatedAt: {"type":"string","format":"date-time","description":"UTC audit instant."}
+        openedAt: {"type":["string","null"],"format":"date-time","description":"UTC audit instant."}
+    VersionCommand:
+      type: object
+      required: ["expectedVersion"]
+      properties:
+        expectedVersion: {"type":"integer","minimum":1,"description":"Current Session.version. All nested amendment commands use this same value."}
+    CreateLot:
+      type: object
+      required: ["productCode","lotNumber","expiryDate","unit","labelDoseReference"]
+      properties:
+        productCode: {"type":"string","minLength":1,"maxLength":100}
+        lotNumber: {"type":"string","minLength":1,"maxLength":100}
+        expiryDate: {"type":"string","format":"date"}
+        unit: {"type":"string","enum":["DOSE","ML"]}
+        labelDoseReference: {"type":"string","minLength":1,"maxLength":500}
+        openedAt: {"type":["string","null"],"description":"Local business date/time without offset, e.g. 2026-10-01T10:00:00."}
+        mixedAt: {"type":["string","null"],"description":"Local business date/time without offset, e.g. 2026-10-01T10:00:00."}
+    Lot:
+      type: object
+      properties:
+        id: {"type":"string","format":"uuid"}
+        farmId: {"type":"string","format":"uuid"}
+        productCode: {"type":"string"}
+        lotNumber: {"type":"string"}
+        expiryDate: {"type":"string","format":"date"}
+        unit: {"type":"string","enum":["DOSE","ML"]}
+        labelDoseReference: {"type":"string"}
+        openedAt: {"type":["string","null"],"description":"Local business date/time without offset, e.g. 2026-10-01T10:00:00."}
+        mixedAt: {"type":["string","null"],"description":"Local business date/time without offset, e.g. 2026-10-01T10:00:00."}
+    Movement:
+      type: object
+      description: "WASTE/DISCARD/COMPENSATION require a nonblank reason. COMPENSATION references an original same-session/lot movement, never another compensation; remaining reversible quantity is checked. Owner declares ISSUE/RETURN_USABLE. Each movement needs independent confirmation before ACCEPT/CANCEL."
+      required: ["lotId","kind","quantity","occurredAt","expectedVersion"]
+      properties:
+        lotId: {"type":"string","format":"uuid"}
+        kind: {"type":"string","enum":["ISSUE","RETURN_USABLE","DISCARD","WASTE","COMPENSATION"]}
+        quantity: {"type":"number","exclusiveMinimum":0,"maximum":999999999999.999999,"multipleOf":0.000001,"description":"Exact decimal; at most 12 integer and 6 fractional digits. No silent rounding or unit conversion."}
+        occurredAt: {"type":"string","description":"Local business date/time without offset, e.g. 2026-10-01T10:00:00."}
+        reason: {"type":["string","null"],"maxLength":2000}
+        compensatesId: {"type":["string","null"],"format":"uuid"}
+        expectedVersion: {"type":"integer","minimum":1,"description":"Current Session.version. All nested amendment commands use this same value."}
+    MovementView:
+      type: object
+      properties:
+        id: {"type":"string","format":"uuid"}
+        lotId: {"type":"string","format":"uuid"}
+        kind: {"type":"string","enum":["ISSUE","RETURN_USABLE","DISCARD","WASTE","COMPENSATION"]}
+        quantity: {"type":"number","exclusiveMinimum":0,"maximum":999999999999.999999,"multipleOf":0.000001,"description":"Exact decimal; at most 12 integer and 6 fractional digits. No silent rounding or unit conversion."}
+        occurredAt: {"type":"string","description":"Local business date/time without offset, e.g. 2026-10-01T10:00:00."}
+        reason: {"type":["string","null"],"maxLength":2000}
+        compensatesId: {"type":["string","null"],"format":"uuid"}
+        actorId: {"type":"string","format":"uuid"}
+        sessionVersion: {"type":"integer","minimum":1,"description":"Current Session.version. All nested amendment commands use this same value."}
+        recordedAt: {"type":"string","format":"date-time","description":"UTC audit instant."}
+        confirmed: {"type":"boolean"}
+    Allocation:
+      type: object
+      required: ["lotId","quantity"]
+      properties:
+        lotId: {"type":"string","format":"uuid"}
+        quantity: {"type":"number","exclusiveMinimum":0,"maximum":999999999999.999999,"multipleOf":0.000001,"description":"Exact decimal; at most 12 integer and 6 fractional digits. No silent rounding or unit conversion."}
+    Allocate:
+      type: object
+      description: "Replaces the complete live allocation set using append-only reversal/add events. Correction requires a nonblank reason. Product and units must agree; quantities cannot exceed issued material. Does not parse clinical dosage text."
+      required: ["recordId","allocations","expectedVersion"]
+      properties:
+        recordId: {"type":"string","format":"uuid"}
+        allocations: {"type":"array","items":{"$ref":"#/components/schemas/Allocation"},"maxItems":50,"minItems":1}
+        expectedVersion: {"type":"integer","minimum":1,"description":"Current Session.version. All nested amendment commands use this same value."}
+        reason: {"type":["string","null"],"maxLength":2000}
+    ConfirmMovement:
+      type: object
+      required: ["expectedVersion","reason"]
+      properties:
+        expectedVersion: {"type":"integer","minimum":1,"description":"Current Session.version. All nested amendment commands use this same value."}
+        reason: {"type":"string","minLength":1,"maxLength":2000}
+    ReconciliationLine:
+      type: object
+      description: "Exact per-lot balance: issued - used - returned - discarded - waste, with compensation applied. Zero difference is necessary, not proof of an injection."
+      properties:
+        lotId: {"type":"string","format":"uuid"}
+        unit: {"type":"string","enum":["DOSE","ML"]}
+        issued: {"type":"number"}
+        used: {"type":"number"}
+        returned: {"type":"number"}
+        discarded: {"type":"number"}
+        waste: {"type":"number"}
+        difference: {"type":"number"}
+    Sample:
+      type: object
+      properties:
+        id: {"type":"string","format":"uuid"}
+        recordId: {"type":"string","format":"uuid"}
+        cattleId: {"type":"string","format":"uuid"}
+    RecordVerification:
+      type: object
+      properties:
+        recordId: {"type":"string","format":"uuid"}
+        sessionId: {"type":["string","null"],"format":"uuid"}
+        status: {"type":"string","enum":["LEGACY_UNVERIFIED","NOT_REQUIRED","PENDING_REVIEW","VERIFIED","DISPUTED"]}
+    DesignateReviewer:
+      type: object
+      description: "Active same-farm eligible member. Replacement revokes previous purpose access without deleting historical reviews. A reviewer cannot confirm a record they performed."
+      required: ["membershipId","expectedVersion","reason"]
+      properties:
+        membershipId: {"type":"string","format":"uuid"}
+        expectedVersion: {"type":"integer","minimum":1,"description":"Current Session.version. All nested amendment commands use this same value."}
+        reason: {"type":"string","minLength":1,"maxLength":2000}
+    Review:
+      type: object
+      required: ["recordId","outcome","observedAt","method","note","expectedVersion"]
+      properties:
+        recordId: {"type":"string","format":"uuid"}
+        outcome: {"type":"string","enum":["CONFIRMED","INCONCLUSIVE","DISPUTED"]}
+        observedAt: {"type":"string","description":"Local business date/time without offset, e.g. 2026-10-01T10:00:00."}
+        method: {"type":"string","minLength":1,"maxLength":100}
+        note: {"type":"string","minLength":1,"maxLength":2000}
+        expectedVersion: {"type":"integer","minimum":1,"description":"Current Session.version. All nested amendment commands use this same value."}
+    ReviewView:
+      type: object
+      properties:
+        id: {"type":"string","format":"uuid"}
+        recordId: {"type":"string","format":"uuid"}
+        cohortVersion: {"type":"integer","minimum":1,"description":"Current Session.version. All nested amendment commands use this same value."}
+        sessionVersion: {"type":"integer","minimum":1,"description":"Current Session.version. All nested amendment commands use this same value."}
+        reviewerId: {"type":"string","format":"uuid"}
+        outcome: {"type":"string","enum":["CONFIRMED","INCONCLUSIVE","DISPUTED"]}
+        observedAt: {"type":"string","description":"Local business date/time without offset, e.g. 2026-10-01T10:00:00."}
+        method: {"type":"string"}
+        note: {"type":"string"}
+        recordedAt: {"type":"string","format":"date-time","description":"UTC audit instant."}
+    Reviewer:
+      type: object
+      properties:
+        membershipId: {"type":"string","format":"uuid"}
+        userId: {"type":"string","format":"uuid"}
+        designatedBy: {"type":"string","format":"uuid"}
+        designatedAt: {"type":"string","format":"date-time","description":"UTC audit instant."}
+        active: {"type":"boolean"}
+    CohortRecord:
+      type: object
+      description: "Current cohort only. Owner sees all; designated reviewer sees required records not performed by themselves. reviewInputVersion retains valid reviews of unchanged inputs across amendments."
+      properties:
+        recordId: {"type":"string","format":"uuid"}
+        cattleId: {"type":"string","format":"uuid"}
+        performerId: {"type":"string","format":"uuid"}
+        reviewRequired: {"type":"boolean"}
+        sampled: {"type":"boolean"}
+        reviewInputVersion: {"type":"integer","minimum":1,"description":"Current Session.version. All nested amendment commands use this same value."}
+        outcome: {"type":["string","null"],"enum":["CONFIRMED","INCONCLUSIVE","DISPUTED",null]}
+    Resolve:
+      type: object
+      description: "Owner only. ACCEPT requires nonempty frozen cohort, exact material balance, independent movement confirmations, required evidence and CONFIRMED independent required records. CANCEL must balance materials; no clinical deletion or cancelled-session reopening. AMEND is a separate route."
+      required: ["expectedVersion","kind","reason"]
+      properties:
+        expectedVersion: {"type":"integer","minimum":1,"description":"Current Session.version. All nested amendment commands use this same value."}
+        kind: {"type":"string","enum":["ACCEPT","DISPUTE","CANCEL"]}
+        reason: {"type":"string","minLength":1,"maxLength":2000}
+    Amendment:
+      type: object
+      description: "Owner-only nonempty amendment of a frozen noncancelled session. All arrays are bounded/unique by addressed record; movementChanges optional. Each added LATE record needs allocation. Nested expectedVersion equals outer. Creates new cohort, preserves old links/samples/history and unchanged review lineage, samples only added portion at locked policy rate. Changed allocation input must be reviewed again."
+      required: ["expectedVersion","reason","lateRecordIds","allocationChanges","extendedReviewRecordIds"]
+      properties:
+        expectedVersion: {"type":"integer","minimum":1,"description":"Current Session.version. All nested amendment commands use this same value."}
+        reason: {"type":"string","minLength":1,"maxLength":2000}
+        lateRecordIds: {"type":"array","items":{"type":"string","format":"uuid"},"maxItems":50,"minItems":0}
+        allocationChanges: {"type":"array","items":{"$ref":"#/components/schemas/Allocate"},"maxItems":50,"minItems":0}
+        extendedReviewRecordIds: {"type":"array","items":{"type":"string","format":"uuid"},"maxItems":50,"minItems":0}
+        movementChanges: {"type":"array","items":{"$ref":"#/components/schemas/Movement"},"maxItems":50,"minItems":0}
+    DeclareEvidence:
+      type: object
+      description: "READY JPEG/PNG from VACCINATION_EVIDENCE parentId=sessionId, declared atomically with version/audit/file binding. Session vial kinds omit recordId; cattle/review observation require same-session recordId. GPS/camera/time are untrusted optional claims; coordinates must be finite and supplied as a pair."
+      required: ["expectedVersion","kind","clientCaptureId","captureSource","attachmentIds"]
+      properties:
+        expectedVersion: {"type":"integer","minimum":1,"description":"Current Session.version. All nested amendment commands use this same value."}
+        recordId: {"type":["string","null"],"format":"uuid"}
+        kind: {"type":"string","enum":["VIAL_LABEL_BEFORE","VIAL_LABEL_AFTER","EMPTY_VIAL","CATTLE_IDENTIFICATION","REVIEW_OBSERVATION"]}
+        clientCaptureId: {"type":"string","minLength":1,"maxLength":128}
+        captureSource: {"type":"string","enum":["IN_APP_CAMERA","LIBRARY","UNKNOWN"]}
+        claimedCapturedAt: {"type":["string","null"],"description":"Local business date/time without offset, e.g. 2026-10-01T10:00:00."}
+        latitude: {"type":["number","null"],"minimum":-90,"maximum":90}
+        longitude: {"type":["number","null"],"minimum":-180,"maximum":180}
+        accuracyMeters: {"type":["number","null"],"minimum":0}
+        note: {"type":["string","null"],"maxLength":2000}
+        attachmentIds: {"type":"array","items":{"type":"string","format":"uuid"},"maxItems":5,"minItems":1}
+    Evidence:
+      type: object
+      description: "Private metadata; original hash warning is advisory and farm-local, not proof of fraud. Bound downloads use resource-authorized Core paths, never public storage URLs."
+      properties:
+        id: {"type":"string","format":"uuid"}
+        sessionId: {"type":"string","format":"uuid"}
+        recordId: {"type":["string","null"],"format":"uuid"}
+        kind: {"type":"string","enum":["VIAL_LABEL_BEFORE","VIAL_LABEL_AFTER","EMPTY_VIAL","CATTLE_IDENTIFICATION","REVIEW_OBSERVATION"]}
+        uploaderId: {"type":"string","format":"uuid"}
+        clientCaptureId: {"type":"string"}
+        captureSource: {"type":"string","enum":["IN_APP_CAMERA","LIBRARY","UNKNOWN"]}
+        claimedCapturedAt: {"type":["string","null"],"description":"Local business date/time without offset, e.g. 2026-10-01T10:00:00."}
+        serverReceivedAt: {"type":"string","format":"date-time","description":"UTC audit instant."}
+        latitude: {"type":["number","null"]}
+        longitude: {"type":["number","null"]}
+        accuracyMeters: {"type":["number","null"]}
+        note: {"type":["string","null"],"maxLength":2000}
+        sessionVersion: {"type":"integer","minimum":1,"description":"Current Session.version. All nested amendment commands use this same value."}
+        attachments: {"type":"array","items":{"$ref":"./openapi-attachments-v1.yaml#/components/schemas/FileSummary"}}
+        duplicateHashWarning: {"type":"boolean"}
+    PageMetadata:
+      type: object
+      required: ["page","size","totalElements","totalPages"]
+      properties:
+        page: {"type":"integer","minimum":0}
+        size: {"type":"integer","minimum":1,"maximum":50}
+        totalElements: {"type":"integer","minimum":0}
+        totalPages: {"type":"integer","minimum":0}
+    ErrorEnvelope:
+      type: object
+      required: ["code","message","data"]
+      properties:
+        code: {"type":"string"}
+        message: {"type":"string"}
+        data: {"type":"null"}
+    SessionEnvelope:
+      type: object
+      required: ["code","message","data"]
+      properties:
+        code: {"type":"string"}
+        message: {"type":"string"}
+        data: {"$ref":"#/components/schemas/Session"}
+    SessionPage:
+      type: object
+      required: ["items","page"]
+      properties:
+        items: {"type":"array","items":{"$ref":"#/components/schemas/Session"}}
+        page: {"$ref":"#/components/schemas/PageMetadata"}
+    SessionPageEnvelope:
+      type: object
+      required: ["code","message","data"]
+      properties:
+        code: {"type":"string"}
+        message: {"type":"string"}
+        data: {"$ref":"#/components/schemas/SessionPage"}
+    LotEnvelope:
+      type: object
+      required: ["code","message","data"]
+      properties:
+        code: {"type":"string"}
+        message: {"type":"string"}
+        data: {"$ref":"#/components/schemas/Lot"}
+    LotPage:
+      type: object
+      required: ["items","page"]
+      properties:
+        items: {"type":"array","items":{"$ref":"#/components/schemas/Lot"}}
+        page: {"$ref":"#/components/schemas/PageMetadata"}
+    LotPageEnvelope:
+      type: object
+      required: ["code","message","data"]
+      properties:
+        code: {"type":"string"}
+        message: {"type":"string"}
+        data: {"$ref":"#/components/schemas/LotPage"}
+    MovementViewPage:
+      type: object
+      required: ["items","page"]
+      properties:
+        items: {"type":"array","items":{"$ref":"#/components/schemas/MovementView"}}
+        page: {"$ref":"#/components/schemas/PageMetadata"}
+    MovementViewPageEnvelope:
+      type: object
+      required: ["code","message","data"]
+      properties:
+        code: {"type":"string"}
+        message: {"type":"string"}
+        data: {"$ref":"#/components/schemas/MovementViewPage"}
+    ReconciliationLineListEnvelope:
+      type: object
+      required: ["code","message","data"]
+      properties:
+        code: {"type":"string"}
+        message: {"type":"string"}
+        data: {"type":"array","items":{"$ref":"#/components/schemas/ReconciliationLine"}}
+    SampleListEnvelope:
+      type: object
+      required: ["code","message","data"]
+      properties:
+        code: {"type":"string"}
+        message: {"type":"string"}
+        data: {"type":"array","items":{"$ref":"#/components/schemas/Sample"}}
+    EvidenceEnvelope:
+      type: object
+      required: ["code","message","data"]
+      properties:
+        code: {"type":"string"}
+        message: {"type":"string"}
+        data: {"$ref":"#/components/schemas/Evidence"}
+    EvidencePage:
+      type: object
+      required: ["items","page"]
+      properties:
+        items: {"type":"array","items":{"$ref":"#/components/schemas/Evidence"}}
+        page: {"$ref":"#/components/schemas/PageMetadata"}
+    EvidencePageEnvelope:
+      type: object
+      required: ["code","message","data"]
+      properties:
+        code: {"type":"string"}
+        message: {"type":"string"}
+        data: {"$ref":"#/components/schemas/EvidencePage"}
+    ReviewerEnvelope:
+      type: object
+      required: ["code","message","data"]
+      properties:
+        code: {"type":"string"}
+        message: {"type":"string"}
+        data: {"anyOf":[{"$ref":"#/components/schemas/Reviewer"},{"type":"null"}]}
+    ReviewViewPage:
+      type: object
+      required: ["items","page"]
+      properties:
+        items: {"type":"array","items":{"$ref":"#/components/schemas/ReviewView"}}
+        page: {"$ref":"#/components/schemas/PageMetadata"}
+    ReviewViewPageEnvelope:
+      type: object
+      required: ["code","message","data"]
+      properties:
+        code: {"type":"string"}
+        message: {"type":"string"}
+        data: {"$ref":"#/components/schemas/ReviewViewPage"}
+    CohortRecordPage:
+      type: object
+      required: ["items","page"]
+      properties:
+        items: {"type":"array","items":{"$ref":"#/components/schemas/CohortRecord"}}
+        page: {"$ref":"#/components/schemas/PageMetadata"}
+    CohortRecordPageEnvelope:
+      type: object
+      required: ["code","message","data"]
+      properties:
+        code: {"type":"string"}
+        message: {"type":"string"}
+        data: {"$ref":"#/components/schemas/CohortRecordPage"}
+    VerificationMapEnvelope:
+      type: object
+      required: ["code","message","data"]
+      properties:
+        code: {"type":"string"}
+        message: {"type":"string"}
+        data: {"type":"object","additionalProperties":{"$ref":"#/components/schemas/RecordVerification"}}

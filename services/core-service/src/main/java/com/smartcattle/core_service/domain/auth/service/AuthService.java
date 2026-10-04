@@ -12,6 +12,7 @@ import com.smartcattle.core_service.domain.auth.repository.UserRepository;
 import com.smartcattle.core_service.domain.farm.dto.MembershipDto;
 import com.smartcattle.core_service.domain.farm.repository.FarmMembershipRepository;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -42,6 +43,7 @@ public class AuthService {
     private final PasswordResetDelivery resetDelivery;
     private final PasswordLoginThrottle passwordLoginThrottle;
     private final AuthEmailNotices emailNotices;
+    private final EntityManager entities;
 
     @Transactional
     public AuthResponse passwordLogin(PasswordLoginRequest request) {
@@ -198,9 +200,10 @@ public class AuthService {
         String identifier = request.getEmailOrUsername().trim();
         User user = userRepository.findByUsernameOrEmail(identifier, identifier.toLowerCase(Locale.ROOT))
                 .orElse(null);
+        if (user != null) user = lockResetUser(user.getId());
         if (user != null && user.isEnabled()) {
             String token = UUID.randomUUID() + "-" + UUID.randomUUID();
-            passwordResetRedisService.saveResetToken(token, user.getId(), RESET_TOKEN_TTL_MINUTES);
+            passwordResetRedisService.saveResetToken(token, user.getId(), user.getPassword(), RESET_TOKEN_TTL_MINUTES);
             try {
                 CompletableFuture<Void> delivery = resetDelivery.send(user.getEmail(), token);
                 if (delivery == null) {
@@ -236,12 +239,13 @@ public class AuthService {
         UUID userId = passwordResetRedisService.getUserIdByResetToken(token)
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_RESET_TOKEN));
 
-        User user = lockUserForUpdate(userId);
+        User user = lockResetUser(userId);
 
         if (!user.isEnabled()) throw new AppException(ErrorCode.INVALID_RESET_TOKEN);
-        UUID consumedUserId = passwordResetRedisService.consumeResetToken(token)
+        var capability = passwordResetRedisService.consumeResetToken(token)
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_RESET_TOKEN));
-        if (!userId.equals(consumedUserId)) throw new AppException(ErrorCode.INVALID_RESET_TOKEN);
+        if (!userId.equals(capability.userId()) || !capability.matchesCredential(user.getPassword()))
+            throw new AppException(ErrorCode.INVALID_RESET_TOKEN);
         user.setPassword(passwordService.encode(request.getNewPassword()));
         user.setTokenVersion(user.getTokenVersion() + 1);
         userRepository.save(user);
@@ -255,6 +259,14 @@ public class AuthService {
     private User lockUserForUpdate(UUID userId) {
         return userRepository.findByIdForUpdate(userId)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+    }
+
+    private User lockResetUser(UUID userId) {
+        User user = lockUserForUpdate(userId);
+        // Identifier lookup (or another caller) may have cached the entity before the lock wait.
+        // Refresh under the acquired row lock so both issuance and redemption use the committed credential.
+        entities.refresh(user);
+        return user;
     }
 
     @Transactional(readOnly = true)

@@ -5,6 +5,8 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.UUID;
+import java.util.List;
+import com.smartcattle.core_service.domain.attachment.AttachmentDtos.FileSummary;
 
 public final class SupportTicketDtos {
     private SupportTicketDtos() { }
@@ -23,7 +25,16 @@ public final class SupportTicketDtos {
             @NotBlank @Size(max = 200) String title,
             @NotBlank @Size(max = 10000) String content,
             @NotNull Category category,
-            @NotNull Priority priority) { }
+            @NotNull Priority priority, UUID attachmentDraftId,
+            @Size(max = 5) List<@NotNull UUID> attachmentIds) {
+        public CreateRequest { attachmentIds=attachmentIds==null?List.of():List.copyOf(attachmentIds); }
+        public CreateRequest(String title,String content,Category category,Priority priority) {
+            this(title,content,category,priority,null,List.of());
+        }
+    }
+
+    /** The original four-field receipt representation, including its field order. */
+    public record LegacyCreate(String title,String content,Category category,Priority priority) { }
 
     /**
      * createdByName: display name, else username. createdByRole: null when the creator no longer has a
@@ -45,7 +56,28 @@ public final class SupportTicketDtos {
             Instant resolvedAt, Instant autoCloseAt, Instant closedAt, CloseReason closeReason,
             Integer rating, String ratingComment,
             String createdByName, MemberRole createdByRole,
-            Instant acceptedAt, int reopenCount, Instant lastReopenedAt) { }
+            Instant acceptedAt, int reopenCount, Instant lastReopenedAt,
+            List<FileSummary> attachments) {
+        public Detail { attachments=attachments==null?List.of():List.copyOf(attachments); }
+        /** Without attachments; SupportTicketAttachmentService adds the opening message's files. */
+        public Detail(UUID id, UUID farmId, UUID createdBy, String title, String content,
+                Category category, Priority priority, Status status, UUID assignedAdminId,
+                Instant createdAt, Instant updatedAt, long version,
+                SenderRole lastMessageBy, Instant lastMessageAt,
+                Instant resolvedAt, Instant autoCloseAt, Instant closedAt, CloseReason closeReason,
+                Integer rating, String ratingComment,
+                String createdByName, MemberRole createdByRole,
+                Instant acceptedAt, int reopenCount, Instant lastReopenedAt) {
+            this(id,farmId,createdBy,title,content,category,priority,status,assignedAdminId,createdAt,updatedAt,version,
+                    lastMessageBy,lastMessageAt,resolvedAt,autoCloseAt,closedAt,closeReason,rating,ratingComment,
+                    createdByName,createdByRole,acceptedAt,reopenCount,lastReopenedAt,List.of());
+        }
+        public Detail withAttachments(List<FileSummary> files) {
+            return new Detail(id,farmId,createdBy,title,content,category,priority,status,assignedAdminId,createdAt,updatedAt,version,
+                    lastMessageBy,lastMessageAt,resolvedAt,autoCloseAt,closedAt,closeReason,rating,ratingComment,
+                    createdByName,createdByRole,acceptedAt,reopenCount,lastReopenedAt,files);
+        }
+    }
 
     /** Admin list filters; null means "any". closedTo is exclusive. */
     public record AdminFilter(UUID farmId, Status status, CloseReason closeReason,

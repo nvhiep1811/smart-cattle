@@ -24,8 +24,10 @@ WORKDIR /app
 RUN addgroup -S smartcattle && adduser -S smartcattle -G smartcattle
 USER smartcattle:smartcattle
 
-# Copy built JAR from builder stage
-COPY --from=builder /app/target/*.jar app.jar
+# Explicit artifacts: the standalone parser must never replace the main Boot JAR.
+COPY --from=builder /app/target/core-service-0.0.1-SNAPSHOT.jar app.jar
+COPY --from=builder /app/target/core-service-0.0.1-SNAPSHOT-attachment-validator.jar attachment-validator.jar
+ENV APP_ATTACHMENTS_VALIDATOR_CLASSPATH=/app/attachment-validator.jar
 
 # JVM Memory and GC Optimization
 ENV JAVA_OPTS="-XX:+UseG1GC -XX:+UseStringDeduplication -XX:MaxRAMPercentage=75.0 -Djava.security.egd=file:/dev/./urandom"

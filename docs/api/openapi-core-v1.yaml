@@ -26,6 +26,8 @@ servers:
   - url: http://localhost:8080/api/v1
     description: Local Core Service
 tags:
+  - name: Attachments
+    description: Opt-in private file uploads and resource-authorized downloads for chat and support.
   - name: Expenses
     description: Tenant-scoped recorded costs and owner financial totals.
   - name: FCR
@@ -50,6 +52,8 @@ tags:
     description: Cattle health observations and recorded veterinary medicine use.
   - name: Vaccination
     description: Vaccination schedule snapshots, assigned targets and actual records.
+  - name: Vaccination verification
+    description: Private execution cohorts, exact declared material balances and independent review; clinical completion is separate.
   - name: Reports
     description: Farm-owner-only herd, growth, health, feeding, FCR, financial and sale reports with PDF/XLSX exports.
   - name: Subscription
@@ -69,6 +73,56 @@ tags:
 security:
   - bearerAuth: []
 paths:
+  /vaccination-execution-sessions:
+    $ref: './openapi-vaccination-verification-v1.yaml#/paths/~1vaccination-execution-sessions'
+  /vaccination-execution-sessions/{id}:
+    $ref: './openapi-vaccination-verification-v1.yaml#/paths/~1vaccination-execution-sessions~1{id}'
+  /vaccination-execution-sessions/{id}/open:
+    $ref: './openapi-vaccination-verification-v1.yaml#/paths/~1vaccination-execution-sessions~1{id}~1open'
+  /vaccine-lots:
+    $ref: './openapi-vaccination-verification-v1.yaml#/paths/~1vaccine-lots'
+  /vaccination-execution-sessions/{id}/movements:
+    $ref: './openapi-vaccination-verification-v1.yaml#/paths/~1vaccination-execution-sessions~1{id}~1movements'
+  /vaccination-execution-sessions/{id}/movements/{movementId}/confirm:
+    $ref: './openapi-vaccination-verification-v1.yaml#/paths/~1vaccination-execution-sessions~1{id}~1movements~1{movementId}~1confirm'
+  /vaccination-execution-sessions/{id}/allocations:
+    $ref: './openapi-vaccination-verification-v1.yaml#/paths/~1vaccination-execution-sessions~1{id}~1allocations'
+  /vaccination-execution-sessions/{id}/reconciliation:
+    $ref: './openapi-vaccination-verification-v1.yaml#/paths/~1vaccination-execution-sessions~1{id}~1reconciliation'
+  /vaccination-execution-sessions/{id}/submissions:
+    $ref: './openapi-vaccination-verification-v1.yaml#/paths/~1vaccination-execution-sessions~1{id}~1submissions'
+  /vaccination-execution-sessions/{id}/samples:
+    $ref: './openapi-vaccination-verification-v1.yaml#/paths/~1vaccination-execution-sessions~1{id}~1samples'
+  /vaccination-execution-sessions/{id}/evidence:
+    $ref: './openapi-vaccination-verification-v1.yaml#/paths/~1vaccination-execution-sessions~1{id}~1evidence'
+  /vaccination-execution-sessions/{id}/reviewers:
+    $ref: './openapi-vaccination-verification-v1.yaml#/paths/~1vaccination-execution-sessions~1{id}~1reviewers'
+  /vaccination-execution-sessions/{id}/reviews:
+    $ref: './openapi-vaccination-verification-v1.yaml#/paths/~1vaccination-execution-sessions~1{id}~1reviews'
+  /vaccination-execution-sessions/{id}/cohort-records:
+    $ref: './openapi-vaccination-verification-v1.yaml#/paths/~1vaccination-execution-sessions~1{id}~1cohort-records'
+  /vaccination-execution-sessions/{id}/resolutions:
+    $ref: './openapi-vaccination-verification-v1.yaml#/paths/~1vaccination-execution-sessions~1{id}~1resolutions'
+  /vaccination-execution-sessions/{id}/amendments:
+    $ref: './openapi-vaccination-verification-v1.yaml#/paths/~1vaccination-execution-sessions~1{id}~1amendments'
+  /vaccination-records/verification:
+    $ref: './openapi-vaccination-verification-v1.yaml#/paths/~1vaccination-records~1verification'
+  /attachment-drafts:
+    $ref: './openapi-attachments-v1.yaml#/paths/~1attachment-drafts'
+  /attachments/uploads:
+    $ref: './openapi-attachments-v1.yaml#/paths/~1attachments~1uploads'
+  /attachments/{id}:
+    $ref: './openapi-attachments-v1.yaml#/paths/~1attachments~1{id}'
+  /attachments/{id}/content:
+    $ref: './openapi-attachments-v1.yaml#/paths/~1attachments~1{id}~1content'
+  /admin/attachments/uploads:
+    $ref: './openapi-attachments-v1.yaml#/paths/~1admin~1attachments~1uploads'
+  /admin/attachments/{id}:
+    $ref: './openapi-attachments-v1.yaml#/paths/~1admin~1attachments~1{id}'
+  /admin/attachments/{id}/content:
+    $ref: './openapi-attachments-v1.yaml#/paths/~1admin~1attachments~1{id}~1content'
+  /admin/attachments/readiness:
+    $ref: './openapi-attachments-v1.yaml#/paths/~1admin~1attachments~1readiness'
   /agent/conversations:
     $ref: './openapi-agent-v1.yaml#/paths/~1agent~1conversations'
   /agent/conversations/{id}:
@@ -117,6 +171,8 @@ paths:
     $ref: './openapi-service-plan-admin-v1.yaml#/paths/~1admin~1service-plans~1{id}~1status'
   /admin/service-plans/{id}/policy:
     $ref: './openapi-subscription-entitlements-v1.yaml#/paths/~1admin~1service-plans~1{id}~1policy'
+  /admin/subscription/observation:
+    $ref: './openapi-subscription-entitlements-v1.yaml#/paths/~1admin~1subscription~1observation'
   /farms/{farmId}/subscription/entitlements:
     $ref: './openapi-subscription-entitlements-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1entitlements'
   /farms/{farmId}/ai-requests/{operationId}:
@@ -1452,7 +1508,13 @@ paths:
       tags: [Diagnosis]
       operationId: saveDiagnosisPreview
       summary: Confirm and persist a diagnosis preview
-      description: Promotes the server-owned image and atomically creates permanent diagnosis history with the SAVED preview transition.
+      description: >-
+        Promotes the server-owned image, then locks and rechecks the current farm,
+        actor account and membership before atomically creating history with the
+        SAVED preview transition. Revocation committed before final admission
+        returns 403 without history; an admitted save holds authority locks through
+        commit and later revocation does not erase history. Internal cleanup of
+        unreferenced images remains retryable; completed AI usage is unchanged.
       parameters:
         - $ref: '#/components/parameters/FarmContext'
         - name: id

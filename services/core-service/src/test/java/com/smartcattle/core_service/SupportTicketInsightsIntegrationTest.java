@@ -168,15 +168,10 @@ class SupportTicketInsightsIntegrationTest {
         assertThat(messages.get(1).path("content").asText()).isEqualTo("Vẫn còn lỗi");
     }
 
-    @Test void repliesRejectAttachmentsAndTheReservedReopenKey() throws Exception {
+    @Test void repliesRejectTheReservedReopenKey() throws Exception {
         mvc.perform(member(post("/support-tickets/{id}/messages", ticket)).header("Idempotency-Key", "reopen:fake")
                         .contentType("application/json").content("{\"content\":\"Giả làm lý do mở lại\"}"))
                 .andExpect(status().isBadRequest());
-        mvc.perform(member(post("/support-tickets/{id}/messages", ticket)).header("Idempotency-Key", "k1")
-                        .contentType("application/json")
-                        .content(json.writeValueAsString(Map.of("content", "Kèm ảnh", "attachmentIds", List.of("x")))))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("ATTACHMENTS_NOT_SUPPORTED"));
         mvc.perform(member(post("/support-tickets/{id}/messages", ticket)).header("Idempotency-Key", "k2")
                         .contentType("application/json")
                         .content(json.writeValueAsString(Map.of("content", "Không kèm gì", "attachmentIds", List.of()))))

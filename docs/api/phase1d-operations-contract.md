@@ -1,5 +1,8 @@
 # Phase1D.1 feeding and care operations
 
+Vaccination verification is an additive separate domain: see [handoff](core-vaccination-verification-handoff.md) and [OpenAPI](openapi-vaccination-verification-v1.yaml).
+Clinical actual completion is not VERIFIED; Sync clinical payload adds only optional executionSessionId, never samples/evidence/GPS/review outcome.
+
 Implemented source contract; this is not a public deployment assertion. Base URL `/api/v1` (servlet context path). No expense or FCR endpoints are implemented in this slice.
 
 ## Common contract

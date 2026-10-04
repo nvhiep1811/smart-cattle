@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: SmartCattle Support API
   version: 1.0.0
-  description: Farm-member support tickets/conversations and SUPER_ADMIN workflows. Messages are plain text; no attachments or realtime channel are provided.
+  description: Farm-member support tickets/conversations and SUPER_ADMIN workflows. Shared private attachments are opt-in; see openapi-attachments-v1.yaml. No realtime channel is provided.
 servers:
   - url: /api/v1
 security:
@@ -76,6 +76,7 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '429': {$ref: '#/components/responses/RateLimited'}
+        '503': {$ref: './openapi-attachments-v1.yaml#/components/responses/Unavailable'}
   /support-tickets/{id}:
     parameters:
       - $ref: '#/components/parameters/TicketId'
@@ -141,6 +142,7 @@ paths:
         '404': {$ref: '#/components/responses/TicketNotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '429': {$ref: '#/components/responses/RateLimited'}
+        '503': {$ref: './openapi-attachments-v1.yaml#/components/responses/Unavailable'}
   /support-tickets/{id}/accept:
     parameters:
       - $ref: '#/components/parameters/TicketId'
@@ -330,6 +332,7 @@ paths:
         '404': {$ref: '#/components/responses/TicketNotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '429': {$ref: '#/components/responses/RateLimited'}
+        '503': {$ref: './openapi-attachments-v1.yaml#/components/responses/Unavailable'}
   /admin/support-tickets/{id}/status:
     parameters:
       - $ref: '#/components/parameters/TicketId'
@@ -428,13 +431,14 @@ paths:
       tags: [Support]
       operationId: openSupportConversation
       summary: Open a conversation and its first message
+      description: Text is mandatory. Attached opening files require the actor's live SUPPORT_CONVERSATION_CREATE draft; draft consumption, message and file binding are atomic.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/ContentRequest'}
+            schema: {$ref: '#/components/schemas/CreateContentRequest'}
       responses:
         '201':
           description: Conversation opened.
@@ -446,6 +450,7 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
         '429': {$ref: '#/components/responses/RateLimited'}
+        '503': {$ref: './openapi-attachments-v1.yaml#/components/responses/Unavailable'}
   /support-conversations/{id}:
     parameters:
       - $ref: '#/components/parameters/ConversationId'
@@ -510,6 +515,7 @@ paths:
         '404': {$ref: '#/components/responses/ConversationNotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '429': {$ref: '#/components/responses/RateLimited'}
+        '503': {$ref: './openapi-attachments-v1.yaml#/components/responses/Unavailable'}
   /admin/support-conversations:
     get:
       tags: [Support]
@@ -592,6 +598,7 @@ paths:
         '404': {$ref: '#/components/responses/ConversationNotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '429': {$ref: '#/components/responses/RateLimited'}
+        '503': {$ref: './openapi-attachments-v1.yaml#/components/responses/Unavailable'}
 components:
   securitySchemes:
     bearerAuth:
@@ -641,7 +648,7 @@ components:
       schema: {type: integer, minimum: 1, maximum: 50, default: 20}
   responses:
     InvalidInput:
-      description: Invalid body, header, path or pagination value. A reply that lists attachmentIds gets code ATTACHMENTS_NOT_SUPPORTED.
+      description: Invalid body, header, path or pagination value.
       content:
         application/json:
           schema: {$ref: '#/components/schemas/ErrorEnvelope'}
@@ -716,17 +723,27 @@ components:
         content: {type: string, minLength: 1, maxLength: 10000, description: Must contain non-whitespace text; surrounding whitespace is trimmed.}
         category: {$ref: '#/components/schemas/TicketCategory'}
         priority: {$ref: '#/components/schemas/TicketPriority'}
+        attachmentDraftId:
+          type: [string, 'null']
+          format: uuid
+          description: Actor-owned SUPPORT_TICKET_CREATE draft; mandatory with opening files.
+        attachmentIds:
+          type: array
+          maxItems: 5
+          uniqueItems: true
+          default: []
+          items: {type: string, format: uuid}
+          description: Ordered READY draft files. Opening text remains mandatory.
     ReplyRequest:
       type: object
-      required: [content]
       properties:
-        content: {type: string, minLength: 1, maxLength: 10000, description: Plain text; whitespace is trimmed and NUL is rejected.}
+        content: {type: [string, 'null'], maxLength: 10000, description: Require nonblank text or nonempty attachmentIds; whitespace is trimmed and NUL is rejected.}
         attachmentIds:
-          type: [array, 'null']
-          items: {type: string}
-          description: >-
-            Reserved for file attachments. Omit it or send an empty list; any id is refused with
-            400 ATTACHMENTS_NOT_SUPPORTED until uploads exist.
+          type: array
+          maxItems: 5
+          uniqueItems: true
+          default: []
+          items: {type: string, format: uuid}
     AcceptTicketRequest:
       type: object
       required: [expectedVersion]
@@ -742,9 +759,29 @@ components:
         expectedVersion: {type: integer, format: int64, minimum: 0}
     ContentRequest:
       type: object
+      properties:
+        content: {type: [string, 'null'], maxLength: 10000, description: Require nonblank text or nonempty attachmentIds; whitespace is trimmed and NUL is rejected.}
+        attachmentIds:
+          type: array
+          maxItems: 5
+          uniqueItems: true
+          default: []
+          items: {type: string, format: uuid}
+    CreateContentRequest:
+      type: object
       required: [content]
       properties:
-        content: {type: string, minLength: 1, maxLength: 10000, description: Must contain non-whitespace text; surrounding whitespace is trimmed and NUL is rejected.}
+        content: {type: string, minLength: 1, maxLength: 10000, description: Opening text is mandatory even with files.}
+        attachmentDraftId:
+          type: [string, 'null']
+          format: uuid
+          description: Actor-owned SUPPORT_CONVERSATION_CREATE draft; mandatory with opening files.
+        attachmentIds:
+          type: array
+          maxItems: 5
+          uniqueItems: true
+          default: []
+          items: {type: string, format: uuid}
     ChangeTicketStatusRequest:
       type: object
       required: [status, expectedVersion]
@@ -799,10 +836,14 @@ components:
       allOf:
         - $ref: '#/components/schemas/TicketSummary'
         - type: object
-          required: [content, ratingComment]
+          required: [content, ratingComment, attachments]
           properties:
             content: {type: string}
             ratingComment: {type: [string, 'null']}
+            attachments:
+              type: array
+              items: {$ref: './openapi-attachments-v1.yaml#/components/schemas/FileSummary'}
+              description: Opening files only, in submitted order. Legacy/text-only tickets return [].
     TicketStats:
       type: object
       required: [closedCount, avgRating, avgHandleMinutes, byCloseReason]
@@ -831,16 +872,6 @@ components:
           oneOf:
             - $ref: '#/components/schemas/TicketCloseReason'
             - type: 'null'
-    TicketAttachment:
-      type: object
-      description: Reserved shape; messages carry an empty list until uploads exist.
-      required: [id, name, size, contentType, url]
-      properties:
-        id: {type: string, format: uuid}
-        name: {type: string}
-        size: {type: integer, format: int64}
-        contentType: {type: string}
-        url: {type: string}
     TicketQuota:
       type: object
       required: [activeCount, activeLimit, createdToday, dailyLimit, dailyResetsAt]
@@ -858,10 +889,12 @@ components:
         ticketId: {type: string, format: uuid}
         senderUserId: {type: string, format: uuid}
         content: {type: string}
-        sequence: {type: integer, format: int64}
+        sequence: {type: integer, format: int64, minimum: 0, description: Attached opening message uses sequence 0 without advancing ticket version; replies keep existing version-based sequence.}
         createdAt: {type: string, format: date-time}
         kind: {type: string, enum: [REPLY, REOPEN_REASON], description: REOPEN_REASON is the text the member sent with "Chưa ổn".}
-        attachments: {type: array, items: {$ref: '#/components/schemas/TicketAttachment'}}
+        attachments:
+          type: array
+          items: {$ref: './openapi-attachments-v1.yaml#/components/schemas/FileSummary'}
     Conversation:
       type: object
       required: [id, farmId, openedBy, createdAt, updatedAt, messageCount, openedByName, openedByRole]
@@ -880,7 +913,7 @@ components:
             - type: 'null'
     ConversationMessage:
       type: object
-      required: [id, conversationId, senderUserId, content, sequence, createdAt]
+      required: [id, conversationId, senderUserId, content, sequence, createdAt, attachments]
       properties:
         id: {type: string, format: uuid}
         conversationId: {type: string, format: uuid}
@@ -888,6 +921,9 @@ components:
         content: {type: string}
         sequence: {type: integer, format: int64}
         createdAt: {type: string, format: date-time}
+        attachments:
+          type: array
+          items: {$ref: './openapi-attachments-v1.yaml#/components/schemas/FileSummary'}
     PageMetadata:
       type: object
       required: [page, size, totalElements, totalPages]

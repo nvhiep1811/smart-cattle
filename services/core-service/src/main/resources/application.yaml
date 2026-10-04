@@ -113,6 +113,21 @@ app:
     access-key: ${R2_ACCESS_KEY_ID:}
     secret-key: ${R2_SECRET_ACCESS_KEY:}
     bucket: ${R2_BUCKET_NAME:}
+  attachments:
+    enabled: ${ATTACHMENTS_ENABLED:false}
+    storage-max-bytes: ${ATTACHMENTS_STORAGE_MAX_BYTES:0}
+    farm-storage-max-bytes: ${ATTACHMENTS_FARM_STORAGE_MAX_BYTES:0}
+    private-bucket: ${ATTACHMENTS_PRIVATE_BUCKET:}
+    scanner-host: ${ATTACHMENTS_SCANNER_HOST:}
+    scanner-port: ${ATTACHMENTS_SCANNER_PORT:3310}
+    validator-classpath: ${ATTACHMENTS_VALIDATOR_CLASSPATH:${APP_ATTACHMENTS_VALIDATOR_CLASSPATH:}}
+    spool-dir: ${ATTACHMENTS_SPOOL_DIR:}
+    upload-deadline: ${ATTACHMENTS_UPLOAD_DEADLINE:PT120S}
+    recovery-deadline: ${ATTACHMENTS_RECOVERY_DEADLINE:PT120S}
+    download-deadline: ${ATTACHMENTS_DOWNLOAD_DEADLINE:PT120S}
+    worker:
+      enabled: ${ATTACHMENTS_WORKER_ENABLED:false}
+      poll-delay: ${ATTACHMENTS_WORKER_POLL_DELAY:PT30S}
   diagnosis:
     preview-ttl: ${DIAGNOSIS_PREVIEW_TTL:15m}
     save-lease: ${DIAGNOSIS_SAVE_LEASE:30s}

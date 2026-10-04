@@ -58,6 +58,11 @@ credentials/
 .gitnexus/
 .agents/scratch/
 .brain/
+# Local acceptance receipts and provider/workload evidence; keep tests/scripts versioned.
+/.superpowers/provider-e2e/
+/.superpowers/farm-workload/
+# Local attachment verification captures can contain fixture JWTs; handoff summaries live in docs/api.
+/.superpowers/attachments/
 
 # ==================================================
 # Logs

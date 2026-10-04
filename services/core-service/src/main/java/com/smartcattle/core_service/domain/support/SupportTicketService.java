@@ -11,6 +11,13 @@ import com.smartcattle.core_service.domain.support.SupportTicketDtos.Status;
 import com.smartcattle.core_service.domain.support.SupportTicketDtos.Summary;
 import jakarta.validation.Validator;
 import java.util.UUID;
+import java.util.HashSet;
+import com.smartcattle.core_service.domain.attachment.AttachmentBindingService;
+import com.smartcattle.core_service.domain.attachment.AttachmentModels.Caller;
+import com.smartcattle.core_service.domain.attachment.AttachmentModels.AccessChannel;
+import com.smartcattle.core_service.domain.attachment.AttachmentModels.BindingTarget;
+import com.smartcattle.core_service.domain.attachment.AttachmentModels.Purpose;
+import com.smartcattle.core_service.domain.support.SupportTicketDtos.LegacyCreate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -24,6 +31,9 @@ public class SupportTicketService {
     private final SupportTicketEmailPublisher emails;
     private final Validator validator;
     private final SupportTicketPolicy policy;
+    private final SupportTicketWorkflowRepository workflow;
+    private final AttachmentBindingService bindings;
+    private final SupportTicketAttachmentService attachmentDetails;
 
     @Transactional
     public Detail create(UUID farm, String key, CreateRequest request) {
@@ -31,22 +41,35 @@ public class SupportTicketService {
         if (request == null || !validator.validate(request).isEmpty()) {
             throw new AppException(ErrorCode.INVALID_INPUT);
         }
-        CreateRequest normalized = new CreateRequest(request.title().strip(), request.content().strip(), request.category(), request.priority());
+        boolean hasFiles=!request.attachmentIds().isEmpty();
+        if(hasFiles!=(request.attachmentDraftId()!=null) || new HashSet<>(request.attachmentIds()).size()!=request.attachmentIds().size()
+                || request.title().indexOf('\0')>=0 || request.content().indexOf('\0')>=0) throw new AppException(ErrorCode.INVALID_INPUT);
+        CreateRequest normalized = new CreateRequest(request.title().strip(), request.content().strip(), request.category(), request.priority(),request.attachmentDraftId(),request.attachmentIds());
+        Object canonical=hasFiles?normalized:new LegacyCreate(normalized.title(),normalized.content(),normalized.category(),normalized.priority());
+        Caller caller=new Caller(creator,farm,AccessChannel.TENANT);
         // execute() holds the farm row lock, so the quota check and insert are serialized per farm;
         // an idempotent replay returns before the supplier and is never counted twice.
-        return guard.execute(farm, false, "POST", "/support-tickets", key, normalized, Detail.class, () -> {
-            if (tickets.countActive(farm, creator) >= policy.activeLimit()) {
-                throw new AppException(ErrorCode.SUPPORT_TICKET_QUOTA_EXCEEDED,
-                        "You already have " + policy.activeLimit() + " open support tickets");
-            }
-            if (tickets.countCreatedToday(farm, creator) >= policy.dailyLimit()) {
-                throw new AppException(ErrorCode.SUPPORT_TICKET_QUOTA_EXCEEDED,
-                        "Daily limit of " + policy.dailyLimit() + " support tickets reached");
-            }
-            Detail created = tickets.create(farm, creator, normalized);
-            emails.created(created.id());
-            return created;
-        });
+        Detail result=guard.execute(farm, false, "POST", "/support-tickets", key, canonical, Detail.class,
+                () -> {
+                    if (tickets.countActive(farm, creator) >= policy.activeLimit()) {
+                        throw new AppException(ErrorCode.SUPPORT_TICKET_QUOTA_EXCEEDED,
+                                "You already have " + policy.activeLimit() + " open support tickets");
+                    }
+                    if (tickets.countCreatedToday(farm, creator) >= policy.dailyLimit()) {
+                        throw new AppException(ErrorCode.SUPPORT_TICKET_QUOTA_EXCEEDED,
+                                "Daily limit of " + policy.dailyLimit() + " support tickets reached");
+                    }
+                    Detail created = tickets.create(farm, creator, normalized);
+                    if(hasFiles) {
+                        var opening=workflow.insertOpening(created,key);
+                        var files=bindings.bindDraft(caller,new BindingTarget(farm,Purpose.SUPPORT_TICKET_MESSAGE,created.id(),opening.id()),
+                                normalized.attachmentDraftId(),normalized.attachmentIds());
+                        created=created.withAttachments(files);
+                    }
+                    emails.created(created.id());
+                    return created;
+                });
+        return attachmentDetails.detail(result,caller);
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -66,6 +89,7 @@ public class SupportTicketService {
 
     @Transactional(readOnly = true)
     public Detail get(UUID farm, UUID id) {
-        return tickets.findMine(farm, guard.authorize(farm, false), id).orElseThrow(SupportTicketNotFoundException::new);
+        UUID actor=guard.authorize(farm,false);
+        return attachmentDetails.detail(tickets.findMine(farm,actor,id).orElseThrow(SupportTicketNotFoundException::new),new Caller(actor,farm,AccessChannel.TENANT));
     }
 }

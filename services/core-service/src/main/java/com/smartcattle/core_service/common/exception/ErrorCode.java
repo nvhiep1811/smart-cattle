@@ -34,7 +34,6 @@ public enum ErrorCode {
     AGENT_CONVERSATION_NOT_FOUND("AGENT_CONVERSATION_NOT_FOUND", "Agent conversation not found", HttpStatus.NOT_FOUND),
     CONFLICT("CONFLICT", "Data conflicts with an existing record", HttpStatus.CONFLICT),
     SUPPORT_TICKET_QUOTA_EXCEEDED("SUPPORT_TICKET_QUOTA_EXCEEDED", "Support ticket limit reached", HttpStatus.CONFLICT),
-    ATTACHMENTS_NOT_SUPPORTED("ATTACHMENTS_NOT_SUPPORTED", "File attachments are not supported yet", HttpStatus.BAD_REQUEST),
     SYNC_CURSOR_INVALID("SYNC_CURSOR_INVALID", "Invalid synchronization cursor", HttpStatus.BAD_REQUEST),
     SYNC_SCOPE_CHANGED("SYNC_SCOPE_CHANGED", "Synchronization scope changed; bootstrap is required", HttpStatus.CONFLICT),
     SYNC_BOOTSTRAP_REQUIRED("SYNC_BOOTSTRAP_REQUIRED", "Synchronization cursor expired; bootstrap is required", HttpStatus.GONE),
@@ -59,6 +58,7 @@ public enum ErrorCode {
     INVALID_RESET_TOKEN("INVALID_RESET_TOKEN", "Invalid or expired reset token", HttpStatus.BAD_REQUEST),
     TOO_MANY_REQUESTS("TOO_MANY_REQUESTS", "Too many requests. Please try again later.", HttpStatus.TOO_MANY_REQUESTS),
     REQUEST_TOO_LARGE("REQUEST_TOO_LARGE", "Request body exceeds the supported size.", HttpStatus.CONTENT_TOO_LARGE),
+    UNSUPPORTED_MEDIA_TYPE("UNSUPPORTED_MEDIA_TYPE", "Attachment media type is unsupported.", HttpStatus.UNSUPPORTED_MEDIA_TYPE),
     FARM_CHAT_CONVERSATION_NOT_FOUND("FARM_CHAT_CONVERSATION_NOT_FOUND", "Farm chat conversation not found", HttpStatus.NOT_FOUND),
     
     // Passkey Errors

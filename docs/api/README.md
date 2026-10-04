@@ -1,16 +1,53 @@
 # Hướng dẫn bàn giao API cho Web/Mobile
 
-Tài liệu này là điểm bắt đầu khi tích hợp FE với Core API. [OpenAPI tổng hợp](openapi-core-v1.yaml) là mục lục máy đọc được cho các route ứng dụng đã triển khai trong Core Service; các Path Item theo miền được lưu ở những tệp OpenAPI lân cận và được tham chiếu bằng đường dẫn tương đối. Các endpoint framework như Swagger UI/OpenAPI và endpoint vận hành không thuộc contract ứng dụng này. Nếu ghi chú nghiệp vụ và schema khác nhau, dùng request/response trong OpenAPI cùng ghi chú của miền tương ứng để xác định hành vi.
+Tài liệu này là điểm bắt đầu khi tích hợp FE với Core API. [OpenAPI tổng hợp](openapi-core-v1.yaml) là mục lục máy đọc được cho các route ứng dụng đã triển khai trong Core Service; các Path Item theo miền được lưu ở những tệp OpenAPI lân cận và được tham chiếu bằng đường dẫn tương đối. Các endpoint framework như Swagger UI/OpenAPI và Actuator không thuộc contract ứng dụng này; API admin có kiểm soát quyền như attachment readiness vẫn được ghi trong contract. Nếu ghi chú nghiệp vụ và schema khác nhau, dùng request/response trong OpenAPI cùng ghi chú của miền tương ứng để xác định hành vi.
+
+## Lưu ý bảo mật khi tích hợp
+
+Đọc [bàn giao bản vá bảo mật backend](backend-security-patch-handoff.md) cho ảnh hưởng
+tới FE, kết quả kiểm chứng, lưu ý reset link cũ và trình tự triển khai Core.
+
+Các field được khai báo `number`/`integer` nên gửi bằng JSON number
+(ví dụ `purchasePrice: 10000.50`). Vẫn giữ tương thích chuỗi số hợp lệ ngắn;
+chuỗi decimal vượt giới hạn numeric parser (mặc định 1.000 ký tự) bị từ chối với HTTP 400
+trước khi trim/parse. Field văn bản, ngày và mã định danh giữ nguyên contract.
+Tạo/replay đơn gói dịch vụ, checkout và đối soát thủ công đều kiểm lại quyền sau khi lấy
+khóa trang trại: quyền bị thu hồi trong lúc chờ sẽ trả HTTP 403, không gọi provider.
+Bằng chứng thanh toán đã được tiếp nhận hợp lệ vẫn được lưu qua luồng hoàn tất nội bộ.
+
+## Tệp đính kèm dùng chung — chưa bật deployment
+
+Đọc [bàn giao attachment](core-attachments-handoff.md) và [OpenAPI attachment](openapi-attachments-v1.yaml)
+cho chat, hội thoại hỗ trợ và ticket. Chỉ bind file READY; download phải là BOUND và còn quyền đọc.
+Đã có bằng chứng fixture ClamAV/private R2 thật A7, nhưng không coi tài liệu này là
+cho phép bật production. `GET /admin/attachments/readiness` dành riêng SUPER_ADMIN, tách khỏi
+health text chat; DEPENDENCIES_READY không xác nhận bucket private. Đọc handoff để phân biệt fixture, deployment và FE acceptance.
+
+## Kiểm chứng tiêm phòng
+
+Đọc [bàn giao kiểm chứng tiêm phòng](core-vaccination-verification-handoff.md) và
+[OpenAPI kiểm chứng](openapi-vaccination-verification-v1.yaml): clinical COMPLETED khác VERIFIED,
+session/lot/balance, ảnh private, reviewer độc lập, samples và amendment LATE versioned.
+Không đưa samples/evidence/GPS vào Sync; FE/mobile và quy trình thực địa vẫn là gate riêng.
 
 ## Quyền gói dịch vụ hiện hành
 
-Đọc [bàn giao quyền/hạn mức](subscription-entitlements-handoff.md): API entitlement dành cho owner/worker, policy admin, catalog `purchasable`, snapshot quyền của đơn mua, các lỗi thương mại và rollout OFF/OBSERVE/ENFORCE. `features`/`limits` mô tả không phải nguồn enforcement; chưa bật enforcement trên môi trường thật hay chốt quota thương mại bằng fixture test.
+Đọc [bàn giao quyền/hạn mức](subscription-entitlements-handoff.md): API entitlement dành cho owner/worker, policy admin, catalog `purchasable`, snapshot quyền của đơn mua, các lỗi thương mại và rollout OFF/OBSERVE/ENFORCE. `features`/`limits` mô tả không phải nguồn enforcement. [Ma trận thương mại v1](commercial-plan-policy-v1.md) đã được duyệt riêng, kèm ba file policy operator. Ngày 02/10/2026, riêng dev đã áp Free vào `DEFAULT` qua Admin API, hoàn tất legacy review và chuyển OBSERVE; chưa cấu hình giá/policy các gói trả phí hoặc bật ENFORCE thật. Không dùng số fixture test làm quota bán hàng.
+
+SUPER_ADMIN đọc hai nhóm counter would-deny tại `GET /admin/subscription/observation`;
+đọc giới hạn [telemetry theo tiến trình](subscription-entitlements-handoff.md#đọc-telemetry-observe)
+trước khi đánh giá rollout. Đây là API ứng dụng có kiểm soát quyền, không mở
+general Actuator metrics. Đã build và kiểm chứng trên Docker dev ngày 02/10/2026;
+môi trường khác cần deploy Core chứa endpoint mới trước khi dùng.
 
 ## Auth/onboarding hiện hành
 
 AI tháng: đọc [contract metering/retry và gate rollout](ai-monthly-usage-handoff.md)
 trước khi tích hợp inference. Tasks 1–8 đã qua kiểm chứng backend và review/package
-sau sửa; quota thương mại, activation thật và FE/mobile acceptance vẫn là gate riêng.
+sau sửa; quota thương mại v1 đã duyệt, còn áp dụng catalog thực, activation và FE/mobile acceptance là gate riêng.
+Kiểm chứng provider/hạ tầng mới nhất: [backend runtime acceptance 02/10/2026](backend-runtime-acceptance-2026-10-02.md).
+
+Probe tải BE 100/500 bò và bản sửa JDBC đã qua regression pool nhỏ: [farm workload 02/10/2026](backend-farm-workload-2026-10-02.md).
 
 Đọc [bàn giao module email](core-email-module-handoff.md) trước khi tích hợp đăng ký và nhân viên:
 
@@ -69,7 +106,7 @@ Usage tháng có trong `GET /farms/{farmId}/subscription/entitlements`; status r
 ở `GET /farms/{farmId}/ai-requests/{operationId}`. Xem [luồng polling/retry](subscription-entitlements-handoff.md#usage-tháng-và-status-riêng-của-người-gọi).
 Status không trả ảnh/prompt/nội dung AI và owner không được đọc operation của worker.
 Preview có giới hạn kỹ thuật theo IP lẫn tài khoản (mặc định 10/phút), khác pool tháng.
-Task 7–8 vẫn chưa chốt bàn giao toàn phần hoặc bật quota thương mại trên môi trường thật.
+Kiểm chứng backend Tasks 7–8 không đồng nghĩa đã nghiệm thu FE/mobile hoặc bật quota thương mại trên môi trường thật.
 
 Model hiện phân loại ảnh toàn bộ theo hai nhãn `HEALTHY` và `LSD`; confidence là điểm mô hình, không phải xác suất lâm sàng đã hiệu chuẩn. Kết quả chỉ hỗ trợ sàng lọc sơ bộ, không phải chẩn đoán hoặc chỉ định điều trị. Thông tin model, tiền xử lý và giới hạn xem [AI Service README](../../services/ai-service/README.md) và [Vision contract](phase1e-vision-foundation.md).
 

@@ -1,7 +1,7 @@
 package com.smartcattle.core_service.domain.communication;
 
 import com.smartcattle.core_service.domain.farm.entity.FarmRole;
-import jakarta.validation.constraints.NotBlank;
+import com.smartcattle.core_service.domain.attachment.AttachmentDtos.FileSummary;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -22,7 +22,11 @@ public final class FarmChatDtos {
             @NotEmpty List<@NotNull UUID> memberMembershipIds,
             @Size(max = 10000) String initialMessage) { }
 
-    public record MessageRequest(@NotBlank @Size(max = 10000) String content) { }
+    public record MessageRequest(@Size(max = 10000) String content,
+            @Size(max = 5) List<@NotNull UUID> attachmentIds) {
+        public MessageRequest { if (attachmentIds == null) attachmentIds = List.of(); }
+        public MessageRequest(String content) { this(content, List.of()); }
+    }
 
     public record CreateCommand(ConversationType conversationType, String title,
             List<UUID> targetMembershipIds, String initialMessage) { }
@@ -35,5 +39,14 @@ public final class FarmChatDtos {
             FarmRole role, Instant joinedAt) { }
 
     public record Message(UUID id, UUID conversationId, UUID senderMembershipId,
-            String content, long sequence, String messageStatus, Instant sentAt) { }
+            String content, long sequence, String messageStatus, Instant sentAt, List<FileSummary> attachments) {
+        public Message { attachments = attachments == null ? List.of() : List.copyOf(attachments); }
+        public Message(UUID id, UUID conversationId, UUID senderMembershipId,
+                String content, long sequence, String messageStatus, Instant sentAt) {
+            this(id, conversationId, senderMembershipId, content, sequence, messageStatus, sentAt, List.of());
+        }
+        public Message withAttachments(List<FileSummary> files) {
+            return new Message(id, conversationId, senderMembershipId, content, sequence, messageStatus, sentAt, files);
+        }
+    }
 }

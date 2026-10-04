@@ -10,6 +10,7 @@ import com.smartcattle.core_service.domain.operations.work.WorkService;
 import com.smartcattle.core_service.domain.sync.SyncCoreChangePublisher;
 import com.smartcattle.core_service.domain.sync.SyncScopeVersionService;
 import com.smartcattle.core_service.domain.operations.vaccination.VaccinationDtos.*;
+import com.smartcattle.core_service.domain.operations.vaccination.verification.VaccinationExecutionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +32,7 @@ public class VaccinationService {
     private final WorkService work;
     private final SyncCoreChangePublisher sync;
     private final SyncScopeVersionService scopeVersions;
+    private final VaccinationExecutionService execution;
 
     @Transactional public VaccinationSchedule createSchedule(UUID farm,String key,ScheduleRequest r) {
         return guard.execute(farm,true,"POST","/vaccination-schedules",key,r,VaccinationSchedule.class,()->{
@@ -119,6 +121,7 @@ public class VaccinationService {
     @Transactional public VaccinationRecord createRecord(UUID farm,String key,RecordRequest r) {
         return guard.execute(farm,false,"POST","/vaccination-records",key,r,VaccinationRecord.class,()->{
             valid((r.scheduleId()==null)==(r.targetId()==null),"scheduleId and targetId must be supplied together");
+            execution.checkRecord(farm,r);
             health.actualCattle(farm,r.cattleId(),r.vaccinatedAt());
             if(r.scheduleId()!=null) {
                 var schedule=repo.get(VACCINATION_SCHEDULE,farm,r.scheduleId(),VaccinationSchedule.class);policy.executor(schedule.assignedMembershipId());
@@ -130,7 +133,8 @@ public class VaccinationService {
             }
             UUID id=UUID.randomUUID(),actor=guard.authorize(farm,false);
             repo.insert(VACCINATION_RECORD,values("id",id,"farm_id",farm,"cattle_id",r.cattleId(),"schedule_id",r.scheduleId(),"target_id",r.targetId(),
-                    "vaccine_name",r.vaccineName().trim(),"dosage",r.dosage().trim(),"vaccinated_at",r.vaccinatedAt(),"vaccine_lot",r.vaccineLot(),"reaction",r.reaction(),"note",r.note(),"created_by",actor));
+                    "vaccine_name",r.vaccineName().trim(),"dosage",r.dosage().trim(),"vaccinated_at",r.vaccinatedAt(),"vaccine_lot",r.vaccineLot(),"reaction",r.reaction(),"note",r.note(),"created_by",actor,"execution_session_id",r.executionSessionId()));
+            execution.recordCreated(farm,actor,id,r.executionSessionId());
             if(r.targetId()!=null) {
                 repo.update(VACCINATION_TARGET,farm,r.targetId(),values("status","COMPLETED","updated_at",Timestamp.from(Instant.now())));
                 repo.audit(farm,actor,"COMPLETED",VACCINATION_TARGET,r.targetId(),"Actual "+id);progress(farm,r.scheduleId(),actor);
