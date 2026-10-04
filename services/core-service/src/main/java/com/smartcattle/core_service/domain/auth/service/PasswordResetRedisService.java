@@ -8,6 +8,10 @@ import org.springframework.stereotype.Service;
 import java.util.Optional;
 import java.util.UUID;
 import java.time.Duration;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 
 @Slf4j
 @Service
@@ -20,9 +24,10 @@ public class PasswordResetRedisService {
     /**
      * Stores a password reset token in Redis with automatic TTL expiration (e.g. 15 minutes)
      */
-    public void saveResetToken(String resetToken, UUID userId, long ttlMinutes) {
+    public void saveResetToken(String resetToken, UUID userId, String encodedPassword, long ttlMinutes) {
         String key = RESET_TOKEN_KEY_PREFIX + resetToken;
-        stringRedisTemplate.opsForValue().set(key, userId.toString(), Duration.ofMinutes(ttlMinutes));
+        ResetToken capability = ResetToken.forCredential(userId, encodedPassword);
+        stringRedisTemplate.opsForValue().set(key, userId + ":" + capability.credentialFingerprint(), Duration.ofMinutes(ttlMinutes));
         log.info("Stored password reset token in Redis for user ID {}, expires in {}m", userId, ttlMinutes);
     }
 
@@ -31,26 +36,38 @@ public class PasswordResetRedisService {
      */
     public Optional<UUID> getUserIdByResetToken(String resetToken) {
         String key = RESET_TOKEN_KEY_PREFIX + resetToken;
-        String userIdStr = stringRedisTemplate.opsForValue().get(key);
-        if (userIdStr == null || userIdStr.isBlank()) {
-            return Optional.empty();
-        }
-        try {
-            return Optional.of(UUID.fromString(userIdStr));
-        } catch (IllegalArgumentException e) {
-            log.error("Invalid password reset token data in Redis");
-            return Optional.empty();
-        }
+        return decode(stringRedisTemplate.opsForValue().get(key)).map(ResetToken::userId);
     }
 
     /**
      * Consumes and deletes a reset token from Redis to ensure single-use security
      */
-    public Optional<UUID> consumeResetToken(String resetToken) {
+    public Optional<ResetToken> consumeResetToken(String resetToken) {
         String key = RESET_TOKEN_KEY_PREFIX + resetToken;
-        String value = stringRedisTemplate.opsForValue().getAndDelete(key);
-        if (value == null) return Optional.empty();
-        try { return Optional.of(UUID.fromString(value)); }
-        catch (IllegalArgumentException ex) { return Optional.empty(); }
+        return decode(stringRedisTemplate.opsForValue().getAndDelete(key));
+    }
+
+    private Optional<ResetToken> decode(String value) {
+        // UUID-only legacy capabilities cannot prove which credential they were issued against.
+        if (value == null || value.length() != 101 || value.charAt(36) != ':') return Optional.empty();
+        String fingerprint = value.substring(37);
+        if (!fingerprint.matches("[0-9a-f]{64}")) return Optional.empty();
+        try { return Optional.of(new ResetToken(UUID.fromString(value.substring(0, 36)), fingerprint)); }
+        catch (IllegalArgumentException invalid) { return Optional.empty(); }
+    }
+
+    public record ResetToken(UUID userId, String credentialFingerprint) {
+        public static ResetToken forCredential(UUID userId, String encodedPassword) {
+            if (encodedPassword == null || encodedPassword.isBlank()) throw new IllegalArgumentException("Missing credential");
+            try {
+                byte[] digest = MessageDigest.getInstance("SHA-256").digest(encodedPassword.getBytes(StandardCharsets.UTF_8));
+                return new ResetToken(userId, HexFormat.of().formatHex(digest));
+            } catch (NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
+        }
+
+        public boolean matchesCredential(String encodedPassword) {
+            return encodedPassword != null && !encodedPassword.isBlank()
+                    && credentialFingerprint.equals(forCredential(userId, encodedPassword).credentialFingerprint());
+        }
     }
 }

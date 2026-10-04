@@ -21,6 +21,12 @@ The verification confirm/resend and invitation accept endpoints share the authen
 
 ## Compatibility and migration
 
+Password reset links remain single-use with a 15-minute TTL and are bound to the credential
+present when issued. Changing/resetting the password or accepting a worker invitation invalidates
+previously issued links. Logout-all alone does not invalidate them. Pre-upgrade UUID-only Redis
+reset entries fail closed: request a new link after deploying this change. No database migration
+or reset-token value is exposed to FE; the existing `INVALID_RESET_TOKEN` response is unchanged.
+
 The current user response has no `mustChangePassword` or legacy account `role` field. Authorization uses `platformRole` and `memberships[].role`; ordinary password change/reset and token-version revocation remain available. There is no public `/auth/register` route, standalone `AuthService.register`/Auth `RegisterRequest`, or owner-assigned temporary password. `SyncDeviceDtos.RegisterRequest` remains a separate, valid device-registration contract.
 
 V70 drops `users.must_change_password` and the unused `users.role` column without changing passwords, platform rights or memberships. It deliberately refuses to migrate if any account still has `must_change_password=true`: resolve those accounts through the previous application's password-change/reset flow before upgrading. Do not merely clear the flag. V1/V2/V64 and other applied migrations remain unchanged for upgrade history. Upgrade with the old Core instances stopped; rolling mixed-version deployments are not compatible with these removed columns.

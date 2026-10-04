@@ -207,13 +207,20 @@ class FarmWorkerManagementIntegrationTest {
                 .andExpect(status().isCreated());
         UUID userId = users.findByEmail(email).orElseThrow().getId();
         String resetToken = UUID.randomUUID().toString();
-        resetTokens.saveResetToken(resetToken, userId, 15);
+        resetTokens.saveResetToken(resetToken, userId, users.findById(userId).orElseThrow().getPassword(), 15);
 
         mvc.perform(post("/auth/reset-password").contentType(APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("resetToken", resetToken,
                                 "newPassword", "InitialPass123!"))))
                 .andExpect(status().isBadRequest());
         acceptInvitation(email, "InitialPass123!");
+        // Invitation acceptance changes the credential: a previously seeded reset capability is stale.
+        mvc.perform(post("/auth/reset-password").contentType(APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("resetToken", resetToken,
+                                "newPassword", "ResetPrivatePass123!"))))
+                .andExpect(status().isBadRequest());
+        em.clear();
+        resetTokens.saveResetToken(resetToken, userId, users.findById(userId).orElseThrow().getPassword(), 15);
         mvc.perform(post("/auth/reset-password").contentType(APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("resetToken", resetToken,
                                 "newPassword", "ResetPrivatePass123!"))))

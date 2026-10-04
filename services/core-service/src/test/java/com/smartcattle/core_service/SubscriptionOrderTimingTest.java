@@ -1,8 +1,7 @@
 package com.smartcattle.core_service;
 
 import com.smartcattle.core_service.common.tenant.TenantAccessPolicy;
-import com.smartcattle.core_service.domain.auth.entity.User;
-import com.smartcattle.core_service.domain.farm.entity.FarmMembership;
+import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
 import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest;
 import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest.Operation;
 import com.smartcattle.core_service.domain.subscription.dto.ServicePlanDto;
@@ -37,14 +36,13 @@ class SubscriptionOrderTimingTest {
         var subscriptions = mock(SubscriptionReadRepository.class);
         var cancellations = mock(SubscriptionCancellationRepository.class);
         var policies = mock(PlanPolicyRepository.class);
-        var service = new SubscriptionOrderService(access, orders, subscriptions, cancellations, policies);
+        var guard = mock(CattleCommandGuard.class);
+        var service = new SubscriptionOrderService(access, orders, subscriptions, cancellations, policies, guard);
         ReflectionTestUtils.setField(service, "preparationMinutes", 15);
         UUID farm = UUID.randomUUID(); UUID plan = UUID.randomUUID(); UUID user = UUID.randomUUID();
         when(policies.requireSnapshot(plan)).thenReturn(new PolicySnapshot(plan, 1,
                 new EntitlementPolicy(1, Set.of(), new PolicyLimits(null, null))));
-        FarmMembership member = new FarmMembership();
-        member.setUser(User.builder().id(user).build());
-        when(access.require(farm, true)).thenReturn(member);
+        when(guard.lock(farm, true)).thenReturn(user);
         when(orders.findByKey(eq(farm), eq(user), eq("timing"), any())).thenReturn(Optional.empty());
         when(subscriptions.findActive(eq(farm), any())).thenReturn(Optional.empty());
         when(cancellations.scheduledChanges(farm)).thenReturn(List.of());

@@ -4,7 +4,7 @@ import com.smartcattle.core_service.integration.payment.PayOsClient;
 import com.smartcattle.core_service.integration.payment.PayOsQueryClient;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
-import com.smartcattle.core_service.common.tenant.TenantAccessPolicy;
+import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
 import com.smartcattle.core_service.config.properties.PayOsReconciliationProperties;
 import com.smartcattle.core_service.domain.subscription.repository.PaymentDispatchRepository;
 import com.smartcattle.core_service.domain.subscription.repository.SubscriptionOrderRepository;
@@ -21,7 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class PaymentDispatchService {
-    private final TenantAccessPolicy access;
+    private final CattleCommandGuard guard;
     private final SubscriptionOrderRepository orders;
     private final PaymentDispatchRepository dispatches;
     private final PayOsReconciliationProperties reconciliationProperties;
@@ -31,11 +31,10 @@ public class PaymentDispatchService {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Ticket begin(UUID farm, UUID order, String channel, URI cancelUrl, URI returnUrl) {
-        access.require(farm, true);
+        guard.lock(farm, true);
         if (channel == null || !channel.matches("[A-Za-z0-9._:-]{1,128}") || !callback(cancelUrl) || !callback(returnUrl)) {
             throw new AppException(ErrorCode.INVALID_INPUT);
         }
-        orders.lockFarm(farm);
         var current = orders.find(farm, order, Instant.now()).orElseThrow(() -> new AppException(ErrorCode.SUBSCRIPTION_ORDER_NOT_FOUND));
         Ticket prior = dispatches.read(farm, order);
         if (prior.token() != null) {
@@ -71,8 +70,7 @@ public class PaymentDispatchService {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Ticket beginReconciliation(UUID farm, UUID order) {
-        access.require(farm, true);
-        orders.lockFarm(farm);
+        guard.lock(farm, true);
         orders.find(farm, order, Instant.now())
                 .orElseThrow(() -> new AppException(ErrorCode.SUBSCRIPTION_ORDER_NOT_FOUND));
         Ticket stored = dispatches.read(farm, order);

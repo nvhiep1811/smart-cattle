@@ -17,6 +17,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import jakarta.persistence.EntityManager;
+import com.smartcattle.core_service.domain.auth.service.PasswordResetRedisService.ResetToken;
 
 import java.util.Arrays;
 import java.util.Optional;
@@ -60,6 +62,9 @@ class AuthServiceTest {
 
     @Mock
     private AuthEmailNotices emailNotices;
+
+    @Mock
+    private EntityManager entities;
 
     @InjectMocks
     private AuthService authService;
@@ -133,6 +138,7 @@ class AuthServiceTest {
 
         when(resetDelivery.available()).thenReturn(true);
         when(userRepository.findByUsernameOrEmail("testuser", "testuser")).thenReturn(Optional.of(sampleUser));
+        when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(sampleUser));
         when(resetDelivery.send(eq("test@smartcattle.com"), anyString()))
                 .thenReturn(CompletableFuture.completedFuture(null));
 
@@ -140,7 +146,7 @@ class AuthServiceTest {
 
         assertNotNull(response);
         assertNotNull(response.getMessage());
-        verify(passwordResetRedisService, times(1)).saveResetToken(anyString(), eq(userId), eq(15L));
+        verify(passwordResetRedisService, times(1)).saveResetToken(anyString(), eq(userId), eq("encodedPassword"), eq(15L));
         verify(resetDelivery, times(1)).send(eq("test@smartcattle.com"), anyString());
     }
 
@@ -152,13 +158,14 @@ class AuthServiceTest {
 
         when(resetDelivery.available()).thenReturn(true);
         when(userRepository.findByUsernameOrEmail("testuser", "testuser")).thenReturn(Optional.of(sampleUser));
+        when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(sampleUser));
         when(resetDelivery.send(eq("test@smartcattle.com"), anyString()))
                 .thenReturn(CompletableFuture.failedFuture(new IllegalStateException("smtp unavailable")));
 
         authService.forgotPassword(request);
 
         var token = ArgumentCaptor.forClass(String.class);
-        verify(passwordResetRedisService).saveResetToken(token.capture(), eq(userId), eq(15L));
+        verify(passwordResetRedisService).saveResetToken(token.capture(), eq(userId), eq("encodedPassword"), eq(15L));
         verify(passwordResetRedisService).consumeResetToken(token.getValue());
     }
 
@@ -170,7 +177,8 @@ class AuthServiceTest {
         request.setNewPassword("newPassword123");
 
         when(passwordResetRedisService.getUserIdByResetToken("valid_reset_token")).thenReturn(Optional.of(userId));
-        when(passwordResetRedisService.consumeResetToken("valid_reset_token")).thenReturn(Optional.of(userId));
+        when(passwordResetRedisService.consumeResetToken("valid_reset_token"))
+                .thenReturn(Optional.of(ResetToken.forCredential(userId, sampleUser.getPassword())));
         when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(sampleUser));
         when(passwordService.encode("newPassword123")).thenReturn("newEncodedPassword");
 

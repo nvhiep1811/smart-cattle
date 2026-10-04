@@ -2,6 +2,19 @@
 
 Tài liệu này là điểm bắt đầu khi tích hợp FE với Core API. [OpenAPI tổng hợp](openapi-core-v1.yaml) là mục lục máy đọc được cho các route ứng dụng đã triển khai trong Core Service; các Path Item theo miền được lưu ở những tệp OpenAPI lân cận và được tham chiếu bằng đường dẫn tương đối. Các endpoint framework như Swagger UI/OpenAPI và Actuator không thuộc contract ứng dụng này; API admin có kiểm soát quyền như attachment readiness vẫn được ghi trong contract. Nếu ghi chú nghiệp vụ và schema khác nhau, dùng request/response trong OpenAPI cùng ghi chú của miền tương ứng để xác định hành vi.
 
+## Lưu ý bảo mật khi tích hợp
+
+Đọc [bàn giao bản vá bảo mật backend](backend-security-patch-handoff.md) cho ảnh hưởng
+tới FE, kết quả kiểm chứng, lưu ý reset link cũ và trình tự triển khai Core.
+
+Các field được khai báo `number`/`integer` nên gửi bằng JSON number
+(ví dụ `purchasePrice: 10000.50`). Vẫn giữ tương thích chuỗi số hợp lệ ngắn;
+chuỗi decimal vượt giới hạn numeric parser (mặc định 1.000 ký tự) bị từ chối với HTTP 400
+trước khi trim/parse. Field văn bản, ngày và mã định danh giữ nguyên contract.
+Tạo/replay đơn gói dịch vụ, checkout và đối soát thủ công đều kiểm lại quyền sau khi lấy
+khóa trang trại: quyền bị thu hồi trong lúc chờ sẽ trả HTTP 403, không gọi provider.
+Bằng chứng thanh toán đã được tiếp nhận hợp lệ vẫn được lưu qua luồng hoàn tất nội bộ.
+
 ## Tệp đính kèm dùng chung — chưa bật deployment
 
 Đọc [bàn giao attachment](core-attachments-handoff.md) và [OpenAPI attachment](openapi-attachments-v1.yaml)
