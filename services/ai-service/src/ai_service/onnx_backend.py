@@ -100,15 +100,16 @@ class OnnxInferenceBackend:
         w, h = image.size
         if w < h:
             new_w = self.resize_size
-            new_h = int(round(h * (self.resize_size / w)))
+            new_h = int(self.resize_size * h / w)
         else:
             new_h = self.resize_size
-            new_w = int(round(w * (self.resize_size / h)))
+            new_w = int(self.resize_size * w / h)
 
         if new_w * new_h > self.max_resize_pixels:
             raise VisionError(413, "IMAGE_TOO_LARGE", "Image exceeds the preprocessing pixel limit.")
-        left = (new_w - self.crop_size) // 2
-        top = (new_h - self.crop_size) // 2
+        # Match TorchVision Resize(int) and CenterCrop, including odd dimensions.
+        left = int(round((new_w - self.crop_size) / 2.0))
+        top = int(round((new_h - self.crop_size) / 2.0))
         with image.convert("RGB") as img:
             with img.resize((new_w, new_h), resample=Image.Resampling.BILINEAR) as resized:
                 with resized.crop((left, top, left + self.crop_size, top + self.crop_size)) as cropped:
