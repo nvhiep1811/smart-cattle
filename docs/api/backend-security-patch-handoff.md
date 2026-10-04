@@ -23,8 +23,9 @@ Tài liệu mô tả bản vá và bằng chứng kiểm chứng; trạng thái 
   trước khi trim/parse; vượt giới hạn trả `400`. Chuỗi văn bản, ngày và ID không đổi.
 
 Không có migration mới, biến môi trường mới hoặc thay đổi quota thương mại.
-Không đổi chính sách access token sau logout hay chính sách diagnosis đang xử lý
-khi quyền bị thu hồi. Không sửa demo FE/mobile.
+Không đổi chính sách access token sau logout. Bản vá ban đầu không đổi chính sách
+diagnosis đang xử lý; phần bổ sung được duyệt sau đó mô tả riêng ở cuối tài liệu.
+Không sửa demo FE/mobile.
 
 ## Kiểm chứng và giới hạn
 
@@ -106,3 +107,58 @@ Các file thuộc bản sửa:
 
 Giữ riêng thay đổi có sẵn ở `AGENTS.md`, `CLAUDE.md`, thesis/diagram/planning và
 `BCKL.pdf`; các file này không thuộc commit bản vá bảo mật.
+
+## Bổ sung được duyệt — race lưu chẩn đoán
+
+Ngày 04/10/2026, xuất phát từ commit `ddcf5e75d25194d686c6c063dde3f1bc7ecad289`.
+Không có migration, biến môi trường hay payload mới. Phạm vi bổ sung: chỉ
+`DiagnosisPersistenceService.finalizeSave`, regression mới và contract/tài liệu UC10.
+
+- Sau promote ảnh trên R2, giao dịch SQL cuối khóa theo thứ tự farm → actor →
+  membership → preview → cattle. Kiểm quyền bằng SQL mới sau khi chờ khóa,
+  không dùng principal/membership JPA đã cache. Giữ khóa quyền đến commit.
+- Farm bị đình chỉ, membership bị vô hiệu hóa hoặc tài khoản bị khóa thắng
+  trước admission cuối: trả `403`, không có `diagnosis_records` hay cleanup intent
+  của một lần save thành công. Worker đang ACTIVE vẫn được Save.
+- Save đã được nhận trong giao dịch cuối: cho hoàn tất; thu hồi sau đó không
+  xóa hồ sơ. Nhánh replay của finalization vẫn kiểm quyền trước khi trả kết quả.
+- Không ngắt yêu cầu AI/R2 đã gửi, không hoàn/tính lại quota inference đã hoàn tất.
+  Bản ghi `SAVING` được giữ cho cleanup có fencing/grace hiện có; cleanup nội bộ
+  không phụ thuộc quyền người dùng và giữ retry nếu xóa object thất bại.
+  Ảnh được history tham chiếu không thuộc danh sách reclaim.
+
+Test mới: `DiagnosisSaveRevocationIntegrationTest` có 11 case, dùng khóa PostgreSQL
+thật và storage giả; không gọi provider live. Đã quan sát bản cũ có 10 failure,
+không error, trước khi thêm guard; sau sửa cả 11 pass. Hồi quy tập trung bao gồm
+chẩn đoán, cleanup, AI usage và subscription admission: **86 pass, không skip**.
+YAML OpenAPI parse được; endpoint Save giữ response `403` theo contract hiện có.
+
+Toàn bộ Core được chạy: 2.139 case, 23 opt-in skip. Lượt full đầu có 67 failure
+trong 13 class vaccination, tất cả tại cleanup vì runner dùng schema mặc định
+`phase1b_verify_final` thay vì `attachment_a1_verify` mà các fixture này yêu cầu;
+fixture ở HEAD cũng có guard đó, không phải lỗi chẩn đoán được bản sửa tạo ra.
+Chạy lại đúng 13 class với schema yêu cầu: **67 pass, không failure/error/skip**.
+Tổng hợp các lượt có **2.116 case pass, 23 skip**; không mô tả lượt full đầu là
+toàn xanh. Log `full.log` giữ nguyên bằng chứng thất bại, `vaccination-rerun.log`
+ghi lượt chạy lại. Đã dọn riêng 118 tài khoản/trang trại giả của lượt cleanup lỗi,
+đối chiếu username ngẫu nhiên trong log và thời gian tạo; xác nhận không còn
+fixture đó. Không reset/xóa schema, DB, volume hay dữ liệu dev.
+
+`mvn -q -DskipTests package` thành công. Đã mở Boot JAR, xác nhận class persistence
+thực sự chứa khóa SHARE cho actor/membership mới và vẫn đóng gói Spring Boot
+4.1.1. Reviewer độc lập không tìm thấy defect mới trong hai file Java được rà;
+reviewer đã đóng, tiến trình test đã thoát. Schema chẩn đoán riêng không còn
+fixture (users/farms/previews/records đều bằng 0).
+
+Bằng chứng và runner local được ignore: `tmp/diagnosis-save-race/`.
+Các lệnh Maven bên dưới cần môi trường đã trỏ đúng PostgreSQL test 55432 và Redis
+test 16379/DB 15, tắt email/provider live; không chạy trực tiếp với `.env` dev:
+
+```powershell
+mvn -q "-Dtest=DiagnosisSaveRevocationIntegrationTest,DiagnosisPersistenceIntegrationTest,DiagnosisPreviewPersistenceIntegrationTest,DiagnosisImageCleanupRepositoryIntegrationTest,DiagnosisServiceTest,DiagnosisImageCleanupWorkerTest,AiMeteredVisionRecoveryTest,SubscriptionAdmissionRaceIntegrationTest" test
+mvn -q "-Dspring.flyway.default-schema=attachment_a1_verify" "-Dspring.jpa.properties.hibernate.default_schema=attachment_a1_verify" "-Dspring.datasource.hikari.schema=attachment_a1_verify" test
+mvn -q -DskipTests package
+```
+
+Chỉ có hiệu lực trên runtime sau khi chủ động build/deploy Core mới. Lượt bổ sung
+này không tự triển khai, commit hoặc push.

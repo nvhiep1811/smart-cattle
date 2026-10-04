@@ -1385,7 +1385,13 @@ paths:
       tags: [Diagnosis]
       operationId: saveDiagnosisPreview
       summary: Confirm and persist a diagnosis preview
-      description: Promotes the server-owned image and atomically creates permanent diagnosis history with the SAVED preview transition.
+      description: >-
+        Promotes the server-owned image, then locks and rechecks the current farm,
+        actor account and membership before atomically creating history with the
+        SAVED preview transition. Revocation committed before final admission
+        returns 403 without history; an admitted save holds authority locks through
+        commit and later revocation does not erase history. Internal cleanup of
+        unreferenced images remains retryable; completed AI usage is unchanged.
       parameters:
         - $ref: '#/components/parameters/FarmContext'
         - name: id

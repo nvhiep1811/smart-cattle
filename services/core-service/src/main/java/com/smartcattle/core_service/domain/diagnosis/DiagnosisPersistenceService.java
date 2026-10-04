@@ -57,10 +57,30 @@ public class DiagnosisPersistenceService {
         });
     }
 
-    /** Network-free transaction: rechecks cattle state and atomically inserts history + SAVED transition. */
+    /**
+     * Network-free transaction. Lock order: farm, actor, membership, preview, cattle.
+     * Revocation committed before these authority locks wins; otherwise the admitted save may commit.
+     * Keep authority locks until history + SAVED commit, including on idempotent replay.
+     */
     @Transactional
     public DiagnosisDtos.DiagnosisRecordResponse finalizeSave(UUID farm, UUID actor, UUID previewId,
                                                               UUID attemptToken, String permanentKey, Instant now) {
+        if (farm == null || actor == null) throw new AppException(ErrorCode.FORBIDDEN);
+        // Same farm-first order as tenant commands/account administration. SHARE also blocks
+        // non-key status updates; KEY SHARE would not protect enabled/membership status.
+        if (jdbc.queryForList("SELECT id FROM farms WHERE id=? FOR UPDATE", UUID.class, farm).isEmpty()
+                || jdbc.queryForList("SELECT id FROM users WHERE id=? FOR SHARE", UUID.class, actor).isEmpty()
+                || jdbc.queryForList("SELECT id FROM farm_memberships WHERE farm_id=? AND user_id=? FOR SHARE",
+                    UUID.class, farm, actor).isEmpty()) {
+            throw new AppException(ErrorCode.FORBIDDEN);
+        }
+        // Fresh SQL after all lock waits, not an in-flight principal or cached JPA membership.
+        boolean allowed = Boolean.TRUE.equals(jdbc.queryForObject("""
+            SELECT EXISTS(SELECT 1 FROM farm_memberships m JOIN farms f ON f.id=m.farm_id
+                JOIN users u ON u.id=m.user_id
+                WHERE m.farm_id=? AND m.user_id=? AND m.status='ACTIVE' AND f.status='ACTIVE' AND u.enabled=true)
+            """, Boolean.class, farm, actor));
+        if (!allowed) throw new AppException(ErrorCode.FORBIDDEN);
         DiagnosisPreview preview = previews.findForUpdate(farm, actor, previewId)
             .orElseThrow(() -> new AppException(ErrorCode.FORBIDDEN, "Diagnosis preview is not accessible"));
         if (preview.state() == DiagnosisPreview.State.SAVED) {
@@ -68,9 +88,9 @@ public class DiagnosisPersistenceService {
                 .orElseThrow(() -> new AppException(ErrorCode.CONFLICT, "Diagnosis history is incomplete"))
                 .response();
         }
-        boolean active = Boolean.TRUE.equals(jdbc.queryForObject("""
-            SELECT EXISTS(SELECT 1 FROM cattle WHERE farm_id=? AND id=? AND status='ACTIVE' AND deleted_at IS NULL)
-            """, Boolean.class, farm, preview.cattleId()));
+        boolean active = !jdbc.queryForList("""
+            SELECT id FROM cattle WHERE farm_id=? AND id=? AND status='ACTIVE' AND deleted_at IS NULL FOR SHARE
+            """, UUID.class, farm, preview.cattleId()).isEmpty();
         if (!active) throw new AppException(ErrorCode.CONFLICT, "Cattle is no longer active");
 
         DiagnosisPreview saved = preview.complete(attemptToken, now);
