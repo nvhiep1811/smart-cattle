@@ -1,0 +1,10 @@
+# Offline audit/packaging tests only; keep research dependencies out of ai-service.
+numpy>=2,<3
+pillow>=11,<13
+ImageHash>=4.3,<5
+scikit-learn>=1.4,<2
+# Assessment-policy tooling imports the runtime's Pydantic response models.
+pydantic>=2,<3
+# Crop/observation tests exercise shared runtime decode and preprocessing code.
+fastapi>=0.115,<1
+onnxruntime>=1.20,<2

@@ -1,6 +1,6 @@
 # Vision Input Scope Gate — bàn giao source
 
-**Checkpoint mới nhất:** [recovery EfficientNet-B0 candidate và kiểm chứng runtime](../ai/vision-scope-recovery-runtime-candidate-20261008.md).
+**Phiên bản hiện hành:** [recovery EfficientNet-B0 và bàn giao artifact](../ai/model-artifact-handoff.md).
 Đã train/export, kiểm ONNX thật và luồng authenticated Core/Gateway trên dev.
 Candidate được duyệt opt-in dev, **chưa nghiệm thu production** vì còn thiếu
 holdout độc lập. MODEL_PENDING bên dưới hiểu là model production được
@@ -13,7 +13,7 @@ Gate local ONNX kiểm tra ảnh thuộc phạm vi bò/da bò **trước** model
 Đây không phải chẩn đoán lâm sàng hoặc bộ lọc tuyệt đối. Không thay model bệnh,
 threshold phân lớp LSD hoặc policy warning chất lượng hiện có.
 
-Source, fixtures và config được triển khai; xem [bằng chứng kiểm thử](../ai/vision-input-scope-gate-evaluation.md).
+Source, fixtures và config được triển khai; xem [checkpoint kiểm thử backend](backend-handoff-2026-10-08.md).
 **MODEL_PENDING ở mức production; ENFORCE đã kiểm chứng trên model thật trong dev opt-in.**
 Compose cơ sở vẫn OFF; không gọi bộ lọc đang hoạt động trên mọi môi trường.
 
@@ -79,7 +79,7 @@ Replay không đếm như inference mới. Runtime metric không thay nghiệm t
 
 ## Các gate còn lại
 
-Theo [quy trình dữ liệu](../ai/vision-input-scope-data-protocol.md), review nhãn scope
+Review nhãn scope
 riêng, không suy từ nhãn LSD/HEALTHY hoặc tự tái dùng ảnh quarantine/exclude.
 Holdout mới tối thiểu200 hợp lệ/200 sai phạm vi, >=50 cận da; tỷ lệ ACCEPTED
 >=95% hợp lệ, <=5% sai phạm vi, >=90% cận da; báo CI95% và subgroup.

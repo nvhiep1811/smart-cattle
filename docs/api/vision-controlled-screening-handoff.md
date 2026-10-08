@@ -1,6 +1,6 @@
 # Controlled screening v1 — bàn giao backend
 
-Mức 1: hỗ trợ sàng lọc dấu hiệu ngoài da ở bò, **không chẩn đoán hoàn chỉnh**. Không đổi model/weights/preprocessing, nhãn LSD/HEALTHY, confidence, threshold LSD hay warning hiện tại. Xem [evidence](../ai/vision-controlled-screening-evaluation.md).
+Mức 1: hỗ trợ sàng lọc dấu hiệu ngoài da ở bò, **không chẩn đoán hoàn chỉnh**. Không đổi model/weights/preprocessing, nhãn LSD/HEALTHY, confidence, threshold LSD hay warning hiện tại. Xem [checkpoint kiểm thử backend](backend-handoff-2026-10-08.md).
 
 ## Contract additive
 

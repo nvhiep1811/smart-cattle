@@ -33,7 +33,7 @@ commit này. Operator phân phối artifact riêng đã xác minh hash; notebook
 và hồ sơ dữ liệu/evaluation được version hóa để tái lập.
 
 Scope candidate mới nhất là **EfficientNet-B0 recovery**, không phải bản V3/V6
-cũ. Đọc [checkpoint runtime](../ai/vision-scope-recovery-runtime-candidate-20261008.md)
+cũ. Đọc [phiên bản và bàn giao artifact](../ai/model-artifact-handoff.md)
 trước khi chọn notebook hoặc artifact. Kết quả development không thay holdout mới.
 Compose cơ sở giữ gate OFF. Hai override `ai-scope-candidate` và
 `ai-scope-enforce.dev` chỉ dùng opt-in dev với artifact local đầy đủ;
