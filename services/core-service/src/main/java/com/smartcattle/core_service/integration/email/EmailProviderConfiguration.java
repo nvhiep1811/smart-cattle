@@ -6,6 +6,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.mail.javamail.JavaMailSender;
 
 import java.util.Locale;
+import java.time.ZoneId;
 
 @Configuration(proxyBeanMethods = false)
 public class EmailProviderConfiguration {
@@ -21,7 +22,8 @@ public class EmailProviderConfiguration {
 
     @Bean
     EmailTemplateRenderer emailTemplateRenderer(EmailProperties properties) {
-        return new EmailTemplateRenderer(Locale.forLanguageTag(properties.defaultLocale()));
+        return new EmailTemplateRenderer(Locale.forLanguageTag(properties.defaultLocale()),
+                ZoneId.of(properties.defaultTimeZone()));
     }
 
     @Bean

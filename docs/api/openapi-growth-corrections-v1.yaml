@@ -1,0 +1,200 @@
+openapi: 3.1.0
+info:
+  title: SmartCattle growth record corrections
+  version: 1.0.0
+  description: Online-only same-ID corrections with version, append-only journal and atomic sync UPSERT. Existing growth create/list contracts remain unchanged.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+paths:
+  /cattle/{cattleId}/growth-records/{growthId}:
+    parameters:
+      - $ref: '#/components/parameters/Farm'
+      - $ref: '#/components/parameters/Cattle'
+      - $ref: '#/components/parameters/Growth'
+    get:
+      operationId: getGrowthRecordDetail
+      tags: [Cattle]
+      description: Current detail for authorized farm members, including SOLD/EXITED cattle history. Deleted cattle and wrong farm/cattle/growth tuple return 404.
+      responses:
+        '200':
+          description: Current detail; no cached canEdit permission.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DetailEnvelope'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    patch:
+      operationId: correctGrowthRecord
+      tags: [Cattle]
+      description: |
+        FARM_OWNER may correct any record in the authorized farm; FIELD_WORKER only their originally-created record.
+        A new correction requires ACTIVE cattle. Current permission is checked before receipt replay.
+        Replay returns the original successful snapshot even after later corrections or SOLD/EXITED transition;
+        GET detail to obtain current state. Update, journal, audit, UPSERT and receipt commit atomically.
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: {type: string, minLength: 1, maxLength: 128}
+          description: Nonblank key scoped by farm/actor/method/route; same key and different normalized payload returns 409.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CorrectRequest'}
+      responses:
+        '200':
+          description: Corrected detail or original receipt snapshot on replay.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DetailEnvelope'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /cattle/{cattleId}/growth-records/{growthId}/corrections:
+    get:
+      operationId: listGrowthRecordCorrections
+      tags: [Cattle]
+      description: Owner or original worker creator may read journal even for SOLD/EXITED cattle; newest version first.
+      parameters:
+        - $ref: '#/components/parameters/Farm'
+        - $ref: '#/components/parameters/Cattle'
+        - $ref: '#/components/parameters/Growth'
+        - in: query
+          name: page
+          schema: {type: integer, minimum: 0, maximum: 2147483647, default: 0}
+        - in: query
+          name: size
+          schema: {type: integer, minimum: 1, maximum: 50, default: 20}
+      responses:
+        '200':
+          description: Scoped correction page.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CorrectionPageEnvelope'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  parameters:
+    Farm: {in: header, name: X-Farm-Id, required: true, schema: {type: string, format: uuid}}
+    Cattle: {in: path, name: cattleId, required: true, schema: {type: string, format: uuid}}
+    Growth: {in: path, name: growthId, required: true, schema: {type: string, format: uuid}}
+  schemas:
+    CorrectRequest:
+      type: object
+      additionalProperties: false
+      required: [measuredAt, weightKg, expectedVersion, reason]
+      properties:
+        measuredAt: {type: string, format: local-date-time, description: 'Not future or before intake date. Normalized to microseconds.'}
+        weightKg: {type: number, exclusiveMinimum: 0, maximum: 999999999.999, multipleOf: 0.001}
+        note: {type: [string, 'null'], maxLength: 1000, description: Null or omitted clears the note; this is a full replacement request.}
+        expectedVersion: {type: integer, format: int64, minimum: 0, maximum: 9223372036854775807, description: JSON integer required; fractional and string values rejected.}
+        reason: {type: string, minLength: 1, maxLength: 1000, description: Trimmed; must remain nonblank.}
+    Values:
+      type: object
+      required: [measuredAt, weightKg, note]
+      properties:
+        measuredAt: {type: string, format: local-date-time}
+        weightKg: {type: number}
+        note: {type: [string, 'null']}
+    Detail:
+      type: object
+      required: [id, cattleId, measuredAt, weightKg, adgKgPerDay, note, createdAt, createdBy, updatedAt, version]
+      properties:
+        id: {type: string, format: uuid}
+        cattleId: {type: string, format: uuid}
+        measuredAt: {type: string, format: local-date-time}
+        weightKg: {type: number}
+        adgKgPerDay: {type: [number, 'null'], description: Derived from immediate chronological predecessor or intake; may be negative; same-day predecessor yields null.}
+        note: {type: [string, 'null']}
+        createdAt: {type: string, format: date-time}
+        createdBy: {type: string, format: uuid, description: Original creator; never changed by correction.}
+        updatedAt: {type: string, format: date-time}
+        version: {type: integer, format: int64, minimum: 0}
+    Correction:
+      type: object
+      required: [id, growthRecordId, previousVersion, version, actorId, reason, correctedAt, before, after]
+      properties:
+        id: {type: string, format: uuid}
+        growthRecordId: {type: string, format: uuid}
+        previousVersion: {type: integer, format: int64, minimum: 0}
+        version: {type: integer, format: int64, minimum: 1}
+        actorId: {type: string, format: uuid}
+        reason: {type: string}
+        correctedAt: {type: string, format: date-time}
+        before: {$ref: '#/components/schemas/Values'}
+        after: {$ref: '#/components/schemas/Values'}
+    DetailEnvelope:
+      type: object
+      required: [success, code, message, data]
+      properties:
+        success: {type: boolean}
+        code: {type: string}
+        message: {type: string}
+        data: {$ref: '#/components/schemas/Detail'}
+    CorrectionPageEnvelope:
+      type: object
+      required: [success, code, message, data]
+      properties:
+        success: {type: boolean}
+        code: {type: string}
+        message: {type: string}
+        data:
+          type: object
+          required: [items, page]
+          properties:
+            items: {type: array, items: {$ref: '#/components/schemas/Correction'}}
+            page:
+              type: object
+              required: [page, size, totalElements, totalPages]
+              properties:
+                page: {type: integer}
+                size: {type: integer}
+                totalElements: {type: integer, format: int64}
+                totalPages: {type: integer, format: int64}
+    Error:
+      type: object
+      required: [success, code, message, data]
+      properties:
+        success: {type: boolean, const: false}
+        code: {type: string}
+        message: {type: string}
+        data: {type: [object, 'null'], additionalProperties: true}
+  responses:
+    BadRequest:
+      description: Invalid body, unknown field, header, date, numeric precision or pagination.
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+    Unauthorized:
+      description: Missing or invalid authentication.
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+    Forbidden:
+      description: Inactive scope or missing current record-level permission, including receipt replay.
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+    NotFound:
+      description: Resource not found in selected farm/cattle tuple, or cattle deleted.
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+    Conflict:
+      description: Stale version, duplicate measurement time, non-ACTIVE cattle, unchanged normalized values, different payload for same key, or integrity conflict. Failed command creates no successful receipt.
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+    RateLimited:
+      description: Actor/IP rate limit exceeded.
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+    Unavailable:
+      description: Rate limit dependency unavailable; request fails closed.
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}

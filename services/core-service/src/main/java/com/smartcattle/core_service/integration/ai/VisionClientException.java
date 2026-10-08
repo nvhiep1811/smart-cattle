@@ -6,7 +6,8 @@ import java.util.Objects;
 public final class VisionClientException extends RuntimeException {
     public enum Reason {
         NOT_CONFIGURED, INVALID_INPUT, UPSTREAM_AUTH_FAILED, MODEL_NOT_READY,
-        UPSTREAM_NOT_CONFIGURED, BUSY, TIMEOUT, UNAVAILABLE, INVALID_RESPONSE, CIRCUIT_OPEN
+        UPSTREAM_NOT_CONFIGURED, BUSY, TIMEOUT, UNAVAILABLE, INVALID_RESPONSE, CIRCUIT_OPEN,
+        IMAGE_OUT_OF_SCOPE, IMAGE_SCOPE_UNCERTAIN, INPUT_GATE_NOT_READY
     }
     private final Reason reason;
     private final AiFailureEvidence evidence;

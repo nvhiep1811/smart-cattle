@@ -40,6 +40,7 @@ import tools.jackson.core.exc.StreamConstraintsException;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -67,7 +68,7 @@ class BackendSecurityRegressionIntegrationTest {
         user = users.saveAndFlush(User.builder().username(name).email(name + "@example.test")
                 .password(passwords.encode("OldPassword!123")).enabled(true).build());
         when(delivery.available()).thenReturn(true);
-        when(delivery.send(anyString(), anyString())).thenAnswer(call -> {
+        when(delivery.send(anyString(), anyString(), any())).thenAnswer(call -> {
             issued.add(call.getArgument(1));
             return CompletableFuture.completedFuture(null);
         });

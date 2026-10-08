@@ -1,0 +1,163 @@
+"""Behavior tests invoke the real PowerShell module with external CLI adapters stubbed."""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import unittest
+
+ROOT = Path(__file__).resolve().parents[3]
+PWSH = shutil.which('pwsh') or str(Path(os.environ['USERPROFILE']) / '.cache/codex-runtimes/codex-primary-runtime/dependencies/native/powershell/pwsh.exe')
+HARNESS = Path(__file__).with_name('powershell-backup-harness.ps1')
+
+
+class BackupBoundaryTests(unittest.TestCase):
+    def scenario(self, name):
+        run = subprocess.run([PWSH, '-NoProfile', '-File', str(HARNESS), '-Scenario', name],
+                             cwd=ROOT, text=True, capture_output=True, timeout=90)
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        return json.loads(run.stdout)
+
+    def test_backup_uses_custom_archive_and_binary_safe_files(self):
+        r = self.scenario('backup')
+        self.assertTrue(r['ok'], r)
+        dump = next(c for c in r['calls'] if c['tool'] == 'pg_dump')
+        self.assertIn('--format=custom', dump['args'])
+        self.assertTrue(any(a.startswith('--file=') for a in dump['args']))
+        self.assertGreater(r['manifest']['bytes'], 0)
+        self.assertEqual(len(r['manifest']['sha256']), 64)
+        self.assertFalse(r['plaintextRemaining'])
+
+    def test_real_backup_rejects_missing_age_before_dump(self):
+        r = self.scenario('missing-age')
+        self.assertFalse(r['ok'])
+        self.assertFalse(any(c['tool'] == 'pg_dump' for c in r['calls']))
+
+    def test_password_never_enters_args_logs_or_manifest(self):
+        r = self.scenario('secret-failure')
+        self.assertFalse(r['ok'])
+        self.assertNotIn('CANARY_SECRET_123', json.dumps(r))
+
+    def test_restore_rejects_existing_or_racing_target(self):
+        for name in ('existing-target', 'racing-target'):
+            r = self.scenario(name)
+            self.assertFalse(r['ok'], name)
+            self.assertFalse(any(c['tool'] == 'pg_restore' and any(a.startswith('--dbname=') for a in c['args']) for c in r['calls']))
+            self.assertFalse(any(c['operation'] == 'drop_database' for c in r['calls']))
+
+    def test_corrupt_ciphertext_wrong_identity_or_major_fails_before_createdb(self):
+        for name in ('corrupt', 'wrong-key', 'major-mismatch', 'traversal-manifest'):
+            r = self.scenario(name)
+            self.assertFalse(r['ok'], name)
+            self.assertFalse(any(c['operation'] == 'create_database' for c in r['calls']), name)
+
+    def test_restore_is_new_database_single_transaction_and_explicit_target(self):
+        r = self.scenario('restore')
+        self.assertTrue(r['ok'], r)
+        restore = next(c for c in r['calls'] if c['tool'] == 'pg_restore' and '--dbname=restore_fixture' in c['args'])
+        for flag in ('--exit-on-error', '--single-transaction', '--no-owner', '--no-privileges'):
+            self.assertIn(flag, restore['args'])
+        self.assertIn('--dbname=restore_fixture', restore['args'])
+        for flag in ('--clean', '--create', '--if-exists'):
+            self.assertNotIn(flag, restore['args'])
+
+    def test_reparse_escape_and_existing_output_are_rejected(self):
+        for name in ('path-escape', 'junction', 'existing-output'):
+            r = self.scenario(name)
+            self.assertFalse(r['ok'], name)
+            self.assertTrue(r['canaryPreserved'], name)
+
+    def test_dry_run_creates_no_artifacts_and_cleans_nothing(self):
+        r = self.scenario('dry-run')
+        self.assertTrue(r['ok'], r)
+        self.assertFalse(r['artifactsCreated'])
+        self.assertFalse(any(c['operation'] in ('create_database', 'drop_database', 'mkdir', 'remove') for c in r['calls']))
+
+    def test_identifier_injection_is_rejected_before_cli(self):
+        r = self.scenario('injection')
+        self.assertFalse(r['ok'])
+        self.assertEqual(r['calls'], [])
+
+    def test_process_timeout_output_cap_and_child_environment(self):
+        r = self.scenario('process-boundaries')
+        self.assertTrue(r['timeoutDetected'])
+        self.assertTrue(r['boundedOutput'])
+        self.assertTrue(r['environmentRestored'])
+
+    def test_drill_refuses_other_container_and_output_before_mutation(self):
+        script = HARNESS.parent.parent / 'verify-postgres-restore.ps1'
+        for flags in (['-Container', 'some-other-project-pg'], ['-OutputDirectory', str(ROOT)]):
+            run = subprocess.run([PWSH, '-NoProfile', '-File', str(script), *flags],
+                                 cwd=ROOT, text=True, capture_output=True, timeout=20)
+            self.assertNotEqual(run.returncode, 0)
+            self.assertTrue('restricted' in run.stderr or 'Drill output' in run.stderr)
+
+    def test_drill_cleanup_requires_marker_run_ledger_and_stopped_jobs(self):
+        for name in ('cleanup-marker', 'cleanup-ledger', 'cleanup-active-job'):
+            r = self.scenario(name)
+            self.assertFalse(r['ok'], name)
+            self.assertIn('ownership', r['error'].lower(), name)
+            self.assertFalse(any(c['operation'] == 'drop_database' for c in r['calls']), name)
+
+    def test_archive_versions_and_payload_are_checked_before_create(self):
+        for name in ('archive-major', 'archive-payload'):
+            r = self.scenario(name)
+            self.assertFalse(r['ok'], name)
+            self.assertFalse(any(c['operation'] == 'create_database' for c in r['calls']), name)
+            if name == 'archive-payload':
+                self.assertFalse(r['jobsStopped'])
+                self.assertEqual(r['cleanup']['CleanupStatus'], 'PENDING')
+        r = self.scenario('restore')
+        decode = next(i for i, c in enumerate(r['calls']) if '--file=/dev/null' in c['args'])
+        create = next(i for i, c in enumerate(r['calls']) if c['operation'] == 'create_database')
+        self.assertLess(decode, create)
+
+    def test_disconnected_job_with_no_backend_keeps_remote_artifacts_pending(self):
+        r = self.scenario('delayed-job')
+        self.assertFalse(r['ok'])
+        self.assertFalse(r['jobsStopped'])
+        self.assertEqual(r['cleanup']['CleanupStatus'], 'PENDING')
+        self.assertFalse(any(c['operation'] == 'remove' for c in r['calls']))
+        cancel = next(c for c in r['calls'] if any('pg_cancel_backend' in a for a in c['args']))
+        sql = cancel['args'][0]
+        self.assertIn("AND usename='test_user' AND datname='source_fixture'", sql)
+        self.assertIn("application_name='sc_backup_", sql)
+        self.assertNotIn('pg_terminate_backend', sql)
+
+    def test_post_preflight_operations_pin_immutable_container_id(self):
+        r = self.scenario('restore')
+        self.assertTrue(r['ok'], r)
+        for c in r['calls']:
+            self.assertNotIn('test-pg', c['args'])
+            self.assertFalse(any(a.startswith('test-pg:') for a in c['args']))
+
+    def test_pending_cleanup_is_reported_as_failure_with_completed_operation(self):
+        r = self.scenario('cleanup-pending-result')
+        self.assertFalse(r['ok'])
+        self.assertIn('cleanup pending', r['error'].lower())
+        self.assertEqual(r['finalized']['BackupStatus'], 'PASS')
+        self.assertEqual(r['finalized']['CleanupStatus'], 'PENDING')
+        self.assertTrue(r['finalized']['RemainingTargets'])
+
+    def test_lost_create_ack_records_uncertainty_without_claiming_ownership(self):
+        r = self.scenario('lost-create-ack')
+        self.assertFalse(r['ok'])
+        self.assertIn('UNKNOWN', r['error'])
+        self.assertIn('restore_fixture', r['error'])
+        self.assertEqual(r['attempt']['targetDatabase'], 'restore_fixture')
+        self.assertEqual(r['attempt']['creationState'], 'UNKNOWN')
+        self.assertFalse(any(c['operation'] == 'drop_database' for c in r['calls']))
+
+    def test_public_scripts_exit_nonzero_when_cleanup_pending(self):
+        r = self.scenario('public-cleanup-pending')
+        self.assertTrue(r['ok'], r)
+        self.assertEqual(len(r['publicResults']), 2)
+        for result in r['publicResults']:
+            self.assertNotEqual(result['exitCode'], 0, result['entry'])
+            self.assertIn('cleanup pending', result['stderr'].lower())
+            self.assertIn('PENDING', result['stdout'])
+            self.assertIn('PASS', result['stdout'])
+
+
+if __name__ == '__main__':
+    unittest.main()

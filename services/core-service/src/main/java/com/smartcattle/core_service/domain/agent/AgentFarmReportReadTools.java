@@ -344,7 +344,7 @@ public class AgentFarmReportReadTools {
     private AgentReadTools.Result fcrSummary(UUID farmId, AgentIntent intent) {
         if (intent.resourceId() == null) throw invalid();
         UUID batchId = parseUuid(intent.resourceId());
-        FcrPolicy.Result result = fcr.evaluate(farmId, batchId, dateTime(intent.from()), dateTime(intent.to()));
+        FcrPolicy.Result result = fcr.evaluateOperational(farmId, batchId, dateTime(intent.from()), dateTime(intent.to()));
         Map<String, Object> value = new LinkedHashMap<>();
         value.put("fcr", result.fcr());
         value.put("totalFeedKg", result.totalFeedKg());
@@ -411,6 +411,9 @@ public class AgentFarmReportReadTools {
         value.put("isHealthy", item.result().isHealthy());
         value.put("disclaimer", clipped(item.result().disclaimer()));
         value.put("preliminary", true);
+        value.put("assessmentStatus", item.result().assessment().status());
+        value.put("warningCodes", item.result().assessment().reasonCodes());
+        value.put("policyVersion", item.result().assessment().policyVersion());
         return value;
     }
 

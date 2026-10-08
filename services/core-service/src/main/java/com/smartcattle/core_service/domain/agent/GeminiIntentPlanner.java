@@ -26,6 +26,8 @@ public class GeminiIntentPlanner implements AgentIntentPlanner {
             Return one object with kind, toolName and arguments only.
             READ tools: cattle.get and cattle.growth need arguments.resourceId as an exact UUID;
             cattle.list needs arguments.search as a cattle code or breed.
+            barn.list and production_batch.list need empty arguments; barn.get and production_batch.get
+            need an exact resourceId UUID and retrieve the existing barn or production batch.
             Feeding, care and vaccination schedules and result records, work tasks and personal notifications
             may be read using the exact toolName values in the response schema.
             A .get tool needs arguments.resourceId as an exact UUID; an operations .list needs empty arguments.
@@ -41,7 +43,10 @@ public class GeminiIntentPlanner implements AgentIntentPlanner {
             arguments.resourceId as a production batch UUID plus YYYY-MM-DDTHH:mm:ss from/to
             for a closed historical period. sale.transaction.list/get are owner-only.
             For a request for all history, custom date ranges or unsupported filters, use CLARIFICATION or UNSUPPORTED.
-            ADVICE is general reference guidance, not a diagnosis or treatment prescription.
+            ADVICE is reference guidance, not a diagnosis or treatment prescription.
+            Use toolName none and empty arguments for general advice. For advice about recorded data,
+            choose exactly one READ tool and the same validated arguments as READ. Never read additional
+            financial data implicitly. Missing object identifiers or period dates require CLARIFICATION.
             CLARIFICATION uses toolName none and arguments.missingField from OBJECT, DATE, TIME, SCOPE, QUANTITY, RESULT.
             UNSUPPORTED uses toolName none and empty arguments for create/change/delete, payment,
             clinical diagnosis, cross-farm access or other unsupported functions.
@@ -57,6 +62,7 @@ public class GeminiIntentPlanner implements AgentIntentPlanner {
                             "READ", "ADVICE", "CLARIFICATION", "UNSUPPORTED")),
                     "toolName", Map.of("type", "string", "enum", List.of(
                             "cattle.get", "cattle.list", "cattle.growth",
+                            "barn.list", "barn.get", "production_batch.list", "production_batch.get",
                             "feeding.schedule.list", "feeding.schedule.get",
                             "care.schedule.list", "care.schedule.get",
                             "vaccination.schedule.list", "vaccination.schedule.get",

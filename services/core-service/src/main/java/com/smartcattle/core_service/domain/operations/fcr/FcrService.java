@@ -22,7 +22,16 @@ public class FcrService {
     // PostgreSQL MVCC snapshot provides consistent historical read isolation without lock contention.
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public FcrPolicy.Result evaluate(UUID farm,UUID batch,LocalDateTime from,LocalDateTime to) {
-        guard.authorize(farm,true);
+        return evaluateAuthorized(farm,batch,from,to,true);
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public FcrPolicy.Result evaluateOperational(UUID farm,UUID batch,LocalDateTime from,LocalDateTime to) {
+        return evaluateAuthorized(farm,batch,from,to,false);
+    }
+
+    private FcrPolicy.Result evaluateAuthorized(UUID farm,UUID batch,LocalDateTime from,LocalDateTime to,boolean ownerOnly) {
+        guard.authorize(farm,ownerOnly);
         valid(from!=null&&to!=null&&from.isBefore(to)&&Duration.between(from,to).compareTo(Duration.ofDays(366))<=0
                 &&!to.isAfter(clock.now()),"FCR requires a closed historical period of at most 366 days");
         return policy.evaluate(from,to,repo.evidence(farm,batch,from,to));

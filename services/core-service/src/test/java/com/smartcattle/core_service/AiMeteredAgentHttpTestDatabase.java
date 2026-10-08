@@ -5,6 +5,10 @@ import com.smartcattle.core_service.domain.agent.AgentActionDraftPlanner;
 import com.smartcattle.core_service.domain.agent.AgentDtos.ReplyKind;
 import com.smartcattle.core_service.domain.agent.AgentIntent;
 import com.smartcattle.core_service.domain.agent.AgentIntentPlanner;
+import com.smartcattle.core_service.domain.agent.AgentAdviceGenerator;
+import com.smartcattle.core_service.common.exception.ErrorCode;
+import com.smartcattle.core_service.integration.ai.AiProviderFailure;
+import com.smartcattle.core_service.integration.ai.AiFailureEvidence;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementPolicyCodec;
 import com.smartcattle.core_service.domain.subscription.entitlement.LegacyEntitlementReviewService;
 import java.time.YearMonth;
@@ -29,6 +33,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -44,6 +49,7 @@ abstract class AiMeteredAgentHttpTestDatabase {
     @Autowired JdbcTemplate jdbc;
     @Autowired JsonMapper json;
     @MockitoBean AgentIntentPlanner planner;
+    @MockitoBean AgentAdviceGenerator generator;
     @MockitoBean AgentActionDraftPlanner drafts;
     Actor actor;
     UUID conversation;
@@ -66,6 +72,7 @@ abstract class AiMeteredAgentHttpTestDatabase {
     }
 
     @BeforeEach void committedFixtures() throws Exception {
+        when(generator.generate(any())).thenThrow(new AiProviderFailure(ErrorCode.SERVICE_UNAVAILABLE, AiFailureEvidence.NO_DISPATCH));
         policy(31, true);
         when(planner.plan(anyString(), anyList())).thenReturn(advice());
         when(drafts.plan(anyString())).thenReturn(new AgentActionDraftChoice.NoAction(

@@ -50,6 +50,7 @@ class GeminiIntentPlannerTest {
             String declaredTools = format.path("schema").path("properties").path("toolName")
                     .path("enum").toString();
             assertThat(declaredTools).contains("herd.report", "health.report", "feeding.report");
+            assertThat(declaredTools).contains("barn.list", "barn.get", "production_batch.list", "production_batch.get");
             assertThat(captured.get().path("systemInstruction").toString())
                     .contains("health.report", "feeding.report", "herd.report");
             assertThat(captured.get().path("generationConfig").path("thinkingConfig")

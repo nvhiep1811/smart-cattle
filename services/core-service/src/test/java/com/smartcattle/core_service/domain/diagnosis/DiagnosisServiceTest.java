@@ -88,7 +88,7 @@ class DiagnosisServiceTest {
         var response = service.preview(FARM, CATTLE, multipart, "observe lesion", "retry-key");
 
         assertThat(response.cattleId()).isEqualTo(CATTLE);
-        assertThat(response.result()).isEqualTo(RESULT);
+        assertThat(response.result()).isEqualTo(RESULT.assessedFresh());
         assertThat(response.canSave()).isTrue();
         verify(previews).insert(any(DiagnosisPreview.class));
         verifyNoInteractions(records);

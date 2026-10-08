@@ -101,7 +101,7 @@ class HttpVisionClientTest {
     @Test void upstreamFailuresAreSanitizedAndNeverRetried() {
         Object[][] cases = {{503,"MODEL_NOT_READY",MODEL_NOT_READY}, {503,"SERVICE_BUSY",BUSY},
             {503,"SERVICE_NOT_CONFIGURED",UPSTREAM_NOT_CONFIGURED}, {401,"secret",UPSTREAM_AUTH_FAILED},
-            {422,"secret",INVALID_INPUT}, {500,"secret",UNAVAILABLE}, {302,"secret",INVALID_RESPONSE}};
+            {422,"secret",INVALID_RESPONSE}, {500,"secret",UNAVAILABLE}, {302,"secret",INVALID_RESPONSE}};
         for (Object[] c : cases) {
             status = (int)c[0]; body = "{\"code\":\"" + c[1] + "\",\"message\":\"private secret\",\"data\":null}";
             int before = calls.get();
@@ -167,7 +167,7 @@ class HttpVisionClientTest {
     }
 
     @Test void invalidImageResponsesDoNotTripCircuit() {
-        status = 422; body = "{}";
+        status = 422; body = "{\"code\":\"INVALID_REQUEST\",\"message\":\"Invalid request\",\"data\":null}";
         try (var client = new HttpVisionClient(settings(true, 2000, 65536))) {
             for (int i=0;i<12;i++) failure(() -> client.diagnose(new byte[]{1}, "image/png"), INVALID_INPUT);
             status = 200; body = SUCCESS;

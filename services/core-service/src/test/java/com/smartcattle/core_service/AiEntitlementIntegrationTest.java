@@ -12,6 +12,9 @@ import com.smartcattle.core_service.domain.agent.AgentDtos.ReplyKind;
 import com.smartcattle.core_service.domain.agent.AgentConversationService;
 import com.smartcattle.core_service.domain.agent.AgentIntent;
 import com.smartcattle.core_service.domain.agent.AgentIntentPlanner;
+import com.smartcattle.core_service.domain.agent.AgentAdviceGenerator;
+import com.smartcattle.core_service.integration.ai.AiProviderFailure;
+import com.smartcattle.core_service.integration.ai.AiFailureEvidence;
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
 import com.smartcattle.core_service.domain.diagnosis.DiagnosisImageStorage;
 import com.smartcattle.core_service.domain.diagnosis.DiagnosisService;
@@ -88,6 +91,7 @@ class AiEntitlementIntegrationTest {
     @Autowired AgentActionToolRegistry tools;
     @Autowired DiagnosisService diagnosis;
     @MockitoBean AgentIntentPlanner planner;
+    @MockitoBean AgentAdviceGenerator generator;
     @MockitoBean AgentActionDraftPlanner drafts;
     @MockitoBean VisionClient vision;
     @MockitoBean DiagnosisImageStorage storage;
@@ -96,6 +100,7 @@ class AiEntitlementIntegrationTest {
     record Actor(String token, UUID farm, UUID user) { }
 
     @BeforeEach void configureSyntheticPolicyAndExternalPorts() {
+        when(generator.generate(any())).thenThrow(new AiProviderFailure(ErrorCode.SERVICE_UNAVAILABLE, AiFailureEvidence.NO_DISPATCH));
         assertThat(jdbc.queryForObject("SELECT current_schema()", String.class)).isEqualTo("entitlement_ai_verify");
         EntitlementTestFixtures.configure(jdbc,
                 jdbc.queryForObject("SELECT id FROM service_plans WHERE is_default=true", UUID.class));

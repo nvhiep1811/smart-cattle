@@ -3,6 +3,7 @@
 import json
 import logging
 import os
+import hashlib
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -11,6 +12,8 @@ import onnxruntime as ort
 from PIL import Image
 
 from .errors import VisionError
+from .image_quality import measure_quality
+from .assessment_policy import load_policy
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +30,7 @@ class OnnxInferenceBackend:
     ):
         self.session: ort.InferenceSession | None = session
         self.metadata = metadata
+        self.assessment_policy = None
         inputs, outputs = session.get_inputs(), session.get_outputs()
         if len(inputs) != 1 or len(outputs) != 1 or not isinstance(metadata, Mapping):
             raise ValueError("Unsupported ONNX model contract")
@@ -92,10 +96,19 @@ class OnnxInferenceBackend:
             sess_options=session_opts,
             providers=["CPUExecutionProvider"],
         )
-        return cls(session=session, metadata=metadata,
-                   max_resize_pixels=int(os.getenv("AI_MAX_IMAGE_PIXELS", "20000000")))
+        backend = cls(session=session, metadata=metadata,
+                      max_resize_pixels=int(os.getenv("AI_MAX_IMAGE_PIXELS", "20000000")))
+        with model_p.open('rb') as source:
+            model_hash = hashlib.file_digest(source, 'sha256').hexdigest()
+        backend.assessment_policy = load_policy(meta_p.with_suffix('.assessment.json'), model_sha256=model_hash,
+            metadata_sha256=hashlib.sha256(meta_p.read_bytes()).hexdigest())
+        return backend
 
     def preprocess(self, image: Image.Image) -> np.ndarray:
+        with self.preprocess_crop(image) as crop:
+            return self._tensor_from_crop(crop)
+
+    def preprocess_crop(self, image: Image.Image) -> Image.Image:
         """Preprocess PIL Image matching ImageNet transform (Resize shorter edge -> CenterCrop)."""
         w, h = image.size
         if w < h:
@@ -112,8 +125,10 @@ class OnnxInferenceBackend:
         top = int(round((new_h - self.crop_size) / 2.0))
         with image.convert("RGB") as img:
             with img.resize((new_w, new_h), resample=Image.Resampling.BILINEAR) as resized:
-                with resized.crop((left, top, left + self.crop_size, top + self.crop_size)) as cropped:
-                    arr = np.asarray(cropped, dtype=np.float32) / 255.0
+                return resized.crop((left, top, left + self.crop_size, top + self.crop_size))
+
+    def _tensor_from_crop(self, crop: Image.Image) -> np.ndarray:
+        arr = np.asarray(crop, dtype=np.float32) / 255.0
         arr = (arr - self.mean) / self.std
         arr = arr.transpose((2, 0, 1))
         return np.expand_dims(arr, axis=0)
@@ -123,7 +138,9 @@ class OnnxInferenceBackend:
         if self.session is None:
             raise RuntimeError("Inference session has been closed.")
 
-        tensor = self.preprocess(image)
+        with self.preprocess_crop(image) as crop:
+            tensor = self._tensor_from_crop(crop)
+            quality = measure_quality(crop, min(image.size))
         if not np.isfinite(tensor).all():
             raise ValueError("Invalid preprocessed model input")
         outputs = self.session.run([self.output_name], {self.input_name: tensor})
@@ -155,6 +172,7 @@ class OnnxInferenceBackend:
             "predicted_label": predicted_label,
             "confidence": confidence,
             "model_version": self.model_version,
+            "quality_metrics": quality.model_dump(),
         }
 
     def close(self) -> None:

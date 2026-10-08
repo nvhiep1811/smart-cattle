@@ -77,7 +77,7 @@ public class DiagnosisService {
         try {
             if (!usage.dispatch(handle)) throw new AppException(ErrorCode.AI_REQUEST_EXPIRED);
             evidence = AiFailureEvidence.UNKNOWN;
-            VisionResult result = vision.diagnose(bytes, mediaType);
+            VisionResult result = vision.diagnose(bytes, mediaType).assessedFresh();
             evidence = AiFailureEvidence.COMPLETE_NO_RESULT;
             UUID previewId = handle.operationId();
             String objectKey = DiagnosisImageObjectKeys.preview(farm, previewId, digest, mediaType);
@@ -293,6 +293,12 @@ public class DiagnosisService {
     }
 
     private static AppException mapVision(VisionClientException ex) {
+        if (ex.reason() == VisionClientException.Reason.IMAGE_OUT_OF_SCOPE) {
+            return new AppException(ErrorCode.IMAGE_OUT_OF_SCOPE);
+        }
+        if (ex.reason() == VisionClientException.Reason.IMAGE_SCOPE_UNCERTAIN) {
+            return new AppException(ErrorCode.IMAGE_SCOPE_UNCERTAIN);
+        }
         if (ex.reason() == VisionClientException.Reason.INVALID_INPUT) {
             return new AppException(ErrorCode.INVALID_INPUT, "Image is not valid for analysis");
         }

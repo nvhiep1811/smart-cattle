@@ -13,13 +13,16 @@ from .boundary import VisionBoundary
 from .config import Settings
 from .errors import VisionError, error_response
 from .inference import InferenceBackend, InferenceRuntime
+from .scope_gate import ScopeGateBackend
 from .schemas import DiagnosisResponse, ErrorResponse
 
 
 def create_app(settings: Settings | None = None, *,
-               backend_factory: Callable[[], InferenceBackend | None] | None = None) -> FastAPI:
+               backend_factory: Callable[[], InferenceBackend | None] | None = None,
+               gate_factory: Callable[[], ScopeGateBackend | None] | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
-    runtime = InferenceRuntime(backend_factory or (lambda: None))
+    runtime = InferenceRuntime(backend_factory or (lambda: None), gate_factory=gate_factory,
+                               input_gate_mode=settings.input_gate_mode)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -66,12 +69,14 @@ def create_app(settings: Settings | None = None, *,
             return error_response(503, 'MODEL_NOT_READY', 'Inference model is not available.')
         if not settings.service_token:
             return error_response(503, 'SERVICE_NOT_CONFIGURED', 'Inference service is not configured.')
+        if settings.input_gate_mode == 'ENFORCE' and runtime.gate is None:
+            return error_response(503, 'INPUT_GATE_NOT_READY', 'Image input verification is not available.')
         return {'status': 'READY', 'service': 'ai-service'}
 
     @app.post('/api/v1/ai/diagnose', dependencies=[Depends(service_token)], response_model=DiagnosisResponse,
               responses={status: {'description': description, 'model': ErrorResponse} for status, description in {
                   400: 'Invalid image', 401: 'Invalid service authentication', 413: 'Byte or pixel limit exceeded',
-                  415: 'Unsupported image format', 422: 'Invalid multipart request',
+                  415: 'Unsupported image format', 422: 'Invalid multipart request, image outside scope or uncertain scope',
                   500: 'Inference failed', 503: 'Not configured, model unavailable or service busy',
               }.items()})
     async def diagnose(request: Request, file: UploadFile = File(...)):

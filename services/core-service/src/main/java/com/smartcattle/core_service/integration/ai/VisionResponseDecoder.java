@@ -8,6 +8,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.util.HashSet;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 
 import static com.smartcattle.core_service.integration.ai.VisionClientException.Reason.INVALID_RESPONSE;
@@ -29,7 +31,11 @@ public final class VisionResponseDecoder {
             if (!"SUCCESS".equals(text(root, "code"))) throw invalid();
             text(root, "message");
             JsonNode data = root.get("data");
-            fields(data, DATA);
+            Set<String> expected = new HashSet<>(DATA);
+            if (data != null && data.has("assessment")) expected.add("assessment");
+            if (data != null && data.has("inputAssessment")) expected.add("inputAssessment");
+            if (data != null && data.has("screeningGuidance")) expected.add("screeningGuidance");
+            fields(data, expected);
             VisionResult.Label label = VisionResult.Label.valueOf(text(data, "predicted_label"));
             double confidence = number(data, "confidence");
             if (confidence < 0 || confidence > 100) throw invalid();
@@ -40,10 +46,76 @@ public final class VisionResponseDecoder {
             double time = number(data, "processing_time_ms");
             if (time < 0) throw invalid();
             return new VisionResult(label, confidence, version, text(data, "disease_name"),
-                text(data, "description"), healthy.booleanValue(), time, text(data, "disclaimer"));
+                text(data, "description"), healthy.booleanValue(), time, text(data, "disclaimer"),
+                data.has("assessment") ? assessment(data.get("assessment")) : VisionAssessment.unavailable(null),
+                data.has("inputAssessment") ? inputAssessment(data.get("inputAssessment")) : VisionInputAssessment.notChecked(),
+                data.has("screeningGuidance") ? screeningGuidance(data.get("screeningGuidance")) : VisionScreeningGuidance.legacy());
         } catch (IOException | IllegalArgumentException e) {
             throw invalid();
         }
+    }
+
+    public String decodeErrorCode(byte[] body) {
+        if (body == null || body.length == 0 || body.length > 1048576) throw invalid();
+        try {
+            JsonNode root = mapper.readTree(body);
+            fields(root, ENVELOPE);
+            String code = text(root, "code");
+            text(root, "message");
+            if (code.length() > 100 || !root.get("data").isNull()) throw invalid();
+            return code;
+        } catch (IOException | IllegalArgumentException invalid) { throw invalid(); }
+    }
+
+    private static VisionInputAssessment inputAssessment(JsonNode node) {
+        fields(node, Set.of("status", "gateModelVersion", "gatePolicyVersion"));
+        return new VisionInputAssessment(VisionInputAssessment.Status.valueOf(text(node, "status")),
+            node.get("gateModelVersion").isNull() ? null : text(node, "gateModelVersion"),
+            node.get("gatePolicyVersion").isNull() ? null : text(node, "gatePolicyVersion"));
+    }
+
+    private static VisionScreeningGuidance screeningGuidance(JsonNode node) {
+        fields(node, Set.of("policyVersion", "reasonCodes", "recommendedActions"));
+        String version = text(node, "policyVersion"); // Explicit upstream legacy/null is not fresh evidence.
+        JsonNode reasons = node.get("reasonCodes"), actions = node.get("recommendedActions");
+        if (!reasons.isArray() || reasons.size() > VisionScreeningGuidance.Reason.values().length
+            || !actions.isArray() || actions.size() > VisionScreeningGuidance.Action.values().length) throw invalid();
+        List<VisionScreeningGuidance.Reason> parsedReasons = new ArrayList<>();
+        for (JsonNode reason : reasons) {
+            if (!reason.isTextual()) throw invalid();
+            parsedReasons.add(VisionScreeningGuidance.Reason.valueOf(reason.textValue()));
+        }
+        List<VisionScreeningGuidance.Action> parsedActions = new ArrayList<>();
+        for (JsonNode action : actions) {
+            if (!action.isTextual()) throw invalid();
+            parsedActions.add(VisionScreeningGuidance.Action.valueOf(action.textValue()));
+        }
+        return new VisionScreeningGuidance(version, parsedReasons, parsedActions);
+    }
+
+    private static VisionAssessment assessment(JsonNode node) {
+        fields(node, Set.of("status", "reason_codes", "policy_version", "confidence_warning_threshold", "quality_metrics"));
+        VisionAssessment.Status status = VisionAssessment.Status.valueOf(text(node, "status"));
+        if (status == VisionAssessment.Status.NOT_ASSESSED) throw invalid();
+        JsonNode reasons = node.get("reason_codes");
+        if (!reasons.isArray() || reasons.size() > VisionAssessment.Reason.values().length) throw invalid();
+        List<VisionAssessment.Reason> parsed = new ArrayList<>();
+        for (JsonNode reason : reasons) {
+            if (!reason.isTextual()) throw invalid();
+            parsed.add(VisionAssessment.Reason.valueOf(reason.textValue()));
+        }
+        String version = node.get("policy_version").isNull() ? null : text(node, "policy_version");
+        Double threshold = node.get("confidence_warning_threshold").isNull() ? null : number(node, "confidence_warning_threshold");
+        JsonNode metrics = node.get("quality_metrics");
+        VisionAssessment.QualityMetrics quality = null;
+        if (!metrics.isNull()) {
+            fields(metrics, Set.of("short_edge_px", "sharpness_variance", "mean_luminance"));
+            JsonNode edge = metrics.get("short_edge_px");
+            if (!edge.isIntegralNumber() || !edge.canConvertToInt()) throw invalid();
+            quality = new VisionAssessment.QualityMetrics(edge.intValue(), number(metrics, "sharpness_variance"),
+                number(metrics, "mean_luminance"));
+        }
+        return new VisionAssessment(status, parsed, version, threshold, quality);
     }
 
     private static void fields(JsonNode node, Set<String> expected) {

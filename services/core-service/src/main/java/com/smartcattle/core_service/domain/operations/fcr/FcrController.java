@@ -12,6 +12,6 @@ public class FcrController {
     @GetMapping("/production-batches/{batchId}/fcr")
     public ApiResponse<FcrPolicy.Result> get(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,
             @PathVariable UUID batchId,@RequestParam LocalDateTime from,@RequestParam LocalDateTime to) {
-        return ApiResponse.success("SUCCESS","FCR assessment completed",service.evaluate(farm,batchId,from,to));
+        return ApiResponse.success("SUCCESS","FCR assessment completed",service.evaluateOperational(farm,batchId,from,to));
     }
 }

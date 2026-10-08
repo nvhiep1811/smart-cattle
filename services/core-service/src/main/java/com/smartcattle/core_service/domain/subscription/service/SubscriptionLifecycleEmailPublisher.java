@@ -37,7 +37,7 @@ public class SubscriptionLifecycleEmailPublisher {
         enqueue("subscription-cancellation:" + farmId + ":resolved:" + cancellationId,
                 EmailTemplate.SUBSCRIPTION_LIFECYCLE_RESOLVED, recipient,
                 Map.of("planName", cancellationPlan(cancellationId), "status", status,
-                        "effectiveAt", effectiveAt.toString()), null);
+                        "changeType", "CANCELLATION", "effectiveAt", effectiveAt.toString()), null);
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -46,7 +46,7 @@ public class SubscriptionLifecycleEmailPublisher {
         if (recipient == null) return;
         enqueue("subscription-change:" + changeId + ":applied", EmailTemplate.SUBSCRIPTION_LIFECYCLE_RESOLVED,
                 recipient, Map.of("planName", planName(planId), "status", "APPLIED",
-                        "effectiveAt", effectiveAt.toString()), null);
+                        "changeType", "PLAN_CHANGE", "effectiveAt", effectiveAt.toString()), null);
     }
 
     @Transactional(propagation = Propagation.MANDATORY)

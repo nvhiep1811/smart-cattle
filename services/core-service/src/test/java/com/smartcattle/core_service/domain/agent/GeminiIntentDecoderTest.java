@@ -6,10 +6,44 @@ import com.smartcattle.core_service.common.exception.ErrorCode;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class GeminiIntentDecoderTest {
     private final GeminiIntentDecoder decoder = new GeminiIntentDecoder(new ObjectMapper());
+
+    @Test
+    void typedAdviceAndLegacyReadDecodeStrictly() {
+        String id = "00000000-0000-0000-0000-000000000001";
+        for (String kind : new String[]{"READ", "ADVICE"}) {
+            for (String tool : new String[]{"barn.get", "production_batch.get", "cattle.get", "work.get"}) {
+                String payload = wrapper("{\"kind\":\"" + kind
+                        + "\",\"toolName\":\"" + tool + "\",\"arguments\":{\"resourceId\":\"" + id + "\"}}");
+                assertThatCode(() -> decoder.decode(payload)).doesNotThrowAnyException();
+                AgentIntent result = decoder.decode(wrapper("{\"kind\":\"" + kind
+                        + "\",\"toolName\":\"" + tool + "\",\"arguments\":{\"resourceId\":\"" + id + "\"}}"));
+                assertThat(result.resourceId()).isEqualTo(id);
+                assertThat(result.kind().name()).isEqualTo(kind);
+            }
+            for (String tool : new String[]{"barn.list", "production_batch.list"}) {
+                assertThat(decoder.decode(wrapper("{\"kind\":\"" + kind
+                        + "\",\"toolName\":\"" + tool + "\",\"arguments\":{}}" )).toolName()).isEqualTo(tool);
+            }
+        }
+        assertThat(decoder.decode(wrapper("{\"toolName\":\"cattle.list\",\"search\":\"BO-01\"}"))
+                .search()).isEqualTo("BO-01");
+        for (String bad : new String[]{
+                "{\"kind\":\"ADVICE\",\"toolName\":\"barn.get\",\"arguments\":{}}",
+                "{\"kind\":\"ADVICE\",\"toolName\":\"barn.get\",\"arguments\":{\"resourceId\":\"1-1-1-1-1\"}}",
+                "{\"kind\":\"ADVICE\",\"toolName\":\"barn.list\",\"arguments\":{\"search\":\"all\"}}",
+                "{\"kind\":\"ADVICE\",\"toolName\":\"cattle.delete\",\"arguments\":{}}",
+                "{\"kind\":\"ADVICE\",\"toolName\":\"none\",\"arguments\":{\"resourceId\":\"" + id + "\"}}",
+                "{\"kind\":\"ADVICE\",\"toolName\":\"finance.summary\",\"arguments\":{\"from\":\"2026-02-30\",\"to\":\"2026-03-01\"}}",
+                "{\"kind\":\"ADVICE\",\"toolName\":\"barn.list\",\"arguments\":{\"resourceId\":null}}",
+                "{\"kind\":\"ADVICE\",\"toolName\":\"barn.list\",\"arguments\":{\"search\":null,\"search\":null}}"}) {
+            assertUnavailable(wrapper(bad));
+        }
+    }
 
     @Test
     void acceptsOnlyOneKnownReadIntentFromProviderResponse() {

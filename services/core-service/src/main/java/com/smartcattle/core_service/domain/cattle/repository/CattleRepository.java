@@ -131,6 +131,10 @@ public class CattleRepository {
     private final RowMapper<GrowthResponse> growthMapper=(r,n)->new GrowthResponse(r.getObject("id",UUID.class),
             r.getObject("cattle_id",UUID.class),r.getObject("measured_at",LocalDateTime.class),
             r.getBigDecimal("weight_kg"),r.getBigDecimal("adg"),r.getString("note"),instant(r,"created_at"));
+    public GrowthResponse growthRecord(UUID farm, UUID cattleId, UUID growthId) {
+        return jdbc.query(GROWTH_SELECT + " WHERE g.farm_id=? AND g.cattle_id=? AND g.id=?", growthMapper,
+                farm, cattleId, growthId).stream().findFirst().orElseThrow(CattleNotFoundException::new);
+    }
     public GrowthResponse addGrowth(UUID farm,UUID id,UUID user,GrowthRequest r) {
         UUID growth=UUID.randomUUID();
         jdbc.update("INSERT INTO growth_records(id,farm_id,cattle_id,measured_at,weight_kg,note,created_by) VALUES (?,?,?,?,?,?,?)",

@@ -1,0 +1,21 @@
+# Development-only recovery artifacts. Gate remains OFF until a separate opt-in.
+# Use after docker-compose.dev.yml and docker-compose.ai-candidate.yml.
+# The source is a local, ignored artifact directory; verify its hashes before use.
+services:
+  ai-service:
+    volumes:
+      - type: bind
+        source: ../../tmp/scope-gate-recovery-runtime-candidate-20261008
+        target: /app/scope-candidate
+        read_only: true
+        bind:
+          create_host_path: false
+    environment:
+      AI_INPUT_GATE_MODE: OFF
+      AI_SCOPE_GATE_MODEL_PATH: /app/scope-candidate/scope-gate.onnx
+      AI_SCOPE_GATE_METADATA_PATH: /app/scope-candidate/scope-gate.metadata.json
+      AI_SCOPE_GATE_POLICY_PATH: /app/scope-candidate/scope-gate.policy.json
+      AI_SCOPE_GATE_THREADS: 1
+  core-service:
+    environment:
+      APP_AI_REQUIRE_INPUT_GATE: "false"

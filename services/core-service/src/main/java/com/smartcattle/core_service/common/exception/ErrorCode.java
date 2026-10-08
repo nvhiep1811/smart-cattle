@@ -28,6 +28,8 @@ public enum ErrorCode {
 
     // Validation & Auth Errors
     INVALID_INPUT("INVALID_INPUT", "Invalid input data provided", HttpStatus.BAD_REQUEST),
+    IMAGE_OUT_OF_SCOPE("IMAGE_OUT_OF_SCOPE", "Image is outside the supported cattle or cattle skin scope", HttpStatus.UNPROCESSABLE_CONTENT),
+    IMAGE_SCOPE_UNCERTAIN("IMAGE_SCOPE_UNCERTAIN", "Image scope could not be confirmed; please retake the image", HttpStatus.UNPROCESSABLE_CONTENT),
     UNAUTHORIZED("UNAUTHORIZED", "Unauthorized access or session expired", HttpStatus.UNAUTHORIZED),
     FORBIDDEN("FORBIDDEN", "Access denied for this role or farm", HttpStatus.FORBIDDEN),
     RESOURCE_NOT_FOUND("RESOURCE_NOT_FOUND", "Resource not found", HttpStatus.NOT_FOUND),

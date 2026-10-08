@@ -11,6 +11,9 @@ import com.smartcattle.core_service.domain.agent.AgentDtos.ReplyKind;
 import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.Set;
 import java.util.UUID;
 
@@ -23,12 +26,13 @@ public class GeminiIntentDecoder {
     private static final Set<String> OPERATION_LIST_TOOLS = Set.of(
             "feeding.schedule.list", "care.schedule.list", "vaccination.schedule.list",
             "feeding.log.list", "care.record.list", "vaccination.record.list", "work.list",
-            "expense.list", "sale.plan.list", "health.record.list", "sale.transaction.list");
+            "expense.list", "sale.plan.list", "health.record.list", "sale.transaction.list",
+            "barn.list", "production_batch.list");
     private static final Set<String> OPERATION_GET_TOOLS = Set.of(
             "feeding.schedule.get", "care.schedule.get", "vaccination.schedule.get",
             "feeding.log.get", "care.record.get", "vaccination.record.get", "work.get",
             "expense.get", "sale.plan.get", "health.record.get", "diagnosis.history",
-            "sale.transaction.get");
+            "sale.transaction.get", "barn.get", "production_batch.get");
     private static final Set<String> MISSING_FIELDS = Set.of("OBJECT", "DATE", "TIME", "SCOPE", "QUANTITY", "RESULT");
     private final ObjectMapper json;
 
@@ -95,22 +99,44 @@ public class GeminiIntentDecoder {
         if (unread != null && !unread.isBoolean()) throw invalid();
         Boolean unreadOnly = unread == null ? null : unread.booleanValue();
 
-        if (kind == ReplyKind.READ) {
+        AgentIntent decoded = new AgentIntent(kind, name, resourceId, search, from, to, unreadOnly, missingField);
+        if (kind == ReplyKind.READ || (kind == ReplyKind.ADVICE && !"none".equals(name))) {
+            validateRead(decoded);
+            if (("barn.list".equals(name) || "production_batch.list".equals(name)) && !args.isEmpty()) throw invalid();
+        } else {
+            if (!"none".equals(name) || resourceId != null || search != null
+                    || from != null || to != null || unreadOnly != null) throw invalid();
+            if (kind == ReplyKind.CLARIFICATION) {
+                if (!MISSING_FIELDS.contains(missingField)) throw invalid();
+            } else if (missingField != null || (kind == ReplyKind.ADVICE && !args.isEmpty())) {
+                throw invalid();
+            }
+        }
+        return decoded;
+    }
+
+    /** Common authority-free validation for typed READ and scoped ADVICE. */
+    static void validateRead(AgentIntent intent) {
+            String name = intent.toolName();
+            String resourceId = intent.resourceId();
+            String search = intent.search();
+            String from = intent.from();
+            String to = intent.to();
+            Boolean unreadOnly = intent.unreadOnly();
+            String missingField = intent.missingField();
             if (missingField != null) throw invalid();
             if ("finance.summary".equals(name) || "growth.report".equals(name)
                     || "health.report".equals(name) || "feeding.report".equals(name)) {
                 if (resourceId != null || search != null || unreadOnly != null
                         || from == null || to == null
-                        || !from.matches("\\d{4}-\\d{2}-\\d{2}")
-                        || !to.matches("\\d{4}-\\d{2}-\\d{2}")) throw invalid();
+                        || !validDate(from, false) || !validDate(to, false)) throw invalid();
             } else if ("herd.report".equals(name)) {
                 if (resourceId != null || search != null || from != null || to != null
                         || unreadOnly != null) throw invalid();
             } else if ("fcr.summary".equals(name)) {
                 if (resourceId == null || !canonicalUuid(resourceId) || search != null || unreadOnly != null
                         || from == null || to == null
-                        || !from.matches("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}")
-                        || !to.matches("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}")) throw invalid();
+                        || !validDate(from, true) || !validDate(to, true)) throw invalid();
             } else if (from != null || to != null) {
                 throw invalid();
             } else if ("cattle.list".equals(name)) {
@@ -126,16 +152,17 @@ public class GeminiIntentDecoder {
             } else {
                 throw invalid();
             }
-        } else {
-            if (!"none".equals(name) || resourceId != null || search != null
-                    || from != null || to != null || unreadOnly != null) throw invalid();
-            if (kind == ReplyKind.CLARIFICATION) {
-                if (!MISSING_FIELDS.contains(missingField)) throw invalid();
-            } else if (missingField != null) {
-                throw invalid();
-            }
+    }
+
+    private static boolean validDate(String value, boolean withTime) {
+        if (value == null || !value.matches(withTime
+                ? "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}" : "\\d{4}-\\d{2}-\\d{2}")) return false;
+        try {
+            if (withTime) LocalDateTime.parse(value); else LocalDate.parse(value);
+            return true;
+        } catch (DateTimeParseException exception) {
+            return false;
         }
-        return new AgentIntent(kind, name, resourceId, search, from, to, unreadOnly, missingField);
     }
 
     private static boolean canonicalUuid(String value) {

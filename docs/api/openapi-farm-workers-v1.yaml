@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: SmartCattle Farm Workers (UC03)
-  version: 1.0.0
+  version: 1.1.0
 servers:
   - url: /api/v1
 security:
@@ -70,6 +70,44 @@ paths:
         '401': {$ref: './openapi-core-v1.yaml#/components/responses/Unauthorized'}
         '403': {$ref: './openapi-core-v1.yaml#/components/responses/Forbidden'}
         '404': {$ref: './openapi-core-v1.yaml#/components/responses/NotFound'}
+  /farms/{farmId}/workers/{membershipId}/profile:
+    patch:
+      tags: [Farm workers]
+      operationId: updateFarmWorkerProfile
+      summary: Set or clear a farm-local worker name (FARM_OWNER only)
+      description: >-
+        Changes only this FIELD_WORKER membership's farmDisplayName, never the shared
+        account displayName, credentials or role. Allowed for active, disabled and pending
+        workers. Both fields are required; explicit null clears the alias, omission,
+        duplicate or unknown properties and coerced values return 400. Non-null names
+        are stripped, nonblank, at most 150 Java string units, without internal ISO
+        controls. expectedVersion is checked before no-op: stale returns 409; an unchanged
+        value at the current version returns 200 without audit/version changes. A real
+        change increments membership version and records UPDATE_PROFILE atomically.
+        Lost-response retries may return 409; GET the latest membership before retrying.
+        Does not change invitation, seats, sync scope or offline feed. Online-only.
+        Rate limit 30 requests per minute per actor. Display fallback is
+        farmDisplayName ?? displayName ?? username; status edits share the same version.
+      parameters:
+        - {$ref: '#/components/parameters/FarmId'}
+        - {$ref: '#/components/parameters/FarmHeader'}
+        - {$ref: '#/components/parameters/MembershipId'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WorkerProfileRequest'}
+            examples:
+              set: {value: {farmDisplayName: 'Nguyễn Văn A', expectedVersion: 3}}
+              clear: {value: {farmDisplayName: null, expectedVersion: 4}}
+      responses:
+        '200': {$ref: '#/components/responses/WorkerSuccess'}
+        '400': {$ref: './openapi-core-v1.yaml#/components/responses/InvalidInput'}
+        '401': {$ref: './openapi-core-v1.yaml#/components/responses/Unauthorized'}
+        '403': {$ref: './openapi-core-v1.yaml#/components/responses/Forbidden'}
+        '404': {$ref: './openapi-core-v1.yaml#/components/responses/NotFound'}
+        '409': {$ref: './openapi-core-v1.yaml#/components/responses/Conflict'}
+        '429': {$ref: './openapi-core-v1.yaml#/components/responses/TooManyRequests'}
   /farms/{farmId}/workers/{membershipId}/status:
     patch:
       tags: [Farm workers]
@@ -180,6 +218,18 @@ components:
       required: true
       schema: {type: string, format: uuid}
   schemas:
+    WorkerProfileRequest:
+      type: object
+      additionalProperties: false
+      required: [farmDisplayName, expectedVersion]
+      properties:
+        farmDisplayName:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 150
+          description: Explicit null clears the alias; non-null value is stripped and validated.
+        expectedVersion: {type: integer, format: int64, minimum: 0, maximum: 9223372036854775807}
     Worker:
       type: object
       required: [id, farmId, userId, username, email, role, status, invitationPending, version, createdAt]
@@ -190,6 +240,7 @@ components:
         username: {type: string}
         email: {type: string, format: email}
         displayName: {type: string}
+        farmDisplayName: {type: string, nullable: true, maxLength: 150, description: Farm-local alias; displayName remains the shared account name}
         role: {type: string, enum: [FIELD_WORKER]}
         status: {type: string, enum: [ACTIVE, DISABLED]}
         version: {type: integer, format: int64}

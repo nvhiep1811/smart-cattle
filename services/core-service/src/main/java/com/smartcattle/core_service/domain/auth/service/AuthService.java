@@ -203,9 +203,10 @@ public class AuthService {
         if (user != null) user = lockResetUser(user.getId());
         if (user != null && user.isEnabled()) {
             String token = UUID.randomUUID() + "-" + UUID.randomUUID();
+            Instant expiresAt = Instant.now().plusSeconds(RESET_TOKEN_TTL_MINUTES * 60);
             passwordResetRedisService.saveResetToken(token, user.getId(), user.getPassword(), RESET_TOKEN_TTL_MINUTES);
             try {
-                CompletableFuture<Void> delivery = resetDelivery.send(user.getEmail(), token);
+                CompletableFuture<Void> delivery = resetDelivery.send(user.getEmail(), token, expiresAt);
                 if (delivery == null) {
                     invalidateResetToken(token, new IllegalStateException("Password reset delivery returned no completion signal"));
                 } else {

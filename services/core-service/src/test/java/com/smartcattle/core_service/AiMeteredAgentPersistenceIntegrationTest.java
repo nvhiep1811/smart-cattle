@@ -8,6 +8,8 @@ import com.smartcattle.core_service.domain.agent.AgentConversationNotFoundExcept
 import com.smartcattle.core_service.domain.agent.AgentDtos.AgentTurn;
 import com.smartcattle.core_service.domain.agent.AgentDtos.ReplyKind;
 import com.smartcattle.core_service.domain.agent.AgentMessagePersistence;
+import com.smartcattle.core_service.domain.agent.AgentAdviceSourcePolicy;
+import com.smartcattle.core_service.domain.operations.expense.ExpenseRepository;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementPolicyCodec;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementResolver;
 import com.smartcattle.core_service.domain.subscription.entitlement.SubscriptionPolicyProperties;
@@ -49,7 +51,7 @@ class AiMeteredAgentPersistenceIntegrationTest extends AiUsageTestDatabase {
 
     @BeforeEach void persistenceBoundary() {
         conversations = new AgentConversationRepository(jdbc, new ObjectMapper().findAndRegisterModules());
-        persistence = new AgentMessagePersistence(usage, conversations);
+        persistence = new AgentMessagePersistence(usage, conversations, new AgentAdviceSourcePolicy(jdbc, new ExpenseRepository(jdbc)));
     }
 
     @Test void resultAndUsageCommitTogetherAndRetryReturnsTheSameMessage() {
@@ -189,7 +191,7 @@ class AiMeteredAgentPersistenceIntegrationTest extends AiUsageTestDatabase {
                 new SubscriptionPolicyProperties(EnforcementMode.ENFORCE),
                 new AiUsageProperties(Duration.ofMinutes(15), Duration.ofMinutes(1), 100, 10),
                 clock, metrics, transactions);
-        persistence = new AgentMessagePersistence(usage, conversations);
+        persistence = new AgentMessagePersistence(usage, conversations, new AgentAdviceSourcePolicy(jdbc, new ExpenseRepository(jdbc)));
         var request = request(owner, key());
         var handle = ((Accepted) usage.admit(request)).handle();
         usage.dispatch(handle);
