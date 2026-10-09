@@ -368,8 +368,17 @@ function Remove-OwnedBackupArtifacts {
     if ($Context.DryRun) { return [pscustomobject]@{CleanupStatus='NOT_NEEDED';RemainingTargets=@()} }
     $remaining=[Collections.Generic.List[string]]::new()
     foreach ($file in @('pgpass','database.dump','decrypted.dump')) {
-        $path=Assert-OwnedBackupPath $Context.RunDirectory (Join-Path $Context.RunDirectory $file)
-        if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force }
+        $path=Join-Path $Context.RunDirectory $file
+        try {
+            $path=Assert-OwnedBackupPath $Context.RunDirectory $path
+            if (Test-Path -LiteralPath $path -ErrorAction Stop) { Remove-Item -LiteralPath $path -Force -ErrorAction Stop }
+            # A successful delete call alone is not proof that staging is absent.
+            if (Test-Path -LiteralPath $path -ErrorAction Stop) { $remaining.Add($path) }
+        } catch {
+            # Preserve the exact owned target, not raw filesystem/provider errors.
+            # One denied deletion must not skip other local or safe remote cleanup.
+            $remaining.Add($path)
+        }
     }
     if ($Context.RemoteCreated) {
         if (!$Context.JobsStopped -or $Context.RemoteDirectory -cne "/tmp/smartcattle-backup-$($Context.RunId)") { $remaining.Add($Context.RemoteDirectory) }

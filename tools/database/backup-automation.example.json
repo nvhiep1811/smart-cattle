@@ -1,0 +1,36 @@
+{
+  "Version": 1,
+  "Enabled": false,
+  "AutomationId": null,
+  "Bucket": "smartcattle-backups",
+  "Prefix": "db-backups/",
+  "Endpoint": null,
+  "AwsCliPath": "C:\\Program Files\\Amazon\\AWSCLIV2\\aws.exe",
+  "AwsProfile": "db-backups",
+  "R2CredentialFile": "D:\\OperatorSecrets\\smartcattle-backup-r2.ini",
+  "DatabaseCredentialFile": "D:\\OperatorSecrets\\smartcattle-backup-db.clixml",
+  "Container": null,
+  "Database": null,
+  "BackupUser": null,
+  "AgeRecipient": null,
+  "OutputRoot": "D:\\ProtectedBackups\\smartcattle-db",
+  "FreshnessHours": 24,
+  "Attempts": 3,
+  "TimeoutSeconds": 600,
+  "MaxArchiveBytes": 2147483648,
+  "MinimumFreeBytes": 4294967296,
+  "LocalRetentionEnabled": false,
+  "Retention": {
+    "Enabled": false,
+    "ConditionalDeleteVerified": false,
+    "KeepLast": 14,
+    "KeepWeekly": 4,
+    "MinimumAgeDays": 14,
+    "ProtectedRunIds": []
+  },
+  "Schedule": {
+    "Account": null,
+    "DailyAt": "02:00",
+    "TimeZoneId": "SE Asia Standard Time"
+  }
+}

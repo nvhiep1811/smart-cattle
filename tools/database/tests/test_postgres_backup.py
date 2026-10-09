@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -12,6 +13,14 @@ HARNESS = Path(__file__).with_name('powershell-backup-harness.ps1')
 
 
 class BackupBoundaryTests(unittest.TestCase):
+    def test_cli_stubs_never_write_into_the_callers_working_directory(self):
+        with tempfile.TemporaryDirectory(prefix='smartcattle-backup-cwd-') as directory:
+            run = subprocess.run([PWSH, '-NoProfile', '-File', str(HARNESS), '-Scenario', 'backup'],
+                                 cwd=directory, text=True, capture_output=True, timeout=90)
+            self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+            self.assertTrue(json.loads(run.stdout)['ok'])
+            self.assertEqual(list(Path(directory).iterdir()), [])
+
     def scenario(self, name):
         run = subprocess.run([PWSH, '-NoProfile', '-File', str(HARNESS), '-Scenario', name],
                              cwd=ROOT, text=True, capture_output=True, timeout=90)
@@ -148,6 +157,66 @@ class BackupBoundaryTests(unittest.TestCase):
         self.assertEqual(r['attempt']['creationState'], 'UNKNOWN')
         self.assertFalse(any(c['operation'] == 'drop_database' for c in r['calls']))
 
+    def test_local_deletion_denial_keeps_evidence_and_continues_other_owned_cleanup(self):
+        # Break caught: local denial aborts later targets and durable finalization.
+        for file in ('pgpass', 'database.dump', 'decrypted.dump'):
+            with self.subTest(file=file):
+                r = self.scenario('cleanup-local-denied-' + file)
+                self.assertFalse(r['ok'])
+                self.assertIn('cleanup pending', r['error'].lower())
+                local = r['localCleanup']
+                self.assertEqual(local['attempts'], ['pgpass', 'database.dump', 'decrypted.dump'])
+                self.assertEqual(local['remainingFiles'], [file])
+                self.assertFalse(local['remoteCreated'])
+                expected = [str(Path(local['runDirectory']) / file)]
+                self.assertEqual(r['finalized']['CleanupStatus'], 'PENDING')
+                self.assertEqual(r['finalized']['RemainingTargets'], expected)
+                self.assertEqual(local['evidence']['RemainingTargets'], expected)
+                self.assertEqual(local['evidence']['CleanupStatus'], 'PENDING')
+                self.assertEqual(local['evidence']['BackupStatus'], 'PASS')
+                self.assertEqual(json.loads(local['console']), local['evidence'])
+                self.assertNotIn('CANARY_SECRET_123', json.dumps(r))
+                self.assertTrue(r['canaryPreserved'])
+                self.assertEqual([c['args'] for c in r['calls']], [
+                    ['exec', 'test-container-id', 'rm', '-f', *[
+                        local['remoteDirectory'] + '/' + f for f in ('pgpass', 'database.dump', 'decrypted.dump')]],
+                    ['exec', 'test-container-id', 'rmdir', local['remoteDirectory']]])
+
+    def test_local_cleanup_verifies_absence_even_when_delete_returns_success(self):
+        r = self.scenario('cleanup-local-noop')
+        self.assertFalse(r['ok'], 'A successful deletion call is not proof of absence')
+        self.assertEqual(r['localCleanup']['remainingFiles'], ['pgpass'])
+        self.assertEqual(r['localCleanup']['evidence']['CleanupStatus'], 'PENDING')
+
+    def test_local_failure_does_not_bypass_remote_active_job_safety(self):
+        r = self.scenario('cleanup-local-active-job')
+        self.assertFalse(r['ok'])
+        local = r['localCleanup']
+        self.assertEqual(local['remainingFiles'], ['pgpass'])
+        self.assertEqual(local['evidence']['RemainingTargets'], [
+            str(Path(local['runDirectory']) / 'pgpass'), local['remoteDirectory']])
+        self.assertTrue(local['remoteCreated'])
+        self.assertEqual(r['calls'], [])
+
+    def test_local_reparse_target_is_preserved_without_aborting_other_cleanup(self):
+        r = self.scenario('cleanup-local-reparse')
+        self.assertFalse(r['ok'])
+        local = r['localCleanup']
+        self.assertTrue(local['reparseTargetPreserved'])
+        self.assertEqual(local['remainingFiles'], ['pgpass'])
+        self.assertNotIn('pgpass', local['attempts'])
+        self.assertEqual(local['evidence']['CleanupStatus'], 'PENDING')
+        self.assertFalse(local['remoteCreated'])
+
+    def test_local_cleanup_failure_records_pending_when_operation_result_is_lost(self):
+        r = self.scenario('cleanup-local-null-result')
+        self.assertFalse(r['ok'])
+        self.assertIsNone(r['finalized'])
+        self.assertIsNotNone(r['localCleanup']['evidence'], 'Pending cleanup must persist operation-result.json')
+        self.assertEqual(r['localCleanup']['evidence']['CleanupStatus'], 'PENDING')
+        self.assertNotIn('BackupStatus', r['localCleanup']['evidence'])
+        self.assertNotIn('CANARY_SECRET_123', json.dumps(r))
+
     def test_public_scripts_exit_nonzero_when_cleanup_pending(self):
         r = self.scenario('public-cleanup-pending')
         self.assertTrue(r['ok'], r)
@@ -157,6 +226,25 @@ class BackupBoundaryTests(unittest.TestCase):
             self.assertIn('cleanup pending', result['stderr'].lower())
             self.assertIn('PENDING', result['stdout'])
             self.assertIn('PASS', result['stdout'])
+
+    def test_public_scripts_exit_nonzero_and_retain_evidence_on_local_deletion_denial(self):
+        r = self.scenario('public-local-cleanup-denied')
+        self.assertTrue(r['ok'], r)
+        self.assertEqual(len(r['publicResults']), 2)
+        for result in r['publicResults']:
+            with self.subTest(entry=result['entry']):
+                self.assertNotEqual(result['exitCode'], 0)
+                self.assertIn('cleanup pending', result['stderr'].lower())
+                summary = json.loads(result['stdout'])
+                self.assertEqual(summary, result['evidence'])
+                self.assertEqual(summary['CleanupStatus'], 'PENDING')
+                self.assertEqual(result['remainingFiles'], ['pgpass'])
+                self.assertEqual(len(summary['RemainingTargets']), 1)
+                self.assertEqual(Path(summary['RemainingTargets'][0]).name, 'pgpass')
+                operation = 'BackupStatus' if result['entry'] == 'backup-postgres.ps1' else 'RestoreStatus'
+                self.assertEqual(summary[operation], 'PASS')
+                self.assertEqual([call[2] for call in result['remoteCalls']], ['rm', 'rmdir'])
+                self.assertNotIn('CANARY_SECRET_123', json.dumps(result))
 
 
 if __name__ == '__main__':

@@ -3,6 +3,9 @@
 Tooling operator Windows/PowerShell 7+, không phải API FE. Đối chiếu
 [bằng chứng fixture](postgresql-restore-verification.md) trước khi dùng. Không tự đăng ký
 schedule, upload offsite, prune backup, đổi password hay restore đè database đang có.
+Automation opt-in mới được mô tả trong
+[backup automation](postgresql-backup-automation.md); chưa có lịch/credential/R2 deployment
+được kích hoạt bởi thay đổi code này. Hai tool backup/restore thủ công vẫn giữ nguyên.
 
 ## Điều kiện
 
@@ -100,9 +103,20 @@ least-privilege grants từ cấu hình tin cậy; không dùng superuser làm d
 
 Đề xuất: daily02:00 Asia/Ho_Chi_Minh; RPO24h/RTO4h; giữ14 daily/4 weekly thành công
 và pre-migration; encrypted/private offsite khác host/volume; drill hàng tháng và trước
-migration lớn. Đây là **mục tiêu**, chưa phải SLA. Chưa có schedule/uploader/pruner/monitor
-được provision. Cảnh báo backup failure, last success quá24h, thiếu disk/khóa và drill failure.
-Không prune last-known-good chỉ vì có archive mới; phải có retention/target approval.
+migration lớn. Đây là **mục tiêu**, chưa phải SLA. Đã có code entrypoint Windows PS7,
+uploader/remote retention/freshness và installer schedule opt-in, nhưng chưa provision
+credential/recipient/activation. Bucket backup riêng được chọn là `smartcattle-backups`,
+namespace riêng `db-backups/<automationId>/<runId>/`: chỉ ciphertext age và manifest.
+Không dùng app `.env`, không upload backup đã có hoặc gọi R2 nếu chưa được xác nhận riêng.
+Cảnh báo backup failure, last verified offsite snapshot quá24h, thiếu disk/khóa và drill failure.
+Không prune last-known-good chỉ vì có archive mới; incomplete/changed/foreign bundles
+được giữ và cleanup trả lỗi. Local encrypted retention đã có opt-in riêng, mặc định tắt;
+chỉ prune exact ciphertext payload có owned VERIFIED ledger và complete offsite vừa download/
+hash verify. Giữ ledger/manifest/file lạ; không xóa backup cũ không có ledger hoặc run uncertain.
+
+Lượt [R2 live fixture ngày 2026-10-09](2026-10-09-backup-r2-live-verification.md) đã đạt
+upload/download SHA256 và restore 99 migrations từ dữ liệu giả. DELETE sai ETag lại xóa
+canary, nên remote retention vẫn phải tắt; chưa nghiệm thu activation hoặc cleanup offsite.
 
 ## Sau restore thật, trước mở ingress/outbound
 
