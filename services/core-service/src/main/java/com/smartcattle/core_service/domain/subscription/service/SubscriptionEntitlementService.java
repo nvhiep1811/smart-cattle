@@ -121,10 +121,13 @@ public class SubscriptionEntitlementService {
     }
 
     private void renew(PendingSettlement settlement, Active active, int months, Instant now) {
-        if (active == null || !settlement.planId().equals(active.planId()) || active.expiresAt() == null
-                || !active.expiresAt().isAfter(now))
+        if (active == null || active.defaultPlan() || !settlement.planId().equals(active.planId()) || active.expiresAt() == null
+                || (!active.expiresAt().isAfter(now) && !active.id().equals(settlement.basisSubscriptionId())))
             throw conflict("The renewal basis is no longer active");
-        Instant renewedExpiry = plusMonths(active.expiresAt(), months);
+        // A verified payment must not lose its purchased duration to worker delay.
+        // Only the persisted, still-current expired basis may recover; never replace another paid term.
+        Instant renewalStart = active.expiresAt().isAfter(now) ? active.expiresAt() : now;
+        Instant renewedExpiry = plusMonths(renewalStart, months);
         jdbc.update("UPDATE farm_subscriptions SET expires_at=? WHERE id=? AND status='ACTIVE'",
                 Timestamp.from(renewedExpiry), active.id());
 
@@ -142,14 +145,15 @@ public class SubscriptionEntitlementService {
                     Timestamp.from(change.effectiveAt().plus(extension)),
                     Timestamp.from(change.expiresAt().plus(extension)), change.id());
         }
-        appendPolicy(settlement, active.id(), active.expiresAt(), renewedExpiry);
+        appendPolicy(settlement, active.id(), renewalStart, renewedExpiry);
     }
 
     private void scheduleChange(PendingSettlement settlement, Active active, int months, Instant now) {
-        if (active == null || active.defaultPlan() || active.expiresAt() == null || !active.expiresAt().isAfter(now)
+        if (active == null || active.defaultPlan() || active.expiresAt() == null
+                || (!active.expiresAt().isAfter(now) && !active.id().equals(settlement.basisSubscriptionId()))
                 || settlement.planId().equals(active.planId()))
             throw conflict("The plan change basis is no longer active");
-        Instant effectiveAt = active.expiresAt();
+        Instant effectiveAt = active.expiresAt().isAfter(now) ? active.expiresAt() : now;
         Timestamp queuedExpiry = jdbc.queryForObject("""
                 SELECT MAX(expires_at) FROM farm_subscription_changes
                 WHERE farm_id=? AND status='SCHEDULED'

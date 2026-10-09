@@ -17,6 +17,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import static org.assertj.core.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 @SpringBootTest(properties={"spring.flyway.default-schema=phase2a2_sales_verify",
         "spring.jpa.properties.hibernate.default_schema=phase2a2_sales_verify",
@@ -90,6 +91,54 @@ class SaleTransactionIntegrationTest {
         jdbc.update("insert into health_records(id,farm_id,cattle_id,observed_at,symptoms,severity,created_by) values (?,?,?,'2026-09-02','Check','MILD',?)",UUID.randomUUID(),a.farm(),UUID.fromString(d),a.user());
         confirm(a,p,409);assertThat(state(c)).isEqualTo("ACTIVE");assertThat(state(d)).isEqualTo("ACTIVE");
         assertThat(jdbc.queryForObject("select count(*) from sale_transactions where farm_id=?",Integer.class,a.farm())).isZero();
+    }
+    @Test void scrubbedPreviewReplayNeverCreatesOrExtendsAPreviewEvenAfterTombstonePurge() throws Exception {
+        Actor a=owner();String c=cattle(a);var body=draft(List.of(line(c)));
+        String key="expired-preview";
+        var first=call(as(post("/sale-transactions/preview"),a).header("Idempotency-Key",key),body,201);
+        assertThat(call(as(post("/sale-transactions/preview"),a).header("Idempotency-Key",key),body,201)).isEqualTo(first);
+        UUID previewId=UUID.fromString(first.path("id").asText());
+        jdbc.update("update sale_previews set expires_at=now()-interval '1 minute' where id=?",previewId);
+        previewRetention.reconcileNow();
+        mvc.perform(as(post("/sale-transactions/preview"),a).header("Idempotency-Key",key)
+                .contentType("application/json").content(json.writeValueAsString(body)))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("IDEMPOTENCY_REPLAY_EXPIRED"));
+        assertThat(jdbc.queryForObject("select response is null and response_redacted_at is not null from cattle_command_receipts "
+                +"where farm_id=? and route='/sale-transactions/preview' and command_key=?",Boolean.class,a.farm(),key)).isTrue();
+        assertThat(jdbc.queryForObject("select count(*) from sale_previews where farm_id=?",Integer.class,a.farm())).isEqualTo(1);
+        jdbc.update("update sale_previews set tombstone_expires_at=now()-interval '1 second' where id=?",previewId);
+        previewRetention.reconcileNow();
+        mvc.perform(as(post("/sale-transactions/preview"),a).header("Idempotency-Key",key)
+                .contentType("application/json").content(json.writeValueAsString(body)))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("IDEMPOTENCY_REPLAY_EXPIRED"));
+        assertThat(jdbc.queryForObject("select count(*) from sale_previews where farm_id=?",Integer.class,a.farm())).isZero();
+        jdbc.update("update farm_memberships set status='DISABLED' where farm_id=? and user_id=?",a.farm(),a.user());
+        call(as(post("/sale-transactions/preview"),a).header("Idempotency-Key",key),body,403);
+    }
+    @Test void legacyNullPreviewReceiptCannotReexecuteBeforeNinetyDayRetention() throws Exception {
+        Actor a=owner();var body=draft(List.of(line(cattle(a))));String key="legacy-preview";
+        var first=call(as(post("/sale-transactions/preview"),a).header("Idempotency-Key",key),body,201);
+        jdbc.update("update sale_previews set payload=null,expires_at=now()-interval '1 minute',"
+                +"tombstone_expires_at=now()+interval '30 days' where id=?",UUID.fromString(first.path("id").asText()));
+        jdbc.update("update cattle_command_receipts set response=null,response_redacted_at=null "
+                +"where farm_id=? and route='/sale-transactions/preview' and command_key=?",a.farm(),key);
+        mvc.perform(as(post("/sale-transactions/preview"),a).header("Idempotency-Key",key)
+                .contentType("application/json").content(json.writeValueAsString(body)))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("IDEMPOTENCY_REPLAY_EXPIRED"));
+        assertThat(jdbc.queryForObject("select count(*) from sale_previews where farm_id=?",Integer.class,a.farm())).isEqualTo(1);
+    }
+    @Test void consumedPreviewIsTombstonedWithoutBreakingConfirmationReconstruction() throws Exception {
+        Actor a=owner();var body=draft(List.of(line(cattle(a))));String previewKey="consumed-preview",confirmKey="saved-sale";
+        var preview=call(as(post("/sale-transactions/preview"),a).header("Idempotency-Key",previewKey),body,201);
+        var confirmation=Map.of("previewId",preview.path("id").asText());
+        var sale=call(as(post("/sale-transactions/confirm"),a).header("Idempotency-Key",confirmKey),confirmation,201);
+        assertThat(jdbc.queryForObject("select response is null and response_redacted_at is not null from cattle_command_receipts "
+                +"where farm_id=? and route='/sale-transactions/preview' and command_key=?",Boolean.class,a.farm(),previewKey)).isTrue();
+        mvc.perform(as(post("/sale-transactions/preview"),a).header("Idempotency-Key",previewKey)
+                .contentType("application/json").content(json.writeValueAsString(body)))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("IDEMPOTENCY_REPLAY_EXPIRED"));
+        assertThat(call(as(post("/sale-transactions/confirm"),a).header("Idempotency-Key",confirmKey),confirmation,201)).isEqualTo(sale);
+        assertThat(jdbc.queryForObject("select count(*) from sale_transactions where farm_id=?",Integer.class,a.farm())).isEqualTo(1);
     }
     @Test void expiredPreviewAndForgedConfirmationAreRejected() throws Exception {
         Actor a=owner();var p=preview(a,List.of(line(cattle(a))));

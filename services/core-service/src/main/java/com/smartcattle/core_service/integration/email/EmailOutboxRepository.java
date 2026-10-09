@@ -27,14 +27,10 @@ public class EmailOutboxRepository {
                 Timestamp.from(now), Timestamp.from(now));
         if (inserted == 1) return id;
         return jdbc.query("""
-                SELECT id, recipient=? AS same_recipient, template_id=? AS same_template,
-                       locale=? AS same_locale, plain_variables=?::jsonb AS same_plain,
-                       expires_at IS NOT DISTINCT FROM ?::timestamptz AS same_expiry
+                SELECT id, payload_fingerprint=email_payload_fingerprint(?,?,?,?::jsonb,?::timestamptz) AS same_message
                 FROM email_outbox WHERE idempotency_key=?
                 """, (rs, row) -> {
-            if (!rs.getBoolean("same_recipient") || !rs.getBoolean("same_template")
-                    || !rs.getBoolean("same_locale") || !rs.getBoolean("same_plain")
-                    || !rs.getBoolean("same_expiry")) {
+            if (!rs.getBoolean("same_message")) {
                 throw new IllegalStateException("Email idempotency key reused for another message");
             }
             return rs.getObject("id", UUID.class);

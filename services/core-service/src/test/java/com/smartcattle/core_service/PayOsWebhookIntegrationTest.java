@@ -1,5 +1,7 @@
 package com.smartcattle.core_service;
 
+import com.smartcattle.core_service.domain.subscription.controller.PayOsWebhookController;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -8,10 +10,13 @@ import java.util.stream.Collectors;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,7 +24,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.handler;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {
@@ -32,7 +39,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "app.payos.checksum-key=test-checksum-key",
         "app.payos.cancel-url=https://farm.smartcattle.vn/cancel",
         "app.payos.return-url=https://farm.smartcattle.vn/return",
-        "app.payos.channel=payos-test"
+        "app.payos.channel=payos-test",
+        "app.payos.webhook.max-body-bytes=1024"
 })
 @AutoConfigureMockMvc
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
@@ -64,6 +72,53 @@ class PayOsWebhookIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(payload.toString()))
                 .andExpect(status().isBadRequest());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/webhooks/%70ayos", "/%77ebhooks/payos", "/webhooks/pa%79os"})
+    void validEncodedWebhookReachesPublicMvcHandlerWithoutAuthentication(String path) throws Exception {
+        ObjectNode payload = signedPayload(99993L, 50000L, "VND", "link-encoded", "ref-encoded", true, "00");
+
+        mvc.perform(post(URI.create("/api/v1" + path))
+                .contextPath("/api/v1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(payload.toString()))
+                .andExpect(status().isOk())
+                .andExpect(handler().handlerType(PayOsWebhookController.class));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/webhooks/%70ayos", "/%77ebhooks/payos", "/webhooks/pa%79os"})
+    void oversizedEncodedWebhookIsRejectedBeforeMvcParsing(String path) throws Exception {
+        ObjectNode payload = signedPayload(99994L, 50000L, "VND", "link-oversized", "ref-oversized", true, "00");
+        // Envelope padding leaves the signed payment data valid: a missed limit reaches the real handler.
+        payload.put("desc", "x".repeat(1025));
+
+        mvc.perform(post(URI.create("/api/v1" + path))
+                .contextPath("/api/v1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(payload.toString()))
+                .andExpect(status().isContentTooLarge())
+                .andExpect(result -> assertThat(result.getHandler()).isNull());
+    }
+
+    @Test
+    void oversizedEncodedChunkedWebhookIsRejectedBeforeMvcParsing() throws Exception {
+        ObjectNode payload = signedPayload(99995L, 50000L, "VND", "link-chunked", "ref-chunked", true, "00");
+        payload.put("desc", "x".repeat(1025));
+
+        mvc.perform(servletContext -> {
+            var request = new MockHttpServletRequest(servletContext, "POST", "/api/v1/webhooks/%70ayos") {
+                @Override public int getContentLength() { return -1; }
+                @Override public long getContentLengthLong() { return -1; }
+            };
+            request.setContextPath("/api/v1");
+            request.addHeader("Transfer-Encoding", "chunked");
+            request.setContentType(MediaType.APPLICATION_JSON_VALUE);
+            request.setContent(payload.toString().getBytes(StandardCharsets.UTF_8));
+            return request;
+        }).andExpect(status().isContentTooLarge())
+                .andExpect(result -> assertThat(result.getHandler()).isNull());
     }
 
     private ObjectNode signedPayload(long orderCode, long amount, String currency, String paymentLinkId,

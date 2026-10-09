@@ -1,4 +1,4 @@
-package com.smartcattle.core_service.domain.agent;
+package com.smartcattle.core_service.integration.ai.gemini;
 
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.integration.ai.AiFailureEvidence;
@@ -8,25 +8,36 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 /** Bounds the complete exchange, including a response body stalled after headers. */
-final class GeminiHttpExchange {
-    private GeminiHttpExchange() { }
+public final class GeminiHttpExchange implements AutoCloseable {
+    private final HttpClient http;
+    private final Set<CompletableFuture<HttpResponse<byte[]>>> active = new HashSet<>();
+    private boolean closed;
 
-    static HttpResponse<byte[]> send(HttpClient http, HttpRequest request, int maxBodyBytes) {
+    public GeminiHttpExchange(HttpClient http) { this.http = http; }
+
+    public HttpResponse<byte[]> send(HttpRequest request, int maxBodyBytes) {
         CompletableFuture<HttpResponse<byte[]>> pending;
-        try {
-            pending = http.sendAsync(request,
-                    info -> new GeminiBoundedBody(maxBodyBytes,
-                            info.headers().firstValueAsLong("Content-Length").orElse(0) > maxBodyBytes));
-        } catch (RuntimeException exception) {
-            // A generic client exception is not proof that nothing was sent.
-            throw new AiProviderFailure(ErrorCode.SERVICE_UNAVAILABLE,
-                    "Agent planner is temporarily unavailable", AiFailureEvidence.UNKNOWN);
+        synchronized (this) {
+            if (closed) throw new AiProviderFailure(ErrorCode.SERVICE_UNAVAILABLE,
+                    "Agent provider is closed", AiFailureEvidence.NO_DISPATCH);
+            try {
+                pending = http.sendAsync(request,
+                        info -> new GeminiBoundedBody(maxBodyBytes,
+                                info.headers().firstValueAsLong("Content-Length").orElse(0) > maxBodyBytes));
+                active.add(pending);
+            } catch (RuntimeException exception) {
+                // A generic client exception is not proof that nothing was sent.
+                throw new AiProviderFailure(ErrorCode.SERVICE_UNAVAILABLE,
+                        "Agent planner is temporarily unavailable", AiFailureEvidence.UNKNOWN);
+            }
         }
         try {
             long timeoutNanos = request.timeout().orElse(Duration.ofSeconds(10)).toNanos();
@@ -44,6 +55,16 @@ final class GeminiHttpExchange {
             pending.cancel(true);
             throw new AiProviderFailure(ErrorCode.SERVICE_UNAVAILABLE,
                     "Agent planner is temporarily unavailable", AiFailureEvidence.UNKNOWN);
+        } finally {
+            synchronized (this) { active.remove(pending); }
         }
+    }
+
+    @Override
+    public synchronized void close() {
+        if (closed) return;
+        closed = true;
+        for (CompletableFuture<?> pending : active) pending.cancel(true);
+        active.clear();
     }
 }

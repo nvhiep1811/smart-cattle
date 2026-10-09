@@ -54,7 +54,11 @@ class GrowthCorrectionMigrationIntegrationTest extends GrowthCorrectionTestFixtu
                     statement.executeUpdate("insert into "+schema+".growth_records(id,farm_id,cattle_id,measured_at,weight_kg,note,created_at,created_by) "
                             +"select id,farm_id,cattle_id,measured_at,weight_kg,note,'2020-01-01T00:00:00Z'::timestamptz,created_by "
                             +"from growth_correction_verify.growth_records where id='"+id+"'");
-                    statement.executeUpdate("insert into "+schema+".cattle_command_receipts select * from growth_correction_verify.cattle_command_receipts where farm_id='"+a.farm()+"'");
+                    // V88 has no retention marker added by V95. Copy its exact
+                    // historical projection rather than every current column.
+                    String receiptColumns="farm_id,user_id,method,route,command_key,request_hash,response,created_at";
+                    statement.executeUpdate("insert into "+schema+".cattle_command_receipts("+receiptColumns+") select "+receiptColumns
+                            +" from growth_correction_verify.cattle_command_receipts where farm_id='"+a.farm()+"'");
                 }
                 connection.commit();
             }

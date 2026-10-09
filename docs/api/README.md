@@ -13,7 +13,8 @@ UC10 thêm assessment snapshot và ảnh private: đọc [bàn giao diagnosis](d
 Gate đối tượng riêng: đọc [Vision Input Scope Gate](vision-input-scope-gate-handoff.md).
 Hướng dẫn sàng lọc additive: đọc [Controlled Screening](vision-controlled-screening-handoff.md)
 cho `result.screeningGuidance`, legacy snapshot, rollout Core trước AI và checklist FE/mobile.
-Source đã bổ sung contract; model gate chưa được train/nghiệm thu, deployment vẫn OFF.
+Model gate đã train/export và kiểm ONNX thật cùng luồng Core/Gateway trên dev opt-in;
+chưa nghiệm thu production vì còn thiếu holdout độc lập. Compose cơ sở vẫn OFF.
 Cảnh báo mềm không chặn Save; tải ảnh cần authenticated fetch với JWT + X-Farm-Id, không public URL.
 
 Sửa cân online: đọc [bàn giao correction UC08](growth-record-corrections-handoff.md) trước khi dựng biểu mẫu; API mới dùng version/key/reason và giữ contract tạo/list cân cũ.
@@ -148,3 +149,9 @@ Checkpoint tích hợp mới nhất: [Backend handoff 2026-10-08](backend-handof
 Trước khi chốt tích hợp, chạy API smoke qua Gateway với tài khoản/fixture phù hợp từng role; xác nhận đăng nhập/refresh, chọn farm, một read và một write có idempotency cho mỗi nhóm FE đang làm. Với UC10, kiểm tra readiness, upload ảnh qua Core, kết quả, xác nhận lưu và đọc lịch sử bằng model ONNX thật. Với UC13, kiểm tra queue SQLite, mất mạng/khởi động lại, retry, replay/conflict và chỉ chuyển sang `SYNCED` sau server ACK.
 
 AI Service có test và container smoke riêng, nhưng các kết quả đó không thay thế kiểm tra Web/Mobile → Gateway → Core → ONNX → lưu lịch sử. Tích hợp mobile offline cũng là gate riêng trước khi tuyên bố UC13 và Phase 2 đã hoàn tất. Benchmark tải đồng thời là hardening riêng, không chặn FE bắt đầu tích hợp chức năng thông thường.
+
+## Operational handoff (2026-10-09)
+
+- [Queue telemetry contract](openapi-operations-health-v1.yaml): SUPER_ADMIN aggregate-only endpoint.
+- [Monitoring and approved retention](../operations/backend-operations-monitoring.md): 30-day email payload minimization; 90-day business replay window and `IDEMPOTENCY_REPLAY_EXPIRED` (409). FE must reconcile through read APIs, not silently resend with a new key.
+- [Production PostgreSQL roles](../operations/postgresql-roles.md): explicit existing-volume migration; no automatic reset.

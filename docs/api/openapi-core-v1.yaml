@@ -22,6 +22,10 @@ info:
     This root indexes all implemented Core Service application routes. Domain Path Items are stored
     in adjacent OpenAPI files and resolved through relative references. Framework-provided API
     documentation and operational endpoints are outside this application contract.
+    Business commands using CattleCommandGuard retain full replay responses for 90 days.
+    Afterwards the key/request hash remain, and matching replay returns HTTP 409
+    IDEMPOTENCY_REPLAY_EXPIRED without executing the command again. Authorization is always checked first.
+    ID-only Sync/attachment receipts retain their existing minimal deduplication contract.
 servers:
   - url: http://localhost:8080/api/v1
     description: Local Core Service
@@ -173,6 +177,8 @@ paths:
     $ref: './openapi-subscription-entitlements-v1.yaml#/paths/~1admin~1service-plans~1{id}~1policy'
   /admin/subscription/observation:
     $ref: './openapi-subscription-entitlements-v1.yaml#/paths/~1admin~1subscription~1observation'
+  /admin/operations/health:
+    $ref: './openapi-operations-health-v1.yaml#/paths/~1admin~1operations~1health'
   /farms/{farmId}/subscription/entitlements:
     $ref: './openapi-subscription-entitlements-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1entitlements'
   /farms/{farmId}/ai-requests/{operationId}:

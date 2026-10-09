@@ -7,8 +7,8 @@ import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
 import com.smartcattle.core_service.domain.operations.health.HealthRepository;
 import com.smartcattle.core_service.domain.operations.shared.*;
 import com.smartcattle.core_service.domain.operations.work.WorkService;
-import com.smartcattle.core_service.domain.sync.SyncCoreChangePublisher;
-import com.smartcattle.core_service.domain.sync.SyncScopeVersionService;
+import com.smartcattle.core_service.domain.operations.shared.OperationsChangePublisher;
+import com.smartcattle.core_service.common.sync.ScopeVersionUpdater;
 import com.smartcattle.core_service.domain.operations.vaccination.VaccinationDtos.*;
 import com.smartcattle.core_service.domain.operations.vaccination.verification.VaccinationExecutionService;
 import lombok.RequiredArgsConstructor;
@@ -30,8 +30,8 @@ public class VaccinationService {
     private final CattleCommandGuard guard;
     private final TenantContext tenant;
     private final WorkService work;
-    private final SyncCoreChangePublisher sync;
-    private final SyncScopeVersionService scopeVersions;
+    private final OperationsChangePublisher sync;
+    private final ScopeVersionUpdater scopeVersions;
     private final VaccinationExecutionService execution;
 
     @Transactional public VaccinationSchedule createSchedule(UUID farm,String key,ScheduleRequest r) {

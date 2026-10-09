@@ -65,6 +65,7 @@ Giao dịch trả id, farmId, soldAt, buyerInfo, documentCode, note, cattleCount
 ## Retry, lỗi và UI
 
 - Cùng key/body/user/farm/method/path trả snapshot gốc; key cũ với body khác trả 409. Replay preview không gia hạn expiresAt.
+- Khi payload preview đã được dọn do hết hạn hoặc đã xác nhận, key gốc trả 409 `IDEMPOTENCY_REPLAY_EXPIRED`, không tạo preview thay thế; điều này cũng áp dụng cho receipt legacy đã có `response=NULL` nhưng chưa có marker. Nếu muốn tạo preview mới, đây phải là thao tác mới có key mới và được người dùng kiểm tra/xác nhận lại, không phải retry tự động. Quyền hiện tại luôn được kiểm tra trước khi tra receipt.
 - Cùng preview đã xác nhận với key mới trả giao dịch cũ, kể cả sau thời hạn preview. Quyền hiện tại vẫn được kiểm tra. Một preview khác chứa bò đã bán trả 409.
 - 400 INVALID_INPUT: field/header/giá/khối lượng/ngày không hợp lệ. 401: xác thực theo contract Auth. 403 FORBIDDEN: không còn quyền. 404 RESOURCE_NOT_FOUND: tài nguyên ngoài phạm vi hoặc preview của người khác. 409 CONFLICT: preview hết hạn, trạng thái/lịch sử/phiên bản thay đổi, key xung đột hoặc vi phạm toàn vẹn.
 - UI không tự xác nhận lại bằng preview mới sau 409: tải lại dữ liệu, cho người dùng xem thay đổi rồi xác nhận. Khi mất response, retry cùng key/body để tránh tạo thao tác mới.

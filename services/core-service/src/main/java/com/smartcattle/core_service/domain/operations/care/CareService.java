@@ -15,8 +15,8 @@ import static com.smartcattle.core_service.domain.operations.shared.OperationsRe
 import static com.smartcattle.core_service.domain.operations.shared.OperationsPolicy.*;
 import com.smartcattle.core_service.common.tenant.TenantContext;
 import com.smartcattle.core_service.domain.farm.entity.FarmRole;
-import com.smartcattle.core_service.domain.sync.SyncCoreChangePublisher;
-import com.smartcattle.core_service.domain.sync.SyncScopeVersionService;
+import com.smartcattle.core_service.domain.operations.shared.OperationsChangePublisher;
+import com.smartcattle.core_service.common.sync.ScopeVersionUpdater;
 import java.sql.Timestamp;
 
 @Service @RequiredArgsConstructor
@@ -27,8 +27,8 @@ public class CareService {
     private final OperationsClock clock;
     private final WorkService work;
     private final TenantContext tenant;
-    private final SyncCoreChangePublisher sync;
-    private final SyncScopeVersionService scopeVersions;
+    private final OperationsChangePublisher sync;
+    private final ScopeVersionUpdater scopeVersions;
     @Transactional public CareSchedule createSchedule(UUID farm,String key,ScheduleRequest r) {
         return guard.execute(farm,true,"POST","/care-schedules",key,r,CareSchedule.class,()->{
             policy.scope(farm,r.barnId(),r.cattleId(),true);policy.assignee(farm,r.assignedMembershipId());

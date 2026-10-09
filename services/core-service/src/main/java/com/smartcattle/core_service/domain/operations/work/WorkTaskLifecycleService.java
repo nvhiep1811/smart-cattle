@@ -16,8 +16,8 @@ import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.PatchReq
 import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.ProgressRequest;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.SourceType;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.VersionRequest;
-import com.smartcattle.core_service.domain.sync.SyncCoreChangePublisher;
-import com.smartcattle.core_service.domain.sync.SyncScopeVersionService;
+import com.smartcattle.core_service.domain.operations.shared.OperationsChangePublisher;
+import com.smartcattle.core_service.common.sync.ScopeVersionUpdater;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -44,8 +44,8 @@ public class WorkTaskLifecycleService {
     private final JdbcTemplate jdbc;
     private final OperationsClock clock;
     private final WorkNotificationRepository notifications;
-    private final SyncCoreChangePublisher sync;
-    private final SyncScopeVersionService scopes;
+    private final OperationsChangePublisher sync;
+    private final ScopeVersionUpdater scopes;
     private final JsonMapper auditJson=JsonMapper.builder().build();
 
     public WorkTask create(UUID farm,String key,CreateRequest request) {

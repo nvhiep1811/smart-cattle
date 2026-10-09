@@ -287,11 +287,18 @@ class LegacyEntitlementCoverageIntegrationTest {
         jdbc.update("INSERT INTO service_plans(id,code,name,price,is_default,status,billing_period_months) VALUES (?,?,'Prepaid next plan',120000,false,'ACTIVE',1)", next, "SHIFT_" + next);
         UUID paidChange = order(cutoff.minusSeconds(60), cutoff.minusSeconds(30));
         jdbc.update("UPDATE subscription_orders SET plan_id=?,operation='CHANGE',status='PENDING',provider_link='{}',offer=jsonb_set(offer,'{id}',to_jsonb(?::text)) WHERE id=?", next, next.toString(), paidChange);
-        PaymentSettlementRepository repository = new PaymentSettlementRepository(jdbc, new ObjectMapper().findAndRegisterModules(), new EntitlementPolicyCodec());
         PaymentSettlementService payments = payments();
         long changeCode = jdbc.queryForObject("SELECT provider_order_code FROM subscription_orders WHERE id=?", Long.class, paidChange);
         UUID changeEvent = tx().execute(status -> payments.accept("legacy-test", PayOsWebhook.recovered(changeCode,120000,"paid-change-link","paid-change-reference")).eventId());
-        tx().executeWithoutResult(status -> repository.markApplied(repository.lockForApply(changeEvent).orElseThrow()));
+        // This fixture deliberately represents V73 data, before resolution-marker
+        // columns exist. Seed its historical APPLIED evidence before upgrading;
+        // current application repositories must only run against the current schema.
+        tx().executeWithoutResult(status -> {
+            jdbc.update("UPDATE subscription_payment_settlements SET status='APPLIED',applied_at=? WHERE payment_event_id=?",
+                    Timestamp.from(cutoff.minusSeconds(20)), changeEvent);
+            jdbc.update("UPDATE subscription_payment_events SET state='APPLIED',processed_at=? WHERE id=?",
+                    Timestamp.from(cutoff.minusSeconds(20)), changeEvent);
+        });
         jdbc.update("""
                 INSERT INTO farm_subscription_changes(id,farm_id,source_order_id,service_plan_id,effective_at,expires_at,status,created_at)
                 VALUES (?,?,?,?,?,?,'SCHEDULED',?)

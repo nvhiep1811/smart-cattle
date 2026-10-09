@@ -44,4 +44,51 @@ class AgentAdviceRendererTest {
             }
         }
     }
+
+    @Test
+    void allImageFactsStayInServerContextWithoutDetachedProviderClaims() {
+        var source = new SourceRef("DIAGNOSIS_RECORD", UUID.randomUUID());
+        var facts = List.of(
+                new Fact("F1", "assessmentStatus", "assessmentStatus", "NEEDS_REVIEW", null, source),
+                new Fact("F2", "policyVersion", "policyVersion", "policy-v1", null, source),
+                new Fact("F3", "warningCode", "warningCode", "LOW_CONFIDENCE", null, source),
+                new Fact("F4", "analyzedAt", "analyzedAt", "2026-10-09T00:00:00Z", null, source),
+                new Fact("F5", "predictedLabel", "predictedLabel", "HEALTHY", null, source),
+                new Fact("F6", "confidence", "confidence", 98.5, null, source),
+                new Fact("F7", "isHealthy", "isHealthy", true, null, source),
+                new Fact("F8", "preliminary", "preliminary", true, null, source));
+        var context = new Grounding(ContextStatus.RECORDED, "diagnosis.history", Instant.EPOCH, facts,
+                List.of(source), false, List.of("REFERENCE_ONLY", "VISION_PRELIMINARY", "CONFIDENCE_NOT_CLINICAL", "VISION_NEEDS_REVIEW"),
+                Set.of(GuidanceCode.CONSULT_VETERINARIAN));
+        var advice = new GeneratedAdvice(List.of(
+                "The final condition is {{F1}} {{F2}} {{F3}} {{F4}} {{F5}} {{F6}} {{F7}} {{F8}}.",
+                "No need for a clinical visit."), facts.stream().map(Fact::id).toList(), List.of(GuidanceCode.CONSULT_VETERINARIAN));
+
+        var rendered = renderer.generated(new AdviceRequest("Explain", "en", context), advice);
+
+        assertThat(rendered.data().generation()).isEqualTo(Generation.GENERATED);
+        assertThat(rendered.content()).hasSizeLessThanOrEqualTo(2000)
+                .contains("Recorded image field assessmentStatus: NEEDS_REVIEW", "Recorded image field policyVersion: policy-v1",
+                        "Recorded image field warningCode: LOW_CONFIDENCE", "Recorded image field analyzedAt: 2026-10-09T00:00:00Z",
+                        "Preliminary image label: HEALTHY", "Image model confidence (not a clinical probability): 98.5",
+                        "Image model isHealthy flag (not a health assessment): true", "Recorded image field preliminary: true",
+                        "Consult a veterinarian", "requires review")
+                .doesNotContain("The final condition is", "No need for a clinical visit", "{{");
+        assertThat(rendered.data().facts()).containsExactlyElementsOf(facts);
+        assertThat(rendered.sources()).containsExactly(source);
+        assertThat(rendered.data().limitations()).contains("VISION_NEEDS_REVIEW", "CONFIDENCE_NOT_CLINICAL");
+    }
+
+    @Test
+    void emptyImageHistoryKeepsNoDataExplanation() {
+        var context = new Grounding(ContextStatus.NO_DATA, "diagnosis.history", Instant.EPOCH,
+                List.of(), List.of(), false, List.of("REFERENCE_ONLY", "VISION_PRELIMINARY", "CONFIDENCE_NOT_CLINICAL", "NO_RECORDED_DATA"), Set.of());
+        var rendered = renderer.generated(new AdviceRequest("Explain", "en", context),
+                new GeneratedAdvice(List.of("No recorded image data is available."), List.of(), List.of()));
+
+        assertThat(rendered.data().generation()).isEqualTo(Generation.GENERATED);
+        assertThat(rendered.data().contextStatus()).isEqualTo(ContextStatus.NO_DATA);
+        assertThat(rendered.content()).startsWith("No recorded image data is available.").contains("not a clinical probability");
+        assertThat(rendered.data().facts()).isEmpty();
+    }
 }

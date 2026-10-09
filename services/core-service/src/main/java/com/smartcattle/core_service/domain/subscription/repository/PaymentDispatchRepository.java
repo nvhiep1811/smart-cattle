@@ -54,7 +54,13 @@ public class PaymentDispatchRepository {
 
     public void recordObservation(Ticket ticket, PayOsQueryClient.Observation observation) {
         jdbc.update("""
-            UPDATE subscription_orders SET provider_observation=?::jsonb,reconciliation_checked_at=now()
+            UPDATE subscription_orders SET provider_observation=evidence.body,reconciliation_checked_at=now(),
+                checkout_resolved_at=CASE WHEN
+                    evidence.body->>'status' IN ('CANCELLED','EXPIRED','FAILED')
+                    AND evidence.body->'amountPaid'='0'::jsonb
+                    AND evidence.body->'amountRemaining'=evidence.body->'amount'
+                    THEN COALESCE(checkout_resolved_at,now()) ELSE checkout_resolved_at END
+            FROM (SELECT ?::jsonb AS body) evidence
             WHERE farm_id=? AND id=? AND dispatch_token=?
                 AND status IN ('CREATING','PENDING','RECONCILIATION_REQUIRED')
         """, encode(observation), ticket.farmId(), ticket.orderId(), ticket.token());

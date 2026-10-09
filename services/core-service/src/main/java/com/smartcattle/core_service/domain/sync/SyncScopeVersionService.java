@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.domain.sync;
 
+import com.smartcattle.core_service.common.sync.ScopeVersionUpdater;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -14,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 @Transactional(propagation = Propagation.MANDATORY)
-public class SyncScopeVersionService {
+public class SyncScopeVersionService implements ScopeVersionUpdater {
     private static final long MAX_VERSION = Long.MAX_VALUE;
 
     private final JdbcTemplate jdbc;

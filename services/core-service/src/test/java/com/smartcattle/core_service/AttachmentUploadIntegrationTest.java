@@ -108,15 +108,19 @@ class AttachmentUploadIntegrationTest extends AttachmentStorageFixture {
         assertThat(state(id)).isEqualTo("DELETED"); assertThat(reserved(id)).isZero();
     }
     @Test void timedOutPutRetainsSpoolUntilRealWriterFinishes() throws Exception {
-        UUID id=intent(3); var finish=new CountDownLatch(1);
+        UUID id=intent(3); var finish=new CountDownLatch(1); var entered=new CountDownLatch(1);
         storage.beforePut=() -> {
-            try { if (!finish.await(5,TimeUnit.SECONDS)) throw new AssertionError("No writer release"); }
+            entered.countDown();
+            try { if (!finish.await(30,TimeUnit.SECONDS)) throw new AssertionError("No writer release"); }
             catch (InterruptedException exception) { Thread.currentThread().interrupt(); throw new AssertionError(exception); }
         };
-        var bounded=new AttachmentUploadService(properties,journal,intents,storage,concurrency,"",Duration.ofMillis(500));
+        // The deadline includes PostgreSQL/Redis admission, not only PUT. Give setup
+        // headroom under full-suite load, and prove that the blocked writer was reached.
+        var bounded=new AttachmentUploadService(properties,journal,intents,storage,concurrency,"",Duration.ofSeconds(5));
         try {
             assertThatThrownBy(() -> asActor(() -> bounded.upload(caller(),id,"image/png",new ByteArrayInputStream(new byte[]{1,2,3}))))
                     .isInstanceOf(AppException.class);
+            assertThat(entered.getCount()).as("PUT writer entered before request deadline").isZero();
             assertThat(storage.lastSpool).exists();
             finish.countDown();
             await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> {
@@ -127,8 +131,11 @@ class AttachmentUploadIntegrationTest extends AttachmentStorageFixture {
             assertThat(reserved(id)).isZero(); assertThat(storage.objects).isEmpty();
         } finally {
             finish.countDown();
-            await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> assertThat(storage.puts.get()).isEqualTo(1));
-            bounded.close();
+            try {
+                if (entered.getCount()==0) {
+                    await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> assertThat(storage.puts.get()).isEqualTo(1));
+                }
+            } finally { bounded.close(); }
         }
     }
     @Test void spoolDeadlineStopsTrickleEvenWhenStreamCloseIsNoOp() {

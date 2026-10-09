@@ -11,16 +11,37 @@ import java.util.Set;
 @Component
 public class AgentAdviceRenderer {
     public RenderedAdvice generated(AdviceRequest request, GeneratedAdvice advice) {
-        List<String> paragraphs = new ArrayList<>(advice.paragraphs());
-        for (Fact fact : request.grounding().facts()) {
-            String token = "{{" + fact.id() + "}}";
-            String value = String.valueOf(fact.value()) + (fact.unit() == null ? "" : " " + fact.unit());
-            paragraphs.replaceAll(p -> p.replace(token, value));
+        boolean en = "en".equals(request.locale());
+        List<String> paragraphs = new ArrayList<>();
+        if ("diagnosis.history".equals(request.grounding().contextTool()) && !request.grounding().facts().isEmpty()) {
+            // Valid image placeholders can still become medical claims in provider-owned prose.
+            for (Fact fact : request.grounding().facts()) {
+                if (advice.factIds().contains(fact.id())) paragraphs.add(imageFact(fact, en));
+            }
+        } else {
+            paragraphs.addAll(advice.paragraphs());
+            for (Fact fact : request.grounding().facts()) {
+                String token = "{{" + fact.id() + "}}";
+                String value = String.valueOf(fact.value()) + (fact.unit() == null ? "" : " " + fact.unit());
+                paragraphs.replaceAll(p -> p.replace(token, value));
+            }
         }
-        for (GuidanceCode code : advice.guidanceCodes()) paragraphs.add(guidance(code, "en".equals(request.locale())));
+        for (GuidanceCode code : advice.guidanceCodes()) paragraphs.add(guidance(code, en));
         String content = String.join("\n\n", paragraphs) + "\n\n" + warnings(request);
         if (content.length() > 2000) return fallback(request);
         return rendered(request, Generation.GENERATED, content);
+    }
+
+    private static String imageFact(Fact fact, boolean en) {
+        String label = switch (fact.field()) {
+            case "predictedLabel" -> en ? "Preliminary image label" : "Nhãn ảnh sơ bộ";
+            case "isHealthy" -> en ? "Image model isHealthy flag (not a health assessment)"
+                    : "Cờ isHealthy của mô hình ảnh (không phải đánh giá sức khỏe)";
+            case "confidence" -> en ? "Image model confidence (not a clinical probability)"
+                    : "Độ tin cậy mô hình ảnh (không phải xác suất lâm sàng)";
+            default -> (en ? "Recorded image field " : "Dữ liệu ảnh đã ghi nhận - ") + fact.label();
+        };
+        return label + ": " + String.valueOf(fact.value()) + (fact.unit() == null ? "" : " " + fact.unit()) + ".";
     }
 
     public RenderedAdvice fallback(AdviceRequest request) {

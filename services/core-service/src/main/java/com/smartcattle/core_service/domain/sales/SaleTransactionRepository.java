@@ -71,7 +71,7 @@ public class SaleTransactionRepository {
     public void finish(UUID farm,UUID actor,UUID preview,UUID sale) {
         jdbc.update("update sale_previews set sale_transaction_id=?,payload=null,tombstone_expires_at=null where farm_id=? and id=?",
                 sale,farm,preview);
-        jdbc.update("update cattle_command_receipts set response=null where farm_id=? and user_id=? and method='POST' "
+        jdbc.update("update cattle_command_receipts set response=null,response_redacted_at=CURRENT_TIMESTAMP where farm_id=? and user_id=? and method='POST' "
                 + "and route='/sale-transactions/preview' and response->>'id'=?",farm,actor,preview.toString());
         jdbc.update("insert into operations_audit_logs(id,farm_id,actor_id,action,source_type,source_id) values (?,?,?,'CONFIRM','SALE',?)",UUID.randomUUID(),farm,actor,sale);
     }

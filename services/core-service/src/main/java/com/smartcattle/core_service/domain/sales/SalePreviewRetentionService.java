@@ -27,7 +27,7 @@ public class SalePreviewRetentionService {
                     FROM targets t WHERE p.id=t.id
                     RETURNING p.id,p.farm_id,p.created_by
                 )
-                UPDATE cattle_command_receipts r SET response=NULL
+                UPDATE cattle_command_receipts r SET response=NULL,response_redacted_at=CURRENT_TIMESTAMP
                 FROM scrubbed s
                 WHERE r.farm_id=s.farm_id AND r.user_id=s.created_by AND r.method='POST'
                   AND r.route='/sale-transactions/preview' AND r.response->>'id'=s.id::text
@@ -44,7 +44,7 @@ public class SalePreviewRetentionService {
                     FROM targets t WHERE p.id=t.id
                     RETURNING p.id,p.farm_id,p.created_by
                 )
-                DELETE FROM cattle_command_receipts r USING scrubbed s
+                UPDATE cattle_command_receipts r SET response=NULL,response_redacted_at=CURRENT_TIMESTAMP FROM scrubbed s
                 WHERE r.farm_id=s.farm_id AND r.user_id=s.created_by AND r.method='POST'
                   AND r.route='/sale-transactions/preview' AND r.response->>'id'=s.id::text
                 """);
@@ -59,7 +59,7 @@ public class SalePreviewRetentionService {
                 DELETE FROM sale_previews p USING targets t WHERE p.id=t.id
                 """);
         if (linkedReceipts + expiredReceipts + purged > 0) {
-            log.info("Sale preview retention pass scrubbed {} linked receipts, removed {} expired receipts, purged {} tombstones",
+            log.info("Sale preview retention pass scrubbed {} linked receipts, scrubbed {} expired receipts, purged {} tombstones",
                     linkedReceipts, expiredReceipts, purged);
         }
     }

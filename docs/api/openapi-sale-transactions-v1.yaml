@@ -22,7 +22,7 @@ paths:
             schema: {$ref: '#/components/schemas/PreviewRequest'}
       responses:
         '201':
-          description: Immutable preview, expires after 15 minutes; replay does not extend expiry.
+          description: Immutable preview, expires after 15 minutes; replay does not extend expiry. A scrubbed or consumed preview receipt returns 409 IDEMPOTENCY_REPLAY_EXPIRED and never creates a replacement preview.
           content:
             application/json:
               schema:

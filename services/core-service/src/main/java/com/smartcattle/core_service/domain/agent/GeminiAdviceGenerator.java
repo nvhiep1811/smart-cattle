@@ -4,15 +4,13 @@ import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.integration.ai.AiProviderFailure;
 import com.smartcattle.core_service.integration.ai.AiFailureEvidence;
+import com.smartcattle.core_service.integration.ai.gemini.GeminiTransport;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import jakarta.annotation.PreDestroy;
 import tools.jackson.databind.json.JsonMapper;
 import java.net.URI;
 import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -37,25 +35,30 @@ public class GeminiAdviceGenerator implements AgentAdviceGenerator, AutoCloseabl
             """;
     private final AgentAdviceGrounding projection;
     private final GeminiAdviceDecoder decoder;
-    private final String apiKey;
-    private final String model;
-    private final HttpClient http;
-    private final URI endpoint;
-    private final GeminiCallGuard guard = new GeminiCallGuard();
+    private final GeminiTransport transport;
+    private final boolean ownsTransport;
 
     @Autowired
+    public GeminiAdviceGenerator(AgentAdviceGrounding projection, GeminiAdviceDecoder decoder, GeminiTransport transport) {
+        this(projection, decoder, transport, false);
+    }
+
     public GeminiAdviceGenerator(AgentAdviceGrounding projection, GeminiAdviceDecoder decoder,
-            @Value("${GEMINI_API_KEY:}") String apiKey, @Value("${GEMINI_MODEL:gemini-3.6-flash}") String model) {
-        this(projection, decoder, apiKey, model, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build(),
-                URI.create("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent"));
+            String apiKey, String model) {
+        this(projection, decoder, GeminiTransport.create(apiKey, model, Duration.ofSeconds(3), Duration.ofSeconds(10), 8), true);
     }
     GeminiAdviceGenerator(AgentAdviceGrounding projection, GeminiAdviceDecoder decoder, String apiKey, String model, HttpClient http, URI endpoint) {
-        this.projection = projection; this.decoder = decoder; this.apiKey = apiKey; this.model = model; this.http = http; this.endpoint = endpoint;
+        this(projection, decoder, new GeminiTransport(http, endpoint, apiKey, model, Duration.ofSeconds(10), 8, true), true);
+    }
+
+    private GeminiAdviceGenerator(AgentAdviceGrounding projection, GeminiAdviceDecoder decoder, GeminiTransport transport,
+                                  boolean ownsTransport) {
+        this.projection = projection; this.decoder = decoder; this.transport = transport; this.ownsTransport = ownsTransport;
     }
 
     @Override
     public GeneratedAdvice generate(AdviceRequest request) {
-        if (request == null || apiKey == null || apiKey.isBlank() || model == null || !model.matches("[A-Za-z0-9._-]{1,80}"))
+        if (request == null || !transport.isConfigured())
             throw new AiProviderFailure(ErrorCode.SERVICE_UNAVAILABLE, "Advice generator is not configured", AiFailureEvidence.NO_DISPATCH);
         Map<String,Object> context = new LinkedHashMap<>();
         var grounding = request.grounding();
@@ -75,24 +78,13 @@ public class GeminiAdviceGenerator implements AgentAdviceGenerator, AutoCloseabl
                 "contents", List.of(Map.of("role", "user", "parts", List.of(Map.of("text", JSON.writeValueAsString(content))))),
                 "generationConfig", Map.of("responseFormat", Map.of("text", Map.of("mimeType", "APPLICATION_JSON", "schema", schema)),
                         "temperature", 0.1, "maxOutputTokens", 2048, "thinkingConfig", Map.of("thinkingLevel", "LOW"))));
-        HttpRequest httpRequest;
-        try {
-            httpRequest = HttpRequest.newBuilder(endpoint).timeout(Duration.ofSeconds(10))
-                    .header("Content-Type", "application/json").header("x-goog-api-key", apiKey)
-                    .POST(HttpRequest.BodyPublishers.ofString(payload, StandardCharsets.UTF_8)).build();
-        } catch (RuntimeException invalidConfiguration) {
-            throw new AiProviderFailure(ErrorCode.SERVICE_UNAVAILABLE, "Advice generator is not configured", AiFailureEvidence.NO_DISPATCH);
-        }
-        return guard.execute(() -> {
-            var response = GeminiHttpExchange.send(http, httpRequest, 65536);
-            if (response.statusCode() != 200) throw new AiProviderFailure(ErrorCode.SERVICE_UNAVAILABLE,
-                    "Advice generation is unavailable", AiFailureEvidence.COMPLETE_NO_RESULT);
-            try { return decoder.decode(new String(response.body(), StandardCharsets.UTF_8), grounding); }
+        return transport.generate(payload, 65536, response -> {
+            try { return decoder.decode(response, grounding); }
             catch (AppException error) { throw new AiProviderFailure(ErrorCode.SERVICE_UNAVAILABLE,
                     "No safe generated advice", AiFailureEvidence.COMPLETE_NO_RESULT); }
         });
     }
 
     @Override @PreDestroy
-    public void close() { http.close(); }
+    public void close() { if (ownsTransport) transport.close(); }
 }

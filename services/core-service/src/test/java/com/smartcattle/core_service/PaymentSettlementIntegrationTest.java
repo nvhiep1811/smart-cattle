@@ -28,12 +28,17 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.init.ScriptUtils;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -57,6 +62,7 @@ class PaymentSettlementIntegrationTest {
     @Autowired PaymentSettlementRepository settlementRepository;
     @Autowired PlatformStatsRepository regionalStats;
     @Autowired PlatformTransactionManager transactions;
+    @Autowired DataSource source;
     @Autowired SubscriptionChangeActivationService changeActivation;
     private UUID farm;
     private UUID otherFarm;
@@ -504,6 +510,282 @@ class PaymentSettlementIntegrationTest {
                 new PrepareSubscriptionOrderRequest(secondPlan, 0L, Operation.CHANGE));
 
         assertThat(next.operation()).isEqualTo(Operation.CHANGE);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"CANCELLED", "EXPIRED", "FAILED"})
+    void terminalUnpaidProviderEvidenceAllowsANewCheckout(String providerStatus) {
+        jdbc.update("UPDATE subscription_orders SET status='RECONCILIATION_REQUIRED',provider_link=NULL WHERE id=?", order);
+        var ticket = ledger.begin(farm, order, "test-channel", URI.create("https://app.example/cancel"),
+                URI.create("https://app.example/return"));
+        ledger.recordObservation(ticket, new PayOsQueryClient.Observation(providerCode(), 10000,
+                "pay-link", providerStatus, 0, 10000, null));
+        var next = orders.prepare(farm, UUID.randomUUID().toString(),
+                new PrepareSubscriptionOrderRequest(plan, 0L, Operation.PURCHASE));
+        assertThat(next.id()).isNotEqualTo(order);
+        assertThat(ledger.begin(farm, order, "test-channel", URI.create("https://app.example/cancel"),
+                URI.create("https://app.example/return")).send()).isFalse();
+    }
+
+    @Test void latePaidObservationAfterResolvedCheckoutRetainsRecoveryEvidence() {
+        jdbc.update("UPDATE subscription_orders SET status='RECONCILIATION_REQUIRED',provider_link=NULL WHERE id=?", order);
+        var ticket = ledger.begin(farm, order, "test-channel", URI.create("https://app.example/cancel"),
+                URI.create("https://app.example/return"));
+        ledger.recordObservation(ticket, new PayOsQueryClient.Observation(providerCode(), 10000,
+                "pay-link", "EXPIRED", 0, 10000, null));
+        orders.prepare(farm, UUID.randomUUID().toString(),
+                new PrepareSubscriptionOrderRequest(plan, 0L, Operation.PURCHASE));
+
+        var partial = ledger.recordObservation(ticket, new PayOsQueryClient.Observation(providerCode(), 10000,
+                "pay-link", "UNDERPAID", 1000, 9000, null));
+        assertThat(partial.observation().amountPaid()).isEqualTo(1000);
+        assertThat(jdbc.queryForObject("SELECT checkout_resolved_at IS NOT NULL FROM subscription_orders WHERE id=?",
+                Boolean.class, order)).isTrue();
+        var recovered = ledger.recordObservation(ticket, new PayOsQueryClient.Observation(providerCode(), 10000,
+                "pay-link", "PAID", 10000, 0, "bank-ref-late-recovery"));
+        assertThat(recovered.observation().status()).isEqualTo("PAID");
+        var accepted = settlements.acceptRecovery("test-channel", recovered.observation());
+        assertThat(settlements.apply(accepted.eventId()).state()).isEqualTo("APPLIED");
+        assertThat(settlements.apply(accepted.eventId()).state()).isEqualTo("APPLIED");
+    }
+
+    @Test void terminalObservationWithPartialPaymentDoesNotResolveCheckout() {
+        var ticket = ledger.begin(farm, order, "test-channel", URI.create("https://app.example/cancel"),
+                URI.create("https://app.example/return"));
+        ledger.recordObservation(ticket, new PayOsQueryClient.Observation(providerCode(), 10000,
+                "pay-link", "CANCELLED", 1000, 9000, null));
+        assertThatThrownBy(() -> orders.prepare(farm, UUID.randomUUID().toString(),
+                new PrepareSubscriptionOrderRequest(plan, 0L, Operation.PURCHASE))).isInstanceOf(AppException.class);
+    }
+
+    @Test void terminalObservationCannotDiscardAnAlreadyVerifiedPayment() {
+        var accepted = settlements.accept("test-channel", event(providerCode(), "bank-ref-terminal-verified", 10000, true, "00"));
+        var ticket = ledger.begin(farm, order, "test-channel", URI.create("https://app.example/cancel"),
+                URI.create("https://app.example/return"));
+        ledger.recordObservation(ticket, new PayOsQueryClient.Observation(providerCode(), 10000,
+                "pay-link", "EXPIRED", 0, 10000, null));
+        assertThatThrownBy(() -> orders.prepare(farm, UUID.randomUUID().toString(),
+                new PrepareSubscriptionOrderRequest(plan, 0L, Operation.PURCHASE))).isInstanceOf(AppException.class);
+        assertThat(settlements.apply(accepted.eventId()).state()).isEqualTo("APPLIED");
+        assertThat(orders.prepare(farm, UUID.randomUUID().toString(),
+                new PrepareSubscriptionOrderRequest(plan, 0L, Operation.RENEW)).operation()).isEqualTo(Operation.RENEW);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"RENEW", "CHANGE"})
+    void verifiedPaymentAppliedAfterNaturalExpiryGrantsThePurchasedTerm(String operation) {
+        var purchase = settlements.accept("test-channel", event(providerCode(), "bank-ref-expiry-basis", 10000, true, "00"));
+        settlements.apply(purchase.eventId());
+        UUID basis = jdbc.queryForObject("SELECT id FROM farm_subscriptions WHERE farm_id=? AND status='ACTIVE'", UUID.class, farm);
+        UUID selected = plan;
+        if ("CHANGE".equals(operation)) {
+            secondPlan = UUID.randomUUID();
+            jdbc.update("INSERT INTO service_plans(id,code,name,price,currency,billing_period_months,status) VALUES (?,?,'Next',10000,'VND',1,'ACTIVE')",
+                    secondPlan, "EXPIRY_NEXT_" + secondPlan);
+            EntitlementTestFixtures.configure(jdbc, secondPlan);
+            selected = secondPlan;
+        }
+        order = prepareAndDispatch(Operation.valueOf(operation), selected);
+        var accepted = settlements.accept("test-channel", event(providerCode(), "bank-ref-expiry-paid", 10000, true, "00"));
+        Instant elapsed = Instant.now().minus(Duration.ofMinutes(1));
+        jdbc.update("UPDATE farm_subscriptions SET started_at=?,expires_at=? WHERE id=?",
+                Timestamp.from(elapsed.minus(Duration.ofDays(30))), Timestamp.from(elapsed), basis);
+        jdbc.update("UPDATE farm_entitlement_terms SET effective_at=?,expires_at=? WHERE subscription_id=?",
+                Timestamp.from(elapsed.minus(Duration.ofDays(30))), Timestamp.from(elapsed), basis);
+        jdbc.update("UPDATE subscription_orders SET basis_expires_at=? WHERE id=?", Timestamp.from(elapsed), order);
+        Instant before = Instant.now();
+        assertThat(settlements.apply(accepted.eventId()).state()).isEqualTo("APPLIED");
+        changeActivation.activateDue();
+        assertThat(jdbc.queryForObject("SELECT service_plan_id FROM farm_subscriptions WHERE farm_id=? AND status='ACTIVE'",
+                UUID.class, farm)).isEqualTo(selected);
+        Instant expiry = jdbc.queryForObject("SELECT expires_at FROM farm_subscriptions WHERE farm_id=? AND status='ACTIVE'",
+                Instant.class, farm);
+        assertThat(expiry).isAfter(before.plus(Duration.ofDays(27)));
+        assertThat(settlements.apply(accepted.eventId()).state()).isEqualTo("APPLIED");
+        assertThat(jdbc.queryForObject("SELECT expires_at FROM farm_subscriptions WHERE farm_id=? AND status='ACTIVE'",
+                Instant.class, farm)).isEqualTo(expiry);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"RENEW", "CHANGE"})
+    void latePaymentPreservesPreviouslyPurchasedQueuedCoverage(String operation) {
+        var purchase = settlements.accept("test-channel", event(providerCode(), "bank-ref-queued-basis", 10000, true, "00"));
+        settlements.apply(purchase.eventId());
+        UUID basis = jdbc.queryForObject("SELECT id FROM farm_subscriptions WHERE farm_id=? AND status='ACTIVE'", UUID.class, farm);
+        secondPlan = UUID.randomUUID();
+        jdbc.update("INSERT INTO service_plans(id,code,name,price,currency,billing_period_months,status) VALUES (?,?,'Queued',10000,'VND',1,'ACTIVE')",
+                secondPlan, "LATE_QUEUE_" + secondPlan);
+        UUID queuedOrder = prepareAndDispatch(Operation.CHANGE, secondPlan);
+        order = queuedOrder;
+        var queued = settlements.accept("test-channel", event(providerCode(), "bank-ref-queued-first", 10000, true, "00"));
+        settlements.apply(queued.eventId());
+        order = prepareAndDispatch(Operation.valueOf(operation), "RENEW".equals(operation) ? plan : secondPlan);
+        var accepted = settlements.accept("test-channel", event(providerCode(), "bank-ref-queued-late", 10000, true, "00"));
+        Instant elapsed = Instant.now().truncatedTo(ChronoUnit.MICROS).minus(Duration.ofMinutes(1));
+        Instant queuedEnd = elapsed.plus(Duration.ofDays(30));
+        jdbc.update("UPDATE farm_subscriptions SET started_at=?,expires_at=? WHERE id=?",
+                Timestamp.from(elapsed.minus(Duration.ofDays(30))), Timestamp.from(elapsed), basis);
+        jdbc.update("UPDATE farm_entitlement_terms SET effective_at=?,expires_at=? WHERE subscription_id=?",
+                Timestamp.from(elapsed.minus(Duration.ofDays(30))), Timestamp.from(elapsed), basis);
+        jdbc.update("UPDATE farm_subscription_changes SET effective_at=?,expires_at=? WHERE source_order_id=?",
+                Timestamp.from(elapsed), Timestamp.from(queuedEnd), queuedOrder);
+        jdbc.update("UPDATE farm_entitlement_terms SET effective_at=?,expires_at=? WHERE source_order_id=?",
+                Timestamp.from(elapsed), Timestamp.from(queuedEnd), queuedOrder);
+        jdbc.update("UPDATE subscription_orders SET basis_expires_at=? WHERE id=?", Timestamp.from(elapsed), order);
+
+        assertThat(settlements.apply(accepted.eventId()).state()).isEqualTo("APPLIED");
+        if ("RENEW".equals(operation)) {
+            Instant renewed = jdbc.queryForObject("SELECT expires_at FROM farm_subscriptions WHERE id=?", Instant.class, basis);
+            Instant queuedStart = jdbc.queryForObject("SELECT effective_at FROM farm_subscription_changes WHERE source_order_id=?", Instant.class, queuedOrder);
+            assertThat(queuedStart).isEqualTo(renewed);
+            Instant shiftedEnd = jdbc.queryForObject("SELECT expires_at FROM farm_subscription_changes WHERE source_order_id=?", Instant.class, queuedOrder);
+            assertThat(Duration.between(queuedStart, shiftedEnd)).isEqualTo(Duration.ofDays(30));
+        } else {
+            assertThat(jdbc.queryForObject("SELECT effective_at FROM farm_subscription_changes WHERE source_order_id=?", Instant.class, order))
+                    .isEqualTo(queuedEnd);
+            assertThat(jdbc.queryForObject("SELECT expires_at FROM farm_subscription_changes WHERE source_order_id=?", Instant.class, queuedOrder))
+                    .isEqualTo(queuedEnd);
+        }
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_entitlement_terms a JOIN farm_entitlement_terms b "
+                + "ON a.farm_id=b.farm_id AND a.id<b.id AND a.effective_at<b.expires_at AND b.effective_at<a.expires_at WHERE a.farm_id=?",
+                Integer.class, farm)).isZero();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"CREATING", "RECONCILIATION_REQUIRED"})
+    void appliedUncertainDispatchReleasesNextOrderWithoutLosingReplay(String dispatchStatus) {
+        var originalTicket = ledger.begin(farm, order, "test-channel", URI.create("https://app.example/cancel"),
+                URI.create("https://app.example/return"));
+        jdbc.update("UPDATE subscription_orders SET status=?,provider_link=NULL WHERE id=?", dispatchStatus, order);
+        var payment = event(providerCode(), "bank-ref-uncertain-" + dispatchStatus, 10000, true, "00");
+        var accepted = settlements.accept("test-channel", payment);
+        assertThat(settlements.apply(accepted.eventId()).state()).isEqualTo("APPLIED");
+
+        var next = orders.prepare(farm, UUID.randomUUID().toString(),
+                new PrepareSubscriptionOrderRequest(plan, 0L, Operation.RENEW));
+        assertThat(next.operation()).isEqualTo(Operation.RENEW);
+        assertThat(next.id()).isNotEqualTo(order);
+
+        // A delayed create-link completion must not resurrect the paid order's uniqueness lock.
+        ledger.complete(originalTicket, new PayOsClient.PaymentLink(originalTicket.request().orderCode(),
+                10000, "pay-link", URI.create("https://pay.payos.vn/web/pay-link"), "qr"));
+        assertThat(settlements.accept("test-channel", payment).eventId()).isEqualTo(accepted.eventId());
+        assertThat(settlements.apply(accepted.eventId()).state()).isEqualTo("APPLIED");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM subscription_payment_settlements WHERE farm_id=?",
+                Integer.class, farm)).isEqualTo(1);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"CREATING", "RECONCILIATION_REQUIRED"})
+    void unappliedUncertainDispatchStillBlocksNextOrder(String dispatchStatus) {
+        jdbc.update("UPDATE subscription_orders SET status=?,provider_link=NULL WHERE id=?", dispatchStatus, order);
+        var accepted = settlements.accept("test-channel",
+                event(providerCode(), "bank-ref-unapplied-" + dispatchStatus, 10000, true, "00"));
+        assertThat(accepted.state()).isEqualTo("VERIFIED");
+        assertThatThrownBy(() -> orders.prepare(farm, UUID.randomUUID().toString(),
+                new PrepareSubscriptionOrderRequest(plan, 0L, Operation.PURCHASE)))
+                .isInstanceOf(AppException.class);
+    }
+
+    @Test void failedSettlementTransactionDoesNotReleaseTheOrderLock() {
+        jdbc.update("UPDATE subscription_orders SET status='RECONCILIATION_REQUIRED',provider_link=NULL WHERE id=?", order);
+        var accepted = settlements.accept("test-channel",
+                event(providerCode(), "bank-ref-rollback-resolution", 10000, true, "00"));
+        assertThatThrownBy(() -> new TransactionTemplate(transactions).executeWithoutResult(tx -> {
+            settlements.apply(accepted.eventId());
+            throw new IllegalStateException("synthetic transaction rollback");
+        })).isInstanceOf(IllegalStateException.class).hasMessage("synthetic transaction rollback");
+        assertThat(jdbc.queryForObject("SELECT settlement_applied_at IS NULL FROM subscription_orders WHERE id=?",
+                Boolean.class, order)).isTrue();
+        assertThat(jdbc.queryForObject("SELECT status FROM subscription_payment_settlements WHERE id=?",
+                String.class, accepted.settlementId())).isEqualTo("VERIFIED_PENDING_APPLY");
+        assertThatThrownBy(() -> orders.prepare(farm, UUID.randomUUID().toString(),
+                new PrepareSubscriptionOrderRequest(plan, 0L, Operation.PURCHASE)))
+                .isInstanceOf(AppException.class);
+    }
+
+    @Test void resolutionMigrationBackfillsOnlyAppliedEvidenceAndKeepsUnpaidUnique() throws Exception {
+        String schema = "settlement_upgrade_" + UUID.randomUUID().toString().replace("-", "");
+        assertThat(jdbc.queryForObject("SELECT current_database()", String.class)).isEqualTo("smartcattle_test");
+        jdbc.execute("CREATE SCHEMA " + schema);
+        try {
+            jdbc.execute("CREATE TABLE " + schema + ".subscription_orders(id UUID PRIMARY KEY,farm_id UUID,status TEXT)");
+            jdbc.execute("CREATE TABLE " + schema + ".subscription_payment_settlements(subscription_order_id UUID,status TEXT,applied_at TIMESTAMPTZ)");
+            jdbc.execute("CREATE UNIQUE INDEX uq_subscription_order_unresolved ON " + schema
+                    + ".subscription_orders(farm_id) WHERE status IN ('PREPARED','CREATING','RECONCILIATION_REQUIRED')");
+            UUID applied = UUID.randomUUID();
+            UUID unapplied = UUID.randomUUID();
+            UUID appliedFarm = UUID.randomUUID();
+            UUID unpaidFarm = UUID.randomUUID();
+            jdbc.update("INSERT INTO " + schema + ".subscription_orders VALUES (?,?,'CREATING'),(?,?,'RECONCILIATION_REQUIRED')",
+                    applied, appliedFarm, unapplied, unpaidFarm);
+            jdbc.update("INSERT INTO " + schema + ".subscription_payment_settlements VALUES (?,'APPLIED',NULL),(?,'RETRYABLE',NULL)",
+                    applied, unapplied);
+            try (var connection = source.getConnection()) {
+                // SET LOCAL is restored by rollback; do not leak the fixture schema into the pool.
+                connection.setAutoCommit(false);
+                try {
+                    try (var statement = connection.createStatement()) { statement.execute("SET LOCAL search_path TO " + schema); }
+                    ScriptUtils.executeSqlScript(connection, new ClassPathResource("db/migration/V97__applied_payment_order_resolution.sql"));
+                    connection.commit();
+                } finally { connection.rollback(); connection.setAutoCommit(true); }
+            }
+            assertThat(jdbc.queryForObject("SELECT settlement_applied_at IS NOT NULL FROM " + schema
+                    + ".subscription_orders WHERE id=?", Boolean.class, applied)).isTrue();
+            assertThat(jdbc.queryForObject("SELECT settlement_applied_at IS NULL FROM " + schema
+                    + ".subscription_orders WHERE id=?", Boolean.class, unapplied)).isTrue();
+            assertThatCode(() -> jdbc.update("INSERT INTO " + schema + ".subscription_orders(id,farm_id,status) VALUES (?,?,'PREPARED')",
+                    UUID.randomUUID(), appliedFarm)).doesNotThrowAnyException();
+            assertThatThrownBy(() -> jdbc.update("INSERT INTO " + schema
+                    + ".subscription_orders(id,farm_id,status) VALUES (?,?,'PREPARED')", UUID.randomUUID(), unpaidFarm))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+        } finally {
+            assertThat(schema).matches("settlement_upgrade_[a-f0-9]{32}");
+            jdbc.execute("DROP SCHEMA " + schema + " CASCADE");
+        }
+    }
+
+    @Test void durableCheckoutResolutionUpgradeKeepsLateEvidenceWritable() throws Exception {
+        String schema = "checkout_upgrade_" + UUID.randomUUID().toString().replace("-", "");
+        jdbc.execute("CREATE SCHEMA " + schema);
+        try {
+            jdbc.execute("CREATE TABLE " + schema + ".subscription_orders(id UUID PRIMARY KEY,farm_id UUID,status TEXT,"
+                    + "settlement_applied_at TIMESTAMPTZ,provider_observation JSONB,reconciliation_checked_at TIMESTAMPTZ)");
+            jdbc.execute("CREATE UNIQUE INDEX uq_subscription_order_unresolved ON " + schema
+                    + ".subscription_orders(farm_id) WHERE status IN ('PREPARED','CREATING','RECONCILIATION_REQUIRED')");
+            UUID resolved = UUID.randomUUID();
+            UUID partial = UUID.randomUUID();
+            UUID resolvedFarm = UUID.randomUUID();
+            UUID partialFarm = UUID.randomUUID();
+            jdbc.update("INSERT INTO " + schema + ".subscription_orders(id,farm_id,status,provider_observation) VALUES "
+                    + "(?,?,'RECONCILIATION_REQUIRED','{\"status\":\"EXPIRED\",\"amount\":10000,\"amountPaid\":0,\"amountRemaining\":10000}'),"
+                    + "(?,?,'RECONCILIATION_REQUIRED','{\"status\":\"CANCELLED\",\"amount\":10000,\"amountPaid\":1000,\"amountRemaining\":9000}')",
+                    resolved, resolvedFarm, partial, partialFarm);
+            try (var connection = source.getConnection()) {
+                connection.setAutoCommit(false);
+                try {
+                    try (var statement = connection.createStatement()) { statement.execute("SET LOCAL search_path TO " + schema); }
+                    ScriptUtils.executeSqlScript(connection, new ClassPathResource("db/migration/V98__terminal_unpaid_checkout_resolution.sql"));
+                    ScriptUtils.executeSqlScript(connection, new ClassPathResource("db/migration/V99__durable_checkout_resolution.sql"));
+                    connection.commit();
+                } finally { connection.rollback(); connection.setAutoCommit(true); }
+            }
+            assertThat(jdbc.queryForObject("SELECT checkout_resolved_at IS NOT NULL FROM " + schema
+                    + ".subscription_orders WHERE id=?", Boolean.class, resolved)).isTrue();
+            assertThat(jdbc.queryForObject("SELECT checkout_resolved_at IS NULL FROM " + schema
+                    + ".subscription_orders WHERE id=?", Boolean.class, partial)).isTrue();
+            jdbc.update("INSERT INTO " + schema + ".subscription_orders(id,farm_id,status) VALUES (?,?,'PREPARED')",
+                    UUID.randomUUID(), resolvedFarm);
+            assertThatCode(() -> jdbc.update("UPDATE " + schema
+                    + ".subscription_orders SET provider_observation='{\"status\":\"PAID\",\"amount\":10000,\"amountPaid\":10000,\"amountRemaining\":0}' WHERE id=?",
+                    resolved)).doesNotThrowAnyException();
+            assertThatThrownBy(() -> jdbc.update("INSERT INTO " + schema
+                    + ".subscription_orders(id,farm_id,status) VALUES (?,?,'PREPARED')", UUID.randomUUID(), partialFarm))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+        } finally {
+            assertThat(schema).matches("checkout_upgrade_[a-f0-9]{32}");
+            jdbc.execute("DROP SCHEMA " + schema + " CASCADE");
+        }
     }
 
     @Test void renewsTheSamePlanFromItsExistingCalendarMonthExpiry() {

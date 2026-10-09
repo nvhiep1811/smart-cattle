@@ -62,6 +62,10 @@ spring:
 app:
   ai:
     require-input-gate: ${APP_AI_REQUIRE_INPUT_GATE:false}
+    gemini:
+      connect-timeout: ${GEMINI_CONNECT_TIMEOUT:PT3S}
+      request-timeout: ${GEMINI_REQUEST_TIMEOUT:PT10S}
+      max-concurrent-calls: ${GEMINI_MAX_CONCURRENT_CALLS:8}
     usage:
       deadline: ${AI_USAGE_DEADLINE:PT15M}
       poll-delay: ${AI_USAGE_POLL_DELAY:PT1M}
