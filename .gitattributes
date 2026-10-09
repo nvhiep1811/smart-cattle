@@ -1,0 +1,2 @@
+# This production init script is bind-mounted into Linux, including from Windows checkouts.
+infrastructure/postgres/initialize-roles.sh text eol=lf

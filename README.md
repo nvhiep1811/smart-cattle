@@ -12,7 +12,7 @@
 
 ## 📌 1. Giới thiệu Tổng quan
 
-**SmartCattle** là hệ thống phần mềm quản lý trang trại chăn nuôi bò thịt đa nền tảng (Web Admin & Mobile Field App), tích hợp công nghệ Thị giác máy tính (Computer Vision) và Trí tuệ nhân tạo (AI) nhằm tự động hóa quy trình theo dõi sức khỏe, chẩn đoán sơ bộ tổn thương da bò (Viêm da nổi cục, Nấm da, Ghẻ, Vết thương) từ hình ảnh chụp thực tế tại chuồng.
+**SmartCattle** là hệ thống phần mềm quản lý trang trại chăn nuôi bò thịt đa nền tảng (Web Admin & Mobile Field App), tích hợp công nghệ Thị giác máy tính (Computer Vision) và Trí tuệ nhân tạo (AI) nhằm hỗ trợ theo dõi sức khỏe và sàng lọc ảnh da bò. Mô hình đang đóng gói chỉ phân loại hai nhãn `LSD` và `HEALTHY`; `HEALTHY` không khẳng định bò hoàn toàn khỏe mạnh, không loại trừ bệnh khác. Nấm da, ghẻ và vết thương chưa phải các lớp của mô hình hiện tại; kết quả không thay thế chẩn đoán thú y.
 
 Hệ thống tiên phong áp dụng các chuẩn an ninh hiện đại bao gồm **Xác thực không mật khẩu FIDO2 / WebAuthn (Passkey)**, **Đăng nhập Sinh trắc học 1 chạm (Vân tay / Face ID)** trên thiết bị di động và **Redis Cache** cho Password Reset Token (TTL 15 phút), Passkey Challenge Session (TTL 5 phút) và Rate Limiting chống Brute-force.
 
@@ -40,15 +40,16 @@ Hệ thống tiên phong áp dụng các chuẩn an ninh hiện đại bao gồm
 - **Mobile Field**: React Native 0.81.5, Expo SDK 54, NativeWind v4.1.23 (Tailwind CSS cho Native), Expo Router 6, Expo SecureStore, Expo Local Authentication.
 
 ### Core Backend & Security
-- **Ngôn ngữ & Framework**: Java 21 LTS, Spring Boot 3.4.x (Spring Data JPA, Hibernate ORM).
-- **Security & Auth**: Spring Security 6.x (Stateless JWT), FIDO2 / WebAuthn Passkey (`@simplewebauthn`).
+- **Ngôn ngữ & Framework**: Java 21 LTS, Spring Boot 4.1.1 (theo `services/core-service/pom.xml`; Spring Data JPA và JDBC repository).
+- **Security & Auth**: Spring Security 7.1.1 (Boot-managed, Stateless JWT), FIDO2 / WebAuthn Passkey.
 - **Date/Time Standard**: Chuẩn hóa `java.time` (`Instant` UTC timestamps, `LocalDateTime`, `LocalDate`).
 - **Database & Cache**: PostgreSQL 16.x (Relational DB), Redis 7.x (Token Blacklist Cache TTL < 1ms).
 
 ### AI & Computer Vision Service
-- **Ngôn ngữ & Framework**: Python 3.12, FastAPI 0.115.x (Async execution with `async/await`).
-- **Deep Learning Engine**: PyTorch 2.5.x, TorchVision 0.20.x (Image Classification & Transfer Learning).
-- **Image Preprocessing**: OpenCV 4.10.x (`opencv-python-headless`), Pillow.
+- **Ngôn ngữ & Framework**: Python 3.12, FastAPI (phiên bản dependency được khóa trong `services/ai-service/uv.lock`).
+- **Inference runtime**: ONNX Runtime CPU; mô hình EfficientNet-B0 đóng gói với hai nhãn `LSD` / `HEALTHY`. PyTorch/TorchVision phục vụ huấn luyện/export, không nằm trong runtime AI service.
+- **Image Preprocessing & Quality**: Pillow + NumPy; resize/crop/normalize và quality checks hiện tại không dùng OpenCV. AI nhận multipart từ Core, không tự tải ảnh từ R2/S3.
+- **AI Agent / Gemini**: Core gọi REST `generateContent` bằng Java `HttpClient`, dùng structured output/native function calling tùy adapter và bộ điều phối nghiệp vụ nội bộ; không dùng Google GenAI SDK hay LangChain/LangGraph.
 
 ### Hạ tầng & API Gateway
 - **NGINX Reverse Proxy / Gateway**: Cân bằng tải, SSL/TLS Termination, Rate Limiting & Security Headers (`X-Client-Host`, `X-Client-Origin`).
@@ -65,8 +66,8 @@ smart-cattle/
 │   ├── web-admin/              # Frontend Web Admin (React 19, Vite, Tailwind CSS v3)
 │   └── mobile-field/           # Mobile Field App (React Native Expo SDK 54, NativeWind v4)
 ├── services/
-│   ├── core-service/           # Backend Core (Spring Boot 3.4.x, Java 21, Security, Redis)
-│   └── ai-service/             # AI Computer Vision Service (Python 3.12, FastAPI, PyTorch)
+│   ├── core-service/           # Backend Core (Spring Boot 4.1.1, Java 21, Security, Redis)
+│   └── ai-service/             # AI Computer Vision Service (Python 3.12, FastAPI, ONNX Runtime)
 ├── infrastructure/
 │   ├── docker/                 # File Docker Compose dev/prod
 │   ├── nginx/                  # Cấu hình NGINX API Gateway
@@ -97,8 +98,8 @@ pnpm dev:mobile
 # Xóa cache Metro nếu cần: pnpm --filter mobile-field start --clear
 ```
 
-### 3. Kiểm tra Toàn diện Trước Commit (1-Step Verification Pipeline)
-Chạy lệnh kiểm tra 4 giai đoạn tự động (ESLint $\rightarrow$ TypeScript Strict $\rightarrow$ Prettier Format $\rightarrow$ Vite Build):
+### 3. Kiểm tra Frontend Trước Commit
+Chạy lệnh kiểm tra frontend 4 giai đoạn tự động (ESLint $\rightarrow$ TypeScript Strict $\rightarrow$ Prettier Format $\rightarrow$ Vite Build); lệnh này không kiểm tra backend, migration hay AI:
 ```bash
 pnpm check:all
 ```
@@ -108,6 +109,21 @@ pnpm check:all
 pnpm format         # Tự động sửa định dạng mã nguồn trên toàn bộ workspace
 pnpm format:check   # Kiểm tra tính tuân thủ định dạng Prettier
 ```
+
+### 5. Backend CI và kiểm tra lặp lại
+
+Workflow [Backend gates](.github/workflows/backend-ci.yml) chạy trên PR, push `main` và manual dispatch: Core full suite (bao gồm migration, Redis và HTTP contract) + package; AI locked install + full suite + lean-runtime tests + wheel/sdist + Uvicorn smoke; Core-to-FastAPI contract; Dockerfile checks + cả hai image builds + smoke không có mạng ngoài. Không push image/deploy, không cần secret hoặc cấu hình production, không bật test provider thật.
+
+```powershell
+python -m unittest discover -s tools/ci/tests -v
+python tools/ci/backend_gates.py all --dry-run  # Chỉ xem lệnh, không chạy DB/Docker
+python tools/ci/backend_gates.py ai             # Python 3.12 + uv, không cần DB/provider
+python tools/ci/backend_gates.py contract       # Java 21 + AI .venv; checkout sạch không có .env
+```
+
+Core full suite ghi fixture/migrate và chỉ được chạy với PostgreSQL **dùng một lần** tại `localhost:55432/smartcattle_test` (user `smartcattle_ci`, password fixture `ci-disposable-only`) cùng Redis riêng tại `localhost:16379`, database 15. CI tự cấp service containers, không dùng devDB/compose project. Sau khi tự chuẩn bị đúng các service test riêng, dùng checkout sạch không có `.env`: `python tools/ci/backend_gates.py core --isolated-services`. Core/contract gate kiểm tra tồn tại `.env` và từ chối trước Maven, không đọc/sửa/xóa file local; CI checkout mới không có file này. Không chạy Maven đồng thời trong cùng checkout; runner không `clean` hoặc sửa POM. Docker gate chỉ cho phép GitHub-hosted runner dùng một lần.
+
+Runner không nạp `.env`, bỏ credential/config override kế thừa và tắt các live opt-in (Gemini, R2/scanner/gateway, vision provider, demo seed, workload/benchmark). Các test đó vẫn cần phê duyệt và môi trường riêng; CI provider-free không chứng minh deployment hay tích hợp provider thật. Branch protection/required checks cần được thiết lập riêng trên GitHub. Các thư viện hệ thống OpenCV cũ trong AI Dockerfile chỉ bỏ sau Linux image build + smoke thành công.
 
 ---
 
@@ -128,7 +144,7 @@ pnpm format:check   # Kiểm tra tính tuân thủ định dạng Prettier
 ## 🔒 7. Bảo mật & Quy chuẩn Phát triển
 
 1. **Tuyệt đối không commit file `.env`**: Mọi thông tin nhạy cảm (`JWT_SECRET`, Mật khẩu CSDL, Chìa khóa Cloudflare R2) bắt buộc cấu hình qua biến môi trường.
-2. **Tuân thủ Kiểm tra Pre-commit**: Luôn chạy `pnpm check:all` đảm bảo **0 Lỗi ESLint, 0 Lỗi TypeScript và 100% Khớp Prettier** trước khi push code lên Git.
+2. **Tuân thủ Kiểm tra Pre-commit**: Chạy `pnpm check:all` cho frontend và các backend gate phù hợp ở trên trước khi push; frontend pass không chứng minh Core/migration/AI pass.
 3. **Quy tắc Commit (Conventional Commits)**:
    - `feat(ui)`: Cập nhật tính năng giao diện mới.
    - `fix(mobile)`: Sửa lỗi phân hệ ứng dụng di động.

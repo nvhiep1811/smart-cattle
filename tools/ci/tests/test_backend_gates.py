@@ -1,0 +1,175 @@
+"""Safety and execution contracts for the backend gate runner (stdlib only)."""
+
+import importlib.util
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+
+RUNNER = Path(__file__).resolve().parents[1] / 'backend_gates.py'
+
+
+class BackendGatesTest(unittest.TestCase):
+    def setUp(self):
+        self.assertTrue(RUNNER.is_file(), 'Missing repeatable backend gate runner')
+        spec = importlib.util.spec_from_file_location('backend_gates', RUNNER)
+        self.runner = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.runner)
+
+    def test_environment_drops_provider_credentials_and_config_overrides(self):
+        environment = self.runner.test_environment({
+            'PATH': os.environ.get('PATH', ''),
+            'GEMINI_API_KEY': 'must-not-leak', 'R2_SECRET_ACCESS_KEY': 'must-not-leak',
+            'SPRING_APPLICATION_JSON': '{"spring.datasource.url":"unsafe"}',
+            'JAVA_TOOL_OPTIONS': '-Dgemini.smoke.enabled=true',
+            'MAVEN_OPTS': '-Dattachments.live=true',
+            'AI_MODEL_PATH': 'not-the-packaged-model',
+            'SPRING_DATASOURCE_URL': 'jdbc:postgresql://localhost:5432/dev',
+        })
+        for variable in ('GEMINI_API_KEY', 'R2_SECRET_ACCESS_KEY', 'SPRING_APPLICATION_JSON',
+                         'JAVA_TOOL_OPTIONS', 'MAVEN_OPTS', 'AI_MODEL_PATH'):
+            self.assertNotIn(variable, environment)
+        self.assertEqual(environment['SPRING_CONFIG_IMPORT'], '')
+        self.assertEqual(environment['SPRING_DATASOURCE_URL'],
+                         'jdbc:postgresql://localhost:55432/smartcattle_test')
+        self.assertEqual(environment['SPRING_DATA_REDIS_PORT'], '16379')
+        self.assertEqual(environment['SPRING_DATA_REDIS_DATABASE'], '15')
+
+    def test_core_refuses_unacknowledged_database_writes(self):
+        result = subprocess.run([sys.executable, str(RUNNER), 'core'],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn('--isolated-services', result.stderr)
+
+    def test_disabled_payos_environment_still_satisfies_core_origin_validation(self):
+        # Disabled transport does not bypass PayOsProperties' HTTPS origin check.
+        # A loopback URL here breaks every Spring context before tests can run.
+        environment = self.runner.test_environment({})
+        self.assertEqual(environment['PAYOS_ENABLED'], 'false')
+        self.assertEqual(environment['PAYOS_BASE_URL'], 'https://api-merchant.payos.vn')
+        for credential in ('PAYOS_CLIENT_ID', 'PAYOS_API_KEY', 'PAYOS_CHECKSUM_KEY'):
+            self.assertNotIn(credential, environment)
+
+    def test_suite_environment_does_not_configure_runtime_service(self):
+        environment = self.runner.test_environment({'AI_SERVICE_TOKEN': 'inherited-token'})
+        self.assertNotIn('AI_SERVICE_TOKEN', environment)
+
+    def test_dotenv_checkout_is_rejected_without_reading_contents(self):
+        self.assertTrue(hasattr(self.runner, 'require_no_dotenv'), 'Missing .env checkout guard')
+        with tempfile.TemporaryDirectory(dir=RUNNER.parent) as temporary:
+            root = Path(temporary)
+            self.runner.require_no_dotenv(root)
+            (root / '.env').touch()
+            with self.assertRaisesRegex(ValueError, 'clean checkout'):
+                self.runner.require_no_dotenv(root)
+
+    def test_docker_refuses_local_daemon_mutation(self):
+        environment = dict(os.environ, GITHUB_ACTIONS='false', RUNNER_ENVIRONMENT='self-hosted')
+        result = subprocess.run([sys.executable, str(RUNNER), 'docker'],
+                                env=environment, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn('GitHub-hosted', result.stderr)
+
+    def test_core_runs_full_suite_and_package_with_live_opt_ins_disabled(self):
+        steps = self.runner.plan('core', Path('repo').resolve())
+        tests, package = steps
+        self.assertIn('test', tests['command'])
+        self.assertFalse(any(arg.startswith('-Dtest=') for arg in tests['command']))
+        for flag in ('-Dgemini.smoke.enabled=false', '-Dai.provider.e2e.enabled=false',
+                     '-Dattachments.live=false', '-Dvision.scope.live=false', '-Dphase1c.demo=false'):
+            self.assertIn(flag, tests['command'])
+        self.assertIn('package', package['command'])
+        self.assertIn('-DskipTests', package['command'])
+        self.assertIn('-Dspring.config.import=', tests['command'])
+
+    def test_contract_starts_real_loopback_ai_without_a_model(self):
+        step, = self.runner.plan('contract', Path('repo').resolve())
+        self.assertIn('-Dtest=Vision*ContractTest,VisionFastApiSmokeTest', step['command'])
+        self.assertTrue(any(arg.startswith('-Dvision.smoke.python=') for arg in step['command']))
+        self.assertEqual(step['environment']['AI_DISABLE_MODEL'], 'true')
+
+    def test_ai_runs_existing_suite_smoke_and_locked_build(self):
+        steps = self.runner.plan('ai', Path('repo').resolve())
+        commands = [step['command'] for step in steps]
+        self.assertIn(['uv', 'sync', '--locked', '--no-dev', '--no-editable'], commands)
+        self.assertIn(['uv', 'run', '--locked', '--no-dev', 'python', '-m', 'unittest',
+                       'discover', '-s', 'tests', '-v'], commands)
+        self.assertTrue(any('../../tools/ci/ai_smoke.py' in command for command in commands))
+        self.assertTrue(any(command[:2] == ['uv', 'build'] for command in commands))
+
+    def test_provider_free_gate_selects_only_architecture_backup_and_compose_contract(self):
+        root = Path('repo').resolve()
+        steps = self.runner.plan('provider-free', root)
+        self.assertEqual([step['command'] for step in steps], [
+            [sys.executable, '-m', 'unittest', 'discover', '-s',
+             'tools/architecture/tests', '-v'],
+            [sys.executable, '-m', 'unittest', 'discover', '-s',
+             'tools/database/tests', '-p', 'test_backup_automation.py', '-v'],
+            [sys.executable, '-m', 'unittest', 'discover', '-s',
+             'infrastructure/nginx/tests', '-p', 'compose_contract_test.py', '-v'],
+        ])
+        self.assertTrue(all(step['cwd'] == root for step in steps))
+        self.assertTrue(all(step['environment'] == {} for step in steps))
+
+    def test_provider_free_cli_needs_no_database_or_docker_mutation_opt_in(self):
+        result = subprocess.run([sys.executable, str(RUNNER), 'provider-free', '--dry-run'],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('test_backup_automation.py', result.stdout)
+        self.assertIn('compose_contract_test.py', result.stdout)
+        self.assertNotIn('test_role_isolation', result.stdout)
+
+    def test_docker_builds_gateway_release_target_and_smokes_packaged_assets(self):
+        root = Path('repo').resolve()
+        commands = [step['command'] for step in self.runner.plan('docker', root)]
+        self.assertIn(['docker', 'build', '--check', '--file',
+                       str(root / 'apps/web-admin/Dockerfile'), '--target', 'gateway',
+                       str(root)], commands)
+        build = ['docker', 'build', '--file', str(root / 'apps/web-admin/Dockerfile'),
+                 '--target', 'gateway', '--tag', 'smartcattle-ci-gateway', str(root)]
+        self.assertIn(build, commands)
+        smoke = next((command for command in commands
+                      if command[:2] == ['docker', 'run']
+                      and 'smartcattle-ci-gateway' in command), None)
+        self.assertIsNotNone(smoke, 'Missing gateway release-artifact smoke')
+        self.assertEqual(smoke[:8], ['docker', 'run', '--rm', '--network', 'none',
+                                    '--entrypoint', 'sh', 'smartcattle-ci-gateway'])
+        self.assertIn('nginx -t', smoke[-1])
+        self.assertIn('test -s /usr/share/nginx/html/index.html', smoke[-1])
+        self.assertIn('/usr/share/nginx/html/assets', smoke[-1])
+        self.assertIn("-name '*.js'", smoke[-1])
+        self.assertIn("-name '*.css'", smoke[-1])
+        self.assertLess(commands.index(build), commands.index(smoke))
+
+    def test_docker_pulls_pinned_nginx_before_running_owned_gateway_fixtures(self):
+        root = Path('repo').resolve()
+        commands = [step['command'] for step in self.runner.plan('docker', root)]
+        pull = ['docker', 'pull', 'nginx:1.30.4-alpine3.24']
+        runtime = [sys.executable, 'infrastructure/nginx/tests/gateway_smoke.py']
+        self.assertIn(pull, commands)
+        self.assertIn(runtime, commands)
+        self.assertLess(commands.index(pull), commands.index(runtime))
+        self.assertFalse(any('compose' in command for command in commands))
+
+    def test_execution_stops_after_first_failure_and_preserves_exit_code(self):
+        steps = [
+            {'name': 'intentional failure', 'command': [sys.executable, '-c', 'raise SystemExit(7)'],
+             'cwd': RUNNER.parent, 'environment': {}},
+            {'name': 'must not run', 'command': [sys.executable, '-c', 'raise SystemExit(9)'],
+             'cwd': RUNNER.parent, 'environment': {}},
+        ]
+        self.assertEqual(self.runner.execute(steps, self.runner.test_environment(os.environ)), 7)
+
+    def test_dry_run_is_read_only_without_database_acknowledgement(self):
+        result = subprocess.run([sys.executable, str(RUNNER), 'all', '--dry-run'],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('VisionFastApiSmokeTest', result.stdout)
+        self.assertIn('docker', result.stdout)
+
+
+if __name__ == '__main__':
+    unittest.main()
