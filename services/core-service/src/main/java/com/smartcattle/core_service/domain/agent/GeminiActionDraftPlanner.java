@@ -6,21 +6,19 @@ import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.integration.ai.AiFailureEvidence;
 import com.smartcattle.core_service.integration.ai.AiProviderFailure;
+import com.smartcattle.core_service.integration.ai.gemini.GeminiTransport;
+import jakarta.annotation.PreDestroy;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.net.URI;
 import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
 @Component
-public class GeminiActionDraftPlanner implements AgentActionDraftPlanner {
+public class GeminiActionDraftPlanner implements AgentActionDraftPlanner, AutoCloseable {
     private static final String INSTRUCTION = """
             Choose exactly one declared function. Propose only one routine, non-clinical cattle care schedule
             if the user's own text includes one exact cattle code, full-year date, clock time and task.
@@ -155,29 +153,30 @@ public class GeminiActionDraftPlanner implements AgentActionDraftPlanner {
 
     private final ObjectMapper json;
     private final GeminiActionDraftDecoder decoder;
-    private final String apiKey;
-    private final String model;
-    private final HttpClient http;
-    private final URI endpoint;
-    private final GeminiCallGuard guard = new GeminiCallGuard();
+    private final GeminiTransport transport;
+    private final boolean ownsTransport;
 
     @Autowired
+    public GeminiActionDraftPlanner(ObjectMapper json, GeminiActionDraftDecoder decoder, GeminiTransport transport) {
+        this(json, decoder, transport, false);
+    }
+
     public GeminiActionDraftPlanner(ObjectMapper json, GeminiActionDraftDecoder decoder,
-                                    @Value("${GEMINI_API_KEY:}") String apiKey,
-                                    @Value("${GEMINI_MODEL:gemini-3.6-flash}") String model) {
-        this(json, decoder, apiKey, model,
-                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build(),
-                URI.create("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent"));
+                                    String apiKey, String model) {
+        this(json, decoder, GeminiTransport.create(apiKey, model, Duration.ofSeconds(3), Duration.ofSeconds(10), 8), true);
     }
 
     GeminiActionDraftPlanner(ObjectMapper json, GeminiActionDraftDecoder decoder, String apiKey,
                              String model, HttpClient http, URI endpoint) {
+        this(json, decoder, new GeminiTransport(http, endpoint, apiKey, model, Duration.ofSeconds(10), 8, false), true);
+    }
+
+    private GeminiActionDraftPlanner(ObjectMapper json, GeminiActionDraftDecoder decoder, GeminiTransport transport,
+                                     boolean ownsTransport) {
         this.json = json;
         this.decoder = decoder;
-        this.apiKey = apiKey;
-        this.model = model;
-        this.http = http;
-        this.endpoint = endpoint;
+        this.transport = transport;
+        this.ownsTransport = ownsTransport;
     }
 
     @Override
@@ -186,37 +185,22 @@ public class GeminiActionDraftPlanner implements AgentActionDraftPlanner {
             throw new AiProviderFailure(ErrorCode.INVALID_INPUT, "Invalid agent message",
                     AiFailureEvidence.NO_DISPATCH);
         }
-        if (apiKey == null || apiKey.isBlank() || model == null
-                || !model.matches("[A-Za-z0-9._-]{1,80}")) {
+        if (!transport.isConfigured()) {
             throw new AiProviderFailure(ErrorCode.SERVICE_UNAVAILABLE, "Agent planner is not configured",
                     AiFailureEvidence.NO_DISPATCH);
         }
-        HttpRequest request;
-        try {
-            request = HttpRequest.newBuilder(endpoint)
-                    .timeout(Duration.ofSeconds(10))
-                    .header("Content-Type", "application/json")
-                    .header("x-goog-api-key", apiKey)
-                    .POST(HttpRequest.BodyPublishers.ofString(payload(content), StandardCharsets.UTF_8))
-                    .build();
-        } catch (RuntimeException exception) {
-            throw new AiProviderFailure(ErrorCode.SERVICE_UNAVAILABLE, "Agent planner is not configured",
-                    AiFailureEvidence.NO_DISPATCH);
-        }
-        return guard.execute(() -> {
-            HttpResponse<byte[]> response = GeminiHttpExchange.send(http, request, 32768);
-            if (response.statusCode() != 200) {
-                throw new AiProviderFailure(ErrorCode.SERVICE_UNAVAILABLE,
-                        "Agent planner is temporarily unavailable", AiFailureEvidence.COMPLETE_NO_RESULT);
-            }
+        return transport.generate(payload(content), 32768, response -> {
             try {
-                return decoder.decode(new String(response.body(), StandardCharsets.UTF_8));
+                return decoder.decode(response);
             } catch (AppException exception) {
                 throw new AiProviderFailure(exception.getErrorCode(), exception.getMessage(),
                         AiFailureEvidence.COMPLETE_NO_RESULT);
             }
         });
     }
+
+    @Override @PreDestroy
+    public void close() { if (ownsTransport) transport.close(); }
 
     private String payload(String content) {
         Map<String, Object> proposal = Map.of("name", "propose_care_schedule",
@@ -257,8 +241,9 @@ public class GeminiActionDraftPlanner implements AgentActionDraftPlanner {
                         "thinkingConfig", Map.of("thinkingLevel", "LOW")));
         try {
             return json.writeValueAsString(body);
-        } catch (JsonProcessingException exception) {
-            throw new IllegalStateException("Cannot encode agent request", exception);
+        } catch (JsonProcessingException | RuntimeException exception) {
+            throw new AiProviderFailure(ErrorCode.SERVICE_UNAVAILABLE, "Cannot encode agent request",
+                    AiFailureEvidence.NO_DISPATCH);
         }
     }
 }

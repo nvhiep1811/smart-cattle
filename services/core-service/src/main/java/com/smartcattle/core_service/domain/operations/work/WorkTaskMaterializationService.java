@@ -2,7 +2,7 @@ package com.smartcattle.core_service.domain.operations.work;
 
 import com.smartcattle.core_service.domain.operations.shared.OperationsRepository;
 import com.smartcattle.core_service.domain.notifications.WorkNotificationRepository;
-import com.smartcattle.core_service.domain.sync.SyncCoreChangePublisher;
+import com.smartcattle.core_service.domain.operations.shared.OperationsChangePublisher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -27,7 +27,7 @@ public class WorkTaskMaterializationService {
     private final MaterializeRepository repo;
     private final OperationsRepository operations;
     private final WorkNotificationRepository notifications;
-    private final SyncCoreChangePublisher sync;
+    private final OperationsChangePublisher sync;
 
     @Transactional
     public int materializeFarmWindow(UUID farmId, LocalDate from, LocalDate to) {

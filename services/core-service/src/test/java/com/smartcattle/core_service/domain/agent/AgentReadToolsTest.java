@@ -22,7 +22,7 @@ import static org.mockito.Mockito.when;
 class AgentReadToolsTest {
     private final CattleService cattle = mock(CattleService.class);
     private final AgentReadTools tools = new AgentReadTools(cattle, mock(AgentOperationsReadTools.class),
-            mock(AgentFarmReportReadTools.class));
+            mock(AgentFarmReportReadTools.class), mock(AgentCatalogReadTools.class));
 
     @Test
     void modelCannotSelectMutationOrUnknownTool() {

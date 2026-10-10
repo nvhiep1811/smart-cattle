@@ -1,5 +1,7 @@
 # Phase 1C — Hướng dẫn tích hợp và dữ liệu demo
 
+Cập nhật 05/10/2026: bổ sung sửa cân online có version/lý do/journal. Đọc [bàn giao correction UC08](growth-record-corrections-handoff.md); giữ contract tạo/list cân và Sync create cũ.
+
 Phạm vi: chuồng nuôi, đợt nuôi, hồ sơ cá thể, nhập bò, chuyển chuồng, cân và lịch sử. Chức năng cho ăn/chăm sóc/tiêm phòng, tài chính, xuất bán và AI tiếp tục theo roadmap; không giả lập các chức năng đó bằng cách sửa trạng thái hồ sơ.
 
 ## Luồng UI cần bám theo

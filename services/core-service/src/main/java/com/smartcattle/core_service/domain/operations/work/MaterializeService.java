@@ -6,7 +6,7 @@ import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
 import com.smartcattle.core_service.domain.farm.entity.FarmRole;
 import com.smartcattle.core_service.domain.operations.shared.OperationsRepository;
 import com.smartcattle.core_service.domain.operations.work.MaterializeDtos.*;
-import com.smartcattle.core_service.domain.sync.SyncCoreChangePublisher;
+import com.smartcattle.core_service.domain.operations.shared.OperationsChangePublisher;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,7 +22,7 @@ public class MaterializeService {
     private final MaterializeRepository repo;
     private final OperationsRepository operations;
     private final WorkNotificationRepository notifications;
-    private final SyncCoreChangePublisher sync;
+    private final OperationsChangePublisher sync;
 
     @Transactional
     public MaterializeResponse materialize(UUID farm,String key,MaterializeRequest r) {

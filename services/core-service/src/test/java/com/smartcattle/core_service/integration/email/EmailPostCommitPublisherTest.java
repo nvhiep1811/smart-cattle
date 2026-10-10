@@ -25,7 +25,7 @@ class EmailPostCommitPublisherTest {
         String committedKey = "post-commit:" + UUID.randomUUID();
         String rolledBackKey = "post-rollback:" + UUID.randomUUID();
         EmailTemplateRequest request = new EmailTemplateRequest(EmailTemplate.PASSWORD_RESET_NOTICE,
-                "owner@example.test", Locale.ENGLISH, Map.of("supportUrl", "/support"), Map.of(), null);
+                "owner@example.test", Locale.ENGLISH, Map.of("supportUrl", "https://smartcattle.test/support"), Map.of(), null);
         try {
             new TransactionTemplate(tx).executeWithoutResult(status -> {
                 publisher.publish(committedKey, request);

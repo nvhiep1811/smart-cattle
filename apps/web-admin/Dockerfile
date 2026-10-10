@@ -35,3 +35,10 @@ COPY --from=builder /app/apps/web-admin/dist /usr/share/nginx/html
 EXPOSE 80
 
 CMD ["nginx", "-g", "daemon off;"]
+
+# ==================================================
+# Production gateway: config and Web Admin are one versioned release artifact.
+# No startup copy into a shared volume, so rollback also restores matching assets.
+# ==================================================
+FROM runner AS gateway
+COPY infrastructure/nginx/nginx.prod.conf /etc/nginx/nginx.conf

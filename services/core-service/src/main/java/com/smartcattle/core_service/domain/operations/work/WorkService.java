@@ -15,7 +15,7 @@ import java.util.*;
 import static com.smartcattle.core_service.domain.operations.shared.OperationsRepository.Table.*;
 import static com.smartcattle.core_service.domain.operations.shared.OperationsRepository.values;
 import com.smartcattle.core_service.domain.operations.feed.FeedDtos.ScheduleRequest;
-import com.smartcattle.core_service.domain.sync.SyncCoreChangePublisher;
+import com.smartcattle.core_service.domain.operations.shared.OperationsChangePublisher;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.Filter;
@@ -30,7 +30,7 @@ public class WorkService {
     private final CattleCommandGuard guard;
     private final TenantContext tenant;
     private final WorkNotificationRepository notifications;
-    private final SyncCoreChangePublisher sync;
+    private final OperationsChangePublisher sync;
     private final WorkTaskRepository tasks;
     private final OperationsClock clock;
     private final JsonMapper auditJson=JsonMapper.builder().build();

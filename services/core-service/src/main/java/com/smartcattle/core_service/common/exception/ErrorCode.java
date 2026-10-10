@@ -28,12 +28,15 @@ public enum ErrorCode {
 
     // Validation & Auth Errors
     INVALID_INPUT("INVALID_INPUT", "Invalid input data provided", HttpStatus.BAD_REQUEST),
+    IMAGE_OUT_OF_SCOPE("IMAGE_OUT_OF_SCOPE", "Image is outside the supported cattle or cattle skin scope", HttpStatus.UNPROCESSABLE_CONTENT),
+    IMAGE_SCOPE_UNCERTAIN("IMAGE_SCOPE_UNCERTAIN", "Image scope could not be confirmed; please retake the image", HttpStatus.UNPROCESSABLE_CONTENT),
     UNAUTHORIZED("UNAUTHORIZED", "Unauthorized access or session expired", HttpStatus.UNAUTHORIZED),
     FORBIDDEN("FORBIDDEN", "Access denied for this role or farm", HttpStatus.FORBIDDEN),
     RESOURCE_NOT_FOUND("RESOURCE_NOT_FOUND", "Resource not found", HttpStatus.NOT_FOUND),
     AGENT_CONVERSATION_NOT_FOUND("AGENT_CONVERSATION_NOT_FOUND", "Agent conversation not found", HttpStatus.NOT_FOUND),
     CONFLICT("CONFLICT", "Data conflicts with an existing record", HttpStatus.CONFLICT),
     SUPPORT_TICKET_QUOTA_EXCEEDED("SUPPORT_TICKET_QUOTA_EXCEEDED", "Support ticket limit reached", HttpStatus.CONFLICT),
+    IDEMPOTENCY_REPLAY_EXPIRED("IDEMPOTENCY_REPLAY_EXPIRED", "Command replay window has expired; the command was not executed again", HttpStatus.CONFLICT),
     SYNC_CURSOR_INVALID("SYNC_CURSOR_INVALID", "Invalid synchronization cursor", HttpStatus.BAD_REQUEST),
     SYNC_SCOPE_CHANGED("SYNC_SCOPE_CHANGED", "Synchronization scope changed; bootstrap is required", HttpStatus.CONFLICT),
     SYNC_BOOTSTRAP_REQUIRED("SYNC_BOOTSTRAP_REQUIRED", "Synchronization cursor expired; bootstrap is required", HttpStatus.GONE),

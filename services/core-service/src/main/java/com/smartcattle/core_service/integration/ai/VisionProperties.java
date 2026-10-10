@@ -2,6 +2,7 @@ package com.smartcattle.core_service.integration.ai;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
+import org.springframework.boot.context.properties.bind.ConstructorBinding;
 
 import java.net.URI;
 import java.time.Duration;
@@ -15,8 +16,14 @@ public record VisionProperties(
     @DefaultValue("1s") Duration connectTimeout,
     @DefaultValue("4s") Duration requestTimeout,
     @DefaultValue("2") int maxConcurrentCalls,
-    @DefaultValue("65536") int maxResponseBytes
+    @DefaultValue("65536") int maxResponseBytes,
+    @DefaultValue("false") boolean requireInputGate
 ) {
+    public VisionProperties(boolean enabled, URI baseUrl, String serviceToken, Duration connectTimeout,
+                            Duration requestTimeout, int maxConcurrentCalls, int maxResponseBytes) {
+        this(enabled, baseUrl, serviceToken, connectTimeout, requestTimeout, maxConcurrentCalls, maxResponseBytes, false);
+    }
+    @ConstructorBinding
     public VisionProperties {
         if (baseUrl == null || !Set.of("http", "https").contains(baseUrl.getScheme())
             || baseUrl.getHost() == null || baseUrl.getRawUserInfo() != null

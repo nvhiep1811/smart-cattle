@@ -18,8 +18,8 @@ import java.math.BigDecimal;
 import java.sql.Timestamp;
 import com.smartcattle.core_service.domain.operations.expense.SourceExpenseService;
 import com.smartcattle.core_service.domain.operations.fcr.FeedConfirmationService;
-import com.smartcattle.core_service.domain.sync.SyncCoreChangePublisher;
-import com.smartcattle.core_service.domain.sync.SyncScopeVersionService;
+import com.smartcattle.core_service.domain.operations.shared.OperationsChangePublisher;
+import com.smartcattle.core_service.common.sync.ScopeVersionUpdater;
 
 @Service @RequiredArgsConstructor
 public class FeedService {
@@ -32,8 +32,8 @@ public class FeedService {
     private final TenantContext tenant;
     private final SourceExpenseService expenses;
     private final FeedConfirmationService confirmations;
-    private final SyncCoreChangePublisher sync;
-    private final SyncScopeVersionService scopeVersions;
+    private final OperationsChangePublisher sync;
+    private final ScopeVersionUpdater scopeVersions;
 
     @Transactional public FeedType createType(UUID farm,String key,TypeRequest r) {
         return guard.execute(farm,true,"POST","/feed-types",key,r,FeedType.class,()->{

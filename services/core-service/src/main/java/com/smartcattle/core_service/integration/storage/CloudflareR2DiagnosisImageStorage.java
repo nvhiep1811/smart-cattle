@@ -14,6 +14,11 @@ import software.amazon.awssdk.services.s3.model.S3Exception;
 import java.util.Map;
 import java.util.Objects;
 import java.util.regex.Pattern;
+import java.io.FilterInputStream;
+import java.io.IOException;
+import java.time.Duration;
+import java.util.UUID;
+import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 
 import static com.smartcattle.core_service.domain.diagnosis.DiagnosisStorageException.Reason.*;
 
@@ -103,6 +108,28 @@ public final class CloudflareR2DiagnosisImageStorage implements DiagnosisImageSt
 
     @Override
     public void close() { client.close(); }
+
+    @Override public OpenedImage openPermanent(UUID farm,UUID diagnosis,String objectKey,Duration remaining) {
+        validateKey(objectKey,PERMANENT_KEY,"permanent image key");
+        if(farm==null || diagnosis==null || !objectKey.startsWith("farms/"+farm+"/diagnoses/"+diagnosis+"/")
+            || remaining==null || remaining.isZero() || remaining.isNegative() || remaining.compareTo(Duration.ofSeconds(30))>0)
+            throw new DiagnosisStorageException(INVALID_INPUT);
+        try {
+            var stream=client.getObject(GetObjectRequest.builder().bucket(properties.bucket()).key(objectKey)
+                .overrideConfiguration(c -> c.apiCallTimeout(remaining).apiCallAttemptTimeout(remaining)).build());
+            try {
+                var headers=stream.response();String type=headers.contentType();Long length=headers.contentLength();
+                if(length==null || length<=0 || length>10485760 || !("image/png".equals(type) || "image/jpeg".equals(type))
+                    || "image/jpeg".equals(type)!=objectKey.endsWith(".jpg")) throw new DiagnosisStorageException(UNKNOWN);
+                return new OpenedImage(new FilterInputStream(stream) {
+                    @Override public void close() throws IOException {stream.abort();}
+                },type,length);
+            } catch(RuntimeException invalid) {stream.abort();throw invalid;}
+        } catch(S3Exception ex) {throw providerFailure(ex);}
+        catch(SdkClientException ex) {throw new DiagnosisStorageException(TIMEOUT,ex);}
+        catch(DiagnosisStorageException ex) {throw ex;}
+        catch(RuntimeException ex) {throw new DiagnosisStorageException(UNKNOWN,ex);}
+    }
 
     private static void validateTemporary(String key, byte[] bytes, String mediaType) {
         validateKey(key, TEMPORARY_KEY, "temporary image key");

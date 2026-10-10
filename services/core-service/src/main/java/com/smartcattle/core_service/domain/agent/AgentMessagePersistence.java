@@ -4,6 +4,7 @@ import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.agent.AgentDtos.AgentTurn;
 import com.smartcattle.core_service.domain.agent.AgentDtos.Message;
+import com.smartcattle.core_service.domain.agent.AgentDtos.ReplyKind;
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.subscription.usage.AiAdmissionHandle;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiCompletion;
@@ -21,9 +22,13 @@ import org.springframework.security.core.context.SecurityContextHolder;
 public class AgentMessagePersistence {
     private final AiUsageService usage;
     private final AgentConversationRepository conversations;
+    private final AgentAdviceSourcePolicy adviceSources;
 
     public Message complete(AiAdmissionHandle handle, UUID conversationId, String normalizedPrompt, AgentTurn turn) {
         return usage.complete(handle, () -> {
+            if (turn.kind() == ReplyKind.ADVICE && turn.data() != null)
+                adviceSources.requireVisibleInTransaction(handle.farmId(), handle.actorId(),
+                        adviceSources.decode(turn.data()), turn.sources());
             Message message = conversations.saveExchange(handle.farmId(), handle.actorId(),
                     conversationId, normalizedPrompt, turn);
             return new AiCompletion<>(message,
@@ -42,6 +47,9 @@ public class AgentMessagePersistence {
                 || result.draftKind() != null || result.safeDraftMessage() != null || result.proposalId() != null) {
             throw new AppException(ErrorCode.CONFLICT);
         }
-        return conversations.getMessage(farmId, actorId, conversationId, result.resourceId());
+        Message message = conversations.getMessage(farmId, actorId, conversationId, result.resourceId());
+        if (message.kind() == ReplyKind.ADVICE && message.data() != null)
+            adviceSources.requireVisible(farmId, actorId, adviceSources.decode(message.data()), message.sources());
+        return message;
     }
 }

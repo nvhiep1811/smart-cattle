@@ -1,19 +1,35 @@
 package com.smartcattle.core_service.integration.email;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.ConstructorBinding;
 
 import java.time.Duration;
+import java.time.ZoneId;
+import java.time.DateTimeException;
 import java.util.Locale;
 
 @ConfigurationProperties("app.email")
 public record EmailProperties(String provider, String from, String supportTo, String publicWebOrigin,
-                              String defaultLocale, Outbox outbox) {
+                              String defaultLocale, String defaultTimeZone, Outbox outbox) {
+    public EmailProperties(String provider, String from, String supportTo, String publicWebOrigin,
+                           String defaultLocale, Outbox outbox) {
+        this(provider, from, supportTo, publicWebOrigin, defaultLocale, null, outbox);
+    }
+
+    @ConstructorBinding
     public EmailProperties {
         provider = provider == null || provider.isBlank() ? "smtp" : provider.trim().toLowerCase(Locale.ROOT);
         from = from == null ? "" : from.trim();
         supportTo = supportTo == null ? "" : supportTo.trim();
         publicWebOrigin = publicWebOrigin == null ? "" : publicWebOrigin.trim();
         defaultLocale = defaultLocale == null || defaultLocale.isBlank() ? "vi" : defaultLocale.trim().toLowerCase(Locale.ROOT);
+        defaultTimeZone = defaultTimeZone == null || defaultTimeZone.isBlank()
+                ? "Asia/Ho_Chi_Minh" : defaultTimeZone.trim();
+        try {
+            ZoneId.of(defaultTimeZone);
+        } catch (DateTimeException ignored) {
+            throw new IllegalArgumentException("Invalid email timezone");
+        }
         outbox = outbox == null ? new Outbox(false, "", null, 0, null, null, 0) : outbox;
     }
 

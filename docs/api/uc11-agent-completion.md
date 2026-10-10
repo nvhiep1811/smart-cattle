@@ -1,5 +1,9 @@
 # UC11 — Backend handoff for confirmed AI Agent actions
 
+Tư vấn mới và tra cứu trực tiếp chuồng/đợt nuôi được mô tả riêng tại
+[bàn giao grounded advice](uc11-grounded-advice-handoff.md). Lát cắt này không thêm action
+và không biến lời giải thích của Gemini thành xác nhận thực thi nghiệp vụ.
+
 Trạng thái: backend action allowlist đã triển khai; action route vẫn mặc định tắt (`APP_AGENT_ACTIONS_ENABLED=false`). Đây là contract để FE tích hợp, không phải xác nhận E2E trên web/mobile hoặc bảo đảm mọi câu tự nhiên đều được Gemini hiểu đúng. Đọc schema chi tiết tại [OpenAPI Agent](openapi-agent-v1.yaml) và ranh giới tại [Phase 3A contract](phase3a-agent-contract.md).
 
 ## Luồng FE

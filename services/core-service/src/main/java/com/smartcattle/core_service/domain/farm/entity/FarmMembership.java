@@ -19,6 +19,8 @@ public class FarmMembership {
     private FarmRole farmRole;
     @Enumerated(EnumType.STRING) @Column(nullable = false, length = 20)
     private Status status = Status.ACTIVE;
+    @Column(name = "farm_display_name", length = 150)
+    private String farmDisplayName;
     @Column(nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
     @Version private long version;

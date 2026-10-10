@@ -8,6 +8,8 @@ After the user explicitly confirms Save, the client calls `POST /api/v1/diagnose
 
 `GET /api/v1/diagnoses` returns only confirmed history in the selected farm. `cattleId` is optional; pagination is limited to the shared maximum page size of 50.
 
+UC10 extension (2026-10-05): results include immutable `assessment`; NEEDS_REVIEW still permits Save under existing lifecycle rules. Legacy DB data is NOT_ASSESSED; fresh old-upstream results require review. Saved records expose `imagePath` for authenticated private GET, not a provider URL. See [assessment and image access handoff](diagnosis-assessment-image-access-handoff.md) for rolling upgrade, rights, resource limits and verification boundaries.
+
 ## Safety boundaries
 
 - `X-Farm-Id`, authenticated membership, and cattle ownership are checked on every endpoint.

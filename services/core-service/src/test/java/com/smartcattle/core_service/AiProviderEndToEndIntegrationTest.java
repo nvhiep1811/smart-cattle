@@ -6,6 +6,8 @@ import com.smartcattle.core_service.domain.diagnosis.DiagnosisImageStorage;
 import com.smartcattle.core_service.integration.ai.HttpVisionClient;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.YearMonth;
@@ -120,6 +122,9 @@ class AiProviderEndToEndIntegrationTest {
         registry.add("app.ai.enabled", () -> true);
         registry.add("app.ai.base-url", () -> "http://127.0.0.1:8000");
         registry.add("app.ai.request-timeout", () -> "PT30S");
+        if (System.getProperty("vision.live.fixture") != null) {
+            registry.add("app.ai.require-input-gate", () -> true);
+        }
         registry.add("spring.data.redis.database", () -> 15);
     }
 
@@ -261,6 +266,9 @@ class AiProviderEndToEndIntegrationTest {
         assertThat(first.at("/result/predictedLabel").asText()).isIn("LSD", "HEALTHY");
         assertThat(first.at("/result/confidence").asDouble()).isBetween(0.0, 100.0);
         assertThat(first.at("/result/modelVersion").asText()).isNotBlank();
+        if (System.getProperty("vision.live.fixture") != null) {
+            assertThat(first.at("/result/inputAssessment/status").asText()).isEqualTo("ACCEPTED");
+        }
         assertThat(preview(owner, cattle, key, png, 201).path("data")).isEqualTo(first);
         var status = call(as(get("/farms/{farm}/ai-requests/{id}", owner.farm(), preview), owner), null, 200).path("data");
         assertThat(status.path("state").asText()).isEqualTo("SUCCEEDED");
@@ -336,6 +344,18 @@ class AiProviderEndToEndIntegrationTest {
     }
 
     private static byte[] syntheticPng() throws Exception {
+        String fixture = System.getProperty("vision.live.fixture");
+        if (fixture != null) {
+            Path path = Path.of(fixture).toRealPath();
+            Path allowed = Path.of("../../tmp").toRealPath();
+            assertThat(path.startsWith(allowed)).as("Only private workspace fixture PNG is allowed").isTrue();
+            assertThat(path.getFileName().toString()).matches("scope-r2-fixture-[0-9]{8}\\.png");
+            assertThat(Files.size(path)).isBetween(1L, 5L * 1024 * 1024);
+            BufferedImage reviewed = ImageIO.read(path.toFile());
+            assertThat(reviewed).as("Fixture is a decodable image").isNotNull();
+            reviewed.flush();
+            return Files.readAllBytes(path);
+        }
         BufferedImage image = new BufferedImage(256, 256, BufferedImage.TYPE_INT_RGB);
         for (int x = 0; x < 256; x++) for (int y = 0; y < 256; y++) image.setRGB(x, y, 0xA0B090);
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();

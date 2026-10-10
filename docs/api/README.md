@@ -4,6 +4,21 @@ Tài liệu này là điểm bắt đầu khi tích hợp FE với Core API. [Op
 
 ## Lưu ý bảo mật khi tích hợp
 
+Đọc [tên nhân viên theo trại và FCR tác nghiệp](worker-profile-fcr-handoff.md): alias
+không đổi tên tài khoản chung; worker được đọc FCR nhưng không export/finance/confirmation.
+Vận hành DB có [runbook backup/restore](../operations/postgresql-backup-restore-runbook.md)
+và [bằng chứng drill](../operations/postgresql-restore-verification.md); không phải nghiệm thu DR toàn hệ thống.
+
+UC10 thêm assessment snapshot và ảnh private: đọc [bàn giao diagnosis](diagnosis-assessment-image-access-handoff.md).
+Gate đối tượng riêng: đọc [Vision Input Scope Gate](vision-input-scope-gate-handoff.md).
+Hướng dẫn sàng lọc additive: đọc [Controlled Screening](vision-controlled-screening-handoff.md)
+cho `result.screeningGuidance`, legacy snapshot, rollout Core trước AI và checklist FE/mobile.
+Model gate đã train/export và kiểm ONNX thật cùng luồng Core/Gateway trên dev opt-in;
+chưa nghiệm thu production vì còn thiếu holdout độc lập. Compose cơ sở vẫn OFF.
+Cảnh báo mềm không chặn Save; tải ảnh cần authenticated fetch với JWT + X-Farm-Id, không public URL.
+
+Sửa cân online: đọc [bàn giao correction UC08](growth-record-corrections-handoff.md) trước khi dựng biểu mẫu; API mới dùng version/key/reason và giữ contract tạo/list cân cũ.
+
 Đọc [bàn giao bản vá bảo mật backend](backend-security-patch-handoff.md) cho ảnh hưởng
 tới FE, kết quả kiểm chứng, lưu ý reset link cũ và trình tự triển khai Core.
 
@@ -124,10 +139,19 @@ Model hiện phân loại ảnh toàn bộ theo hai nhãn `HEALTHY` và `LSD`; c
 - Gói dịch vụ/thanh toán: [catalog](openapi-service-plan-catalog-v1.yaml), [quản trị gói](openapi-service-plan-admin-v1.yaml), [đăng ký/đơn hàng](openapi-subscription-read-v1.yaml), [checkout](openapi-subscription-orders-v1.yaml), [PayOS webhook](openapi-payos-v1.yaml). Webhook là luồng server-to-server, không gọi từ FE.
 - Mobile offline: [device registry](openapi-sync-devices-v1.yaml), [push](openapi-sync-push-v1.yaml), [changes](openapi-sync-changes-v1.yaml), [bootstrap](openapi-sync-bootstrap-v1.yaml), [ack](openapi-sync-ack-v1.yaml), [quy tắc UC13](phase2d-offline-sync-contract.md). Backend contract không đồng nghĩa mobile queue đã tích hợp/kiểm chứng.
 
-- AI Agent: [OpenAPI Agent](openapi-agent-v1.yaml), [phạm vi và bằng chứng backend](phase3a-agent-contract.md), [bàn giao tám action và checklist FE](uc11-agent-completion.md). Backend đã có read tools và tám action xác nhận; action routes tắt mặc định. Chưa coi UC11 là hoàn tất E2E trước khi tích hợp web/mobile và smoke provider thực tế cho các action mới.
+- AI Agent: [OpenAPI Agent](openapi-agent-v1.yaml), [phạm vi backend](phase3a-agent-contract.md), [tám action và checklist FE](uc11-agent-completion.md), [tư vấn dựa trên dữ liệu và danh mục](uc11-grounded-advice-handoff.md). Action routes tắt mặc định; đọc handoff để phân biệt checkpoint backend với nghiệm thu FE/mobile/provider.
 
 ## Gate bàn giao và giới hạn đã biết
+
+Checkpoint tích hợp mới nhất: [Backend handoff 2026-10-08](backend-handoff-2026-10-08.md)
+— tổng hợp mọi bổ sung, migrations, model/artifact local và các gate FE/mobile còn lại.
 
 Trước khi chốt tích hợp, chạy API smoke qua Gateway với tài khoản/fixture phù hợp từng role; xác nhận đăng nhập/refresh, chọn farm, một read và một write có idempotency cho mỗi nhóm FE đang làm. Với UC10, kiểm tra readiness, upload ảnh qua Core, kết quả, xác nhận lưu và đọc lịch sử bằng model ONNX thật. Với UC13, kiểm tra queue SQLite, mất mạng/khởi động lại, retry, replay/conflict và chỉ chuyển sang `SYNCED` sau server ACK.
 
 AI Service có test và container smoke riêng, nhưng các kết quả đó không thay thế kiểm tra Web/Mobile → Gateway → Core → ONNX → lưu lịch sử. Tích hợp mobile offline cũng là gate riêng trước khi tuyên bố UC13 và Phase 2 đã hoàn tất. Benchmark tải đồng thời là hardening riêng, không chặn FE bắt đầu tích hợp chức năng thông thường.
+
+## Operational handoff (2026-10-09)
+
+- [Queue telemetry contract](openapi-operations-health-v1.yaml): SUPER_ADMIN aggregate-only endpoint.
+- [Monitoring and approved retention](../operations/backend-operations-monitoring.md): 30-day email payload minimization; 90-day business replay window and `IDEMPOTENCY_REPLAY_EXPIRED` (409). FE must reconcile through read APIs, not silently resend with a new key.
+- [Production PostgreSQL roles](../operations/postgresql-roles.md): explicit existing-volume migration; no automatic reset.

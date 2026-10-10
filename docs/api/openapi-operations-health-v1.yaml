@@ -1,0 +1,65 @@
+openapi: 3.1.0
+info:
+  title: SmartCattle operational queue telemetry
+  version: 1.0.0
+servers:
+  - url: http://localhost:8080/api/v1
+security:
+  - bearerAuth: []
+paths:
+  /admin/operations/health:
+    get:
+      operationId: getOperationalQueueHealth
+      tags: [Platform Administration]
+      summary: SUPER_ADMIN-only aggregate queue telemetry
+      description: |
+        Four fixed queues, no tenant/user IDs, recipients, object keys or message payloads.
+        Rate limit 30/minute, Cache-Control no-store. Counts come from shared PostgreSQL.
+        pending includes unexpired intents waiting for upload/binding, not necessarily stalled jobs.
+        due reflects jobs eligible for processing/recovery at collection time; it can change immediately.
+        lastSuccessAt tracks committed successful state transitions since migration V96,
+        not a poll that merely returned or swallowed a failure. Null means no observed success.
+        This is telemetry, not a readiness or delivery guarantee. Gateway /ready is
+        container-loopback-only; monitoring hosts must use private Core readiness.
+      responses:
+        '200':
+          description: Aggregate snapshot; no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, message, data]
+                properties:
+                  code: {type: string, const: SUCCESS}
+                  message: {type: string}
+                  data:
+                    type: object
+                    required: [collectedAt, queues]
+                    properties:
+                      collectedAt: {type: string, format: date-time}
+                      queues:
+                        type: array
+                        minItems: 4
+                        maxItems: 4
+                        items: {$ref: '#/components/schemas/Queue'}
+        '401': {$ref: './openapi-core-v1.yaml#/components/responses/Unauthorized'}
+        '403': {$ref: './openapi-core-v1.yaml#/components/responses/Forbidden'}
+        '429': {$ref: './openapi-core-v1.yaml#/components/responses/TooManyRequests'}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  schemas:
+    Queue:
+      type: object
+      additionalProperties: false
+      required: [name, enabled, pending, due, retryingOrFailed, oldestPendingAgeSeconds, lastSuccessAt]
+      properties:
+        name:
+          type: string
+          enum: [EMAIL, DIAGNOSIS_ORPHAN_CLEANUP, DIAGNOSIS_PREVIEW_CLEANUP, ATTACHMENTS]
+        enabled: {type: boolean}
+        pending: {type: integer, format: int64, minimum: 0}
+        due: {type: integer, format: int64, minimum: 0}
+        retryingOrFailed: {type: integer, format: int64, minimum: 0}
+        oldestPendingAgeSeconds: {type: [integer, 'null'], format: int64, minimum: 0}
+        lastSuccessAt: {type: [string, 'null'], format: date-time}

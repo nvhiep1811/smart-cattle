@@ -10,6 +10,7 @@ import com.smartcattle.core_service.domain.auth.repository.UserRepository;
 import com.smartcattle.core_service.domain.auth.service.PasswordService;
 import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.CreateRequest;
+import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.ProfileRequest;
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.StatusRequest;
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.WorkerView;
 import com.smartcattle.core_service.domain.farm.entity.FarmMembership;
@@ -23,6 +24,7 @@ import java.time.Instant;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.Base64;
+import java.util.Objects;
 import java.security.SecureRandom;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
@@ -108,6 +110,20 @@ public class FarmWorkerService {
         scopes.touch(farmId, membershipId);
         audit(farmId, actorId, membershipId, next == FarmMembership.Status.ACTIVE ? "ENABLE" : "DISABLE",
                 previous + " -> " + next);
+        return WorkerView.from(membership);
+    }
+
+    @Transactional
+    public WorkerView updateProfile(UUID farmId, UUID membershipId, ProfileRequest request) {
+        UUID actorId = guard.lock(farmId, true);
+        FarmMembership membership = requireWorker(farmId, membershipId);
+        if (membership.getVersion() != request.expectedVersion()) throw new AppException(ErrorCode.CONFLICT);
+        String previous = membership.getFarmDisplayName();
+        if (Objects.equals(previous, request.farmDisplayName())) return WorkerView.from(membership);
+        membership.setFarmDisplayName(request.farmDisplayName());
+        memberships.saveAndFlush(membership);
+        audit(farmId, actorId, membershipId, "UPDATE_PROFILE",
+                "farmDisplayName: [" + previous + "] -> [" + request.farmDisplayName() + "]");
         return WorkerView.from(membership);
     }
 

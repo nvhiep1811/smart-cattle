@@ -7,6 +7,8 @@ import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.agent.AgentDtos.ReplyKind;
 import com.smartcattle.core_service.domain.agent.AgentIntent;
 import com.smartcattle.core_service.domain.agent.AgentIntentPlanner;
+import com.smartcattle.core_service.domain.agent.AgentAdviceGenerator;
+import com.smartcattle.core_service.domain.agent.AgentAdviceDtos.GeneratedAdvice;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -66,6 +68,9 @@ class AgentConversationModesIntegrationTest {
     @TestConfiguration
     static class PlannerFixture {
         @Bean @Primary CapturingPlanner modesPlanner() { return new CapturingPlanner(); }
+        @Bean @Primary AgentAdviceGenerator modesAdviceGenerator() {
+            return request -> new GeneratedAdvice(List.of("Ghi nhận quan sát thực tế."), List.of(), List.of());
+        }
     }
 
     @Autowired MockMvc mvc;
@@ -102,6 +107,7 @@ class AgentConversationModesIntegrationTest {
     private JsonNode ask(Actor actor, UUID id, String content, int expected) throws Exception {
         String body = mvc.perform(post("/agent/conversations/" + id + "/messages")
                         .header("Idempotency-Key", AgentRetryTestFixtures.key())
+                        .header("Accept-Language", "vi")
                         .with(request -> { request.setRemoteAddr(actor.user().toString()); return request; })
                         .header("Authorization", actor.bearer()).header("X-Farm-Id", actor.farm())
                         .contentType("application/json")

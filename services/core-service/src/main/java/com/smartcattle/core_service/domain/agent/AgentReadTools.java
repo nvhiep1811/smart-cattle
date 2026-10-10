@@ -18,6 +18,7 @@ public class AgentReadTools {
     private final CattleService cattle;
     private final AgentOperationsReadTools operations;
     private final AgentFarmReportReadTools reports;
+    private final AgentCatalogReadTools catalog;
 
     public record Result(String toolName, String reply, Object data, List<SourceRef> sources) {
         public Result(String toolName, String reply, Object data) {
@@ -49,6 +50,9 @@ public class AgentReadTools {
                 yield new Result("cattle.growth", "Growth records retrieved.", cattle.growth(farmId, id, 0, 10));
             }
             default -> {
+                if (AgentCatalogReadTools.supports(intent.toolName())) {
+                    yield catalog.execute(farmId, intent);
+                }
                 if (AgentOperationsReadTools.supports(intent.toolName())) {
                     yield operations.execute(farmId, intent);
                 }

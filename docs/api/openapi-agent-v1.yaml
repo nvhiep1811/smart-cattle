@@ -52,7 +52,7 @@ paths:
       tags: [Agent]
       operationId: getAgentConversation
       summary: Get own conversation and its latest 20 messages
-      description: Messages are returned oldest-first within the latest 20. Requires active farm membership and conversation ownership.
+      description: Messages are returned oldest-first within the latest 20. Requires active farm membership and conversation ownership. Structured ADVICE snapshots share one current-source authorization transaction; if any protected source is no longer visible, the whole request returns 403 rather than returning or silently removing that snapshot. Legacy null-data advice keeps its existing behavior.
       parameters:
         - $ref: '#/components/parameters/FarmContext'
         - $ref: '#/components/parameters/ConversationId'
@@ -76,10 +76,18 @@ paths:
         Read allowlist covers cattle; feeding, care and vaccination schedules/records;
         work and own notifications; health observations and preliminary image-analysis
         history; and bounded farm reports, expenses, sale plans and sale transactions.
+        `barn.list` and `production_batch.list` return page 0, size 10 with real
+        pagination totals; their `.get` variants require an exact UUID. Barn data
+        includes id/name/capacity/status/occupancy; batch data includes id/name/
+        startDate/expectedEndDate/status. Free-text descriptions, notes, farmId and
+        audit fields are not exposed by these Agent catalog reads. Sources use BARN
+        or PRODUCTION_BATCH. These tools retain the domain's farm membership rules.
         `herd.report` returns the current owner-only snapshot; `health.report` and
         `feeding.report` are owner-only and require a date window of at most 366 days.
         Agent report details and group lists are capped at 10 with truncation reported.
-        FCR requires a production-batch UUID and closed date-time period. Owner-only
+        FCR READ and grounded ADVICE permit active farm owners/workers, require a
+        production-batch UUID and closed date-time period, and expose no financial values.
+        FCR export and feed completeness confirmation remain owner-only. Owner-only
         reports and sales retain their domain authorization; worker expenses retain
         assignment filtering. The server validates tool arguments, membership,
         conversation ownership and resource scope. A provider/planner 503 stores
@@ -93,9 +101,18 @@ paths:
         provider call; matching older USER messages are omitted from follow-up context.
         Lists return at most the first 10 projected rows; use the domain API for
         further pages. READ, ADVICE, CLARIFICATION, UNSUPPORTED and FAILURE carry a kind;
-        non-READ replies have null toolName/data and server-owned text. Advice is
-        general reference only, not clinical diagnosis or treatment. No streaming
-        is provided. Provider responses not ending in STOP fail closed with 503.
+        Structured ADVICE has null toolName and AgentAdviceData with GENERATED or
+        FALLBACK content plus GENERAL, RECORDED or NO_DATA context. Legacy ADVICE
+        still has null data; CLARIFICATION, UNSUPPORTED and FAILURE are server-owned
+        with null toolName/data. Advice is reference only, not clinical diagnosis
+        or treatment; server warnings are mandatory. A scoped advice turn reads
+        one authorized adapter, at most 30 facts/10 sources, then makes at most two
+        internal calls (planner and generator) for one Agent quota unit. Generator
+        timeout, 429, non-STOP or unsafe output yields a saved safe FALLBACK without
+        automatic retry; planner faults still fail with 503. Authorization, not-found,
+        quota and DB faults never become successful fallback. Source visibility is
+        rechecked on save/replay/history; lost visibility returns 403. Replay returns
+        the exact saved snapshot with no provider call or extra quota. No streaming.
         Idempotency-Key is required; reuse the same key and content on a lost response.
         Pending work returns 409 AI_REQUEST_IN_PROGRESS with own operationId/deadline
         and Retry-After. Never automatically replace a pending key with a new one.
@@ -103,6 +120,12 @@ paths:
         - $ref: '#/components/parameters/FarmContext'
         - $ref: '#/components/parameters/ConversationId'
         - $ref: './openapi-core-v1.yaml#/components/parameters/AiRequestKey'
+        - in: header
+          name: Accept-Language
+          required: false
+          description: Use vi or en explicitly. Unsupported languages normalize to vi; an omitted header uses the application/MVC locale.
+          schema: {type: string}
+          example: vi
       requestBody:
         required: true
         content:
@@ -559,12 +582,25 @@ components:
     Message:
       type: object
       required: [id, role, content, createdAt]
+      allOf:
+        - if:
+            required: [kind]
+            properties:
+              kind: {const: ADVICE}
+          then:
+            properties:
+              toolName: {type: 'null'}
+              data:
+                oneOf:
+                  - type: 'null'
+                  - $ref: '#/components/schemas/AgentAdviceData'
       properties:
         id: {type: string, format: uuid}
         role: {type: string, enum: [USER, ASSISTANT]}
         content: {type: string}
         toolName: {type: [string, 'null']}
-        data: {}
+        data:
+          description: READ keeps its tool-specific result; legacy ADVICE has null data. Structured ADVICE uses AgentAdviceData. Snapshot is historical, not a refreshed read; source visibility is rechecked on replay/history.
         kind:
           type: [string, 'null']
           enum: [READ, ADVICE, CLARIFICATION, UNSUPPORTED, FAILURE, null]
@@ -575,6 +611,77 @@ components:
           description: Null on legacy and FAILURE messages; empty or bounded source references on other new turns.
           items: {$ref: '#/components/schemas/AgentSourceRef'}
         createdAt: {type: string, format: date-time}
+    AgentAdviceFact:
+      type: object
+      additionalProperties: false
+      required: [id, field, label, value, unit, source]
+      properties:
+        id: {type: string, pattern: '^F([1-9]|[12][0-9]|30)$'}
+        field: {type: string, maxLength: 80}
+        label: {type: string, minLength: 1, maxLength: 80}
+        value:
+          type: [string, number, boolean, 'null']
+          maxLength: 160
+          description: Scalar only; numeric values must be finite. No nested business DTO or free text.
+        unit: {type: [string, 'null'], maxLength: 20}
+        source:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/AgentSourceRef'
+    AgentAdviceData:
+      type: object
+      additionalProperties: false
+      required: [generation, contextStatus, contextTool, locale, groundedAt, facts, truncated, limitations]
+      description: Server-owned snapshot; content includes mandatory warnings within 2000 characters. Stored data is bounded to 30000 UTF-8 bytes. Generated or fallback consumes one Agent unit, at most two provider calls; replay consumes neither.
+      examples:
+        - generation: GENERATED
+          contextStatus: RECORDED
+          contextTool: barn.get
+          locale: vi
+          groundedAt: '2026-10-05T12:00:00Z'
+          facts:
+            - id: F1
+              field: occupancy
+              label: Occupancy
+              value: 12
+              unit: null
+              source: {resourceType: BARN, resourceId: '00000000-0000-0000-0000-00000000000a'}
+          truncated: false
+          limitations: [REFERENCE_ONLY, USER_INPUT_UNVERIFIED]
+        - generation: GENERATED
+          contextStatus: GENERAL
+          contextTool: null
+          locale: en
+          groundedAt: null
+          facts: []
+          truncated: false
+          limitations: [REFERENCE_ONLY, USER_INPUT_UNVERIFIED]
+        - generation: FALLBACK
+          contextStatus: NO_DATA
+          contextTool: care.record.list
+          locale: vi
+          groundedAt: '2026-10-05T12:00:00Z'
+          facts: []
+          truncated: false
+          limitations: [REFERENCE_ONLY, USER_INPUT_UNVERIFIED, NO_RECORDED_DATA, GENERATION_UNAVAILABLE]
+      properties:
+        generation: {type: string, enum: [GENERATED, FALLBACK]}
+        contextStatus: {type: string, enum: [GENERAL, RECORDED, NO_DATA]}
+        contextTool: {type: [string, 'null']}
+        locale: {type: string, enum: [vi, en]}
+        groundedAt: {type: [string, 'null'], format: date-time}
+        facts:
+          type: array
+          maxItems: 30
+          items: {$ref: '#/components/schemas/AgentAdviceFact'}
+        truncated: {type: boolean}
+        limitations:
+          type: array
+          maxItems: 10
+          uniqueItems: true
+          items:
+            type: string
+            enum: [REFERENCE_ONLY, USER_INPUT_UNVERIFIED, DATA_TRUNCATED, NO_RECORDED_DATA, GENERATION_UNAVAILABLE, VISION_PRELIMINARY, CONFIDENCE_NOT_CLINICAL, VISION_NEEDS_REVIEW, VISION_NOT_ASSESSED]
     AgentSourceRef:
       type: object
       required: [resourceType, resourceId]

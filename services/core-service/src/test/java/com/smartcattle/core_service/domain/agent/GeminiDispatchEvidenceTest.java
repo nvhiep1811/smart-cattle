@@ -5,6 +5,7 @@ import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.integration.ai.AiFailureEvidence;
 import com.smartcattle.core_service.integration.ai.AiProviderFailure;
+import com.smartcattle.core_service.integration.ai.gemini.GeminiHttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -128,7 +129,7 @@ class GeminiDispatchEvidenceTest {
     void headersThenTruncatedOrStalledBodyIsUnknown(boolean truncate) {
         truncated = truncate;
         if (!truncate) hold = new CountDownLatch(1);
-        check(catchThrowable(() -> GeminiHttpExchange.send(http,
+        check(catchThrowable(() -> new GeminiHttpExchange(http).send(
                 HttpRequest.newBuilder(endpoint).timeout(Duration.ofMillis(250)).GET().build(), 65536)),
                 ErrorCode.SERVICE_UNAVAILABLE, AiFailureEvidence.UNKNOWN);
         assertThat(calls.get()).isEqualTo(1);
@@ -139,7 +140,7 @@ class GeminiDispatchEvidenceTest {
         AtomicReference<Throwable> failure = new AtomicReference<>();
         AtomicReference<Boolean> interrupted = new AtomicReference<>(false);
         Thread worker = Thread.ofPlatform().start(() -> {
-            failure.set(catchThrowable(() -> GeminiHttpExchange.send(http,
+            failure.set(catchThrowable(() -> new GeminiHttpExchange(http).send(
                     HttpRequest.newBuilder(endpoint).timeout(Duration.ofSeconds(2)).GET().build(), 65536)));
             interrupted.set(Thread.currentThread().isInterrupted());
         });

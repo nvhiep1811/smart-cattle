@@ -1,4 +1,4 @@
-package com.smartcattle.core_service.domain.agent;
+package com.smartcattle.core_service.integration.ai.gemini;
 
 import java.io.ByteArrayOutputStream;
 import java.net.http.HttpResponse;

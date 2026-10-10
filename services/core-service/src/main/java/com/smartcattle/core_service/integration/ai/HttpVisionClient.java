@@ -1,6 +1,10 @@
 package com.smartcattle.core_service.integration.ai;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.core.JsonFactory;
+import com.fasterxml.jackson.core.StreamReadFeature;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.github.resilience4j.bulkhead.Bulkhead;
 import io.github.resilience4j.bulkhead.BulkheadConfig;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
@@ -23,7 +27,10 @@ public final class HttpVisionClient implements VisionClient, AutoCloseable {
     private final HttpClient http;
     private final ExecutorService executor;
     private final VisionResponseDecoder decoder = new VisionResponseDecoder();
-    private final ObjectMapper errorMapper = new ObjectMapper();
+    private final ObjectMapper errorMapper = new ObjectMapper(JsonFactory.builder()
+        .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION).build())
+        .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+    private final VisionScopeMetrics scopeMetrics;
     private final Bulkhead bulkhead;
     private final CircuitBreaker circuit;
     private final TimeLimiter limiter;
@@ -33,14 +40,23 @@ public final class HttpVisionClient implements VisionClient, AutoCloseable {
     private volatile boolean closed;
 
     public HttpVisionClient(VisionProperties properties) {
+        this(properties, new VisionScopeMetrics(new SimpleMeterRegistry()));
+    }
+
+    public HttpVisionClient(VisionProperties properties, VisionScopeMetrics scopeMetrics) {
         this(properties, CircuitBreakerConfig.custom().slidingWindowSize(10).minimumNumberOfCalls(5)
             .failureRateThreshold(50).waitDurationInOpenState(Duration.ofSeconds(30))
             .permittedNumberOfCallsInHalfOpenState(1)
-            .ignoreExceptions(InvalidVisionInput.class).build());
+            .ignoreExceptions(InvalidVisionInput.class).build(), scopeMetrics);
     }
 
     HttpVisionClient(VisionProperties properties, CircuitBreakerConfig circuitConfig) {
+        this(properties, circuitConfig, new VisionScopeMetrics(new SimpleMeterRegistry()));
+    }
+
+    private HttpVisionClient(VisionProperties properties, CircuitBreakerConfig circuitConfig, VisionScopeMetrics scopeMetrics) {
         this.properties = properties;
+        this.scopeMetrics = scopeMetrics;
         executor = new ThreadPoolExecutor(4, 4, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(256),
             Thread.ofPlatform().name("vision-http-", 0).daemon(true).factory(), new ThreadPoolExecutor.AbortPolicy());
         http = HttpClient.newBuilder().connectTimeout(properties.connectTimeout())
@@ -66,7 +82,7 @@ public final class HttpVisionClient implements VisionClient, AutoCloseable {
         } catch (CallNotPermittedException e) {
             throw failure(CIRCUIT_OPEN, AiFailureEvidence.NO_DISPATCH);
         } catch (InvalidVisionInput e) {
-            throw failure(INVALID_INPUT, AiFailureEvidence.COMPLETE_NO_RESULT);
+            throw failure(e.reason, AiFailureEvidence.COMPLETE_NO_RESULT);
         } catch (VisionClientException e) {
             throw e;
         } catch (Exception e) {
@@ -105,7 +121,7 @@ public final class HttpVisionClient implements VisionClient, AutoCloseable {
                     } catch (CallNotPermittedException e) {
                         result.completeExceptionally(failure(CIRCUIT_OPEN, AiFailureEvidence.NO_DISPATCH));
                     } catch (InvalidVisionInput e) {
-                        result.completeExceptionally(failure(INVALID_INPUT, AiFailureEvidence.COMPLETE_NO_RESULT));
+                        result.completeExceptionally(failure(e.reason, AiFailureEvidence.COMPLETE_NO_RESULT));
                     } catch (VisionClientException e) {
                         result.completeExceptionally(e);
                     } catch (Exception e) {
@@ -120,63 +136,86 @@ public final class HttpVisionClient implements VisionClient, AutoCloseable {
     }
 
     private VisionResult exchange(byte[] image, String mediaType) {
-        String boundary = "vision-" + UUID.randomUUID();
-        byte[] prefix = ("--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"image\"\r\n"
-            + "Content-Type: " + mediaType + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII);
-        byte[] suffix = ("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.US_ASCII);
-        HttpRequest request;
+        long started = System.nanoTime();
+        String decision = "UNKNOWN";
         try {
-            request = HttpRequest.newBuilder(properties.baseUrl().resolve("/api/v1/ai/diagnose"))
-                .timeout(properties.requestTimeout()).header("X-Service-Token", properties.serviceToken())
-                .header("Content-Type", "multipart/form-data; boundary=" + boundary)
-                .header("Accept", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofByteArrays(List.of(prefix, image, suffix))).build();
-        } catch (RuntimeException e) {
-            throw failure(NOT_CONFIGURED, AiFailureEvidence.NO_DISPATCH);
-        }
-        CompletableFuture<HttpResponse<byte[]>> future;
-        synchronized (lifecycle) {
-            if (closed) throw failure(UNAVAILABLE, AiFailureEvidence.NO_DISPATCH);
-            future = http.sendAsync(request, info -> new BoundedVisionBody(properties.maxResponseBytes(),
-                info.headers().firstValueAsLong("Content-Length").orElse(0) > properties.maxResponseBytes()));
-            active.add(future);
-        }
-        try {
-            HttpResponse<byte[]> response = limiter.executeFutureSupplier(() -> future);
-            int status = response.statusCode();
-            if (status != 200) throwStatus(status, response.body());
-            String mime = response.headers().firstValue("Content-Type").orElse("").split(";",2)[0].trim();
-            if (!"application/json".equalsIgnoreCase(mime)) {
-                throw failure(INVALID_RESPONSE, AiFailureEvidence.COMPLETE_NO_RESULT);
+            String boundary = "vision-" + UUID.randomUUID();
+            byte[] prefix = ("--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"image\"\r\n"
+                + "Content-Type: " + mediaType + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII);
+            byte[] suffix = ("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.US_ASCII);
+            HttpRequest request;
+            try {
+                request = HttpRequest.newBuilder(properties.baseUrl().resolve("/api/v1/ai/diagnose"))
+                    .timeout(properties.requestTimeout()).header("X-Service-Token", properties.serviceToken())
+                    .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+                    .header("Accept", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofByteArrays(List.of(prefix, image, suffix))).build();
+            } catch (RuntimeException e) {
+                throw failure(NOT_CONFIGURED, AiFailureEvidence.NO_DISPATCH);
+            }
+            CompletableFuture<HttpResponse<byte[]>> future;
+            synchronized (lifecycle) {
+                if (closed) throw failure(UNAVAILABLE, AiFailureEvidence.NO_DISPATCH);
+                future = http.sendAsync(request, info -> new BoundedVisionBody(properties.maxResponseBytes(),
+                    info.headers().firstValueAsLong("Content-Length").orElse(0) > properties.maxResponseBytes()));
+                active.add(future);
             }
             try {
-                return decoder.decode(response.body());
-            } catch (VisionClientException invalid) {
-                throw failure(invalid.reason(), AiFailureEvidence.COMPLETE_NO_RESULT);
+                HttpResponse<byte[]> response = limiter.executeFutureSupplier(() -> future);
+                int status = response.statusCode();
+                if (status != 200) throwStatus(status, response.body());
+                String mime = response.headers().firstValue("Content-Type").orElse("").split(";",2)[0].trim();
+                if (!"application/json".equalsIgnoreCase(mime)) {
+                    throw failure(INVALID_RESPONSE);
+                }
+                try {
+                    VisionResult result = decoder.decode(response.body());
+                    if (properties.requireInputGate() && result.inputAssessment().status() != VisionInputAssessment.Status.ACCEPTED) {
+                        throw failure(INVALID_RESPONSE);
+                    }
+                    decision = result.inputAssessment().status().name();
+                    return result;
+                } catch (VisionClientException invalid) {
+                    throw failure(invalid.reason());
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw failure(UNAVAILABLE);
+            } catch (Exception e) {
+                Throwable cause = e;
+                while ((cause instanceof ExecutionException || cause instanceof CompletionException)
+                    && cause.getCause() != null) cause = cause.getCause();
+                if (cause instanceof InvalidVisionInput input) throw input;
+                if (cause instanceof VisionClientException known) throw known;
+                if (cause instanceof TimeoutException || cause instanceof HttpTimeoutException) throw failure(TIMEOUT);
+                // The HTTP client can wrap a body-subscriber rejection in IOException.
+                for (Throwable nested = cause.getCause(); nested != null; nested = nested.getCause()) {
+                    if (nested instanceof VisionClientException known) throw known;
+                }
+                throw failure(UNAVAILABLE);
+            } finally {
+                future.cancel(true);
+                synchronized (lifecycle) { active.remove(future); }
             }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw failure(UNAVAILABLE);
-        } catch (Exception e) {
-            Throwable cause = e;
-            while ((cause instanceof ExecutionException || cause instanceof CompletionException)
-                && cause.getCause() != null) cause = cause.getCause();
-            if (cause instanceof InvalidVisionInput input) throw input;
-            if (cause instanceof VisionClientException known) throw known;
-            if (cause instanceof TimeoutException || cause instanceof HttpTimeoutException) throw failure(TIMEOUT);
-            // The HTTP client can wrap a body-subscriber rejection in IOException.
-            for (Throwable nested = cause.getCause(); nested != null; nested = nested.getCause()) {
-                if (nested instanceof VisionClientException known) throw known;
-            }
-            throw failure(UNAVAILABLE);
+        } catch (InvalidVisionInput input) {
+            decision = input.reason.name();
+            throw input;
         } finally {
-            future.cancel(true);
-            synchronized (lifecycle) { active.remove(future); }
+            scopeMetrics.record(decision, properties.requireInputGate(), Duration.ofNanos(System.nanoTime() - started));
         }
     }
 
     private void throwStatus(int status, byte[] body) {
-        if (status == 400 || status == 413 || status == 415 || status == 422) throw new InvalidVisionInput();
+        if (status == 400 || status == 413 || status == 415) throw new InvalidVisionInput(INVALID_INPUT);
+        if (status == 422) {
+            String code = decoder.decodeErrorCode(body);
+            switch (code) {
+                case "IMAGE_OUT_OF_SCOPE" -> throw new InvalidVisionInput(IMAGE_OUT_OF_SCOPE);
+                case "IMAGE_SCOPE_UNCERTAIN" -> throw new InvalidVisionInput(IMAGE_SCOPE_UNCERTAIN);
+                case "INVALID_REQUEST" -> throw new InvalidVisionInput(INVALID_INPUT);
+                default -> throw failure(INVALID_RESPONSE);
+            }
+        }
         if (status == 401 || status == 403) throw failure(UPSTREAM_AUTH_FAILED, AiFailureEvidence.COMPLETE_NO_RESULT);
         if (status == 429) throw failure(BUSY, AiFailureEvidence.COMPLETE_NO_RESULT);
         if (status == 503) {
@@ -189,10 +228,14 @@ public final class HttpVisionClient implements VisionClient, AutoCloseable {
                 case "MODEL_NOT_READY" -> throw failure(MODEL_NOT_READY, AiFailureEvidence.COMPLETE_NO_RESULT);
                 case "SERVICE_NOT_CONFIGURED" -> throw failure(UPSTREAM_NOT_CONFIGURED, AiFailureEvidence.COMPLETE_NO_RESULT);
                 case "SERVICE_BUSY" -> throw failure(BUSY, AiFailureEvidence.COMPLETE_NO_RESULT);
-                default -> throw failure(UNAVAILABLE, AiFailureEvidence.COMPLETE_NO_RESULT);
+                case "INPUT_GATE_NOT_READY" -> {
+                    if (!"INPUT_GATE_NOT_READY".equals(decoder.decodeErrorCode(body))) throw failure(INVALID_RESPONSE);
+                    throw failure(INPUT_GATE_NOT_READY, AiFailureEvidence.COMPLETE_NO_RESULT);
+                }
+                default -> throw failure(UNAVAILABLE);
             }
         }
-        throw failure(status >= 500 ? UNAVAILABLE : INVALID_RESPONSE, AiFailureEvidence.COMPLETE_NO_RESULT);
+        throw failure(status >= 500 ? UNAVAILABLE : INVALID_RESPONSE);
     }
 
     @Override public void close() {
@@ -219,5 +262,8 @@ public final class HttpVisionClient implements VisionClient, AutoCloseable {
     }
 
     /** Internal marker ignored by the circuit; sanitized at the public port. */
-    private static final class InvalidVisionInput extends RuntimeException {}
+    private static final class InvalidVisionInput extends RuntimeException {
+        private final VisionClientException.Reason reason;
+        InvalidVisionInput(VisionClientException.Reason reason) { this.reason = reason; }
+    }
 }

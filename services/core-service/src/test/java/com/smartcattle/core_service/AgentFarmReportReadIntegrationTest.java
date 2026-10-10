@@ -273,7 +273,8 @@ class AgentFarmReportReadIntegrationTest {
         JsonNode fcr = ask(owner, conversation, "fcr summary " + batch, 201).at("/data/data");
         assertThat(fcr.has("reasons")).isTrue();
         assertThat(fcr.has("boundaries")).isFalse();
-        ask(worker, conversation(worker), "fcr summary " + batch, 403);
+        assertThat(ask(worker, conversation(worker), "fcr summary " + batch, 201).at("/data/data"))
+                .isEqualTo(fcr);
         ask(owner, conversation, "fcr summary", 400);
     }
 

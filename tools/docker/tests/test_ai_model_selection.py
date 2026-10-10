@@ -20,6 +20,9 @@ class AiModelSelectionTest(unittest.TestCase):
             env['DOCKER_CONFIG'] = directory
             env.pop('AI_MODEL_PATH', None)
             env.pop('AI_MODEL_METADATA_PATH', None)
+            for key in ('AI_INPUT_GATE_MODE', 'AI_SCOPE_GATE_MODEL_PATH', 'AI_SCOPE_GATE_METADATA_PATH',
+                        'AI_SCOPE_GATE_POLICY_PATH', 'AI_SCOPE_GATE_THREADS', 'APP_AI_REQUIRE_INPUT_GATE'):
+                env.pop(key, None)
             # Supply every required Compose variable with synthetic input, never .env.
             text = (ROOT/compose).read_text(encoding='utf-8')
             env.update({key: 'compose-test-value' for key in re.findall(r'\$\{(\w+):\?', text)})
@@ -30,7 +33,36 @@ class AiModelSelectionTest(unittest.TestCase):
             result = subprocess.run(args+['config', '--format', 'json'], cwd=ROOT,
                                     env=env, capture_output=True, text=True, timeout=30)
             self.assertEqual(result.returncode, 0, result.stderr)
-            return json.loads(result.stdout)['services']['ai-service']['environment']
+            self.services = json.loads(result.stdout)['services']
+            return self.services['ai-service']['environment']
+
+    def test_scope_gate_is_explicitly_disabled_by_default(self):
+        for compose in ('infrastructure/docker/docker-compose.dev.yml',
+                        'infrastructure/docker/docker-compose.prod.yml'):
+            with self.subTest(compose=compose):
+                env = self.render(compose)
+                self.assertEqual(env.get('AI_INPUT_GATE_MODE'), 'OFF')
+                self.assertEqual(str(env.get('AI_SCOPE_GATE_THREADS')), '1')
+                for key in ('AI_SCOPE_GATE_MODEL_PATH', 'AI_SCOPE_GATE_METADATA_PATH', 'AI_SCOPE_GATE_POLICY_PATH'):
+                    self.assertEqual(env.get(key), '')
+                self.assertEqual(str(self.services['core-service']['environment'].get('APP_AI_REQUIRE_INPUT_GATE')).lower(), 'false')
+
+    def test_scope_artifact_mapping_and_read_only_models(self):
+        selection = {'AI_INPUT_GATE_MODE': 'ENFORCE', 'AI_SCOPE_GATE_THREADS': '2',
+                     'APP_AI_REQUIRE_INPUT_GATE': 'true',
+                     'AI_SCOPE_GATE_MODEL_PATH': '/app/src/ai_service/models/gate.onnx',
+                     'AI_SCOPE_GATE_METADATA_PATH': '/app/src/ai_service/models/gate.json',
+                     'AI_SCOPE_GATE_POLICY_PATH': '/app/src/ai_service/models/gate-policy.json'}
+        for compose in ('infrastructure/docker/docker-compose.dev.yml',
+                        'infrastructure/docker/docker-compose.prod.yml'):
+            with self.subTest(compose=compose):
+                env = self.render(compose, selection)
+                for key, value in selection.items():
+                    actual = (self.services['core-service']['environment'] if key.startswith('APP_') else env).get(key)
+                    self.assertEqual(str(actual).lower(), value.lower())
+                mounts = self.services['ai-service']['volumes']
+                self.assertTrue(any(mount.get('target') == '/app/src/ai_service/models'
+                                    and mount.get('read_only') is True for mount in mounts))
 
     def test_dev_and_prod_default_to_previous_model(self):
         for compose in ('infrastructure/docker/docker-compose.dev.yml',

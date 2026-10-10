@@ -1,6 +1,8 @@
 # Backend coverage matrix — UC01–UC41
 
 Snapshot date: 2026-10-01 (auth/email and subscription-policy rows updated).
+Latest supplemental handoff and regression: [2026-10-08](backend-handoff-2026-10-08.md).
+This newer checkpoint does not convert pending FE/mobile/production gates into completed UCs.
 Baseline UC reference: [BCKL.pdf](../../BCKL.pdf), Table 3.10; subsequent approved
 decisions and current contracts extend this baseline. API surface: the OpenAPI
 documents linked from [API index](README.md).
@@ -22,10 +24,10 @@ are historical unless a dated checkpoint is cited.
 | 05 | Phân bổ, điều chuyển bò giữa chuồng | `/cattle/{cattleId}/movements`; `CattleLifecycleIntegrationTest` | Backend reviewed: movement history, barn capacity, cross-farm references and concurrent allocation covered |
 | 06 | Lập lịch, ghi nhận và theo dõi cho ăn | `/feed-types`, `/feeding-schedules`, `/daily-feed-logs`; `FeedingCareIntegrationTest` | Backend reviewed: assignment, occurrence, actual/void, frozen cost, materialization, scope and replay covered; mobile acceptance pending |
 | 07 | Chăm sóc, sức khỏe và thuốc | `/care-*`, `/health-records`, `/medications`, `/treatment-records`; `FeedingCareIntegrationTest`, `HealthVaccinationIntegrationTest` | Backend reviewed: care tasks, health history, medicine and treatment snapshots, validation and tenant guards covered |
-| 08 | Tăng trưởng, ADG và FCR | cattle growth records, `/reports/growth`, batch FCR; `CattleLifecycleIntegrationTest`, `GrowthReportIntegrationTest`, `ExpenseFcrIntegrationTest` | Backend reviewed: historical ADG/recalculation, bounded growth report and FCR eligibility/evidence/concurrency covered |
+| 08 | Tăng trưởng, ADG và FCR | cattle growth records, correction detail/PATCH/journal, `/reports/growth`, batch FCR; `GrowthCorrection*`, `CattleLifecycleIntegrationTest`, `GrowthReportIntegrationTest`, `ExpenseFcrIntegrationTest` | Sửa cân online có version/reason/audit/sync: 18 feature tests và 109 hồi quy liên quan PASS (05/10/2026). ADG/FCR/history/export, migration/replay cũ, review fixes và package đã kiểm chứng. Full Core + rerun đúng fixture schema: latest 320 suite/2157 test, 2134 PASS/23 opt-in skip/0 failure/error; lượt full ban đầu exit1 do 67 cleanup-schema failures, xem growth-record-corrections-handoff.md. FE chưa nghiệm thu correction UI |
 | 09 | Lịch và kết quả tiêm phòng | `/vaccination-schedules`, targets and `/vaccination-records`; `HealthVaccinationIntegrationTest` | Backend reviewed: target snapshots, worker scope, completion, rescheduling, replay and cross-farm constraints covered |
-| 10 | Chẩn đoán sơ bộ bệnh ngoài da bằng ảnh | `/diagnoses/preview`, save/history; Core diagnosis and `AiEntitlementIntegrationTest` suites; AI Service `OnnxEndToEndInferenceTest` | Core contract/storage and real ONNX inference test coverage exist; ENFORCE requires AI_VISION for new inference, not history or saving an existing valid preview. Live Core-to-Vision HTTP/R2 integration remains separate |
-| 11 | AI Agent: tra cứu, tư vấn, đề xuất tác vụ | `/agent/*`; agent and `AiEntitlementIntegrationTest` suites, full Core regression | Bounded reads include UC12 reports through owner-authorized services. ENFORCE requires AI_AGENT for new work; admitted inference can finish after downgrade, while new confirmation/execution rechecks current rights. History and successful replay remain available. Live provider and FE/mobile acceptance pending |
+| 10 | Chẩn đoán sơ bộ bệnh ngoài da bằng ảnh | `/diagnoses/preview`, save/history, `/{id}/image`; DiagnosisAssessment/DiagnosisImage/DiagnosisDownload suites, native ONNX assessment and selector tests | Snapshot warnings (still savable), legacy migration and authenticated private image read implemented; ENFORCE applies to new inference, not history/save/image. Policy evidence uses reused weak-label validation, not clinical validation. FE/mobile and live Core→AI/R2 acceptance remain separate; see diagnosis-assessment-image-access-handoff.md |
+| 11 | AI Agent: tra cứu, tư vấn, đề xuất tác vụ | `/agent/*`; agent and `AiEntitlementIntegrationTest` suites; new `AgentGroundedAdviceIntegrationTest` | Bounded catalog/report reads and generated/fallback advice use existing domain policies. Structured ADVICE rechecks source visibility on save/replay; all new advice in a history response shares one authorization transaction, with denied snapshots returning 403. Review fixes and full Core/package verified 05/10/2026: 2206 PASS/23 opt-in skip/0 failure/error (338 suites). Existing capability/admission/action rules remain; live provider/FE gates are in uc11-grounded-advice-handoff.md |
 | 12 | Báo cáo, thống kê theo quyền | `/reports/*`, farm finance and platform regional stats | Farm-owner backend scope verified 2026-09-29: herd, growth, health, feeding, FCR, finance/sales and PDF/XLSX exports; focused regression 84/84 and full Core 1,197 tests (10 skipped) passed. SUPER_ADMIN scope is limited to regional aggregates. FE/dashboard acceptance remains pending. |
 | 13 | Làm việc ngoại tuyến, đồng bộ hai chiều | `/sync/bootstrap`, changes, push, ack, devices; Sync integration tests | Backend sync surfaces and tests present; real device/offline acceptance pending |
 | 14 | Ghi nhận giao dịch xuất bán | `/sale-transactions/*`; `SaleTransactionIntegrationTest` | Backend reviewed: preview/confirm, amount snapshots, partial sale, replay, concurrent terminal events and audit rollback covered |
@@ -119,3 +121,16 @@ Fresh Boot 4.1.1 package and final independent review/fix verification are compl
 owned reviewer, verification workers and test schemas are no longer active/present.
 See [monthly AI handoff](ai-monthly-usage-handoff.md) for actual evidence and
 separate quota approval, live provider, Gateway and FE/mobile acceptance gates.
+
+## Follow-up 06/10/2026 — UC03/08 và vận hành DB
+
+Owner có PATCH alias membership; không sửa tài khoản dùng chung/role/email/password,
+không thay invitation/scope/seat. Worker có HTTP/Agent READ/grounded ADVICE FCR trong trại;
+confirmation, finance và export PDF/XLSX vẫn owner-only. Focused/linked regression 204 cases
+PASS; migration V92, multi-farm, strict JSON/version/no-op, audit/concurrency/revocation và
+Agent downgrade/replay/history được kiểm chứng. Full Core/package/review cuối ghi riêng,
+không cộng các historical gates thành một command PASS. Xem [handoff](worker-profile-fcr-handoff.md).
+
+Database backup/restore là tooling operator, không UC FE mới. [Runbook](../operations/postgresql-backup-restore-runbook.md)
+và [bằng chứng](../operations/postgresql-restore-verification.md) phân biệt mock, real fixture drill,
+cleanup và production rollout. Không đồng nhất SQL restore với phục hồi R2/Redis/provider/FE/PITR.

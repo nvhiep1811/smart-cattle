@@ -41,12 +41,22 @@ public class CattleCommandGuard {
         if(key==null || key.isBlank() || key.length()>128) throw new AppException(ErrorCode.INVALID_INPUT,"Idempotency-Key (1..128 characters) is required");
         try {
             String hash=HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(json.writeValueAsBytes(request)));
-            var stored=jdbc.query("SELECT request_hash,response::text FROM cattle_command_receipts WHERE farm_id=? AND user_id=? AND method=? AND route=? AND command_key=?",
-                    (r,n)->new String[]{r.getString(1),r.getString(2)},farm,user,method,route,key);
+            var stored=jdbc.query("""
+                    SELECT request_hash,response::text,
+                        response_redacted_at IS NOT NULL OR created_at <= CURRENT_TIMESTAMP-INTERVAL '90 days' AS expired
+                    FROM cattle_command_receipts WHERE farm_id=? AND user_id=? AND method=? AND route=? AND command_key=?
+                    """, (r,n)->new Receipt(r.getString(1),r.getString(2),r.getBoolean(3)),farm,user,method,route,key);
             boolean existingReceipt=!stored.isEmpty();
             if(!stored.isEmpty()) {
-                if(!stored.getFirst()[0].equals(hash)) throw new AppException(ErrorCode.CONFLICT,"Idempotency key was used with a different request");
-                if(stored.getFirst()[1]!=null)return json.readValue(stored.getFirst()[1],type);
+                Receipt receipt=stored.getFirst();
+                if(!receipt.hash().equals(hash)) throw new AppException(ErrorCode.CONFLICT,"Idempotency key was used with a different request");
+                // Legacy sale-preview cleanup erased the response before a redaction marker existed.
+                // Unlike confirmation, a preview cannot be reconstructed by executing the command again.
+                if(receipt.expired() || (receipt.response()==null && "POST".equals(method)
+                        && "/sale-transactions/preview".equals(route))) {
+                    throw new AppException(ErrorCode.IDEMPOTENCY_REPLAY_EXPIRED);
+                }
+                if(receipt.response()!=null)return json.readValue(receipt.response(),type);
             }
             T result=action.get();
             String response=json.writeValueAsString(result);
@@ -62,4 +72,5 @@ public class CattleCommandGuard {
             throw new IllegalStateException("Cannot encode command receipt",e);
         }
     }
+    private record Receipt(String hash, String response, boolean expired) {}
 }

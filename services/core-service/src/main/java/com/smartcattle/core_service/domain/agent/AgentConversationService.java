@@ -20,6 +20,7 @@ import com.smartcattle.core_service.integration.ai.AiFailureEvidence;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.context.i18n.LocaleContextHolder;
 
 import java.util.List;
 import java.util.UUID;
@@ -37,6 +38,8 @@ public class AgentConversationService {
     private final AiUsageService usage;
     private final AgentMessagePersistence persistence;
     private final AgentUsageFailures failures;
+    private final AgentAdviceService advice;
+    private final AgentAdviceSourcePolicy adviceSources;
 
     @Transactional
     public Conversation create(UUID farmId) {
@@ -45,9 +48,11 @@ public class AgentConversationService {
         return conversations.create(farmId, actorId);
     }
 
-    @Transactional(readOnly = true)
     public Conversation get(UUID farmId, UUID id) {
-        return conversations.get(farmId, user(farmId), id);
+        UUID actor = user(farmId);
+        Conversation conversation = conversations.get(farmId, actor, id);
+        adviceSources.requireHistoryVisible(farmId, actor, conversation.messages());
+        return conversation;
     }
 
     public Message send(UUID farmId, UUID conversationId, MessageRequest request, String requestKey) {
@@ -79,7 +84,15 @@ public class AgentConversationService {
                 throw new AppException(ErrorCode.SERVICE_UNAVAILABLE, "Agent planner returned no safe intent");
             }
             plannerFinished = true;
-            AgentTurn turn = turn(farmId, intent);
+            AgentTurn turn;
+            if (intent.kind() == ReplyKind.ADVICE) {
+                var context = advice.prepare(farmId, userId, intent);
+                // Planner already dispatched. Generator NO_DISPATCH cannot erase that evidence;
+                // if result finalization fails after a possible second call, retain UNKNOWN.
+                evidence = AiFailureEvidence.UNKNOWN;
+                var result = advice.generate(prompt, LocaleContextHolder.getLocale().getLanguage(), context);
+                turn = new AgentTurn(ReplyKind.ADVICE, null, result.content(), result.data(), result.sources());
+            } else turn = turn(farmId, intent);
             user(farmId);
             return persistence.complete(handle, conversationId, prompt, turn);
         } catch (RuntimeException error) {
@@ -97,10 +110,7 @@ public class AgentConversationService {
                 yield new AgentTurn(ReplyKind.READ, result.toolName(), result.reply(),
                         result.data(), result.sources());
             }
-            case ADVICE -> noToolTurn(intent, ReplyKind.ADVICE,
-                    "Thông tin chỉ mang tính tham khảo; hãy đối chiếu dữ liệu thực tế. "
-                            + "Nếu liên quan sức khỏe bò, hãy tham khảo bác sĩ thú y; "
-                            + "tôi không kết luận bệnh hoặc kê thuốc.");
+            case ADVICE -> throw new IllegalStateException("Advice requires grounded orchestration");
             case CLARIFICATION -> noToolTurn(intent, ReplyKind.CLARIFICATION,
                     "Vui lòng cung cấp " + missingField(intent.missingField()) + " để tôi hỗ trợ chính xác hơn.");
             case UNSUPPORTED -> noToolTurn(intent, ReplyKind.UNSUPPORTED,

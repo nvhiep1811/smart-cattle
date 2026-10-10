@@ -1,5 +1,11 @@
 # Phase 3A — AI Agent contract and implementation boundary
 
+**Bổ sung 05/10/2026:** có `barn.list/get`, `production_batch.list/get` và nhánh
+ADVICE sinh lời giải thích từ một snapshot đọc đã kiểm quyền. Đọc
+[contract/handoff grounded advice](uc11-grounded-advice-handoff.md) cho dữ liệu mới,
+fallback, quota, replay và quyền trên nguồn. Checkpoint cũ bên dưới không tự chứng minh
+lát cắt mới đã qua full regression hay nghiệm thu FE/provider.
+
 Trạng thái: 3A.1 đã triển khai backend chỉ đọc; 3A.2 đã triển khai proposal có cấu trúc; 3A.3 hiện hỗ trợ tám tool xác nhận qua bản nháp ngôn ngữ tự nhiên (xem mục 4). Kết quả 949 pass và smoke `gemini-3.6-flash` 6/6 bên dưới là bằng chứng của lượt ngày 27/09/2026, trước khi mở rộng tám tool; không được xem là kiểm chứng live cho chúng. Action route vẫn mặc định tắt; luồng FE và độ ổn định provider dài hạn chưa được chốt.
 
 Tài liệu này là ranh giới kỹ thuật cho Phase 3A. BCKL.pdf là tài liệu tham khảo;
@@ -52,6 +58,8 @@ Các nhóm tra cứu hiện có gồm:
 
 - Tra cứu cá thể bò, lịch sử và trạng thái vòng đời.
 - Tra cứu tăng trưởng, ADG, thức ăn và FCR theo phạm vi được phép.
+  FCR READ/grounded ADVICE là chỉ số tác nghiệp owner/worker trong đúng trại; export,
+  xác nhận completeness và báo cáo tài chính vẫn owner-only. Thiếu evidence giữ tỷ lệ null/lý do.
 - Tra cứu lịch cho ăn, chăm sóc, tiêm phòng, công việc và thông báo.
 - Tra cứu chi phí, doanh thu/ước tính và báo cáo tóm tắt.
 - Tra cứu kết quả hỗ trợ chẩn đoán hình ảnh và lịch sử theo dõi.

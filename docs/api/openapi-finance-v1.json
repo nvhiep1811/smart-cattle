@@ -3,7 +3,7 @@
   "info": {
     "title": "SmartCattle Expense and FCR API",
     "version": "1.0.0",
-    "description": "Phase1D.3 expense and FCR mapping from current source. Final acceptance review remains pending."
+    "description": "Recorded expenses and operational FCR. FCR GET is farm owner/worker; totals, completeness confirmation and report export retain their owner-only authorization. FE acceptance remains separate."
   },
   "servers": [
     {

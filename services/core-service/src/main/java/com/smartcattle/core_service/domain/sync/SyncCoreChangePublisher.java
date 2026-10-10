@@ -13,6 +13,7 @@ import com.smartcattle.core_service.domain.operations.vaccination.VaccinationDto
 import com.smartcattle.core_service.domain.operations.vaccination.VaccinationDtos.VaccinationSchedule;
 import com.smartcattle.core_service.domain.operations.vaccination.VaccinationDtos.VaccinationTarget;
 import com.smartcattle.core_service.domain.operations.work.WorkService.WorkTask;
+import com.smartcattle.core_service.domain.operations.shared.OperationsChangePublisher;
 import com.smartcattle.core_service.domain.sync.SyncChange.EntityType;
 import com.smartcattle.core_service.domain.sync.SyncChange.Operation;
 import java.util.Objects;
@@ -27,7 +28,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 @RequiredArgsConstructor
 @Transactional(propagation = Propagation.MANDATORY)
-public class SyncCoreChangePublisher {
+public class SyncCoreChangePublisher implements OperationsChangePublisher {
     private final SyncCoreProjectionMapper projections;
     private final SyncOperationProjectionMapper operationProjections;
     private final SyncChangeJournal journal;

@@ -3,7 +3,7 @@
   "info": {
     "title": "SmartCattle FCR API",
     "version": "1.0.0",
-    "description": "Current FCR contract. Farm-owner authorization is enforced; FCR is a nonfinancial batch metric."
+    "description": "Operational FCR GET permits active farm owners and workers. Feed completeness confirmation and report export remain owner-only. FCR is a nonfinancial batch metric."
   },
   "servers": [
     {
@@ -109,7 +109,7 @@
         ],
         "operationId": "assessBatchFcr",
         "summary": "Assess FCR for a production batch",
-        "description": "Only the farm owner may read this nonfinancial metric. Historical [from,to), maximum 366 days. Only ACTIVE batch feed counts, never barn inference. Exact boundary weights and stable known membership required. Returns 200 with null ratio and reasons when ineligible; does not invent missing samples.",
+        "description": "Active farm owners and workers may read this nonfinancial metric within their farm. Confirmation and PDF/XLSX exports remain owner-only. Historical [from,to), maximum 366 days. Only ACTIVE batch feed counts, never barn inference. Exact boundary weights and stable known membership required. Returns 200 with null ratio and reasons when ineligible; does not invent missing samples or confirm completeness.",
         "parameters": [
           {
             "name": "from",

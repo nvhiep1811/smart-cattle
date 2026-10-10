@@ -12,5 +12,9 @@ public final class DiagnosisDtos {
                                   Instant createdAt, Instant expiresAt, boolean canSave) { }
 
     public record DiagnosisRecordResponse(UUID id, UUID cattleId, UUID previewId,
-                                          VisionResult result, Instant analyzedAt, Instant createdAt) { }
+                                          VisionResult result, Instant analyzedAt, Instant createdAt, String imagePath) {
+        public DiagnosisRecordResponse(UUID id, UUID cattleId, UUID previewId,VisionResult result,Instant analyzedAt,Instant createdAt) {
+            this(id,cattleId,previewId,result,analyzedAt,createdAt,"/api/v1/diagnoses/"+id+"/image");
+        }
+    }
 }

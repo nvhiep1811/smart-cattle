@@ -10,12 +10,20 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB must be set in production}
       POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER must be set in production}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in production}
+      POSTGRES_RUNTIME_USER: ${POSTGRES_RUNTIME_USER:?Separate runtime user must be set in production}
+      POSTGRES_RUNTIME_PASSWORD: ${POSTGRES_RUNTIME_PASSWORD:?Separate runtime password must be set in production}
+      POSTGRES_MIGRATION_USER: ${POSTGRES_MIGRATION_USER:?Separate migration user must be set in production}
+      POSTGRES_MIGRATION_PASSWORD: ${POSTGRES_MIGRATION_PASSWORD:?Separate migration password must be set in production}
+      POSTGRES_BACKUP_USER: ${POSTGRES_BACKUP_USER:?Separate backup user must be set in production}
+      POSTGRES_BACKUP_PASSWORD: ${POSTGRES_BACKUP_PASSWORD:?Separate backup password must be set in production}
     ports:
       # Bound strictly to localhost in production to prevent public database scanning
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ../postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - ../postgres/initialize-roles.sh:/docker-entrypoint-initdb.d/02-roles.sh:ro
+      - ../postgres/roles.sql:/opt/smartcattle/roles.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:?POSTGRES_USER must be set in production} -d ${POSTGRES_DB:?POSTGRES_DB must be set in production}"]
       interval: 10s
@@ -79,8 +87,10 @@ services:
     stop_grace_period: 30s
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:?POSTGRES_DB must be set in production}
-      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:?POSTGRES_USER must be set in production}
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in production}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_RUNTIME_USER:?Separate runtime user must be set in production}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_RUNTIME_PASSWORD:?Separate runtime password must be set in production}
+      SPRING_FLYWAY_USER: ${POSTGRES_MIGRATION_USER:?Separate migration user must be set in production}
+      SPRING_FLYWAY_PASSWORD: ${POSTGRES_MIGRATION_PASSWORD:?Separate migration password must be set in production}
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: 6379
       SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD must be set in production}
@@ -95,8 +105,12 @@ services:
       APP_AI_REQUEST_TIMEOUT: ${APP_AI_REQUEST_TIMEOUT:-4s}
       APP_AI_MAX_CONCURRENT_CALLS: ${APP_AI_MAX_CONCURRENT_CALLS:-2}
       APP_AI_MAX_RESPONSE_BYTES: ${APP_AI_MAX_RESPONSE_BYTES:-65536}
+      APP_AI_REQUIRE_INPUT_GATE: ${APP_AI_REQUIRE_INPUT_GATE:-false}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.6-flash}
+      GEMINI_CONNECT_TIMEOUT: ${GEMINI_CONNECT_TIMEOUT:-PT3S}
+      GEMINI_REQUEST_TIMEOUT: ${GEMINI_REQUEST_TIMEOUT:-PT10S}
+      GEMINI_MAX_CONCURRENT_CALLS: ${GEMINI_MAX_CONCURRENT_CALLS:-8}
       PAYOS_ENABLED: ${PAYOS_ENABLED:-false}
       PAYOS_BASE_URL: ${PAYOS_BASE_URL:-https://api-merchant.payos.vn}
       PAYOS_CLIENT_ID: ${PAYOS_CLIENT_ID:-}
@@ -124,6 +138,7 @@ services:
       SUPPORT_EMAIL_TO: ${SUPPORT_EMAIL_TO:?SUPPORT_EMAIL_TO must be set in production}
       APP_PUBLIC_WEB_ORIGIN: ${APP_PUBLIC_WEB_ORIGIN:?APP_PUBLIC_WEB_ORIGIN must be set in production}
       EMAIL_DEFAULT_LOCALE: ${EMAIL_DEFAULT_LOCALE:-vi}
+      EMAIL_DEFAULT_TIME_ZONE: ${EMAIL_DEFAULT_TIME_ZONE:-Asia/Ho_Chi_Minh}
       EMAIL_OUTBOX_DELIVERY_ENABLED: ${EMAIL_OUTBOX_DELIVERY_ENABLED:?EMAIL_OUTBOX_DELIVERY_ENABLED must be set in production}
       EMAIL_OUTBOX_ENCRYPTION_KEY: ${EMAIL_OUTBOX_ENCRYPTION_KEY:?EMAIL_OUTBOX_ENCRYPTION_KEY must be set in production}
       EMAIL_OUTBOX_POLL_DELAY: ${EMAIL_OUTBOX_POLL_DELAY:-PT30S}
@@ -259,10 +274,17 @@ services:
       AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:?AI_SERVICE_TOKEN must be set in production}
       AI_MODEL_PATH: ${AI_MODEL_PATH:-/app/src/ai_service/models/smartcattle_skin_1.0.0.onnx}
       AI_MODEL_METADATA_PATH: ${AI_MODEL_METADATA_PATH:-/app/src/ai_service/models/smartcattle_skin_1.0.0.json}
+      AI_INPUT_GATE_MODE: ${AI_INPUT_GATE_MODE:-OFF}
+      AI_SCOPE_GATE_MODEL_PATH: ${AI_SCOPE_GATE_MODEL_PATH:-}
+      AI_SCOPE_GATE_METADATA_PATH: ${AI_SCOPE_GATE_METADATA_PATH:-}
+      AI_SCOPE_GATE_POLICY_PATH: ${AI_SCOPE_GATE_POLICY_PATH:-}
+      AI_SCOPE_GATE_THREADS: ${AI_SCOPE_GATE_THREADS:-1}
       AI_MAX_FILE_BYTES: ${AI_MAX_FILE_BYTES:-10485760}
       AI_MAX_REQUEST_BYTES: ${AI_MAX_REQUEST_BYTES:-11534336}
       AI_MAX_IMAGE_PIXELS: ${AI_MAX_IMAGE_PIXELS:-20000000}
       AI_MAX_INFLIGHT_REQUESTS: ${AI_MAX_INFLIGHT_REQUESTS:-1}
+    volumes:
+      - ../../services/ai-service/src/ai_service/models:/app/src/ai_service/models:ro
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/ai/ready"]
       interval: 15s
@@ -281,28 +303,18 @@ services:
         reservations:
           memory: 512M
 
-  web-admin-builder:
+  gateway:
+    image: smartcattle-gateway:${GATEWAY_IMAGE_TAG:?GATEWAY_IMAGE_TAG must identify a unique release}
     build:
       context: ../..
       dockerfile: apps/web-admin/Dockerfile
-      target: builder
-    container_name: smartcattle-web-builder
-    restart: "no"
-    command: sh -c "cp -r /app/apps/web-admin/dist/. /output/"
-    volumes:
-      - web_static_data:/output
-
-  gateway:
-    image: nginx:1.30.4-alpine3.24
+      target: gateway
     container_name: smartcattle-gateway
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
     ports:
       - "80:80"
-    volumes:
-      - ../nginx/nginx.prod.conf:/etc/nginx/nginx.conf:ro
-      - web_static_data:/usr/share/nginx/html:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -310,12 +322,8 @@ services:
         condition: service_healthy
       core-service:
         condition: service_healthy
-      ai-service:
-        condition: service_healthy
-      web-admin-builder:
-        condition: service_completed_successfully
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/health"]
+      test: ["CMD", "wget", "-qO-", "-T", "4", "http://127.0.0.1/ready"]
       interval: 15s
       timeout: 5s
       retries: 3
@@ -335,7 +343,6 @@ volumes:
   postgres_data:
   redis_data:
   clamav_data:
-  web_static_data:
 
 networks:
   default:

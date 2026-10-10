@@ -12,6 +12,7 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.util.HashMap;
+import java.time.Instant;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -39,8 +40,8 @@ public class SmtpPasswordResetDelivery implements PasswordResetDelivery {
 
     @Async("mailExecutor")
     @Override
-    public CompletableFuture<Void> send(String email, String token) {
-        if (!available()) {
+    public CompletableFuture<Void> send(String email, String token, Instant expiresAt) {
+        if (!available() || expiresAt == null || !expiresAt.isAfter(Instant.now())) {
             return CompletableFuture.failedFuture(new AppException(ErrorCode.SERVICE_UNAVAILABLE));
         }
         try {
@@ -48,7 +49,7 @@ public class SmtpPasswordResetDelivery implements PasswordResetDelivery {
             secrets.put("token", token);
             if (!resetUrl.isBlank()) secrets.put("actionUrl", resetUrl + "#token=" + token);
             EmailTemplateRequest request = new EmailTemplateRequest(EmailTemplate.PASSWORD_RESET,
-                    email, Locale.forLanguageTag(properties.defaultLocale()), Map.of(), secrets, null);
+                    email, Locale.forLanguageTag(properties.defaultLocale()), Map.of(), secrets, expiresAt);
             sender.send(renderer.render(request));
             return CompletableFuture.completedFuture(null);
         } catch (RuntimeException ignored) {

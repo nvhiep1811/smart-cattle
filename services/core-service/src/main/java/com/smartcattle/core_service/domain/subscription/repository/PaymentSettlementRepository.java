@@ -105,6 +105,10 @@ public class PaymentSettlementRepository {
         if (updated == 1) {
             jdbc.update("UPDATE subscription_payment_events SET state='APPLIED',processed_at=? WHERE id=? AND state='VERIFIED'",
                     appliedAt, settlement.eventId());
+            // Payment application resolves the purchase lock, not the provider dispatch state.
+            // Keep this in the same transaction as entitlement, settlement and receipt publication.
+            jdbc.update("UPDATE subscription_orders SET settlement_applied_at=? WHERE id=?",
+                    appliedAt, settlement.orderId());
         }
     }
 

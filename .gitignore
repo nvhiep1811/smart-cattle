@@ -63,6 +63,9 @@ credentials/
 /.superpowers/farm-workload/
 # Local attachment verification captures can contain fixture JWTs; handoff summaries live in docs/api.
 /.superpowers/attachments/
+# Local verification process receipts and rendered browser evidence.
+/.superpowers/observe-verification/
+/output/playwright/
 
 # ==================================================
 # Logs

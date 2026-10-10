@@ -1,5 +1,7 @@
 # Phase 1E.1 — Vision foundation checkpoint
 
+> **Cập nhật 06/10/2026:** Contract runtime thêm `inputAssessment` (ACCEPTED hoặc NOT_CHECKED) bên cạnh assessment chất lượng. [Gate đối tượng](vision-input-scope-gate-handoff.md) là pipeline ONNX riêng, mặc định OFF; chưa có model gate nghiệm thu. Các mô tả foundation bên dưới không phải bằng chứng ENFORCE đang hoạt động.
+
 > **Cập nhật 2026-09-23:** AI Service hiện có backend ONNX `smartcattle_skin_1.0.0.onnx` và metadata đi kèm; `ai_service.main:app` nạp model qua `create_default_backend`. Các mô tả “chưa có backend/model” bên dưới là checkpoint lịch sử của giai đoạn foundation và được thay thế bởi trạng thái hiện tại này. Việc gọi xuyên suốt Core → AI Service → lưu lịch sử → giao diện vẫn cần smoke test tích hợp.
 
 Entrypoint `ai_service.main:app` đã sử dụng `ai_service.application:create_app`; các demo ngoài phạm vi đã bị loại bỏ. Bản source này đã qua build image và smoke Uvicorn trong container kiểm thử riêng. Không suy ra container triển khai hiện có đã được thay image hoặc cập nhật cấu hình tương ứng.
@@ -42,7 +44,7 @@ Lỗi có envelope `code`, `message`, `data: null`. Không trả nhãn/confidenc
 
 Backend được tạo một lần khi app bắt đầu lifespan và được đóng khi lifespan kết thúc. Khởi tạo, suy luận và đóng backend chạy qua thread pool. Ảnh RGB truyền vào backend được đóng sau suy luận kể cả khi lỗi; backend không được giữ ảnh này để sử dụng sau khi trả về. Entrypoint hiện nạp ONNX backend mặc định; nếu thiếu artifact hoặc khởi tạo thất bại, readiness vẫn không sẵn sàng. Test double chỉ được truyền qua `backend_factory`, không có biến môi trường bật kết quả giả.
 
-Backend trả `predicted_label`, `confidence`, `model_version`; runtime kiểm tra schema nghiêm ngặt trước khi tạo kết quả. Nhãn ngoài LSD/HEALTHY, confidence ngoài 0–100 hoặc không hữu hạn, phiên bản rỗng, trường thiếu/thừa đều bị từ chối với500 INFERENCE_FAILED. Lỗi backend cũng trả mã này, không đưa exception hoặc đường dẫn nội bộ ra response.
+Backend trả `predicted_label`, `confidence`, `model_version`, cùng optional internal `quality_metrics`; runtime kiểm tra schema nghiêm ngặt, không đưa internal field ra public ngoài `assessment.quality_metrics`. Nhãn ngoài LSD/HEALTHY, confidence ngoài 0–100 hoặc không hữu hạn, phiên bản rỗng, trường thiếu/thừa đều bị từ chối với500 INFERENCE_FAILED. Lỗi backend cũng trả mã này, không đưa exception hoặc đường dẫn nội bộ ra response.
 
 Response thành công có `code: SUCCESS`, `message` và `data` gồm:
 
@@ -56,6 +58,9 @@ Response thành công có `code: SUCCESS`, `message` và `data` gồm:
 | is_healthy | true khi nhãn là HEALTHY; không khẳng định cá thể hoàn toàn khỏe mạnh |
 | processing_time_ms | Thời gian decode, suy luận và xử lý kết quả nội bộ; không bao gồm upload hoặc toàn bộ độ trễ Core/mobile |
 | disclaimer | Giới hạn hỗ trợ sơ bộ, không phải chẩn đoán lâm sàng hoặc khuyến nghị điều trị |
+| assessment | Operational warning snapshot; public field thứ chín. NEEDS_REVIEW không đổi label/confidence. Policy thiếu/sai identity không trả NO_WARNING. |
+
+Ngày 05/10/2026: xem [bàn giao UC10](diagnosis-assessment-image-access-handoff.md) và [policy candidate](../ai/diagnosis-assessment-policy-v1.md). Dùng Pillow/NumPy đo crop hiện có, không thêm OpenCV/OOD detector hay thay pipeline/model. Triển khai Core tương thích trước AI.
 
 Readiness trả503 MODEL_NOT_READY khi chưa có backend hoặc khởi tạo thất bại. Khi có backend nhưng chưa cấu hình token, readiness trả503 SERVICE_NOT_CONFIGURED; chỉ khi cả hai sẵn sàng mới trả200. Khởi tạo thất bại không làm liveness tự chuyển thành thất bại.
 

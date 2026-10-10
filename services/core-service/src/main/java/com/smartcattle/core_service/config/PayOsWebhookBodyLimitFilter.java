@@ -10,11 +10,13 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.UriUtils;
 
 /** Bounds public payOS webhook input before Spring MVC parses it as JSON. */
 @Component
@@ -62,7 +64,8 @@ public class PayOsWebhookBodyLimitFilter extends OncePerRequestFilter {
     private String requestPath(HttpServletRequest request) {
         String requestUri = Objects.requireNonNullElse(request.getRequestURI(), "");
         String contextPath = Objects.requireNonNullElse(request.getContextPath(), "");
-        return requestUri.startsWith(contextPath) ? requestUri.substring(contextPath.length()) : requestUri;
+        String path = requestUri.startsWith(contextPath) ? requestUri.substring(contextPath.length()) : requestUri;
+        return UriUtils.decode(path, StandardCharsets.UTF_8);
     }
 
     private byte[] readBounded(ServletInputStream input) throws IOException {

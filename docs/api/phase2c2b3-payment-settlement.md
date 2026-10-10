@@ -45,6 +45,13 @@ evidence remains visible without blocking the next order. V28 adjusts the
 unresolved-order index accordingly; farm-locked application logic still blocks
 orders while a prior payment is unresolved.
 
+V97 additionally resolves APPLIED orders left in CREATING or
+RECONCILIATION_REQUIRED without fabricating a provider link. V98/V99 allow a
+replacement checkout after server-validated terminal-unpaid evidence, preserving
+the first resolution separately from mutable provider observations. A later
+UNDERPAID/PAID observation remains writable and can enter recovery; verified
+unapplied money and partial-paid/unknown outcomes still block new preparation.
+
 ## Recovery from provider GET
 
 `POST /api/v1/farms/{farmId}/subscription/orders/{orderId}/reconcile` performs
@@ -64,11 +71,17 @@ is fabricated from GET data.
 - **RENEW:** the selected plan must equal the current effective paid plan; the
   purchased calendar-month period is appended to the existing expiry in
   `Asia/Ho_Chi_Minh`.
+  If application is delayed past the natural expiry of the persisted, still-current
+  basis, a full purchased period starts at application time. Previously purchased
+  queued changes are shifted without reducing their duration.
 - **CHANGE:** a different paid plan is scheduled at the current term end, with
   no prorated credit or deduction. Further paid changes are queued after the
   last scheduled paid term; paying twice for the same target plan extends that
   plan for both purchased terms. `SubscriptionChangeScheduler` activates each
   recorded change only after its effective time.
+  For the same naturally expired basis, the new term starts no earlier than
+  application time or the end of already purchased queued terms. Neither late
+  operation silently replaces a different current paid subscription.
 
 Farm and active-subscription rows are locked before applying the entitlement.
 The settlement worker retries failed applications, and a scheduled change has

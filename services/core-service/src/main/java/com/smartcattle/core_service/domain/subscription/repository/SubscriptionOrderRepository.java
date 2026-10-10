@@ -54,14 +54,19 @@ public class SubscriptionOrderRepository {
                     SELECT 1
                     FROM subscription_orders o
                     WHERE o.farm_id=?
-                      AND (
-                          o.status IN ('PREPARED','CREATING','RECONCILIATION_REQUIRED')
-                          OR (o.status='PENDING' AND NOT EXISTS (
-                              SELECT 1
-                              FROM subscription_payment_settlements s
-                              WHERE s.subscription_order_id=o.id AND s.status='APPLIED'
-                          ))
+                      AND o.status IN ('PREPARED','CREATING','PENDING','RECONCILIATION_REQUIRED')
+                      AND NOT EXISTS (
+                          SELECT 1
+                          FROM subscription_payment_settlements s
+                          WHERE s.subscription_order_id=o.id AND s.status='APPLIED'
                       )
+                      AND (EXISTS (
+                          SELECT 1 FROM subscription_payment_settlements s
+                          WHERE s.subscription_order_id=o.id AND s.status IN ('VERIFIED_PENDING_APPLY','RETRYABLE')
+                      ) OR NOT COALESCE(
+                          o.provider_observation->>'status' IN ('CANCELLED','EXPIRED','FAILED')
+                          AND o.provider_observation->'amountPaid'='0'::jsonb
+                          AND o.provider_observation->'amountRemaining'=o.provider_observation->'amount', false))
                 )
                 """, Boolean.class, farm));
     }

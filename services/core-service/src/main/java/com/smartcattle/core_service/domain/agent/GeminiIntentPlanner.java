@@ -6,26 +6,26 @@ import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.integration.ai.AiFailureEvidence;
 import com.smartcattle.core_service.integration.ai.AiProviderFailure;
+import com.smartcattle.core_service.integration.ai.gemini.GeminiTransport;
+import jakarta.annotation.PreDestroy;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.net.URI;
 import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
 @Component
-public class GeminiIntentPlanner implements AgentIntentPlanner {
+public class GeminiIntentPlanner implements AgentIntentPlanner, AutoCloseable {
     private static final String INSTRUCTION = """
             You classify a SmartCattle user request, without granting access or executing actions.
             Return one object with kind, toolName and arguments only.
             READ tools: cattle.get and cattle.growth need arguments.resourceId as an exact UUID;
             cattle.list needs arguments.search as a cattle code or breed.
+            barn.list and production_batch.list need empty arguments; barn.get and production_batch.get
+            need an exact resourceId UUID and retrieve the existing barn or production batch.
             Feeding, care and vaccination schedules and result records, work tasks and personal notifications
             may be read using the exact toolName values in the response schema.
             A .get tool needs arguments.resourceId as an exact UUID; an operations .list needs empty arguments.
@@ -41,7 +41,10 @@ public class GeminiIntentPlanner implements AgentIntentPlanner {
             arguments.resourceId as a production batch UUID plus YYYY-MM-DDTHH:mm:ss from/to
             for a closed historical period. sale.transaction.list/get are owner-only.
             For a request for all history, custom date ranges or unsupported filters, use CLARIFICATION or UNSUPPORTED.
-            ADVICE is general reference guidance, not a diagnosis or treatment prescription.
+            ADVICE is reference guidance, not a diagnosis or treatment prescription.
+            Use toolName none and empty arguments for general advice. For advice about recorded data,
+            choose exactly one READ tool and the same validated arguments as READ. Never read additional
+            financial data implicitly. Missing object identifiers or period dates require CLARIFICATION.
             CLARIFICATION uses toolName none and arguments.missingField from OBJECT, DATE, TIME, SCOPE, QUANTITY, RESULT.
             UNSUPPORTED uses toolName none and empty arguments for create/change/delete, payment,
             clinical diagnosis, cross-farm access or other unsupported functions.
@@ -57,6 +60,7 @@ public class GeminiIntentPlanner implements AgentIntentPlanner {
                             "READ", "ADVICE", "CLARIFICATION", "UNSUPPORTED")),
                     "toolName", Map.of("type", "string", "enum", List.of(
                             "cattle.get", "cattle.list", "cattle.growth",
+                            "barn.list", "barn.get", "production_batch.list", "production_batch.get",
                             "feeding.schedule.list", "feeding.schedule.get",
                             "care.schedule.list", "care.schedule.get",
                             "vaccination.schedule.list", "vaccination.schedule.get",
@@ -81,30 +85,30 @@ public class GeminiIntentPlanner implements AgentIntentPlanner {
 
     private final ObjectMapper json;
     private final GeminiIntentDecoder decoder;
-    private final String apiKey;
-    private final String model;
-    private final HttpClient http;
-    private final URI endpoint;
-    private final GeminiCallGuard guard = new GeminiCallGuard();
+    private final GeminiTransport transport;
+    private final boolean ownsTransport;
 
     @Autowired
+    public GeminiIntentPlanner(ObjectMapper json, GeminiIntentDecoder decoder, GeminiTransport transport) {
+        this(json, decoder, transport, false);
+    }
+
     public GeminiIntentPlanner(ObjectMapper json, GeminiIntentDecoder decoder,
-                               @Value("${GEMINI_API_KEY:}") String apiKey,
-                               @Value("${GEMINI_MODEL:gemini-3.6-flash}") String model) {
-        this(json, decoder, apiKey, model,
-                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build(),
-                URI.create("https://generativelanguage.googleapis.com/v1beta/models/"
-                        + model + ":generateContent"));
+                               String apiKey, String model) {
+        this(json, decoder, GeminiTransport.create(apiKey, model, Duration.ofSeconds(3), Duration.ofSeconds(10), 8), true);
     }
 
     GeminiIntentPlanner(ObjectMapper json, GeminiIntentDecoder decoder, String apiKey,
                         String model, HttpClient http, URI endpoint) {
+        this(json, decoder, new GeminiTransport(http, endpoint, apiKey, model, Duration.ofSeconds(10), 8, false), true);
+    }
+
+    private GeminiIntentPlanner(ObjectMapper json, GeminiIntentDecoder decoder, GeminiTransport transport,
+                                boolean ownsTransport) {
         this.json = json;
         this.decoder = decoder;
-        this.apiKey = apiKey;
-        this.model = model;
-        this.http = http;
-        this.endpoint = endpoint;
+        this.transport = transport;
+        this.ownsTransport = ownsTransport;
     }
 
     @Override
@@ -118,38 +122,22 @@ public class GeminiIntentPlanner implements AgentIntentPlanner {
             throw new AiProviderFailure(ErrorCode.INVALID_INPUT, "Invalid agent message",
                     AiFailureEvidence.NO_DISPATCH);
         }
-        if (apiKey == null || apiKey.isBlank() || model == null
-                || !model.matches("[A-Za-z0-9._-]{1,80}")) {
+        if (!transport.isConfigured()) {
             throw new AiProviderFailure(ErrorCode.SERVICE_UNAVAILABLE, "Agent planner is not configured",
                     AiFailureEvidence.NO_DISPATCH);
         }
-        HttpRequest request;
-        try {
-            request = HttpRequest.newBuilder(endpoint)
-                    .timeout(Duration.ofSeconds(10))
-                    .header("Content-Type", "application/json")
-                    .header("x-goog-api-key", apiKey)
-                    .POST(HttpRequest.BodyPublishers.ofString(payload(withHistory(userMessage, priorUserMessages)),
-                            StandardCharsets.UTF_8))
-                    .build();
-        } catch (RuntimeException exception) {
-            throw new AiProviderFailure(ErrorCode.SERVICE_UNAVAILABLE, "Agent planner is not configured",
-                    AiFailureEvidence.NO_DISPATCH);
-        }
-        return guard.execute(() -> {
-            HttpResponse<byte[]> response = GeminiHttpExchange.send(http, request, 65536);
-            if (response.statusCode() != 200) {
-                throw new AiProviderFailure(ErrorCode.SERVICE_UNAVAILABLE,
-                        "Agent planner is temporarily unavailable", AiFailureEvidence.COMPLETE_NO_RESULT);
-            }
+        return transport.generate(payload(withHistory(userMessage, priorUserMessages)), 65536, response -> {
             try {
-                return decoder.decode(new String(response.body(), StandardCharsets.UTF_8));
+                return decoder.decode(response);
             } catch (AppException exception) {
                 throw new AiProviderFailure(exception.getErrorCode(), exception.getMessage(),
                         AiFailureEvidence.COMPLETE_NO_RESULT);
             }
         });
     }
+
+    @Override @PreDestroy
+    public void close() { if (ownsTransport) transport.close(); }
 
     private static String withHistory(String current, List<String> history) {
         if (history == null || history.isEmpty() || current.length() > 1300) return current;
@@ -174,8 +162,9 @@ public class GeminiIntentPlanner implements AgentIntentPlanner {
                         "thinkingConfig", Map.of("thinkingLevel", "LOW")));
         try {
             return json.writeValueAsString(body);
-        } catch (JsonProcessingException exception) {
-            throw new IllegalStateException("Cannot encode agent request", exception);
+        } catch (JsonProcessingException | RuntimeException exception) {
+            throw new AiProviderFailure(ErrorCode.SERVICE_UNAVAILABLE, "Cannot encode agent request",
+                    AiFailureEvidence.NO_DISPATCH);
         }
     }
 }

@@ -1,6 +1,8 @@
 package com.smartcattle.core_service.domain.agent;
 
 import com.smartcattle.core_service.domain.agent.AgentDtos.ReplyKind;
+import com.smartcattle.core_service.common.exception.AppException;
+import com.smartcattle.core_service.common.exception.ErrorCode;
 
 /** Structured model output. None of these values grants authority. */
 public record AgentIntent(ReplyKind kind, String toolName, String resourceId, String search,
@@ -12,5 +14,11 @@ public record AgentIntent(ReplyKind kind, String toolName, String resourceId, St
 
     public String cattleId() {
         return resourceId;
+    }
+
+    public AgentIntent asRead() {
+        if (kind != ReplyKind.ADVICE) throw new AppException(ErrorCode.INVALID_INPUT, "Expected scoped advice");
+        GeminiIntentDecoder.validateRead(this);
+        return new AgentIntent(ReplyKind.READ, toolName, resourceId, search, from, to, unreadOnly, missingField);
     }
 }

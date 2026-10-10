@@ -6,6 +6,7 @@ import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.common.paging.PageResponse;
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.CreateRequest;
+import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.ProfileRequest;
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.StatusRequest;
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.WorkerView;
 import com.smartcattle.core_service.domain.farm.service.FarmWorkerService;
@@ -71,6 +72,15 @@ public class FarmWorkerController {
         checkSelector(farmId, selectedFarm);
         return ApiResponse.success("SUCCESS", "Worker status updated",
                 workers.changeStatus(farmId, membershipId, request));
+    }
+
+    @PatchMapping("/{membershipId}/profile")
+    @RateLimit(limit = 30, durationSeconds = 60, actorScoped = true, keyPrefix = "worker_profile:")
+    public ApiResponse<WorkerView> updateProfile(@PathVariable UUID farmId, @PathVariable UUID membershipId,
+            @RequestHeader("X-Farm-Id") UUID selectedFarm, @Valid @RequestBody ProfileRequest request) {
+        checkSelector(farmId, selectedFarm);
+        return ApiResponse.success("SUCCESS", "Worker profile updated",
+                workers.updateProfile(farmId, membershipId, request));
     }
 
     private void checkSelector(UUID farmId, UUID selectedFarm) {

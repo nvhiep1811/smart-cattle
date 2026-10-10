@@ -4,6 +4,12 @@ server:
     context-path: /api/${API_VERSION:v1}
 
 spring:
+  servlet:
+    multipart:
+      # Transport ceiling covers the supported 10 MiB diagnosis maximum;
+      # per-domain validation still enforces the default 5 MiB image limit.
+      max-file-size: 10MB
+      max-request-size: 12MB
   application:
     name: core-service
   threads:
@@ -58,6 +64,11 @@ spring:
 
 app:
   ai:
+    require-input-gate: ${APP_AI_REQUIRE_INPUT_GATE:false}
+    gemini:
+      connect-timeout: ${GEMINI_CONNECT_TIMEOUT:PT3S}
+      request-timeout: ${GEMINI_REQUEST_TIMEOUT:PT10S}
+      max-concurrent-calls: ${GEMINI_MAX_CONCURRENT_CALLS:8}
     usage:
       deadline: ${AI_USAGE_DEADLINE:PT15M}
       poll-delay: ${AI_USAGE_POLL_DELAY:PT1M}
@@ -69,6 +80,7 @@ app:
     support-to: ${SUPPORT_EMAIL_TO:}
     public-web-origin: ${APP_PUBLIC_WEB_ORIGIN:}
     default-locale: ${EMAIL_DEFAULT_LOCALE:vi}
+    default-time-zone: ${EMAIL_DEFAULT_TIME_ZONE:Asia/Ho_Chi_Minh}
     outbox:
       delivery-enabled: ${EMAIL_OUTBOX_DELIVERY_ENABLED:false}
       encryption-key: ${EMAIL_OUTBOX_ENCRYPTION_KEY:}

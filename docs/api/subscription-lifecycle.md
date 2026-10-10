@@ -49,7 +49,9 @@ not proof of mailbox delivery or automatic payment.
 The last guard also covers checkout with unknown payment outcome. Reconcile it
 before retrying cancellation; expired never-dispatched local orders do not block.
 A server-validated CANCELLED/EXPIRED/FAILED provider observation with zero paid
-and the full amount remaining also resolves the checkout for cancellation only.
+and the full amount remaining also resolves the checkout for cancellation and
+preparing a replacement order. Its provider identity stays available for late
+payment recovery; later observations do not erase the historical resolution.
 Partial payment, uncertain outcome or verified unapplied money still blocks it.
 Do not retry 409 blindly: reload lifecycle and show the server conflict.
 

@@ -93,9 +93,9 @@ class VisionDispatchEvidenceTest {
     }
 
     @ParameterizedTest @ValueSource(booleans = {false, true})
-    void completeInvalidResponseIsNoResult(boolean async) {
+    void completeInvalidResponseIsUnknown(boolean async) {
         try (HttpVisionClient client = client(true)) {
-            check(diagnose(client, async), INVALID_RESPONSE, AiFailureEvidence.COMPLETE_NO_RESULT);
+            check(diagnose(client, async), INVALID_RESPONSE, AiFailureEvidence.UNKNOWN);
             assertThat(calls.get()).isEqualTo(1);
         }
     }
@@ -119,7 +119,7 @@ class VisionDispatchEvidenceTest {
             check(diagnose(client, false), BUSY, AiFailureEvidence.NO_DISPATCH);
             assertThat(calls.get()).isEqualTo(1);
             hold.countDown();
-            check(catchThrowable(pending::join), INVALID_RESPONSE, AiFailureEvidence.COMPLETE_NO_RESULT);
+            check(catchThrowable(pending::join), INVALID_RESPONSE, AiFailureEvidence.UNKNOWN);
         }
     }
 
@@ -163,21 +163,22 @@ class VisionDispatchEvidenceTest {
 
     @ParameterizedTest
     @CsvSource({"400, INVALID_INPUT", "401, UPSTREAM_AUTH_FAILED", "403, UPSTREAM_AUTH_FAILED",
-            "413, INVALID_INPUT", "415, INVALID_INPUT", "422, INVALID_INPUT", "500, UNAVAILABLE",
+            "413, INVALID_INPUT", "415, INVALID_INPUT", "422, INVALID_RESPONSE", "500, UNAVAILABLE",
             "503, UNAVAILABLE"})
     void completeHttpFailurePreservesPublicReason(int code, VisionClientException.Reason expected) {
         status = code;
         try (HttpVisionClient client = client(true)) {
-            check(diagnose(client, true), expected, AiFailureEvidence.COMPLETE_NO_RESULT);
+            check(diagnose(client, true), expected,
+                code == 422 || code >= 500 ? AiFailureEvidence.UNKNOWN : AiFailureEvidence.COMPLETE_NO_RESULT);
             assertThat(calls.get()).isEqualTo(1);
         }
     }
 
-    @Test void validBodyWithWrongMimeIsCompleteNoResult() {
+    @Test void validBodyWithWrongMimeIsUnknown() {
         body = HttpVisionClientTest.SUCCESS;
         mime = "text/plain";
         try (HttpVisionClient client = client(true)) {
-            check(diagnose(client, false), INVALID_RESPONSE, AiFailureEvidence.COMPLETE_NO_RESULT);
+            check(diagnose(client, false), INVALID_RESPONSE, AiFailureEvidence.UNKNOWN);
             assertThat(calls.get()).isEqualTo(1);
         }
     }

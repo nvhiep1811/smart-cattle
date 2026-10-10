@@ -9,16 +9,16 @@ WORKDIR /app
 # explicitly so builds do not emit hardlink fallback warnings.
 ENV UV_LINK_MODE=copy
 
-# Install system build dependencies for OpenCV & C extensions
+# Retain the existing native build tools until the Linux image gate is verified.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
 # Install a fixed uv version for reproducible builds
-COPY --from=ghcr.io/astral-sh/uv:0.12.5 /uv /uv
+COPY --from=ghcr.io/astral-sh/uv:0.12.23 /uv /uv
 
-# Cache Python dependencies layer (PyTorch, TorchVision, OpenCV)
+# Cache the locked FastAPI / ONNX Runtime / NumPy / Pillow dependencies.
 COPY pyproject.toml uv.lock README.md ./
 RUN --mount=type=cache,target=/root/.cache/uv,sharing=locked \
     /uv sync --frozen --no-dev --no-install-project --no-editable
@@ -35,10 +35,8 @@ FROM python:3.12.14-slim AS runner
 
 WORKDIR /app
 
-# Install OpenCV runtime dependencies (libgl1, libglib2.0-0)
+# NumPy/Pillow/ONNX wheels do not need the removed OpenCV GL/GLib stack.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    libgl1 \
-    libglib2.0-0 \
     curl \
     && rm -rf /var/lib/apt/lists/*
 

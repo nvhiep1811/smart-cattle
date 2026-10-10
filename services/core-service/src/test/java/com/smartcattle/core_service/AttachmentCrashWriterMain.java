@@ -34,6 +34,11 @@ public final class AttachmentCrashWriterMain {
         System.setProperty("attachment.crash-fixture-root",root.toString());
         var application=new SpringApplication(CoreServiceApplication.class,StorageConfig.class);
         try (var context=application.run("--server.port=0","--server.address=127.0.0.1",
+                // This child does not inherit Surefire JVM property overrides.
+                // Its storage is local: never bind a partially inherited R2
+                // configuration or instantiate a configured provider by accident.
+                "--app.r2.endpoint=","--app.r2.access-key=","--app.r2.secret-key=","--app.r2.bucket=",
+                "--app.email.outbox.delivery-enabled=false","--app.payos.enabled=false",
                 "--app.attachments.enabled=true","--app.attachments.storage-max-bytes=4294967296",
                 "--app.attachments.farm-storage-max-bytes=1073741824","--app.attachments.worker.enabled=false",
                 "--app.attachments.spool-dir="+root.resolve("spool"))) {

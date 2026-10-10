@@ -4,8 +4,12 @@ import com.smartcattle.core_service.common.paging.PageResponse;
 import com.smartcattle.core_service.domain.agent.AgentDtos.ReplyKind;
 import com.smartcattle.core_service.domain.agent.AgentDtos.SourceRef;
 import com.smartcattle.core_service.domain.diagnosis.DiagnosisService;
+import com.smartcattle.core_service.domain.diagnosis.DiagnosisDtos.DiagnosisRecordResponse;
+import com.smartcattle.core_service.integration.ai.VisionResult;
+import com.smartcattle.core_service.integration.ai.VisionAssessment;
 import com.smartcattle.core_service.domain.operations.expense.ExpenseService;
 import com.smartcattle.core_service.domain.operations.fcr.FcrService;
+import com.smartcattle.core_service.domain.operations.fcr.FcrPolicy;
 import com.smartcattle.core_service.domain.operations.health.HealthDtos.Severity;
 import com.smartcattle.core_service.domain.operations.health.HealthService;
 import com.smartcattle.core_service.domain.reporting.FeedingReportDtos.FeedLogRow;
@@ -55,6 +59,39 @@ class AgentFarmReportReadToolsTest {
     @Mock private HealthReportService healthReports;
     @Mock private FeedingReportService feedingReports;
     @InjectMocks private AgentFarmReportReadTools tools;
+
+    @Test
+    void fcrUsesOperationalReadAndPreservesUnavailableRatioWithoutFinancialFields() {
+        UUID farm = UUID.randomUUID(), batch = UUID.randomUUID();
+        LocalDateTime from = LocalDateTime.parse("2026-09-01T00:00:00"), to = from.plusDays(1);
+        when(fcr.evaluateOperational(farm, batch, from, to)).thenReturn(new FcrPolicy.Result(
+                null, BigDecimal.ZERO, BigDecimal.ZERO, List.of(FcrPolicy.Reason.NO_FEED_DATA), List.of()));
+        var result = tools.execute(farm, new AgentIntent(ReplyKind.READ, "fcr.summary", batch.toString(),
+                null, "2026-09-01T00:00:00", "2026-09-02T00:00:00", null, null));
+        var data = (Map<?, ?>) result.data();
+        assertThat(data.keySet()).hasSize(4);
+        assertThat(data.get("fcr")).isNull();
+        assertThat(data.get("totalFeedKg")).isEqualTo(BigDecimal.ZERO);
+        assertThat(data.get("totalGainKg")).isEqualTo(BigDecimal.ZERO);
+        assertThat(data.get("reasons")).isEqualTo(List.of(FcrPolicy.Reason.NO_FEED_DATA));
+        verify(fcr).evaluateOperational(farm, batch, from, to);
+    }
+
+    @Test
+    void healthyNeedsReviewAndLegacyAssessmentRemainNonClinical() {
+        UUID farm = UUID.randomUUID(), cattle = UUID.randomUUID();
+        for (VisionAssessment assessment : List.of(VisionAssessment.unavailable(null), VisionAssessment.legacy())) {
+            var result = new VisionResult(VisionResult.Label.HEALTHY, 99, "test-model", "Healthy", "Reference only",
+                    true, 1, "Not a clinical diagnosis", assessment);
+            var row = new DiagnosisRecordResponse(UUID.randomUUID(), cattle, UUID.randomUUID(), result, Instant.EPOCH, Instant.EPOCH);
+            when(diagnosis.history(farm, cattle, 0, 10)).thenReturn(PageResponse.of(List.of(row), 0, 10, 1));
+            var read = tools.execute(farm, new AgentIntent(ReplyKind.READ, "diagnosis.history", cattle.toString(), null, null, null, null, null));
+            var projected = (Map<?, ?>) ((PageResponse<?>) read.data()).items().getFirst();
+            assertThat(projected.get("assessmentStatus")).isEqualTo(assessment.status());
+            assertThat(projected.get("warningCodes")).isEqualTo(assessment.reasonCodes());
+            assertThat(projected.get("preliminary")).isEqualTo(true);
+        }
+    }
 
     @Test
     void herdReportReturnsStatusAndAtMostTenGroupsPerDimension() {

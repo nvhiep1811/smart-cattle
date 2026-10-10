@@ -1,0 +1,158 @@
+name: Backend gates
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  provider-free:
+    name: Architecture, backup automation and nginx Compose contracts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Require PowerShell 7 and Compose CLI (never silently skip backup tests)
+        run: |
+          python -c "import shutil; missing = [name for name in ('pwsh', 'docker') if not shutil.which(name)]; assert not missing, f'Missing test prerequisites: {missing}'"
+          pwsh -NoProfile -NonInteractive -Command 'if ($PSVersionTable.PSVersion.Major -lt 7) { exit 1 }'
+          docker compose version
+      - name: Pure provider-free gates (no role fixtures, real DB, daemon writes or secrets)
+        run: python tools/ci/backend_gates.py provider-free
+      - name: Blackbox deadline and readiness regression (owned loopback server only)
+        run: python -m unittest discover -s tools/operations/tests -v
+
+  backup-boundary:
+    name: Windows provider-free backup boundary regressions
+    runs-on: windows-2022
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Require hosted PowerShell and native fixture prerequisites
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (!$IsWindows -or $PSVersionTable.PSVersion.Major -lt 7) {
+            throw 'Backup boundary fixtures require Windows and PowerShell 7'
+          }
+          Get-Command pwsh -ErrorAction Stop | Out-Null
+          $fixtureCompiler = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+          if (!(Test-Path -LiteralPath $fixtureCompiler -PathType Leaf)) {
+            throw 'Missing .NET Framework native fixture compiler'
+          }
+          & $fixtureCompiler /nologo /help | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'Unavailable .NET Framework native fixture compiler' }
+          Import-Module ./tools/database/SmartCattleBackup.psm1 -Force -ErrorAction Stop
+          if (!('SmartCattle.BackupPipe' -as [type])) { throw 'Backup .NET pipe helper unavailable' }
+      - name: Windows backup workflow regression
+        run: python -m unittest discover -s tools/ci/tests -p test_backup_boundary_workflow.py -v
+      - name: Backup boundary regressions (external CLI adapters stubbed)
+        run: python -m unittest discover -s tools/database/tests -p test_postgres_backup.py -v
+
+  core:
+    name: Core tests, isolated migrations and package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: smartcattle_test
+          POSTGRES_USER: smartcattle_ci
+          # Disposable runner-local fixture, never a provider/production credential.
+          POSTGRES_PASSWORD: ci-disposable-only
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U smartcattle_ci -d smartcattle_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 16379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: services/core-service/pom.xml
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Runner regression tests
+        run: python -m unittest discover -s tools/ci/tests -v
+      - name: Real non-superuser SQL migrations, runtime DML and backup read-only grants
+        env:
+          SMARTCATTLE_ROLE_TEST: 'true'
+          SMARTCATTLE_ROLE_CONTAINER: ${{ job.services.postgres.id }}
+        run: python -m unittest discover -s infrastructure/postgres/tests -v
+      - name: All provider-free Core tests and package
+        run: python tools/ci/backend_gates.py core --isolated-services
+
+  ai-contract:
+    name: AI tests, build and real Core-to-FastAPI contract
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: services/core-service/pom.xml
+      - name: Install pinned uv from PyPI (no remote shell installer)
+        run: python -m pip install uv==0.12.23
+      - name: Locked AI tests, distributions and real loopback smoke
+        run: python tools/ci/backend_gates.py ai
+      - name: Contract tests with model intentionally disabled, no DB or providers
+        run: python tools/ci/backend_gates.py contract
+
+  docker:
+    name: Core, AI and gateway image builds, artifacts and isolated runtime smoke
+    needs: [provider-free, core, ai-contract]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build and smoke all three images plus gateway fixtures (no providers or deployment)
+        run: python tools/ci/backend_gates.py docker

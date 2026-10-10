@@ -8,6 +8,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 
 import java.util.UUID;
 
@@ -18,6 +20,14 @@ import static com.smartcattle.core_service.domain.diagnosis.DiagnosisDtos.*;
 @RequiredArgsConstructor
 public class DiagnosisController {
     private final DiagnosisService service;
+    private final DiagnosisImageDownloadService images;
+
+    @GetMapping("/{id}/image")
+    @RateLimit(limit=30,keyPrefix="diagnosis_image:",actorScoped=true)
+    public void image(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id,
+                      @RequestParam(defaultValue="false") boolean download,HttpServletResponse response) throws IOException {
+        images.download(farm,id,download,response);
+    }
 
     @PostMapping(value = "/preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)

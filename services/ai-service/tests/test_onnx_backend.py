@@ -12,7 +12,7 @@ from PIL import Image
 from ai_service.application import create_app
 from ai_service.config import Settings
 from ai_service.onnx_backend import OnnxInferenceBackend, create_default_backend
-from ai_service.schemas import Prediction
+from ai_service.schemas import BackendPrediction
 
 
 def create_test_image(size=(320, 240), color=(150, 120, 90)) -> bytes:
@@ -53,7 +53,7 @@ class OnnxBackendTest(unittest.TestCase):
             self.assertIn("model_version", raw)
 
             # Strictly validates against Pydantic schema
-            prediction = Prediction.model_validate(raw)
+            prediction = BackendPrediction.model_validate(raw)
             self.assertIn(prediction.predicted_label, ("LSD", "HEALTHY"))
             self.assertGreaterEqual(prediction.confidence, 0.0)
             self.assertLessEqual(prediction.confidence, 100.0)

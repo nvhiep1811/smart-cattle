@@ -24,6 +24,9 @@ import java.util.Arrays;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.time.Instant;
+import java.util.concurrent.atomic.AtomicReference;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -139,7 +142,7 @@ class AuthServiceTest {
         when(resetDelivery.available()).thenReturn(true);
         when(userRepository.findByUsernameOrEmail("testuser", "testuser")).thenReturn(Optional.of(sampleUser));
         when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(sampleUser));
-        when(resetDelivery.send(eq("test@smartcattle.com"), anyString()))
+        when(resetDelivery.send(eq("test@smartcattle.com"), anyString(), any(Instant.class)))
                 .thenReturn(CompletableFuture.completedFuture(null));
 
         ForgotPasswordResponse response = authService.forgotPassword(request);
@@ -147,7 +150,32 @@ class AuthServiceTest {
         assertNotNull(response);
         assertNotNull(response.getMessage());
         verify(passwordResetRedisService, times(1)).saveResetToken(anyString(), eq(userId), eq("encodedPassword"), eq(15L));
-        verify(resetDelivery, times(1)).send(eq("test@smartcattle.com"), anyString());
+        verify(resetDelivery, times(1)).send(eq("test@smartcattle.com"), anyString(), any(Instant.class));
+    }
+
+    @Test
+    void forgotPasswordPassesCreationDeadlineToDeliveryWithoutExtendingTheTtl() {
+        AtomicReference<Instant> deadline = new AtomicReference<>();
+        PasswordResetDelivery capturing = new PasswordResetDelivery() {
+            public boolean available() { return true; }
+            @Override
+            public CompletableFuture<Void> send(String email, String token, Instant expiresAt) {
+                deadline.set(expiresAt);
+                return CompletableFuture.completedFuture(null);
+            }
+        };
+        ReflectionTestUtils.setField(authService, "resetDelivery", capturing);
+        when(userRepository.findByUsernameOrEmail("testuser", "testuser")).thenReturn(Optional.of(sampleUser));
+        when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(sampleUser));
+        ForgotPasswordRequest request = new ForgotPasswordRequest();
+        request.setEmailOrUsername("testuser");
+        Instant before = Instant.now();
+        authService.forgotPassword(request);
+        Instant after = Instant.now();
+        assertNotNull(deadline.get());
+        assertFalse(deadline.get().isBefore(before.plusSeconds(900)));
+        assertFalse(deadline.get().isAfter(after.plusSeconds(900)));
+        verify(passwordResetRedisService).saveResetToken(anyString(), eq(userId), eq("encodedPassword"), eq(15L));
     }
 
     @Test
@@ -159,7 +187,7 @@ class AuthServiceTest {
         when(resetDelivery.available()).thenReturn(true);
         when(userRepository.findByUsernameOrEmail("testuser", "testuser")).thenReturn(Optional.of(sampleUser));
         when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(sampleUser));
-        when(resetDelivery.send(eq("test@smartcattle.com"), anyString()))
+        when(resetDelivery.send(eq("test@smartcattle.com"), anyString(), any(Instant.class)))
                 .thenReturn(CompletableFuture.failedFuture(new IllegalStateException("smtp unavailable")));
 
         authService.forgotPassword(request);

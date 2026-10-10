@@ -194,7 +194,7 @@ class AuthHardeningTest {
         var response = service.forgotPassword(request);
         assertThat(response.getMessage()).startsWith("If the account");
         verifyNoInteractions(resetTokens);
-        verify(resetDelivery, never()).send(anyString(), anyString());
+        verify(resetDelivery, never()).send(anyString(), anyString(), any(Instant.class));
     }
 
     @Test void passwordLoginUsesAccountThrottleAndDoesNotRevealUnknownAccountState() {

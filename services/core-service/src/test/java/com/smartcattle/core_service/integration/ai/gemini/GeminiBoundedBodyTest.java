@@ -1,4 +1,4 @@
-package com.smartcattle.core_service.domain.agent;
+package com.smartcattle.core_service.integration.ai.gemini;
 
 import org.junit.jupiter.api.Test;
 

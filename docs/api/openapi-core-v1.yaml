@@ -22,6 +22,10 @@ info:
     This root indexes all implemented Core Service application routes. Domain Path Items are stored
     in adjacent OpenAPI files and resolved through relative references. Framework-provided API
     documentation and operational endpoints are outside this application contract.
+    Business commands using CattleCommandGuard retain full replay responses for 90 days.
+    Afterwards the key/request hash remain, and matching replay returns HTTP 409
+    IDEMPOTENCY_REPLAY_EXPIRED without executing the command again. Authorization is always checked first.
+    ID-only Sync/attachment receipts retain their existing minimal deduplication contract.
 servers:
   - url: http://localhost:8080/api/v1
     description: Local Core Service
@@ -55,7 +59,7 @@ tags:
   - name: Vaccination verification
     description: Private execution cohorts, exact declared material balances and independent review; clinical completion is separate.
   - name: Reports
-    description: Farm-owner-only herd, growth, health, feeding, FCR, financial and sale reports with PDF/XLSX exports.
+    description: Farm-owner-only reports and PDF/XLSX exports; the separate nonfinancial operational FCR GET permits farm owners/workers.
   - name: Subscription
     description: Farm-owner subscription orders, PayOS checkout and payment reconciliation.
   - name: Communication
@@ -173,6 +177,8 @@ paths:
     $ref: './openapi-subscription-entitlements-v1.yaml#/paths/~1admin~1service-plans~1{id}~1policy'
   /admin/subscription/observation:
     $ref: './openapi-subscription-entitlements-v1.yaml#/paths/~1admin~1subscription~1observation'
+  /admin/operations/health:
+    $ref: './openapi-operations-health-v1.yaml#/paths/~1admin~1operations~1health'
   /farms/{farmId}/subscription/entitlements:
     $ref: './openapi-subscription-entitlements-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1entitlements'
   /farms/{farmId}/ai-requests/{operationId}:
@@ -205,6 +211,8 @@ paths:
     $ref: './openapi-farm-workers-v1.yaml#/paths/~1farms~1{farmId}~1workers~1{membershipId}'
   /farms/{farmId}/workers/{membershipId}/status:
     $ref: './openapi-farm-workers-v1.yaml#/paths/~1farms~1{farmId}~1workers~1{membershipId}~1status'
+  /farms/{farmId}/workers/{membershipId}/profile:
+    $ref: './openapi-farm-workers-v1.yaml#/paths/~1farms~1{farmId}~1workers~1{membershipId}~1profile'
   /farms/{farmId}/workers/{membershipId}/invitation:
     $ref: './openapi-farm-workers-v1.yaml#/paths/~1farms~1{farmId}~1workers~1{membershipId}~1invitation'
   /auth/worker-invitations/accept:
@@ -1416,6 +1424,10 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
+  /cattle/{cattleId}/growth-records/{growthId}:
+    $ref: './openapi-growth-corrections-v1.yaml#/paths/~1cattle~1{cattleId}~1growth-records~1{growthId}'
+  /cattle/{cattleId}/growth-records/{growthId}/corrections:
+    $ref: './openapi-growth-corrections-v1.yaml#/paths/~1cattle~1{cattleId}~1growth-records~1{growthId}~1corrections'
   /cattle/{cattleId}/history:
     get:
       tags: [Cattle]
@@ -1446,6 +1458,10 @@ paths:
       operationId: createDiagnosisPreview
       summary: Analyze an image and create a saveable preliminary preview
       description: >-
+        PNG/JPEG images are limited to 5 MiB by default (DIAGNOSIS_MAX_IMAGE_BYTES,
+        configurable up to 10 MiB). Domain size validation returns 400 INVALID_INPUT;
+        exceeding the servlet transport ceiling (10 MiB per file, 12 MiB per request)
+        returns 413 REQUEST_TOO_LARGE before inference or storage.
         Analysis creates only a technical preview. The client must call the save endpoint
         after explicit user confirmation to create permanent history. In ENFORCE a new
         preview requires AI_VISION; missing capability returns 403
@@ -1463,6 +1479,12 @@ paths:
         windows (default 10/minute; app.ai.usage.vision-requests-per-minute).
         Changing IP or farm does not reset the account window; shared NAT can hit
         the IP ceiling. Redis/ledger failure returns 503 before outbound work.
+        The separately enabled input scope gate can return 422 IMAGE_OUT_OF_SCOPE
+        or IMAGE_SCOPE_UNCERTAIN without a disease result, preview or image upload;
+        verified rejection releases the reserved unit once and replay returns the
+        same error. Unverified response/transport failure retains uncertain usage.
+        A successful result includes immutable inputAssessment; NOT_CHECKED means
+        gate OFF or legacy data, not proof that the image depicts cattle.
       parameters:
         - $ref: '#/components/parameters/FarmContext'
         - $ref: '#/components/parameters/AiRequestKey'
@@ -1498,6 +1520,23 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/AiRequestConflict'
+        '413':
+          description: Multipart request exceeds the servlet transport ceiling; REQUEST_TOO_LARGE.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: IMAGE_OUT_OF_SCOPE or IMAGE_SCOPE_UNCERTAIN; retake the image. No diagnosis result or preview exists.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/ApiResponse'}
+                  - type: object
+                    properties:
+                      code: {type: string, enum: [IMAGE_OUT_OF_SCOPE, IMAGE_SCOPE_UNCERTAIN]}
+                      data: {type: 'null'}
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '503':
@@ -1532,6 +1571,46 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ExternalUnavailable'
+  /diagnoses/{id}/image:
+    get:
+      tags: [Diagnosis]
+      operationId: readDiagnosisImage
+      summary: Read a private saved diagnosis image
+      description: >-
+        Active owner/worker in the exact farm, including terminal cattle history. Checks fresh authority
+        before storage and again before the first client byte. Revocation after the final grant may
+        allow the in-flight transfer to finish; subsequent requests are denied. No inference or AI quota.
+        Maximum 10 MiB, deadline 30 seconds including provider open, two concurrent transfers/actor,
+        eight/process and 30 requests/minute/actor. No public URL, Range or conditional caching.
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - name: download
+          in: query
+          schema: {type: boolean, default: false}
+      responses:
+        '200':
+          description: Private binary image, no-store and nosniff; inline by default, attachment for download=true.
+          headers:
+            Cache-Control: {schema: {type: string, enum: [no-store]}}
+            X-Content-Type-Options: {schema: {type: string, enum: [nosniff]}}
+            Content-Disposition: {schema: {type: string}}
+          content:
+            image/png: {schema: {type: string, format: binary}}
+            image/jpeg: {schema: {type: string, format: binary}}
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ExternalUnavailable'
   /diagnoses:
@@ -2649,7 +2728,7 @@ components:
                   $ref: '#/components/schemas/PageMetadata'
     VisionResult:
       type: object
-      required: [predictedLabel, confidence, modelVersion, diseaseName, description, isHealthy, processingTimeMs, disclaimer]
+      required: [predictedLabel, confidence, modelVersion, diseaseName, description, isHealthy, processingTimeMs, disclaimer, assessment, inputAssessment, screeningGuidance]
       properties:
         predictedLabel: {type: string, enum: [LSD, HEALTHY]}
         confidence: {type: number, format: double, minimum: 0, maximum: 100}
@@ -2659,6 +2738,94 @@ components:
         isHealthy: {type: boolean}
         processingTimeMs: {type: number, format: double, minimum: 0}
         disclaimer: {type: string}
+        assessment: {$ref: '#/components/schemas/VisionAssessment'}
+        inputAssessment: {$ref: '#/components/schemas/VisionInputAssessment'}
+        screeningGuidance: {$ref: '#/components/schemas/VisionScreeningGuidance'}
+    VisionScreeningGuidance:
+      description: >-
+        Immutable advisory snapshot, not a diagnosis, skin-region verification, or save restriction.
+        Reasons/actions are ordered and deduplicated unions of existing evidence. HEALTHY does not
+        exclude other diseases. Old snapshots return LEGACY_NOT_ASSESSED without new recommendations.
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [policyVersion, reasonCodes, recommendedActions]
+          properties:
+            policyVersion: {type: string, enum: [screening-guidance-v1]}
+            reasonCodes:
+              type: array
+              minItems: 1
+              maxItems: 4
+              uniqueItems: true
+              description: Ordered INPUT_SCOPE_NOT_VERIFIED, IMAGE_QUALITY_REVIEW, RESULT_REQUIRES_REVIEW, then exactly one of SUSPECTED_LSD/OTHER_DISEASES_NOT_EXCLUDED.
+              items:
+                type: string
+                enum: [INPUT_SCOPE_NOT_VERIFIED, IMAGE_QUALITY_REVIEW, RESULT_REQUIRES_REVIEW, SUSPECTED_LSD, OTHER_DISEASES_NOT_EXCLUDED]
+            recommendedActions:
+              type: array
+              maxItems: 3
+              uniqueItems: true
+              description: Ordered union; warnings do not prevent saving or refund successful analysis quota.
+              items: {type: string, enum: [PROVIDE_CONTEXT_PHOTO, RETAKE_CLEAR_CLOSEUP, CONSULT_VETERINARIAN]}
+        - type: object
+          additionalProperties: false
+          required: [policyVersion, reasonCodes, recommendedActions]
+          properties:
+            policyVersion: {type: 'null'}
+            reasonCodes:
+              type: array
+              minItems: 1
+              maxItems: 1
+              items: {type: string, enum: [LEGACY_NOT_ASSESSED]}
+            recommendedActions: {type: array, maxItems: 0, items: {type: string}}
+    VisionInputAssessment:
+      description: Immutable input scope proof, separate from disease confidence and soft quality warnings. Legacy/OFF is NOT_CHECKED; accepted requires both artifact versions.
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [status, gateModelVersion, gatePolicyVersion]
+          properties:
+            status: {type: string, enum: [ACCEPTED]}
+            gateModelVersion: {type: string, maxLength: 100, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$'}
+            gatePolicyVersion: {type: string, maxLength: 100, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$'}
+        - type: object
+          additionalProperties: false
+          required: [status, gateModelVersion, gatePolicyVersion]
+          properties:
+            status: {type: string, enum: [NOT_CHECKED]}
+            gateModelVersion: {type: 'null'}
+            gatePolicyVersion: {type: 'null'}
+    VisionAssessment:
+      type: object
+      additionalProperties: false
+      required: [status, reasonCodes, policyVersion, confidenceWarningThreshold, qualityMetrics]
+      description: >-
+        Immutable operational warning snapshot, not clinical certainty. NO_WARNING requires a valid
+        artifact-bound policy and no reasons; NEEDS_REVIEW requires reasons and still allows save.
+        NOT_ASSESSED is legacy DB data only (LEGACY_NOT_ASSESSED with null policy/threshold/metrics).
+        Old upstream or absent/mismatched policy for a fresh analysis returns NEEDS_REVIEW/POLICY_UNAVAILABLE.
+      properties:
+        status: {type: string, enum: [NO_WARNING, NEEDS_REVIEW, NOT_ASSESSED]}
+        reasonCodes:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            enum: [LOW_CONFIDENCE, LOW_RESOLUTION, BLUR_SUSPECTED, UNDEREXPOSURE_SUSPECTED, OVEREXPOSURE_SUSPECTED, POLICY_UNAVAILABLE, LEGACY_NOT_ASSESSED]
+        policyVersion: {type: [string, 'null'], maxLength: 100}
+        confidenceWarningThreshold: {type: [number, 'null'], minimum: 0, maximum: 100}
+        qualityMetrics:
+          oneOf:
+            - {$ref: '#/components/schemas/VisionQualityMetrics'}
+            - {type: 'null'}
+    VisionQualityMetrics:
+      type: object
+      additionalProperties: false
+      required: [shortEdgePx, sharpnessVariance, meanLuminance]
+      properties:
+        shortEdgePx: {type: integer, minimum: 1}
+        sharpnessVariance: {type: number, minimum: 0, maximum: 1040400}
+        meanLuminance: {type: number, minimum: 0, maximum: 255}
     DiagnosisPreview:
       type: object
       required: [id, cattleId, result, createdAt, expiresAt, canSave]
@@ -2671,11 +2838,12 @@ components:
         canSave: {type: boolean}
     DiagnosisRecord:
       type: object
-      required: [id, cattleId, previewId, result, analyzedAt, createdAt]
+      required: [id, cattleId, previewId, result, analyzedAt, createdAt, imagePath]
       properties:
         id: {type: string, format: uuid}
         cattleId: {type: string, format: uuid}
         previewId: {type: string, format: uuid}
+        imagePath: {type: string, example: /api/v1/diagnoses/00000000-0000-0000-0000-000000000001/image}
         result: {$ref: '#/components/schemas/VisionResult'}
         analyzedAt: {type: string, format: date-time}
         createdAt: {type: string, format: date-time}
