@@ -4,7 +4,7 @@ Base path `/api/v1`. Source of truth: [OpenAPI core](openapi-core-v1.yaml) (`GET
 
 ## Database
 
-The overview is a read model over `barns`, `cattle`, `cattle_intake_records`, `growth_records`, `health_records` and `care_schedules`. Barn setup adds `V100__barn_layout.sql`: `purpose`, `layout_type` (default `GROUP`), `length_m`, `width_m`, `row_count`, `slots_per_row`, with checks that size comes as a pair and that tie-stall / pen barns hold exactly `row_count × slots_per_row`. Existing barns become group housing with no size.
+The overview is a read model over `barns`, `cattle`, `cattle_intake_records`, `growth_records`, `health_records` and `care_schedules`. Barn setup adds `V104__barn_layout.sql`: `purpose`, `layout_type` (default `GROUP`), `length_m`, `width_m`, `row_count`, `slots_per_row`, with checks that size comes as a pair and that tie-stall / pen barns hold exactly `row_count × slots_per_row`. Existing barns become group housing with no size.
 
 ## Request
 
@@ -50,7 +50,7 @@ Tests: `BarnLayoutIntegrationTest`.
 
 ## Slots (owner moves, everyone reads)
 
-`V101__cattle_slots.sql` adds `cattle.slot_no` (one active animal per slot, enforced by a partial unique index) and `cattle_movement_records.to_slot_no`. Slots are numbered row by row from 1, so slot *n* sits in row `(n - 1) / slotsPerRow`. Group housing has no slots. Cattle already in tie-stall or pen barns took slots in code order.
+`V105__cattle_slots.sql` adds `cattle.slot_no` (one active animal per slot, enforced by a partial unique index) and `cattle_movement_records.to_slot_no`. Slots are numbered row by row from 1, so slot *n* sits in row `(n - 1) / slotsPerRow`. Group housing has no slots. Cattle already in tie-stall or pen barns took slots in code order.
 
 - `GET /barns/{id}/slots` (owners and workers): the barn (`capacity`, `occupancy`, `layout`) and `cattle[]` by slot, then code: `id, code, breed, sex, slotNo, latestWeightKg` (latest weigh-in, else intake), `lastWeighedAt` (weigh-ins only), `latestHealth {id, severity, observedAt, symptoms, temperature}` or `null`.
 - `POST /cattle/{id}/movements` takes an optional `slotNo`. Into a tie-stall or pen barn the animal takes it, or the lowest free slot when omitted; outside 1..capacity or into group housing is 400, a taken slot 409. Moving into group housing clears the slot. The response adds `toSlotNo`.

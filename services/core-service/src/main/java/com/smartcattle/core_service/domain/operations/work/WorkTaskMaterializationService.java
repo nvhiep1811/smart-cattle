@@ -28,6 +28,7 @@ public class WorkTaskMaterializationService {
     private final OperationsRepository operations;
     private final WorkNotificationRepository notifications;
     private final OperationsChangePublisher sync;
+    private final WorkTimeService times;
 
     @Transactional
     public int materializeFarmWindow(UUID farmId, LocalDate from, LocalDate to) {
@@ -52,13 +53,17 @@ public class WorkTaskMaterializationService {
             sourceCount += sources.size();
             for (var source : sources) {
                 for (var date = source.first(); !date.isAfter(source.last()); date = date.plusDays(1)) {
+                    if(repo.eligibleAssignee(farmId,source,date)==null)continue;
                     UUID task = repo.insertMissing(farmId, source, date.atTime(source.time()), actor);
                     if (task != null) {
                         created++;
+                        times.initializeOccurrence(farmId,task,actor);
                         operations.audit(farmId, actor, "CREATE", WORK_TASK, task, "Nightly auto-materialized task");
                         notifications.assigned(farmId, task);
                         sync.workTask(actor, operations.get(WORK_TASK, farmId, task, WorkService.WorkTask.class));
                     }
+                    UUID existing=task==null?repo.existingTask(farmId,source,date.atTime(source.time())):task;
+                    if(existing!=null)times.reconcileOccurrence(farmId,existing,actor);
                 }
             }
             after = sources.getLast();

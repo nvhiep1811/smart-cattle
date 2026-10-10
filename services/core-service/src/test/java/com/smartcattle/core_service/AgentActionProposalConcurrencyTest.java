@@ -77,6 +77,9 @@ class AgentActionProposalConcurrencyTest {
                 jdbc.update("DELETE FROM agent_action_proposals WHERE farm_id=?", farmId);
                 jdbc.update("DELETE FROM agent_messages WHERE farm_id=?", farmId);
                 jdbc.update("DELETE FROM agent_conversations WHERE farm_id=?", farmId);
+                jdbc.update("UPDATE work_tasks SET time_slot_id=NULL,execution_round_id=NULL,planned_starts_at=NULL,planned_ends_at=NULL,timing_state='UNSCHEDULED' WHERE farm_id=?", farmId);
+                for(String table:List.of("work_time_slots","work_time_plan_history","work_time_plans","work_execution_rounds"))
+                    jdbc.update("DELETE FROM "+table+" WHERE farm_id=?",farmId);
                 jdbc.update("DELETE FROM work_tasks WHERE farm_id=?", farmId);
                 jdbc.update("DELETE FROM care_schedules WHERE farm_id=?", farmId);
                 jdbc.update("DELETE FROM sale_plan_items WHERE farm_id=?", farmId);
@@ -119,7 +122,7 @@ class AgentActionProposalConcurrencyTest {
                         .header("X-Farm-Id", actor.farmId())
                         .contentType("application/json")
                         .content(json.writeValueAsString(Map.of("cattleId", cattleId, "taskContent", "Kiểm tra",
-                                "scheduledAt", LocalDateTime.now().plusDays(2).toString(), "priority", "NORMAL"))))
+                                "scheduledAt", LocalDateTime.now().plusDays(2).withNano(0).toString(), "priority", "NORMAL", "durationMinutes", 30))))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         UUID proposalId = UUID.fromString(json.readTree(proposal).at("/data/proposalId").asText());
         mvc.perform(post("/agent/action-proposals/" + proposalId + "/confirm")
@@ -446,7 +449,7 @@ class AgentActionProposalConcurrencyTest {
                         .header("X-Farm-Id", actor.farmId())
                         .contentType("application/json")
                         .content(json.writeValueAsString(Map.of("cattleId", cattleId, "taskContent", "Kiểm tra",
-                                "scheduledAt", LocalDateTime.now().plusDays(2).toString(), "priority", "NORMAL"))))
+                                "scheduledAt", LocalDateTime.now().plusDays(2).withNano(0).toString(), "priority", "NORMAL", "durationMinutes", 30))))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         UUID proposalId = UUID.fromString(json.readTree(proposal).at("/data/proposalId").asText());
 

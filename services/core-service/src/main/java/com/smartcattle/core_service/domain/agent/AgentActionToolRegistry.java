@@ -14,6 +14,7 @@ import com.smartcattle.core_service.domain.operations.care.CareService;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 
 /** Fail-closed action dispatch. Each additional tool must supply validation and an executor. */
@@ -33,6 +34,8 @@ public class AgentActionToolRegistry {
     public record ValidatedAction(AgentActionCommand command, String targetKind,
                                   UUID targetId, Object preview) { }
 
+    // Validation includes existing eligibility row locks; provider I/O has already finished.
+    @Transactional
     public ValidatedAction validateDraft(UUID farmId, UUID actorId, String toolName,
                                          JsonNode payload, String sourceText) {
         if (!("work_task.create".equals(toolName) || "feeding_schedule.create".equals(toolName)
@@ -51,6 +54,7 @@ public class AgentActionToolRegistry {
         return validateStored(farmId, actorId, toolName, payload);
     }
 
+    @Transactional
     public ValidatedAction validateStored(UUID farmId, UUID actorId, String toolName, JsonNode payload) {
         return validateStored(farmId, actorId, toolName, input.parseStored(toolName, payload));
     }
@@ -137,7 +141,7 @@ public class AgentActionToolRegistry {
         }
         CreateRequest request = careCommand.payload();
         ScheduleRequest schedule = new ScheduleRequest(request.barnId(), request.cattleId(),
-                request.taskContent(), request.scheduledAt(), request.priority(), request.assignedMembershipId());
+                request.taskContent(), request.scheduledAt(), request.priority(), request.assignedMembershipId(), request.durationMinutes());
         CareSchedule created = care.createSchedule(farmId, "agent-proposal:" + proposalId, schedule);
         return new ExecutionResult("CARE_SCHEDULE", created.id(), created.createdAt());
     }

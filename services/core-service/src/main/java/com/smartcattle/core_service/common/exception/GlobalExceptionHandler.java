@@ -1,6 +1,8 @@
 package com.smartcattle.core_service.common.exception;
 
 import com.smartcattle.core_service.common.ApiResponse;
+import com.smartcattle.core_service.domain.operations.work.WorkTimeConflictException;
+import org.postgresql.util.PSQLException;
 import com.yubico.webauthn.exception.AssertionFailedException;
 import com.yubico.webauthn.exception.RegistrationFailedException;
 import lombok.extern.slf4j.Slf4j;
@@ -21,6 +23,8 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 
 @Slf4j
 @RestControllerAdvice
@@ -97,7 +101,23 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({DataIntegrityViolationException.class,
             ObjectOptimisticLockingFailureException.class})
     public ResponseEntity<ApiResponse<Void>> handleConflict(Exception ex) {
+        var visited=Collections.newSetFromMap(new IdentityHashMap<Throwable,Boolean>());
+        for(Throwable cause=ex;cause!=null&&visited.add(cause);cause=cause.getCause()) {
+            if(cause instanceof PSQLException sql && "23P01".equals(sql.getSQLState())
+                    && sql.getServerErrorMessage()!=null
+                    && "ex_work_time_member_no_overlap".equals(sql.getServerErrorMessage().getConstraint())) {
+                return ResponseEntity.status(409).body(ApiResponse.error(ErrorCode.WORK_TASK_TIME_CONFLICT));
+            }
+        }
         return ResponseEntity.status(409).body(ApiResponse.error(ErrorCode.CONFLICT));
+    }
+
+    @ExceptionHandler(WorkTimeConflictException.class)
+    public ResponseEntity<ApiResponse<WorkTimeConflictException.Detail>> handleWorkTimeConflict(WorkTimeConflictException ex) {
+        ErrorCode code=ex.detail().reason()==WorkTimeConflictException.Reason.OVERLAP
+                ?ErrorCode.WORK_TASK_TIME_CONFLICT:ErrorCode.WORK_TASK_TIME_UNVERIFIED;
+        return ResponseEntity.status(409).body(ApiResponse.<WorkTimeConflictException.Detail>builder()
+                .success(false).code(code.getCode()).message(code.getDefaultMessage()).data(ex.detail()).build());
     }
 
     @ExceptionHandler({HttpMessageNotReadableException.class,

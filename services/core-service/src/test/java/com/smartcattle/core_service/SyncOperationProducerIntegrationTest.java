@@ -36,6 +36,8 @@ class SyncOperationProducerIntegrationTest {
     @AfterEach void cleanup() {
         new TransactionTemplate(transactions).executeWithoutResult(tx -> {
             for (Actor actor : actors) {
+                jdbc.update("update work_tasks set time_slot_id=null,execution_round_id=null,planned_starts_at=null,planned_ends_at=null,timing_state='UNSCHEDULED' where farm_id=?",actor.farm());
+                for(String table:List.of("work_time_slots","work_time_plan_history","work_time_plans","work_execution_rounds"))jdbc.update("delete from "+table+" where farm_id=?",actor.farm());
                 for (String table : List.of("sync_change_logs", "sync_farm_counters", "sync_push_receipts",
                         "notifications", "feed_completeness_confirmations", "batch_feed_revisions",
                         "expense_records", "work_tasks", "vaccination_records", "vaccination_targets", "vaccination_schedules", "care_records",
@@ -106,21 +108,21 @@ class SyncOperationProducerIntegrationTest {
         String feedingSchedule = call(as(post("/feeding-schedules"), owner, "feed-schedule"), Map.of(
                 "barnId", barn, "feedTypeId", feedType, "plannedQuantity", 2, "scheduledTime", "08:00:00",
                 "startDate", "2026-09-20", "endDate", "2026-09-20", "frequency", "ONCE",
-                "assignedMembershipId", workerMembership), 201).path("id").asText();
+                "assignedMembershipId", workerMembership,"durationMinutes",30), 201).path("id").asText();
         call(as(post("/daily-feed-logs"), worker, "feed-log"), Map.of("barnId", barn, "feedTypeId", feedType,
                 "scheduleId", feedingSchedule, "occurrenceAt", "2026-09-20T08:00:00", "actualQuantity", 2,
                 "fedAt", "2026-09-20T08:30:00"), 201);
 
         String careSchedule = call(as(post("/care-schedules"), owner, "care-schedule"), Map.of("cattleId", cattle,
                 "taskContent", "Inspect", "scheduledAt", "2026-09-20T09:00:00", "priority", "HIGH",
-                "assignedMembershipId", workerMembership), 201).path("id").asText();
+                "assignedMembershipId", workerMembership,"durationMinutes",30), 201).path("id").asText();
         call(as(post("/care-records"), worker, "care-record"), Map.of("cattleId", cattle, "scheduleId", careSchedule,
                 "performedAt", "2026-09-20T09:30:00", "content", "Inspected", "result", "Healthy"), 201);
 
         String vaccinationSchedule = call(as(post("/vaccination-schedules"), owner, "vaccination-schedule"), Map.of(
                 "targetScope", "CATTLE", "cattleIds", List.of(cattle), "vaccineName", "Vaccine A",
                 "preventedDisease", "LSD", "plannedDosage", "2 ml", "scheduledDate", "2026-09-20",
-                "assignedMembershipId", workerMembership), 201).path("id").asText();
+                "assignedMembershipId", workerMembership,"scheduledTime","10:00","durationMinutes",30), 201).path("id").asText();
         String target = call(as(get("/vaccination-schedules/" + vaccinationSchedule + "/targets"), owner, "targets"), null, 200)
                 .at("/items/0/id").asText();
         call(as(post("/vaccination-records"), worker, "vaccination-record"), Map.of("cattleId", cattle,

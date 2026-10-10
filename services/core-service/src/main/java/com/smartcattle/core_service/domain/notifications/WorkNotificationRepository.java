@@ -13,6 +13,23 @@ public class WorkNotificationRepository {
     private final JdbcTemplate jdbc;
 
     @Transactional(propagation=Propagation.MANDATORY)
+    public void replanRequired(UUID farm,UUID task) {
+        jdbc.update("""
+                insert into notifications(id,recipient_user_id,farm_id,type,title,content,priority,related_resource_type,related_resource_id,work_time_event_key)
+                select gen_random_uuid(),m.user_id,t.farm_id,'WORK','Cần kiểm tra lại khung giờ',
+                    'Một công việc chưa có chỗ trong lịch. Mở chi tiết và bổ sung hoặc lập lại khung giờ.','NORMAL','WORK_TASK',t.id,
+                    t.id::text||':'||t.scheduled_at::text||':'||coalesce(t.time_plan_version,0)::text
+                from work_tasks t join farms f on f.id=t.farm_id and f.status='ACTIVE'
+                join farm_memberships m on m.farm_id=t.farm_id and m.farm_role='FARM_OWNER' and m.status='ACTIVE'
+                join users u on u.id=m.user_id and u.enabled=true
+                left join notification_preferences p on p.farm_membership_id=m.id
+                where t.farm_id=? and t.id=? and t.timing_state='REPLAN_REQUIRED' and t.status in ('PLANNED','IN_PROGRESS')
+                  and (p.id is null or ('WORK'=any(p.enabled_types) and 'IN_APP'=any(p.channels)))
+                on conflict (farm_id,recipient_user_id,work_time_event_key) where work_time_event_key is not null do nothing
+                """,farm,task);
+    }
+
+    @Transactional(propagation=Propagation.MANDATORY)
     public void completed(UUID farm,UUID task,UUID actor) {
         jdbc.update("""
                 INSERT INTO notifications(id,recipient_user_id,farm_id,type,title,content,priority,

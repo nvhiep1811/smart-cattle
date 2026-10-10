@@ -109,7 +109,8 @@ class AiProviderEndToEndIntegrationTest {
         schemaProperties.forEach(registry::add);
         String schema = (String) schemaProperties.get("spring.flyway.default-schema").get();
         bindDedicatedConnections(registry, System.getenv("SPRING_DATASOURCE_USERNAME"),
-                System.getenv("SPRING_DATASOURCE_PASSWORD"), System.getenv("SPRING_DATA_REDIS_PASSWORD"), schema);
+                System.getenv("SPRING_DATASOURCE_PASSWORD"), System.getenv("SPRING_DATA_REDIS_PASSWORD"), schema,
+                DedicatedTestDatabase.requireConfiguredTarget());
         assertThat("localhost".equals(System.getenv("SPRING_DATA_REDIS_HOST"))
                 && "16379".equals(System.getenv("SPRING_DATA_REDIS_PORT")))
                 .as("Only the existing dedicated Redis test port is allowed").isTrue();
@@ -130,10 +131,19 @@ class AiProviderEndToEndIntegrationTest {
 
     static void bindDedicatedConnections(DynamicPropertyRegistry registry, String user, String password,
                                          String redisPassword, String schema) {
+        // Explicit default used by the provider-free binding contract test, not by the live fixture.
+        bindDedicatedConnections(registry, user, password, redisPassword, schema,
+                "jdbc:postgresql://localhost:55432/smartcattle_test");
+    }
+
+    static void bindDedicatedConnections(DynamicPropertyRegistry registry, String user, String password,
+                                         String redisPassword, String schema, String baseUrl) {
         assertThat(schema).matches("agent_quota_it_[a-f0-9]{32}");
+        var target = DedicatedTestDatabase.requireTarget(baseUrl);
+        assertThat(target.getRawQuery()).as("Binding owns the fixture schema").isNull();
         // Dynamic properties win over inherited Hikari/Flyway URLs before either opens a connection.
         for (String property : List.of("spring.datasource.url", "spring.datasource.hikari.jdbc-url", "spring.flyway.url")) {
-            registry.add(property, () -> "jdbc:postgresql://localhost:55432/smartcattle_test?currentSchema=" + schema);
+            registry.add(property, () -> baseUrl + "?currentSchema=" + schema);
         }
         for (String property : List.of("spring.datasource.username", "spring.datasource.hikari.username", "spring.flyway.user")) {
             registry.add(property, () -> user);

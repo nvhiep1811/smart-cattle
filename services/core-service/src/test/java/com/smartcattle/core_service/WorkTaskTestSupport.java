@@ -42,11 +42,13 @@ abstract class WorkTaskTestSupport {
     }
     WorkTask create(Fixture f) {
         return as(f.owner(),()->lifecycle.create(f.farm(),UUID.randomUUID().toString(),new CreateRequest("Inspect fence",null,
-                LocalDateTime.of(2090,1,2,8,0),LocalDateTime.of(2090,1,2,9,0),Priority.NORMAL,f.workerMember())));
+                LocalDateTime.of(2090,1,2,8,0),LocalDateTime.of(2090,1,2,9,0),Priority.NORMAL,f.workerMember(),LocalDateTime.of(2090,1,2,8,30))));
     }
     void cleanup(Fixture f) {
         // Exact UUIDs owned by this test only, never broad table cleanup.
         new TransactionTemplate(transactions).executeWithoutResult(tx->{
+            jdbc.update("update work_tasks set time_slot_id=null,execution_round_id=null,planned_starts_at=null,planned_ends_at=null,timing_state='UNSCHEDULED' where farm_id=?",f.farm());
+            for(String table:List.of("work_time_slots","work_time_plan_history","work_time_plans","work_execution_rounds"))jdbc.update("delete from "+table+" where farm_id=?",f.farm());
             for(String table:List.of("sync_push_receipts","sync_snapshots","sync_cursors","sync_change_logs","sync_farm_counters",
                     "cattle_command_receipts","operations_audit_logs","notifications","work_tasks"))
                 jdbc.update("delete from "+table+" where farm_id=?",f.farm());

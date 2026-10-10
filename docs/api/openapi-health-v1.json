@@ -1810,6 +1810,15 @@
               "PLANNED"
             ],
             "default": "PLANNED"
+          },
+          "scheduledTime": {
+            "type": "string",
+            "description": "Local time without offset, microsecond precision."
+          },
+          "durationMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440
           }
         },
         "required": [
@@ -1817,7 +1826,9 @@
           "vaccineName",
           "preventedDisease",
           "plannedDosage",
-          "scheduledDate"
+          "scheduledDate",
+          "scheduledTime",
+          "durationMinutes"
         ],
         "description": "Owner only. FARM has no barn/cattle selection; BARN requires barnId; CATTLE requires a nonempty unique cattleIds list. Resolve an active-cattle snapshot; reject an empty set. Completion is derived, not client-selected."
       },
@@ -1972,6 +1983,21 @@
                 "type": "null"
               }
             ]
+          },
+          "scheduledTime": {
+            "type": "string",
+            "description": "Local time without offset, microsecond precision."
+          },
+          "durationMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440
+          },
+          "expectedTimePlanVersion": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Required only when changing planned time/date/duration/assignee; separate from task lifecycle version."
           }
         },
         "description": "Owner only; omitted/null values retain existing values. Explicit target refresh preserves completed target identities and results; removed unperformed targets are skipped with a reason. Adding pending targets may reopen aggregate progress. Performed vaccine definition cannot change. Reassignment revalidates targets; removing unperformed targets requires removalReason. Cancelled schedules cannot be edited."
@@ -2050,6 +2076,29 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "scheduledTime": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Local time without offset, microsecond precision."
+          },
+          "durationMinutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 1440
+          },
+          "timePlanVersion": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
           }
         },
         "required": [
@@ -2154,7 +2203,10 @@
         "type": "object",
         "properties": {
           "executionSessionId": {
-            "type": ["string", "null"],
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid",
             "description": "Optional same-farm execution session. Omit for legacy/ad-hoc recording; absent/null preserves the old request hash shape. Must match scope/assignee/product context. Delayed actuals after freeze are saved as LATE, not silently added to the cohort."
           },
@@ -2245,7 +2297,10 @@
         "type": "object",
         "properties": {
           "executionSessionId": {
-            "type": ["string", "null"],
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid",
             "description": "Additive link only; older stored receipts may lack it. Clinical completion does not imply VERIFIED. Read private verification from /vaccination-records/verification."
           },

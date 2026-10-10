@@ -220,7 +220,7 @@ class AgentActionDraftIntegrationTest {
                         .contentType("application/json")
                         .content(json.writeValueAsString(Map.of("cattleId", cattleId,
                                 "taskContent", "kiểm tra móng", "scheduledAt", future().toString(),
-                                "priority", "NORMAL", "assignedMembershipId", memberId))))
+                                "priority", "NORMAL", "assignedMembershipId", memberId, "durationMinutes", 30))))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         UUID scheduleId = UUID.fromString(json.readTree(scheduleBody).at("/data/id").asText());
         jdbc.update("UPDATE care_schedules SET scheduled_at=? WHERE id=?", at.minusMinutes(10), scheduleId);
@@ -482,7 +482,7 @@ class AgentActionDraftIntegrationTest {
         UUID cattle = cattle(owner, code);
         LocalDateTime at = future();
         when(planner.plan(anyString())).thenReturn(new AgentActionDraftChoice.Propose(
-                code, "Vệ sinh chuồng", at.toString(), "NORMAL"));
+                code, "Vệ sinh chuồng", at.toString(), "NORMAL", 30));
 
         String response = draft(owner, conversation, prompt(code, at), 201);
         JsonNode data = json.readTree(response).path("data");
@@ -511,7 +511,7 @@ class AgentActionDraftIntegrationTest {
         cattle(owner, code);
         LocalDateTime at = future();
         when(planner.plan(anyString())).thenReturn(new AgentActionDraftChoice.Propose(
-                code, "Chăm sóc", at.toString(), "NORMAL"));
+                code, "Chăm sóc", at.toString(), "NORMAL", 30));
         JsonNode clinical = json.readTree(draft(owner, conversation,
                 "Kê đơn thuốc cho " + code + " ngày " + at.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")), 201))
                 .path("data");
@@ -530,7 +530,7 @@ class AgentActionDraftIntegrationTest {
         when(planner.plan(anyString())).thenReturn(new AgentActionDraftChoice.ProposeTyped(
                 "work_task.create", json.readTree(json.writeValueAsString(Map.of(
                         "title", "Kiểm tra chuồng", "assignedMembershipId", assignee.toString(),
-                        "scheduledAt", start.toString(), "dueAt", due.toString(), "priority", "NORMAL")))));
+                        "scheduledAt", start.toString(), "dueAt", due.toString(), "busyUntil", due.toString(), "priority", "NORMAL")))));
         String prompt = "Tạo việc Kiểm tra chuồng cho " + assignee + " từ "
                 + start.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")) + " đến "
                 + due.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
@@ -552,7 +552,7 @@ class AgentActionDraftIntegrationTest {
         when(planner.plan(anyString())).thenReturn(new AgentActionDraftChoice.ProposeTyped(
                 "work_task.create", json.readTree(json.writeValueAsString(Map.of(
                         "title", "Kiểm tra chuồng", "assignedMembershipId", assignee.toString(),
-                        "scheduledAt", start.toString(), "dueAt", start.plusHours(1).toString(),
+                        "scheduledAt", start.toString(), "dueAt", start.plusHours(1).toString(), "busyUntil", start.plusHours(1).toString(),
                         "priority", "NORMAL")))));
         String prompt = "Tạo việc Kiểm tra chuồng cho " + assignee + " lúc "
                 + start.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
@@ -577,7 +577,7 @@ class AgentActionDraftIntegrationTest {
         when(planner.plan(anyString())).thenReturn(new AgentActionDraftChoice.ProposeTyped(
                 "work_task.create", json.readTree(json.writeValueAsString(Map.of(
                         "title", "Kiểm tra chuồng", "assignedMembershipId", assignee.toString(),
-                        "scheduledAt", start.toString(), "dueAt", due.toString(), "priority", "NORMAL")))));
+                        "scheduledAt", start.toString(), "dueAt", due.toString(), "busyUntil", due.toString(), "priority", "NORMAL")))));
         String prompt = "Tạo việc Kiểm tra chuồng cho " + assignee + " từ "
                 + start.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")) + " đến "
                 + due.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
@@ -628,9 +628,9 @@ class AgentActionDraftIntegrationTest {
                 "feeding_schedule.create", json.readTree(json.writeValueAsString(Map.of(
                         "barnId", barn.toString(), "feedTypeId", feed.toString(),
                         "plannedQuantity", 5.5, "scheduledTime", time, "startDate", date,
-                        "endDate", date, "frequency", "ONCE")))));
+                        "endDate", date, "frequency", "ONCE", "durationMinutes", 30)))));
         String prompt = "Lập lịch cho ăn chuồng " + barn + " loại thức ăn " + feed
-                + " lượng 5.5 vào " + date + " " + time + " một lần";
+                + " lượng 5.5 vào " + date + " " + time + " một lần trong 30 phút";
 
         JsonNode preview = json.readTree(draft(owner, conversation, prompt, 201)).path("data");
         assertThat(preview.path("kind").asText()).isEqualTo("PROPOSAL");
@@ -668,9 +668,9 @@ class AgentActionDraftIntegrationTest {
                 "feeding_schedule.create", json.readTree(json.writeValueAsString(Map.of(
                         "productionBatchId", batch.toString(), "feedTypeId", feed.toString(),
                         "plannedQuantity", 5.5, "scheduledTime", time, "startDate", date,
-                        "endDate", date, "frequency", "ONCE")))));
+                        "endDate", date, "frequency", "ONCE", "durationMinutes", 30)))));
         String prompt = "Lập lịch cho ăn lô " + batch + " loại thức ăn " + feed
-                + " lượng 5.5 vào " + date + " " + time + " một lần";
+                + " lượng 5.5 vào " + date + " " + time + " một lần trong 30 phút";
 
         JsonNode preview = json.readTree(draft(owner, conversation, prompt, 201)).path("data");
         assertThat(preview.at("/proposal/targetResource/kind").asText()).isEqualTo("PRODUCTION_BATCH");
@@ -700,9 +700,9 @@ class AgentActionDraftIntegrationTest {
                 "feeding_schedule.create", json.readTree(json.writeValueAsString(Map.of(
                         "barnId", barn.toString(), "feedTypeId", feed.toString(),
                         "plannedQuantity", 5.5, "scheduledTime", time, "startDate", date,
-                        "endDate", date, "frequency", "ONCE")))));
+                        "endDate", date, "frequency", "ONCE", "durationMinutes", 30)))));
         String prompt = "Lập lịch cho ăn chuồng " + barn + " loại thức ăn " + feed
-                + " lượng 5.5 vào " + date + " " + time + " một lần";
+                + " lượng 5.5 vào " + date + " " + time + " một lần trong 30 phút";
         UUID proposalId = UUID.fromString(json.readTree(draft(owner, conversation, prompt, 201))
                 .at("/data/proposal/proposalId").asText());
         action(owner, proposalId, "confirm");
@@ -729,9 +729,9 @@ class AgentActionDraftIntegrationTest {
                 "vaccination_schedule.create", json.readTree(json.writeValueAsString(Map.of(
                         "targetScope", "CATTLE", "cattleIds", new UUID[]{first, second},
                         "vaccineName", "VaxA", "preventedDisease", "LSD",
-                        "plannedDosage", "2 ml", "scheduledDate", date)))));
+                        "plannedDosage", "2 ml", "scheduledDate", date, "scheduledTime", "08:30", "durationMinutes", 30)))));
         String prompt = "Lập lịch tiêm phòng LSD bằng VaxA liều 2 ml cho bò " + first
-                + " và " + second + " ngày " + date;
+                + " và " + second + " ngày " + date + " 08:30 trong 30 phút";
 
         JsonNode preview = json.readTree(draft(owner, conversation, prompt, 201)).path("data");
         assertThat(preview.path("kind").asText()).isEqualTo("PROPOSAL");
@@ -765,9 +765,9 @@ class AgentActionDraftIntegrationTest {
                 "vaccination_schedule.create", json.readTree(json.writeValueAsString(Map.of(
                         "targetScope", "CATTLE", "cattleIds", new UUID[]{cattleId},
                         "vaccineName", "VaxA", "preventedDisease", "LSD",
-                        "plannedDosage", "2 ml", "scheduledDate", date)))));
+                        "plannedDosage", "2 ml", "scheduledDate", date, "scheduledTime", "08:30", "durationMinutes", 30)))));
         String prompt = "Lập lịch tiêm phòng LSD bằng VaxA liều 2 ml cho bò " + cattleId
-                + " ngày " + date;
+                + " ngày " + date + " 08:30 trong 30 phút";
         UUID proposalId = UUID.fromString(json.readTree(draft(owner, conversation, prompt, 201))
                 .at("/data/proposal/proposalId").asText());
         action(owner, proposalId, "confirm");
@@ -793,10 +793,10 @@ class AgentActionDraftIntegrationTest {
                 "vaccination_schedule.create", json.readTree(json.writeValueAsString(Map.of(
                         "targetScope", "CATTLE", "cattleIds", cattleIds,
                         "vaccineName", "VaxA", "preventedDisease", "LSD",
-                        "plannedDosage", "2 ml", "scheduledDate", date)))));
+                        "plannedDosage", "2 ml", "scheduledDate", date, "scheduledTime", "08:30", "durationMinutes", 30)))));
         String prompt = "Lập lịch tiêm phòng LSD bằng VaxA liều 2 ml cho bò "
                 + String.join(" và ", cattleIds.stream().map(UUID::toString).toList())
-                + " ngày " + date;
+                + " ngày " + date + " 08:30 trong 30 phút";
 
         JsonNode response = json.readTree(draft(owner, conversation, prompt, 201)).path("data");
         assertThat(response.path("kind").asText()).isEqualTo("CLARIFICATION");
@@ -818,7 +818,7 @@ class AgentActionDraftIntegrationTest {
         when(planner.plan(anyString())).thenReturn(new AgentActionDraftChoice.ProposeTyped(
                 "work_task.create", json.readTree(json.writeValueAsString(Map.of(
                         "title", "Kiểm tra chuồng", "assignedMembershipId", assignee.toString(),
-                        "scheduledAt", start.toString(), "dueAt", due.toString(), "priority", "NORMAL")))));
+                        "scheduledAt", start.toString(), "dueAt", due.toString(), "busyUntil", due.toString(), "priority", "NORMAL")))));
         String prompt = "Tạo việc Kiểm tra chuồng cho " + assignee + " từ "
                 + start.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")) + " đến "
                 + due.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
@@ -978,7 +978,7 @@ class AgentActionDraftIntegrationTest {
     }
 
     private String prompt(String code, LocalDateTime at) {
-        return "Vệ sinh chuồng cho " + code + " ngày " + at.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
+        return "Vệ sinh chuồng cho " + code + " ngày " + at.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")) + " trong 30 phút";
     }
 
     private LocalDateTime future() {

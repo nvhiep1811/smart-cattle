@@ -29,7 +29,7 @@ class AttachmentMigrationIntegrationTest {
         String url = environment.getRequiredProperty("spring.datasource.url");
         String user = environment.getRequiredProperty("spring.datasource.username");
         String password = environment.getRequiredProperty("spring.datasource.password");
-        assertThat(url).startsWith("jdbc:postgresql://localhost:55432/smartcattle_test");
+        DedicatedTestDatabase.requireTarget(url);
         try (Connection connection = DriverManager.getConnection(url, user, password)) {
             try {
             Flyway.configure().dataSource(url, user, password).schemas(schema).defaultSchema(schema).target("77").load().migrate();

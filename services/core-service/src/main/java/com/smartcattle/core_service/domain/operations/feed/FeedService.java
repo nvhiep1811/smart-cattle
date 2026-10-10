@@ -4,9 +4,13 @@ import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
 import com.smartcattle.core_service.domain.operations.feed.FeedDtos.*;
 import com.smartcattle.core_service.domain.operations.shared.*;
 import com.smartcattle.core_service.domain.operations.work.WorkService;
+import com.smartcattle.core_service.domain.operations.work.WorkTimeService;
+import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.SourceRef;
+import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.SourceType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Propagation;
 import java.time.*;
 import java.util.*;
 import static com.smartcattle.core_service.domain.operations.shared.OperationsRepository.Table.*;
@@ -34,6 +38,7 @@ public class FeedService {
     private final FeedConfirmationService confirmations;
     private final OperationsChangePublisher sync;
     private final ScopeVersionUpdater scopeVersions;
+    private final WorkTimeService times;
 
     @Transactional public FeedType createType(UUID farm,String key,TypeRequest r) {
         return guard.execute(farm,true,"POST","/feed-types",key,r,FeedType.class,()->{
@@ -85,9 +90,11 @@ public class FeedService {
         return guard.execute(farm,true,"POST","/feeding-schedules",key,r,FeedSchedule.class,()->{
             validateSchedule(farm,r);UUID id=UUID.randomUUID(),actor=guard.authorize(farm,true);
             var v=scheduleValues(r);v.putAll(values("id",id,"farm_id",farm,"created_by",actor,"status","PLANNED"));repo.insert(FEED_SCHEDULE,v);
+            times.planSourceAssignment(farm,new SourceRef(SourceType.FEEDING,id),r.assignedMembershipId(),
+                    WorkTimeService.sourceRule(r.startDate(),r.endDate(),r.scheduledTime(),r.durationMinutes(),r.frequency()==Frequency.DAILY),0L);
             if(r.assignedMembershipId()!=null)scopeVersions.touch(farm,r.assignedMembershipId());
             repo.audit(farm,actor,"CREATE",FEED_SCHEDULE,id,null);
-            work.occurrence(farm,id,true,r.startDate().atTime(r.scheduledTime()),r.assignedMembershipId(),actor,"PLANNED");
+            work.occurrence(farm,id,true,r.startDate().atTime(r.scheduledTime()),r.assignedMembershipId(),actor,"PLANNED",true);
             var row=repo.get(FEED_SCHEDULE,farm,id,FeedSchedule.class);sync.feedingSchedule(actor,row);return row;
         });
     }
@@ -97,7 +104,7 @@ public class FeedService {
             available(old.status()!=ScheduleStatus.CANCELLED&&old.status()!=ScheduleStatus.COMPLETED,"Terminal schedule is immutable");
             valid(r.status()==null||r.status()==ScheduleStatus.CANCELLED,"Only cancellation is client-controlled");
             if(r.status()==ScheduleStatus.CANCELLED) {
-                valid(r.barnId()==null&&r.productionBatchId()==null&&r.feedTypeId()==null&&r.plannedQuantity()==null&&r.scheduledTime()==null&&r.startDate()==null&&r.endDate()==null&&r.frequency()==null&&r.assignedMembershipId()==null,"Cancellation cannot include schedule edits");
+                valid(r.barnId()==null&&r.productionBatchId()==null&&r.feedTypeId()==null&&r.plannedQuantity()==null&&r.scheduledTime()==null&&r.startDate()==null&&r.endDate()==null&&r.frequency()==null&&r.assignedMembershipId()==null&&r.durationMinutes()==null&&r.expectedTimePlanVersion()==null,"Cancellation cannot include schedule edits");
                 repo.update(FEED_SCHEDULE,farm,id,values("status","CANCELLED","cancellation_effective_at",clock.now(),"updated_at",Timestamp.from(Instant.now())));work.cancelPending(farm,id,true,actor);
             } else {
                 available(old.status()==ScheduleStatus.PLANNED&&old.startDate().atTime(old.scheduledTime()).isAfter(clock.now()),"Only future unused schedules can be edited");
@@ -106,14 +113,20 @@ public class FeedService {
                 valid(!(r.barnId()!=null&&r.productionBatchId()!=null),"Exactly one scope");
                 var merged=new ScheduleRequest(barn,batch,r.feedTypeId()==null?old.feedTypeId():r.feedTypeId(),r.plannedQuantity()==null?old.plannedQuantity():r.plannedQuantity(),
                         r.scheduledTime()==null?old.scheduledTime():r.scheduledTime(),r.startDate()==null?old.startDate():r.startDate(),r.endDate()==null?old.endDate():r.endDate(),
-                        r.frequency()==null?old.frequency():r.frequency(),r.assignedMembershipId()==null?old.assignedMembershipId():r.assignedMembershipId());
+                        r.frequency()==null?old.frequency():r.frequency(),r.assignedMembershipId()==null?old.assignedMembershipId():r.assignedMembershipId(),
+                        r.durationMinutes()==null?old.durationMinutes():r.durationMinutes());
                 validateSchedule(farm,merged);valid(merged.startDate().atTime(merged.scheduledTime()).isAfter(clock.now()),"Edited schedule must remain future");
+                boolean timeChanged=!Objects.equals(old.scheduledTime(),merged.scheduledTime())||!Objects.equals(old.startDate(),merged.startDate())
+                        ||!Objects.equals(old.endDate(),merged.endDate())||old.frequency()!=merged.frequency()
+                        ||!Objects.equals(old.assignedMembershipId(),merged.assignedMembershipId())||!Objects.equals(old.durationMinutes(),merged.durationMinutes());
+                if(timeChanged)times.planSourceAssignment(farm,new SourceRef(SourceType.FEEDING,id),merged.assignedMembershipId(),
+                        WorkTimeService.sourceRule(merged.startDate(),merged.endDate(),merged.scheduledTime(),merged.durationMinutes(),merged.frequency()==Frequency.DAILY),r.expectedTimePlanVersion());
                 var v=scheduleValues(merged);v.put("updated_at",Timestamp.from(Instant.now()));repo.update(FEED_SCHEDULE,farm,id,v);
                 if(!Objects.equals(old.assignedMembershipId(),merged.assignedMembershipId())) {
                     if(old.assignedMembershipId()!=null)scopeVersions.touch(farm,old.assignedMembershipId());
                     if(merged.assignedMembershipId()!=null)scopeVersions.touch(farm,merged.assignedMembershipId());
                 }
-                work.reconcileFeedingPatch(farm,id,merged,clock.now(),actor);
+                work.reconcileFeedingPatch(farm,id,merged,clock.now(),actor,timeChanged);
             }
             repo.audit(farm,actor,r.status()==null?"UPDATE":"CANCEL",FEED_SCHEDULE,id,null);
             var row=repo.get(FEED_SCHEDULE,farm,id,FeedSchedule.class);sync.feedingSchedule(actor,row);return row;
@@ -124,14 +137,8 @@ public class FeedService {
             policy.scope(farm,r.barnId(),r.productionBatchId(),false);policy.actual(r.fedAt());var type=activeType(farm,r.feedTypeId());
             FeedSchedule schedule=null;
             if(r.scheduleId()!=null) {
-                schedule=repo.get(FEED_SCHEDULE,farm,r.scheduleId(),FeedSchedule.class);policy.executor(schedule.assignedMembershipId());
-                available(schedule.status()==ScheduleStatus.PLANNED||schedule.status()==ScheduleStatus.IN_PROGRESS,"Schedule is not active");
-                valid(Objects.equals(schedule.barnId(),r.barnId())&&Objects.equals(schedule.productionBatchId(),r.productionBatchId())&&schedule.feedTypeId().equals(r.feedTypeId()),"Schedule scope/feed type mismatch");
-                valid(r.occurrenceAt()!=null,"Explicit occurrenceAt required");
-                valid(r.occurrenceAt().toLocalTime().equals(schedule.scheduledTime())&&!r.occurrenceAt().toLocalDate().isBefore(schedule.startDate())
-                        &&(schedule.endDate()==null||!r.occurrenceAt().toLocalDate().isAfter(schedule.endDate())),"Occurrence outside schedule");
-                policy.actual(r.occurrenceAt());valid(!r.fedAt().isBefore(r.occurrenceAt()),"Result cannot precede occurrence");
-                policy.assignee(farm,schedule.assignedMembershipId());
+                schedule=repo.get(FEED_SCHEDULE,farm,r.scheduleId(),FeedSchedule.class);
+                validateScheduledLog(farm,schedule,r);
             } else valid(r.occurrenceAt()==null,"Direct record has no scheduled occurrence");
             UUID id=UUID.randomUUID(),actor=guard.authorize(farm,false);
             repo.insert(FEED_LOG,values("id",id,"farm_id",farm,"barn_id",r.barnId(),"production_batch_id",r.productionBatchId(),"feed_type_id",r.feedTypeId(),
@@ -152,6 +159,29 @@ public class FeedService {
             confirmations.invalidate(farm,r.productionBatchId(),r.fedAt());
             var row=repo.get(FEED_LOG,farm,id,FeedLog.class);sync.feedLog(actor,row);return row;
         });
+    }
+
+    /** The Agent and actual writer resolve the same historical clock and employee. */
+    @Transactional(propagation=Propagation.MANDATORY)
+    public void validateScheduledLog(UUID farm,LogRequest request) {
+        guard.authorize(farm,false);
+        validateScheduledLog(farm,repo.get(FEED_SCHEDULE,farm,request.scheduleId(),FeedSchedule.class),request);
+    }
+
+    private void validateScheduledLog(UUID farm,FeedSchedule schedule,LogRequest request) {
+        valid(schedule.farmId().equals(farm) && schedule.id().equals(request.scheduleId()),"Schedule farm/identity mismatch");
+        available(schedule.status()==ScheduleStatus.PLANNED||schedule.status()==ScheduleStatus.IN_PROGRESS,"Schedule is not active");
+        valid(Objects.equals(schedule.barnId(),request.barnId())&&Objects.equals(schedule.productionBatchId(),request.productionBatchId())
+                &&schedule.feedTypeId().equals(request.feedTypeId()),"Schedule scope/feed type mismatch");
+        valid(request.occurrenceAt()!=null,"Explicit occurrenceAt required");
+        var approval=times.approvedOccurrence(farm,new SourceRef(SourceType.FEEDING,schedule.id()),request.occurrenceAt().toLocalDate());
+        UUID occurrenceMember=approval.isPresent()?approval.get().assignedMembershipId():schedule.assignedMembershipId();
+        policy.executor(occurrenceMember);
+        if(approval.isPresent())valid(approval.get().rule().occurrence(request.occurrenceAt().toLocalDate()).startsAt().equals(request.occurrenceAt()),"Occurrence outside approved schedule");
+        else valid(request.occurrenceAt().toLocalTime().equals(schedule.scheduledTime())&&!request.occurrenceAt().toLocalDate().isBefore(schedule.startDate())
+                &&(schedule.endDate()==null||!request.occurrenceAt().toLocalDate().isAfter(schedule.endDate())),"Occurrence outside schedule");
+        policy.actual(request.occurrenceAt());valid(!request.fedAt().isBefore(request.occurrenceAt()),"Result cannot precede occurrence");
+        policy.assignee(farm,occurrenceMember);
     }
     @Transactional public FeedLog voidLog(UUID farm,UUID id,String key,VoidRequest r) {
         return guard.execute(farm,true,"POST","/daily-feed-logs/"+id+"/void",key,r,FeedLog.class,()->{

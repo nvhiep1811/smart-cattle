@@ -7,7 +7,17 @@ import subprocess
 import sys
 
 
-def test_environment(inherited):
+def test_environment(inherited, postgres_port=55432, test_credentials=None):
+    if type(postgres_port) is not int or postgres_port not in (55432, 15432):
+        raise ValueError('Only dedicated PostgreSQL test ports 55432 and 15432 are allowed')
+    credentials = {'username': 'smartcattle_ci', 'password': 'ci-disposable-only'}
+    if test_credentials is not None:
+        if (not isinstance(test_credentials, dict)
+                or set(test_credentials) != {'username', 'password'}
+                or any(not isinstance(value, str) or not value.strip()
+                       for value in test_credentials.values())):
+            raise ValueError('Explicit dedicated test credentials are incomplete')
+        credentials = test_credentials
     # Do not forward provider credentials, JVM flags, Spring JSON/config overrides,
     # model overrides or proxy credentials from a developer/runner environment.
     allowed = {
@@ -18,10 +28,10 @@ def test_environment(inherited):
     environment = {key: value for key, value in inherited.items() if key.upper() in allowed}
     environment.update({
         'SPRING_CONFIG_IMPORT': '',
-        'SPRING_DATASOURCE_URL': 'jdbc:postgresql://localhost:55432/smartcattle_test',
-        'SPRING_DATASOURCE_USERNAME': 'smartcattle_ci',
-        'SPRING_DATASOURCE_PASSWORD': 'ci-disposable-only',
-        'POSTGRES_PASSWORD': 'ci-disposable-only',
+        'SPRING_DATASOURCE_URL': f'jdbc:postgresql://localhost:{postgres_port}/smartcattle_test',
+        'SPRING_DATASOURCE_USERNAME': credentials['username'],
+        'SPRING_DATASOURCE_PASSWORD': credentials['password'],
+        'POSTGRES_PASSWORD': credentials['password'],
         'SPRING_DATA_REDIS_HOST': 'localhost',
         'SPRING_DATA_REDIS_PORT': '16379',
         'SPRING_DATA_REDIS_DATABASE': '15',
@@ -147,9 +157,14 @@ def main():
     parser.add_argument('gate', choices=('provider-free', 'core', 'ai', 'contract', 'docker', 'all'))
     parser.add_argument('--dry-run', action='store_true', help='Print commands; execute nothing')
     parser.add_argument('--isolated-services', action='store_true',
-                        help='Confirm localhost:55432/smartcattle_test and Redis :16379 are disposable')
+                        help='Confirm dedicated loopback smartcattle_test and Redis :16379 are disposable')
+    parser.add_argument('--postgres-port', type=int, choices=(55432, 15432), default=55432)
+    parser.add_argument('--test-credentials-from-env', action='store_true',
+                        help='Use only SMARTCATTLE_TEST_DB_USERNAME/PASSWORD with isolated-services acknowledgement')
     options = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
+    if options.test_credentials_from_env and not options.isolated_services:
+        parser.error('--test-credentials-from-env requires --isolated-services')
     if not options.dry_run:
         if options.gate in ('core', 'all') and not options.isolated_services:
             parser.error('Core writes test fixtures: --isolated-services is required. Never use devDB.')
@@ -168,7 +183,15 @@ def main():
         for step in steps:
             print(f'{step["name"]}\n  cwd: {step["cwd"]}\n  command: {step["command"]}')
         return 0
-    return execute(steps, test_environment(os.environ))
+    credentials = None
+    if options.test_credentials_from_env:
+        credentials = {'username': os.environ.get('SMARTCATTLE_TEST_DB_USERNAME'),
+                       'password': os.environ.get('SMARTCATTLE_TEST_DB_PASSWORD')}
+    try:
+        environment = test_environment(os.environ, options.postgres_port, credentials)
+    except ValueError as error:
+        parser.error(str(error))
+    return execute(steps, environment)
 
 
 if __name__ == '__main__':

@@ -96,11 +96,11 @@ class AgentActionDraftConcurrencyTest {
         LocalDateTime at = LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh"))
                 .plusDays(2).withSecond(0).withNano(0);
         when(planner.plan(anyString())).thenReturn(new AgentActionDraftChoice.Propose(
-                code, "Vệ sinh chuồng", at.toString(), "NORMAL"));
+                code, "Vệ sinh chuồng", at.toString(), "NORMAL", 30));
         doThrow(new IllegalStateException("injected proposal failure"))
                 .when(proposals).create(any(UUID.class), any(UUID.class), any(UUID.class), any(CreateRequest.class));
         String prompt = "Vệ sinh chuồng cho " + code + " ngày "
-                + at.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
+                + at.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")) + " trong 30 phút";
         // The quota SQL boundary sanitizes repository/transaction failures as 503.
         assertThat(statusCode(owner, conversation, prompt)).isEqualTo(503);
         assertThat(messageCount(conversation)).isZero();

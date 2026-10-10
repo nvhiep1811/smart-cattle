@@ -21,6 +21,12 @@ import com.smartcattle.core_service.domain.operations.work.WorkService.WorkTask;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.CreateRequest;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskLifecycleService;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskRequestDecoder;
+import com.smartcattle.core_service.domain.operations.work.WorkTimeService;
+import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.Plan;
+import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.Rule;
+import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.Window;
+import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.SourceRef;
+import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.SourceType;
 import java.util.UUID;
 import java.util.HashSet;
 import lombok.RequiredArgsConstructor;
@@ -38,6 +44,7 @@ public class AgentScheduleActionTools {
     private final OperationsPolicy policy;
     private final OperationsClock clock;
     private final JsonMapper json;
+    private final WorkTimeService times;
 
     AgentActionToolRegistry.ValidatedAction validateWork(UUID farmId, CreateRequest request) {
         CreateRequest canonical = workDecoder.create(json.readTree(json.writeValueAsString(request)));
@@ -47,6 +54,9 @@ public class AgentScheduleActionTools {
         OperationsPolicy.valid(canonical.scheduledAt().isAfter(clock.now()),
                 "Work task must be scheduled in the future");
         policy.assignee(farmId, canonical.assignedMembershipId());
+        times.assertAssignmentAvailable(new Plan(UUID.randomUUID(),farmId,
+                new SourceRef(SourceType.STANDALONE,UUID.randomUUID()),canonical.assignedMembershipId(),null,
+                canonical.scheduledAt().toLocalDate(),0,null,new Window(canonical.scheduledAt(),canonical.busyUntil())));
         return new AgentActionToolRegistry.ValidatedAction(new AgentActionCommand.WorkTask(canonical),
                 "FARM", farmId, canonical);
     }
@@ -59,7 +69,8 @@ public class AgentScheduleActionTools {
     AgentActionToolRegistry.ValidatedAction validateFeeding(UUID farmId, FeedDtos.ScheduleRequest request) {
         if (request == null || request.feedTypeId() == null || request.plannedQuantity() == null
                 || request.scheduledTime() == null || request.startDate() == null
-                || request.endDate() == null || request.frequency() == null) {
+                || request.endDate() == null || request.frequency() == null || request.durationMinutes()==null
+                || request.durationMinutes()<1 || request.durationMinutes()>1440) {
             throw new AppException(ErrorCode.INVALID_INPUT, "Feeding schedule has missing fields");
         }
         OperationsPolicy.valid(request.plannedQuantity().signum() > 0
@@ -73,6 +84,10 @@ public class AgentScheduleActionTools {
         FeedType type = feedService.get(farmId, request.feedTypeId(), Table.FEED_TYPE, FeedType.class);
         OperationsPolicy.available(type.status() == FeedStatus.ACTIVE, "Feed type inactive");
         policy.assignee(farmId, request.assignedMembershipId());
+        times.assertAssignmentAvailable(new Plan(UUID.randomUUID(),farmId,
+                new SourceRef(SourceType.FEEDING,UUID.randomUUID()),request.assignedMembershipId(),
+                new Rule(request.startDate(),request.endDate(),request.scheduledTime(),request.durationMinutes(),request.frequency()==Frequency.DAILY),
+                request.startDate(),0,null));
         UUID targetId = request.barnId() == null ? request.productionBatchId() : request.barnId();
         String targetKind = request.barnId() == null ? "PRODUCTION_BATCH" : "BARN";
         return new AgentActionToolRegistry.ValidatedAction(new AgentActionCommand.FeedingSchedule(request),
@@ -96,13 +111,18 @@ public class AgentScheduleActionTools {
                 || request.preventedDisease() == null || request.preventedDisease().isBlank()
                 || request.preventedDisease().length() > 200
                 || request.plannedDosage() == null || request.plannedDosage().isBlank()
-                || request.plannedDosage().length() > 500) {
+                || request.plannedDosage().length() > 500 || request.scheduledTime()==null
+                || request.durationMinutes()==null || request.durationMinutes()<1 || request.durationMinutes()>1440) {
             throw new AppException(ErrorCode.INVALID_INPUT, "Invalid explicit-cattle vaccination schedule");
         }
         OperationsPolicy.valid(request.scheduledDate().isAfter(clock.now().toLocalDate()),
                 "Vaccination date must be in the future");
         policy.assignee(farmId, request.assignedMembershipId());
         vaccinationRepository.resolve(farmId, TargetScope.CATTLE, null, request.cattleIds());
+        times.assertAssignmentAvailable(new Plan(UUID.randomUUID(),farmId,
+                new SourceRef(SourceType.VACCINATION,UUID.randomUUID()),request.assignedMembershipId(),
+                new Rule(request.scheduledDate(),request.scheduledDate(),request.scheduledTime(),request.durationMinutes(),false),
+                request.scheduledDate(),0,null));
         return new AgentActionToolRegistry.ValidatedAction(new AgentActionCommand.VaccinationSchedule(request),
                 "FARM", farmId, request);
     }

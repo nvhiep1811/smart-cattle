@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.time.DateTimeException;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -31,6 +32,9 @@ public class AgentDraftSourcePolicy {
     private static final Pattern VIETNAMESE = Pattern.compile("(?<![0-9])([0-9]{2}/[0-9]{2}/[0-9]{4})\\s+(?:lúc\\s+)?([0-9]{2}:[0-9]{2})(?![0-9])", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern ISO_DATE = Pattern.compile("(?<![A-Za-z0-9])[0-9]{4}-[0-9]{2}-[0-9]{2}(?![A-Za-z0-9])");
     private static final Pattern VIETNAMESE_DATE = Pattern.compile("(?<![0-9])[0-9]{2}/[0-9]{2}/[0-9]{4}(?![0-9])");
+    private static final Pattern EXPLICIT_FINISH = Pattern.compile("(?<![\\p{L}\\p{N}_])(?:kết\\s+thúc|hoàn\\s+tất|xong|finish(?:es)?|end(?:s)?|busy\\s*until)\\s*(?:lúc|at)?\\s*[:=]?\\s*$",Pattern.CASE_INSENSITIVE|Pattern.UNICODE_CASE);
+    private static final Pattern RANGE_FINISH = Pattern.compile("(?<![\\p{L}\\p{N}_])(?:đến|until|to)\\s*(?:lúc|at)?\\s*[:=]?\\s*$",Pattern.CASE_INSENSITIVE|Pattern.UNICODE_CASE);
+    private static final Pattern DEADLINE_LABEL = Pattern.compile("hạn|deadline|due",Pattern.CASE_INSENSITIVE|Pattern.UNICODE_CASE);
     private static final DateTimeFormatter VIETNAMESE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/uuuu HH:mm")
             .withResolverStyle(ResolverStyle.STRICT);
     private static final Pattern CLINICAL = Pattern.compile(
@@ -57,11 +61,11 @@ public class AgentDraftSourcePolicy {
                     + "\\b(?:payment|charge|refund|delete|prescrib|treatment)\\b",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Set<String> WORK_TASK_FIELDS = Set.of("title", "description", "scheduledAt",
-            "dueAt", "priority", "assignedMembershipId");
+            "dueAt", "priority", "assignedMembershipId", "busyUntil");
     private static final Set<String> FEEDING_FIELDS = Set.of("barnId", "productionBatchId", "feedTypeId",
-            "plannedQuantity", "scheduledTime", "startDate", "endDate", "frequency", "assignedMembershipId");
+            "plannedQuantity", "scheduledTime", "startDate", "endDate", "frequency", "assignedMembershipId", "durationMinutes");
     private static final Set<String> VACCINATION_FIELDS = Set.of("targetScope", "cattleIds", "vaccineName",
-            "preventedDisease", "plannedDosage", "scheduledDate", "assignedMembershipId");
+            "preventedDisease", "plannedDosage", "scheduledDate", "assignedMembershipId", "scheduledTime", "durationMinutes");
     private static final Set<String> SALE_PLAN_FIELDS = Set.of("name", "expectedSaleDate",
             "selectionCriteria", "note", "items");
     private static final Set<String> SALE_ITEM_FIELDS = Set.of("cattleId", "expectedWeightKg",
@@ -87,6 +91,7 @@ public class AgentDraftSourcePolicy {
     private static final Pattern UUID_TEXT = Pattern.compile("(?i)[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}");
     private static final Pattern TIME_TEXT = Pattern.compile("(?<![0-9])[0-9]{2}:[0-9]{2}(?![0-9])");
     private static final Pattern NUMBER_TEXT = Pattern.compile("(?<![A-Za-z0-9])\\d+(?:[.,]\\d+)?(?![A-Za-z0-9])");
+    private static final Pattern DURATION_TEXT = Pattern.compile("(?iu)(?<![\\p{L}\\p{N}.,])([0-9]{1,4})\\s*(?:phút|minutes?|mins?)(?![\\p{L}\\p{N}])");
     private static final Pattern FEEDING_INTENT = Pattern.compile("cho ăn|\\bfeed(?:ing)?\\b",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern ONCE_INTENT = Pattern.compile("một lần|1 lần|\\bonce\\b",
@@ -132,7 +137,8 @@ public class AgentDraftSourcePolicy {
             if (choice.priority() != null) Priority.valueOf(choice.priority().toUpperCase(Locale.ROOT));
             Priority priority = sourcePriority(userText);
             String safeTask = taskContent.substring(0, 1).toUpperCase(Locale.ROOT) + taskContent.substring(1);
-            return new ValidatedDraft(choice.cattleCode(), safeTask, fromModel, priority);
+            groundedDuration(userText, choice.durationMinutes());
+            return new ValidatedDraft(choice.cattleCode(), safeTask, fromModel, priority, choice.durationMinutes());
         } catch (DateTimeException | IllegalArgumentException exception) {
             throw invalid();
         }
@@ -160,6 +166,7 @@ public class AgentDraftSourcePolicy {
         String assigned = typedText(candidate, "assignedMembershipId", 36, true);
         String startText = typedText(candidate, "scheduledAt", 40, true);
         String dueText = typedText(candidate, "dueAt", 40, true);
+        String busyText = typedText(candidate, "busyUntil", 40, true);
         String priorityText = typedText(candidate, "priority", 16, true);
         if (RELATIVE_DATE.matcher(userText).find()
                 || !userText.toLowerCase(Locale.ROOT).contains(title.toLowerCase(Locale.ROOT))
@@ -171,14 +178,18 @@ public class AgentDraftSourcePolicy {
                     || !userText.toLowerCase(Locale.ROOT).contains(assigned.toLowerCase(Locale.ROOT))) throw invalid();
             LocalDateTime start = LocalDateTime.parse(startText);
             LocalDateTime due = LocalDateTime.parse(dueText);
+            LocalDateTime busy = LocalDateTime.parse(busyText);
+            if (!busy.isAfter(start) || Duration.between(start,busy).compareTo(Duration.ofDays(1))>0) throw invalid();
             if (!start.isAfter(clock.now()) || due.isBefore(start)
                     || Priority.valueOf(priorityText) != sourcePriority(userText)) throw invalid();
             List<LocalDateTime> dates = new ArrayList<>();
-            if (ISO_DATE.matcher(userText).results().count()
-                    + VIETNAMESE_DATE.matcher(userText).results().count() != 2) throw invalid();
+            long dateCount=ISO_DATE.matcher(userText).results().count()+VIETNAMESE_DATE.matcher(userText).results().count();
+            if(dateCount!=3 && !(busy.equals(due) && dateCount==2))throw invalid();
             collect(ISO.matcher(userText), dates, false);
             collect(VIETNAMESE.matcher(userText), dates, true);
-            if (dates.size() != 2 || !dates.contains(start) || !dates.contains(due)) throw invalid();
+            if (dates.size()!=dateCount || !dates.contains(start) || !dates.contains(due) || !dates.contains(busy)
+                    || !groundedFinish(userText,busy,ISO.matcher(userText),false)
+                    && !groundedFinish(userText,busy,VIETNAMESE.matcher(userText),true)) throw invalid();
             return new ValidatedTypedDraft(choice.toolName(), candidate.deepCopy());
         } catch (DateTimeException | IllegalArgumentException exception) {
             throw invalid();
@@ -188,6 +199,7 @@ public class AgentDraftSourcePolicy {
     private ValidatedTypedDraft validateFeeding(String userText, AgentActionDraftChoice.ProposeTyped choice) {
         if (UNSAFE_WORK_ACTION.matcher(userText).find() || !FEEDING_INTENT.matcher(userText).find()) throw unsupported();
         JsonNode candidate = choice.candidate();
+        groundedDuration(userText, typedDuration(candidate));
         candidate.fieldNames().forEachRemaining(field -> {
             if (!FEEDING_FIELDS.contains(field)) throw invalid();
         });
@@ -231,6 +243,7 @@ public class AgentDraftSourcePolicy {
             String evidence = UUID_TEXT.matcher(userText).replaceAll(" ");
             evidence = ISO_DATE.matcher(VIETNAMESE_DATE.matcher(evidence).replaceAll(" ")).replaceAll(" ");
             evidence = TIME_TEXT.matcher(evidence).replaceAll(" ");
+            evidence = DURATION_TEXT.matcher(evidence).replaceAll(" ");
             List<BigDecimal> numbers = new ArrayList<>();
             Matcher numeric = NUMBER_TEXT.matcher(evidence);
             while (numeric.find()) numbers.add(new BigDecimal(numeric.group().replace(',', '.')));
@@ -252,6 +265,7 @@ public class AgentDraftSourcePolicy {
         if (UNSAFE_WORK_ACTION.matcher(userText).find() || !VACCINATION_INTENT.matcher(userText).find()
                 || RELATIVE_DATE.matcher(userText).find()) throw unsupported();
         JsonNode candidate = choice.candidate();
+        groundedDuration(userText, typedDuration(candidate));
         candidate.fieldNames().forEachRemaining(field -> {
             if (!VACCINATION_FIELDS.contains(field)) throw invalid();
         });
@@ -260,12 +274,18 @@ public class AgentDraftSourcePolicy {
         String disease = typedText(candidate, "preventedDisease", 200, true);
         String dose = typedText(candidate, "plannedDosage", 500, true);
         String dateText = typedText(candidate, "scheduledDate", 10, true);
+        String timeText = typedText(candidate, "scheduledTime", 8, true);
         String assignee = typedText(candidate, "assignedMembershipId", 36, false);
         JsonNode cattle = candidate.get("cattleIds");
         if (!"CATTLE".equals(scope) || cattle == null || !cattle.isArray()
                 || cattle.isEmpty() || cattle.size() > 20 || candidate.has("barnId")) throw invalid();
         try {
             LocalDate date = LocalDate.parse(dateText);
+            LocalDateTime scheduled=date.atTime(LocalTime.parse(timeText));
+            List<LocalDateTime> timestamps=new ArrayList<>();
+            collect(ISO.matcher(userText),timestamps,false);
+            collect(VIETNAMESE.matcher(userText),timestamps,true);
+            if(timestamps.size()!=1 || !timestamps.getFirst().equals(scheduled) || !scheduled.isAfter(clock.now())) throw invalid();
             List<LocalDate> dates = new ArrayList<>();
             ISO_DATE.matcher(userText).results().forEach(match -> dates.add(LocalDate.parse(match.group())));
             VIETNAMESE_DATE.matcher(userText).results().forEach(match -> dates.add(LocalDate.parse(
@@ -504,6 +524,31 @@ public class AgentDraftSourcePolicy {
         }
     }
 
+    private Integer typedDuration(JsonNode body) {
+        JsonNode value=body.get("durationMinutes");
+        if(value==null || !value.isIntegralNumber() || !value.canConvertToInt()) throw invalid();
+        return value.intValue();
+    }
+
+    private boolean groundedFinish(String text,LocalDateTime finish,Matcher matcher,boolean vietnamese) {
+        int previousEnd=0;
+        while(matcher.find()) {
+            LocalDateTime at=vietnamese?LocalDateTime.parse(matcher.group(1)+" "+matcher.group(2),VIETNAMESE_FORMAT)
+                    :LocalDateTime.parse(matcher.group(1)+"T"+matcher.group(2));
+            String prefix=text.substring(Math.max(previousEnd,matcher.start()-64),matcher.start());
+            if(at.equals(finish) && (EXPLICIT_FINISH.matcher(prefix).find()
+                    || RANGE_FINISH.matcher(prefix).find() && !DEADLINE_LABEL.matcher(prefix).find()))return true;
+            previousEnd=matcher.end();
+        }
+        return false;
+    }
+
+    private void groundedDuration(String text,Integer minutes) {
+        if(minutes==null || minutes<1 || minutes>1440) throw invalid();
+        Matcher evidence=DURATION_TEXT.matcher(text);
+        if(!evidence.find() || Integer.parseInt(evidence.group(1))!=minutes || evidence.find()) throw invalid();
+    }
+
     private String typedText(JsonNode body, String field, int limit, boolean required) {
         JsonNode value = body.get(field);
         if (value == null || value.isNull()) {
@@ -561,7 +606,7 @@ public class AgentDraftSourcePolicy {
     }
 
     public record ValidatedDraft(String cattleCode, String taskContent,
-                                 LocalDateTime scheduledAt, Priority priority) { }
+                                 LocalDateTime scheduledAt, Priority priority, Integer durationMinutes) { }
 
     public record ValidatedTypedDraft(String toolName, JsonNode candidate) { }
 }

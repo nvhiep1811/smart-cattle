@@ -44,7 +44,8 @@ class PostgresRestoreFixtureToolTest {
     private Connection connect(boolean target) throws SQLException {
         String name = database(target), user = env("POSTGRES_RESTORE_USER");
         if (!user.matches("[a-z][a-z0-9_]{0,62}")) throw new IllegalArgumentException("Invalid fixture role");
-        Connection connection = DriverManager.getConnection("jdbc:postgresql://127.0.0.1:55432/" + name,
+        int port = DedicatedTestDatabase.requireFixturePort(System.getenv("POSTGRES_RESTORE_PORT"));
+        Connection connection = DriverManager.getConnection("jdbc:postgresql://127.0.0.1:" + port + "/" + name,
                 user, env("POSTGRES_RESTORE_PASSWORD"));
         try {
             assertThat(rows(connection, "select current_database(),shobj_description(oid,'pg_database') from pg_database where datname=current_database()"))
@@ -59,7 +60,8 @@ class PostgresRestoreFixtureToolTest {
     void seedOwnedSourceDatabase() throws Exception {
         try (Connection source = connect(false)) {
             assertThat(rows(source, "select tablename from pg_tables where schemaname='public'")).isEmpty();
-            Flyway.configure().dataSource("jdbc:postgresql://127.0.0.1:55432/" + database(false),
+            int port = DedicatedTestDatabase.requireFixturePort(System.getenv("POSTGRES_RESTORE_PORT"));
+            Flyway.configure().dataSource("jdbc:postgresql://127.0.0.1:" + port + "/" + database(false),
                     env("POSTGRES_RESTORE_USER"), env("POSTGRES_RESTORE_PASSWORD"))
                     .locations("classpath:db/migration").schemas("public").load().migrate();
             source.setAutoCommit(false);

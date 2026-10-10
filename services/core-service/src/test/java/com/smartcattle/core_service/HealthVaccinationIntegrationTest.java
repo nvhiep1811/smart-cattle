@@ -47,6 +47,8 @@ class HealthVaccinationIntegrationTest {
         assertThat(jdbc.queryForObject("select current_schema()",String.class)).isEqualTo("phase1d_health_verify");
         new TransactionTemplate(transactions).executeWithoutResult(tx -> {
             for(Actor a:owners) {
+                jdbc.update("update work_tasks set time_slot_id=null,execution_round_id=null,planned_starts_at=null,planned_ends_at=null,timing_state='UNSCHEDULED' where farm_id=?",a.farm());
+                for(String t:List.of("work_time_slots","work_time_plan_history","work_time_plans","work_execution_rounds"))jdbc.update("delete from "+t+" where farm_id=?",a.farm());
                 for(String t:List.of("notifications","feed_completeness_confirmations","batch_feed_revisions","cattle_batch_memberships","expense_records","operations_audit_logs","work_tasks","vaccination_records","vaccination_targets","vaccination_schedules",
                         "treatment_records","health_records","medications","care_records","care_schedules","daily_feed_logs","feeding_schedules","feed_types",
                         "cattle_command_receipts","cattle_audit_logs","growth_records","cattle_movement_records","cattle_intake_records","cattle","barns","production_batches","farm_subscriptions","farm_memberships")) {
@@ -79,7 +81,13 @@ class HealthVaccinationIntegrationTest {
         return json.readTree(mvc.perform(r).andExpect(status().is(code)).andReturn().getResponse().getContentAsString()).path("data");
     }
     JsonNode write(Actor a,String path,Object body,int code) throws Exception {return call(as(post(path),a).header("Idempotency-Key",UUID.randomUUID()),body,code);}
-    JsonNode change(Actor a,String path,Object body,int code) throws Exception {return call(as(patch(path),a).header("Idempotency-Key",UUID.randomUUID()),body,code);}
+    JsonNode change(Actor a,String path,Object body,int code) throws Exception {
+        if(path.matches("/vaccination-schedules/[^/]+") && body instanceof Map<?,?> input
+                && input.keySet().stream().anyMatch(k->List.of("scheduledDate","assignedMembershipId").contains(k)) && input.get("assignedMembershipId")!=null) {
+            var fixture=new HashMap<Object,Object>(input);fixture.put("expectedTimePlanVersion",read(a,path).path("timePlanVersion").asLong());body=fixture;
+        }
+        return call(as(patch(path),a).header("Idempotency-Key",UUID.randomUUID()),body,code);
+    }
     JsonNode read(Actor a,String path) throws Exception {return call(as(get(path),a),null,200);}
     String cattle(Actor a,String barn) throws Exception {
         var c=new HashMap<String,Object>(Map.of("code","C"+UUID.randomUUID().toString().substring(0,8),"breed","Brahman","sex","MALE","birthDate","2024-01-01","source","Purchased","entryDate","2026-01-01","purchasePrice",1000,"initialWeightKg",200,"initialHealthStatus","HEALTHY"));
@@ -91,7 +99,7 @@ class HealthVaccinationIntegrationTest {
     String med(Actor a) throws Exception {return write(a,"/medications",medication(),201).path("id").asText();}
     Map<String,Object> health(String c) {return new HashMap<>(Map.of("cattleId",c,"observedAt","2026-01-02T08:00:00","symptoms","Skin change","severity","MILD","followUp","Observe again"));}
     Map<String,Object> treatment(String c) {return new HashMap<>(Map.of("cattleId",c,"conditionDescription","User reported condition","dosage","Recorded dosage","startedAt","2026-01-02T09:00:00","result","Observed improvement"));}
-    Map<String,Object> schedule(String c) {return new HashMap<>(Map.of("targetScope","CATTLE","cattleIds",List.of(c),"vaccineName","Vaccine A","preventedDisease","Disease A","plannedDosage","2 ml","scheduledDate","2026-01-02"));}
+    Map<String,Object> schedule(String c) {return new HashMap<>(Map.of("targetScope","CATTLE","cattleIds",List.of(c),"vaccineName","Vaccine A","preventedDisease","Disease A","plannedDosage","2 ml","scheduledDate","2026-01-02","scheduledTime","09:00:00","durationMinutes",30));}
     Map<String,Object> actual(String c) {return new HashMap<>(Map.of("cattleId",c,"vaccineName","Vaccine A","dosage","2 ml","vaccinatedAt","2026-01-02T10:00:00","vaccineLot","LOT-1","reaction","None"));}
     String schedule(Actor a,String c,Actor assigned) throws Exception {
         var b=schedule(c);if(assigned!=null)b.put("assignedMembershipId",membership(assigned));

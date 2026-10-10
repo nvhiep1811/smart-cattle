@@ -11,7 +11,7 @@ final class AgentQuotaTestSchema {
     private final String name = "agent_quota_it_" + UUID.randomUUID().toString().replace("-", "");
 
     void bind(DynamicPropertyRegistry registry) {
-        assertThat(System.getenv("SPRING_DATASOURCE_URL")).isEqualTo("jdbc:postgresql://localhost:55432/smartcattle_test");
+        DedicatedTestDatabase.requireConfiguredTarget();
         registry.add("spring.flyway.default-schema", () -> name);
         registry.add("spring.jpa.properties.hibernate.default_schema", () -> name);
         registry.add("spring.datasource.hikari.schema", () -> name);

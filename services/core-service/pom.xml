@@ -131,7 +131,7 @@
 		<dependency>
 			<groupId>org.postgresql</groupId>
 			<artifactId>postgresql</artifactId>
-			<scope>runtime</scope>
+			<!-- Typed structured constraint diagnostics; driver remains the existing managed dependency. -->
 		</dependency>
 		<dependency>
 			<groupId>org.projectlombok</groupId>

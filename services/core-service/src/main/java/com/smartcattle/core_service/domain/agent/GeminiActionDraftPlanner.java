@@ -21,14 +21,16 @@ import java.util.Map;
 public class GeminiActionDraftPlanner implements AgentActionDraftPlanner, AutoCloseable {
     private static final String INSTRUCTION = """
             Choose exactly one declared function. Propose only one routine, non-clinical cattle care schedule
-            if the user's own text includes one exact cattle code, full-year date, clock time and task.
+            if the user's own text includes one exact cattle code, full-year date, clock time, task and duration in minutes.
             Propose a work task only if the user's text includes its exact title, the assignee membership UUID,
-            two absolute full-year date-times for start and due, and any description or non-default priority you return.
+            absolute full-year date-times for start, planned finish (busyUntil) and deadline (dueAt),
+            and any description or non-default priority you return. Never derive busyUntil from a deadline.
             Propose a feeding schedule only if the user's text explicitly includes one barn or production-batch UUID,
-            the feed type UUID, exact quantity, future absolute date and time, bounded end date, and ONCE or DAILY frequency.
+            the feed type UUID, exact quantity, future absolute date and time, bounded end date, ONCE or DAILY frequency and duration in minutes.
             Never invent an assignee; omit assignedMembershipId when none is stated.
             Propose a vaccination schedule only for 1-20 explicit cattle UUIDs and an absolute future date,
-            with vaccine name, prevented disease and planned dose all stated verbatim by the user.
+            with clock time, duration in minutes, vaccine name, prevented disease and planned dose all stated verbatim by the user.
+            Never invent duration, start/end clock or a default time; ask for DURATION_MINUTES, BUSY_UNTIL or SCHEDULED_TIME when missing.
             Never propose a whole-farm or whole-barn vaccination through this function.
             Propose a sale plan only with its exact name, absolute date, and 0-20 explicit cattle UUIDs.
             An empty list requires the user to say that no cattle have been selected yet.
@@ -51,15 +53,16 @@ public class GeminiActionDraftPlanner implements AgentActionDraftPlanner, AutoCl
             "properties", Map.of(
                     "cattleCode", Map.of("type", "STRING", "description", "Exact cattle code in user text"),
                     "taskContent", Map.of("type", "STRING", "description", "Routine non-clinical care task"),
+                    "durationMinutes", Map.of("type", "INTEGER", "description", "Explicit duration 1..1440 minutes from user text"),
                     "scheduledAt", Map.of("type", "STRING", "description", "ISO local date and time YYYY-MM-DDTHH:mm"),
                     "priority", Map.of("type", "STRING", "enum", List.of("LOW", "NORMAL", "HIGH", "URGENT"))),
-            "required", List.of("cattleCode", "taskContent", "scheduledAt"));
+            "required", List.of("cattleCode", "taskContent", "scheduledAt", "durationMinutes"));
     private static final Map<String, Object> NO_ACTION_PARAMETERS = Map.of(
             "type", "OBJECT",
             "properties", Map.of(
                     "reason", Map.of("type", "STRING", "enum", List.of("MISSING_DETAILS", "UNSUPPORTED")),
                     "missingField", Map.of("type", "STRING", "enum", List.of(
-                            "CATTLE_CODE", "SCHEDULED_AT", "TASK_CONTENT", "MULTIPLE"))),
+                            "CATTLE_CODE", "SCHEDULED_AT", "TASK_CONTENT", "MULTIPLE", "DURATION_MINUTES", "BUSY_UNTIL", "SCHEDULED_TIME"))),
             "required", List.of("reason"));
     private static final Map<String, Object> WORK_TASK_PARAMETERS = Map.of(
             "type", "OBJECT",
@@ -68,9 +71,10 @@ public class GeminiActionDraftPlanner implements AgentActionDraftPlanner, AutoCl
                     "description", Map.of("type", "STRING", "description", "Optional exact user-provided detail"),
                     "scheduledAt", Map.of("type", "STRING", "description", "Absolute ISO local date-time"),
                     "dueAt", Map.of("type", "STRING", "description", "Absolute ISO local date-time"),
+                    "busyUntil", Map.of("type", "STRING", "description", "Explicit planned end, distinct from deadline, within 24h of start"),
                     "priority", Map.of("type", "STRING", "enum", List.of("LOW", "NORMAL", "HIGH", "URGENT")),
                     "assignedMembershipId", Map.of("type", "STRING", "description", "Exact UUID in user text")),
-            "required", List.of("title", "scheduledAt", "dueAt", "priority", "assignedMembershipId"));
+            "required", List.of("title", "scheduledAt", "busyUntil", "dueAt", "priority", "assignedMembershipId"));
     private static final Map<String, Object> FEEDING_PARAMETERS = Map.of(
             "type", "OBJECT",
             "properties", Map.of(
@@ -82,8 +86,9 @@ public class GeminiActionDraftPlanner implements AgentActionDraftPlanner, AutoCl
                     "startDate", Map.of("type", "STRING", "description", "YYYY-MM-DD from user text"),
                     "endDate", Map.of("type", "STRING", "description", "Bounded YYYY-MM-DD from user text"),
                     "frequency", Map.of("type", "STRING", "enum", List.of("ONCE", "DAILY")),
+                    "durationMinutes", Map.of("type", "INTEGER", "description", "Explicit duration 1..1440 minutes from user text"),
                     "assignedMembershipId", Map.of("type", "STRING", "description", "Optional exact UUID from user text")),
-            "required", List.of("feedTypeId", "plannedQuantity", "scheduledTime", "startDate", "endDate", "frequency"));
+            "required", List.of("feedTypeId", "plannedQuantity", "scheduledTime", "startDate", "endDate", "frequency", "durationMinutes"));
     private static final Map<String, Object> VACCINATION_PARAMETERS = Map.of(
             "type", "OBJECT",
             "properties", Map.of(
@@ -94,9 +99,11 @@ public class GeminiActionDraftPlanner implements AgentActionDraftPlanner, AutoCl
                     "preventedDisease", Map.of("type", "STRING", "description", "Exact disease name"),
                     "plannedDosage", Map.of("type", "STRING", "description", "Exact planned dose"),
                     "scheduledDate", Map.of("type", "STRING", "description", "Absolute YYYY-MM-DD from user text"),
+                    "scheduledTime", Map.of("type", "STRING", "description", "Explicit HH:mm from user text"),
+                    "durationMinutes", Map.of("type", "INTEGER", "description", "Explicit duration 1..1440 minutes from user text"),
                     "assignedMembershipId", Map.of("type", "STRING", "description", "Optional exact membership UUID")),
             "required", List.of("targetScope", "cattleIds", "vaccineName", "preventedDisease",
-                    "plannedDosage", "scheduledDate"));
+                    "plannedDosage", "scheduledDate", "scheduledTime", "durationMinutes"));
     private static final Map<String, Object> SALE_PLAN_PARAMETERS = Map.of(
             "type", "OBJECT",
             "properties", Map.of(

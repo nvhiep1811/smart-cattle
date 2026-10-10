@@ -60,7 +60,7 @@ class AgentTypedDraftSourcePolicyTest {
     @Test
     void feedingScheduleRequiresSourceBackedScopeFeedQuantityDateTimeAndFrequency() throws Exception {
         String source = "Lập lịch cho ăn chuồng " + BARN + " loại thức ăn " + FEED
-                + " lượng 5.5 vào 2026-10-03 08:30 một lần";
+                + " lượng 5.5 vào 2026-10-03 08:30 một lần trong 30 phút";
         var candidate = feeding(BARN, FEED, "5.5", "2026-10-03", "08:30", "ONCE");
         assertThat(policy.validateTyped(source, candidate).toolName()).isEqualTo("feeding_schedule.create");
         clarification(source.replace("5.5", "5"), candidate);
@@ -76,7 +76,7 @@ class AgentTypedDraftSourcePolicyTest {
     @Test
     void vaccinationScheduleRequiresExplicitCattleAndMedicalDetails() throws Exception {
         String source = "Lập lịch tiêm phòng LSD bằng VaxA liều 2 ml cho bò " + BARN + " và " + FEED
-                + " ngày 2026-10-03";
+                + " ngày 2026-10-03 08:30 trong 30 phút";
         assertThat(policy.validateTyped(source, vaccination(List.of(BARN, FEED), "2 ml",
                 "2026-10-03", "CATTLE")).toolName()).isEqualTo("vaccination_schedule.create");
         assertThat(policy.validateTyped(source.replace("2026-10-03", "03/10/2026"),
@@ -95,7 +95,7 @@ class AgentTypedDraftSourcePolicyTest {
         return new AgentActionDraftChoice.ProposeTyped("vaccination_schedule.create", json.readTree(
                 json.writeValueAsString(Map.of("targetScope", scope, "cattleIds", cattle,
                         "vaccineName", "VaxA", "preventedDisease", "LSD",
-                        "plannedDosage", dosage, "scheduledDate", date))));
+                        "plannedDosage", dosage, "scheduledDate", date, "scheduledTime", "08:30", "durationMinutes", 30))));
     }
 
     private AgentActionDraftChoice.ProposeTyped feeding(String barn, String feed, String quantity,
@@ -103,14 +103,14 @@ class AgentTypedDraftSourcePolicyTest {
         return new AgentActionDraftChoice.ProposeTyped("feeding_schedule.create", json.readTree(
                 json.writeValueAsString(Map.of("barnId", barn, "feedTypeId", feed,
                         "plannedQuantity", new BigDecimal(quantity), "scheduledTime", time, "startDate", date,
-                        "endDate", date, "frequency", frequency))));
+                        "endDate", date, "frequency", frequency, "durationMinutes", 30))));
     }
 
     private AgentActionDraftChoice.ProposeTyped candidate(String title, String assignee,
                                                             String start, String due) throws Exception {
         String payload = json.writeValueAsString(Map.of(
                 "title", title, "assignedMembershipId", assignee, "scheduledAt", start,
-                "dueAt", due, "priority", "NORMAL"));
+                "dueAt", due, "busyUntil", due, "priority", "NORMAL"));
         return new AgentActionDraftChoice.ProposeTyped("work_task.create", json.readTree(payload));
     }
 

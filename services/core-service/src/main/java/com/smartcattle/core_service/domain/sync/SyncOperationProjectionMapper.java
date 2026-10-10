@@ -28,7 +28,7 @@ public class SyncOperationProjectionMapper {
         return new SyncOperationProjections.FeedingSchedule(source.id(), source.farmId(), source.barnId(),
                 source.productionBatchId(), source.feedTypeId(), source.plannedQuantity(), source.scheduledTime(),
                 source.startDate(), source.endDate(), source.frequency(), source.assignedMembershipId(),
-                source.status(), source.createdBy(), source.createdAt(), source.updatedAt());
+                source.status(), source.createdBy(), source.createdAt(), source.updatedAt(),source.durationMinutes(),source.timePlanVersion(),source.executionRoundId());
     }
 
     public DailyFeedLog feedLog(FeedLog source) {
@@ -44,7 +44,7 @@ public class SyncOperationProjectionMapper {
         return new SyncOperationProjections.CareSchedule(source.id(), source.farmId(), source.barnId(),
                 source.cattleId(), source.taskContent(), source.scheduledAt(), source.priority(),
                 source.assignedMembershipId(), source.status(), source.createdBy(), source.createdAt(),
-                source.updatedAt());
+                source.updatedAt(), source.durationMinutes(), source.timePlanVersion());
     }
 
     public SyncOperationProjections.CareRecord careRecord(CareRecord source) {
@@ -59,7 +59,7 @@ public class SyncOperationProjectionMapper {
         return new SyncOperationProjections.VaccinationSchedule(source.id(), source.farmId(), source.targetScope(),
                 source.barnId(), source.vaccineName(), source.preventedDisease(), source.plannedDosage(),
                 source.scheduledDate(), source.assignedMembershipId(), source.status(), source.createdBy(),
-                source.createdAt(), source.updatedAt());
+                source.createdAt(), source.updatedAt(), source.scheduledTime(), source.durationMinutes(), source.timePlanVersion());
     }
 
     public SyncOperationProjections.VaccinationTarget vaccinationTarget(VaccinationTarget source) {
@@ -84,6 +84,7 @@ public class SyncOperationProjectionMapper {
                 source.assignedMembershipId(), source.status(), source.createdBy(), source.createdAt(),
                 source.updatedAt(), source.sourceType(), source.title(), source.description(), source.dueAt(),
                 source.priority(), source.progressPercent(), source.progressNote(), source.result(),
-                source.cancellationReason(), source.startedAt(), source.completedAt(), source.version());
+                source.cancellationReason(), source.startedAt(), source.completedAt(), source.version(),
+                source.timeSlotId(),source.timingState(),source.plannedStartsAt(),source.plannedEndsAt(),source.timePlanVersion(),source.executionRoundId());
     }
 }

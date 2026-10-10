@@ -127,7 +127,7 @@ public class AgentActionDraftService {
         } catch (AgentDraftSourcePolicy.Rejected rejected) {
             return rejected.kind() == AgentDraftSourcePolicy.Kind.UNSUPPORTED
                     ? new DraftDecision(Kind.UNSUPPORTED, "Yêu cầu này chưa được hỗ trợ.", null)
-                    : new DraftDecision(Kind.CLARIFICATION, "Vui lòng xác nhận lại mã bò và ngày giờ chăm sóc.", null);
+                    : new DraftDecision(Kind.CLARIFICATION, "Vui lòng xác nhận mã bò, ngày giờ và thời lượng chăm sóc (số phút).", null);
         }
         UUID cattleId;
         try {
@@ -137,7 +137,7 @@ public class AgentActionDraftService {
             return new DraftDecision(Kind.CLARIFICATION, "Vui lòng xác nhận lại mã bò trong trang trại.", null);
         }
         CreateRequest request = new CreateRequest(null, cattleId, validated.taskContent(),
-                validated.scheduledAt(), validated.priority(), null);
+                validated.scheduledAt(), validated.priority(), null, validated.durationMinutes());
         return new DraftDecision(Kind.PROPOSAL, "Đã tạo đề xuất lịch chăm sóc; vui lòng kiểm tra và xác nhận.", request);
     }
 
@@ -164,7 +164,9 @@ public class AgentActionDraftService {
                 : "care_record.create".equals(toolName) || "feeding_log.create".equals(toolName)
                 || "vaccination_record.create".equals(toolName)
                 ? "Vui lòng xác nhận đối tượng, thời điểm và kết quả thực tế đã quan sát."
-                : "Vui lòng xác nhận lại nội dung, người nhận và thời gian thực hiện.";
+                : "work_task.create".equals(toolName)
+                ? "Vui lòng xác nhận nội dung, người nhận, giờ bắt đầu, giờ kết thúc dự kiến (busyUntil) và hạn hoàn thành (dueAt)."
+                : "Vui lòng xác nhận nội dung, người nhận, ngày giờ bắt đầu và thời lượng thực hiện (số phút).";
     }
 
     private String missingMessage(AgentActionDraftChoice.MissingField field) {
@@ -174,6 +176,9 @@ public class AgentActionDraftService {
             case SCHEDULED_AT -> "Vui lòng cho biết ngày, năm và giờ chăm sóc cụ thể.";
             case TASK_CONTENT -> "Vui lòng mô tả việc chăm sóc cần thực hiện.";
             case MULTIPLE -> "Vui lòng chọn một bò và một lịch chăm sóc cụ thể.";
+            case DURATION_MINUTES -> "Vui lòng cho biết thời lượng thực hiện, từ 1 đến 1440 phút.";
+            case BUSY_UNTIL -> "Vui lòng cho biết ngày giờ kết thúc dự kiến; khác với hạn hoàn thành.";
+            case SCHEDULED_TIME -> "Vui lòng cho biết giờ bắt đầu tiêm phòng cụ thể.";
         };
     }
 }

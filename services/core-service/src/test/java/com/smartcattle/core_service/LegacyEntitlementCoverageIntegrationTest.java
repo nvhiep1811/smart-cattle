@@ -49,7 +49,7 @@ class LegacyEntitlementCoverageIntegrationTest {
 
     @BeforeEach void setup() {
         String url = System.getenv("SPRING_DATASOURCE_URL");
-        assertThat(url).isEqualTo("jdbc:postgresql://localhost:55432/smartcattle_test");
+        DedicatedTestDatabase.requireTarget(url);
         root = new DriverManagerDataSource(url, System.getenv("SPRING_DATASOURCE_USERNAME"),
                 System.getenv("SPRING_DATASOURCE_PASSWORD"));
         migrate("73");

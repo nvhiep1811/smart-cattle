@@ -157,7 +157,8 @@ class OwnerNotificationIntegrationTest {
     @Test void vaccinationUsesExistingMidnightOccurrenceAndPendingSelectedTargets() throws Exception {
         var a=owner();String cattle=cattle(a);
         var schedule=write(a,"/vaccination-schedules",Map.of("targetScope","CATTLE","cattleIds",List.of(cattle),
-                "vaccineName","Vaccine","preventedDisease","Disease","plannedDosage","2 ml","scheduledDate","2090-01-03"),UUID.randomUUID().toString(),201);
+                "vaccineName","Vaccine","preventedDisease","Disease","plannedDosage","2 ml","scheduledDate","2090-01-03",
+                "scheduledTime","00:00:00","durationMinutes",30),UUID.randomUUID().toString(),201);
         UUID id=UUID.fromString(schedule.path("id").asText());
         assertThat(scan(a,"2090-01-02T16:40:00Z",30)).isEqualTo(1);
         assertThat(scan(a,"2090-01-02T17:00:00Z",30)).isZero();

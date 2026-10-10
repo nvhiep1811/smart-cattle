@@ -36,6 +36,8 @@ public enum ErrorCode {
     AGENT_CONVERSATION_NOT_FOUND("AGENT_CONVERSATION_NOT_FOUND", "Agent conversation not found", HttpStatus.NOT_FOUND),
     CONFLICT("CONFLICT", "Data conflicts with an existing record", HttpStatus.CONFLICT),
     SUPPORT_TICKET_QUOTA_EXCEEDED("SUPPORT_TICKET_QUOTA_EXCEEDED", "Support ticket limit reached", HttpStatus.CONFLICT),
+    WORK_TASK_TIME_CONFLICT("WORK_TASK_TIME_CONFLICT", "The assignee has overlapping planned work", HttpStatus.CONFLICT),
+    WORK_TASK_TIME_UNVERIFIED("WORK_TASK_TIME_UNVERIFIED", "Work timing needs verification or replanning", HttpStatus.CONFLICT),
     IDEMPOTENCY_REPLAY_EXPIRED("IDEMPOTENCY_REPLAY_EXPIRED", "Command replay window has expired; the command was not executed again", HttpStatus.CONFLICT),
     SYNC_CURSOR_INVALID("SYNC_CURSOR_INVALID", "Invalid synchronization cursor", HttpStatus.BAD_REQUEST),
     SYNC_SCOPE_CHANGED("SYNC_SCOPE_CHANGED", "Synchronization scope changed; bootstrap is required", HttpStatus.CONFLICT),

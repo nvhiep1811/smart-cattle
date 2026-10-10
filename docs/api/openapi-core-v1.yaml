@@ -389,6 +389,16 @@ paths:
     $ref: './openapi-operations-v1.json#/paths/~1work-tasks'
   /work-tasks/materialize:
     $ref: './openapi-operations-v1.json#/paths/~1work-tasks~1materialize'
+  /work-tasks/availability:
+    $ref: './openapi-operations-v1.json#/paths/~1work-tasks~1availability'
+  /work-tasks/execution-rounds:
+    $ref: './openapi-operations-v1.json#/paths/~1work-tasks~1execution-rounds'
+  /work-tasks/execution-rounds/{id}:
+    $ref: './openapi-operations-v1.json#/paths/~1work-tasks~1execution-rounds~1{id}'
+  /work-tasks/execution-rounds/{id}/split:
+    $ref: './openapi-operations-v1.json#/paths/~1work-tasks~1execution-rounds~1{id}~1split'
+  /work-tasks/time-plans/{sourceType}/{sourceId}:
+    $ref: './openapi-operations-v1.json#/paths/~1work-tasks~1time-plans~1{sourceType}~1{sourceId}'
   /work-tasks/{id}:
     $ref: './openapi-operations-v1.json#/paths/~1work-tasks~1{id}'
   /work-tasks/{id}/start:

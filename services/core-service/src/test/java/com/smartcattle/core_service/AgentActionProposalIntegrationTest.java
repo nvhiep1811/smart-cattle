@@ -72,7 +72,7 @@ class AgentActionProposalIntegrationTest {
 
     private String validBody(UUID cattleId) throws Exception {
         return json.writeValueAsString(Map.of("cattleId", cattleId, "taskContent", "Kiểm tra sức khỏe",
-                "scheduledAt", LocalDateTime.now().plusDays(2).toString(), "priority", "NORMAL"));
+                "scheduledAt", LocalDateTime.now().plusDays(2).withNano(0).toString(), "priority", "NORMAL", "durationMinutes", 30));
     }
 
     private UUID cattle(Actor actor) throws Exception {
@@ -228,8 +228,8 @@ class AgentActionProposalIntegrationTest {
         Integer syncBefore = jdbc.queryForObject("SELECT count(*) FROM sync_change_logs WHERE farm_id=?",
                 Integer.class, actor.farmId());
         String body = json.writeValueAsString(Map.of("cattleId", cattleId, "taskContent", "Kiểm tra chuồng",
-                "scheduledAt", LocalDateTime.now().plusDays(2).toString(), "priority", "NORMAL",
-                "assignedMembershipId", membershipId));
+                "scheduledAt", LocalDateTime.now().plusDays(2).withNano(0).toString(), "priority", "NORMAL",
+                "assignedMembershipId", membershipId, "durationMinutes", 30));
         UUID proposalId = UUID.fromString(propose(actor, conversation(actor), body)
                 .path("proposalId").asText());
         mvc.perform(post("/agent/action-proposals/{id}/confirm", proposalId)
@@ -286,7 +286,7 @@ class AgentActionProposalIntegrationTest {
         UUID conversationId = conversation(actor);
         UUID cattleId = cattle(actor);
         Map<String, Object> request = Map.of("cattleId", cattleId, "taskContent", "  Kiểm tra  ",
-                "scheduledAt", LocalDateTime.now().plusDays(2).toString(), "priority", "NORMAL");
+                "scheduledAt", LocalDateTime.now().plusDays(2).withNano(0).toString(), "priority", "NORMAL", "durationMinutes", 30);
         JsonNode data = propose(actor, conversationId, json.writeValueAsString(request));
         assertThat(data.at("/proposedChanges/taskContent").asText()).isEqualTo("Kiểm tra");
         assertThat(jdbc.queryForObject("SELECT proposed_changes ->> 'taskContent' FROM agent_action_proposals "
@@ -300,7 +300,7 @@ class AgentActionProposalIntegrationTest {
         String content = "\u2003Kiểm tra\u2003";
         JsonNode data = propose(actor, conversation(actor), json.writeValueAsString(Map.of(
                 "cattleId", cattle(actor), "taskContent", content,
-                "scheduledAt", LocalDateTime.now().plusDays(2).toString(), "priority", "NORMAL")));
+                "scheduledAt", LocalDateTime.now().plusDays(2).withNano(0).toString(), "priority", "NORMAL", "durationMinutes", 30)));
         assertThat(data.at("/proposedChanges/taskContent").asText()).isEqualTo(content.trim());
     }
 
@@ -445,8 +445,8 @@ class AgentActionProposalIntegrationTest {
         UUID conversationId = conversation(actor);
         UUID cattleId = cattle(actor);
         Map<String, Object> body = new HashMap<>(Map.of("cattleId", cattleId.toString(),
-                "taskContent", "Kiểm tra", "scheduledAt", LocalDateTime.now().plusDays(2).toString(),
-                "priority", "NORMAL"));
+                "taskContent", "Kiểm tra", "scheduledAt", LocalDateTime.now().plusDays(2).withNano(0).toString(),
+                "priority", "NORMAL", "durationMinutes", 30));
         for (String field : new String[]{"toolName", "farmId", "status", "extra"}) {
             body.put(field, "injected");
             mvc.perform(post("/agent/conversations/" + conversationId + "/action-proposals")
@@ -474,8 +474,8 @@ class AgentActionProposalIntegrationTest {
         UUID conversationId = conversation(actor);
         UUID cattleId = cattle(actor);
         Map<String, Object> body = new HashMap<>(Map.of("cattleId", cattleId.toString(),
-                "taskContent", "Kiểm tra", "scheduledAt", LocalDateTime.now().plusDays(2).toString(),
-                "priority", "NORMAL"));
+                "taskContent", "Kiểm tra", "scheduledAt", LocalDateTime.now().plusDays(2).withNano(0).toString(),
+                "priority", "NORMAL", "durationMinutes", 30));
         body.put("assignedMembershipId", UUID.randomUUID().toString());
         mvc.perform(post("/agent/conversations/" + conversationId + "/action-proposals")
                         .with(uniqueIp()).header("Authorization", "Bearer " + actor.token())
@@ -489,7 +489,7 @@ class AgentActionProposalIntegrationTest {
                         .header("X-Farm-Id", actor.farmId())
                         .contentType("application/json").content(json.writeValueAsString(body)))
                 .andExpect(status().isBadRequest());
-        body.put("scheduledAt", LocalDateTime.now().plusDays(2).toString());
+        body.put("scheduledAt", LocalDateTime.now().plusDays(2).withNano(0).toString());
         body.put("taskContent", "x".repeat(2001));
         mvc.perform(post("/agent/conversations/" + conversationId + "/action-proposals")
                         .with(uniqueIp()).header("Authorization", "Bearer " + actor.token())
