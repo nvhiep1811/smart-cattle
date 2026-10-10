@@ -47,7 +47,7 @@ class WorkTaskLifecycleAuthorizationTest {
     }
     private UUID create(Actor owner,UUID member) throws Exception {
         return UUID.fromString(send(owner,post("/work-tasks"),Map.of("title","Inspect","scheduledAt","2026-01-01T08:00:00",
-                "dueAt","2026-01-01T09:00:00","priority","HIGH","assignedMembershipId",member),201).path("id").asText());
+                "dueAt","2026-01-01T09:00:00","busyUntil","2026-01-01T08:30:00","priority","HIGH","assignedMembershipId",member),201).path("id").asText());
     }
     @Test void workerOwnOnlyAndReassignmentRevokesReceiptAccess() throws Exception {
         var owner=owner();var worker=worker(owner);var stranger=worker(owner);UUID id=create(owner,worker.member());String key=UUID.randomUUID().toString();

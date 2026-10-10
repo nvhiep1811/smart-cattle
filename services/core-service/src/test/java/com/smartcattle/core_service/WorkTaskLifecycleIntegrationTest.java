@@ -43,7 +43,7 @@ class WorkTaskLifecycleIntegrationTest {
     }
     Map<String,Object> createBody(Actor actor) {
         return new HashMap<>(Map.of("title"," Inspect fence ","description"," Farm boundary ","scheduledAt","2026-01-01T08:00:00",
-                "dueAt","2026-01-01T09:00:00","priority","NORMAL","assignedMembershipId",actor.member()));
+                "dueAt","2026-01-01T09:00:00","busyUntil","2026-01-01T08:30:00","priority","NORMAL","assignedMembershipId",actor.member()));
     }
     JsonNode create(Actor actor) throws Exception { return send(actor,post("/work-tasks"),UUID.randomUUID().toString(),createBody(actor),201); }
     JsonNode command(Actor actor,UUID id,String action,Object body,int expected) throws Exception {

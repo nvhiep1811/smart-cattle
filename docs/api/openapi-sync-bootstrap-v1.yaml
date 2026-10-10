@@ -152,3 +152,9 @@ components:
             WORK_TASK records include sourceType, version and lifecycle fields
             described by openapi-operations-v1.json#/components/schemas/WorkTask.
             Older retained records can lack these fields; refetch before updates.
+            New task records also capture timingState, timeSlotId, plannedStartsAt,
+            plannedEndsAt, timePlanVersion and executionRoundId. Schedule projections
+            add durationMinutes/timePlanVersion, feeding executionRoundId and vaccination
+            scheduledTime. Legacy missing timing is unknown, not a default duration.
+            Dynamic deadlineOverdue/executionOverrun/evaluatedAt exist only on online
+            task reads, never in Sync. No planned schedule create/PATCH via offline push.

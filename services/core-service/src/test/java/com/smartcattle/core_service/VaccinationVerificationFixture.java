@@ -74,7 +74,8 @@ abstract class VaccinationVerificationFixture {
     }
     UUID schedule(Actor owner, UUID cattle, Actor assigned) throws Exception {
         var body = new HashMap<String, Object>(Map.of("targetScope", "CATTLE", "cattleIds", List.of(cattle),
-                "vaccineName", "Vaccine A", "preventedDisease", "Disease A", "plannedDosage", "2 ml", "scheduledDate", "2026-01-02"));
+                "vaccineName", "Vaccine A", "preventedDisease", "Disease A", "plannedDosage", "2 ml", "scheduledDate", "2026-01-02",
+                "scheduledTime","09:00","durationMinutes",30));
         if (assigned != null) body.put("assignedMembershipId", membership(assigned));
         return UUID.fromString(write(owner, "/vaccination-schedules", body, 201).path("id").asText());
     }
@@ -102,6 +103,9 @@ abstract class VaccinationVerificationFixture {
             for (Actor actor : owners) {
                 jdbc.update("DELETE FROM email_outbox WHERE idempotency_key LIKE ?", "vaccination:"+actor.farm()+":%");
                 jdbc.update("DELETE FROM notification_preferences WHERE farm_membership_id IN (SELECT id FROM farm_memberships WHERE farm_id=?)",actor.farm());
+                jdbc.update("UPDATE work_tasks SET time_slot_id=NULL,execution_round_id=NULL,planned_starts_at=NULL,planned_ends_at=NULL,timing_state='UNSCHEDULED' WHERE farm_id=?",actor.farm());
+                for(String table:List.of("work_time_slots","work_time_plan_history","work_time_plans","work_execution_rounds"))
+                    jdbc.update("DELETE FROM "+table+" WHERE farm_id=?",actor.farm());
                 for (String table : List.of("vaccination_review_decisions","vaccination_reviewer_events","vaccination_session_resolutions",
                         "vaccination_session_reviewers","vaccination_review_samples", "vaccination_review_cohort_records", "vaccination_review_cohorts",
                         "vaccine_material_confirmations", "vaccine_record_allocations", "vaccine_material_movements",

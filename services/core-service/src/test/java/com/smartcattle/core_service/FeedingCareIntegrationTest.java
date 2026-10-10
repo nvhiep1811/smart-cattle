@@ -50,6 +50,8 @@ class FeedingCareIntegrationTest {
         assertThat(jdbc.queryForObject("select current_schema()",String.class)).isEqualTo("phase1d_feed_verify");
         new TransactionTemplate(transactions).executeWithoutResult(tx -> {
             for(Actor a:owners) {
+                jdbc.update("update work_tasks set time_slot_id=null,execution_round_id=null,planned_starts_at=null,planned_ends_at=null,timing_state='UNSCHEDULED' where farm_id=?",a.farm());
+                for(String t:List.of("work_time_slots","work_time_plan_history","work_time_plans","work_execution_rounds"))jdbc.update("delete from "+t+" where farm_id=?",a.farm());
                 for(String t:List.of("notifications","feed_completeness_confirmations","batch_feed_revisions","cattle_batch_memberships","expense_records","operations_audit_logs","work_tasks","care_records","care_schedules","daily_feed_logs","feeding_schedules","feed_types",
                         "cattle_command_receipts","cattle_audit_logs","growth_records","cattle_movement_records","cattle_intake_records","cattle","barns","production_batches","farm_subscriptions","farm_memberships")) {
                     if(Boolean.TRUE.equals(jdbc.queryForObject("select to_regclass(?) is not null",Boolean.class,"phase1d_feed_verify."+t)))
@@ -80,8 +82,20 @@ class FeedingCareIntegrationTest {
         if(body!=null) r.contentType("application/json").content(json.writeValueAsString(body));
         return json.readTree(mvc.perform(r).andExpect(status().is(code)).andReturn().getResponse().getContentAsString()).path("data");
     }
-    JsonNode write(Actor a,String path,Object body,int code) throws Exception {return call(as(post(path),a).header("Idempotency-Key",UUID.randomUUID()),body,code);}
-    JsonNode patch(Actor a,String path,Object body,int code) throws Exception {return call(as(MockMvcRequestBuilders.patch(path),a).header("Idempotency-Key",UUID.randomUUID()),body,code);}
+    JsonNode write(Actor a,String path,Object body,int code) throws Exception {
+        if(path.equals("/care-schedules") && body instanceof Map<?,?> input) {
+            var fixture=new HashMap<Object,Object>(input);fixture.put("durationMinutes",30);body=fixture;
+        }
+        return call(as(post(path),a).header("Idempotency-Key",UUID.randomUUID()),body,code);
+    }
+    JsonNode patch(Actor a,String path,Object body,int code) throws Exception {
+        if((path.startsWith("/feeding-schedules/") || path.startsWith("/care-schedules/")) && body instanceof Map<?,?> input
+                && input.keySet().stream().anyMatch(k->List.of("scheduledTime","startDate","endDate","frequency","assignedMembershipId","scheduledAt").contains(k))) {
+            var fixture=new HashMap<Object,Object>(input);
+            var current=call(as(get(path),a),null,200);fixture.put("expectedTimePlanVersion",current.path("timePlanVersion").asLong());body=fixture;
+        }
+        return call(as(MockMvcRequestBuilders.patch(path),a).header("Idempotency-Key",UUID.randomUUID()),body,code);
+    }
     String feed(Actor a) throws Exception {return write(a,"/feed-types",Map.of("name","Hay","unit","bag","kgPerUnit",10,"referencePrice",25),201).path("id").asText();}
     String[] scope(Actor a) throws Exception {
         String barn=write(a,"/barns",Map.of("name","Barn","capacity",20),201).path("id").asText();
@@ -89,7 +103,7 @@ class FeedingCareIntegrationTest {
         c.put("barnId",barn);
         return new String[]{barn,write(a,"/cattle",c,201).path("id").asText()};
     }
-    Map<String,Object> schedule(String barn,String feed) {return new HashMap<>(Map.of("barnId",barn,"feedTypeId",feed,"plannedQuantity",2,"scheduledTime","08:00:00","startDate","2026-01-02","endDate","2026-01-02","frequency","ONCE"));}
+    Map<String,Object> schedule(String barn,String feed) {return new HashMap<>(Map.of("barnId",barn,"feedTypeId",feed,"plannedQuantity",2,"scheduledTime","08:00:00","startDate","2026-01-02","endDate","2026-01-02","frequency","ONCE","durationMinutes",30));}
     Map<String,Object> log(String barn,String feed,String schedule) {
         var b=new HashMap<String,Object>(Map.of("barnId",barn,"feedTypeId",feed,"actualQuantity",2,"fedAt","2026-01-02T08:30:00"));
         if(schedule!=null) {b.put("scheduleId",schedule);b.put("occurrenceAt","2026-01-02T08:00:00");}return b;

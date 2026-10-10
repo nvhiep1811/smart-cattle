@@ -91,7 +91,7 @@ class WorkNotificationIntegrationTest {
                 .header("Idempotency-Key",UUID.randomUUID()).contentType("application/json")
                 .content(json.writeValueAsString(cattle))).andExpect(status().isCreated());
         String body=json.writeValueAsString(Map.of("barnId",barn,"taskContent","Inspect cattle",
-                "scheduledAt","2090-01-02T08:00:00","priority","NORMAL","assignedMembershipId",a.member()));
+                "scheduledAt","2090-01-02T08:00:00","priority","NORMAL","assignedMembershipId",a.member(),"durationMinutes",30));
         for(int i=0;i<2;i++) mvc.perform(post("/care-schedules").header("Authorization",a.token())
                 .header("X-Farm-Id",a.farm()).header("Idempotency-Key",key).contentType("application/json").content(body))
                 .andExpect(status().isCreated());

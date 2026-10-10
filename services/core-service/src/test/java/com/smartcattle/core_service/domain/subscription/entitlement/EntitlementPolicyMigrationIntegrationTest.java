@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.domain.subscription.entitlement;
 
+import com.smartcattle.core_service.DedicatedTestDatabase;
 import java.util.List;
 import java.util.UUID;
 import org.flywaydb.core.Flyway;
@@ -24,8 +25,7 @@ class EntitlementPolicyMigrationIntegrationTest {
     @BeforeEach
     void schemaAtV71() {
         String url = System.getenv("SPRING_DATASOURCE_URL");
-        assertThat(url).as("Only the dedicated PostgreSQL test DB is authorized")
-                .isEqualTo("jdbc:postgresql://localhost:55432/smartcattle_test");
+        DedicatedTestDatabase.requireTarget(url);
         root = new DriverManagerDataSource(url, System.getenv("SPRING_DATASOURCE_USERNAME"),
                 System.getenv("SPRING_DATASOURCE_PASSWORD"));
         flyway("71").migrate();

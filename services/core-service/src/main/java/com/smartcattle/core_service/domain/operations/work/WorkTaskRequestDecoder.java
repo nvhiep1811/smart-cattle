@@ -10,6 +10,18 @@ import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.VersionR
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import java.time.LocalDateTime;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.TimingRequest;
+import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.RoundRequest;
+import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.SplitRequest;
+import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.Placement;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.TreeMap;
+import java.util.List;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.Set;
 import java.util.UUID;
 import static com.smartcattle.core_service.domain.operations.shared.OperationsPolicy.valid;
@@ -17,18 +29,72 @@ import static com.smartcattle.core_service.domain.operations.shared.OperationsPo
 /** Strict, shared HTTP/sync boundary: no coercion, server fields or client presence flags. */
 @Component
 public class WorkTaskRequestDecoder {
+    public RoundRequest round(JsonNode body) {
+        fields(body,"feedingScheduleIds","expectedPlanVersions","effectiveFrom","assignedMembershipId");
+        var sources=body.get("feedingScheduleIds");
+        valid(sources!=null && sources.isArray() && sources.size()>=2 && sources.size()<=20,"feedingScheduleIds must contain 2..20 sources");
+        var ids=new ArrayList<UUID>();
+        for(var value:sources) {valid(value.isTextual(),"Source IDs must be UUID text");ids.add(uuidText(value.asText(),"feedingScheduleIds"));}
+        valid(new HashSet<>(ids).size()==ids.size(),"Duplicate feeding source");
+        var input=body.get("expectedPlanVersions");
+        valid(input!=null && input.isObject() && input.size()==ids.size(),"Every source needs its plan version");
+        var versions=new TreeMap<UUID,Long>();
+        input.properties().forEach(entry->{var value=entry.getValue();valid(value.isIntegralNumber()&&value.canConvertToLong()&&value.longValue()>=0,"Plan versions must be nonnegative integers");
+            valid(versions.put(uuidText(entry.getKey(),"expectedPlanVersions"),value.longValue())==null,"Duplicate source version");});
+        valid(versions.keySet().equals(new HashSet<>(ids)),"Source/version IDs must match");
+        ids.sort(UUID::compareTo);
+        return new RoundRequest(List.copyOf(ids),Collections.unmodifiableMap(versions),localDate(body,"effectiveFrom"),uuid(body,true));
+    }
+
+    public SplitRequest split(JsonNode body) {
+        fields(body,"expectedVersion","effectiveFrom","placements");
+        long version=version(body);
+        var input=body.get("placements");
+        valid(input!=null && input.isArray() && input.size()>=2 && input.size()<=20,"placements must contain 2..20 sources");
+        var placements=new ArrayList<Placement>();var ids=new HashSet<UUID>();
+        for(var item:input) {
+            fields(item,"feedingScheduleId","expectedPlanVersion","assignedMembershipId","scheduledTime","durationMinutes");
+            UUID id=uuidText(scalar(item,"feedingScheduleId",true),"feedingScheduleId");valid(ids.add(id),"Duplicate split source");
+            long minutes=integer(item,"durationMinutes");valid(minutes>=1&&minutes<=1440,"durationMinutes must be 1..1440");
+            LocalTime time;
+            try {time=LocalTime.parse(scalar(item,"scheduledTime",true));}catch(IllegalArgumentException e){valid(false,"scheduledTime must be a local time");return null;}
+            valid(time.getNano()%1000==0,"scheduledTime must have PostgreSQL microsecond precision");
+            placements.add(new Placement(id,integer(item,"expectedPlanVersion"),uuid(item,true),time,(int)minutes));
+        }
+        placements.sort(Comparator.comparing(Placement::feedingScheduleId));
+        return new SplitRequest(version,localDate(body,"effectiveFrom"),List.copyOf(placements));
+    }
+
+    private LocalDate localDate(JsonNode body,String field) {
+        try {return LocalDate.parse(scalar(body,field,true));}catch(IllegalArgumentException e){valid(false,field+" must be a local date");return null;}
+    }
+
+    private UUID uuidText(String raw,String field) {
+        try {var id=UUID.fromString(raw);valid(id.toString().equalsIgnoreCase(raw),"Invalid "+field);return id;}
+        catch(IllegalArgumentException e){valid(false,"Invalid "+field);return null;}
+    }
+    public TimingRequest timing(JsonNode body) {
+        fields(body,"expectedVersion","durationMinutes","busyUntil","scheduledTime","effectiveFrom");
+        Integer duration=null;
+        if(body.has("durationMinutes")) {long value=integer(body,"durationMinutes");valid(value>=1&&value<=1440,"durationMinutes must be 1..1440");duration=(int)value;}
+        String rawTime=scalar(body,"scheduledTime",false),rawDate=scalar(body,"effectiveFrom",false);
+        try {
+            return new TimingRequest(version(body),duration,date(body,"busyUntil",false),rawTime==null?null:LocalTime.parse(rawTime),rawDate==null?null:LocalDate.parse(rawDate));
+        } catch(IllegalArgumentException e) {valid(false,"Timing requires local date/time values");return null;}
+    }
     public CreateRequest create(JsonNode body) {
-        fields(body,"title","description","scheduledAt","dueAt","priority","assignedMembershipId");
+        fields(body,"title","description","scheduledAt","dueAt","priority","assignedMembershipId","busyUntil");
         var request=new CreateRequest(text(body,"title",200,true),text(body,"description",2000,false),
-                date(body,"scheduledAt",true),date(body,"dueAt",true),priority(body,true),uuid(body,true));
+                date(body,"scheduledAt",true),date(body,"dueAt",true),priority(body,true),uuid(body,true),date(body,"busyUntil",true));
+        new WorkTimeDtos.Window(request.scheduledAt(),request.busyUntil());
         valid(!request.dueAt().isBefore(request.scheduledAt()),"dueAt must not precede scheduledAt");
         return request;
     }
     public PatchRequest patch(JsonNode body) {
-        fields(body,"expectedVersion","title","description","scheduledAt","dueAt","priority","assignedMembershipId");
+        fields(body,"expectedVersion","title","description","scheduledAt","dueAt","priority","assignedMembershipId","busyUntil");
         return new PatchRequest(version(body),body.has("title")?text(body,"title",200,true):null,
                 text(body,"description",2000,false),body.has("description"),date(body,"scheduledAt",false),
-                date(body,"dueAt",false),priority(body,false),uuid(body,false));
+                date(body,"dueAt",false),priority(body,false),uuid(body,false),date(body,"busyUntil",false));
     }
     public VersionRequest start(JsonNode body) { fields(body,"expectedVersion");return new VersionRequest(version(body)); }
     public ProgressRequest progress(JsonNode body) {

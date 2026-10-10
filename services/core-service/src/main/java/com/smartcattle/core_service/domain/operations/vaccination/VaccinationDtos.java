@@ -2,6 +2,9 @@ package com.smartcattle.core_service.domain.operations.vaccination;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.smartcattle.core_service.domain.operations.work.WorkDurationDeserializer;
+import com.smartcattle.core_service.domain.operations.work.WorkTimeVersionDeserializer;
+import tools.jackson.databind.annotation.JsonDeserialize;
 import jakarta.validation.constraints.*;
 import java.time.*;
 import java.util.List;
@@ -14,15 +17,39 @@ public final class VaccinationDtos {
     public enum TargetStatus {PENDING,POSTPONED,SKIPPED,COMPLETED}
     public record ScheduleRequest(@NotNull TargetScope targetScope,UUID barnId,@Size(max=500) List<@NotNull UUID> cattleIds,
             @NotBlank @Size(max=150) String vaccineName,@NotBlank @Size(max=200) String preventedDisease,
-            @NotBlank @Size(max=500) String plannedDosage,@NotNull LocalDate scheduledDate,UUID assignedMembershipId,ScheduleStatus status) {}
+            @NotBlank @Size(max=500) String plannedDosage,@NotNull LocalDate scheduledDate,UUID assignedMembershipId,ScheduleStatus status,
+            @JsonInclude(JsonInclude.Include.NON_NULL) @NotNull LocalTime scheduledTime,
+            @JsonDeserialize(using=WorkDurationDeserializer.class) @JsonInclude(JsonInclude.Include.NON_NULL) @NotNull @Min(1) @Max(1440) Integer durationMinutes) {
+        public ScheduleRequest(TargetScope targetScope,UUID barnId,List<UUID> cattleIds,String vaccineName,String preventedDisease,
+                String plannedDosage,LocalDate scheduledDate,UUID assignedMembershipId,ScheduleStatus status) {
+            this(targetScope,barnId,cattleIds,vaccineName,preventedDisease,plannedDosage,scheduledDate,assignedMembershipId,status,null,null);
+        }
+    }
     public record SchedulePatch(TargetScope targetScope,UUID barnId,@Size(max=500) List<@NotNull UUID> cattleIds,
             @Size(min=1,max=150) String vaccineName,@Size(min=1,max=200) String preventedDisease,
             @Size(min=1,max=500) String plannedDosage,LocalDate scheduledDate,UUID assignedMembershipId,ScheduleStatus status,
-            Boolean refreshTargets,@Size(max=2000) String removalReason) {}
+            Boolean refreshTargets,@Size(max=2000) String removalReason,
+            @JsonInclude(JsonInclude.Include.NON_NULL) LocalTime scheduledTime,
+            @JsonDeserialize(using=WorkDurationDeserializer.class) @JsonInclude(JsonInclude.Include.NON_NULL) @Min(1) @Max(1440) Integer durationMinutes,
+            @JsonDeserialize(using=WorkTimeVersionDeserializer.class) @JsonInclude(JsonInclude.Include.NON_NULL) @PositiveOrZero Long expectedTimePlanVersion) {
+        public SchedulePatch(TargetScope targetScope,UUID barnId,List<UUID> cattleIds,String vaccineName,String preventedDisease,
+                String plannedDosage,LocalDate scheduledDate,UUID assignedMembershipId,ScheduleStatus status,Boolean refreshTargets,String removalReason) {
+            this(targetScope,barnId,cattleIds,vaccineName,preventedDisease,plannedDosage,scheduledDate,assignedMembershipId,status,refreshTargets,removalReason,null,null,null);
+        }
+    }
     @JsonIgnoreProperties(ignoreUnknown=true)
     public record VaccinationSchedule(UUID id,UUID farmId,TargetScope targetScope,UUID barnId,String vaccineName,
             String preventedDisease,String plannedDosage,LocalDate scheduledDate,UUID assignedMembershipId,ScheduleStatus status,
-            UUID createdBy,Instant createdAt,Instant updatedAt) {}
+            UUID createdBy,Instant createdAt,Instant updatedAt,
+            @JsonInclude(JsonInclude.Include.NON_NULL) LocalTime scheduledTime,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Integer durationMinutes,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Long timePlanVersion) {
+        public VaccinationSchedule(UUID id,UUID farmId,TargetScope targetScope,UUID barnId,String vaccineName,
+                String preventedDisease,String plannedDosage,LocalDate scheduledDate,UUID assignedMembershipId,ScheduleStatus status,
+                UUID createdBy,Instant createdAt,Instant updatedAt) {
+            this(id,farmId,targetScope,barnId,vaccineName,preventedDisease,plannedDosage,scheduledDate,assignedMembershipId,status,createdBy,createdAt,updatedAt,null,null,null);
+        }
+    }
     public record TargetPatch(@NotNull TargetStatus status,@Size(max=2000) String reason) {}
     @JsonIgnoreProperties(ignoreUnknown=true)
     public record VaccinationTarget(UUID id,UUID farmId,UUID scheduleId,UUID cattleId,boolean selected,TargetStatus status,

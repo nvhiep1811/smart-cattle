@@ -16,6 +16,7 @@ import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.PatchReq
 import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.ProgressRequest;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.SourceType;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.VersionRequest;
+import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.Window;
 import com.smartcattle.core_service.domain.operations.shared.OperationsChangePublisher;
 import com.smartcattle.core_service.common.sync.ScopeVersionUpdater;
 import lombok.RequiredArgsConstructor;
@@ -46,14 +47,22 @@ public class WorkTaskLifecycleService {
     private final WorkNotificationRepository notifications;
     private final OperationsChangePublisher sync;
     private final ScopeVersionUpdater scopes;
+    private final WorkTimeService timeService;
+    private final WorkTimeRepository times;
     private final JsonMapper auditJson=JsonMapper.builder().build();
 
     public WorkTask create(UUID farm,String key,CreateRequest request) {
         return guard.execute(farm,true,"POST","/work-tasks",key,request,WorkTask.class,()->{
             UUID actor=guard.authorize(farm,true),id=UUID.randomUUID();policy.assignee(farm,request.assignedMembershipId());
+            valid(request.busyUntil()!=null,"busyUntil is required; dueAt is not an occupied interval");
+            Window window = new Window(request.scheduledAt(),request.busyUntil());
             operations.insert(WORK_TASK,values("id",id,"farm_id",farm,"title",request.title(),"description",request.description(),
                     "scheduled_at",request.scheduledAt(),"due_at",request.dueAt(),"priority",request.priority().name(),
                     "assigned_membership_id",request.assignedMembershipId(),"status","PLANNED","created_by",actor));
+            var plan=timeService.planStandaloneAssignment(farm,id,request.assignedMembershipId(),window,0L);
+            var slot=times.reserveStandaloneSlot(plan,window);
+            jdbc.update("update work_tasks set time_slot_id=?,timing_state='RESERVED',planned_starts_at=?,planned_ends_at=?,time_plan_version=? where farm_id=? and id=?",
+                    slot.id(),window.startsAt(),window.endsAt(),plan.version(),farm,id);
             scopes.touch(farm,request.assignedMembershipId());var result=tasks.get(farm,id);
             operations.audit(farm,actor,"CREATE",WORK_TASK,id,auditJson.writeValueAsString(Map.of("after",result)));
             notifications.assigned(farm,id);sync.workTask(actor,result);return result;
@@ -88,6 +97,18 @@ public class WorkTaskLifecycleService {
                 policy.assignee(farm,request.assignedMembershipId());
                 changes.putAll(values("assigned_membership_id",request.assignedMembershipId(),"status","PLANNED","progress_percent",0,"progress_note",null,"started_at",null));
             }
+            boolean timingChanged=(request.scheduledAt()!=null&&!request.scheduledAt().equals(before.scheduledAt()))
+                    ||(request.busyUntil()!=null&&!request.busyUntil().equals(before.plannedEndsAt()))
+                    ||(request.assignedMembershipId()!=null&&!request.assignedMembershipId().equals(before.assignedMembershipId()));
+            if(timingChanged) {
+                var end=request.busyUntil()==null?before.plannedEndsAt():request.busyUntil();
+                valid(end!=null,"Explicit busyUntil is required to replan legacy work");
+                Window window=new Window(scheduled,end);
+                UUID member=request.assignedMembershipId()==null?before.assignedMembershipId():request.assignedMembershipId();
+                var plan=timeService.planStandaloneAssignment(farm,id,member,window,null);
+                var slot=times.reserveStandaloneSlot(plan,window);
+                changes.putAll(values("time_slot_id",slot.id(),"timing_state","RESERVED","planned_starts_at",window.startsAt(),"planned_ends_at",window.endsAt(),"time_plan_version",plan.version()));
+            }
             var result=save(before,changes,actor,"UPDATE");
             if(!result.assignedMembershipId().equals(before.assignedMembershipId())) {
                 scopes.touch(farm,before.assignedMembershipId());scopes.touch(farm,result.assignedMembershipId());notifications.assigned(farm,id);
@@ -111,14 +132,18 @@ public class WorkTaskLifecycleService {
     public WorkTask complete(UUID farm,UUID id,String key,CompleteRequest request) {
         return command(farm,id,key,false,"POST","/complete",request,request.expectedVersion(),(before,actor)->{
             standalone(before);available(before.status().equals("IN_PROGRESS"),"Work must be in progress");
-            var result=save(before,values("status","COMPLETED","progress_percent",100,"result",request.result(),"completed_at",clock.now()),actor,"COMPLETE");
+            var changes=values("status","COMPLETED","progress_percent",100,"result",request.result(),"completed_at",clock.now());
+            changes.putAll(timeService.timingChanges(before,"COMPLETED",before.assignedMembershipId(),before.scheduledAt(),false));
+            var result=save(before,changes,actor,"COMPLETE");
             notifications.completed(farm,id,actor);return result;
         });
     }
     public WorkTask cancel(UUID farm,UUID id,String key,CancelRequest request) {
         return command(farm,id,key,true,"POST","/cancel",request,request.expectedVersion(),(before,actor)->{
             standalone(before);unfinished(before);
-            return save(before,values("status","CANCELLED","cancellation_reason",request.reason()),actor,"CANCEL");
+            var changes=values("status","CANCELLED","cancellation_reason",request.reason());
+            changes.putAll(timeService.timingChanges(before,"CANCELLED",before.assignedMembershipId(),before.scheduledAt(),false));
+            return save(before,changes,actor,"CANCEL");
         });
     }
     private WorkTask command(UUID farm,UUID id,String key,boolean owner,String method,String suffix,Object request,long version,

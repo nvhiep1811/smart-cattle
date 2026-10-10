@@ -43,6 +43,40 @@ class BackendGatesTest(unittest.TestCase):
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 2)
         self.assertIn('--isolated-services', result.stderr)
+        self.assertNotIn('unrecognized arguments', result.stderr)
+
+    def test_explicit_alternate_test_port_preserves_environment_boundary(self):
+        environment = self.runner.test_environment(
+            {'SPRING_DATASOURCE_PASSWORD': 'dev-secret', 'GEMINI_API_KEY': 'not-forwarded'},
+            postgres_port=15432,
+            test_credentials={'username': 'test-role', 'password': 'fixture-only'})
+        self.assertEqual(environment['SPRING_DATASOURCE_URL'],
+                         'jdbc:postgresql://localhost:15432/smartcattle_test')
+        self.assertEqual(environment['SPRING_DATASOURCE_USERNAME'], 'test-role')
+        self.assertEqual(environment['SPRING_DATASOURCE_PASSWORD'], 'fixture-only')
+        self.assertNotIn('GEMINI_API_KEY', environment)
+        self.assertEqual(environment['PAYOS_ENABLED'], 'false')
+
+    def test_test_environment_rejects_dev_ports_and_incomplete_credentials(self):
+        for port in (5432, 0, 65536, '15432', True):
+            with self.subTest(port=port), self.assertRaises(ValueError):
+                self.runner.test_environment({}, postgres_port=port)
+        for credentials in ({'username': 'test-role'}, {'username': '', 'password': 'x'},
+                            {'username': 'test-role', 'password': ''}):
+            with self.subTest(credentials='redacted'), self.assertRaises(ValueError):
+                self.runner.test_environment({}, test_credentials=credentials)
+
+    def test_cli_accepts_alternate_dedicated_port_for_dry_run_only(self):
+        result = subprocess.run([sys.executable, str(RUNNER), 'core', '--dry-run',
+                                 '--postgres-port', '15432'], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_explicit_credentials_opt_in_requires_isolated_services(self):
+        result = subprocess.run([sys.executable, str(RUNNER), 'contract',
+                                 '--test-credentials-from-env'], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn('--isolated-services', result.stderr)
+        self.assertNotIn('unrecognized arguments', result.stderr)
 
     def test_disabled_payos_environment_still_satisfies_core_origin_validation(self):
         # Disabled transport does not bypass PayOsProperties' HTTPS origin check.

@@ -22,7 +22,7 @@ public class OperationsRepository {
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
     public <T> T get(Table table,UUID farm,UUID id,Class<T> type) {
-        var rows=jdbc.query("select row_to_json(t)::text from "+table.sql+" t where farm_id=? and id=?",(r,n)->decode(r.getString(1),type),farm,id);
+        var rows=jdbc.query("select "+rowExpression(table)+" from "+table.sql+" t where farm_id=? and id=?",(r,n)->decode(r.getString(1),type),farm,id);
         return rows.stream().findFirst().orElseThrow(OperationsNotFoundException::new);
     }
     public <T> PageResponse<T> list(Table table,UUID farm,int page,int size,UUID assignee,Class<T> type) {
@@ -31,8 +31,20 @@ public class OperationsRepository {
         var args=new ArrayList<Object>();args.add(farm);if(assignee!=null)args.add(assignee);
         long total=jdbc.queryForObject("select count(*) from "+table.sql+where,Long.class,args.toArray());
         args.add(size);args.add((long)page*size);
-        return PageResponse.of(jdbc.query("select row_to_json(t)::text from "+table.sql+" t"+where+" order by created_at,id limit ? offset ?",
+        return PageResponse.of(jdbc.query("select "+rowExpression(table)+" from "+table.sql+" t"+where+" order by created_at,id limit ? offset ?",
                 (r,n)->decode(r.getString(1),type),args.toArray()),page,size,total);
+    }
+    private String rowExpression(Table table) {
+        String sourceColumn = switch (table) {
+            case FEED_SCHEDULE -> "feeding_schedule_id";
+            case CARE_SCHEDULE -> "care_schedule_id";
+            case VACCINATION_SCHEDULE -> "vaccination_schedule_id";
+            default -> null;
+        };
+        if (sourceColumn == null) return "row_to_json(t)::text";
+        String clock = table == Table.VACCINATION_SCHEDULE ? ",'scheduled_time',p.start_time" : "";
+        return "(to_jsonb(t)||coalesce((select jsonb_build_object('duration_minutes',p.duration_minutes,'time_plan_version',p.version,'execution_round_id',p.execution_round_id"
+                +clock+") from work_time_plans p where p.farm_id=t.farm_id and p."+sourceColumn+"=t.id),'{}'::jsonb))::text";
     }
     private <T> T decode(String raw,Class<T> type) {
         try {

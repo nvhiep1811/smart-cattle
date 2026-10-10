@@ -53,8 +53,7 @@ abstract class AiUsageTestDatabase {
 
     @BeforeAll void createOwnedSchema() {
         String url = System.getenv("SPRING_DATASOURCE_URL");
-        assertThat(url).as("Dedicated test database only")
-                .isEqualTo("jdbc:postgresql://localhost:55432/smartcattle_test");
+        DedicatedTestDatabase.requireTarget(url);
         root = new DriverManagerDataSource(url, System.getenv("SPRING_DATASOURCE_USERNAME"),
                 System.getenv("SPRING_DATASOURCE_PASSWORD"));
         Flyway.configure().dataSource(root).schemas(schema).defaultSchema(schema)

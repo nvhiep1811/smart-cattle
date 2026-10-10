@@ -4,6 +4,10 @@ Tài liệu này là điểm bắt đầu khi tích hợp FE với Core API. [Op
 
 ## Lưu ý bảo mật khi tích hợp
 
+Giao việc chống trùng: đọc [khung giờ và lượt cho ăn](work-assignment-occupancy-handoff.md)
+trước khi tích hợp availability, legacy repair, group/split, Agent và Sync.
+`busyUntil` không phải `dueAt`; command luôn kiểm lại sau preflight.
+
 Đọc [tên nhân viên theo trại và FCR tác nghiệp](worker-profile-fcr-handoff.md): alias
 không đổi tên tài khoản chung; worker được đọc FCR nhưng không export/finance/confirmation.
 Vận hành DB có [runbook backup/restore](../operations/postgresql-backup-restore-runbook.md)

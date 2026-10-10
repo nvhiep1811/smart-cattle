@@ -8,7 +8,6 @@ import com.smartcattle.core_service.domain.operations.care.CareDtos.CareSchedule
 import com.smartcattle.core_service.domain.operations.care.CareDtos.RecordRequest;
 import com.smartcattle.core_service.domain.operations.care.CareService;
 import com.smartcattle.core_service.domain.operations.feed.FeedDtos.FeedLog;
-import com.smartcattle.core_service.domain.operations.feed.FeedDtos.FeedSchedule;
 import com.smartcattle.core_service.domain.operations.feed.FeedDtos.FeedStatus;
 import com.smartcattle.core_service.domain.operations.feed.FeedDtos.FeedType;
 import com.smartcattle.core_service.domain.operations.feed.FeedDtos.LogRequest;
@@ -75,21 +74,7 @@ public class AgentActualRecordTools {
         FeedType feedType = feed.get(farmId, request.feedTypeId(), Table.FEED_TYPE, FeedType.class);
         OperationsPolicy.available(feedType.status() == FeedStatus.ACTIVE, "Feed type is inactive");
         if (request.scheduleId() != null) {
-            FeedSchedule schedule = feed.get(farmId, request.scheduleId(), Table.FEED_SCHEDULE,
-                    FeedSchedule.class);
-            OperationsPolicy.available(schedule.status() == ScheduleStatus.PLANNED
-                    || schedule.status() == ScheduleStatus.IN_PROGRESS, "Feeding schedule is not active");
-            OperationsPolicy.valid(Objects.equals(schedule.barnId(), request.barnId())
-                    && Objects.equals(schedule.productionBatchId(), request.productionBatchId())
-                    && schedule.feedTypeId().equals(request.feedTypeId()), "Feeding scope mismatch");
-            OperationsPolicy.valid(request.occurrenceAt() != null
-                    && request.occurrenceAt().toLocalTime().equals(schedule.scheduledTime())
-                    && !request.occurrenceAt().toLocalDate().isBefore(schedule.startDate())
-                    && (schedule.endDate() == null
-                    || !request.occurrenceAt().toLocalDate().isAfter(schedule.endDate()))
-                    && !request.fedAt().isBefore(request.occurrenceAt()), "Invalid feeding occurrence");
-            policy.actual(request.occurrenceAt());
-            policy.assignee(farmId, schedule.assignedMembershipId());
+            feed.validateScheduledLog(farmId,request);
         } else {
             OperationsPolicy.valid(request.occurrenceAt() == null, "Direct feeding has no occurrence");
         }

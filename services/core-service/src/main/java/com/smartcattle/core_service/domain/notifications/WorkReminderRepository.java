@@ -30,17 +30,22 @@ public class WorkReminderRepository {
                 INSERT INTO notifications(id,recipient_user_id,farm_id,type,title,content,priority,
                     related_resource_type,related_resource_id,reminder_scheduled_at)
                 SELECT gen_random_uuid(),m.user_id,t.farm_id,'SCHEDULE','Công việc sắp đến giờ',
-                    'Lịch thực hiện: ' || to_char(t.scheduled_at,'DD/MM/YYYY HH24:MI') || '.','NORMAL',
-                    'WORK_TASK',t.id,t.scheduled_at
+                    CASE WHEN t.vaccination_schedule_id IS NOT NULL AND t.planned_starts_at IS NULL
+                        THEN 'Ngày thực hiện: ' || to_char(t.scheduled_at,'DD/MM/YYYY') || '; chưa xác định giờ.'
+                        ELSE 'Lịch thực hiện: ' || to_char(coalesce(t.planned_starts_at,t.scheduled_at),'DD/MM/YYYY HH24:MI') || '.' END
+                        || CASE WHEN t.timing_state='REPLAN_REQUIRED' THEN ' Cần phân công lại khung giờ.' ELSE '' END,'NORMAL',
+                    'WORK_TASK',t.id,coalesce(t.planned_starts_at,t.scheduled_at)
                 FROM work_tasks t
                 JOIN farm_memberships m ON m.farm_id=t.farm_id AND m.id=t.assigned_membership_id AND m.status='ACTIVE'
                 JOIN users u ON u.id=m.user_id AND u.enabled=true
                 LEFT JOIN notification_preferences p ON p.farm_membership_id=m.id
-                WHERE t.farm_id=? AND t.status IN ('PLANNED','IN_PROGRESS') AND t.scheduled_at>=? AND t.scheduled_at<=?
+                WHERE t.farm_id=? AND t.status IN ('PLANNED','IN_PROGRESS') AND (
+                    (t.vaccination_schedule_id IS NOT NULL AND t.planned_starts_at IS NULL AND t.scheduled_at::date BETWEEN CAST(? AS date) AND CAST(? AS date)) OR
+                    ((t.vaccination_schedule_id IS NULL OR t.planned_starts_at IS NOT NULL) AND coalesce(t.planned_starts_at,t.scheduled_at) BETWEEN ? AND ?))
                   AND (p.id IS NULL OR ('SCHEDULE'=ANY(p.enabled_types) AND 'IN_APP'=ANY(p.channels)))
                 ON CONFLICT (farm_id,recipient_user_id,related_resource_id,reminder_scheduled_at)
                   WHERE reminder_scheduled_at IS NOT NULL DO NOTHING
-                """,farm,now,until);
+                """,farm,now,until,now,until);
     }
 
     /** Called under the same farm lock as assigned-task reminders and source commands. */
@@ -49,13 +54,13 @@ public class WorkReminderRepository {
                 WITH reminder_window AS (
                     SELECT CAST(? AS uuid) farm, CAST(? AS timestamp) starts, CAST(? AS timestamp) ends
                 ), candidates AS (
-                    SELECT s.id,s.farm_id,'CARE_SCHEDULE' resource_type,s.scheduled_at at
+                    SELECT s.id,s.farm_id,'CARE_SCHEDULE' resource_type,s.scheduled_at at,false date_only
                     FROM care_schedules s CROSS JOIN reminder_window w
                     WHERE s.farm_id=w.farm AND s.assigned_membership_id IS NULL
                       AND s.status IN ('PLANNED','IN_PROGRESS') AND s.scheduled_at BETWEEN w.starts AND w.ends
                       AND NOT EXISTS (SELECT 1 FROM care_records r WHERE r.farm_id=s.farm_id AND r.schedule_id=s.id)
                     UNION ALL
-                    SELECT s.id,s.farm_id,'FEEDING_SCHEDULE',d.day::date+s.scheduled_time
+                    SELECT s.id,s.farm_id,'FEEDING_SCHEDULE',d.day::date+s.scheduled_time,false
                     FROM feeding_schedules s CROSS JOIN reminder_window w
                     CROSS JOIN LATERAL generate_series(w.starts::date::timestamp,w.ends::date::timestamp,interval '1 day') d(day)
                     WHERE s.farm_id=w.farm AND s.assigned_membership_id IS NULL
@@ -65,18 +70,21 @@ public class WorkReminderRepository {
                       AND NOT EXISTS (SELECT 1 FROM daily_feed_logs r WHERE r.farm_id=s.farm_id
                           AND r.schedule_id=s.id AND r.occurrence_at=d.day::date+s.scheduled_time AND r.status='ACTIVE')
                     UNION ALL
-                    SELECT s.id,s.farm_id,'VACCINATION_SCHEDULE',s.scheduled_date::timestamp
+                    SELECT s.id,s.farm_id,'VACCINATION_SCHEDULE',s.scheduled_date+coalesce(p.start_time,'00:00'::time),p.id IS NULL
                     FROM vaccination_schedules s CROSS JOIN reminder_window w
+                    LEFT JOIN work_time_plans p ON p.farm_id=s.farm_id AND p.vaccination_schedule_id=s.id
                     WHERE s.farm_id=w.farm AND s.assigned_membership_id IS NULL
                       AND s.status IN ('PLANNED','IN_PROGRESS')
-                      AND s.scheduled_date::timestamp BETWEEN w.starts AND w.ends
+                      AND ((p.id IS NULL AND s.scheduled_date BETWEEN w.starts::date AND w.ends::date) OR
+                        (p.id IS NOT NULL AND s.scheduled_date+p.start_time BETWEEN w.starts AND w.ends))
                       AND EXISTS (SELECT 1 FROM vaccination_targets t WHERE t.farm_id=s.farm_id
                           AND t.schedule_id=s.id AND t.selected AND t.status IN ('PENDING','POSTPONED'))
                 )
                 INSERT INTO notifications(id,recipient_user_id,farm_id,type,title,content,priority,
                     related_resource_type,related_resource_id,reminder_scheduled_at)
                 SELECT gen_random_uuid(),m.user_id,s.farm_id,'SCHEDULE','Lịch chưa được phân công',
-                    'Lịch thực hiện: ' || to_char(s.at,'DD/MM/YYYY HH24:MI') || '. Vui lòng phân công người thực hiện.',
+                    CASE WHEN s.date_only THEN 'Ngày thực hiện: ' || to_char(s.at,'DD/MM/YYYY') || '; chưa xác định giờ.'
+                        ELSE 'Lịch thực hiện: ' || to_char(s.at,'DD/MM/YYYY HH24:MI') || '.' END || ' Vui lòng phân công người thực hiện.',
                     'NORMAL',s.resource_type,s.id,s.at
                 FROM candidates s
                 JOIN farms f ON f.id=s.farm_id AND f.status='ACTIVE'

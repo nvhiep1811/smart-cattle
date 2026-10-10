@@ -21,7 +21,7 @@ import tools.jackson.databind.json.JsonMapper;
 public class AgentActionProposalInput {
     private final JsonMapper json;
     private static final Set<String> ALLOWED = Set.of("barnId", "cattleId", "taskContent",
-            "scheduledAt", "priority", "assignedMembershipId");
+            "scheduledAt", "priority", "assignedMembershipId", "durationMinutes");
 
     public AgentActionProposalInput(JsonMapper json) {
         this.json = json;
@@ -35,14 +35,14 @@ public class AgentActionProposalInput {
                 case "feeding_schedule.create" -> new AgentActionCommand.FeedingSchedule(
                         decode(body, FeedDtos.ScheduleRequest.class, "barnId", "productionBatchId",
                                 "feedTypeId", "plannedQuantity", "scheduledTime", "startDate", "endDate",
-                                "frequency", "assignedMembershipId"));
+                                "frequency", "assignedMembershipId", "durationMinutes"));
                 case "vaccination_schedule.create" -> new AgentActionCommand.VaccinationSchedule(
                         decode(body, VaccinationDtos.ScheduleRequest.class, "targetScope", "barnId",
                                 "cattleIds", "vaccineName", "preventedDisease", "plannedDosage",
-                                "scheduledDate", "assignedMembershipId", "status"));
+                                "scheduledDate", "assignedMembershipId", "status", "scheduledTime", "durationMinutes"));
                 case "work_task.create" -> new AgentActionCommand.WorkTask(
                         decode(body, WorkTaskDtos.CreateRequest.class, "title", "description",
-                                "scheduledAt", "dueAt", "priority", "assignedMembershipId"));
+                                "scheduledAt", "dueAt", "priority", "assignedMembershipId", "busyUntil"));
                 case "sale_plan.create" -> new AgentActionCommand.SalePlan(salePlan(body));
                 case "feeding_log.create" -> new AgentActionCommand.FeedingLog(
                         decode(body, FeedDtos.LogRequest.class, "barnId", "productionBatchId", "feedTypeId",
@@ -90,7 +90,15 @@ public class AgentActionProposalInput {
             throw invalid();
         }
         return new CreateRequest(uuid(body, "barnId"), uuid(body, "cattleId"), string(body, "taskContent"),
-                scheduledAt(body), priority(body), uuid(body, "assignedMembershipId"));
+                scheduledAt(body), priority(body), uuid(body, "assignedMembershipId"), duration(body));
+    }
+
+    private Integer duration(JsonNode body) {
+        JsonNode value = body.get("durationMinutes");
+        if (value == null || value.isNull()) return null; // Legacy proposals remain readable, not executable.
+        if (!value.isIntegralNumber() || !value.canConvertToInt()
+                || value.intValue() < 1 || value.intValue() > 1440) throw invalid();
+        return value.intValue();
     }
 
     private UUID uuid(JsonNode body, String name) {

@@ -81,6 +81,12 @@ public class WorkTaskRepository {
             case "cancellation_reason" -> task.cancellationReason();
             case "started_at" -> task.startedAt();
             case "completed_at" -> task.completedAt();
+            case "time_slot_id" -> task.timeSlotId();
+            case "timing_state" -> task.timingState() == null ? null : task.timingState().name();
+            case "planned_starts_at" -> task.plannedStartsAt();
+            case "planned_ends_at" -> task.plannedEndsAt();
+            case "time_plan_version" -> task.timePlanVersion();
+            case "execution_round_id" -> task.executionRoundId();
             default -> throw new IllegalArgumentException("Not a writable work task column");
         };
     }

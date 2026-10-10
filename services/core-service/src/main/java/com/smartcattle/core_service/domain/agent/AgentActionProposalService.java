@@ -65,7 +65,7 @@ public class AgentActionProposalService {
         else admission.requireFor(farmId, actorId, conversationId);
         CreateRequest normalized = new CreateRequest(request.barnId(), request.cattleId(),
                 request.taskContent().trim(), request.scheduledAt(), request.priority(),
-                request.assignedMembershipId());
+                request.assignedMembershipId(), request.durationMinutes());
         return response(proposals.create(farmId, actorId, conversationId, normalized));
     }
 

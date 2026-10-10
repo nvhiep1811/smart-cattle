@@ -150,8 +150,8 @@ class AiMeteredDraftIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         when(drafts.plan(anyString())).thenAnswer(call -> {
             assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
             if (downgradeDuringPlanning) policy(0, false);
-            return new AgentActionDraftChoice.Propose(code, "Vệ sinh chuồng", at.toString(), "NORMAL");
+            return new AgentActionDraftChoice.Propose(code, "Vệ sinh chuồng", at.toString(), "NORMAL", 30);
         });
-        return "Bò " + code + " cần vệ sinh chuồng lúc " + at.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
+        return "Bò " + code + " cần vệ sinh chuồng lúc " + at.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")) + " trong 30 phút";
     }
 }

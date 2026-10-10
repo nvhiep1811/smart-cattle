@@ -117,6 +117,8 @@ class AiEntitlementIntegrationTest {
         SecurityContextHolder.clearContext();
         new TransactionTemplate(transactions).executeWithoutResult(tx -> {
             for (Actor a : actors) {
+                jdbc.update("update work_tasks set time_slot_id=null,execution_round_id=null,planned_starts_at=null,planned_ends_at=null,timing_state='UNSCHEDULED' where farm_id=?",a.farm());
+                for(String table:List.of("work_time_slots","work_time_plan_history","work_time_plans","work_execution_rounds","work_tasks"))jdbc.update("delete from "+table+" where farm_id=?",a.farm());
                 jdbc.update("DELETE FROM diagnosis_image_cleanup_tasks WHERE object_key LIKE ?", "farms/" + a.farm() + "/%");
                 jdbc.update("DELETE FROM agent_action_proposal_events WHERE proposal_id IN (SELECT id FROM agent_action_proposals WHERE farm_id=?)", a.farm());
                 for (String table : List.of("farm_ai_operations", "farm_ai_usage_buckets",
@@ -331,8 +333,9 @@ class AiEntitlementIntegrationTest {
 
     @Test void typedProposalServiceCannotBypassCapability() throws Exception {
         Actor a = owner(); UUID conversation = conversation(a); authenticate(a);
+        var start=LocalDateTime.now().plusDays(1).withNano(0);
         var action = tools.validateStored(a.farm(), a.user(), "work_task.create",
-                json.valueToTree(Map.of("title", "Kiểm tra chuồng", "scheduledAt", LocalDateTime.now().plusDays(1).toString(),
+                json.valueToTree(Map.of("title", "Kiểm tra chuồng", "scheduledAt", start.toString(),"busyUntil",start.plusMinutes(30).toString(),
                         "dueAt", LocalDateTime.now().plusDays(2).toString(), "priority", "NORMAL", "assignedMembershipId",
                         jdbc.queryForObject("SELECT id FROM farm_memberships WHERE farm_id=? AND user_id=?", UUID.class, a.farm(), a.user()))));
         policy(a, List.of());
@@ -402,12 +405,12 @@ class AiEntitlementIntegrationTest {
         String date = at.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
         String prompt = typed
                 ? "Ghi nhận chăm sóc bò " + cattle + " lúc " + date + " nội dung kiểm tra móng, kết quả bình thường"
-                : "Bò " + code + " cần vệ sinh chuồng lúc " + date;
+                : "Bò " + code + " cần vệ sinh chuồng lúc " + date + " trong 30 phút";
         AgentActionDraftChoice choice = typed
                 ? new AgentActionDraftChoice.ProposeTyped("care_record.create", new ObjectMapper().valueToTree(
                         Map.of("cattleId", cattle.toString(), "performedAt", at.toString(),
                                 "content", "kiểm tra móng", "result", "bình thường")))
-                : new AgentActionDraftChoice.Propose(code, "Vệ sinh chuồng", at.toString(), "NORMAL");
+                : new AgentActionDraftChoice.Propose(code, "Vệ sinh chuồng", at.toString(), "NORMAL", 30);
         when(drafts.plan(anyString())).thenAnswer(call -> {
             assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
             policy(a, List.of());
@@ -468,7 +471,7 @@ class AiEntitlementIntegrationTest {
                         "initialWeightKg", 200, "initialHealthStatus", "HEALTHY"), 201), "id");
     }
     private Map<String, Object> care(UUID cattle) {
-        return Map.of("cattleId", cattle, "taskContent", "Kiểm tra sức khỏe", "scheduledAt", LocalDateTime.now().plusDays(1).toString(), "priority", "NORMAL");
+        return Map.of("cattleId", cattle, "taskContent", "Kiểm tra sức khỏe", "scheduledAt", LocalDateTime.now().plusDays(1).withNano(0).toString(), "priority", "NORMAL","durationMinutes",30);
     }
     private MockHttpServletRequestBuilder action(Actor a, UUID proposal, String action) {
         return as(post("/agent/action-proposals/{id}/" + action, proposal), a);

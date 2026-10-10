@@ -6,14 +6,16 @@ Base path `/api/v1`. Tất cả response dùng `ApiResponse`; command HTTP cần
 
 | Method/path | Quyền | JSON body |
 |---|---|---|
-| `POST /work-tasks` | Owner | `title`, `description?`, `scheduledAt`, `dueAt`, `priority`, `assignedMembershipId` |
+| `POST /work-tasks` | Owner | `title`, `description?`, `scheduledAt`, `busyUntil`, `dueAt`, `priority`, `assignedMembershipId` |
 | `PATCH /work-tasks/{id}` | Owner, chỉ STANDALONE chưa terminal | `expectedVersion`, các trường trên cần sửa |
 | `POST /work-tasks/{id}/start` | Owner hoặc assignee | `expectedVersion` |
 | `PATCH /work-tasks/{id}/progress` | Owner hoặc assignee | `expectedVersion`, `progressPercent` (0–99), `progressNote` |
 | `POST /work-tasks/{id}/complete` | Owner hoặc assignee, chỉ STANDALONE | `expectedVersion`, `result` |
 | `POST /work-tasks/{id}/cancel` | Owner, chỉ STANDALONE | `expectedVersion`, `reason` |
 
-Ví dụ tạo: `{"title":"Kiểm tra hàng rào","scheduledAt":"2026-09-27T08:00:00","dueAt":"2026-09-27T17:00:00","priority":"NORMAL","assignedMembershipId":"<membership-uuid>"}`. `scheduledAt` và `dueAt` là local business date-time, không có offset. `priority`: LOW/NORMAL/HIGH/URGENT. PATCH bỏ trường nghĩa là giữ nguyên; riêng `description:null` nghĩa là xóa mô tả. Không gửi `sourceType`, farm/actor ID, trạng thái hay version mới tùy ý.
+Ví dụ tạo: `{"title":"Kiểm tra hàng rào","scheduledAt":"2090-01-02T08:00:00","busyUntil":"2090-01-02T08:30:00","dueAt":"2090-01-02T17:00:00","priority":"NORMAL","assignedMembershipId":"<membership-uuid>"}`. Khoảng bận `[scheduledAt,busyUntil)` khác deadline `dueAt`. Các mốc là local business date-time, không có offset. `priority`: LOW/NORMAL/HIGH/URGENT. PATCH bỏ trường nghĩa là giữ nguyên; riêng `description:null` nghĩa là xóa mô tả. Không gửi `sourceType`, farm/actor ID, trạng thái hay version mới tùy ý.
+
+Đọc [bàn giao chống trùng](work-assignment-occupancy-handoff.md) cho source duration/version, availability, sửa lịch cũ, group/split, typed409 và task timing states. Online GET/list có cảnh báo `deadlineOverdue`/`executionOverrun` được tính lúc đọc; Sync chỉ chứa planned facts, không lưu cờ động. Làm trễ không cấm ghi actual hợp lệ. Không đoán dữ liệu cũ hoặc dùng allowParallel để bỏ kiểm tra.
 
 Luồng việc độc lập: `PLANNED → IN_PROGRESS → COMPLETED`; owner có thể hủy khi chưa terminal. Progress không được giảm. Giao lại reset về `PLANNED`, 0%, xóa ghi chú/mốc bắt đầu; các sửa khác giữ tiến độ. Việc từ lịch có thể Start/Progress nhưng chỉ hoàn thành bằng API ghi nhận cho ăn/chăm sóc/tiêm phòng; không gọi `/complete` để tự tạo actual record. Lịch nguồn có thể hủy/reopen theo quy tắc nghiệp vụ hiện có.
 

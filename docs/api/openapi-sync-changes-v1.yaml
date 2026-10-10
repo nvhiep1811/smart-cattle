@@ -106,3 +106,9 @@ components:
             New WORK_TASK UPSERT records include sourceType, version, progress
             and lifecycle fields. Historical journal payloads are not rewritten;
             if version is absent, refetch or bootstrap before submitting commands.
+            New events include captured task timingState/timeSlotId/plannedStartsAt/
+            plannedEndsAt/timePlanVersion/executionRoundId and source durationMinutes/
+            timePlanVersion (feeding round ID, vaccination scheduledTime). Historical
+            absent values remain unknown. Dynamic deadlineOverdue/executionOverrun/
+            evaluatedAt are not persisted. Actuals and task lifecycle remain syncable
+            when late, subject to current authorization/assignment/version checks.

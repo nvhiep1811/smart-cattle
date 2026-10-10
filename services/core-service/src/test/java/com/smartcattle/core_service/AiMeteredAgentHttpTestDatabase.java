@@ -60,7 +60,7 @@ abstract class AiMeteredAgentHttpTestDatabase {
     static class Readiness {
         @Bean FlywayMigrationStrategy ownedMeteredReadiness() {
             return flyway -> {
-                assertThat(System.getenv("SPRING_DATASOURCE_URL")).isEqualTo("jdbc:postgresql://localhost:55432/smartcattle_test");
+                DedicatedTestDatabase.requireConfiguredTarget();
                 assertThat(flyway.getConfiguration().getDefaultSchema()).matches("agent_quota_it_[a-f0-9]{32}");
                 flyway.migrate();
                 JdbcTemplate fixtureJdbc = new JdbcTemplate(flyway.getConfiguration().getDataSource());

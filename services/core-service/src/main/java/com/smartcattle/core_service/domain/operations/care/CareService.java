@@ -5,6 +5,9 @@ import com.smartcattle.core_service.domain.operations.care.CareDtos.*;
 import com.smartcattle.core_service.domain.operations.feed.FeedDtos.ScheduleStatus;
 import com.smartcattle.core_service.domain.operations.shared.*;
 import com.smartcattle.core_service.domain.operations.work.WorkService;
+import com.smartcattle.core_service.domain.operations.work.WorkTimeService;
+import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.SourceRef;
+import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.SourceType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,14 +32,17 @@ public class CareService {
     private final TenantContext tenant;
     private final OperationsChangePublisher sync;
     private final ScopeVersionUpdater scopeVersions;
+    private final WorkTimeService times;
     @Transactional public CareSchedule createSchedule(UUID farm,String key,ScheduleRequest r) {
         return guard.execute(farm,true,"POST","/care-schedules",key,r,CareSchedule.class,()->{
             policy.scope(farm,r.barnId(),r.cattleId(),true);policy.assignee(farm,r.assignedMembershipId());
             UUID id=UUID.randomUUID(),actor=guard.authorize(farm,true);
             repo.insert(CARE_SCHEDULE,values("id",id,"farm_id",farm,"barn_id",r.barnId(),"cattle_id",r.cattleId(),"task_content",r.taskContent().trim(),
                     "scheduled_at",r.scheduledAt(),"priority",r.priority().name(),"assigned_membership_id",r.assignedMembershipId(),"status","PLANNED","created_by",actor));
+            times.planSourceAssignment(farm,new SourceRef(SourceType.CARE,id),r.assignedMembershipId(),
+                    WorkTimeService.sourceRule(r.scheduledAt().toLocalDate(),r.scheduledAt().toLocalDate(),r.scheduledAt().toLocalTime(),r.durationMinutes(),false),0L);
             if(r.assignedMembershipId()!=null)scopeVersions.touch(farm,r.assignedMembershipId());
-            repo.audit(farm,actor,"CREATE",CARE_SCHEDULE,id,null);work.occurrence(farm,id,false,r.scheduledAt(),r.assignedMembershipId(),actor,"PLANNED");
+            repo.audit(farm,actor,"CREATE",CARE_SCHEDULE,id,null);work.occurrence(farm,id,false,r.scheduledAt(),r.assignedMembershipId(),actor,"PLANNED",true);
             var row=repo.get(CARE_SCHEDULE,farm,id,CareSchedule.class);sync.careSchedule(actor,row);return row;
         });
     }
@@ -46,7 +52,7 @@ public class CareService {
             available(old.status()!=ScheduleStatus.CANCELLED&&old.status()!=ScheduleStatus.COMPLETED,"Terminal care schedule is immutable");
             valid(r.status()==null||r.status()==ScheduleStatus.CANCELLED,"Only cancellation is client-controlled");
             if(r.status()==ScheduleStatus.CANCELLED) {
-                valid(r.barnId()==null&&r.cattleId()==null&&r.taskContent()==null&&r.scheduledAt()==null&&r.priority()==null&&r.assignedMembershipId()==null,"Cancellation cannot include schedule edits");
+                valid(r.barnId()==null&&r.cattleId()==null&&r.taskContent()==null&&r.scheduledAt()==null&&r.priority()==null&&r.assignedMembershipId()==null&&r.durationMinutes()==null&&r.expectedTimePlanVersion()==null,"Cancellation cannot include schedule edits");
                 repo.update(CARE_SCHEDULE,farm,id,values("status","CANCELLED","updated_at",Timestamp.from(Instant.now())));work.cancelPending(farm,id,false,actor);
             } else {
                 available(old.scheduledAt().isAfter(clock.now()),"Only future unused schedules can be edited");
@@ -57,6 +63,11 @@ public class CareService {
                 var at=r.scheduledAt()==null?old.scheduledAt():r.scheduledAt();String content=r.taskContent()==null?old.taskContent():r.taskContent().trim();
                 valid(at.isAfter(clock.now())&&!content.isBlank(),"Edited schedule must remain future and nonblank");
                 policy.scope(farm,barn,cattle,true);policy.assignee(farm,assignee);
+                Integer duration=r.durationMinutes()==null?old.durationMinutes():r.durationMinutes();
+                boolean timeChanged=!Objects.equals(old.scheduledAt(),at)||!Objects.equals(old.assignedMembershipId(),assignee)||!Objects.equals(old.durationMinutes(),duration);
+                if(timeChanged)
+                    times.planSourceAssignment(farm,new SourceRef(SourceType.CARE,id),assignee,
+                            WorkTimeService.sourceRule(at.toLocalDate(),at.toLocalDate(),at.toLocalTime(),duration,false),r.expectedTimePlanVersion());
                 repo.update(CARE_SCHEDULE,farm,id,values("barn_id",barn,"cattle_id",cattle,"task_content",content,"scheduled_at",at,
                         "priority",r.priority()==null?old.priority().name():r.priority().name(),"assigned_membership_id",assignee,"updated_at",Timestamp.from(Instant.now())));
                 if(!Objects.equals(old.assignedMembershipId(),assignee)) {
@@ -64,7 +75,7 @@ public class CareService {
                     if(assignee!=null)scopeVersions.touch(farm,assignee);
                 }
                 if(!old.scheduledAt().equals(at))work.cancelPending(farm,id,false,actor);
-                work.occurrence(farm,id,false,at,assignee,actor,"PLANNED");
+                work.occurrence(farm,id,false,at,assignee,actor,"PLANNED",timeChanged);
             }
             repo.audit(farm,actor,r.status()==null?"UPDATE":"CANCEL",CARE_SCHEDULE,id,null);
             var row=repo.get(CARE_SCHEDULE,farm,id,CareSchedule.class);sync.careSchedule(actor,row);return row;

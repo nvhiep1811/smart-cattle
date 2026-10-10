@@ -112,7 +112,7 @@ class ExpenseFcrIntegrationTest {
     @Test void expenseWorkerRequiresCurrentMatchingTaskAndCannotReadTotalsOrOthers() throws Exception {
         Actor a=owner(),w=worker(a),other=worker(a);String b=barn(a),f=feedType(a),wrong=barn(a);
         String schedule=write(a,"/feeding-schedules",Map.of("barnId",b,"feedTypeId",f,"plannedQuantity",10,"scheduledTime","08:00:00",
-                "startDate","2026-09-01","endDate","2026-09-01","frequency","ONCE","assignedMembershipId",membership(w)),201).path("id").asText();
+                "startDate","2026-09-01","endDate","2026-09-01","frequency","ONCE","assignedMembershipId",membership(w),"durationMinutes",30),201).path("id").asText();
         UUID task=jdbc.queryForObject("select id from work_tasks where farm_id=? and feeding_schedule_id=?",UUID.class,a.farm(),UUID.fromString(schedule));
         var body=manual();body.put("workTaskId",task);body.put("barnId",b);body.put("feedTypeId",f);
         String id=write(w,"/expense-records",body,201).path("id").asText();
@@ -394,7 +394,7 @@ class ExpenseFcrIntegrationTest {
     @Test void fcrRequiresScheduledOccurrencesAndConvertibleFeedEvenAfterConfirmation() throws Exception {
         var x=fcrFixture();Actor a=x.actor();
         write(a,"/feeding-schedules",Map.of("productionBatchId",x.batch(),"feedTypeId",feedType(a),"plannedQuantity",10,"scheduledTime","10:00:00",
-                "startDate","2026-09-01","endDate","2026-09-01","frequency","ONCE"),201);
+                "startDate","2026-09-01","endDate","2026-09-01","frequency","ONCE","durationMinutes",30),201);
         assertThat(read(a,x.query(),200).path("reasons").toString()).contains("INCOMPLETE_SCHEDULE_OCCURRENCES");
         String unknown=write(a,"/feed-types",Map.of("name","Unconverted"+UUID.randomUUID(),"unit","sack","referencePrice",2),201).path("id").asText();
         write(a,"/daily-feed-logs",Map.of("productionBatchId",x.batch(),"feedTypeId",unknown,"actualQuantity",1,"fedAt","2026-09-01T11:00:00"),201);
@@ -407,7 +407,7 @@ class ExpenseFcrIntegrationTest {
     @Test void cancellingFeedScheduleCannotEraseMissedHistoricalOccurrence() throws Exception {
         var x=fcrFixture();Actor a=x.actor();
         String schedule=write(a,"/feeding-schedules",Map.of("productionBatchId",x.batch(),"feedTypeId",feedType(a),"plannedQuantity",10,"scheduledTime","10:00:00",
-                "startDate","2026-09-01","endDate","2026-09-01","frequency","ONCE"),201).path("id").asText();
+                "startDate","2026-09-01","endDate","2026-09-01","frequency","ONCE","durationMinutes",30),201).path("id").asText();
         assertThat(read(a,x.query(),200).path("reasons").toString()).contains("INCOMPLETE_SCHEDULE_OCCURRENCES");
         change(a,"/feeding-schedules/"+schedule,Map.of("status","CANCELLED"),200);
         // Renewing the owner's confirmation must not erase missing historical evidence either.
@@ -419,7 +419,7 @@ class ExpenseFcrIntegrationTest {
     @Test void fcrCancellationCutoffPreservesDueBoundaryButExcludesFutureOccurrences() throws Exception {
         var x=fcrFixture();Actor a=x.actor();
         String schedule=write(a,"/feeding-schedules",Map.of("productionBatchId",x.batch(),"feedTypeId",feedType(a),"plannedQuantity",10,"scheduledTime","10:00:00",
-                "startDate","2026-09-01","endDate","2026-09-01","frequency","ONCE"),201).path("id").asText();
+                "startDate","2026-09-01","endDate","2026-09-01","frequency","ONCE","durationMinutes",30),201).path("id").asText();
         var before=LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh"));
         change(a,"/feeding-schedules/"+schedule,Map.of("status","CANCELLED"),200);
         var persisted=jdbc.queryForObject("select cancellation_effective_at from feeding_schedules where farm_id=? and id=?",

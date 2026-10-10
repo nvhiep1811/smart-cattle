@@ -26,7 +26,7 @@ class GrowthCorrectionMigrationIntegrationTest extends GrowthCorrectionTestFixtu
         String schema="growth_correction_upgrade_"+UUID.randomUUID().toString().replace("-","");
         try {
             try(var connection=dataSource.getConnection()) {
-                assertThat(connection.getMetaData().getURL()).contains("localhost:55432/");
+                DedicatedTestDatabase.requireTarget(connection.getMetaData().getURL());
             }
             Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema)
                     .locations("classpath:db/migration").target("88").load().migrate();

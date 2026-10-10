@@ -15,13 +15,13 @@ import java.util.Set;
 
 @Component
 public class GeminiActionDraftDecoder {
-    private static final Set<String> PROPOSE_KEYS = Set.of("cattleCode", "taskContent", "scheduledAt", "priority");
+    private static final Set<String> PROPOSE_KEYS = Set.of("cattleCode", "taskContent", "scheduledAt", "priority", "durationMinutes");
     private static final Set<String> WORK_TASK_KEYS = Set.of("title", "description", "scheduledAt",
-            "dueAt", "priority", "assignedMembershipId");
+            "dueAt", "priority", "assignedMembershipId", "busyUntil");
     private static final Set<String> FEEDING_KEYS = Set.of("barnId", "productionBatchId", "feedTypeId",
-            "plannedQuantity", "scheduledTime", "startDate", "endDate", "frequency", "assignedMembershipId");
+            "plannedQuantity", "scheduledTime", "startDate", "endDate", "frequency", "assignedMembershipId", "durationMinutes");
     private static final Set<String> VACCINATION_KEYS = Set.of("targetScope", "cattleIds", "vaccineName",
-            "preventedDisease", "plannedDosage", "scheduledDate", "assignedMembershipId");
+            "preventedDisease", "plannedDosage", "scheduledDate", "assignedMembershipId", "scheduledTime", "durationMinutes");
     private static final Set<String> SALE_PLAN_KEYS = Set.of("name", "expectedSaleDate",
             "selectionCriteria", "note", "items");
     private static final Set<String> SALE_ITEM_KEYS = Set.of("cattleId", "expectedWeightKg",
@@ -92,7 +92,7 @@ public class GeminiActionDraftDecoder {
         String task = requiredText(args, "taskContent", 2000);
         String scheduledAt = requiredText(args, "scheduledAt", 40);
         String priority = optionalText(args, "priority", 16);
-        return new AgentActionDraftChoice.Propose(code, task, scheduledAt, priority);
+        return new AgentActionDraftChoice.Propose(code, task, scheduledAt, priority, duration(args));
     }
 
     private AgentActionDraftChoice.ProposeTyped workTask(JsonNode args) {
@@ -100,6 +100,7 @@ public class GeminiActionDraftDecoder {
         requiredText(args, "title", 150);
         requiredText(args, "scheduledAt", 40);
         requiredText(args, "dueAt", 40);
+        optionalText(args, "busyUntil", 40);
         optionalText(args, "description", 2000);
         optionalText(args, "priority", 16);
         optionalText(args, "assignedMembershipId", 36);
@@ -118,6 +119,7 @@ public class GeminiActionDraftDecoder {
         requiredText(args, "frequency", 8);
         optionalText(args, "assignedMembershipId", 36);
         if (!args.path("plannedQuantity").isNumber()) throw invalid();
+        duration(args);
         return new AgentActionDraftChoice.ProposeTyped("feeding_schedule.create", args.deepCopy());
     }
 
@@ -133,6 +135,8 @@ public class GeminiActionDraftDecoder {
         requiredText(args, "preventedDisease", 200);
         requiredText(args, "plannedDosage", 500);
         requiredText(args, "scheduledDate", 10);
+        optionalText(args, "scheduledTime", 8);
+        duration(args);
         optionalText(args, "assignedMembershipId", 36);
         return new AgentActionDraftChoice.ProposeTyped("vaccination_schedule.create", args.deepCopy());
     }
@@ -210,6 +214,13 @@ public class GeminiActionDraftDecoder {
         if (reason == AgentActionDraftChoice.Reason.UNSUPPORTED && missing != null) throw invalid();
         return new AgentActionDraftChoice.NoAction(reason,
                 missing == null ? null : AgentActionDraftChoice.MissingField.valueOf(missing));
+    }
+
+    private Integer duration(JsonNode args) {
+        JsonNode value=args.get("durationMinutes");
+        if (value==null) return null; // Missing evidence becomes clarification at the domain boundary.
+        if (!value.isIntegralNumber() || !value.canConvertToInt() || value.intValue()<1 || value.intValue()>1440) throw invalid();
+        return value.intValue();
     }
 
     private void keys(JsonNode args, Set<String> allowed) {

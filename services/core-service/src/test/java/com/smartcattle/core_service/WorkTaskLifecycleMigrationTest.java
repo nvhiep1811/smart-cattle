@@ -12,7 +12,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class WorkTaskLifecycleMigrationTest {
     @Test void upgradesLegacySourcesAndEnforcesStandaloneTenantAndLifecycleConstraints() {
         String url = System.getenv("SPRING_DATASOURCE_URL");
-        assertThat(url).as("Dedicated PostgreSQL test target").contains(":55432/smartcattle_test");
+        DedicatedTestDatabase.requireTarget(url);
         var root = new DriverManagerDataSource(url, System.getenv("SPRING_DATASOURCE_USERNAME"),
                 System.getenv("SPRING_DATASOURCE_PASSWORD"));
         String schema = "work_lifecycle_" + UUID.randomUUID().toString().replace("-", "");

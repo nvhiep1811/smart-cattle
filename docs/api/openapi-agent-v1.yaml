@@ -392,7 +392,7 @@ components:
     CareScheduleProposalRequest:
       type: object
       additionalProperties: false
-      required: [taskContent, scheduledAt, priority]
+      required: [taskContent, scheduledAt, priority, durationMinutes]
       oneOf:
         - required: [barnId]
           properties:
@@ -409,7 +409,8 @@ components:
         scheduledAt: {type: string, example: '2026-09-27T09:00:00'}
         priority: {type: string, enum: [LOW, NORMAL, HIGH, URGENT]}
         assignedMembershipId: {type: [string, 'null'], format: uuid}
-      description: scheduledAt must be in the future, as a business-local date/time without Z or offset (default zone Asia/Ho_Chi_Minh). Exactly one barnId/cattleId must be non-null.
+        durationMinutes: {type: integer, minimum: 1, maximum: 1440}
+      description: scheduledAt must be in the future, as a business-local date/time without Z or offset (default zone Asia/Ho_Chi_Minh). Exactly one barnId/cattleId must be non-null. Explicit duration required; missing draft timing asks for clarification rather than guessing. Availability is checked again at confirm/execute. Old unexecuted proposals missing timing must be recreated; succeeded proposals replay the original result.
     CareScheduleProposalChanges:
       type: object
       additionalProperties: false
@@ -421,6 +422,7 @@ components:
         scheduledAt: {type: string, example: '2026-09-27T09:00:00'}
         priority: {type: string, enum: [LOW, NORMAL, HIGH, URGENT]}
         assignedMembershipId: {type: [string, 'null'], format: uuid}
+        durationMinutes: {type: [integer, 'null'], minimum: 1, maximum: 1440, description: Required for new proposals; optional only for readable legacy snapshots.}
     WorkTaskProposalChanges:
       type: object
       additionalProperties: false
@@ -432,6 +434,7 @@ components:
         dueAt: {type: string, example: '2026-10-03T09:30:00'}
         priority: {type: string, enum: [LOW, NORMAL, HIGH, URGENT]}
         assignedMembershipId: {type: string, format: uuid}
+        busyUntil: {type: [string, 'null'], description: Exclusive planned end required for new proposals; independent of dueAt. Legacy snapshots may omit it.}
     FeedingScheduleProposalChanges:
       type: object
       additionalProperties: false
@@ -446,6 +449,7 @@ components:
         endDate: {type: string, format: date}
         frequency: {type: string, enum: [ONCE, DAILY]}
         assignedMembershipId: {type: [string, 'null'], format: uuid}
+        durationMinutes: {type: [integer, 'null'], minimum: 1, maximum: 1440, description: Required and user-grounded for new proposals; optional only for legacy snapshots.}
     VaccinationScheduleProposalChanges:
       type: object
       additionalProperties: false
@@ -462,6 +466,8 @@ components:
         preventedDisease: {type: string, minLength: 1, maxLength: 200}
         plannedDosage: {type: string, minLength: 1, maxLength: 500}
         scheduledDate: {type: string, format: date}
+        scheduledTime: {type: [string, 'null'], description: Explicit user-grounded clock required for new proposals; never infer midnight from the date.}
+        durationMinutes: {type: [integer, 'null'], minimum: 1, maximum: 1440}
         barnId: {type: [string, 'null'], format: uuid}
         assignedMembershipId: {type: [string, 'null'], format: uuid}
         status: {type: [string, 'null'], enum: [PLANNED, null]}
