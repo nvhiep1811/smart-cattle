@@ -24,6 +24,13 @@ import org.springframework.stereotype.Repository;
 @RequiredArgsConstructor
 public class VaccinationEvidenceRepository {
     private final JdbcTemplate jdbc;
+    public boolean linkedRecordExists(UUID farm,UUID session,UUID record) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM vaccination_execution_record_links WHERE farm_id=? AND session_id=? AND record_id=?)",
+                Boolean.class,farm,session,record));
+    }
+    public void advanceSessionVersion(UUID farm,UUID session) {
+        jdbc.update("UPDATE vaccination_execution_sessions SET version=version+1,updated_at=clock_timestamp() WHERE farm_id=? AND id=?",farm,session);
+    }
     public UUID insert(UUID farm,UUID session,UUID actor,long version,Declare request) {
         UUID id=UUID.randomUUID();
         jdbc.update("""

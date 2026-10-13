@@ -8,7 +8,7 @@ import com.smartcattle.core_service.config.properties.DiagnosisProperties;
 import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.CattleResponse;
 import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.Status;
 import com.smartcattle.core_service.domain.cattle.repository.CattleRepository;
-import com.smartcattle.core_service.domain.cattle.service.CattleNotFoundException;
+import com.smartcattle.core_service.domain.cattle.exception.CattleNotFoundException;
 import com.smartcattle.core_service.domain.subscription.usage.AiAdmissionHandle;
 import com.smartcattle.core_service.domain.subscription.usage.AiRequestFingerprint;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.Accepted;

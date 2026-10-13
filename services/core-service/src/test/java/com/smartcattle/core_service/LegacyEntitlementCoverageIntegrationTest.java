@@ -15,6 +15,9 @@ import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementP
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementReadinessService;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementResolver;
 import com.smartcattle.core_service.domain.subscription.entitlement.LegacyEntitlementReviewService;
+import com.smartcattle.core_service.domain.subscription.entitlement.LegacyEntitlementReviewRepository;
+import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementReadinessRepository;
+import com.smartcattle.core_service.domain.subscription.repository.SubscriptionEntitlementRepository;
 import com.smartcattle.core_service.domain.subscription.entitlement.SubscriptionPolicyProperties;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.EnforcementMode;
 import com.smartcattle.core_service.domain.farm.repository.DefaultSubscriptionRepository;
@@ -367,7 +370,7 @@ class LegacyEntitlementCoverageIntegrationTest {
         // Provider verification/storage/subscription mutations stay real. Only email
         // delivery publishers are outside this owned-schema coverage test boundary.
         return new PaymentSettlementService(new PaymentSettlementRepository(jdbc, new ObjectMapper().findAndRegisterModules(), codec),
-                new SubscriptionEntitlementService(jdbc, mock(SubscriptionLifecycleEmailPublisher.class), new EntitlementTermRepository(jdbc, codec)),
+                new SubscriptionEntitlementService(new SubscriptionEntitlementRepository(jdbc), mock(SubscriptionLifecycleEmailPublisher.class), new EntitlementTermRepository(jdbc, codec)),
                 mock(PaymentReceiptEmailPublisher.class));
     }
     private TransactionTemplate tx() { return new TransactionTemplate(new DataSourceTransactionManager(jdbc.getDataSource())); }
@@ -379,8 +382,8 @@ class LegacyEntitlementCoverageIntegrationTest {
         return id;
     }
 
-    private LegacyEntitlementReviewService legacy() { return new LegacyEntitlementReviewService(jdbc, new EntitlementPolicyCodec()); }
-    private EntitlementReadinessService readiness() { return new EntitlementReadinessService(jdbc, legacy()); }
+    private LegacyEntitlementReviewService legacy() { return new LegacyEntitlementReviewService(new LegacyEntitlementReviewRepository(jdbc), new EntitlementPolicyCodec()); }
+    private EntitlementReadinessService readiness() { return new EntitlementReadinessService(new EntitlementReadinessRepository(jdbc), legacy()); }
     private void review() {
         new TransactionTemplate(new DataSourceTransactionManager(jdbc.getDataSource())).executeWithoutResult(status -> legacy().review());
     }

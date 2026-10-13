@@ -389,6 +389,50 @@ class PaymentSettlementIntegrationTest {
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
+    @Test void settlementWaitingForFarmMustNotHoldTheOrderNeededByReconciliation() throws Exception {
+        var accepted = settlements.accept("test-channel", event(providerCode(), "bank-ref-lock-order", 10000, true, "00"));
+        CountDownLatch farmLocked = new CountDownLatch(1);
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        var application = executor.submit(() -> {
+            if (!farmLocked.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Farm lock fixture timed out");
+            return settlements.apply(accepted.eventId());
+        });
+        try {
+            new TransactionTemplate(transactions).executeWithoutResult(status -> {
+                jdbc.queryForObject("SELECT id FROM farms WHERE id=? FOR UPDATE", UUID.class, farm);
+                int blocker = jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class);
+                farmLocked.countDown();
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+                boolean blocked = false;
+                while (System.nanoTime() < deadline) {
+                    blocked = Boolean.TRUE.equals(jdbc.queryForObject("""
+                            SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database()
+                                AND wait_event_type='Lock' AND ?=ANY(pg_blocking_pids(pid)))
+                            """, Boolean.class, blocker));
+                    if (blocked) break;
+                    try { Thread.sleep(20); }
+                    catch (InterruptedException exception) {
+                        Thread.currentThread().interrupt();
+                        throw new IllegalStateException("Lock-order fixture interrupted", exception);
+                    }
+                }
+                assertThat(blocked).as("Settlement reached the held farm lock").isTrue();
+                // Same farm -> order order as reconciliation. NOWAIT proves the worker
+                // has not taken this order while waiting, without manufacturing a deadlock.
+                assertThat(jdbc.queryForObject("SELECT id FROM subscription_orders WHERE id=? AND farm_id=? FOR UPDATE NOWAIT",
+                        UUID.class, order, farm)).isEqualTo(order);
+            });
+            assertThat(application.get(10, TimeUnit.SECONDS).state()).isEqualTo("APPLIED");
+            assertThat(settlements.apply(accepted.eventId()).state()).isEqualTo("APPLIED");
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_subscriptions WHERE farm_id=? AND status='ACTIVE'",
+                    Integer.class, farm)).isEqualTo(1);
+        } finally {
+            farmLocked.countDown();
+            executor.shutdownNow();
+            assertThat(executor.awaitTermination(10, TimeUnit.SECONDS)).as("Owned settlement worker stopped").isTrue();
+        }
+    }
+
     @Test void settlementWaitsForConcurrentFarmLocationCommitBeforeSnapshot() throws Exception {
         jdbc.update("UPDATE farms SET country_code='VN', province_code='15' WHERE id=?", farm);
         var accepted = settlements.accept("test-channel", event(providerCode(), "bank-ref-location-race", 10000, true, "00"));

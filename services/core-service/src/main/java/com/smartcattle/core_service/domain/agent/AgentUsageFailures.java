@@ -2,7 +2,7 @@ package com.smartcattle.core_service.domain.agent;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
-import com.smartcattle.core_service.domain.cattle.service.CattleNotFoundException;
+import com.smartcattle.core_service.domain.cattle.exception.CattleNotFoundException;
 import com.smartcattle.core_service.domain.operations.shared.OperationsNotFoundException;
 import com.smartcattle.core_service.domain.subscription.usage.AiAdmissionHandle;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.Accepted;

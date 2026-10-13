@@ -1,7 +1,7 @@
 package com.smartcattle.core_service.domain.cattle.repository;
 
 import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.*;
-import com.smartcattle.core_service.domain.cattle.service.CattleNotFoundException;
+import com.smartcattle.core_service.domain.cattle.exception.CattleNotFoundException;
 import com.smartcattle.core_service.common.paging.PageResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.*;
@@ -81,6 +81,7 @@ public class CattleRepository {
                     OR EXISTS(SELECT 1 FROM care_records r WHERE r.farm_id=c.farm_id AND (r.cattle_id=c.id OR r.barn_id=c.barn_id))
                     OR EXISTS(SELECT 1 FROM health_records h WHERE h.farm_id=c.farm_id AND h.cattle_id=c.id)
                     OR EXISTS(SELECT 1 FROM treatment_records t WHERE t.farm_id=c.farm_id AND t.cattle_id=c.id)
+                    OR EXISTS(SELECT 1 FROM diagnosis_records d WHERE d.farm_id=c.farm_id AND d.cattle_id=c.id)
                     OR EXISTS(SELECT 1 FROM expense_records e WHERE e.farm_id=c.farm_id AND e.cattle_id=c.id
                         AND e.source_type IS DISTINCT FROM 'INTAKE')
                     OR EXISTS(SELECT 1 FROM vaccination_targets t WHERE t.farm_id=c.farm_id AND t.cattle_id=c.id)

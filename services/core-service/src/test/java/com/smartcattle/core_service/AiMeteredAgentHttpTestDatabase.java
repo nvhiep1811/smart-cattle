@@ -11,6 +11,7 @@ import com.smartcattle.core_service.integration.ai.AiProviderFailure;
 import com.smartcattle.core_service.integration.ai.AiFailureEvidence;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementPolicyCodec;
 import com.smartcattle.core_service.domain.subscription.entitlement.LegacyEntitlementReviewService;
+import com.smartcattle.core_service.domain.subscription.entitlement.LegacyEntitlementReviewRepository;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
 import java.util.Map;
@@ -66,7 +67,7 @@ abstract class AiMeteredAgentHttpTestDatabase {
                 JdbcTemplate fixtureJdbc = new JdbcTemplate(flyway.getConfiguration().getDataSource());
                 fixtureJdbc.queryForList("SELECT id FROM service_plans WHERE is_default OR (status='ACTIVE' AND price>0)", UUID.class)
                         .forEach(plan -> EntitlementTestFixtures.configure(fixtureJdbc, plan));
-                new LegacyEntitlementReviewService(fixtureJdbc, new EntitlementPolicyCodec()).review();
+                new LegacyEntitlementReviewService(new LegacyEntitlementReviewRepository(fixtureJdbc), new EntitlementPolicyCodec()).review();
             };
         }
     }

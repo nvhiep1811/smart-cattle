@@ -244,6 +244,7 @@ public class AgentDraftSourcePolicy {
             evidence = ISO_DATE.matcher(VIETNAMESE_DATE.matcher(evidence).replaceAll(" ")).replaceAll(" ");
             evidence = TIME_TEXT.matcher(evidence).replaceAll(" ");
             evidence = DURATION_TEXT.matcher(evidence).replaceAll(" ");
+            if (once) evidence = ONCE_INTENT.matcher(evidence).replaceAll(" ");
             List<BigDecimal> numbers = new ArrayList<>();
             Matcher numeric = NUMBER_TEXT.matcher(evidence);
             while (numeric.find()) numbers.add(new BigDecimal(numeric.group().replace(',', '.')));

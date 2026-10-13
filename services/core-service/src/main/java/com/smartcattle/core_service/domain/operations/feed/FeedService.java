@@ -202,6 +202,24 @@ public class FeedService {
             var row=repo.get(FEED_LOG,farm,id,FeedLog.class);sync.feedLog(actor,row);return row;
         });
     }
+    @Transactional(readOnly=true) public PageResponse<FeedType> types(UUID farm,int page,int size) {
+        return list(farm,page,size,FEED_TYPE,FeedType.class);
+    }
+    @Transactional(readOnly=true) public FeedType getType(UUID farm,UUID id) {
+        return get(farm,id,FEED_TYPE,FeedType.class);
+    }
+    @Transactional(readOnly=true) public PageResponse<FeedSchedule> schedules(UUID farm,int page,int size) {
+        return list(farm,page,size,FEED_SCHEDULE,FeedSchedule.class);
+    }
+    @Transactional(readOnly=true) public FeedSchedule getSchedule(UUID farm,UUID id) {
+        return get(farm,id,FEED_SCHEDULE,FeedSchedule.class);
+    }
+    @Transactional(readOnly=true) public PageResponse<FeedLog> logs(UUID farm,int page,int size) {
+        return list(farm,page,size,FEED_LOG,FeedLog.class);
+    }
+    @Transactional(readOnly=true) public FeedLog getLog(UUID farm,UUID id) {
+        return get(farm,id,FEED_LOG,FeedLog.class);
+    }
     @Transactional(readOnly=true) public <T> T get(UUID farm,UUID id,OperationsRepository.Table table,Class<T> type) {
         guard.authorize(farm,false);T result=repo.get(table,farm,id,type);
         if(table==FEED_SCHEDULE && tenant.getRole()!=FarmRole.FARM_OWNER

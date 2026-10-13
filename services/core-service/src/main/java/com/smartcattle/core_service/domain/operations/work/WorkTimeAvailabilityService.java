@@ -2,7 +2,6 @@ package com.smartcattle.core_service.domain.operations.work;
 
 import com.smartcattle.core_service.common.paging.PageResponse;
 import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
-import com.smartcattle.core_service.domain.operations.shared.OperationsNotFoundException;
 import com.smartcattle.core_service.domain.operations.shared.OperationsRepository;
 import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.AvailabilityQuery;
 import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.AvailabilityState;
@@ -12,6 +11,7 @@ import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.Plan;
 import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.SlotState;
 import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.SourceRef;
 import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.Window;
+import com.smartcattle.core_service.domain.operations.work.WorkTimeRepository.AvailabilityMember;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -24,7 +24,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import static com.smartcattle.core_service.domain.operations.shared.OperationsPolicy.valid;
@@ -34,7 +33,6 @@ import static com.smartcattle.core_service.domain.operations.shared.OperationsPo
 @RequiredArgsConstructor
 public class WorkTimeAvailabilityService {
     private final CattleCommandGuard guard;
-    private final JdbcTemplate jdbc;
     private final OperationsRepository operations;
     private final WorkTimeRepository times;
     private final WorkTimeService policy;
@@ -56,23 +54,15 @@ public class WorkTimeAvailabilityService {
             operations.get(table,farm,editing.id(),Map.class);
             editedPlan=times.planForSource(farm,editing).orElse(null);
         }
-        String filter=query.membershipId()==null?"":" and m.id=?";
-        var args=new ArrayList<Object>(List.of(farm));if(query.membershipId()!=null)args.add(query.membershipId());
-        String members=" from farm_memberships m join users u on u.id=m.user_id and u.enabled=true where m.farm_id=? and m.status='ACTIVE'"+filter;
-        long total=jdbc.queryForObject("select count(*)"+members,Long.class,args.toArray());
-        if(query.membershipId()!=null && total==0)throw new OperationsNotFoundException();
-        args.add(query.size());args.add((long)query.page()*query.size());
-        var rows=jdbc.query("select m.id,coalesce(m.farm_display_name,u.display_name,u.username) full_name"+members+" order by m.id limit ? offset ?",
-                (row,index)->new Member(row.getObject("id",UUID.class),row.getString("full_name")),args.toArray());
+        var members=times.availabilityMembers(farm,query.membershipId(),query.page(),query.size());
         var items=new ArrayList<MemberAvailability>();
-        for(var member:rows)items.add(evaluate(farm,member,query,requested,editing,editedPlan));
-        return PageResponse.of(List.copyOf(items),query.page(),query.size(),total);
+        for(var member:members.items())items.add(evaluate(farm,member,query,requested,editing,editedPlan));
+        return new PageResponse<>(List.copyOf(items),members.page());
     }
 
-    private record Member(UUID id,String name) { }
     private record Reservation(UUID owner,Window window) { }
 
-    private MemberAvailability evaluate(UUID farm,Member member,AvailabilityQuery query,Window requested,SourceRef editing,Plan editedPlan) {
+    private MemberAvailability evaluate(UUID farm,AvailabilityMember member,AvailabilityQuery query,Window requested,SourceRef editing,Plan editedPlan) {
         var unknown=policy.unknownSources(farm,member.id(),query.startsAt().toLocalDate(),query.searchUntil().toLocalDate()).stream()
                 .filter(source->!source.equals(editing)).toList();
         var slots=times.slotsForPeriod(farm,member.id(),query.startsAt(),query.searchUntil());

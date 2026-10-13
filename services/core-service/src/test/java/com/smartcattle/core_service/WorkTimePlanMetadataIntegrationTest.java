@@ -5,7 +5,7 @@ import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.TimingRe
 import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.SourceRef;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.SourceType;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskRequestDecoder;
-import com.smartcattle.core_service.domain.operations.work.WorkService.WorkTask;
+import com.smartcattle.core_service.domain.operations.work.WorkTask;
 import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.UUID;

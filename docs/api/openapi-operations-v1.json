@@ -829,7 +829,7 @@
         ],
         "operationId": "createCareRecord",
         "summary": "Create actual care records",
-        "description": "Owner or worker within tenant and assignment scope.",
+        "description": "Owner or worker within tenant and assignment scope. For cattle-scoped records, performedAt must not precede the cattle intake date; the same date is valid. Invalid requests return 400 INVALID_INPUT without creating a record or reserving the idempotency key. The same rule applies to CARE_RECORD_CREATE through Sync.",
         "parameters": [
           {
             "$ref": "./openapi-core-v1.yaml#/components/parameters/IdempotencyKey"

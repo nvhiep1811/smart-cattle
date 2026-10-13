@@ -5,7 +5,7 @@ import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.common.paging.PageResponse;
 import com.smartcattle.core_service.domain.cattle.dto.GrowthCorrectionDtos.Correction;
 import com.smartcattle.core_service.domain.cattle.dto.GrowthCorrectionDtos.Values;
-import com.smartcattle.core_service.domain.cattle.service.CattleNotFoundException;
+import com.smartcattle.core_service.domain.cattle.exception.CattleNotFoundException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;

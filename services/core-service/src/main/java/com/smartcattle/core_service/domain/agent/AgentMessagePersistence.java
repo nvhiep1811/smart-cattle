@@ -26,7 +26,9 @@ public class AgentMessagePersistence {
 
     public Message complete(AiAdmissionHandle handle, UUID conversationId, String normalizedPrompt, AgentTurn turn) {
         return usage.complete(handle, () -> {
-            if (turn.kind() == ReplyKind.ADVICE && turn.data() != null)
+            if (turn.kind() == ReplyKind.READ)
+                adviceSources.requireReadVisibleInTransaction(handle.farmId(), handle.actorId(), turn.toolName(), turn.data(), turn.sources());
+            else if (turn.kind() == ReplyKind.ADVICE && turn.data() != null)
                 adviceSources.requireVisibleInTransaction(handle.farmId(), handle.actorId(),
                         adviceSources.decode(turn.data()), turn.sources());
             Message message = conversations.saveExchange(handle.farmId(), handle.actorId(),
@@ -48,7 +50,9 @@ public class AgentMessagePersistence {
             throw new AppException(ErrorCode.CONFLICT);
         }
         Message message = conversations.getMessage(farmId, actorId, conversationId, result.resourceId());
-        if (message.kind() == ReplyKind.ADVICE && message.data() != null)
+        if (message.kind() == ReplyKind.READ)
+            adviceSources.requireReadVisible(farmId, actorId, message.toolName(), message.data(), message.sources());
+        else if (message.kind() == ReplyKind.ADVICE && message.data() != null)
             adviceSources.requireVisible(farmId, actorId, adviceSources.decode(message.data()), message.sources());
         return message;
     }

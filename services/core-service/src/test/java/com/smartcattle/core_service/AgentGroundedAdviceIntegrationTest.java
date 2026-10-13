@@ -196,6 +196,67 @@ class AgentGroundedAdviceIntegrationTest {
         assertThat(provider.generations).hasValue(1);
     }
 
+    @Test void readReplayAndHistoryRejectOwnerOnlySnapshotAfterDemotion() throws Exception {
+        Actor actor = owner(); UUID conversation = conversation(actor);
+        provider.httpPlanner = ignored -> new AgentIntent(ReplyKind.READ, "finance.summary", null,
+                null, "2026-09-01", "2026-09-02", null, null);
+        String key = AgentRetryTestFixtures.key();
+        assertThat(ask(actor, conversation, "finance.summary", key, 201).path("kind").asText()).isEqualTo("READ");
+        jdbc.update("UPDATE farm_memberships SET farm_role='FIELD_WORKER' WHERE farm_id=? AND user_id=?",
+                actor.farm(), actor.user());
+        ask(actor, conversation, "finance.summary", key, 403);
+        mvc.perform(get("/agent/conversations/" + conversation).header("Authorization", actor.bearer())
+                .header("X-Farm-Id", actor.farm())).andExpect(status().isForbidden());
+        assertThat(provider.plans).hasValue(1); assertThat(provider.generations).hasValue(0);
+        assertThat(jdbc.queryForObject("SELECT sum(used) FROM farm_ai_usage_buckets WHERE farm_id=?",
+                Long.class, actor.farm())).isEqualTo(1);
+    }
+
+    @Test void readReplayAndHistoryRejectSourceRemovedAfterSave() throws Exception {
+        Actor actor = owner(); UUID conversation = conversation(actor), barn = barn(actor);
+        provider.httpPlanner = ignored -> new AgentIntent("barn.get", barn.toString(), null);
+        String key = AgentRetryTestFixtures.key(), prompt = "barn.get " + barn;
+        ask(actor, conversation, prompt, key, 201);
+        jdbc.update("DELETE FROM barns WHERE id=? AND farm_id=?", barn, actor.farm());
+        ask(actor, conversation, prompt, key, 403);
+        mvc.perform(get("/agent/conversations/" + conversation).header("Authorization", actor.bearer())
+                .header("X-Farm-Id", actor.farm())).andExpect(status().isForbidden());
+        assertThat(provider.plans).hasValue(1); assertThat(provider.generations).hasValue(0);
+    }
+
+    @Test void readReassignmentRejectsSavedWorkerSnapshot() throws Exception {
+        Actor owner = owner(), identity = owner(); UUID member = UUID.randomUUID(), schedule = UUID.randomUUID();
+        jdbc.update("INSERT INTO farm_memberships(id,farm_id,user_id,farm_role,status) VALUES (?,?,?,'FIELD_WORKER','ACTIVE')",
+                member, owner.farm(), identity.user());
+        jdbc.update("INSERT INTO care_schedules(id,farm_id,barn_id,task_content,scheduled_at,priority,assigned_membership_id,status,created_by) "
+                + "VALUES (?,?,?,'Assigned care','2026-01-01 08:00','NORMAL',?,'PLANNED',?)",
+                schedule, owner.farm(), barn(owner), member, owner.user());
+        Actor worker = new Actor(identity.user(), owner.farm(), identity.bearer()); UUID conversation = conversation(worker);
+        provider.httpPlanner = ignored -> new AgentIntent("care.schedule.get", schedule.toString(), null);
+        String prompt = "care.schedule.get " + schedule, key = AgentRetryTestFixtures.key();
+        ask(worker, conversation, prompt, key, 201);
+        jdbc.update("UPDATE care_schedules SET assigned_membership_id=null WHERE id=?", schedule);
+        ask(worker, conversation, prompt, key, 403);
+        mvc.perform(get("/agent/conversations/" + conversation).header("Authorization", worker.bearer())
+                .header("X-Farm-Id", worker.farm())).andExpect(status().isForbidden());
+        assertThat(provider.plans).hasValue(1); assertThat(provider.generations).hasValue(0);
+    }
+
+    @Test void readFinalizationRechecksPermissionAfterToolRead() throws Exception {
+        Actor actor = owner(); UUID conversation = conversation(actor);
+        provider.httpPlanner = ignored -> new AgentIntent(ReplyKind.READ, "finance.summary", null,
+                null, "2026-09-01", "2026-09-02", null, null);
+        doAnswer(invocation -> {
+            jdbc.update("UPDATE farm_memberships SET farm_role='FIELD_WORKER' WHERE farm_id=? AND user_id=?",
+                    actor.farm(), actor.user());
+            return invocation.callRealMethod();
+        }).when(persistence).complete(any(), any(), any(), any());
+        ask(actor, conversation, "finance.summary", AgentRetryTestFixtures.key(), 403);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_messages WHERE conversation_id=?",
+                Integer.class, conversation)).isZero();
+        assertThat(provider.plans).hasValue(1); assertThat(provider.generations).hasValue(0);
+    }
+
     @Test void generatedAndFallbackReplayPreserveOneUsageUnit() throws Exception {
         Actor actor = owner(); UUID conversation = conversation(actor); UUID barn = barn(actor);
         for (boolean fallback : List.of(false, true)) {

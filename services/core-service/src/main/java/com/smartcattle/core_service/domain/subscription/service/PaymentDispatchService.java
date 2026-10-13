@@ -8,6 +8,7 @@ import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
 import com.smartcattle.core_service.config.properties.PayOsReconciliationProperties;
 import com.smartcattle.core_service.domain.subscription.repository.PaymentDispatchRepository;
 import com.smartcattle.core_service.domain.subscription.repository.SubscriptionOrderRepository;
+import com.smartcattle.core_service.domain.subscription.dto.PaymentDispatchDtos.Ticket;
 import java.net.URI;
 import java.time.Instant;
 import java.util.Objects;
@@ -25,9 +26,6 @@ public class PaymentDispatchService {
     private final SubscriptionOrderRepository orders;
     private final PaymentDispatchRepository dispatches;
     private final PayOsReconciliationProperties reconciliationProperties;
-    public record Ticket(UUID farmId, UUID orderId, UUID token, String channel, boolean send,
-                         String status, PayOsClient.CreateLink request, PayOsClient.PaymentLink link,
-                         PayOsQueryClient.Observation observation) { }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Ticket begin(UUID farm, UUID order, String channel, URI cancelUrl, URI returnUrl) {

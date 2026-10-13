@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowCallbackHandler;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import tools.jackson.databind.node.ObjectNode;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -154,7 +154,7 @@ class SupportAttachmentIntegrationTest extends SupportAttachmentFixture {
         assertThat(rows.get(1).path("attachments").get(0).path("id").asText()).isEqualTo(b.toString());
         long queries=mockingDetails(observedJdbc).getInvocations().stream().filter(call->
                 call.getMethod().getName().equals("query") && call.getMethod().getParameterTypes().length==3
-                        && call.getMethod().getParameterTypes()[1]==RowCallbackHandler.class
+                        && call.getMethod().getParameterTypes()[1]==RowMapper.class
                         && call.getArgument(0) instanceof String sql && sql.contains("support_conversation_attachment_links")).count();
         assertThat(queries).isEqualTo(1);
     }

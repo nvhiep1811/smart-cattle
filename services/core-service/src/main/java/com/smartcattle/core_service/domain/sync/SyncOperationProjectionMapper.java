@@ -8,7 +8,7 @@ import com.smartcattle.core_service.domain.operations.feed.FeedDtos.FeedType;
 import com.smartcattle.core_service.domain.operations.vaccination.VaccinationDtos.VaccinationRecord;
 import com.smartcattle.core_service.domain.operations.vaccination.VaccinationDtos.VaccinationSchedule;
 import com.smartcattle.core_service.domain.operations.vaccination.VaccinationDtos.VaccinationTarget;
-import com.smartcattle.core_service.domain.operations.work.WorkService.WorkTask;
+import com.smartcattle.core_service.domain.operations.work.WorkTask;
 import com.smartcattle.core_service.domain.sync.SyncOperationProjections.DailyFeedLog;
 import com.smartcattle.core_service.domain.sync.SyncOperationProjections.OfflineWorkTask;
 import java.util.Objects;

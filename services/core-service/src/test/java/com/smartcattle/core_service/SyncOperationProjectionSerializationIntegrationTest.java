@@ -14,7 +14,7 @@ import com.smartcattle.core_service.domain.operations.vaccination.VaccinationDto
 import com.smartcattle.core_service.domain.operations.vaccination.VaccinationDtos.VaccinationRecord;
 import com.smartcattle.core_service.domain.operations.vaccination.VaccinationDtos.VaccinationSchedule;
 import com.smartcattle.core_service.domain.operations.vaccination.VaccinationDtos.VaccinationTarget;
-import com.smartcattle.core_service.domain.operations.work.WorkService.WorkTask;
+import com.smartcattle.core_service.domain.operations.work.WorkTask;
 import com.smartcattle.core_service.domain.sync.SyncOperationProjectionMapper;
 import java.math.BigDecimal;
 import java.time.Instant;

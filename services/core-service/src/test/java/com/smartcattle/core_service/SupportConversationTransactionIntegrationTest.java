@@ -6,7 +6,7 @@ import com.smartcattle.core_service.domain.auth.entity.PlatformRole;
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
 import com.smartcattle.core_service.domain.auth.service.JwtService;
-import com.smartcattle.core_service.domain.support.SupportConversationAdminService;
+import com.smartcattle.core_service.domain.support.service.SupportConversationAdminService;
 import jakarta.persistence.EntityManager;
 import java.util.ArrayList;
 import java.util.List;

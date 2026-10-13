@@ -1,6 +1,6 @@
 package com.smartcattle.core_service.domain.platform.stats;
 
-import com.smartcattle.core_service.domain.geo.CountryCodePolicy;
+import com.smartcattle.core_service.domain.geo.policy.CountryCodePolicy;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;

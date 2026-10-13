@@ -1,7 +1,7 @@
 package com.smartcattle.core_service.domain.subscription.repository;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.smartcattle.core_service.domain.subscription.service.PaymentDispatchService.Ticket;
+import com.smartcattle.core_service.domain.subscription.dto.PaymentDispatchDtos.Ticket;
 import com.smartcattle.core_service.integration.payment.PayOsClient;
 import com.smartcattle.core_service.integration.payment.PayOsQueryClient;
 import java.sql.SQLException;

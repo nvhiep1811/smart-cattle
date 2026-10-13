@@ -3,10 +3,10 @@ import json
 import os
 from pathlib import Path
 import shutil
-import subprocess
 import unittest
 
 from native_failure_fixture import CSC, native_failure_run
+from owned_process import run_owned
 
 ROOT = Path(__file__).resolve().parents[3]
 PWSH = shutil.which('pwsh')
@@ -16,7 +16,7 @@ HARNESS = Path(__file__).with_name('powershell-automation-harness.ps1')
 @unittest.skipUnless(PWSH, 'PowerShell 7 (pwsh) is required for backup automation behavior tests')
 class BackupAutomationTests(unittest.TestCase):
     def scenario(self, name):
-        run = subprocess.run([PWSH, '-NoProfile', '-NonInteractive', '-File', str(HARNESS), '-Scenario', name],
+        run = run_owned([PWSH, '-NoProfile', '-NonInteractive', '-File', str(HARNESS), '-Scenario', name],
                              cwd=ROOT, capture_output=True, text=True, timeout=90)
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
         return json.loads(run.stdout)
@@ -137,7 +137,7 @@ class BackupAutomationTests(unittest.TestCase):
         self.assertEqual(r['calls'], [])
 
     def test_live_fixture_requires_explicit_approval_before_reading_operator_config(self):
-        run = subprocess.run([PWSH, '-NoProfile', '-NonInteractive', '-File', str(HARNESS),
+        run = run_owned([PWSH, '-NoProfile', '-NonInteractive', '-File', str(HARNESS),
                               '-Scenario', 'native-fixture', '-LiveR2ConfigPath',
                               str(ROOT / 'backups/operator/backup-automation.local.json')],
                              cwd=ROOT, capture_output=True, text=True, timeout=30)
@@ -145,7 +145,7 @@ class BackupAutomationTests(unittest.TestCase):
         self.assertIn('Live R2 fixture requires explicit approval', run.stderr)
 
     def test_live_fixture_does_not_accept_approval_for_non_native_scenarios(self):
-        run = subprocess.run([PWSH, '-NoProfile', '-NonInteractive', '-File', str(HARNESS),
+        run = run_owned([PWSH, '-NoProfile', '-NonInteractive', '-File', str(HARNESS),
                               '-Scenario', 'backup', '-LiveR2ConfigPath',
                               str(ROOT / 'backups/operator/backup-automation.local.json'), '-ApproveLiveR2'],
                              cwd=ROOT, capture_output=True, text=True, timeout=30)
@@ -277,7 +277,7 @@ class BackupAutomationTests(unittest.TestCase):
     def test_public_job_rejects_unprovisioned_example_with_nonzero_sanitized_failure(self):
         entry = HARNESS.parent.parent / 'run-backup-automation.ps1'
         example = entry.with_name('backup-automation.example.json')
-        run = subprocess.run([PWSH, '-NoProfile', '-NonInteractive', '-File', str(entry),
+        run = run_owned([PWSH, '-NoProfile', '-NonInteractive', '-File', str(entry),
                               '-ConfigPath', str(example), '-Mode', 'Backup'],
                              cwd=ROOT, capture_output=True, text=True, timeout=30)
         self.assertEqual(run.returncode, 1)

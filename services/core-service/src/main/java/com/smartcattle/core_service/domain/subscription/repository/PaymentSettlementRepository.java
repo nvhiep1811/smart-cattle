@@ -79,6 +79,12 @@ public class PaymentSettlementRepository {
     }
 
     public Optional<PendingSettlement> lockForApply(UUID eventId) {
+        // Reconciliation and subscription commands take farm -> order locks.
+        // Resolve only the identity first; state/offer are read again under locks.
+        var farm = jdbc.query("SELECT farm_id FROM subscription_payment_settlements WHERE payment_event_id=?",
+                (rs, row) -> rs.getObject("farm_id", UUID.class), eventId).stream().findFirst();
+        if (farm.isEmpty()) return Optional.empty();
+        jdbc.queryForObject("SELECT id FROM farms WHERE id=? FOR UPDATE", UUID.class, farm.get());
         return jdbc.query("""
                 SELECT s.id AS settlement_id,s.subscription_order_id,s.payment_event_id,s.farm_id,s.status,
                        s.expected_amount,s.paid_amount,s.currency,e.state,e.provider_channel,e.provider_order_code,
@@ -88,9 +94,9 @@ public class PaymentSettlementRepository {
                 FROM subscription_payment_settlements s
                 JOIN subscription_payment_events e ON e.id=s.payment_event_id
                 JOIN subscription_orders o ON o.id=s.subscription_order_id
-                WHERE s.payment_event_id=?
+                WHERE s.payment_event_id=? AND s.farm_id=? AND o.farm_id=s.farm_id
                 FOR UPDATE OF s,e,o
-                """, (rs, row) -> pending(rs), eventId).stream().findFirst();
+                """, (rs, row) -> pending(rs), eventId, farm.get()).stream().findFirst();
     }
 
     public void markApplied(PendingSettlement settlement) {

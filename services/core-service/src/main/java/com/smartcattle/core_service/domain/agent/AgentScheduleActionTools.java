@@ -17,7 +17,7 @@ import com.smartcattle.core_service.domain.operations.vaccination.VaccinationDto
 import com.smartcattle.core_service.domain.operations.vaccination.VaccinationDtos.VaccinationSchedule;
 import com.smartcattle.core_service.domain.operations.vaccination.VaccinationRepository;
 import com.smartcattle.core_service.domain.operations.vaccination.VaccinationService;
-import com.smartcattle.core_service.domain.operations.work.WorkService.WorkTask;
+import com.smartcattle.core_service.domain.operations.work.WorkTask;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.CreateRequest;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskLifecycleService;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskRequestDecoder;

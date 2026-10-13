@@ -9,6 +9,7 @@ import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
 import com.smartcattle.core_service.domain.farm.entity.FarmMembership;
 import com.smartcattle.core_service.domain.farm.entity.FarmRole;
 import com.smartcattle.core_service.domain.farm.repository.FarmMembershipRepository;
+import com.smartcattle.core_service.domain.farm.repository.FarmWorkerAuditRepository;
 import com.smartcattle.core_service.domain.farm.repository.FarmWorkerInvitationRepository;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.Capacity;
 import com.smartcattle.core_service.domain.subscription.entitlement.SubscriptionFeatureGuard;
@@ -18,7 +19,6 @@ import com.smartcattle.core_service.integration.email.EmailProperties;
 import com.smartcattle.core_service.integration.email.EmailTemplate;
 import com.smartcattle.core_service.integration.email.EmailTemplateRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -49,7 +49,7 @@ public class FarmWorkerInvitationService {
     private final CattleCommandGuard guard;
     private final EmailOutboxService outbox;
     private final EmailProperties email;
-    private final JdbcTemplate jdbc;
+    private final FarmWorkerAuditRepository audits;
     private final SubscriptionFeatureGuard features;
     private final EntitlementUsageRepository usage;
 
@@ -95,10 +95,7 @@ public class FarmWorkerInvitationService {
             invitations.revoke(previous.id(), now);
         }
         enqueueInvitation(membership);
-        jdbc.update("""
-                INSERT INTO operations_audit_logs(id,farm_id,actor_id,action,source_type,source_id,detail)
-                VALUES (?,?,?,'INVITATION_RESEND','FARM_MEMBERSHIP',?,NULL)
-                """, UUID.randomUUID(), farmId, actorId, membershipId);
+        audits.recordInvitationResend(UUID.randomUUID(), farmId, actorId, membershipId);
     }
 
     @Transactional
@@ -138,10 +135,7 @@ public class FarmWorkerInvitationService {
         users.saveAndFlush(worker);
         invitations.markAccepted(invitation.id(), now);
         outbox.cancel(invitation.emailKey());
-        jdbc.update("""
-                INSERT INTO operations_audit_logs(id,farm_id,actor_id,action,source_type,source_id,detail)
-                VALUES (?,?,?,'INVITATION_ACCEPT','FARM_MEMBERSHIP',?,NULL)
-                """, UUID.randomUUID(), invitation.farmId(), worker.getId(), invitation.membershipId());
+        audits.recordInvitationAccept(UUID.randomUUID(), invitation.farmId(), worker.getId(), invitation.membershipId());
     }
 
     @Scheduled(fixedDelayString = "${app.email.worker-invitation-cleanup-delay:PT1H}")

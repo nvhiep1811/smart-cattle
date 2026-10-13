@@ -34,7 +34,8 @@ public class AgentReadTools {
         return switch (intent.toolName()) {
             case "cattle.get" -> {
                 UUID id = cattleId(intent);
-                yield new Result("cattle.get", "Cattle record retrieved.", cattle.get(farmId, id));
+                var record = cattle.get(farmId, id);
+                yield new Result("cattle.get", "Cattle record retrieved.", record, List.of(new SourceRef("CATTLE", record.id())));
             }
             case "cattle.list" -> {
                 if (intent.cattleId() != null || intent.search() == null
@@ -43,11 +44,15 @@ public class AgentReadTools {
                 }
                 String search = intent.search().strip();
                 CattleFilter filter = new CattleFilter(null, search, null, null, null, null, null, null);
-                yield new Result("cattle.list", "Cattle search completed.", cattle.list(farmId, filter, 0, 10));
+                var page = cattle.list(farmId, filter, 0, 10);
+                yield new Result("cattle.list", "Cattle search completed.", page,
+                        page.items().stream().map(row -> new SourceRef("CATTLE", row.id())).toList());
             }
             case "cattle.growth" -> {
                 UUID id = cattleId(intent);
-                yield new Result("cattle.growth", "Growth records retrieved.", cattle.growth(farmId, id, 0, 10));
+                var page = cattle.growth(farmId, id, 0, 10);
+                yield new Result("cattle.growth", "Growth records retrieved.", page,
+                        page.items().stream().map(row -> new SourceRef("GROWTH_RECORD", row.id())).toList());
             }
             default -> {
                 if (AgentCatalogReadTools.supports(intent.toolName())) {

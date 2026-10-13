@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.domain.operations.work;
 
+import com.smartcattle.core_service.common.paging.PageResponse;
 import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.Plan;
 import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.Rule;
 import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.Slot;
@@ -19,6 +20,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -37,6 +39,127 @@ import static com.smartcattle.core_service.domain.operations.shared.OperationsPo
 @RequiredArgsConstructor
 public class WorkTimeRepository {
     private final JdbcTemplate jdbc;
+
+    // Called inside the service's existing farm-locked transaction; no policy or locking here.
+
+    public Boolean feedingOccurrenceCompleted(UUID farm,UUID source,LocalDateTime at) {
+        return jdbc.queryForObject("""
+                    select exists(select 1 from feeding_schedules s where s.farm_id=? and s.id=? and
+                        (s.status='CANCELLED' or exists(select 1 from daily_feed_logs l where l.farm_id=s.farm_id
+                          and l.schedule_id=s.id and l.occurrence_at=? and l.status='ACTIVE')))
+                    """,Boolean.class,farm,source,at);
+    }
+
+    public Boolean slotReleased(UUID farm,UUID slot) {
+        return jdbc.queryForObject("select exists(select 1 from work_time_slots where farm_id=? and id=? and state='RELEASED')",Boolean.class,farm,slot);
+    }
+
+    public List<Map<String,Object>> sharedFeedingSlots(UUID farm,UUID source) {
+        return jdbc.queryForList("""
+                select s.id,s.round_id,s.occurrence_at from work_time_slots s
+                where s.farm_id=? and s.state='RESERVED' and s.round_id is not null
+                  and exists(select 1 from work_time_plans p where p.farm_id=s.farm_id and p.feeding_schedule_id=?
+                    and (p.execution_round_id=s.round_id or exists(select 1 from work_time_plan_history h
+                      where h.farm_id=p.farm_id and h.plan_id=p.id and h.execution_round_id=s.round_id
+                        and h.first_date<=s.occurrence_at::date and h.last_date>=s.occurrence_at::date)))
+                order by s.occurrence_at,s.id limit 10001
+                """,farm,source);
+    }
+
+    public List<UUID> terminalTaskIdsForSlot(UUID farm,UUID slot) {
+        return jdbc.query("select id from work_tasks where farm_id=? and time_slot_id=? and timing_state='RESERVED' and status in ('COMPLETED','CANCELLED')",
+                (row,index)->row.getObject(1,UUID.class),farm,slot);
+    }
+
+    public List<UUID> plannedFeedingTaskIdsFrom(UUID farm,UUID source,LocalDate from) {
+        return jdbc.query("select id from work_tasks where farm_id=? and feeding_schedule_id=? and scheduled_at::date>=? and status='PLANNED' order by scheduled_at,id limit 10001",
+                    (row,index)->row.getObject(1,UUID.class),farm,source,from);
+    }
+
+    public List<String> feedingTaskStates(UUID farm,UUID source,LocalDateTime at) {
+        return jdbc.queryForList("select status from work_tasks where farm_id=? and feeding_schedule_id=? and scheduled_at=?",String.class,farm,source,at);
+    }
+
+    public List<UUID> releaseRoundSlotsFrom(UUID farm,UUID round,LocalDate from) {
+        return jdbc.queryForList("update work_time_slots set state='RELEASED',released_at=now() where farm_id=? and round_id=? and state='RESERVED' and occurrence_at::date>=? returning id",UUID.class,farm,round,from);
+    }
+
+    public Boolean performedFeedingOccurrencesFrom(UUID farm,UUID source,LocalDate from) {
+        return jdbc.queryForObject("""
+                select exists(select 1 from daily_feed_logs where farm_id=? and schedule_id=? and occurrence_at::date>=?)
+                    or exists(select 1 from work_tasks where farm_id=? and feeding_schedule_id=? and scheduled_at::date>=? and status in ('IN_PROGRESS','COMPLETED'))
+                """,Boolean.class,farm,source,from,farm,source,from);
+    }
+
+    public void releasePlanSlotsFrom(UUID farm,UUID plan,LocalDate from) {
+        jdbc.update("update work_time_slots set state='RELEASED',released_at=now() where farm_id=? and plan_id=? and state='RESERVED' and occurrence_at::date>=?",farm,plan,from);
+    }
+
+    public List<UUID> pendingSourceTaskIdsFrom(UUID farm,SourceRef source,LocalDate effective) {
+        return jdbc.query("select id from work_tasks where farm_id=? and "+(source.type()==SourceType.STANDALONE?"id":sourceColumn(source.type()))+"=? and scheduled_at::date>=? and status in ('PLANNED','IN_PROGRESS') order by scheduled_at,id limit 10001",
+                (row,index)->row.getObject(1,UUID.class),farm,source.id(),effective);
+    }
+
+    public void releasePlanSlots(UUID farm,UUID plan) {
+        jdbc.update("update work_time_slots set state='RELEASED',released_at=now() where farm_id=? and plan_id=? and state='RESERVED'",farm,plan);
+    }
+
+    public Boolean releasedOccurrence(UUID farm,UUID owner,LocalDate day,Window window) {
+        return jdbc.queryForObject("""
+                select exists(select 1 from work_time_slots where farm_id=? and (plan_id=? or round_id=?)
+                and state='RELEASED' and occurrence_at::date=? and starts_at=? and ends_at=?)
+                """, Boolean.class, farm, owner, owner, day, window.startsAt(), window.endsAt());
+    }
+
+    public List<SourceRef> missingActiveSources(UUID farm,UUID member,LocalDate first,LocalDate last) {
+        return jdbc.query("""
+                select type,id from (
+                  select 'STANDALONE' as type,t.id,t.scheduled_at::date as first_day,t.scheduled_at::date as last_day
+                  from work_tasks t left join work_time_plans p on p.farm_id=t.farm_id and p.work_task_id=t.id
+                  where t.farm_id=? and t.assigned_membership_id=? and t.source_type='STANDALONE' and t.status in ('PLANNED','IN_PROGRESS')
+                  and (p.id is null or (p.first_date is null and p.standalone_starts_at is null))
+                  union all
+                  select 'FEEDING',f.id,f.start_date,case when p.first_date is not null then least(coalesce(f.end_date,p.effective_from-1),p.effective_from-1)
+                    when f.frequency='DAILY' then f.end_date else f.start_date end
+                  from feeding_schedules f left join work_time_plans p on p.farm_id=f.farm_id and p.feeding_schedule_id=f.id
+                  where f.farm_id=? and f.assigned_membership_id=? and f.status<>'CANCELLED' and (f.frequency='DAILY' or f.status<>'COMPLETED')
+                  and (p.id is null or p.first_date is null or p.effective_from>f.start_date)
+                  union all
+                  select 'CARE',c.id,c.scheduled_at::date,c.scheduled_at::date
+                  from care_schedules c left join work_time_plans p on p.farm_id=c.farm_id and p.care_schedule_id=c.id
+                  where c.farm_id=? and c.assigned_membership_id=? and c.status in ('PLANNED','IN_PROGRESS') and (p.id is null or p.first_date is null)
+                  union all
+                  select 'VACCINATION',v.id,v.scheduled_date,v.scheduled_date
+                  from vaccination_schedules v left join work_time_plans p on p.farm_id=v.farm_id and p.vaccination_schedule_id=v.id
+                  where v.farm_id=? and v.assigned_membership_id=? and v.status in ('PLANNED','IN_PROGRESS') and (p.id is null or p.first_date is null)
+                ) missing where (last_day is null or last_day>=?::date-1) and (?::date is null or first_day<=?::date+1)
+                order by type,id
+                """, (row, index) -> new SourceRef(SourceType.valueOf(row.getString("type")), row.getObject("id", UUID.class)),
+                farm, member, farm, member, farm, member, farm, member, first, last, last);
+    }
+
+    public List<SourceRef> replanRequiredSources(UUID farm,UUID member,LocalDate first,LocalDate last) {
+        return jdbc.query("""
+                select source_type,coalesce(feeding_schedule_id,care_schedule_id,vaccination_schedule_id,id) source_id from work_tasks
+                where farm_id=? and assigned_membership_id=? and status in ('PLANNED','IN_PROGRESS') and timing_state='REPLAN_REQUIRED'
+                  and coalesce(planned_ends_at,scheduled_at)::date>=?::date-1
+                  and (?::date is null or coalesce(planned_starts_at,scheduled_at)::date<=?::date+1)
+                """,(row,index)->new SourceRef(SourceType.valueOf(row.getString(1)),row.getObject(2,UUID.class)),farm,member,first,last,last);
+    }
+
+    public record AvailabilityMember(UUID id,String name) { }
+
+    public PageResponse<AvailabilityMember> availabilityMembers(UUID farm,UUID membershipId,int page,int size) {
+        String filter=membershipId==null?"":" and m.id=?";
+        var args=new ArrayList<Object>(List.of(farm));if(membershipId!=null)args.add(membershipId);
+        String members=" from farm_memberships m join users u on u.id=m.user_id and u.enabled=true where m.farm_id=? and m.status='ACTIVE'"+filter;
+        long total=jdbc.queryForObject("select count(*)"+members,Long.class,args.toArray());
+        if(membershipId!=null && total==0)throw new OperationsNotFoundException();
+        args.add(size);args.add((long)page*size);
+        var rows=jdbc.query("select m.id,coalesce(m.farm_display_name,u.display_name,u.username) full_name"+members+" order by m.id limit ? offset ?",
+                (row,index)->new AvailabilityMember(row.getObject("id",UUID.class),row.getString("full_name")),args.toArray());
+        return PageResponse.of(List.copyOf(rows),page,size,total);
+    }
 
     public List<Plan> plansForMember(UUID farm, UUID member) {
         return jdbc.query("select * from work_time_plans where farm_id=? and assigned_membership_id=? order by id",

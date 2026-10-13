@@ -134,7 +134,7 @@ POST `/care-records`:
 }
 ```
 
-Direct recording omits scheduleId. Actual must not be future; scheduled actual cannot precede scheduledAt. Scope and assignment must match a nonterminal schedule. One record completes the schedule and corresponding assigned task atomically. Records are immutable; no care void endpoint exists in this task.
+Direct recording omits scheduleId. Actual must not be future; scheduled actual cannot precede scheduledAt. A cattle-scoped actual must be on or after its intake date (same-day midnight is valid). Earlier dates return `400 INVALID_INPUT` without writing a record, audit, change log or command receipt; Sync `CARE_RECORD_CREATE` returns `REJECTED/INVALID_INPUT` without a Sync receipt, so a corrected retry can use the same operation ID. Scope and assignment must match a nonterminal schedule. One record completes the schedule and corresponding assigned task atomically. Records are immutable; no care void endpoint exists in this task.
 
 ## Minimal task materialization and history
 

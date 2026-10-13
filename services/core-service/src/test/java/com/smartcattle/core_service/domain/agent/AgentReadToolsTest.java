@@ -4,6 +4,8 @@ import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.paging.PageResponse;
 import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.CattleResponse;
 import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.CattleFilter;
+import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.GrowthResponse;
+import com.smartcattle.core_service.domain.agent.AgentDtos.SourceRef;
 import com.smartcattle.core_service.domain.cattle.service.CattleService;
 import com.smartcattle.core_service.domain.agent.AgentDtos.ReplyKind;
 import org.junit.jupiter.api.Test;
@@ -73,5 +75,25 @@ class AgentReadToolsTest {
                 UUID.randomUUID().toString(), null, null, null, null, null);
         assertThatThrownBy(() -> tools.execute(farm, forged)).isInstanceOf(AppException.class);
         verifyNoInteractions(cattle);
+    }
+
+    @Test
+    void cattleSnapshotsCarryEveryReturnedSourceForCurrentVisibilityChecks() {
+        UUID farm = UUID.randomUUID();
+        UUID id = UUID.randomUUID();
+        UUID growthId = UUID.randomUUID();
+        CattleResponse response = new CattleResponse(id, farm, "SC-01", "Brahman", null,
+                null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+        when(cattle.get(farm, id)).thenReturn(response);
+        when(cattle.list(eq(farm), any(CattleFilter.class), eq(0), eq(10)))
+                .thenReturn(PageResponse.of(List.of(response), 0, 10, 1));
+        when(cattle.growth(farm, id, 0, 10)).thenReturn(PageResponse.of(
+                List.of(new GrowthResponse(growthId, id, null, null, null, null, null)), 0, 10, 1));
+        assertThat(tools.execute(farm, new AgentIntent("cattle.get", id.toString(), null)).sources())
+                .containsExactly(new SourceRef("CATTLE", id));
+        assertThat(tools.execute(farm, new AgentIntent("cattle.list", null, "Brahman")).sources())
+                .containsExactly(new SourceRef("CATTLE", id));
+        assertThat(tools.execute(farm, new AgentIntent("cattle.growth", id.toString(), null)).sources())
+                .containsExactly(new SourceRef("GROWTH_RECORD", growthId));
     }
 }

@@ -90,6 +90,17 @@ class AgentTypedDraftSourcePolicyTest {
         clarification(source, vaccination(List.of(BARN, FEED), "2 ml", "2026-10-03", "FARM"));
     }
 
+    @Test
+    void numericOnceFrequencyIsNotMistakenForFeedQuantity() throws Exception {
+        var draft = feeding(BARN, FEED, "5.5", "2026-10-03", "08:30", "ONCE");
+        String source = "Lập lịch cho ăn chuồng " + BARN + " loại thức ăn " + FEED
+                + " lượng 5.5 vào 2026-10-03 08:30 1 lần trong 30 phút";
+        assertThat(policy.validateTyped(source, draft).candidate().path("plannedQuantity").decimalValue())
+                .isEqualByComparingTo("5.5");
+        clarification(source + " thêm 2", draft);
+        clarification(source.replace("lượng 5.5", "lượng 4.5"), draft);
+    }
+
     private AgentActionDraftChoice.ProposeTyped vaccination(List<String> cattle, String dosage,
                                                               String date, String scope) throws Exception {
         return new AgentActionDraftChoice.ProposeTyped("vaccination_schedule.create", json.readTree(

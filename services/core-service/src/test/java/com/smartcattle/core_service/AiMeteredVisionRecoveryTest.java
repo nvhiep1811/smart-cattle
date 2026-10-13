@@ -6,6 +6,7 @@ import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.diagnosis.DiagnosisImageCleanupRepository;
 import com.smartcattle.core_service.domain.diagnosis.DiagnosisDtos.PreviewResponse;
 import com.smartcattle.core_service.domain.diagnosis.DiagnosisPersistenceService;
+import com.smartcattle.core_service.domain.diagnosis.DiagnosisPersistenceQueryRepository;
 import com.smartcattle.core_service.domain.diagnosis.DiagnosisPreview;
 import com.smartcattle.core_service.domain.diagnosis.DiagnosisPreviewRepository;
 import com.smartcattle.core_service.domain.diagnosis.DiagnosisRecordRepository;
@@ -304,7 +305,7 @@ class AiMeteredVisionRecoveryTest extends AiUsageTestDatabase {
     }
 
     private DiagnosisPersistenceService persistence(AiUsageService service) {
-        return new DiagnosisPersistenceService(jdbc, previews, new DiagnosisRecordRepository(jdbc),
+        return new DiagnosisPersistenceService(new DiagnosisPersistenceQueryRepository(jdbc), previews, new DiagnosisRecordRepository(jdbc),
                 new DiagnosisImageCleanupRepository(jdbc), service, clock);
     }
     private AiAdmissionHandle dispatched() {

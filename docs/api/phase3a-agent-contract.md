@@ -83,6 +83,13 @@ Nhóm tool nghiệp vụ trả trang đầu tối đa 10 bản ghi, `.get` nhậ
 `Message.kind=READ` đi kèm `sources` tối đa 10 tham chiếu; trường nội bộ/audit
 và giá tiền từng lần cho ăn không nằm trong projection của Agent.
 
+Quyền đọc được kiểm tra lại khi lưu kết quả, replay và mở lịch sử hội thoại,
+bao gồm vai trò, phân công và sự tồn tại của từng nguồn đã lưu. Nếu quyền hoặc
+nguồn không còn hợp lệ, API trả `403 FORBIDDEN`; FE không dùng nội dung cache để
+thay cho kết quả bị từ chối. Replay không gọi lại provider, không chạy lại tool
+và không tính thêm quota. Snapshot bò cũ được kiểm tra bằng ID trong payload đã
+lưu, không cần cập nhật dữ liệu lịch sử.
+
 ### 3.2. Mutation tools có kiểm soát
 
 Allowlist hiện hành chỉ tạo bốn loại lịch/công việc, kế hoạch xuất bán và ba loại bản ghi thực tế (mục 4). Không mở tool sửa/xóa, thanh toán hoặc giao dịch bán. Mỗi mutation phải theo chuỗi:

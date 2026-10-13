@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.domain.operations.fcr;
 
+import com.smartcattle.core_service.domain.operations.fcr.FeedConfirmationDtos.Confirmation;
 import com.smartcattle.core_service.domain.operations.shared.OperationsNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -11,6 +12,41 @@ import static com.smartcattle.core_service.domain.operations.fcr.FcrPolicy.*;
 @Repository @RequiredArgsConstructor
 public class FcrRepository {
     private final JdbcTemplate jdbc;
+
+    public void requireBatch(UUID farm,UUID batch) {
+        if(!Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from production_batches where farm_id=? and id=?)",Boolean.class,farm,batch)))
+            throw new OperationsNotFoundException();
+    }
+
+    public void createConfirmation(UUID farm,UUID batch,UUID created,LocalDateTime from,LocalDateTime to,UUID actor) {
+        jdbc.update("insert into batch_feed_revisions(farm_id,production_batch_id,revision) values (?,?,0) on conflict do nothing",farm,batch);
+        jdbc.update("""
+                    insert into feed_completeness_confirmations(id,farm_id,production_batch_id,period_from,period_to,source_revision,confirmed_by)
+                    select ?,farm_id,production_batch_id,?,?,revision,? from batch_feed_revisions where farm_id=? and production_batch_id=?
+                    """,created,from,to,actor,farm,batch);
+        jdbc.update("insert into operations_audit_logs(id,farm_id,actor_id,action,source_type,source_id,detail) values (?,?,?,'CONFIRM','FEED_CONFIRMATION',?,?)",
+                    UUID.randomUUID(),farm,actor,created,"Owner attested feed completeness for ["+from+","+to+")");
+    }
+
+    public Confirmation confirmation(UUID farm,UUID batch,UUID id) {
+        return jdbc.query("select * from feed_completeness_confirmations where farm_id=? and production_batch_id=? and id=?",(r,n)->{
+            var invalidated=r.getTimestamp("invalidated_at");
+            return new Confirmation(r.getObject("id",UUID.class),batch,r.getTimestamp("period_from").toLocalDateTime(),
+                    r.getTimestamp("period_to").toLocalDateTime(),r.getLong("source_revision"),r.getObject("confirmed_by",UUID.class),
+                    r.getTimestamp("confirmed_at").toInstant(),invalidated==null,invalidated==null?null:invalidated.toInstant());
+        },farm,batch,id).stream().findFirst().orElseThrow(OperationsNotFoundException::new);
+    }
+
+    public void invalidateConfirmations(UUID farm,UUID batch,LocalDateTime fedAt) {
+        jdbc.update("""
+                insert into batch_feed_revisions(farm_id,production_batch_id,revision) values (?,?,1)
+                on conflict(farm_id,production_batch_id) do update set revision=batch_feed_revisions.revision+1
+                """,farm,batch);
+        jdbc.update("""
+                update feed_completeness_confirmations set invalidated_at=now()
+                where farm_id=? and production_batch_id=? and invalidated_at is null and period_from<=? and period_to>?
+                """,farm,batch,fedAt,fedAt);
+    }
 
     public Evidence evidence(UUID farm,UUID batch,LocalDateTime from,LocalDateTime to) {
         var known=jdbc.query("""
@@ -51,18 +87,37 @@ public class FcrRepository {
                 select exists(select 1 from feed_completeness_confirmations where farm_id=? and production_batch_id=?
                   and period_from=? and period_to=? and invalidated_at is null)
                 """,Boolean.class,farm,batch,from,to));
+        // Approved current/history bounds own planned occurrences, including prior source dates.
+        // Only schedules without a time rule may fall back to the legacy source clock/bounds.
         boolean missingOccurrence=Boolean.TRUE.equals(jdbc.queryForObject("""
                 select exists(
                   select 1 from feeding_schedules s
-                  cross join lateral generate_series(greatest(s.start_date,?::date)::timestamp,
-                      least(coalesce(s.end_date,?::date),?::date)::timestamp,interval '1 day') day
+                  cross join lateral generate_series(?::date::timestamp,?::date::timestamp,interval '1 day') day
+                  left join work_time_plans p on p.farm_id=s.farm_id and p.feeding_schedule_id=s.id
+                  left join lateral (
+                    select h.start_time from work_time_plan_history h
+                    where h.farm_id=p.farm_id and h.plan_id=p.id
+                      and h.first_date<=day::date and h.last_date>=day::date
+                    order by h.first_date desc limit 1
+                  ) history on true
+                  cross join lateral (
+                    select day::date+case
+                      when p.first_date is not null and day::date>=p.effective_from
+                        and day::date>=p.first_date and (p.last_date is null or day::date<=p.last_date)
+                      then p.start_time
+                      when history.start_time is not null then history.start_time
+                      when p.first_date is null and day::date>=s.start_date
+                        and (s.end_date is null or day::date<=s.end_date)
+                        and (s.frequency='DAILY' or day::date=s.start_date)
+                      then s.scheduled_time end occurrence_at
+                  ) expected
                   where s.farm_id=? and s.production_batch_id=?
                     and (s.status<>'CANCELLED' or s.cancellation_effective_at is null
-                      or day::date+s.scheduled_time<=s.cancellation_effective_at)
-                    and day::date+s.scheduled_time>=? and day::date+s.scheduled_time<?
+                      or expected.occurrence_at<=s.cancellation_effective_at)
+                    and expected.occurrence_at>=? and expected.occurrence_at<?
                     and not exists(select 1 from daily_feed_logs l where l.farm_id=s.farm_id and l.schedule_id=s.id
-                      and l.occurrence_at=day::date+s.scheduled_time and l.status='ACTIVE' and l.fed_at>=? and l.fed_at<?))
-                """,Boolean.class,from,to,to,farm,batch,from,to,from,to));
+                      and l.occurrence_at=expected.occurrence_at and l.status='ACTIVE' and l.fed_at>=? and l.fed_at<?))
+                """,Boolean.class,from,to,farm,batch,from,to,from,to));
         return new Evidence(confirmed,known.getFirst(),changed,!missingOccurrence,weights,feed);
     }
 }

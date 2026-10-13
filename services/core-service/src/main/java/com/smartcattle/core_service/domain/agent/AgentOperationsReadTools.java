@@ -5,8 +5,8 @@ import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.common.paging.PageResponse;
 import com.smartcattle.core_service.domain.agent.AgentDtos.ReplyKind;
 import com.smartcattle.core_service.domain.agent.AgentDtos.SourceRef;
-import com.smartcattle.core_service.domain.notifications.NotificationInboxService;
-import com.smartcattle.core_service.domain.notifications.NotificationView;
+import com.smartcattle.core_service.domain.notifications.service.NotificationInboxService;
+import com.smartcattle.core_service.domain.notifications.dto.NotificationView;
 import com.smartcattle.core_service.domain.operations.care.CareDtos.CareSchedule;
 import com.smartcattle.core_service.domain.operations.care.CareDtos.CareRecord;
 import com.smartcattle.core_service.domain.operations.care.CareService;
@@ -18,7 +18,7 @@ import com.smartcattle.core_service.domain.operations.vaccination.VaccinationDto
 import com.smartcattle.core_service.domain.operations.vaccination.VaccinationDtos.VaccinationRecord;
 import com.smartcattle.core_service.domain.operations.vaccination.VaccinationService;
 import com.smartcattle.core_service.domain.operations.work.WorkService;
-import com.smartcattle.core_service.domain.operations.work.WorkService.WorkTask;
+import com.smartcattle.core_service.domain.operations.work.WorkTask;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
