@@ -1,0 +1,103 @@
+package com.smartcattle.core_service.domain.business_tool.service;
+
+import com.smartcattle.core_service.common.exception.AppException;
+import com.smartcattle.core_service.common.exception.ErrorCode;
+import com.smartcattle.core_service.domain.agent.AgentActionCommand;
+import com.smartcattle.core_service.domain.agent.AgentActionProposalInput;
+import com.smartcattle.core_service.domain.business_tool.dto.BusinessToolDtos.Definition;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+import java.util.Set;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/** Closed catalog schema + the existing typed parser, without Agent natural-language/source admission. */
+@Component @RequiredArgsConstructor
+public class BusinessToolProposalInput {
+    private final AgentActionProposalInput input;
+    private final JsonMapper json;
+    public record Parsed(UUID key, AgentActionCommand command, String fingerprint) { }
+    public Parsed parse(Definition definition, String internalTool, JsonNode body) {
+        if (body == null || !body.isObject() || json.writeValueAsBytes(body).length > 8192
+                || !body.propertyNames().equals(Set.of("idempotencyKey", "arguments"))) throw invalid();
+        UUID key = uuid(body.path("idempotencyKey"));
+        var schema = json.readTree(definition.inputSchema());
+        validate(body.path("arguments"), schema.path("properties").path("arguments"), schema, 0, false);
+        var command = input.parseStored(internalTool, normalized(body.path("arguments")));
+        // Typed reserialization makes omitted/null optional fields and UUID/time/number spelling canonical.
+        var canonical = normalized(json.valueToTree(command.payload()));
+        command = input.parseStored(internalTool, canonical);
+        try {
+            String fingerprint = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(json.writeValueAsBytes(canonical)));
+            return new Parsed(key, command, fingerprint);
+        } catch (NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
+    }
+    public UUID statusId(JsonNode body) {
+        if (body == null || !body.isObject() || !body.propertyNames().equals(Set.of("proposalId"))) throw invalid();
+        return uuid(body.path("proposalId"));
+    }
+    private UUID uuid(JsonNode value) {
+        if (!value.isString()) throw invalid();
+        try {
+            var id = UUID.fromString(value.asText());
+            if (!id.toString().equalsIgnoreCase(value.asText())) throw invalid();
+            return id;
+        } catch (IllegalArgumentException invalidUuid) { throw invalid(); }
+    }
+    private void validate(JsonNode value, JsonNode schema, JsonNode root, int depth, boolean optional) {
+        if (depth > 12 || schema.isMissingNode()) throw invalid();
+        if (value.isNull() && optional) return;
+        if (schema.has("$ref")) {
+            String ref = schema.path("$ref").asText();
+            if (!ref.startsWith("#/")) throw invalid();
+            validate(value, root.at(ref.substring(1)), root, depth + 1, optional); return;
+        }
+        var type = schema.path("type");
+        boolean validType = type.isArray() ? type.valueStream().anyMatch(item -> matches(value, item.asText()))
+                : type.isString() ? matches(value, type.asText()) : true;
+        if (!validType || value.isNull() && !"null".equals(type.asText()) && !type.isArray()) throw invalid();
+        if (schema.has("const") && !schema.get("const").equals(value)) throw invalid();
+        if (schema.path("enum").isArray() && schema.path("enum").valueStream().noneMatch(value::equals)) throw invalid();
+        if (value.isObject()) {
+            var properties = schema.path("properties");
+            if (!properties.isObject() || value.propertyNames().stream().anyMatch(name -> !properties.has(name))) throw invalid();
+            var required = schema.path("required");
+            for (var name : required) if (!value.has(name.asText()) || value.path(name.asText()).isNull()) throw invalid();
+            for (var entry : value.properties()) {
+                boolean needed = required.valueStream().anyMatch(name -> name.asText().equals(entry.getKey()));
+                validate(entry.getValue(), properties.path(entry.getKey()), root, depth + 1, !needed);
+            }
+        } else if (value.isArray()) {
+            if (value.size() > 20 || value.size() < schema.path("minItems").asInt(0)) throw invalid();
+            for (var item : value) validate(item, schema.path("items"), root, depth + 1, false);
+        } else if (value.isString()) {
+            String text = value.asText();
+            if (text.indexOf('\0') >= 0 || text.length() > 2000) throw invalid();
+            if ("uuid".equals(schema.path("format").asText())) uuid(value);
+        }
+    }
+    private boolean matches(JsonNode value, String type) {
+        return switch (type) {
+            case "object" -> value.isObject(); case "array" -> value.isArray(); case "string" -> value.isString();
+            case "number" -> value.isNumber(); case "integer" -> value.isIntegralNumber();
+            case "boolean" -> value.isBoolean(); case "null" -> value.isNull(); default -> false;
+        };
+    }
+    private JsonNode normalized(JsonNode value) {
+        if (value.isObject()) {
+            var result = json.createObjectNode();
+            value.propertyNames().stream().sorted().forEach(name -> result.set(name, normalized(value.get(name)))); return result;
+        }
+        if (value.isArray()) { var result = json.createArrayNode(); value.forEach(item -> result.add(normalized(item))); return result; }
+        if (value.isString()) return json.valueToTree(value.asText().trim());
+        if (value.isIntegralNumber()) return value;
+        if (value.isNumber()) return json.valueToTree(value.decimalValue().stripTrailingZeros());
+        return value;
+    }
+    private AppException invalid() { return new AppException(ErrorCode.INVALID_INPUT, "Invalid structured proposal arguments"); }
+}

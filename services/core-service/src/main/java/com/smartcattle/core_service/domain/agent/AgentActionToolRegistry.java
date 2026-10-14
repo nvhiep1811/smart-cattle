@@ -106,7 +106,7 @@ public class AgentActionToolRegistry {
         throw new AppException(ErrorCode.SERVICE_UNAVAILABLE, "Action tool is not executable yet");
     }
 
-    ValidatedAction validateStored(ProposalRow row, UUID actorId) {
+    public ValidatedAction validateStored(ProposalRow row, UUID actorId) {
         ValidatedAction action = validateStored(row.farmId(), actorId, row.toolName(), row.proposedChanges());
         if (!action.targetKind().equals(row.targetKind()) || !action.targetId().equals(row.targetId())) {
             throw new AppException(ErrorCode.INVALID_INPUT, "Proposal target does not match its payload");

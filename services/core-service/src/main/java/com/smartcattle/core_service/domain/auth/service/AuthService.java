@@ -52,6 +52,23 @@ public class AuthService {
 
     @Transactional
     public AuthResponse passwordLogin(PasswordLoginRequest request, HttpServletRequest httpRequest) {
+        return createAuthResponse(verifyPassword(request));
+    }
+
+    /** Shared password/lockout policy for human OAuth login; does not issue application tokens. */
+    @Transactional
+    public AuthenticatedIdentity authenticatePassword(PasswordLoginRequest request) {
+        User user = verifyPassword(request);
+        User locked = lockUserForUpdate(user.getId());
+        entities.refresh(locked);
+        if (!locked.isEnabled() || !locked.isEmailVerified()
+                || !passwordService.matches(request.getPassword(), locked.getPassword())) {
+            throw new AppException(ErrorCode.INVALID_CREDENTIALS);
+        }
+        return new AuthenticatedIdentity(locked.getId(), locked.getTokenVersion());
+    }
+
+    private User verifyPassword(PasswordLoginRequest request) {
         String identifier = request.getUsernameOrEmail().trim();
         passwordLoginThrottle.checkAllowed(identifier);
         User user = userRepository.findByUsernameOrEmail(identifier, identifier.toLowerCase(Locale.ROOT))
@@ -72,7 +89,7 @@ public class AuthService {
         passwordLoginThrottle.clear(identifier);
         passwordLoginThrottle.clearForAccount(user.getId());
 
-        return createAuthResponse(user);
+        return user;
     }
 
     @Transactional

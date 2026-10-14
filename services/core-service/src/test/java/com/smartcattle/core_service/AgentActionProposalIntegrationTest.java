@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -376,13 +377,26 @@ class AgentActionProposalIntegrationTest {
     @Test
     void storedTargetMismatchCannotBeConfirmed() throws Exception {
         Actor actor = owner();
-        UUID proposalId = UUID.fromString(propose(actor, conversation(actor), validBody(cattle(actor)))
+        UUID originalId = UUID.fromString(propose(actor, conversation(actor), validBody(cattle(actor)))
                 .path("proposalId").asText());
-        jdbc.update("UPDATE agent_action_proposals SET target_id=? WHERE id=?", UUID.randomUUID(), proposalId);
+        jdbc.execute("SAVEPOINT proposal_target_rewrite");
+        assertThatThrownBy(() -> jdbc.update("UPDATE agent_action_proposals SET target_id=? WHERE id=?", UUID.randomUUID(), originalId))
+                .isInstanceOf(DataIntegrityViolationException.class).hasMessageContaining("immutable");
+        jdbc.execute("ROLLBACK TO SAVEPOINT proposal_target_rewrite");
+        // Simulate an inconsistent pre-existing row at insertion, without disabling the V107 update guard.
+        UUID proposalId = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO agent_action_proposals
+                    (id,conversation_id,farm_id,created_by,tool_name,target_kind,target_id,proposed_changes)
+                SELECT ?,conversation_id,farm_id,created_by,tool_name,target_kind,?,proposed_changes
+                FROM agent_action_proposals WHERE id=?
+                """, proposalId, UUID.randomUUID(), originalId);
         mvc.perform(post("/agent/action-proposals/" + proposalId + "/confirm")
                         .with(uniqueIp()).header("Authorization", "Bearer " + actor.token())
                         .header("X-Farm-Id", actor.farmId()))
                 .andExpect(status().isBadRequest());
+        assertThat(jdbc.queryForObject("SELECT confirmation_status FROM agent_action_proposals WHERE id=?", String.class, proposalId))
+                .isEqualTo("PENDING");
     }
 
     @Test

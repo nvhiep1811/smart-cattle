@@ -30,6 +30,10 @@ def docker(*args, check=True):
 
 class GatewaySmoke(unittest.TestCase):
     config = None
+    core_config = Path(__file__).parent / "fixtures/core.conf"
+    gateway_mounts = ()
+    core_mounts = ()
+    extra_ports = ()
 
     @classmethod
     def setUpClass(cls):
@@ -47,12 +51,17 @@ class GatewaySmoke(unittest.TestCase):
             cls.addresses = [str(ipaddress.ip_network(subnet).network_address + n) for n in (10, 11)]
             cls.start_core(cls.addresses[0])
             cls.owned.append(cls.gateway)
+            optional = []
+            for source, target in cls.gateway_mounts:
+                optional += ["--mount", f"type=bind,source={source},target={target},readonly"]
+            for port in cls.extra_ports:
+                optional += ["-p", f"127.0.0.1::{port}"]
             result = docker("run", "-d", "--pull=never", "--name", cls.gateway,
                             "--label", f"{LABEL}={cls.prefix}", "--network", cls.network,
                             "--add-host", "host.docker.internal:127.0.0.1",
                             "-p", "127.0.0.1::80", "--memory", "128m", "--pids-limit", "64",
                             "--mount", f"type=bind,source={cls.config},target=/etc/nginx/nginx.conf,readonly",
-                            IMAGE)
+                            *optional, IMAGE)
             cls.container_id = result.stdout.strip()
             # Both syntax and startup must work with no smartcattle-ai DNS record.
             deadline = time.monotonic() + 10
@@ -81,11 +90,14 @@ class GatewaySmoke(unittest.TestCase):
         if cls.core not in cls.owned:
             cls.owned.append(cls.core)
         alias = ["--network-alias", "smartcattle-ai"] if SEED_AI_DNS else []
+        optional = []
+        for source, target in cls.core_mounts:
+            optional += ["--mount", f"type=bind,source={source},target={target},readonly"]
         docker("run", "-d", "--pull=never", "--name", cls.core,
                "--label", f"{LABEL}={cls.prefix}", "--network", cls.network,
                "--network-alias", "smartcattle-core", *alias, "--ip", address,
                "--memory", "64m", "--pids-limit", "64", "--mount",
-               f"type=bind,source={Path(__file__).parent / 'fixtures/core.conf'},target=/etc/nginx/nginx.conf,readonly", IMAGE)
+               f"type=bind,source={cls.core_config},target=/etc/nginx/nginx.conf,readonly", *optional, IMAGE)
 
     @classmethod
     def remove_owned(cls, name):
@@ -158,6 +170,18 @@ class GatewaySmoke(unittest.TestCase):
                 self.assertEqual(self.request(path, "POST", **{"Content-Length": str(size)})[0], 413)
         self.assertEqual(self.request("/api/v1/auth/login", "POST", data=b"{}")[0], 200)
         self.assertEqual(self.request("/api/v1/admin/attachments/id/content", "POST", data=b"x" * 20000)[0], 200)
+
+    def test_04_mcp_plaintext_ingress_never_trusts_forwarded_https(self):
+        for path in ("/api/v1/mcp", "/api/v1/mcp/login", "/api/v1/oauth2/authorize", "/api/v1/approvals/mcp/fixture",
+                     "/.well-known/oauth-authorization-server/api/v1", "/.well-known/oauth-protected-resource/api/v1/mcp"):
+            with self.subTest(path=path):
+                self.assertEqual(self.request(path, **{"X-Forwarded-Proto": "https"})[0], 426)
+
+    def test_04_oauth_query_and_referer_credentials_are_not_access_logged(self):
+        marker = "FAKE_QUERY_SECRET_" + uuid.uuid4().hex
+        self.request("/api/v1/oauth2/authorize?state=" + marker, Referer="https://fixture.invalid/?token=" + marker)
+        logged = docker("logs", self.gateway)
+        self.assertNotIn(marker, logged.stdout + logged.stderr)
 
     def test_05_readiness_is_internal_and_core_backed(self):
         self.assertEqual(self.request("/ready")[0], 403)

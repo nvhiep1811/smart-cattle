@@ -98,8 +98,7 @@ class WorkTimeAgentAndSyncIntegrationTest extends WorkTaskTestSupport {
     }
 
     @Test void legacyPendingProposalIsReadableButCannotConfirmWithoutTiming() {
-        var f=fixture();UUID id=proposal(f);
-        jdbc.update("update agent_action_proposals set proposed_changes=proposed_changes-'durationMinutes' where id=?",id);
+        var f=fixture();UUID id=legacyTimingFixture(proposal(f),false);
         assertThat(as(f.owner(),()->proposals.get(f.farm(),id)).proposalId()).isEqualTo(id);
         assertThatThrownBy(()->as(f.owner(),()->proposals.confirm(f.farm(),id)))
                 .isInstanceOfSatisfying(AppException.class,e->{
@@ -111,8 +110,8 @@ class WorkTimeAgentAndSyncIntegrationTest extends WorkTaskTestSupport {
     @Test void legacyConfirmedProposalCannotExecuteWithoutTiming() {
         var f=fixture();UUID id=proposal(f);
         as(f.owner(),()->proposals.confirm(f.farm(),id));
-        jdbc.update("update agent_action_proposals set proposed_changes=proposed_changes-'durationMinutes' where id=?",id);
-        assertThatThrownBy(()->as(f.owner(),()->execution.execute(f.farm(),id)))
+        UUID legacyId=legacyTimingFixture(id,false);
+        assertThatThrownBy(()->as(f.owner(),()->execution.execute(f.farm(),legacyId)))
                 .isInstanceOfSatisfying(AppException.class,e->assertThat(e.getMessage()).contains("durationMinutes"));
         assertThat(jdbc.queryForObject("select count(*) from care_schedules where farm_id=?",Integer.class,f.farm())).isZero();
     }
@@ -121,9 +120,25 @@ class WorkTimeAgentAndSyncIntegrationTest extends WorkTaskTestSupport {
         var f=fixture();UUID id=proposal(f);
         as(f.owner(),()->proposals.confirm(f.farm(),id));
         var original=as(f.owner(),()->execution.execute(f.farm(),id));
-        jdbc.update("update agent_action_proposals set proposed_changes=proposed_changes-'durationMinutes',expires_at=now()-interval '1 day' where id=?",id);
-        var replay=as(f.owner(),()->execution.execute(f.farm(),id));
+        UUID legacyId=legacyTimingFixture(id,true);
+        var replay=as(f.owner(),()->execution.execute(f.farm(),legacyId));
         assertThat(replay.executionResult()).isEqualTo(original.executionResult());
         assertThat(jdbc.queryForObject("select count(*) from care_schedules where farm_id=?",Integer.class,f.farm())).isEqualTo(1);
+    }
+
+    /** Insert historical state directly; never disable immutability or rewrite a modern proposal. */
+    private UUID legacyTimingFixture(UUID sourceId,boolean expired) {
+        UUID legacyId=UUID.randomUUID();
+        assertThat(jdbc.update("""
+                INSERT INTO agent_action_proposals
+                    (id,conversation_id,farm_id,created_by,tool_name,target_kind,target_id,proposed_changes,
+                     confirmation_status,execution_status,created_at,expires_at,decided_at,result_resource_id,executed_at)
+                SELECT ?,conversation_id,farm_id,created_by,tool_name,target_kind,target_id,
+                       proposed_changes-'durationMinutes',confirmation_status,execution_status,created_at,
+                       CASE WHEN ? THEN now()-interval '1 day' ELSE expires_at END,
+                       decided_at,result_resource_id,executed_at
+                FROM agent_action_proposals WHERE id=? AND origin='INTERNAL_AGENT'
+                """,legacyId,expired,sourceId)).isEqualTo(1);
+        return legacyId;
     }
 }

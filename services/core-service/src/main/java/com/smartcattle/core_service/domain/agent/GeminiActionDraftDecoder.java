@@ -69,6 +69,20 @@ public class GeminiActionDraftDecoder {
             String name = requiredText(call, "name", 128);
             JsonNode args = call.path("args");
             if (!args.isObject()) throw invalid();
+            return decodeFunction(name, args);
+        } catch (JsonProcessingException | IllegalArgumentException exception) {
+            throw invalid();
+        }
+    }
+
+    public AgentActionDraftChoice decodeFunction(String name, String arguments) {
+        if (name == null || arguments == null || arguments.getBytes(StandardCharsets.UTF_8).length > 32768) throw invalid();
+        try { return decodeFunction(name, strictJson.readTree(arguments)); }
+        catch (JsonProcessingException | IllegalArgumentException error) { throw invalid(); }
+    }
+
+    private AgentActionDraftChoice decodeFunction(String name, JsonNode args) {
+        if (args == null || !args.isObject()) throw invalid();
             return switch (name) {
                 case "propose_care_schedule" -> proposal(args);
                 case "propose_work_task" -> workTask(args);
@@ -81,9 +95,6 @@ public class GeminiActionDraftDecoder {
                 case "no_action" -> noAction(args);
                 default -> throw invalid();
             };
-        } catch (JsonProcessingException | IllegalArgumentException exception) {
-            throw invalid();
-        }
     }
 
     private AgentActionDraftChoice.Propose proposal(JsonNode args) {

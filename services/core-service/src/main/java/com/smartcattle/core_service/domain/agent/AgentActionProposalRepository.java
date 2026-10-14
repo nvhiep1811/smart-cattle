@@ -3,14 +3,21 @@ package com.smartcattle.core_service.domain.agent;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.agent.AgentActionProposalDtos.CreateRequest;
+import com.smartcattle.core_service.domain.agent.AgentActionToolRegistry.ValidatedAction;
+import com.smartcattle.core_service.domain.business_tool.dto.BusinessToolDtos.Context;
 import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.Optional;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
 @Repository
@@ -26,6 +33,93 @@ public class AgentActionProposalRepository {
                               String confirmationStatus, String executionStatus, Instant expiresAt,
                               boolean expired, UUID resultResourceId, Instant executedAt,
                               UUID auditReference) { }
+
+    /** Internal provenance projection; the existing public Agent row/response shape stays unchanged. */
+    public record McpProposalRow(ProposalRow proposal, String clientId, UUID grantId,
+                                 UUID idempotencyKey, String fingerprint) { }
+
+    @Transactional
+    public McpProposalRow createMcp(Context context, UUID grantId, String toolName, ValidatedAction action,
+                                     UUID requestKey, String fingerprint) {
+        if (context == null || !context.scopes().contains("mcp.propose") || grantId == null || requestKey == null
+                || action == null || fingerprint == null || !fingerprint.matches("[0-9a-f]{64}"))
+            throw new AppException(ErrorCode.INVALID_INPUT);
+        var grant = jdbc.query("""
+                SELECT g.id FROM mcp_grants g JOIN users u ON u.id=g.user_id
+                WHERE g.id=? AND g.user_id=? AND g.farm_id=? AND g.client_id=?
+                  AND g.revoked_at IS NULL AND g.expires_at>clock_timestamp() AND g.created_at<=clock_timestamp()
+                  AND string_to_array(g.scopes,' ') @> ARRAY['mcp.propose']::text[]
+                  AND u.enabled=true AND u.email_verified=true AND u.token_version=g.user_token_version
+                FOR SHARE OF g
+                """, (rs, row) -> rs.getObject(1, UUID.class), grantId, context.actorId(), context.farmId(), context.clientId());
+        if (grant.isEmpty()) throw new AppException(ErrorCode.FORBIDDEN);
+        String payload = json.writeValueAsString(action.command().payload());
+        if (payload.getBytes(StandardCharsets.UTF_8).length > 8192
+                || !input.parseStored(toolName, json.readTree(payload)).equals(action.command()))
+            throw new AppException(ErrorCode.INVALID_INPUT);
+        UUID id = UUID.randomUUID();
+        int inserted = jdbc.update("""
+                INSERT INTO agent_action_proposals(id,conversation_id,farm_id,created_by,tool_name,target_kind,target_id,
+                    proposed_changes,origin,mcp_client_id,mcp_grant_id,mcp_idempotency_key,mcp_fingerprint,expires_at)
+                SELECT ?,NULL,g.farm_id,g.user_id,?,?,?,?::jsonb,'MCP',g.client_id,g.id,?,?,
+                    LEAST(clock_timestamp()+interval '10 minutes',g.expires_at)
+                FROM mcp_grants g WHERE g.id=?
+                ON CONFLICT (mcp_client_id,created_by,farm_id,tool_name,mcp_idempotency_key) WHERE origin='MCP' DO NOTHING
+                """, id, toolName, action.targetKind(), action.targetId(), payload, requestKey, fingerprint, grantId);
+        var result = mcpOwned(context, null, toolName, requestKey, false);
+        if (!result.fingerprint().equals(fingerprint)) throw new AppException(ErrorCode.CONFLICT, "Idempotency key was used with a different proposal");
+        if (inserted == 1) {
+            appendEvent(result.proposal().id(), context.actorId(), "CREATE");
+            return mcpOwned(context, result.proposal().id(), null, null, false);
+        }
+        return result;
+    }
+
+    public McpProposalRow findMcpOwned(Context context, UUID id) { return mcpOwned(context, id, null, null, false); }
+    public McpProposalRow lockMcpOwned(Context context, UUID id) { return mcpOwned(context, id, null, null, true); }
+    public Optional<McpProposalRow> findMcpReplay(Context context, String tool, UUID key) {
+        var ids = jdbc.query("""
+                SELECT id FROM agent_action_proposals WHERE origin='MCP' AND farm_id=? AND created_by=?
+                  AND mcp_client_id=? AND tool_name=? AND mcp_idempotency_key=?
+                """, (rs, n) -> rs.getObject(1, UUID.class), context.farmId(), context.actorId(), context.clientId(), tool, key);
+        return ids.stream().findFirst().map(id -> findMcpOwned(context, id));
+    }
+    /** Opaque browser locator: only the original creator can resolve stored source scope. */
+    public McpProposalRow findMcpForCreator(UUID actor, UUID id) {
+        var scopes = jdbc.query("""
+                SELECT farm_id,mcp_client_id FROM agent_action_proposals
+                WHERE id=? AND created_by=? AND origin='MCP'
+                """, (rs, n) -> new Context(actor, rs.getObject(1, UUID.class), rs.getString(2), Set.of("mcp.propose")), id, actor);
+        if (scopes.isEmpty()) throw new AppException(ErrorCode.RESOURCE_NOT_FOUND);
+        return findMcpOwned(scopes.getFirst(), id);
+    }
+    private McpProposalRow mcpOwned(Context context, UUID id, String tool, UUID key, boolean lock) {
+        if (context == null || id == null && (tool == null || key == null)) throw new AppException(ErrorCode.INVALID_INPUT);
+        String query = """
+                SELECT p.id,p.conversation_id,p.farm_id,p.created_by,p.tool_name,p.target_kind,p.target_id,
+                    p.proposed_changes::text AS proposed_changes,p.confirmation_status,p.execution_status,p.expires_at,
+                    p.expires_at<=clock_timestamp() AS expired,p.result_resource_id,p.executed_at,
+                    (SELECT e.id FROM agent_action_proposal_events e WHERE e.proposal_id=p.id ORDER BY e.event_seq DESC LIMIT 1) AS audit_reference,
+                    p.mcp_client_id,p.mcp_grant_id,p.mcp_idempotency_key,p.mcp_fingerprint
+                FROM agent_action_proposals p
+                WHERE p.origin='MCP' AND p.farm_id=? AND p.created_by=? AND p.mcp_client_id=?
+                  AND ((?::uuid IS NOT NULL AND p.id=?::uuid) OR (?::uuid IS NULL AND p.tool_name=? AND p.mcp_idempotency_key=?::uuid))
+                """ + (lock ? " FOR UPDATE OF p" : "");
+        return jdbc.query(query, (rs, row) -> new McpProposalRow(mapProposal(rs), rs.getString("mcp_client_id"),
+                        rs.getObject("mcp_grant_id", UUID.class), rs.getObject("mcp_idempotency_key", UUID.class), rs.getString("mcp_fingerprint")),
+                context.farmId(), context.actorId(), context.clientId(), id, id, id, tool, key).stream().findFirst()
+                .orElseThrow(() -> new AppException(ErrorCode.RESOURCE_NOT_FOUND));
+    }
+
+    private ProposalRow mapProposal(ResultSet result) throws SQLException {
+        return new ProposalRow(result.getObject("id", UUID.class), result.getObject("conversation_id", UUID.class),
+                result.getObject("farm_id", UUID.class), result.getObject("created_by", UUID.class), result.getString("tool_name"),
+                result.getString("target_kind"), result.getObject("target_id", UUID.class),
+                input.parseStored(result.getString("tool_name"), json.readTree(result.getString("proposed_changes"))),
+                result.getString("confirmation_status"), result.getString("execution_status"), result.getTimestamp("expires_at").toInstant(),
+                result.getBoolean("expired"), result.getObject("result_resource_id", UUID.class),
+                result.getTimestamp("executed_at") == null ? null : result.getTimestamp("executed_at").toInstant(), result.getObject("audit_reference", UUID.class));
+    }
 
     public ProposalRow create(UUID farmId, UUID actorId, UUID conversationId, CreateRequest request) {
         String targetKind = request.barnId() != null ? "BARN" : "CATTLE";

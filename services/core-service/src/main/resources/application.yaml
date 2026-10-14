@@ -62,6 +62,27 @@ spring:
 app:
   ai:
     require-input-gate: ${APP_AI_REQUIRE_INPUT_GATE:false}
+    gateway:
+      enabled: ${AI_GATEWAY_ENABLED:false}
+      failover-enabled: ${AI_GATEWAY_FAILOVER_ENABLED:false}
+      overall-timeout: ${AI_GATEWAY_OVERALL_TIMEOUT:PT12S}
+      # No model defaults. Additional ordered routes use external Spring config.
+      routes:
+        INTENT:
+          - provider: ${AI_GATEWAY_INTENT_PROVIDER:GEMINI}
+            model: ${AI_GATEWAY_INTENT_MODEL:}
+            timeout: ${AI_GATEWAY_INTENT_TIMEOUT:PT8S}
+            max-concurrent-calls: ${AI_GATEWAY_MAX_CONCURRENT_CALLS:4}
+        ACTION_DRAFT:
+          - provider: ${AI_GATEWAY_DRAFT_PROVIDER:GEMINI}
+            model: ${AI_GATEWAY_DRAFT_MODEL:}
+            timeout: ${AI_GATEWAY_DRAFT_TIMEOUT:PT8S}
+            max-concurrent-calls: ${AI_GATEWAY_MAX_CONCURRENT_CALLS:4}
+        ADVICE:
+          - provider: ${AI_GATEWAY_ADVICE_PROVIDER:GEMINI}
+            model: ${AI_GATEWAY_ADVICE_MODEL:}
+            timeout: ${AI_GATEWAY_ADVICE_TIMEOUT:PT8S}
+            max-concurrent-calls: ${AI_GATEWAY_MAX_CONCURRENT_CALLS:4}
     gemini:
       connect-timeout: ${GEMINI_CONNECT_TIMEOUT:PT3S}
       request-timeout: ${GEMINI_REQUEST_TIMEOUT:PT10S}
@@ -171,6 +192,12 @@ springdoc:
     operationsSorter: method
     tagsSorter: alpha
     tryItOutEnabled: true
+
+logging:
+  level:
+    # Native SDK diagnostics can include supplied clientInfo/input-validation data.
+    # Keep them off; use the closed, metadata-only McpAuditRecorder and low-cardinality metrics.
+    io.modelcontextprotocol: "OFF"
 
 management:
   endpoint:

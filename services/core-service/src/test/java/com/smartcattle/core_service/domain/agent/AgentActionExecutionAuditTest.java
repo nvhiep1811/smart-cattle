@@ -2,6 +2,7 @@ package com.smartcattle.core_service.domain.agent;
 
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.agent.AgentActionProposalRepository.ProposalRow;
+import com.smartcattle.core_service.domain.business_tool.service.SharedProposalLifecycle;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -25,7 +26,8 @@ class AgentActionExecutionAuditTest {
         when(service.actor(farmId)).thenReturn(workerId);
         when(proposals.lockOwned(farmId, workerId, proposalId)).thenReturn(row);
 
-        new AgentActionExecutionAudit(service, proposals).recordFailure(farmId, proposalId, ErrorCode.CONFLICT);
+        new AgentActionExecutionAudit(service, proposals, new SharedProposalLifecycle(proposals, mock(AgentActionToolRegistry.class)))
+                .recordFailure(farmId, proposalId, ErrorCode.CONFLICT);
 
         verify(proposals).appendFailureEvent(proposalId, workerId, ErrorCode.CONFLICT);
     }
@@ -45,7 +47,8 @@ class AgentActionExecutionAuditTest {
         when(proposals.lockOwned(farmId, workerId, proposalId)).thenReturn(row);
         when(proposals.markExecutionExpired(proposalId)).thenReturn(true);
 
-        new AgentActionExecutionAudit(service, proposals).recordExpiry(farmId, proposalId);
+        new AgentActionExecutionAudit(service, proposals, new SharedProposalLifecycle(proposals, mock(AgentActionToolRegistry.class)))
+                .recordExpiry(farmId, proposalId);
 
         verify(proposals).appendEvent(proposalId, workerId, "EXEC_EXPIRE");
     }

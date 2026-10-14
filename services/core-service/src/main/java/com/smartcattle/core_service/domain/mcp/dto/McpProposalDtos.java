@@ -1,0 +1,16 @@
+package com.smartcattle.core_service.domain.mcp.dto;
+
+import com.smartcattle.core_service.domain.agent.AgentActionProposalDtos.ExecutionResult;
+import com.smartcattle.core_service.domain.agent.AgentActionProposalDtos.TargetResource;
+import java.time.Instant;
+import java.util.Map;
+import java.util.UUID;
+
+public final class McpProposalDtos {
+    private McpProposalDtos() { }
+    /** External preview contains only target/action identity; free-text and personnel IDs remain human-only. */
+    public record Response(UUID proposalId, String toolName, String status, String executionStatus,
+                           String approvalUrl, Instant expiresAt, boolean executed, TargetResource preview, ExecutionResult result) { }
+    public record Page(Response proposal, UUID creatorId, UUID farmId, String clientId,
+                       Map<String, Object> changes, boolean canApprove, boolean canReject) { }
+}
