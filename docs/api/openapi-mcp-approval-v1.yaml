@@ -1,0 +1,185 @@
+openapi: 3.1.0
+info:
+  title: SmartCattle Core human MCP approval
+  version: 1.0.0
+  description: |
+    Human HTML workflow, not an MCP execution API. The application context is /api/v1.
+    MCP can only create proposals and poll proposal.get_status; it cannot approve, confirm, or execute.
+    The opaque UUID link is a locator, never a credential. Default write/approval flags are OFF.
+servers:
+  - url: /api/v1
+security:
+  - coreMcpBrowserSession: []
+paths:
+  /approvals/mcp/{id}:
+    parameters:
+      - $ref: '#/components/parameters/proposalId'
+    get:
+      operationId: viewOwnMcpProposal
+      summary: View immutable proposal preview and result without any state transition
+      description: |
+        Requires the original creator's verified Core human session and current original grant,
+        client proposal scope, allowed farm, membership, account version, and operation-specific role.
+        Revalidates business eligibility for live proposals. No business/state/audit write on GET.
+        Eligibility reads can lock existing rows; GET does not extend expiry or execute any command.
+        Anonymous users are sent through /mcp/login with a saved internal canonical UUID path only.
+        Query strings, foreign/encoded paths, and arbitrary return URLs are not accepted as saved approval returns.
+      responses:
+        '200':
+          description: Escaped UTF-8 HTML preview; terminal result/expiry and decision buttons if applicable
+          headers:
+            Cache-Control:
+              schema: { type: string, const: no-store }
+            Referrer-Policy:
+              schema: { type: string, const: no-referrer }
+            X-Frame-Options:
+              schema: { type: string, const: DENY }
+            Content-Security-Policy:
+              schema: { type: string }
+          content:
+            text/html:
+              schema: { type: string }
+        '302':
+          description: Human login required; neither MCP OAuth bearer nor application JWT authenticates this page
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: No MCP proposal owned by this human; Agent-origin proposals cannot use this workflow
+        '503':
+          description: Write or approval kill switch disabled
+  /approvals/mcp/{id}/approve:
+    parameters:
+      - $ref: '#/components/parameters/proposalId'
+    post:
+      operationId: approveOwnMcpProposal
+      summary: Human confirmation followed by shared business execution
+      description: |
+        Requires the native browser-session CSRF token. All actor/farm/client/grant/command data comes
+        from the immutable stored proposal, never form fields. Confirm and execute are separate transactions;
+        a failed execution retains retryable CONFIRMED_PENDING_EXECUTION until original expiry.
+        Farm-first locks, refreshed SQL rights, original grant/current client scope, shared validators,
+        and before-commit rights/expiry fencing prevent stale or duplicate writes.
+        Concurrent/double-click/lost-ack retries return the same committed result and one EXEC_OK.
+        A new authorization grant never revives the original proposal's revoked/expired grant.
+      requestBody:
+        $ref: '#/components/requestBodies/CsrfDecision'
+      responses:
+        '303':
+          description: Committed result or idempotent successful replay; redirect to the same internal approval page
+          headers:
+            Location:
+              schema: { type: string }
+            Cache-Control:
+              schema: { type: string, const: no-store }
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: Not the original creator or not an MCP proposal
+        '409':
+          description: Conflicting decision/domain state; no domain resource committed by this failed attempt
+        '410':
+          description: Expired proposal; no resource committed, safe HTML expiry explanation
+          content:
+            text/html:
+              schema: { type: string }
+        '500':
+          description: Failed execution rolled back; safe retry of confirmed work within original TTL
+        '503':
+          description: Write or approval kill switch disabled
+  /approvals/mcp/{id}/reject:
+    parameters:
+      - $ref: '#/components/parameters/proposalId'
+    post:
+      operationId: rejectOwnMcpProposal
+      summary: Reject a pending proposal without any domain write
+      requestBody:
+        $ref: '#/components/requestBodies/CsrfDecision'
+      responses:
+        '303':
+          description: Rejected or already rejected; redirect to the same internal approval page
+          headers:
+            Location:
+              schema: { type: string }
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: No owned MCP proposal
+        '409':
+          description: Already confirmed/executed or another conflicting decision
+        '410':
+          description: Expired pending proposal; no domain resource created
+        '503':
+          description: Write or approval kill switch disabled
+components:
+  securitySchemes:
+    coreMcpBrowserSession:
+      type: apiKey
+      in: cookie
+      name: SMARTCATTLE_MCP_SESSION
+      description: Core password-verified human session, HttpOnly/Secure/SameSite=Lax, absolute expiry and version checks
+  parameters:
+    proposalId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  requestBodies:
+    CsrfDecision:
+      required: true
+      content:
+        application/x-www-form-urlencoded:
+          schema:
+            type: object
+            properties:
+              _csrf: { type: string }
+            required: [_csrf]
+  responses:
+    Forbidden:
+      description: Missing/invalid CSRF or current authorization revoked/insufficient; no command is committed
+  schemas:
+    McpProposalResponse:
+      type: object
+      description: |
+        Structured output of the eight existing *.propose_create wrappers and proposal.get_status.
+        Scope is client/user/farm/tool/idempotency key; UUID key plus arguments is the catalog wrapper.
+        Fingerprint uses normalized typed input; changed payload with the same scoped key conflicts.
+        Free text/personnel fields are deliberately omitted from external preview; the human page shows the stored command.
+      required: [proposalId, toolName, status, executionStatus, approvalUrl, expiresAt, executed, preview]
+      properties:
+        proposalId: { type: string, format: uuid }
+        toolName:
+          type: string
+          enum: [work_task.create, feeding_schedule.create, vaccination_schedule.create, care_schedule.create, sale_plan.create, care_record.create, feeding_log.create, vaccination_record.create]
+        status:
+          type: string
+          enum: [PENDING, CONFIRMED_PENDING_EXECUTION, REJECTED, EXPIRED]
+        executionStatus:
+          type: string
+          enum: [NOT_EXECUTED, SUCCEEDED, EXPIRED]
+        approvalUrl:
+          type: string
+          format: uri
+          description: Configured trusted HTTPS /approvals/mcp base plus opaque UUID, no credentials/query/fragment/Host derivation
+        expiresAt:
+          type: string
+          format: date-time
+          description: At most ten minutes and no later than original grant expiry; immutable except shortening
+        executed: { type: boolean }
+        preview:
+          type: object
+          required: [kind, id]
+          properties:
+            kind: { type: string, enum: [FARM, CATTLE, BARN, PRODUCTION_BATCH] }
+            id: { type: string, format: uuid }
+        result:
+          type: [object, 'null']
+          properties:
+            resourceType: { type: string }
+            resourceId: { type: string, format: uuid }
+            executedAt: { type: string, format: date-time }
+x-mcp-properties:
+  enabled: app.mcp.enabled
+  write: app.mcp.proposals.write-enabled
+  approval: app.mcp.proposals.approval-enabled
+  https-locator: app.mcp.proposals.approval-base-url
+  farm-allowlist: app.mcp.access.allowed-farms
