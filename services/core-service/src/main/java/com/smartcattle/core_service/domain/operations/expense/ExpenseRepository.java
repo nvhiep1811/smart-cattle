@@ -17,6 +17,16 @@ import static com.smartcattle.core_service.domain.operations.expense.ExpenseDtos
 @Repository @RequiredArgsConstructor
 public class ExpenseRepository {
     private final JdbcTemplate jdbc;
+    public enum Reference {
+        BARN("barns"), CATTLE("cattle"), PRODUCTION_BATCH("production_batches"), FEED_TYPE("feed_types"), MEDICATION("medications");
+        private final String table;
+        Reference(String table) { this.table=table; }
+    }
+    public boolean referenceExists(UUID farm,Reference reference,UUID id) {
+        // Identifiers are internal literals. SOLD/EXITED remain valid financial targets.
+        return Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from "+reference.table+" where farm_id=? and id=?"+
+                (reference==Reference.CATTLE?" and deleted_at is null":"")+")",Boolean.class,farm,id));
+    }
     public Expense get(UUID farm, UUID id) {
         return jdbc.query("select * from expense_records where farm_id=? and id=?",this::map,farm,id)
                 .stream().findFirst().orElseThrow(OperationsNotFoundException::new);

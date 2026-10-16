@@ -20,6 +20,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -184,6 +185,73 @@ class SyncPushIntegrationTest {
             jdbc.update("delete from care_records where farm_id=? and schedule_id=?", a.farm(), schedule);
             jdbc.update("delete from care_schedules where farm_id=? and id=?", a.farm(), schedule);
         }
+    }
+
+    @Test void directCareBeforeIntakeIsRejectedWithoutWrites() throws Exception {
+        var a = fixture();
+        String key = UUID.randomUUID().toString();
+        Long changesBefore = jdbc.queryForObject("select count(*) from sync_change_logs where farm_id=?", Long.class, a.farm());
+        Long auditBefore = jdbc.queryForObject("select count(*) from operations_audit_logs where farm_id=?", Long.class, a.farm());
+        Long receiptsBefore = jdbc.queryForObject("select count(*) from cattle_command_receipts where farm_id=?", Long.class, a.farm());
+        var body = Map.of("cattleId", a.cattle(), "performedAt", "2025-12-31T23:59:59", "content", "Care", "result", "Done");
+
+        mvc.perform(post("/care-records").header("Authorization", "Bearer " + a.token())
+                .header("X-Farm-Id", a.farm()).header("Idempotency-Key", key)
+                .contentType("application/json").content(json.writeValueAsString(body)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+
+        assertThat(jdbc.queryForObject("select count(*) from care_records where farm_id=?", Integer.class, a.farm())).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from cattle_command_receipts where farm_id=?", Long.class, a.farm())).isEqualTo(receiptsBefore);
+        assertThat(jdbc.queryForObject("select count(*) from cattle_command_receipts where farm_id=? and command_key=?", Integer.class, a.farm(), key)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from sync_push_receipts where farm_id=?", Integer.class, a.farm())).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from operations_audit_logs where farm_id=?", Long.class, a.farm())).isEqualTo(auditBefore);
+        assertThat(jdbc.queryForObject("select count(*) from sync_change_logs where farm_id=?", Long.class, a.farm())).isEqualTo(changesBefore);
+    }
+
+    @Test void syncCareBeforeIntakeIsRejectedWithoutReceiptsAndCanBeCorrected() throws Exception {
+        var a = fixture();
+        UUID operationId = UUID.randomUUID();
+        String commandKey = "sync:" + a.device() + ":" + operationId;
+        Long changesBefore = jdbc.queryForObject("select count(*) from sync_change_logs where farm_id=?", Long.class, a.farm());
+        Long auditBefore = jdbc.queryForObject("select count(*) from operations_audit_logs where farm_id=?", Long.class, a.farm());
+        Long receiptsBefore = jdbc.queryForObject("select count(*) from cattle_command_receipts where farm_id=?", Long.class, a.farm());
+        var operation = Map.of("operationId", operationId, "type", "CARE_RECORD_CREATE", "payload",
+                Map.of("cattleId", a.cattle(), "performedAt", "2025-12-31T23:59:59", "content", "Care", "result", "Done"));
+
+        var rejected = push(a, List.of(operation)).get(0);
+        assertThat(rejected.path("status").asText()).isEqualTo("REJECTED");
+        assertThat(rejected.path("code").asText()).isEqualTo("INVALID_INPUT");
+        assertThat(jdbc.queryForObject("select count(*) from care_records where farm_id=?", Integer.class, a.farm())).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from cattle_command_receipts where farm_id=?", Long.class, a.farm())).isEqualTo(receiptsBefore);
+        assertThat(jdbc.queryForObject("select count(*) from cattle_command_receipts where farm_id=? and command_key=?", Integer.class, a.farm(), commandKey)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from sync_push_receipts where farm_id=?", Integer.class, a.farm())).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from operations_audit_logs where farm_id=?", Long.class, a.farm())).isEqualTo(auditBefore);
+        assertThat(jdbc.queryForObject("select count(*) from sync_change_logs where farm_id=?", Long.class, a.farm())).isEqualTo(changesBefore);
+
+        // A rejected operation must not reserve either idempotency layer: correct the date with the same operation ID.
+        var corrected = Map.of("operationId", operationId, "type", "CARE_RECORD_CREATE", "payload",
+                Map.of("cattleId", a.cattle(), "performedAt", "2026-01-01T00:00:00", "content", "Care", "result", "Done"));
+        var applied = push(a, List.of(corrected)).get(0);
+        assertThat(applied.path("status").asText()).isEqualTo("APPLIED");
+        var replay = push(a, List.of(corrected)).get(0);
+        assertThat(replay.path("status").asText()).isEqualTo("REPLAYED");
+        assertThat(replay.path("resourceId")).isEqualTo(applied.path("resourceId"));
+        assertThat(jdbc.queryForObject("select count(*) from care_records where farm_id=?", Integer.class, a.farm())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from sync_push_receipts where farm_id=?", Integer.class, a.farm())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from cattle_command_receipts where farm_id=? and command_key=?", Integer.class, a.farm(), commandKey)).isEqualTo(1);
+    }
+
+    @Test void careOnIntakeDateIsAcceptedThroughHttpAndSync() throws Exception {
+        var a = fixture();
+        // Entry is a LocalDate, not a timestamp: midnight on that date is valid even though the profile was created later.
+        var body = Map.of("cattleId", a.cattle(), "performedAt", "2026-01-01T00:00:00", "content", "Care", "result", "Done");
+        var direct = call(a.token(), a.farm(), "/care-records", body, 201);
+        assertThat(direct.path("performedAt").asText()).startsWith("2026-01-01T00:00");
+        var applied = push(a, List.of(Map.of("operationId", UUID.randomUUID(), "type", "CARE_RECORD_CREATE", "payload", body))).get(0);
+        assertThat(applied.path("status").asText()).isEqualTo("APPLIED");
+        assertThat(applied.path("resourceId").asText()).isNotEqualTo(direct.path("id").asText());
+        assertThat(jdbc.queryForObject("select count(*) from care_records where farm_id=? and performed_at=timestamp '2026-01-01 00:00:00'",
+                Integer.class, a.farm())).isEqualTo(2);
     }
 
     @Test void failedReceiptRollsBackGrowthAndDomainReceiptAndCanBeRetried() throws Exception {

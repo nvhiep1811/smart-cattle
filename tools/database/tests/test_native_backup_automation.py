@@ -3,8 +3,9 @@ import json
 import os
 from pathlib import Path
 import shutil
-import subprocess
 import unittest
+
+from owned_process import run_owned
 
 PWSH = shutil.which('pwsh')
 ROOT = Path(__file__).resolve().parents[3]
@@ -16,7 +17,7 @@ class NativeBackupAutomationTest(unittest.TestCase):
     def test_real_dump_age_automation_verify_and_restore_in_new_native_fixture(self):
         harness = Path(__file__).with_name('powershell-automation-harness.ps1')
         migration_count = sum(1 for path in (ROOT / 'services/core-service/src/main/resources/db/migration').glob('V*__*.sql') if path.is_file())
-        run = subprocess.run([PWSH, '-NoProfile', '-NonInteractive', '-File', str(harness),
+        run = run_owned([PWSH, '-NoProfile', '-NonInteractive', '-File', str(harness),
                               '-Scenario', 'native-fixture'],
                              cwd=ROOT, capture_output=True, text=True, timeout=600)
         self.assertEqual(run.returncode, 0, run.stderr)

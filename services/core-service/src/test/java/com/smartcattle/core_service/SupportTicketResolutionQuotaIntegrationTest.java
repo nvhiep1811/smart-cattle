@@ -6,7 +6,7 @@ import com.smartcattle.core_service.domain.auth.entity.PlatformRole;
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
 import com.smartcattle.core_service.domain.auth.service.JwtService;
-import com.smartcattle.core_service.domain.support.SupportTicketWorkflowService;
+import com.smartcattle.core_service.domain.support.service.SupportTicketWorkflowService;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;

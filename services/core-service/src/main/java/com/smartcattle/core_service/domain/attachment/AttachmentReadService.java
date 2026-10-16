@@ -8,10 +8,12 @@ import com.smartcattle.core_service.domain.attachment.AttachmentModels.Caller;
 import com.smartcattle.core_service.domain.attachment.AttachmentModels.Manifest;
 import com.smartcattle.core_service.domain.attachment.AttachmentModels.Purpose;
 import com.smartcattle.core_service.domain.attachment.AttachmentModels.State;
+import com.smartcattle.core_service.domain.communication.repository.FarmChatAttachmentRepository;
+import com.smartcattle.core_service.domain.support.repository.SupportConversationAttachmentRepository;
+import com.smartcattle.core_service.domain.support.repository.SupportTicketAttachmentRepository;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,9 +25,11 @@ public class AttachmentReadService {
     private final AttachmentRepository manifests;
     private final AttachmentIntentService intents;
     private final AttachmentBindingService bindings;
-    private final JdbcTemplate jdbc;
     private final AttachmentPurposeRegistry purposes;
     private final AttachmentAuthorizer authorizer;
+    private final FarmChatAttachmentRepository chats;
+    private final SupportConversationAttachmentRepository conversations;
+    private final SupportTicketAttachmentRepository tickets;
     record Content(UUID farm,UUID attachment,UUID attempt,String fileName,String mediaType,long bytes) {}
     @Transactional
     public Metadata describe(Caller caller,UUID id) {
@@ -46,8 +50,7 @@ public class AttachmentReadService {
         authorizeBound(caller,file);
         // BOUND requires independently verified immutable content. A lost ACK does not prohibit
         // reading it; writer closure remains mandatory for cleanup and releasing capacity.
-        List<UUID> attempts=jdbc.query("SELECT id FROM attachment_upload_attempts WHERE attachment_id=? AND farm_id=? AND status='STORED'",
-                (row,index)->row.getObject(1,UUID.class),id,file.scope().farmId());
+        List<UUID> attempts=manifests.storedAttemptIds(id, file.scope().farmId());
         if(attempts.size()!=1 || file.actualBytes()==null || file.actualBytes()<1 || file.actualBytes()>10485760 || file.verifiedMediaType()==null) {
             throw new AppException(ErrorCode.SERVICE_UNAVAILABLE);
         }
@@ -63,14 +66,12 @@ public class AttachmentReadService {
             case SUPPORT_TICKET_MESSAGE,SUPPORT_TICKET_CREATE -> Purpose.SUPPORT_TICKET_MESSAGE;
             default -> throw new AppException(ErrorCode.FORBIDDEN);
         };
-        String table=switch(purpose) {
-            case FARM_CHAT_MESSAGE -> "farm_chat_attachment_links";
-            case SUPPORT_CONVERSATION_MESSAGE -> "support_conversation_attachment_links";
-            case SUPPORT_TICKET_MESSAGE -> "support_ticket_attachment_links";
+        var resources=switch(purpose) {
+            case FARM_CHAT_MESSAGE -> chats.messageIds(file.scope().farmId(), file.id());
+            case SUPPORT_CONVERSATION_MESSAGE -> conversations.messageIds(file.scope().farmId(), file.id());
+            case SUPPORT_TICKET_MESSAGE -> tickets.messageIds(file.scope().farmId(), file.id());
             default -> throw new AppException(ErrorCode.FORBIDDEN);
         };
-        var resources=jdbc.query("SELECT message_id FROM "+table+" WHERE attachment_id=? AND farm_id=?",
-                (row,index)->row.getObject(1,UUID.class),file.id(),file.scope().farmId());
         if(resources.size()!=1) throw new AppException(ErrorCode.RESOURCE_NOT_FOUND);
         var files=bindings.listForResources(caller,purpose,resources).get(resources.getFirst());
         if(files==null || files.stream().noneMatch(summary->summary.id().equals(file.id()))) throw new AppException(ErrorCode.RESOURCE_NOT_FOUND);

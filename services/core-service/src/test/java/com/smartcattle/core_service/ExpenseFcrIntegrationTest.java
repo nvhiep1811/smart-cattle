@@ -3,6 +3,8 @@ package com.smartcattle.core_service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -10,10 +12,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import com.smartcattle.core_service.domain.operations.expense.SourceExpenseService;
+import com.smartcattle.core_service.domain.operations.fcr.FcrRepository;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.transaction.annotation.Transactional;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -434,6 +438,169 @@ class ExpenseFcrIntegrationTest {
         jdbc.update("update feeding_schedules set cancellation_effective_at=null where farm_id=? and id=?",a.farm(),UUID.fromString(schedule));
         assertThat(read(a,x.query(),200).path("reasons").toString()).contains("INCOMPLETE_SCHEDULE_OCCURRENCES");
     }
+    @ParameterizedTest
+    @ValueSource(strings={"ONCE","DAILY"})
+    void fcrPreservesLegacySchedulesWithoutTimePlan(String frequency) throws Exception {
+        var x=fcrFixture();Actor a=x.actor();UUID schedule=UUID.randomUUID();String type=feedType(a);
+        jdbc.update("""
+                insert into feeding_schedules(id,farm_id,production_batch_id,feed_type_id,planned_quantity,
+                    scheduled_time,start_date,end_date,frequency,status,created_by)
+                values (?,?,?,?,10,'08:00:00','2026-09-01','2026-09-01',?,'PLANNED',?)
+                """,schedule,a.farm(),UUID.fromString(x.batch()),UUID.fromString(type),frequency,a.user());
+        assertThat(read(a,x.query(),200).path("reasons").toString()).contains("INCOMPLETE_SCHEDULE_OCCURRENCES");
+        write(a,"/daily-feed-logs",Map.of("productionBatchId",x.batch(),"feedTypeId",type,"scheduleId",schedule,
+                "occurrenceAt","2026-09-01T08:00:00","fedAt","2026-09-01T08:00:00","actualQuantity",10),201);
+        write(a,"/production-batches/"+x.batch()+"/feed-completeness-confirmations",x.period(),201);
+        var result=read(a,x.query(),200);
+        assertThat(result.path("reasons")).isEmpty();
+        assertThat(result.path("totalFeedKg").decimalValue()).isEqualByComparingTo("110");
+        assertThat(result.path("fcr").decimalValue()).isEqualByComparingTo("5.5");
+    }
+
+    @Test @Transactional
+    void fcrLegacyOnceWithNullEndDateDoesNotInventLaterOccurrences() throws Exception {
+        var x=fcrFixture();Actor a=x.actor();String type=feedType(a);UUID schedule=UUID.randomUUID();
+        // Current schema rejects ONCE/null-end. A transaction-local legacy table preserves that
+        // old row shape without dropping real constraints or changing any persisted schema.
+        jdbc.execute("""
+                create temporary table feeding_schedules
+                (like phase1d_finance_verify.feeding_schedules including defaults) on commit drop
+                """);
+        jdbc.update("""
+                insert into feeding_schedules(id,farm_id,production_batch_id,feed_type_id,planned_quantity,
+                    scheduled_time,start_date,end_date,frequency,status,created_by)
+                values (?,?,?,?,10,'08:00:00','2026-09-01',null,'ONCE','PLANNED',?)
+                """,schedule,a.farm(),UUID.fromString(x.batch()),UUID.fromString(type),a.user());
+        var repository=new FcrRepository(jdbc);
+        assertThat(repository.evidence(a.farm(),UUID.fromString(x.batch()),
+                LocalDateTime.parse("2026-09-01T00:00:00"),LocalDateTime.parse("2026-09-02T00:00:00"))
+                .occurrencesComplete()).isFalse();
+        assertThat(repository.evidence(a.farm(),UUID.fromString(x.batch()),
+                LocalDateTime.parse("2026-09-02T00:00:00"),LocalDateTime.parse("2026-09-03T00:00:00"))
+                .occurrencesComplete()).isTrue();
+    }
+
+    record SplitFcrFixture(FcrFixture fcr,String first,String second,String feed) {}
+
+    private SplitFcrFixture splitFcrFixture() throws Exception {
+        var x=fcrFixture();Actor a=x.actor();String type=feedType(a);
+        var request=Map.of("productionBatchId",x.batch(),"feedTypeId",type,"plannedQuantity",10,
+                "scheduledTime","08:00:00","startDate","2026-09-01","endDate","2026-09-03",
+                "frequency","DAILY","durationMinutes",30);
+        String first=write(a,"/feeding-schedules",request,201).path("id").asText();
+        String second=write(a,"/feeding-schedules",request,201).path("id").asText();
+        UUID assignee=membership(worker(a));
+        var grouped=write(a,"/work-tasks/execution-rounds",Map.of("feedingScheduleIds",List.of(first,second),
+                "expectedPlanVersions",Map.of(first,1,second,1),"effectiveFrom","2026-09-01","assignedMembershipId",assignee),200);
+        String round=grouped.path("round").path("id").asText();
+        write(a,"/work-tasks/execution-rounds/"+round+"/split",Map.of("expectedVersion",1,"effectiveFrom","2026-09-02",
+                "placements",List.of(
+                        Map.of("feedingScheduleId",first,"expectedPlanVersion",2,"assignedMembershipId",assignee,"scheduledTime","09:00:00","durationMinutes",30),
+                        Map.of("feedingScheduleId",second,"expectedPlanVersion",2,"assignedMembershipId",assignee,"scheduledTime","10:00:00","durationMinutes",30))),200);
+        assertThat(jdbc.queryForObject("select scheduled_time::text from feeding_schedules where farm_id=? and id=?",
+                String.class,a.farm(),UUID.fromString(first))).isEqualTo("09:00:00");
+        assertThat(jdbc.queryForObject("""
+                select count(*) from work_time_plan_history h join work_time_plans p on p.farm_id=h.farm_id and p.id=h.plan_id
+                where h.farm_id=? and p.feeding_schedule_id in (?,?) and h.first_date<='2026-09-01'
+                  and h.last_date>='2026-09-01' and h.start_time='08:00:00'
+                """,Integer.class,a.farm(),UUID.fromString(first),UUID.fromString(second))).isEqualTo(2);
+        return new SplitFcrFixture(x,first,second,type);
+    }
+
+    private Map<String,Object> scheduledFeed(SplitFcrFixture x,String schedule,String occurrence,int quantity) {
+        return Map.of("productionBatchId",x.fcr().batch(),"feedTypeId",x.feed(),"scheduleId",schedule,
+                "occurrenceAt",occurrence,"fedAt",occurrence,"actualQuantity",quantity);
+    }
+
+    @Test void fcrKeepsHistoryOutsideLatestSourceDateBounds() throws Exception {
+        var x=splitFcrFixture();Actor a=x.fcr().actor();
+        jdbc.update("""
+                update feeding_schedules set start_date='2026-09-02',end_date='2026-09-02'
+                where farm_id=? and id in (?,?)
+                """,a.farm(),UUID.fromString(x.first()),UUID.fromString(x.second()));
+        assertThat(read(a,x.fcr().query(),200).path("reasons").toString()).contains("INCOMPLETE_SCHEDULE_OCCURRENCES");
+        write(a,"/daily-feed-logs",scheduledFeed(x,x.first(),"2026-09-01T08:00:00",10),201);
+        write(a,"/daily-feed-logs",scheduledFeed(x,x.second(),"2026-09-01T08:00:00",20),201);
+        write(a,"/production-batches/"+x.fcr().batch()+"/feed-completeness-confirmations",x.fcr().period(),201);
+        assertThat(read(a,x.fcr().query(),200).path("fcr").decimalValue()).isEqualByComparingTo("6.5");
+    }
+
+    @Test void fcrDoesNotFallBackToSourceClockOutsideApprovedPlanCoverage() throws Exception {
+        var x=splitFcrFixture();Actor a=x.fcr().actor();
+        // The first source has history on Sep 1 and current coverage only on Sep 3: no Sep 2 rule.
+        jdbc.update("""
+                update work_time_plans set first_date='2026-09-03',effective_from='2026-09-03'
+                where farm_id=? and feeding_schedule_id=?
+                """,a.farm(),UUID.fromString(x.first()));
+        write(a,"/cattle/"+x.fcr().cattle()+"/growth-records",Map.of("measuredAt","2026-09-03T00:00:00","weightKg",240),201);
+        write(a,"/daily-feed-logs",scheduledFeed(x,x.second(),"2026-09-02T10:00:00",20),201);
+        var period=Map.of("from","2026-09-02T00:00:00","to","2026-09-03T00:00:00","confirmed",true);
+        String route="/production-batches/"+x.fcr().batch();
+        write(a,route+"/feed-completeness-confirmations",period,201);
+        var result=read(a,route+"/fcr?from=2026-09-02T00:00:00&to=2026-09-03T00:00:00",200);
+        assertThat(result.path("reasons")).isEmpty();
+        assertThat(result.path("totalFeedKg").decimalValue()).isEqualByComparingTo("20");
+        assertThat(result.path("fcr").decimalValue()).isEqualByComparingTo("1");
+    }
+
+    @Test void fcrAcceptsHistoricalEightOClockLogsAfterFutureEffectiveRoundSplit() throws Exception {
+        var x=splitFcrFixture();Actor a=x.fcr().actor();
+        write(a,"/daily-feed-logs",scheduledFeed(x,x.first(),"2026-09-01T08:00:00",10),201);
+        write(a,"/daily-feed-logs",scheduledFeed(x,x.second(),"2026-09-01T08:00:00",20),201);
+        write(a,"/production-batches/"+x.fcr().batch()+"/feed-completeness-confirmations",x.fcr().period(),201);
+        var result=read(a,x.fcr().query(),200);
+        assertThat(result.path("reasons")).isEmpty();
+        assertThat(result.path("totalFeedKg").decimalValue()).isEqualByComparingTo("130");
+        assertThat(result.path("fcr").decimalValue()).isEqualByComparingTo("6.5");
+    }
+
+    @Test void fcrSplitRequiresNewClockOnlyFromEffectiveDayWithoutInflatingFeed() throws Exception {
+        var x=splitFcrFixture();Actor a=x.fcr().actor();
+        String route="/production-batches/"+x.fcr().batch();
+        write(a,"/cattle/"+x.fcr().cattle()+"/growth-records",Map.of("measuredAt","2026-09-03T00:00:00","weightKg",240),201);
+        var period=Map.of("from","2026-09-02T00:00:00","to","2026-09-03T00:00:00","confirmed",true);
+        write(a,route+"/feed-completeness-confirmations",period,201);
+        String query=route+"/fcr?from=2026-09-02T00:00:00&to=2026-09-03T00:00:00";
+        assertThat(read(a,query,200).path("reasons").toString()).contains("INCOMPLETE_SCHEDULE_OCCURRENCES");
+        write(a,"/daily-feed-logs",scheduledFeed(x,x.first(),"2026-09-02T08:00:00",999),400);
+        write(a,"/daily-feed-logs",scheduledFeed(x,x.first(),"2026-09-02T09:00:00",10),201);
+        assertThat(read(a,query,200).path("reasons").toString()).contains("INCOMPLETE_SCHEDULE_OCCURRENCES");
+        write(a,"/daily-feed-logs",scheduledFeed(x,x.second(),"2026-09-02T10:00:00",20),201);
+        write(a,route+"/feed-completeness-confirmations",period,201);
+        var result=read(a,query,200);
+        assertThat(result.path("reasons")).isEmpty();
+        assertThat(result.path("totalFeedKg").decimalValue()).isEqualByComparingTo("30");
+        assertThat(result.path("fcr").decimalValue()).isEqualByComparingTo("1.5");
+        // [from,to) must use historical history as well, not the newly published source clock.
+        write(a,"/daily-feed-logs",scheduledFeed(x,x.first(),"2026-09-01T08:00:00",10),201);
+        write(a,"/daily-feed-logs",scheduledFeed(x,x.second(),"2026-09-01T08:00:00",20),201);
+        write(a,route+"/feed-completeness-confirmations",x.fcr().period(),201);
+        assertThat(read(a,x.fcr().query(),200).path("fcr").decimalValue()).isEqualByComparingTo("6.5");
+    }
+
+    @Test void fcrCancellationCutoffUsesHistoricalClockAfterRoundSplit() throws Exception {
+        var x=splitFcrFixture();Actor a=x.fcr().actor();
+        change(a,"/feeding-schedules/"+x.first(),Map.of("status","CANCELLED"),200);
+        change(a,"/feeding-schedules/"+x.second(),Map.of("status","CANCELLED"),200);
+        // Fixture-local cutoff falls after the old 08:00 occurrence, before the latest 09:00 clock.
+        jdbc.update("update feeding_schedules set cancellation_effective_at='2026-09-01 08:30:00' where farm_id=? and id=?",
+                a.farm(),UUID.fromString(x.first()));
+        jdbc.update("update feeding_schedules set cancellation_effective_at='2026-09-01 07:59:59' where farm_id=? and id=?",
+                a.farm(),UUID.fromString(x.second()));
+        var result=read(a,x.fcr().query(),200);
+        assertThat(result.path("fcr").isNull()).isTrue();
+        assertThat(result.path("reasons").toString()).contains("INCOMPLETE_SCHEDULE_OCCURRENCES");
+        jdbc.update("update feeding_schedules set cancellation_effective_at='2026-09-01 08:00:00' where farm_id=? and id=?",
+                a.farm(),UUID.fromString(x.first()));
+        assertThat(read(a,x.fcr().query(),200).path("reasons").toString()).contains("INCOMPLETE_SCHEDULE_OCCURRENCES");
+        jdbc.update("update feeding_schedules set cancellation_effective_at='2026-09-01 07:59:59' where farm_id=? and id=?",
+                a.farm(),UUID.fromString(x.first()));
+        assertThat(read(a,x.fcr().query(),200).path("fcr").decimalValue()).isEqualByComparingTo("5");
+        jdbc.update("update feeding_schedules set cancellation_effective_at=null where farm_id=? and id=?",
+                a.farm(),UUID.fromString(x.first()));
+        assertThat(read(a,x.fcr().query(),200).path("reasons").toString()).contains("INCOMPLETE_SCHEDULE_OCCURRENCES");
+    }
+
     @Test void feedAdditionRollsBackIfConfirmationInvalidationFails() throws Exception { invalidationRollback(false); }
     @Test void feedVoidRollsBackIfConfirmationInvalidationFails() throws Exception { invalidationRollback(true); }
 

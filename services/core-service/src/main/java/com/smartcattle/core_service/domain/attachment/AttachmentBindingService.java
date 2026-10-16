@@ -11,6 +11,8 @@ import com.smartcattle.core_service.domain.attachment.AttachmentModels.Caller;
 import com.smartcattle.core_service.domain.attachment.AttachmentModels.Manifest;
 import com.smartcattle.core_service.domain.attachment.AttachmentModels.Purpose;
 import com.smartcattle.core_service.domain.attachment.AttachmentModels.State;
+import com.smartcattle.core_service.domain.communication.repository.FarmChatAttachmentRepository;
+import com.smartcattle.core_service.domain.support.repository.SupportConversationAttachmentRepository;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -19,9 +21,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,9 +33,10 @@ public class AttachmentBindingService {
     private final AttachmentProperties properties;
     private final AttachmentAuthorizer authorizer;
     private final AttachmentRepository manifests;
-    private final JdbcTemplate jdbc;
     private final TicketAttachmentBindings ticketBindings;
     private final AttachmentPurposeRegistry purposes;
+    private final FarmChatAttachmentRepository chats;
+    private final SupportConversationAttachmentRepository conversations;
 
     @Transactional(propagation = Propagation.MANDATORY)
     public List<FileSummary> bind(Caller caller, BindingTarget target, List<UUID> ids) {
@@ -52,10 +53,7 @@ public class AttachmentBindingService {
         if (!properties.enabled()) throw new AppException(ErrorCode.SERVICE_UNAVAILABLE, "Attachments are disabled");
         var scope = authorizer.authorizeIntent(caller, new IntentRequest(target.purpose(), target.parentId(), null, null, null, 0));
         if (!scope.farmId().equals(target.farmId())) throw notFound();
-        boolean ownMessage = Boolean.TRUE.equals(jdbc.queryForObject("""
-                SELECT EXISTS(SELECT 1 FROM farm_chat_messages m JOIN farm_memberships s ON s.id=m.sender_membership_id
-                    WHERE m.id=? AND m.conversation_id=? AND s.farm_id=? AND s.user_id=?)
-                """, Boolean.class, target.resourceId(), target.parentId(), target.farmId(), caller.userId()));
+        boolean ownMessage = chats.ownsMessage(target, caller.userId());
         if (!ownMessage) throw notFound();
         manifests.lockCapacity(target.farmId());
         Map<UUID, Manifest> files = new LinkedHashMap<>();
@@ -66,8 +64,7 @@ public class AttachmentBindingService {
             files.put(id, file);
         }
         // A direct retry of this port also remains idempotent, but no file can migrate to a new message.
-        List<UUID> existing = jdbc.query("SELECT attachment_id FROM farm_chat_attachment_links WHERE farm_id=? AND message_id=? ORDER BY position",
-                (row, number) -> row.getObject(1, UUID.class), target.farmId(), target.resourceId());
+        List<UUID> existing = chats.boundIds(target);
         if (!existing.isEmpty()) {
             if (!existing.equals(ids)) throw conflict();
             return listForResources(caller, target.purpose(), List.of(target.resourceId())).get(target.resourceId());
@@ -84,16 +81,9 @@ public class AttachmentBindingService {
         List<FileSummary> result = new ArrayList<>();
         for (int position = 0; position < ids.size(); position++) {
             Manifest file = files.get(ids.get(position));
-            jdbc.update("INSERT INTO attachment_bindings(attachment_id,farm_id,purpose) VALUES (?,?,?)",
-                    file.id(), target.farmId(), target.purpose().name());
-            jdbc.update("""
-                    INSERT INTO farm_chat_attachment_links(attachment_id,farm_id,purpose,conversation_id,message_id,position)
-                    VALUES (?,?,?,?,?,?)
-                    """, file.id(), target.farmId(), target.purpose().name(), target.parentId(), target.resourceId(), position);
-            int changed = jdbc.update("""
-                    UPDATE attachments SET state='BOUND',version=version+1,io_token=NULL,io_lease_until=NULL,updated_at=clock_timestamp()
-                        WHERE id=? AND farm_id=? AND state='READY' AND expires_at>clock_timestamp()
-                    """, file.id(), target.farmId());
+            manifests.recordBinding(file.id(), target.farmId(), target.purpose());
+            chats.insertLink(target, file.id(), position);
+            int changed = manifests.bindReady(file.id(), target.farmId());
             if (changed != 1) throw conflict();
             // Keep physical storage capacity: only unbound count/byte queries exclude BOUND.
             result.add(new FileSummary(file.id(), file.fileName(), file.verifiedMediaType(), file.actualBytes(), State.BOUND,
@@ -135,9 +125,8 @@ public class AttachmentBindingService {
         }
         if(bytes>20L*1024*1024) throw new AppException(ErrorCode.INVALID_INPUT);
         for(var file:files.values()) {
-            jdbc.update("INSERT INTO attachment_bindings(attachment_id,farm_id,purpose) VALUES (?,?,?)",file.id(),target.farmId(),target.purpose().name());
-            if(jdbc.update("UPDATE attachments SET state='BOUND',version=version+1,io_token=NULL,io_lease_until=NULL,updated_at=clock_timestamp() WHERE id=? AND farm_id=? AND state='READY' AND expires_at>clock_timestamp()",
-                    file.id(),target.farmId())!=1) throw conflict();
+            manifests.recordBinding(file.id(), target.farmId(), target.purpose());
+            if(manifests.bindReady(file.id(), target.farmId())!=1) throw conflict();
         }
         handler.link(caller,target,ids);
         return ids.stream().map(id->{var file=files.get(id);return new FileSummary(id,file.fileName(),file.verifiedMediaType(),file.actualBytes(),State.BOUND,AttachmentHttpSupport.path(caller,id)+"/content");}).toList();
@@ -153,32 +142,15 @@ public class AttachmentBindingService {
         }
         authorizer.authorizeChatRead(caller);
         if (resourceIds.isEmpty()) return Map.of();
-        String placeholders = resourceIds.stream().map(ignored -> "?").collect(Collectors.joining(","));
-        List<Object> parameters = new ArrayList<>(resourceIds);
-        parameters.add(caller.farmId()); parameters.add(caller.userId());
         Map<UUID, List<FileSummary>> result = new LinkedHashMap<>();
-        // One query for the entire page, including live authorization of messages without attachments.
-        jdbc.query("""
-                SELECT m.id AS resource_id,a.id AS attachment_id,a.file_name,a.verified_media_type,a.actual_bytes,a.state
-                FROM farm_chat_messages m JOIN farm_chat_conversations c ON c.id=m.conversation_id
-                JOIN farms f ON f.id=c.farm_id AND f.status='ACTIVE'
-                JOIN farm_chat_members p ON p.conversation_id=c.id
-                JOIN farm_memberships u ON u.id=p.membership_id AND u.status='ACTIVE' AND u.farm_id=c.farm_id
-                JOIN users actor ON actor.id=u.user_id AND actor.enabled=true AND actor.email_verified=true AND actor.platform_role IS NULL
-                LEFT JOIN farm_chat_attachment_links l ON l.message_id=m.id AND l.farm_id=c.farm_id
-                LEFT JOIN attachments a ON a.id=l.attachment_id AND a.farm_id=l.farm_id
-                WHERE m.id IN (%s) AND c.farm_id=? AND u.user_id=? AND c.status='ACTIVE'
-                ORDER BY m.id,l.position
-                """.formatted(placeholders), row -> {
-                    UUID resource = row.getObject("resource_id", UUID.class);
-                    List<FileSummary> files = result.computeIfAbsent(resource, ignored -> new ArrayList<>());
-                    UUID file = row.getObject("attachment_id", UUID.class);
-                    if (file != null) {
-                        if (!State.BOUND.name().equals(row.getString("state"))) throw conflict();
-                        files.add(new FileSummary(file, row.getString("file_name"), row.getString("verified_media_type"),
-                                row.getLong("actual_bytes"), State.BOUND, AttachmentHttpSupport.path(caller, file) + "/content"));
-                    }
-                }, parameters.toArray());
+        for (AttachmentMessageRow row : chats.messageRows(caller, resourceIds)) {
+            List<FileSummary> files = result.computeIfAbsent(row.resourceId(), ignored -> new ArrayList<>());
+            if (row.attachmentId() != null) {
+                if (!State.BOUND.name().equals(row.state())) throw conflict();
+                files.add(new FileSummary(row.attachmentId(), row.fileName(), row.mediaType(),
+                        row.bytes(), State.BOUND, AttachmentHttpSupport.path(caller, row.attachmentId()) + "/content"));
+            }
+        }
         if (result.size() != resourceIds.size()) throw notFound();
         result.replaceAll((id, files) -> List.copyOf(files));
         return Map.copyOf(result);
@@ -209,17 +181,9 @@ public class AttachmentBindingService {
         var scope = authorizer.authorizeIntent(caller, new IntentRequest(Purpose.SUPPORT_CONVERSATION_MESSAGE,
                 target.parentId(), null, null, null, 0));
         if (!scope.farmId().equals(target.farmId())) throw notFound();
-        boolean owned = Boolean.TRUE.equals(jdbc.queryForObject("""
-                SELECT EXISTS(SELECT 1 FROM support_messages m JOIN support_conversations c ON c.id=m.conversation_id
-                    WHERE m.id=? AND c.id=? AND c.farm_id=? AND m.sender_user_id=? AND m.command_scope=?
-                        AND (?=false OR c.opened_by=m.sender_user_id))
-                """, Boolean.class, target.resourceId(), target.parentId(), target.farmId(), caller.userId(),
-                draftId == null ? "MESSAGE" : "CREATE", draftId != null));
+        boolean owned = conversations.ownsMessage(target, caller.userId(), draftId);
         if (!owned) throw notFound();
-        List<UUID> existing = jdbc.query("""
-                SELECT attachment_id FROM support_conversation_attachment_links
-                WHERE farm_id=? AND message_id=? AND draft_id IS NOT DISTINCT FROM ? ORDER BY position
-                """, (row, number) -> row.getObject(1, UUID.class), target.farmId(), target.resourceId(), draftId);
+        List<UUID> existing = conversations.boundIds(target, draftId);
         if (!existing.isEmpty()) {
             if (!existing.equals(ids)) throw conflict();
             return supportConversationFiles(caller, List.of(target.resourceId())).get(target.resourceId());
@@ -245,30 +209,16 @@ public class AttachmentBindingService {
         }
         if (total > 20L * 1024 * 1024) throw new AppException(ErrorCode.INVALID_INPUT, "Attachments exceed the message byte limit");
         if (draftId != null) {
-            jdbc.update("""
-                    INSERT INTO support_conversation_draft_consumptions(draft_id,farm_id,uploader_id,purpose,conversation_id)
-                    VALUES (?,?,?,'SUPPORT_CONVERSATION_CREATE',?)
-                    """, draftId, target.farmId(), caller.userId(), target.parentId());
-            int consumed = jdbc.update("""
-                    UPDATE attachment_drafts SET consumed_at=clock_timestamp()
-                    WHERE id=? AND consumed_at IS NULL AND expires_at>clock_timestamp()
-                    """, draftId);
+            conversations.insertDraftConsumption(target, caller.userId(), draftId);
+            int consumed = manifests.consumeDraft(draftId);
             if (consumed != 1) throw conflict();
         }
         List<FileSummary> result = new ArrayList<>();
         for (int position = 0; position < ids.size(); position++) {
             Manifest file = files.get(ids.get(position));
-            jdbc.update("INSERT INTO attachment_bindings(attachment_id,farm_id,purpose) VALUES (?,?,?)", file.id(), target.farmId(), origin.name());
-            jdbc.update("""
-                    INSERT INTO support_conversation_attachment_links(attachment_id,farm_id,uploader_id,purpose,
-                        conversation_id,message_id,message_scope,source_conversation_id,draft_id,position)
-                    VALUES (?,?,?,?,?,?,?,?,?,?)
-                    """, file.id(), target.farmId(), caller.userId(), origin.name(), target.parentId(), target.resourceId(),
-                    draftId == null ? "MESSAGE" : "CREATE", draftId == null ? target.parentId() : null, draftId, position);
-            int bound = jdbc.update("""
-                    UPDATE attachments SET state='BOUND',version=version+1,io_token=NULL,io_lease_until=NULL,updated_at=clock_timestamp()
-                    WHERE id=? AND farm_id=? AND state='READY' AND expires_at>clock_timestamp()
-                    """, file.id(), target.farmId());
+            manifests.recordBinding(file.id(), target.farmId(), origin);
+            conversations.insertLink(target, caller.userId(), file.id(), origin, draftId, position);
+            int bound = manifests.bindReady(file.id(), target.farmId());
             if (bound != 1) throw conflict();
             result.add(new FileSummary(file.id(), file.fileName(), file.verifiedMediaType(), file.actualBytes(), State.BOUND,
                     AttachmentHttpSupport.path(caller, file.id()) + "/content"));
@@ -281,30 +231,15 @@ public class AttachmentBindingService {
                 || new HashSet<>(resourceIds).size() != resourceIds.size()) throw new AppException(ErrorCode.INVALID_INPUT);
         authorizer.authorizeSupportRead(caller);
         if (resourceIds.isEmpty()) return Map.of();
-        boolean admin = caller.channel() == AccessChannel.ADMIN;
-        String acl = admin ? "" : """
-                AND c.farm_id=? AND c.opened_by=? AND EXISTS(SELECT 1 FROM farm_memberships u JOIN farms f ON f.id=u.farm_id
-                    WHERE u.farm_id=c.farm_id AND u.user_id=c.opened_by AND u.status='ACTIVE' AND f.status='ACTIVE')
-                """;
-        String placeholders = resourceIds.stream().map(ignored -> "?").collect(Collectors.joining(","));
-        List<Object> parameters = new ArrayList<>(resourceIds);
-        if (!admin) { parameters.add(caller.farmId()); parameters.add(caller.userId()); }
         Map<UUID, List<FileSummary>> result = new LinkedHashMap<>();
-        jdbc.query("""
-                SELECT m.id AS resource_id,a.id AS attachment_id,a.file_name,a.verified_media_type,a.actual_bytes,a.state
-                FROM support_messages m JOIN support_conversations c ON c.id=m.conversation_id
-                LEFT JOIN support_conversation_attachment_links l ON l.message_id=m.id AND l.farm_id=c.farm_id
-                LEFT JOIN attachments a ON a.id=l.attachment_id AND a.farm_id=l.farm_id
-                WHERE m.id IN (%s) %s ORDER BY m.id,l.position
-                """.formatted(placeholders, acl), row -> {
-                    List<FileSummary> files = result.computeIfAbsent(row.getObject("resource_id", UUID.class), ignored -> new ArrayList<>());
-                    UUID file = row.getObject("attachment_id", UUID.class);
-                    if (file != null) {
-                        if (!State.BOUND.name().equals(row.getString("state"))) throw conflict();
-                        files.add(new FileSummary(file, row.getString("file_name"), row.getString("verified_media_type"),
-                                row.getLong("actual_bytes"), State.BOUND, AttachmentHttpSupport.path(caller, file) + "/content"));
-                    }
-                }, parameters.toArray());
+        for (AttachmentMessageRow row : conversations.messageRows(caller, resourceIds)) {
+            List<FileSummary> files = result.computeIfAbsent(row.resourceId(), ignored -> new ArrayList<>());
+            if (row.attachmentId() != null) {
+                if (!State.BOUND.name().equals(row.state())) throw conflict();
+                files.add(new FileSummary(row.attachmentId(), row.fileName(), row.mediaType(),
+                        row.bytes(), State.BOUND, AttachmentHttpSupport.path(caller, row.attachmentId()) + "/content"));
+            }
+        }
         if (result.size() != resourceIds.size()) throw notFound();
         result.replaceAll((id, files) -> List.copyOf(files));
         return Map.copyOf(result);

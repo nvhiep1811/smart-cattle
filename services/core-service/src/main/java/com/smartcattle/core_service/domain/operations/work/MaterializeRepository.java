@@ -15,6 +15,18 @@ public class MaterializeRepository {
     private final WorkTimeRepository times;
     public record Source(UUID id,boolean feed,LocalDate first,LocalDate last,LocalTime time,UUID assignee) {}
 
+    public List<UUID> activeFarmIds() {
+        return jdbc.queryForList("SELECT id FROM farms WHERE status = 'ACTIVE'", UUID.class);
+    }
+    public List<String> farmStatusesForUpdate(UUID farmId) {
+        return jdbc.query("SELECT status FROM farms WHERE id=? FOR UPDATE",
+                (rs, rowNum) -> rs.getString("status"), farmId);
+    }
+    public UUID activeOwner(UUID farmId) {
+        return jdbc.query("SELECT user_id FROM farm_memberships WHERE farm_id=? AND farm_role='FARM_OWNER' AND status='ACTIVE' LIMIT 1",
+                (rs, rowNum) -> rs.getObject("user_id", UUID.class), farmId).stream().findFirst().orElse(null);
+    }
+
     /** At most 1001 rows: the extra row is an overflow sentinel, before expanding dates. */
     public List<Source> sources(UUID farm,UUID worker,LocalDate from,LocalDate to) {
         return querySources(farm,worker,from,to,null,false);

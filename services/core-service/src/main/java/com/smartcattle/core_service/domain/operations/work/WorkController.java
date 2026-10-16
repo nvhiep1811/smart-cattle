@@ -1,7 +1,7 @@
 package com.smartcattle.core_service.domain.operations.work;
 import com.smartcattle.core_service.common.ApiResponse;
 import com.smartcattle.core_service.common.paging.PageResponse;
-import com.smartcattle.core_service.domain.operations.work.WorkService.WorkTask;
+import com.smartcattle.core_service.domain.operations.work.WorkTask;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 import java.util.UUID;

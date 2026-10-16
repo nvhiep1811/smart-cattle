@@ -1,6 +1,7 @@
 package com.smartcattle.core_service.domain.subscription.service;
 
 import com.smartcattle.core_service.integration.payment.PayOsClient;
+import com.smartcattle.core_service.domain.subscription.dto.PaymentDispatchDtos.Ticket;
 import java.net.URI;
 import java.util.UUID;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -18,7 +19,7 @@ public final class PaymentDispatchCoordinator {
         this.cancelUrl = cancelUrl; this.returnUrl = returnUrl;
     }
 
-    public PaymentDispatchService.Ticket dispatch(UUID farm, UUID order) {
+    public Ticket dispatch(UUID farm, UUID order) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new IllegalStateException("Payment dispatch must run outside caller transaction");
         }

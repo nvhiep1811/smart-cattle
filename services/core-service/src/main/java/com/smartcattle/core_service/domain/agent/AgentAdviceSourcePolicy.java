@@ -18,6 +18,7 @@ import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.Comparator;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -66,15 +67,55 @@ public class AgentAdviceSourcePolicy {
     public void requireVisibleInTransaction(UUID farm, UUID actor, AdviceData data, List<SourceRef> sources) { check(farm, actor, data, sources); }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.READ_COMMITTED, timeout = 30)
+    public void requireReadVisible(UUID farm, UUID actor, String tool, Object data, List<SourceRef> sources) {
+        requireTool(tool);
+        checkSources(farm, actor, tool, readSources(tool, data, sources));
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void requireReadVisibleInTransaction(UUID farm, UUID actor, String tool, Object data, List<SourceRef> sources) {
+        requireTool(tool);
+        checkSources(farm, actor, tool, readSources(tool, data, sources));
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.READ_COMMITTED, timeout = 30)
     public void requireHistoryVisible(UUID farm, UUID actor, List<Message> messages) {
-        // Legacy messages retain their existing policy. All new snapshots share one grant,
-        // with the farm lock acquired before source locks and held until every check finishes.
-        if (messages.stream().noneMatch(m -> m.kind() == ReplyKind.ADVICE && m.data() != null)) return;
+        // All protected snapshots share one grant, including cattle reads saved before reply_kind.
+        // Acquire the farm lock before source locks and hold it until every check finishes.
+        if (messages.stream().noneMatch(m -> isReadSnapshot(m) || m.kind() == ReplyKind.ADVICE && m.data() != null)) return;
         authorize(farm, actor, null);
         for (Message message : messages) {
-            if (message.kind() == ReplyKind.ADVICE && message.data() != null)
+            if (isReadSnapshot(message))
+                requireReadVisibleInTransaction(farm, actor, message.toolName(), message.data(), message.sources());
+            else if (message.kind() == ReplyKind.ADVICE && message.data() != null)
                 check(farm, actor, decode(message.data()), message.sources());
         }
+    }
+
+    private static boolean isReadSnapshot(Message message) {
+        return message.kind() == ReplyKind.READ
+                || message.kind() == null && message.toolName() != null && message.data() != null;
+    }
+
+    /** Older cattle snapshots predate source references; recover IDs from the saved payload, never redispatch. */
+    private List<SourceRef> readSources(String tool, Object data, List<SourceRef> sources) {
+        if (!Set.of("cattle.get", "cattle.list", "cattle.growth").contains(tool)) return sources;
+        try {
+            var tree = JSON.valueToTree(data);
+            List<SourceRef> derived = new ArrayList<>();
+            if ("cattle.get".equals(tool)) {
+                derived.add(new SourceRef("CATTLE", UUID.fromString(tree.path("id").asText())));
+            } else {
+                var items = tree.path("items");
+                if (!items.isArray() || items.size() > 10) throw forbidden();
+                String type = "cattle.growth".equals(tool) ? "GROWTH_RECORD" : "CATTLE";
+                for (var item : items) derived.add(new SourceRef(type, UUID.fromString(item.path("id").asText())));
+            }
+            if (sources != null && !sources.isEmpty() && !new HashSet<>(sources).equals(new HashSet<>(derived)))
+                throw forbidden();
+            return derived;
+        } catch (AppException exception) { throw exception; }
+        catch (RuntimeException malformed) { throw forbidden(); }
     }
 
     private void check(UUID farm, UUID actor, AdviceData snapshot, List<SourceRef> sources) {
@@ -87,10 +128,16 @@ public class AgentAdviceSourcePolicy {
             cited.add(fact.source());
         }
         if (!cited.equals(new HashSet<>(sources))) throw forbidden();
-        Actor current = authorize(farm, actor, data.contextTool());
+        checkSources(farm, actor, data.contextTool(), sources);
+    }
+
+    private void checkSources(UUID farm, UUID actor, String tool, List<SourceRef> sources) {
+        if (sources == null || sources.size() > 10 || sources.stream().anyMatch(s -> s == null || s.resourceId() == null || s.resourceType() == null)
+                || new HashSet<>(sources).size() != sources.size()) throw forbidden();
+        Actor current = authorize(farm, actor, tool);
         for (SourceRef source : sources.stream().sorted(Comparator.comparing(SourceRef::resourceType)
                 .thenComparing(SourceRef::resourceId)).toList()) {
-            Rule rule = rule(data.contextTool(), source.resourceType());
+            Rule rule = rule(tool, source.resourceType());
             if (rule == null) throw forbidden();
             if (rule.table().equals("farms")) {
                 if (!farm.equals(source.resourceId())) throw forbidden();

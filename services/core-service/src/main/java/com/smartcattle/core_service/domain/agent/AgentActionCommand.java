@@ -5,7 +5,7 @@ import com.smartcattle.core_service.domain.operations.care.CareDtos;
 import com.smartcattle.core_service.domain.operations.feed.FeedDtos;
 import com.smartcattle.core_service.domain.operations.vaccination.VaccinationDtos;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos;
-import com.smartcattle.core_service.domain.sales.SalePlanDtos;
+import com.smartcattle.core_service.domain.sales.dto.SalePlanDtos;
 
 /** The closed set of proposal payloads. A model-supplied class or method name is never dispatched. */
 public sealed interface AgentActionCommand permits AgentActionCommand.CareSchedule,

@@ -3,12 +3,12 @@ package com.smartcattle.core_service.domain.operations.work;
 import com.smartcattle.core_service.common.tenant.TenantContext;
 import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
 import com.smartcattle.core_service.domain.farm.entity.FarmRole;
-import com.smartcattle.core_service.domain.notifications.WorkNotificationRepository;
+import com.smartcattle.core_service.domain.notifications.repository.WorkNotificationRepository;
 import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
 import com.smartcattle.core_service.domain.operations.shared.OperationsNotFoundException;
 import com.smartcattle.core_service.domain.operations.shared.OperationsPolicy;
 import com.smartcattle.core_service.domain.operations.shared.OperationsRepository;
-import com.smartcattle.core_service.domain.operations.work.WorkService.WorkTask;
+import com.smartcattle.core_service.domain.operations.work.WorkTask;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.CancelRequest;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.CompleteRequest;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.CreateRequest;
@@ -20,7 +20,6 @@ import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.Window;
 import com.smartcattle.core_service.domain.operations.shared.OperationsChangePublisher;
 import com.smartcattle.core_service.common.sync.ScopeVersionUpdater;
 import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,7 +41,6 @@ public class WorkTaskLifecycleService {
     private final OperationsPolicy policy;
     private final CattleCommandGuard guard;
     private final TenantContext tenant;
-    private final JdbcTemplate jdbc;
     private final OperationsClock clock;
     private final WorkNotificationRepository notifications;
     private final OperationsChangePublisher sync;
@@ -61,8 +59,7 @@ public class WorkTaskLifecycleService {
                     "assigned_membership_id",request.assignedMembershipId(),"status","PLANNED","created_by",actor));
             var plan=timeService.planStandaloneAssignment(farm,id,request.assignedMembershipId(),window,0L);
             var slot=times.reserveStandaloneSlot(plan,window);
-            jdbc.update("update work_tasks set time_slot_id=?,timing_state='RESERVED',planned_starts_at=?,planned_ends_at=?,time_plan_version=? where farm_id=? and id=?",
-                    slot.id(),window.startsAt(),window.endsAt(),plan.version(),farm,id);
+            tasks.reserveInitialTiming(farm,id,slot.id(),window,plan.version());
             scopes.touch(farm,request.assignedMembershipId());var result=tasks.get(farm,id);
             operations.audit(farm,actor,"CREATE",WORK_TASK,id,auditJson.writeValueAsString(Map.of("after",result)));
             notifications.assigned(farm,id);sync.workTask(actor,result);return result;
@@ -72,11 +69,7 @@ public class WorkTaskLifecycleService {
     @Transactional(propagation=Propagation.MANDATORY)
     public WorkTask requireCurrentTaskAccess(UUID farm,UUID id) {
         UUID actor=guard.authorize(farm,false);
-        var role=jdbc.queryForObject("""
-                select m.farm_role from farm_memberships m join users u on u.id=m.user_id
-                join farms f on f.id=m.farm_id where m.farm_id=? and m.user_id=?
-                and m.status='ACTIVE' and u.enabled=true and f.status='ACTIVE'
-                """,String.class,farm,actor);
+        var role=tasks.currentActorRole(farm,actor);
         var task=tasks.get(farm,id);
         if(!FarmRole.FARM_OWNER.name().equals(role)&&!task.assignedMembershipId().equals(tenant.getMembershipId()))
             throw new OperationsNotFoundException();

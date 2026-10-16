@@ -3,6 +3,7 @@ package com.smartcattle.core_service.domain.subscription.service;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.subscription.dto.PaymentCheckoutDto;
+import com.smartcattle.core_service.domain.subscription.dto.PaymentDispatchDtos.Ticket;
 import com.smartcattle.core_service.integration.payment.PayOsClient;
 import com.smartcattle.core_service.integration.payment.PayOsQueryClient;
 import java.util.UUID;
@@ -28,7 +29,7 @@ public class PaymentCheckoutService {
         return map(coordinator.reconcile(farmId, orderId));
     }
 
-    private PaymentCheckoutDto map(PaymentDispatchService.Ticket ticket) {
+    private PaymentCheckoutDto map(Ticket ticket) {
         PayOsClient.CreateLink request = ticket.request();
         PayOsClient.PaymentLink link = ticket.link();
         PayOsQueryClient.Observation observation = ticket.observation();

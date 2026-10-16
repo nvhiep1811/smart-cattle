@@ -6,7 +6,7 @@ import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
 import com.smartcattle.core_service.domain.farm.entity.FarmRole;
 import com.smartcattle.core_service.domain.operations.shared.OperationsNotFoundException;
 import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.JdbcTemplate;
+import com.smartcattle.core_service.domain.operations.expense.ExpenseRepository.Reference;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.UUID;
@@ -22,7 +22,6 @@ public class ExpenseService {
     private final CattleCommandGuard guard;
     private final ExpenseRepository repo;
     private final TenantContext tenant;
-    private final JdbcTemplate jdbc;
 
     @Transactional
     public Expense create(UUID farm,String key,CreateRequest r) {
@@ -31,9 +30,9 @@ public class ExpenseService {
             // Assignment authorization is mandatory even when the requested scope is farm-wide.
             if(tenant.getRole()!=FarmRole.FARM_OWNER && r.workTaskId()==null)throw new AppException(ErrorCode.FORBIDDEN);
             valid((r.barnId()==null?0:1)+(r.cattleId()==null?0:1)+(r.productionBatchId()==null?0:1)<=1,"At most one expense scope");
-            reference(farm,"barns",r.barnId());reference(farm,"cattle",r.cattleId());
-            reference(farm,"production_batches",r.productionBatchId());reference(farm,"feed_types",r.feedTypeId());
-            reference(farm,"medications",r.medicationId());
+            reference(farm,Reference.BARN,r.barnId());reference(farm,Reference.CATTLE,r.cattleId());
+            reference(farm,Reference.PRODUCTION_BATCH,r.productionBatchId());reference(farm,Reference.FEED_TYPE,r.feedTypeId());
+            reference(farm,Reference.MEDICATION,r.medicationId());
             if(r.workTaskId()!=null && !repo.assignedScope(farm,actor,tenant.getRole()==FarmRole.FARM_OWNER,r))
                 throw new AppException(ErrorCode.FORBIDDEN,"Expense must match a current assigned task scope");
             UUID id=UUID.randomUUID();repo.create(farm,id,actor,r);repo.audit(farm,id,actor,"CREATE",null);
@@ -83,10 +82,8 @@ public class ExpenseService {
         valid(from!=null&&to!=null&&from.isBefore(to)&&ChronoUnit.DAYS.between(from,to)<=366,"Total period must be [from,to) and at most 366 days");
         return new Total(from,to,repo.total(farm,from,to));
     }
-    private void reference(UUID farm,String table,UUID id) {
+    private void reference(UUID farm,Reference reference,UUID id) {
         if(id==null)return;
-        // table is an internal literal, never a request field. SOLD/EXITED are valid financial targets.
-        if(!Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from "+table+" where farm_id=? and id=?"+
-                (table.equals("cattle")?" and deleted_at is null":"")+")",Boolean.class,farm,id)))throw new OperationsNotFoundException();
+        if(!repo.referenceExists(farm,reference,id))throw new OperationsNotFoundException();
     }
 }

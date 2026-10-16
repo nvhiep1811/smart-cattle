@@ -2,7 +2,7 @@ package com.smartcattle.core_service;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
-import com.smartcattle.core_service.domain.operations.work.WorkService.WorkTask;
+import com.smartcattle.core_service.domain.operations.work.WorkTask;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskRequestDecoder;
 import com.smartcattle.core_service.domain.operations.work.WorkTimeConflictException;
 import java.util.HashMap;

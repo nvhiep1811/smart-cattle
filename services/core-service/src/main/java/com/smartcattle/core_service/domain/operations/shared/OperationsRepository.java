@@ -5,6 +5,7 @@ import com.smartcattle.core_service.common.paging.PageResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import java.time.LocalDate;
 import java.util.*;
 import com.fasterxml.jackson.core.JsonProcessingException;
 
@@ -21,6 +22,11 @@ public class OperationsRepository {
     }
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
+    public LocalDate cattleEntryDate(UUID farm,UUID cattle) {
+        return jdbc.query("select entry_date from cattle_intake_records where farm_id=? and cattle_id=?",
+                (r,n)->r.getObject(1,LocalDate.class),farm,cattle)
+                .stream().findFirst().orElseThrow(OperationsNotFoundException::new);
+    }
     public <T> T get(Table table,UUID farm,UUID id,Class<T> type) {
         var rows=jdbc.query("select "+rowExpression(table)+" from "+table.sql+" t where farm_id=? and id=?",(r,n)->decode(r.getString(1),type),farm,id);
         return rows.stream().findFirst().orElseThrow(OperationsNotFoundException::new);

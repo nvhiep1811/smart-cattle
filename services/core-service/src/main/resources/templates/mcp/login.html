@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Đăng nhập SmartCattle</title></head>
+<body><main><h1>Đăng nhập SmartCattle</h1><p>Đăng nhập để chọn trang trại và cấp quyền cho ứng dụng AI. Tài khoản và mật khẩu là tài khoản SmartCattle hiện có.</p>
+<p th:if="${failed}" role="alert">Chưa thể đăng nhập. Vui lòng kiểm tra thông tin hoặc thử lại sau.</p>
+<p th:if="${authenticated}" role="status">Bạn đã đăng nhập. Hãy quay lại ứng dụng AI để tiếp tục kết nối.</p>
+<form th:action="${base + '/mcp/login'}" method="post"><input type="hidden" th:name="${csrf.parameterName}" th:value="${csrf.token}">
+<p><label for="username">Tên đăng nhập hoặc email</label><br><input id="username" name="username" type="text" autocomplete="username" maxlength="254" required></p>
+<p><label for="password">Mật khẩu</label><br><input id="password" name="password" type="password" autocomplete="current-password" maxlength="128" required></p>
+<button type="submit">Đăng nhập</button></form><p>Không cung cấp mật khẩu hoặc mã đăng nhập cho ứng dụng AI.</p></main></body></html>

@@ -9,7 +9,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import com.smartcattle.core_service.domain.sales.SalePreviewRetentionService;
+import com.smartcattle.core_service.domain.sales.service.SalePreviewRetentionService;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.*;

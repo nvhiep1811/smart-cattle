@@ -3,7 +3,7 @@ package com.smartcattle.core_service.domain.sync;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.GrowthRequest;
-import com.smartcattle.core_service.domain.cattle.service.CattleNotFoundException;
+import com.smartcattle.core_service.domain.cattle.exception.CattleNotFoundException;
 import com.smartcattle.core_service.domain.operations.care.CareDtos;
 import com.smartcattle.core_service.domain.operations.feed.FeedDtos;
 import com.smartcattle.core_service.domain.operations.shared.OperationsNotFoundException;

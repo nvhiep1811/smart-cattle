@@ -2,6 +2,7 @@ package com.smartcattle.core_service;
 
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementPolicyCodec;
 import com.smartcattle.core_service.domain.subscription.entitlement.LegacyEntitlementReviewService;
+import com.smartcattle.core_service.domain.subscription.entitlement.LegacyEntitlementReviewRepository;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.boot.flyway.autoconfigure.FlywayMigrationStrategy;
@@ -32,7 +33,7 @@ public class EntitlementEnforceTestConfiguration {
             new TransactionTemplate(new DataSourceTransactionManager(jdbc.getDataSource())).executeWithoutResult(tx -> {
                 jdbc.queryForList("SELECT id FROM service_plans WHERE is_default OR (status='ACTIVE' AND price>0)", UUID.class)
                         .forEach(plan -> EntitlementTestFixtures.configure(jdbc, plan));
-                new LegacyEntitlementReviewService(jdbc, new EntitlementPolicyCodec()).review();
+                new LegacyEntitlementReviewService(new LegacyEntitlementReviewRepository(jdbc), new EntitlementPolicyCodec()).review();
             });
         };
     }

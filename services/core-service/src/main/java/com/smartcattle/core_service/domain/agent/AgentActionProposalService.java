@@ -11,6 +11,7 @@ import com.smartcattle.core_service.domain.agent.AgentActionProposalRepository.P
 import com.smartcattle.core_service.domain.agent.AgentActionDraftService.Admission;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.Capability;
 import com.smartcattle.core_service.domain.subscription.entitlement.SubscriptionFeatureGuard;
+import com.smartcattle.core_service.domain.business_tool.service.SharedProposalLifecycle;
 import java.util.UUID;
 import java.util.Objects;
 import org.springframework.beans.factory.annotation.Value;
@@ -25,6 +26,7 @@ public class AgentActionProposalService {
     private final CareScheduleProposalPolicy policy;
     private final AgentActionToolRegistry registry;
     private final SubscriptionFeatureGuard features;
+    private final SharedProposalLifecycle lifecycle;
 
     private final boolean actionsEnabled;
 
@@ -32,6 +34,7 @@ public class AgentActionProposalService {
                                       AgentActionProposalRepository proposals, CareScheduleProposalPolicy policy,
                                       AgentActionToolRegistry registry,
                                       SubscriptionFeatureGuard features,
+                                      SharedProposalLifecycle lifecycle,
                                       @Value("${APP_AGENT_ACTIONS_ENABLED:false}") boolean actionsEnabled) {
         this.access = access;
         this.conversations = conversations;
@@ -39,6 +42,7 @@ public class AgentActionProposalService {
         this.policy = policy;
         this.registry = registry;
         this.features = features;
+        this.lifecycle = lifecycle;
         this.actionsEnabled = actionsEnabled;
     }
 
@@ -108,19 +112,7 @@ public class AgentActionProposalService {
         UUID actorId = actor(farmId);
         ProposalRow row = proposals.lockOwned(farmId, actorId, proposalId);
         requireToolRole(farmId, row);
-        if ("CONFIRMED_PENDING_EXECUTION".equals(row.confirmationStatus())) return response(row);
-        if (!"PENDING".equals(row.confirmationStatus())) throw conflict();
-        if (row.expired()) {
-            expire(row, actorId);
-            throw new AgentActionProposalExpiredException();
-        }
-        registry.validateStored(row, actorId);
-        features.requireCapability(farmId, Capability.AI_AGENT);
-        if (!proposals.trySetDecisionStatus(row.id(), "CONFIRMED_PENDING_EXECUTION")) {
-            expire(row, actorId);
-            throw new AgentActionProposalExpiredException();
-        }
-        proposals.appendEvent(row.id(), actorId, "CONFIRM");
+        lifecycle.confirm(row, actorId, () -> features.requireCapability(farmId, Capability.AI_AGENT));
         return response(proposals.findOwned(farmId, actorId, row.id()));
     }
 
@@ -129,17 +121,7 @@ public class AgentActionProposalService {
         UUID actorId = actor(farmId);
         ProposalRow row = proposals.lockOwned(farmId, actorId, proposalId);
         requireToolRole(farmId, row);
-        if ("REJECTED".equals(row.confirmationStatus())) return response(row);
-        if (!"PENDING".equals(row.confirmationStatus())) throw conflict();
-        if (row.expired()) {
-            expire(row, actorId);
-            throw new AgentActionProposalExpiredException();
-        }
-        if (!proposals.trySetDecisionStatus(row.id(), "REJECTED")) {
-            expire(row, actorId);
-            throw new AgentActionProposalExpiredException();
-        }
-        proposals.appendEvent(row.id(), actorId, "REJECT");
+        lifecycle.reject(row, actorId);
         return response(proposals.findOwned(farmId, actorId, row.id()));
     }
 
@@ -162,15 +144,6 @@ public class AgentActionProposalService {
             case "feeding_log.create", "care_record.create", "vaccination_record.create" -> actor(farmId);
             default -> throw new AppException(ErrorCode.INVALID_INPUT, "Unknown action tool");
         }
-    }
-
-    private void expire(ProposalRow row, UUID actorId) {
-        proposals.setStatus(row.id(), "EXPIRED");
-        proposals.appendEvent(row.id(), actorId, "EXPIRE");
-    }
-
-    private AppException conflict() {
-        return new AppException(ErrorCode.CONFLICT, "Proposal decision conflicts with current state");
     }
 
     ProposalResponse response(ProposalRow row) {

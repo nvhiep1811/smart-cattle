@@ -2,7 +2,7 @@ package com.smartcattle.core_service;
 
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.operations.care.CareDtos.Priority;
-import com.smartcattle.core_service.domain.operations.work.WorkService.WorkTask;
+import com.smartcattle.core_service.domain.operations.work.WorkTask;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.CreateRequest;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskLifecycleService;
 import org.springframework.beans.factory.annotation.Autowired;

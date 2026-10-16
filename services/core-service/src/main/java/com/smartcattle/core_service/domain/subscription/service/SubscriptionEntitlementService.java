@@ -1,5 +1,8 @@
 package com.smartcattle.core_service.domain.subscription.service;
 
+import com.smartcattle.core_service.domain.subscription.repository.SubscriptionEntitlementRepository;
+import com.smartcattle.core_service.domain.subscription.repository.SubscriptionEntitlementRepository.Active;
+import com.smartcattle.core_service.domain.subscription.repository.SubscriptionEntitlementRepository.ScheduledChange;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.subscription.repository.PaymentSettlementRepository.PendingSettlement;
@@ -15,7 +18,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,7 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class SubscriptionEntitlementService {
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
-    private final JdbcTemplate jdbc;
+    private final SubscriptionEntitlementRepository queries;
     private final SubscriptionLifecycleEmailPublisher emails;
     private final EntitlementTermRepository terms;
 
@@ -38,19 +40,8 @@ public class SubscriptionEntitlementService {
         if (settlement.paidAmount() != settlement.expectedAmount() || !"VND".equals(settlement.currency())) {
             throw new AppException(ErrorCode.CONFLICT, "Verified payment does not match the order");
         }
-        jdbc.queryForObject("SELECT id FROM farms WHERE id=? FOR UPDATE", UUID.class, settlement.farmId());
-        Active active = jdbc.query("""
-                SELECT s.id,s.service_plan_id,s.started_at,s.expires_at,p.is_default
-                FROM farm_subscriptions s
-                JOIN service_plans p ON p.id=s.service_plan_id
-                WHERE s.farm_id=? AND s.status='ACTIVE'
-                FOR UPDATE
-                """,
-                (rs, row) -> new Active(rs.getObject("id", UUID.class), rs.getObject("service_plan_id", UUID.class),
-                        rs.getTimestamp("started_at").toInstant(),
-                        rs.getTimestamp("expires_at") == null ? null : rs.getTimestamp("expires_at").toInstant(),
-                        rs.getBoolean("is_default")),
-                settlement.farmId()).stream().findFirst().orElse(null);
+        queries.lockFarm(settlement.farmId());
+        Active active = queries.lockActive(settlement.farmId()).stream().findFirst().orElse(null);
 
         int months = settlement.offer().billingPeriodMonths() == null ? 0 : settlement.offer().billingPeriodMonths();
         if (months < 1 || settlement.offer().price() == null || settlement.offer().price().signum() <= 0) {
@@ -66,16 +57,9 @@ public class SubscriptionEntitlementService {
         }
         // A successful later payment takes precedence over an earlier cancellation.
         // The farm lock above serializes this with request/activation transactions.
-        List<UUID> superseded = jdbc.query("""
-                UPDATE farm_subscription_cancellations
-                SET status='SUPERSEDED',resolution='PAYMENT_APPLIED',resolved_at=?
-                WHERE farm_id=? AND status='SCHEDULED'
-                RETURNING id
-                """, (rs, row) -> rs.getObject(1, UUID.class), Timestamp.from(now), settlement.farmId());
+        List<UUID> superseded = queries.supersedeCancellations(Timestamp.from(now), settlement.farmId());
         for (UUID cancellationId : superseded) {
-            Instant effectiveAt = jdbc.queryForObject(
-                    "SELECT effective_at FROM farm_subscription_cancellations WHERE id=?",
-                    Timestamp.class, cancellationId).toInstant();
+            Instant effectiveAt = queries.cancellationEffectiveAt(cancellationId).toInstant();
             emails.cancellationResolved(settlement.farmId(), cancellationId, "SUPERSEDED", effectiveAt);
         }
     }
@@ -93,11 +77,7 @@ public class SubscriptionEntitlementService {
         boolean elapsedBasis = active.id().equals(basis)
                 && active.expiresAt() != null && !active.expiresAt().isAfter(now);
         if (!active.defaultPlan() && !elapsedBasis) return false;
-        boolean cancelledBasis = Boolean.TRUE.equals(jdbc.queryForObject("""
-                SELECT EXISTS(SELECT 1 FROM farm_subscription_cancellations
-                WHERE farm_id=? AND subscription_id=? AND effective_at<=?
-                  AND ((status='APPLIED' AND ?=true) OR (status='SCHEDULED' AND ?=true)))
-                """, Boolean.class, settlement.farmId(), basis, Timestamp.from(now),
+        boolean cancelledBasis = Boolean.TRUE.equals(queries.hasCancelledBasis(settlement.farmId(), basis, Timestamp.from(now),
                 active.defaultPlan(), elapsedBasis));
         if (!cancelledBasis) return false;
         // A verified payment arriving after cancellation must not lose purchased
@@ -128,21 +108,13 @@ public class SubscriptionEntitlementService {
         // Only the persisted, still-current expired basis may recover; never replace another paid term.
         Instant renewalStart = active.expiresAt().isAfter(now) ? active.expiresAt() : now;
         Instant renewedExpiry = plusMonths(renewalStart, months);
-        jdbc.update("UPDATE farm_subscriptions SET expires_at=? WHERE id=? AND status='ACTIVE'",
-                Timestamp.from(renewedExpiry), active.id());
+        queries.extendActive(Timestamp.from(renewedExpiry), active.id());
 
         Duration extension = Duration.between(active.expiresAt(), renewedExpiry);
         terms.shiftScheduled(settlement.farmId(), extension);
-        List<ScheduledChange> scheduledChanges = jdbc.query("""
-                        SELECT id,effective_at,expires_at FROM farm_subscription_changes
-                        WHERE farm_id=? AND status='SCHEDULED' FOR UPDATE
-                        """,
-                (rs, row) -> new ScheduledChange(rs.getObject("id", UUID.class),
-                        rs.getTimestamp("effective_at").toInstant(), rs.getTimestamp("expires_at").toInstant()),
-                settlement.farmId());
+        List<ScheduledChange> scheduledChanges = queries.lockScheduledChanges(settlement.farmId());
         for (ScheduledChange change : scheduledChanges) {
-            jdbc.update("UPDATE farm_subscription_changes SET effective_at=?,expires_at=? WHERE id=? AND status='SCHEDULED'",
-                    Timestamp.from(change.effectiveAt().plus(extension)),
+            queries.shiftScheduledChange(Timestamp.from(change.effectiveAt().plus(extension)),
                     Timestamp.from(change.expiresAt().plus(extension)), change.id());
         }
         appendPolicy(settlement, active.id(), renewalStart, renewedExpiry);
@@ -154,37 +126,23 @@ public class SubscriptionEntitlementService {
                 || settlement.planId().equals(active.planId()))
             throw conflict("The plan change basis is no longer active");
         Instant effectiveAt = active.expiresAt().isAfter(now) ? active.expiresAt() : now;
-        Timestamp queuedExpiry = jdbc.queryForObject("""
-                SELECT MAX(expires_at) FROM farm_subscription_changes
-                WHERE farm_id=? AND status='SCHEDULED'
-                """, Timestamp.class, settlement.farmId());
+        Timestamp queuedExpiry = queries.queuedExpiry(settlement.farmId());
         if (queuedExpiry != null && queuedExpiry.toInstant().isAfter(effectiveAt)) {
             effectiveAt = queuedExpiry.toInstant();
         }
-        jdbc.update(
-                """
-                        INSERT INTO farm_subscription_changes(id,farm_id,source_order_id,service_plan_id,effective_at,expires_at,status,created_at)
-                        VALUES (?,?,?,?,?,?,'SCHEDULED',?)
-                        ON CONFLICT (source_order_id) DO NOTHING
-                        """,
-                UUID.randomUUID(), settlement.farmId(), settlement.orderId(), settlement.planId(),
-                Timestamp.from(effectiveAt), Timestamp.from(plusMonths(effectiveAt, months)),
-                Timestamp.from(now));
+        queries.insertScheduledChange(UUID.randomUUID(), settlement.farmId(), settlement.orderId(), settlement.planId(),
+                Timestamp.from(effectiveAt), Timestamp.from(plusMonths(effectiveAt, months)), Timestamp.from(now));
         appendPolicy(settlement, null, effectiveAt, plusMonths(effectiveAt, months));
     }
 
     private void expire(Active active, Instant now) {
         Instant expiresAt = now.isAfter(active.startedAt()) ? now : active.startedAt().plus(1, ChronoUnit.MICROS);
-        jdbc.update("UPDATE farm_subscriptions SET status='EXPIRED',expires_at=? WHERE id=? AND status='ACTIVE'",
-                Timestamp.from(expiresAt), active.id());
+        queries.expireActive(Timestamp.from(expiresAt), active.id());
     }
 
     private UUID insertActive(UUID farmId, UUID planId, Instant startedAt, Instant expiresAt) {
         UUID id = UUID.randomUUID();
-        jdbc.update("""
-                INSERT INTO farm_subscriptions(id,farm_id,service_plan_id,status,started_at,expires_at,auto_renew)
-                VALUES (?,?,?,'ACTIVE',?,?,FALSE)
-                """, id, farmId, planId, Timestamp.from(startedAt), Timestamp.from(expiresAt));
+        queries.insertActive(id, farmId, planId, Timestamp.from(startedAt), Timestamp.from(expiresAt));
         return id;
     }
 
@@ -205,11 +163,5 @@ public class SubscriptionEntitlementService {
 
     private AppException conflict(String message) {
         return new AppException(ErrorCode.CONFLICT, message);
-    }
-
-    private record Active(UUID id, UUID planId, Instant startedAt, Instant expiresAt, boolean defaultPlan) {
-    }
-
-    private record ScheduledChange(UUID id, Instant effectiveAt, Instant expiresAt) {
     }
 }

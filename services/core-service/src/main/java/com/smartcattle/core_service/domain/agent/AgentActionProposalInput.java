@@ -8,7 +8,7 @@ import com.smartcattle.core_service.domain.operations.care.CareDtos;
 import com.smartcattle.core_service.domain.operations.feed.FeedDtos;
 import com.smartcattle.core_service.domain.operations.vaccination.VaccinationDtos;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos;
-import com.smartcattle.core_service.domain.sales.SalePlanDtos;
+import com.smartcattle.core_service.domain.sales.dto.SalePlanDtos;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.Set;

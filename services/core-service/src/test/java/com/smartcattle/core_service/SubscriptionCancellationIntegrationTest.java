@@ -1,5 +1,7 @@
 package com.smartcattle.core_service;
 
+import com.smartcattle.core_service.domain.subscription.dto.PaymentDispatchDtos.Ticket;
+
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
 import com.smartcattle.core_service.domain.auth.service.JwtService;
@@ -437,7 +439,7 @@ class SubscriptionCancellationIntegrationTest {
                 .isEqualTo("SUPERSEDED");
     }
 
-    private PaymentDispatchService.Ticket terminalUnpaidRenewal() throws Exception {
+    private Ticket terminalUnpaidRenewal() throws Exception {
         return asOwner(() -> {
             UUID orderId = orders.prepare(farm, "terminal-order", new PrepareSubscriptionOrderRequest(plan, 0L, Operation.RENEW)).id();
             var intent = dispatch.begin(farm, orderId, "cancel-test", URI.create("https://app.example/cancel"), URI.create("https://app.example/return"));

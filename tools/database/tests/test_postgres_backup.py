@@ -3,9 +3,10 @@ import json
 import os
 from pathlib import Path
 import shutil
-import subprocess
 import tempfile
 import unittest
+
+from owned_process import run_owned
 
 ROOT = Path(__file__).resolve().parents[3]
 PWSH = shutil.which('pwsh') or str(Path(os.environ['USERPROFILE']) / '.cache/codex-runtimes/codex-primary-runtime/dependencies/native/powershell/pwsh.exe')
@@ -15,14 +16,14 @@ HARNESS = Path(__file__).with_name('powershell-backup-harness.ps1')
 class BackupBoundaryTests(unittest.TestCase):
     def test_cli_stubs_never_write_into_the_callers_working_directory(self):
         with tempfile.TemporaryDirectory(prefix='smartcattle-backup-cwd-') as directory:
-            run = subprocess.run([PWSH, '-NoProfile', '-File', str(HARNESS), '-Scenario', 'backup'],
+            run = run_owned([PWSH, '-NoProfile', '-File', str(HARNESS), '-Scenario', 'backup'],
                                  cwd=directory, text=True, capture_output=True, timeout=90)
             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
             self.assertTrue(json.loads(run.stdout)['ok'])
             self.assertEqual(list(Path(directory).iterdir()), [])
 
     def scenario(self, name):
-        run = subprocess.run([PWSH, '-NoProfile', '-File', str(HARNESS), '-Scenario', name],
+        run = run_owned([PWSH, '-NoProfile', '-File', str(HARNESS), '-Scenario', name],
                              cwd=ROOT, text=True, capture_output=True, timeout=90)
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
         return json.loads(run.stdout)
@@ -96,7 +97,7 @@ class BackupBoundaryTests(unittest.TestCase):
     def test_drill_refuses_other_container_and_output_before_mutation(self):
         script = HARNESS.parent.parent / 'verify-postgres-restore.ps1'
         for flags in (['-Container', 'some-other-project-pg'], ['-OutputDirectory', str(ROOT)]):
-            run = subprocess.run([PWSH, '-NoProfile', '-File', str(script), *flags],
+            run = run_owned([PWSH, '-NoProfile', '-File', str(script), *flags],
                                  cwd=ROOT, text=True, capture_output=True, timeout=20)
             self.assertNotEqual(run.returncode, 0)
             self.assertTrue('restricted' in run.stderr or 'Drill output' in run.stderr)

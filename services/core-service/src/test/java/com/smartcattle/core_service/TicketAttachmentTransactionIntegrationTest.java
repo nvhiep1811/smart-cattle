@@ -15,7 +15,7 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowCallbackHandler;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.http.MediaType;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -175,7 +175,7 @@ class TicketAttachmentTransactionIntegrationTest extends TicketAttachmentFixture
         clearInvocations(observedJdbc);
         assertThat(ticketRead(actor,ticket,true).size()).isEqualTo(3);
         long count=mockingDetails(observedJdbc).getInvocations().stream().filter(call->call.getMethod().getName().equals("query")
-                && call.getMethod().getParameterCount()==3 && call.getMethod().getParameterTypes()[1]==RowCallbackHandler.class
+                && call.getMethod().getParameterCount()==3 && call.getMethod().getParameterTypes()[1]==RowMapper.class
                 && call.getArguments().length>0 && call.getArguments()[0] instanceof String sql
                 && sql.contains("LEFT JOIN support_ticket_attachment_links")).count();
         assertThat(count).isEqualTo(1);

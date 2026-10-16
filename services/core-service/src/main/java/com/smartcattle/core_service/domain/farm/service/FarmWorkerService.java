@@ -16,6 +16,7 @@ import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.WorkerView;
 import com.smartcattle.core_service.domain.farm.entity.FarmMembership;
 import com.smartcattle.core_service.domain.farm.entity.FarmRole;
 import com.smartcattle.core_service.domain.farm.repository.FarmMembershipRepository;
+import com.smartcattle.core_service.domain.farm.repository.FarmWorkerAuditRepository;
 import com.smartcattle.core_service.domain.sync.SyncScopeVersionService;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.Capacity;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementUsageRepository;
@@ -29,7 +30,6 @@ import java.security.SecureRandom;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -44,7 +44,7 @@ public class FarmWorkerService {
     private final FarmMembershipRepository memberships;
     private final PasswordService passwords;
     private final SyncScopeVersionService scopes;
-    private final JdbcTemplate jdbc;
+    private final FarmWorkerAuditRepository audits;
     private final FarmWorkerInvitationService invitations;
     private final SubscriptionFeatureGuard features;
     private final EntitlementUsageRepository usage;
@@ -134,9 +134,6 @@ public class FarmWorkerService {
     }
 
     private void audit(UUID farmId, UUID actorId, UUID membershipId, String action, String detail) {
-        jdbc.update("""
-                insert into operations_audit_logs(id,farm_id,actor_id,action,source_type,source_id,detail)
-                values (?,?,?,?,'FARM_MEMBERSHIP',?,?)
-                """, UUID.randomUUID(), farmId, actorId, action, membershipId, detail);
+        audits.recordWorkerChange(UUID.randomUUID(), farmId, actorId, membershipId, action, detail);
     }
 }

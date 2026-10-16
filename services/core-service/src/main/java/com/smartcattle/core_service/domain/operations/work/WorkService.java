@@ -1,15 +1,11 @@
 package com.smartcattle.core_service.domain.operations.work;
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.annotation.JsonInclude;
-import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.TimingState;
-import com.smartcattle.core_service.domain.notifications.WorkNotificationRepository;
+import com.smartcattle.core_service.domain.notifications.repository.WorkNotificationRepository;
 import com.smartcattle.core_service.common.paging.PageResponse;
 import com.smartcattle.core_service.common.tenant.TenantContext;
 import com.smartcattle.core_service.domain.farm.entity.FarmRole;
 import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
 import com.smartcattle.core_service.domain.operations.shared.*;
 import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.*;
@@ -21,14 +17,12 @@ import com.smartcattle.core_service.domain.operations.shared.OperationsChangePub
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.Filter;
-import com.smartcattle.core_service.domain.operations.care.CareDtos.Priority;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.SourceType;
 import tools.jackson.databind.json.JsonMapper;
 
 @Service @RequiredArgsConstructor
 public class WorkService {
     private final OperationsRepository repo;
-    private final JdbcTemplate jdbc;
     private final CattleCommandGuard guard;
     private final TenantContext tenant;
     private final WorkNotificationRepository notifications;
@@ -38,30 +32,6 @@ public class WorkService {
     private final WorkTimeService timeService;
     private final WorkTimeRepository times;
     private final JsonMapper auditJson=JsonMapper.builder().build();
-    @JsonIgnoreProperties(ignoreUnknown=true)
-    public record WorkTask(UUID id,UUID farmId,UUID feedingScheduleId,UUID careScheduleId,UUID vaccinationScheduleId,LocalDateTime scheduledAt,
-            UUID assignedMembershipId,String status,UUID createdBy,Instant createdAt,Instant updatedAt,
-            SourceType sourceType,String title,String description,LocalDateTime dueAt,Priority priority,
-            int progressPercent,String progressNote,String result,String cancellationReason,
-            LocalDateTime startedAt,LocalDateTime completedAt,long version,
-            @JsonInclude(JsonInclude.Include.NON_NULL) UUID timeSlotId,
-            @JsonInclude(JsonInclude.Include.NON_NULL) TimingState timingState,
-            @JsonInclude(JsonInclude.Include.NON_NULL) LocalDateTime plannedStartsAt,
-            @JsonInclude(JsonInclude.Include.NON_NULL) LocalDateTime plannedEndsAt,
-            @JsonInclude(JsonInclude.Include.NON_NULL) Long timePlanVersion,
-            @JsonInclude(JsonInclude.Include.NON_NULL) UUID executionRoundId,
-            @JsonInclude(JsonInclude.Include.NON_NULL) Boolean deadlineOverdue,
-            @JsonInclude(JsonInclude.Include.NON_NULL) Boolean executionOverrun,
-            @JsonInclude(JsonInclude.Include.NON_NULL) LocalDateTime evaluatedAt) {
-        public WorkTask(UUID id,UUID farmId,UUID feedingScheduleId,UUID careScheduleId,UUID vaccinationScheduleId,LocalDateTime scheduledAt,
-                        UUID member,String status,UUID actor,Instant createdAt,Instant updatedAt,SourceType sourceType,String title,String description,
-                        LocalDateTime dueAt,Priority priority,int progressPercent,String progressNote,String result,String cancellationReason,
-                        LocalDateTime startedAt,LocalDateTime completedAt,long version) {
-            this(id,farmId,feedingScheduleId,careScheduleId,vaccinationScheduleId,scheduledAt,member,status,actor,createdAt,updatedAt,
-                    sourceType,title,description,dueAt,priority,progressPercent,progressNote,result,cancellationReason,startedAt,completedAt,
-                    version,null,null,null,null,null,null,null,null,null);
-        }
-    }
     @Transactional(readOnly=true)
     public PageResponse<WorkTask> list(UUID farm,int page,int size) {
         return list(farm,page,size,new Filter(null,null,null,null,null));
@@ -101,11 +71,9 @@ public class WorkService {
         if(assignee==null)return;
         // Backdated recording may encounter an already completed next occurrence.
         // Only a void (no remaining active result) may reopen it.
-        if(feed&&state.equals("PLANNED")&&Boolean.TRUE.equals(jdbc.queryForObject(
-                "select exists(select 1 from daily_feed_logs where farm_id=? and schedule_id=? and occurrence_at=? and status='ACTIVE')",Boolean.class,farm,source,at))) state="COMPLETED";
+        if(feed&&state.equals("PLANNED")&&tasks.activeFeedingResultExists(farm,source,at)) state="COMPLETED";
         String column=feed?"feeding_schedule_id":"care_schedule_id";
-        var existing=jdbc.query("select id from work_tasks where farm_id=? and "+column+"=? and scheduled_at=?",
-                (r,n)->r.getObject(1,UUID.class),farm,source,at);
+        var existing=tasks.sourceOccurrenceIds(farm,feed?SourceType.FEEDING:SourceType.CARE,source,at);
         if(existing.isEmpty()) {
             UUID id=UUID.randomUUID();repo.insert(WORK_TASK,values("id",id,"farm_id",farm,column,source,"scheduled_at",at,"assigned_membership_id",assignee,"created_by",actor,"status",state,
                     "progress_percent",state.equals("COMPLETED")?100:0,"completed_at",state.equals("COMPLETED")?clock.now():null));
@@ -157,8 +125,7 @@ public class WorkService {
     }
     public void vaccinationProgress(UUID farm,UUID source,LocalDateTime at,UUID assignee,UUID actor,String state,boolean explicitReplan) {
         if(assignee==null)return;
-        var rows=jdbc.query("select id from work_tasks where farm_id=? and vaccination_schedule_id=?",
-                (r,n)->r.getObject(1,UUID.class),farm,source);
+        var rows=tasks.vaccinationTaskIds(farm,source);
         if(rows.isEmpty()) {
             var plan=times.planForOccurrence(farm,new WorkTimeDtos.SourceRef(SourceType.VACCINATION,source),at.toLocalDate());
             if(plan.isPresent())at=plan.get().rule().occurrence(at.toLocalDate()).startsAt();
@@ -177,7 +144,7 @@ public class WorkService {
         }
     }
     public void cancelPending(UUID farm,UUID source,boolean feed,UUID actor) {
-        var ids=jdbc.query("select id from work_tasks where farm_id=? and "+(feed?"feeding_schedule_id":"care_schedule_id")+"=? and status in ('PLANNED','IN_PROGRESS')",(r,n)->r.getObject(1,UUID.class),farm,source);
+        var ids=tasks.pendingSourceTaskIds(farm,feed?SourceType.FEEDING:SourceType.CARE,source);
         for(UUID id:ids) {
             var old=tasks.get(farm,id);
             reconcile(old,"CANCELLED",old.assignedMembershipId(),old.scheduledAt(),actor,"CANCEL");

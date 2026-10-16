@@ -8,7 +8,7 @@ import com.smartcattle.core_service.domain.agent.AgentActionDraftDtos.Kind;
 import com.smartcattle.core_service.domain.agent.AgentActionProposalDtos.CreateRequest;
 import com.smartcattle.core_service.domain.agent.AgentActionToolRegistry.ValidatedAction;
 import com.smartcattle.core_service.domain.operations.shared.OperationsNotFoundException;
-import com.smartcattle.core_service.domain.sales.SalePlanDtos;
+import com.smartcattle.core_service.domain.sales.dto.SalePlanDtos;
 import com.smartcattle.core_service.domain.subscription.usage.AiAdmissionHandle;
 import com.smartcattle.core_service.domain.subscription.usage.AiRequestFingerprint;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiOperationKind;

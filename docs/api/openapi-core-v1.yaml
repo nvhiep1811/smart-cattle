@@ -1242,7 +1242,7 @@ paths:
       tags: [Cattle]
       operationId: softDeleteUnusedCattle
       summary: Soft-delete an unused mistaken profile (owner only)
-      description: Keeps the code and intake for traceability. Existing movements or growth prevent deletion. UI must ask for confirmation.
+      description: Keeps the code and intake for traceability. Existing operational references, including saved diagnoses, movements and growth, prevent deletion with 409 CONFLICT. UI must ask for confirmation.
       parameters:
         - $ref: '#/components/parameters/FarmContext'
         - $ref: '#/components/parameters/CattleId'

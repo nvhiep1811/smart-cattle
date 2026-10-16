@@ -24,8 +24,8 @@ import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.RoundVie
 import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.ExecutionRound;
 import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.TimingResult;
 import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.TimingState;
-import com.smartcattle.core_service.domain.operations.work.WorkService.WorkTask;
-import com.smartcattle.core_service.domain.notifications.WorkNotificationRepository;
+import com.smartcattle.core_service.domain.operations.work.WorkTask;
+import com.smartcattle.core_service.domain.notifications.repository.WorkNotificationRepository;
 import com.smartcattle.core_service.common.sync.ScopeVersionUpdater;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.SourceType;
 import com.smartcattle.core_service.domain.operations.work.WorkTimeConflictException.Reason;
@@ -40,7 +40,6 @@ import java.util.TreeSet;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -56,7 +55,6 @@ public class WorkTimeService {
     private final WorkTimeRepository times;
     private final CattleCommandGuard guard;
     private final OperationsPolicy policy;
-    private final JdbcTemplate jdbc;
     private final OperationsRepository operations;
     private final WorkTaskRepository tasks;
     private final OperationsChangePublisher sync;
@@ -115,11 +113,7 @@ public class WorkTimeService {
         var children=times.plansForRoundOccurrence(farm,round,date);
         if(children.isEmpty())return false;
         for(var child:children) {
-            boolean done=Boolean.TRUE.equals(jdbc.queryForObject("""
-                    select exists(select 1 from feeding_schedules s where s.farm_id=? and s.id=? and
-                        (s.status='CANCELLED' or exists(select 1 from daily_feed_logs l where l.farm_id=s.farm_id
-                          and l.schedule_id=s.id and l.occurrence_at=? and l.status='ACTIVE')))
-                    """,Boolean.class,farm,child.source().id(),child.rule().occurrence(date).startsAt()));
+            boolean done=Boolean.TRUE.equals(times.feedingOccurrenceCompleted(farm,child.source().id(),child.rule().occurrence(date).startsAt()));
             if(!done)return false;
         }
         return true;
@@ -163,7 +157,7 @@ public class WorkTimeService {
     @Transactional(propagation=Propagation.MANDATORY)
     public void publishReleasedSiblings(WorkTask task,UUID actor) {
         if(task.timeSlotId()==null || task.executionRoundId()==null)return;
-        boolean released=Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from work_time_slots where farm_id=? and id=? and state='RELEASED')",Boolean.class,task.farmId(),task.timeSlotId()));
+        boolean released=Boolean.TRUE.equals(times.slotReleased(task.farmId(),task.timeSlotId()));
         if(!released)return;
         publishReleasedSlotSnapshots(task.farmId(),task.timeSlotId(),actor);
     }
@@ -171,15 +165,7 @@ public class WorkTimeService {
     /** Source cancellation must also finish a shared occurrence whose last child has no task yet. */
     @Transactional(propagation=Propagation.MANDATORY)
     public void releaseCancelledFeedingOccurrences(UUID farm,UUID source,UUID actor) {
-        var slots=jdbc.queryForList("""
-                select s.id,s.round_id,s.occurrence_at from work_time_slots s
-                where s.farm_id=? and s.state='RESERVED' and s.round_id is not null
-                  and exists(select 1 from work_time_plans p where p.farm_id=s.farm_id and p.feeding_schedule_id=?
-                    and (p.execution_round_id=s.round_id or exists(select 1 from work_time_plan_history h
-                      where h.farm_id=p.farm_id and h.plan_id=p.id and h.execution_round_id=s.round_id
-                        and h.first_date<=s.occurrence_at::date and h.last_date>=s.occurrence_at::date)))
-                order by s.occurrence_at,s.id limit 10001
-                """,farm,source);
+        var slots=times.sharedFeedingSlots(farm,source);
         valid(slots.size()<=10000,"Source cancellation exceeds 10000 shared reservations");
         for(var slot:slots) {
             UUID id=(UUID)slot.get("id"),round=(UUID)slot.get("round_id");
@@ -192,8 +178,7 @@ public class WorkTimeService {
     }
 
     private void publishReleasedSlotSnapshots(UUID farm,UUID slot,UUID actor) {
-        var ids=jdbc.query("select id from work_tasks where farm_id=? and time_slot_id=? and timing_state='RESERVED' and status in ('COMPLETED','CANCELLED')",
-                (row,index)->row.getObject(1,UUID.class),farm,slot);
+        var ids=times.terminalTaskIdsForSlot(farm,slot);
         for(UUID id:ids) {
             var old=tasks.get(farm,id);var updated=tasks.update(farm,old,values("timing_state","RELEASED"));
             operations.audit(farm,actor,"TIME_RELEASE",WORK_TASK,id,"All shared round children completed or cancelled");sync.workTask(actor,updated);
@@ -207,8 +192,7 @@ public class WorkTimeService {
     /** An explicit group/split replans only untouched occurrences at/after its effective date. */
     private void reconcilePlannedSources(List<Plan> plans,LocalDate from,UUID actor) {
         for(var plan:plans) {
-            var ids=jdbc.query("select id from work_tasks where farm_id=? and feeding_schedule_id=? and scheduled_at::date>=? and status='PLANNED' order by scheduled_at,id limit 10001",
-                    (row,index)->row.getObject(1,UUID.class),plan.farmId(),plan.source().id(),from);
+            var ids=times.plannedFeedingTaskIdsFrom(plan.farmId(),plan.source().id(),from);
             valid(ids.size()<=10000,"Round replan exceeds 10000 existing tasks");
             Set<LocalDate> dates=new TreeSet<>();dates.add(from);
             for(UUID id:ids) {
@@ -228,7 +212,7 @@ public class WorkTimeService {
             }
             for(var date:dates) {
                 var at=plan.rule().occurrence(date).startsAt();
-                var existingStates=jdbc.queryForList("select status from work_tasks where farm_id=? and feeding_schedule_id=? and scheduled_at=?",String.class,plan.farmId(),plan.source().id(),at);
+                var existingStates=times.feedingTaskStates(plan.farmId(),plan.source().id(),at);
                 if(!existingStates.isEmpty()) {
                     available(existingStates.stream().allMatch("PLANNED"::equals),"A historical occurrence identity cannot be reused; choose another explicit clock");
                     continue;
@@ -311,7 +295,7 @@ public class WorkTimeService {
                 Rule rule=sourceRule(old.rule().firstDate(),old.rule().lastDate(),placement.scheduledTime(),placement.durationMinutes(),old.rule().daily());
                 candidates.add(new Plan(old.id(),farm,old.source(),placement.assignedMembershipId(),rule,request.effectiveFrom(),old.version(),null));
             }
-            var releasedSlots=jdbc.queryForList("update work_time_slots set state='RELEASED',released_at=now() where farm_id=? and round_id=? and state='RESERVED' and occurrence_at::date>=? returning id",UUID.class,farm,id,request.effectiveFrom());
+            var releasedSlots=times.releaseRoundSlotsFrom(farm,id,request.effectiveFrom());
             var planned=new ArrayList<Plan>();
             for(var candidate:candidates)planned.add(times.savePlan(candidate,candidate.version(),true));
             // Every placement participates; a partial split is never committed.
@@ -332,14 +316,11 @@ public class WorkTimeService {
     }
 
     private void unexecutedOccurrencesFrom(UUID farm,FeedSchedule schedule,LocalDate from) {
-        available(!Boolean.TRUE.equals(jdbc.queryForObject("""
-                select exists(select 1 from daily_feed_logs where farm_id=? and schedule_id=? and occurrence_at::date>=?)
-                    or exists(select 1 from work_tasks where farm_id=? and feeding_schedule_id=? and scheduled_at::date>=? and status in ('IN_PROGRESS','COMPLETED'))
-                """,Boolean.class,farm,schedule.id(),from,farm,schedule.id(),from)),"Performed source occurrences cannot be grouped or split");
+        available(!Boolean.TRUE.equals(times.performedFeedingOccurrencesFrom(farm,schedule.id(),from)),"Performed source occurrences cannot be grouped or split");
     }
 
     private void releasePlanFrom(Plan old,LocalDate from) {
-        jdbc.update("update work_time_slots set state='RELEASED',released_at=now() where farm_id=? and plan_id=? and state='RESERVED' and occurrence_at::date>=?",old.farmId(),old.id(),from);
+        times.releasePlanSlotsFrom(old.farmId(),old.id(),from);
     }
 
     private void publishFeedingPlacement(UUID farm,Plan plan,UUID actor,boolean split) {
@@ -405,8 +386,7 @@ public class WorkTimeService {
             default -> throw new IllegalArgumentException("Standalone timing has a separate window");
         }
         Plan plan=planSourceAssignment(farm,source,member,rule,effective,request.expectedVersion());
-        var taskIds=jdbc.query("select id from work_tasks where farm_id=? and "+sourceColumn(source.type())+"=? and scheduled_at::date>=? and status in ('PLANNED','IN_PROGRESS') order by scheduled_at,id limit 10001",
-                (row,index)->row.getObject(1,UUID.class),farm,source.id(),effective);
+        var taskIds=times.pendingSourceTaskIdsFrom(farm,source,effective);
         valid(taskIds.size()<=10000,"Timing repair exceeds 10000 pending tasks");
         UUID actor=guard.authorize(farm,true);
         for(UUID taskId:taskIds) {
@@ -427,10 +407,6 @@ public class WorkTimeService {
             default -> throw new IllegalArgumentException("Not a source schedule");
         }
         return plan;
-    }
-
-    private String sourceColumn(SourceType type) {
-        return switch(type) {case FEEDING->"feeding_schedule_id";case CARE->"care_schedule_id";case VACCINATION->"vaccination_schedule_id";case STANDALONE->"id";};
     }
 
     public static Rule sourceRule(LocalDate first, LocalDate last, LocalTime start, Integer minutes, boolean daily) {
@@ -465,7 +441,7 @@ public class WorkTimeService {
         assertAssignmentAvailable(candidate);
         previous.ifPresent(p -> {
             if(preservePrior)releasePlanFrom(p,effectiveFrom);
-            else jdbc.update("update work_time_slots set state='RELEASED',released_at=now() where farm_id=? and plan_id=? and state='RESERVED'",farm,p.id());
+            else times.releasePlanSlots(farm,p.id());
         });
         return times.savePlan(candidate, expectedVersion,preservePrior);
     }
@@ -480,7 +456,7 @@ public class WorkTimeService {
         Plan candidate = new Plan(previous.map(Plan::id).orElseGet(UUID::randomUUID), farm, source, member,
                 null, window.startsAt().toLocalDate(), version, null, window);
         assertAssignmentAvailable(candidate);
-        previous.ifPresent(p -> jdbc.update("update work_time_slots set state='RELEASED',released_at=now() where farm_id=? and plan_id=? and state='RESERVED'", farm, p.id()));
+        previous.ifPresent(p -> times.releasePlanSlots(farm,p.id()));
         return times.savePlan(candidate, version);
     }
 
@@ -559,45 +535,14 @@ public class WorkTimeService {
     }
     private boolean released(Plan plan, LocalDate day, Window window) {
         UUID owner = plan.executionRoundId() == null ? plan.id() : plan.executionRoundId();
-        return Boolean.TRUE.equals(jdbc.queryForObject("""
-                select exists(select 1 from work_time_slots where farm_id=? and (plan_id=? or round_id=?)
-                and state='RELEASED' and occurrence_at::date=? and starts_at=? and ends_at=?)
-                """, Boolean.class, plan.farmId(), owner, owner, day, window.startsAt(), window.endsAt()));
+        return Boolean.TRUE.equals(times.releasedOccurrence(plan.farmId(),owner,day,window));
     }
 
     /** All missing active source plans in the relevant date domain; caller bounds the visible diagnostics. */
     public List<SourceRef> unknownSources(UUID farm, UUID member, LocalDate first, LocalDate last) {
-        var missing = jdbc.query("""
-                select type,id from (
-                  select 'STANDALONE' as type,t.id,t.scheduled_at::date as first_day,t.scheduled_at::date as last_day
-                  from work_tasks t left join work_time_plans p on p.farm_id=t.farm_id and p.work_task_id=t.id
-                  where t.farm_id=? and t.assigned_membership_id=? and t.source_type='STANDALONE' and t.status in ('PLANNED','IN_PROGRESS')
-                  and (p.id is null or (p.first_date is null and p.standalone_starts_at is null))
-                  union all
-                  select 'FEEDING',f.id,f.start_date,case when p.first_date is not null then least(coalesce(f.end_date,p.effective_from-1),p.effective_from-1)
-                    when f.frequency='DAILY' then f.end_date else f.start_date end
-                  from feeding_schedules f left join work_time_plans p on p.farm_id=f.farm_id and p.feeding_schedule_id=f.id
-                  where f.farm_id=? and f.assigned_membership_id=? and f.status<>'CANCELLED' and (f.frequency='DAILY' or f.status<>'COMPLETED')
-                  and (p.id is null or p.first_date is null or p.effective_from>f.start_date)
-                  union all
-                  select 'CARE',c.id,c.scheduled_at::date,c.scheduled_at::date
-                  from care_schedules c left join work_time_plans p on p.farm_id=c.farm_id and p.care_schedule_id=c.id
-                  where c.farm_id=? and c.assigned_membership_id=? and c.status in ('PLANNED','IN_PROGRESS') and (p.id is null or p.first_date is null)
-                  union all
-                  select 'VACCINATION',v.id,v.scheduled_date,v.scheduled_date
-                  from vaccination_schedules v left join work_time_plans p on p.farm_id=v.farm_id and p.vaccination_schedule_id=v.id
-                  where v.farm_id=? and v.assigned_membership_id=? and v.status in ('PLANNED','IN_PROGRESS') and (p.id is null or p.first_date is null)
-                ) missing where (last_day is null or last_day>=?::date-1) and (?::date is null or first_day<=?::date+1)
-                order by type,id
-                """, (row, index) -> new SourceRef(SourceType.valueOf(row.getString("type")), row.getObject("id", UUID.class)),
-                farm, member, farm, member, farm, member, farm, member, first, last, last);
+        var missing = times.missingActiveSources(farm,member,first,last);
         var result=new ArrayList<>(missing.stream().filter(source->source.type()!=SourceType.FEEDING || !times.priorCoverageKnown(farm,source,first,last)).toList());
-        result.addAll(jdbc.query("""
-                select source_type,coalesce(feeding_schedule_id,care_schedule_id,vaccination_schedule_id,id) source_id from work_tasks
-                where farm_id=? and assigned_membership_id=? and status in ('PLANNED','IN_PROGRESS') and timing_state='REPLAN_REQUIRED'
-                  and coalesce(planned_ends_at,scheduled_at)::date>=?::date-1
-                  and (?::date is null or coalesce(planned_starts_at,scheduled_at)::date<=?::date+1)
-                """,(row,index)->new SourceRef(SourceType.valueOf(row.getString(1)),row.getObject(2,UUID.class)),farm,member,first,last,last));
+        result.addAll(times.replanRequiredSources(farm,member,first,last));
         return result.stream().distinct().toList();
     }
 }

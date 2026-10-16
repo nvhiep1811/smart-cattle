@@ -1,6 +1,6 @@
 package com.smartcattle.core_service;
 
-import com.smartcattle.core_service.domain.notifications.WorkReminderRepository;
+import com.smartcattle.core_service.domain.notifications.repository.WorkReminderRepository;
 import com.smartcattle.core_service.domain.operations.work.WorkService;
 import com.smartcattle.core_service.domain.operations.work.WorkTimeService;
 import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.TimingRequest;

@@ -1,5 +1,7 @@
 package com.smartcattle.core_service.domain.reporting;
 
+import com.smartcattle.core_service.domain.reporting.controller.ReportQueryParser;
+
 import com.smartcattle.core_service.common.exception.AppException;
 import org.junit.jupiter.api.Test;
 import org.springframework.util.LinkedMultiValueMap;

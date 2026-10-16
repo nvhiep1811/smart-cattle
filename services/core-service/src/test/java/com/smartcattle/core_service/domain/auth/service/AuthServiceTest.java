@@ -134,6 +134,33 @@ class AuthServiceTest {
     }
 
     @Test
+    void browserPasswordAuthenticationReturnsOnlyIdentityAndDoesNotCreateTokens() {
+        PasswordLoginRequest request = new PasswordLoginRequest();
+        request.setUsernameOrEmail("testuser"); request.setPassword("password123");
+        sampleUser.setTokenVersion(7);
+        when(userRepository.findByUsernameOrEmail("testuser", "testuser")).thenReturn(Optional.of(sampleUser));
+        when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(sampleUser));
+        when(passwordService.matches("password123", "encodedPassword")).thenReturn(true);
+        var identity = authService.authenticatePassword(request);
+        assertEquals(userId, identity.userId()); assertEquals(7, identity.tokenVersion());
+        verify(passwordLoginThrottle).checkAllowed("testuser");
+        verify(passwordLoginThrottle).checkAllowedForAccount(userId);
+        verifyNoInteractions(jwtService, refreshTokenRepository);
+    }
+
+    @Test
+    void browserPasswordAuthenticationRechecksCredentialAfterTheAccountLock() {
+        PasswordLoginRequest request = new PasswordLoginRequest();
+        request.setUsernameOrEmail("testuser"); request.setPassword("password123");
+        when(userRepository.findByUsernameOrEmail("testuser", "testuser")).thenReturn(Optional.of(sampleUser));
+        when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(sampleUser));
+        when(passwordService.matches("password123", "encodedPassword")).thenReturn(true);
+        doAnswer(call -> { sampleUser.setPassword("changedWhileWaiting"); return null; }).when(entities).refresh(sampleUser);
+        assertThrows(AppException.class, () -> authService.authenticatePassword(request));
+        verifyNoInteractions(jwtService, refreshTokenRepository);
+    }
+
+    @Test
     @DisplayName("ForgotPassword should store token in Redis with 15m TTL")
     void forgotPassword_Success() {
         ForgotPasswordRequest request = new ForgotPasswordRequest();

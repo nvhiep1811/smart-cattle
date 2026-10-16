@@ -1,6 +1,6 @@
 package com.smartcattle.core_service;
 
-import com.smartcattle.core_service.domain.communication.FarmChatDtos.MessageRequest;
+import com.smartcattle.core_service.domain.communication.dto.FarmChatDtos.MessageRequest;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;

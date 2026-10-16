@@ -6,31 +6,32 @@ import com.smartcattle.core_service.domain.attachment.AttachmentModels.AccessCha
 import com.smartcattle.core_service.domain.attachment.AttachmentModels.Caller;
 import com.smartcattle.core_service.domain.attachment.AttachmentModels.Purpose;
 import com.smartcattle.core_service.domain.attachment.AttachmentModels.Scope;
-import com.smartcattle.core_service.domain.support.SupportConversationRepository;
-import com.smartcattle.core_service.domain.support.SupportTicketDtos.Status;
-import com.smartcattle.core_service.domain.support.SupportTicketRepository;
-import com.smartcattle.core_service.domain.support.SupportTicketWorkflowRepository;
+import com.smartcattle.core_service.domain.support.repository.SupportConversationRepository;
+import com.smartcattle.core_service.domain.support.dto.SupportTicketDtos.Status;
+import com.smartcattle.core_service.domain.support.repository.SupportTicketRepository;
+import com.smartcattle.core_service.domain.support.repository.SupportTicketWorkflowRepository;
+import com.smartcattle.core_service.domain.support.repository.SupportConversationAttachmentRepository;
+import com.smartcattle.core_service.domain.support.repository.SupportTicketAttachmentRepository;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 @Component
 @RequiredArgsConstructor
 public class SupportAttachmentAuthorizer {
-    private final JdbcTemplate jdbc;
     private final SupportConversationRepository conversations;
     private final SupportTicketRepository tickets;
     private final SupportTicketWorkflowRepository workflow;
+    private final SupportConversationAttachmentRepository conversationFiles;
+    private final SupportTicketAttachmentRepository ticketFiles;
 
     UUID farm(Purpose purpose, UUID parent) {
-        String table = switch (purpose) {
-            case SUPPORT_CONVERSATION_MESSAGE -> "support_conversations";
-            case SUPPORT_TICKET_MESSAGE -> "support_tickets";
+        var farms = switch (purpose) {
+            case SUPPORT_CONVERSATION_MESSAGE -> conversationFiles.findFarm(parent);
+            case SUPPORT_TICKET_MESSAGE -> ticketFiles.findFarm(parent);
             default -> throw new AppException(ErrorCode.FORBIDDEN);
         };
-        return jdbc.query("SELECT farm_id FROM " + table + " WHERE id=?", (row, number) -> row.getObject(1, UUID.class), parent)
-                .stream().findFirst().orElseThrow(this::notFound);
+        return farms.stream().findFirst().orElseThrow(this::notFound);
     }
 
     void authorize(Caller caller, Scope scope, boolean write) {

@@ -8,7 +8,7 @@ import com.smartcattle.core_service.domain.catalog.dto.BarnSlotDtos.SlotCattle;
 import com.smartcattle.core_service.domain.catalog.dto.BarnSlotDtos.Temperature;
 import com.smartcattle.core_service.domain.catalog.dto.BarnSlotDtos.Vaccination;
 import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.Sex;
-import com.smartcattle.core_service.domain.cattle.service.CattleNotFoundException;
+import com.smartcattle.core_service.domain.cattle.exception.CattleNotFoundException;
 import com.smartcattle.core_service.domain.operations.health.HealthDtos.Severity;
 import java.math.BigDecimal;
 import java.math.RoundingMode;

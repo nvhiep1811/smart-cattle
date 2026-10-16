@@ -1,6 +1,7 @@
 package com.smartcattle.core_service.domain.subscription.service;
 
 import com.smartcattle.core_service.integration.payment.PayOsQueryClient;
+import com.smartcattle.core_service.domain.subscription.dto.PaymentDispatchDtos.Ticket;
 import java.util.UUID;
 
 /** Performs read-only provider recovery before optionally handing verified evidence to settlement. */
@@ -20,15 +21,15 @@ public final class PaymentReconciliationCoordinator {
         this.settlements = settlements;
     }
 
-    public PaymentDispatchService.Ticket reconcile(UUID farm, UUID order) {
-        PaymentDispatchService.Ticket ticket = ledger.beginReconciliation(farm, order);
+    public Ticket reconcile(UUID farm, UUID order) {
+        Ticket ticket = ledger.beginReconciliation(farm, order);
         PayOsQueryClient.Observation observation;
         try {
             observation = provider.lookup(ticket.request().orderCode(), ticket.request().amount());
         } catch (RuntimeException unknown) {
             return ledger.recordUnknownObservation(ticket);
         }
-        PaymentDispatchService.Ticket recorded = ledger.recordObservation(ticket, observation);
+        Ticket recorded = ledger.recordObservation(ticket, observation);
         if (settlements != null && "PAID".equals(observation.status()) && observation.reference() != null) {
             settlements.acceptRecovery(ticket.channel(), observation);
         }

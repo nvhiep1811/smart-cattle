@@ -16,8 +16,8 @@ import com.smartcattle.core_service.domain.farm.repository.DefaultSubscriptionRe
 import com.smartcattle.core_service.domain.farm.repository.FarmMembershipRepository;
 import com.smartcattle.core_service.domain.farm.repository.FarmRegistrationDraftRepository;
 import com.smartcattle.core_service.domain.farm.repository.FarmRepository;
-import com.smartcattle.core_service.domain.geo.CountryCodePolicy;
-import com.smartcattle.core_service.domain.geo.ProvinceService;
+import com.smartcattle.core_service.domain.geo.policy.CountryCodePolicy;
+import com.smartcattle.core_service.domain.geo.service.ProvinceService;
 import com.smartcattle.core_service.integration.email.EmailOutboxService;
 import com.smartcattle.core_service.integration.email.EmailProperties;
 import com.smartcattle.core_service.integration.email.EmailTemplate;

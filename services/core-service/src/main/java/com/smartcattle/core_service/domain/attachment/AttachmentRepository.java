@@ -14,6 +14,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -124,6 +125,30 @@ public class AttachmentRepository {
         jdbc.update("UPDATE attachments SET state=?,reserved_bytes=?,version=version+1,updated_at=CURRENT_TIMESTAMP WHERE id=?",
                 state.name(), neverUploaded ? 0 : before.reservedBytes(), before.id());
         return find(before.id(), false).orElseThrow();
+    }
+
+    void recordBinding(UUID attachment, UUID farm, Purpose purpose) {
+        jdbc.update("INSERT INTO attachment_bindings(attachment_id,farm_id,purpose) VALUES (?,?,?)",
+                attachment, farm, purpose.name());
+    }
+
+    int bindReady(UUID attachment, UUID farm) {
+        return jdbc.update("""
+                UPDATE attachments SET state='BOUND',version=version+1,io_token=NULL,io_lease_until=NULL,updated_at=clock_timestamp()
+                WHERE id=? AND farm_id=? AND state='READY' AND expires_at>clock_timestamp()
+                """, attachment, farm);
+    }
+
+    int consumeDraft(UUID draft) {
+        return jdbc.update("""
+                UPDATE attachment_drafts SET consumed_at=clock_timestamp()
+                WHERE id=? AND consumed_at IS NULL AND expires_at>clock_timestamp()
+                """, draft);
+    }
+
+    List<UUID> storedAttemptIds(UUID attachment, UUID farm) {
+        return jdbc.query("SELECT id FROM attachment_upload_attempts WHERE attachment_id=? AND farm_id=? AND status='STORED'",
+                (row, index) -> row.getObject(1, UUID.class), attachment, farm);
     }
 
     private Manifest manifest(ResultSet row, int number) throws SQLException {

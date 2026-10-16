@@ -24,6 +24,6 @@ class VaccinationVerificationReadServiceTest {
         when(guard.authorize(farm,false)).thenReturn(UUID.randomUUID());when(access.owner()).thenReturn(true);
         when(jdbc.query(anyString(), ArgumentMatchers.<RowMapper<RecordVerification>>any(), any(Object[].class)))
                 .thenReturn(List.of(projection));
-        assertThat(new VaccinationVerificationReadService(guard,jdbc,access,sessions).forRecords(farm,List.of(id))).containsEntry(id,projection);
+        assertThat(new VaccinationVerificationReadService(guard,new VaccinationVerificationQueryRepository(jdbc),access,sessions).forRecords(farm,List.of(id))).containsEntry(id,projection);
     }
 }

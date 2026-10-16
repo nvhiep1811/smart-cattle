@@ -3,20 +3,20 @@ package com.smartcattle.core_service.domain.attachment;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.attachment.AttachmentModels.Scope;
-import com.smartcattle.core_service.domain.communication.FarmChatRepository;
+import com.smartcattle.core_service.domain.communication.repository.FarmChatRepository;
+import com.smartcattle.core_service.domain.communication.repository.FarmChatAttachmentRepository;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 @Component
 @RequiredArgsConstructor
 public class CommunicationAttachmentAuthorizer {
-    private final JdbcTemplate jdbc;
     private final FarmChatRepository chats;
+    private final FarmChatAttachmentRepository files;
 
     UUID farm(UUID parent) {
-        return jdbc.query("SELECT farm_id FROM farm_chat_conversations WHERE id=?", (row, number) -> row.getObject(1, UUID.class), parent)
+        return files.findFarm(parent)
                 .stream().findFirst().orElseThrow(this::notFound);
     }
 

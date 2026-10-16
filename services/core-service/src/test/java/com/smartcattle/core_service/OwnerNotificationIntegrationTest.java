@@ -2,8 +2,8 @@ package com.smartcattle.core_service;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-import com.smartcattle.core_service.domain.notifications.WorkReminderService;
-import com.smartcattle.core_service.domain.notifications.WorkReminderRepository;
+import com.smartcattle.core_service.domain.notifications.service.WorkReminderService;
+import com.smartcattle.core_service.domain.notifications.repository.WorkReminderRepository;
 import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

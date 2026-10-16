@@ -7,6 +7,8 @@ import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementP
 import com.smartcattle.core_service.domain.subscription.entitlement.PlanPolicyRepository;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementReadinessService;
 import com.smartcattle.core_service.domain.subscription.entitlement.LegacyEntitlementReviewService;
+import com.smartcattle.core_service.domain.subscription.entitlement.LegacyEntitlementReviewRepository;
+import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementReadinessRepository;
 import com.smartcattle.core_service.domain.subscription.repository.SubscriptionOrderRepository;
 import com.smartcattle.core_service.domain.subscription.repository.ServicePlanCatalogRepository;
 import java.util.List;
@@ -142,7 +144,8 @@ class AiMonthlyPolicyIntegrationTest {
         flyway(null).migrate();
         jdbc.update("UPDATE subscription_entitlement_rollout SET legacy_reviewed=true");
         jdbc.update("UPDATE service_plans SET entitlement_policy=?::jsonb,entitlement_policy_revision=1 WHERE is_default", V1);
-        var readiness = new EntitlementReadinessService(jdbc, new LegacyEntitlementReviewService(jdbc, codec));
+        var readiness = new EntitlementReadinessService(new EntitlementReadinessRepository(jdbc),
+                new LegacyEntitlementReviewService(new LegacyEntitlementReviewRepository(jdbc), codec));
         assertThat(readiness.validate().blockers()).extracting(issue -> issue.reason())
                 .contains("UNCONFIGURED_DEFAULT_POLICY", "UNCONFIGURED_OFFERED_POLICY");
         jdbc.update("UPDATE service_plans SET entitlement_policy=?::jsonb WHERE id=? OR is_default", V2, plan);

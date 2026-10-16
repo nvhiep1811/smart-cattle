@@ -16,7 +16,6 @@ import com.smartcattle.core_service.domain.operations.vaccination.verification.V
 import com.smartcattle.core_service.domain.operations.vaccination.verification.VerificationDtos.SessionStatus;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import static com.smartcattle.core_service.domain.operations.shared.OperationsPolicy.available;
@@ -30,7 +29,6 @@ public class VaccinationEvidenceService {
     private final VaccinationSessionAccess access;
     private final VaccinationEvidenceRepository evidence;
     private final AttachmentBindingService bindings;
-    private final JdbcTemplate jdbc;
     @Transactional public EvidenceView declare(UUID farm,UUID session,String key,Declare request) {
         // Live session ACL also precedes a stored reply; revocation cannot replay private proof.
         guard.lock(farm,false);var authorized=sessions.get(farm,session,true);UUID actor=access.require(authorized);
@@ -47,8 +45,7 @@ public class VaccinationEvidenceService {
             valid(request.note()==null || request.note().length()<=2000,"Note is too long");
             boolean recordEvidence=request.kind()==Kind.CATTLE_IDENTIFICATION || request.kind()==Kind.REVIEW_OBSERVATION;
             valid(recordEvidence==(request.recordId()!=null),"Evidence record scope does not match its kind");
-            if(request.recordId()!=null && !Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM vaccination_execution_record_links WHERE farm_id=? AND session_id=? AND record_id=?)",
-                    Boolean.class,farm,session,request.recordId()))) throw new OperationsNotFoundException();
+            if(request.recordId()!=null && !evidence.linkedRecordExists(farm,session,request.recordId())) throw new OperationsNotFoundException();
             if(request.kind()==Kind.REVIEW_OBSERVATION) {
                 valid(access.reviewer(farm,session,actor) && access.independent(farm,request.recordId(),actor),"Review observations require an independent designated reviewer");
             } else valid(access.performer(row),"Only the session owner or assignee may declare performed evidence");
@@ -58,7 +55,7 @@ public class VaccinationEvidenceService {
             available(!evidence.captureExists(farm,session,actor,request.clientCaptureId()),"Capture ID was already used");
             UUID id=evidence.insert(farm,session,actor,row.version()+1,request);
             bindings.bind(new Caller(actor,farm,AccessChannel.TENANT),new BindingTarget(farm,Purpose.VACCINATION_EVIDENCE,session,id),request.attachmentIds());
-            jdbc.update("UPDATE vaccination_execution_sessions SET version=version+1,updated_at=clock_timestamp() WHERE farm_id=? AND id=?",farm,session);
+            evidence.advanceSessionVersion(farm,session);
             sessions.event(farm,session,actor,row.version()+1,"EVIDENCE",request.recordId(),null);
             return evidence.get(farm,session,id);
         });

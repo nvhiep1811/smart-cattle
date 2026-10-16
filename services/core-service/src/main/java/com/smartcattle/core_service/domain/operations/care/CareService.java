@@ -83,7 +83,10 @@ public class CareService {
     }
     @Transactional public CareRecord createRecord(UUID farm,String key,RecordRequest r) {
         return guard.execute(farm,false,"POST","/care-records",key,r,CareRecord.class,()->{
-            policy.scope(farm,r.barnId(),r.cattleId(),true);policy.actual(r.performedAt());CareSchedule schedule=null;
+            policy.scope(farm,r.barnId(),r.cattleId(),true);policy.actual(r.performedAt());
+            if(r.cattleId()!=null)
+                valid(!r.performedAt().toLocalDate().isBefore(repo.cattleEntryDate(farm,r.cattleId())),"Actual event precedes intake");
+            CareSchedule schedule=null;
             if(r.scheduleId()!=null) {
                 schedule=repo.get(CARE_SCHEDULE,farm,r.scheduleId(),CareSchedule.class);policy.executor(schedule.assignedMembershipId());
                 available(schedule.status()==ScheduleStatus.PLANNED||schedule.status()==ScheduleStatus.IN_PROGRESS,"Care schedule is not active");
@@ -102,6 +105,18 @@ public class CareService {
             }
             var row=repo.get(CARE_RECORD,farm,id,CareRecord.class);sync.careRecord(actor,row);return row;
         });
+    }
+    @Transactional(readOnly=true) public PageResponse<CareSchedule> schedules(UUID farm,int page,int size) {
+        return list(farm,page,size,CARE_SCHEDULE,CareSchedule.class);
+    }
+    @Transactional(readOnly=true) public CareSchedule getSchedule(UUID farm,UUID id) {
+        return get(farm,id,CARE_SCHEDULE,CareSchedule.class);
+    }
+    @Transactional(readOnly=true) public PageResponse<CareRecord> records(UUID farm,int page,int size) {
+        return list(farm,page,size,CARE_RECORD,CareRecord.class);
+    }
+    @Transactional(readOnly=true) public CareRecord getRecord(UUID farm,UUID id) {
+        return get(farm,id,CARE_RECORD,CareRecord.class);
     }
     @Transactional(readOnly=true) public <T> T get(UUID farm,UUID id,OperationsRepository.Table table,Class<T> type) {
         guard.authorize(farm,false);T result=repo.get(table,farm,id,type);

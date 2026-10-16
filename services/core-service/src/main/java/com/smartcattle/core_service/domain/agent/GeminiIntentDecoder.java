@@ -53,13 +53,19 @@ public class GeminiIntentDecoder {
             JsonNode parts = candidates.get(0).path("content").path("parts");
             if (!parts.isArray() || parts.size() != 1 || !parts.get(0).path("text").isTextual()) throw invalid();
             String text = parts.get(0).path("text").textValue();
-            if (text.length() > 4096) throw invalid();
-            JsonNode intent = json.readTree(text);
-            if (intent == null || !intent.isObject()) throw invalid();
-            return intent.has("kind") ? decodeTyped(intent) : decodeLegacy(intent);
+            return decodeContent(text);
         } catch (JsonProcessingException | IllegalArgumentException exception) {
             throw invalid();
         }
+    }
+
+    public AgentIntent decodeContent(String text) {
+        if (text == null || text.length() > 4096) throw invalid();
+        try {
+            JsonNode intent = json.readTree(text);
+            if (intent == null || !intent.isObject()) throw invalid();
+            return intent.has("kind") ? decodeTyped(intent) : decodeLegacy(intent);
+        } catch (JsonProcessingException | IllegalArgumentException exception) { throw invalid(); }
     }
 
     private static AgentIntent decodeLegacy(JsonNode intent) {

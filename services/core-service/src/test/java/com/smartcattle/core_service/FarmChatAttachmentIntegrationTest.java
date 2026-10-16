@@ -10,7 +10,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowCallbackHandler;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MvcResult;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -127,10 +127,10 @@ class FarmChatAttachmentIntegrationTest extends FarmChatAttachmentFixture {
         assertThat(first.getResponse().getStatus()).isEqualTo(200);
         assertThat(data(first).path("items").size()).isEqualTo(3);
         for(int i=0;i<3;i++) assertThat(data(first).path("items").get(i).path("attachments").get(0).path("id").asString()).isEqualTo(ids.get(i).toString());
-        // Spy observes real JDBC queries, never replaces their results. Count the public batch callback call.
+        // Observe the repository's public batch row-mapper call, without replacing real query results.
         long queries=mockingDetails(observedJdbc).getInvocations().stream().filter(call->
                 call.getMethod().getName().equals("query") && call.getMethod().getParameterTypes().length==3
-                        && call.getMethod().getParameterTypes()[1]==RowCallbackHandler.class
+                        && call.getMethod().getParameterTypes()[1]==RowMapper.class
                         && call.getArgument(0) instanceof String sql && sql.contains("farm_chat_attachment_links")).count();
         assertThat(queries).isEqualTo(1);
         var page=mvc.perform(get("/farm-chat/conversations/{id}/messages",conversation)

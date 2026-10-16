@@ -5,7 +5,7 @@ import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
 import com.smartcattle.core_service.domain.operations.shared.OperationsRepository;
 import com.smartcattle.core_service.domain.operations.health.HealthDtos.*;
 import com.smartcattle.core_service.domain.operations.expense.SourceExpenseService;
-import com.smartcattle.core_service.domain.notifications.HealthNotificationRepository;
+import com.smartcattle.core_service.domain.notifications.repository.HealthNotificationRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -77,6 +77,24 @@ public class HealthService {
             expenses.treatment(farm,id,actor);
             return repo.get(TREATMENT_RECORD,farm,id,TreatmentRecord.class);
         });
+    }
+    @Transactional(readOnly=true) public PageResponse<Medication> medications(UUID farm,int page,int size) {
+        return list(farm,page,size,MEDICATION,Medication.class);
+    }
+    @Transactional(readOnly=true) public Medication getMedication(UUID farm,UUID id) {
+        return get(farm,id,MEDICATION,Medication.class);
+    }
+    @Transactional(readOnly=true) public PageResponse<HealthRecord> healthRecords(UUID farm,int page,int size) {
+        return list(farm,page,size,HEALTH_RECORD,HealthRecord.class);
+    }
+    @Transactional(readOnly=true) public HealthRecord getHealthRecord(UUID farm,UUID id) {
+        return get(farm,id,HEALTH_RECORD,HealthRecord.class);
+    }
+    @Transactional(readOnly=true) public PageResponse<TreatmentRecord> treatments(UUID farm,int page,int size) {
+        return list(farm,page,size,TREATMENT_RECORD,TreatmentRecord.class);
+    }
+    @Transactional(readOnly=true) public TreatmentRecord getTreatment(UUID farm,UUID id) {
+        return get(farm,id,TREATMENT_RECORD,TreatmentRecord.class);
     }
     @Transactional(readOnly=true) public <T> T get(UUID farm,UUID id,OperationsRepository.Table table,Class<T> type) {
         guard.authorize(farm,false);return repo.get(table,farm,id,type);

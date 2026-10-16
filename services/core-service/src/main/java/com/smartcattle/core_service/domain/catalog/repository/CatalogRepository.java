@@ -1,7 +1,7 @@
 package com.smartcattle.core_service.domain.catalog.repository;
 
 import com.smartcattle.core_service.domain.catalog.dto.CatalogDtos.*;
-import com.smartcattle.core_service.domain.cattle.service.CattleNotFoundException;
+import com.smartcattle.core_service.domain.cattle.exception.CattleNotFoundException;
 import com.smartcattle.core_service.common.paging.PageResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.*;

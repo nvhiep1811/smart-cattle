@@ -22,6 +22,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -114,6 +115,50 @@ class DiagnosisPersistenceIntegrationTest {
         mvc.perform(get("/diagnoses").header("Authorization", "Bearer " + owner.token())
                 .header("X-Farm-Id", owner.farm()).param("cattleId", owner.cattle().toString()))
             .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.items[0].previewId").value(previewId.toString()));
+    }
+
+    @Test
+    void diagnosisOnlyCattleCannotBeDeletedOrLoseIntakeAndHistory() throws Exception {
+        Owner owner = owner();
+        UUID previewId = UUID.randomUUID();
+        String digest = "e".repeat(64);
+        String temporaryKey = "farms/" + owner.farm() + "/diagnosis-previews/" + previewId + "/" + digest + ".png";
+        var pending = DiagnosisPreview.createWithKey(previewId, owner.farm(), owner.cattle(), owner.user(), result(), digest,
+            "image/png", temporaryKey, null, NOW, Duration.ofMinutes(15));
+        previews.insert(pending);
+        var reserved = pending.reserve(owner.farm(), owner.user(), UUID.randomUUID(), NOW.plusSeconds(1), Duration.ofSeconds(30));
+        assertThat(previews.compareAndSet(pending, reserved)).isTrue();
+        persistence.finalizeSave(owner.farm(), owner.user(), previewId, reserved.attemptToken(),
+            "farms/" + owner.farm() + "/diagnoses/" + previewId + "/" + digest + ".png", NOW.plusSeconds(2));
+        assertThat(records.find(owner.farm(), previewId)).isPresent();
+        // No health, care, vaccination or growth record: the saved diagnosis alone must protect the cattle.
+        for (String table : List.of("health_records", "treatment_records", "care_records", "vaccination_records", "growth_records")) {
+            assertThat(jdbc.queryForObject("select count(*) from " + table + " where farm_id=? and cattle_id=?",
+                Integer.class, owner.farm(), owner.cattle())).isZero();
+        }
+        Long changesBefore = jdbc.queryForObject("select count(*) from sync_change_logs where farm_id=?", Long.class, owner.farm());
+        String deleteKey = UUID.randomUUID().toString();
+        mvc.perform(delete("/cattle/{id}", owner.cattle()).header("Authorization", "Bearer " + owner.token())
+                .header("X-Farm-Id", owner.farm()).header("Idempotency-Key", deleteKey))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("CONFLICT"));
+
+        assertThat(jdbc.queryForObject("select deleted_at is null and status='ACTIVE' from cattle where farm_id=? and id=?",
+            Boolean.class, owner.farm(), owner.cattle())).isTrue();
+        assertThat(jdbc.queryForObject("select entry_date::text from cattle_intake_records where farm_id=? and cattle_id=?",
+            String.class, owner.farm(), owner.cattle())).isEqualTo("2026-01-01");
+        assertThat(jdbc.queryForObject("select status from expense_records where farm_id=? and cattle_id=? and source_type='INTAKE'",
+            String.class, owner.farm(), owner.cattle())).isEqualTo("ACTIVE");
+        assertThat(jdbc.queryForObject("select count(*) from cattle_command_receipts where farm_id=? and command_key=?",
+            Integer.class, owner.farm(), deleteKey)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from sync_change_logs where farm_id=?", Long.class, owner.farm()))
+            .isEqualTo(changesBefore);
+        mvc.perform(get("/cattle/{id}", owner.cattle()).header("Authorization", "Bearer " + owner.token()).header("X-Farm-Id", owner.farm()))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(owner.cattle().toString()));
+        mvc.perform(get("/diagnoses").header("Authorization", "Bearer " + owner.token())
+                .header("X-Farm-Id", owner.farm()).param("cattleId", owner.cattle().toString()))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.data.items.length()").value(1))
             .andExpect(jsonPath("$.data.items[0].previewId").value(previewId.toString()));
     }
 

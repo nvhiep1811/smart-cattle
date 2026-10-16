@@ -2,7 +2,7 @@ package com.smartcattle.core_service;
 
 import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.CompleteRequest;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.VersionRequest;
-import com.smartcattle.core_service.domain.notifications.WorkReminderRepository;
+import com.smartcattle.core_service.domain.notifications.repository.WorkReminderRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;

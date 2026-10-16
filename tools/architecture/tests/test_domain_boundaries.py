@@ -13,6 +13,92 @@ def imported_project_packages(file):
 
 
 class DomainBoundaryTest(unittest.TestCase):
+    def test_domain_services_do_not_access_jdbc_directly(self):
+        offenders = []
+        for file in (SOURCE / 'domain').rglob('*Service.java'):
+            text = file.read_text(encoding='utf-8')
+            if re.search(r'\b(?:JdbcTemplate|NamedParameterJdbcTemplate)\b', text):
+                offenders.append(str(file.relative_to(ROOT)))
+        self.assertEqual(offenders, [], '\n'.join(offenders))
+
+    def test_attachment_binding_does_not_own_support_or_chat_sql(self):
+        offenders = []
+        for name in ('AttachmentBindingService', 'AttachmentReadService',
+                     'TicketAttachmentBindings', 'SupportAttachmentAuthorizer',
+                     'CommunicationAttachmentAuthorizer'):
+            file = SOURCE / 'domain/attachment' / (name + '.java')
+            text = file.read_text(encoding='utf-8')
+            if re.search(r'\b(?:JdbcTemplate|NamedParameterJdbcTemplate)\b', text):
+                offenders.append(str(file.relative_to(ROOT)))
+        self.assertEqual(offenders, [], '\n'.join(offenders))
+
+    def test_domain_services_do_not_receive_jdbc_rows_or_callbacks(self):
+        offenders = []
+        for file in (SOURCE / 'domain').rglob('*Service.java'):
+            text = file.read_text(encoding='utf-8')
+            if re.search(r'^import\s+(?:java\.sql\.ResultSet|org\.springframework\.jdbc\.core\.'
+                         r'(?:RowMapper|RowCallbackHandler|ResultSetExtractor))\s*;', text, re.MULTILINE):
+                offenders.append(str(file.relative_to(ROOT)))
+            elif re.search(r'\b(?:rs|row)\.get(?:Object|String|Timestamp|Long|Int|Boolean)\(', text):
+                offenders.append(str(file.relative_to(ROOT)))
+        self.assertEqual(offenders, [], '\n'.join(offenders))
+
+    def test_public_feature_layers_have_explicit_packages(self):
+        offenders = []
+        for feature in ('support', 'communication', 'geo', 'notifications', 'sales', 'reporting'):
+            directory = SOURCE / 'domain' / feature
+            for file in directory.rglob('*.java'):
+                if 'export' in file.relative_to(directory).parts:
+                    continue
+                name = file.stem
+                if name.endswith(('Controller', 'ExceptionHandler')):
+                    layer = 'controller'
+                elif name.endswith('Repository'):
+                    layer = 'repository'
+                elif name.endswith(('Service', 'EmailPublisher', 'Scheduler')):
+                    layer = 'service'
+                elif name.endswith(('Dtos', 'Dto', 'Preferences')):
+                    layer = 'dto'
+                else:
+                    continue
+                if file.parent != directory / layer:
+                    offenders.append(str(file.relative_to(ROOT)))
+        self.assertEqual(offenders, [], '\n'.join(offenders))
+
+    def test_support_and_farm_listing_keep_sql_in_repositories(self):
+        targets = (
+            'domain/support/SupportTicketAttachmentService.java',
+            'domain/support/SupportTicketEmailPublisher.java',
+            'domain/farm/service/FarmListingService.java',
+            'domain/operations/work/WorkTimeAvailabilityService.java',
+            'domain/operations/work/WorkTimeService.java',
+            'domain/operations/fcr/FeedConfirmationService.java',
+        )
+        offenders = []
+        for target in targets:
+            matches = list(SOURCE.rglob(Path(target).name))
+            self.assertEqual(len(matches), 1, target)
+            text = matches[0].read_text(encoding='utf-8')
+            if re.search(r'\b(?:JdbcTemplate|NamedParameterJdbcTemplate)\b', text):
+                offenders.append(str(matches[0].relative_to(ROOT)))
+        self.assertEqual(offenders, [], '\n'.join(offenders))
+
+    def test_repository_does_not_depend_on_work_service_response_type(self):
+        offenders = []
+        for file in (SOURCE / 'domain').rglob('*Repository.java'):
+            for imported in imported_project_packages(file):
+                if re.search(r'\.service\.', imported) or imported.endswith('WorkService.WorkTask'):
+                    offenders.append(f'{file.relative_to(ROOT)} -> {imported}')
+        self.assertEqual(offenders, [], '\n'.join(offenders))
+
+    def test_operations_controllers_do_not_choose_persistence_tables(self):
+        offenders = []
+        for file in (SOURCE / 'domain/operations').rglob('*Controller.java'):
+            for imported in imported_project_packages(file):
+                if 'OperationsRepository.Table' in imported:
+                    offenders.append(f'{file.relative_to(ROOT)} -> {imported}')
+        self.assertEqual(offenders, [], '\n'.join(offenders))
+
     def test_operations_depend_on_own_journal_port_not_sync_implementation(self):
         offenders = []
         for file in (SOURCE / 'domain/operations').rglob('*.java'):

@@ -45,6 +45,17 @@ public class GeminiAdviceDecoder {
             if (!"STOP".equals(candidate.path("finishReason").asText()) || !parts.isArray() || parts.size() != 1
                     || !parts.get(0).isObject() || parts.get(0).size() != 1 || !parts.get(0).path("text").isString()) throw invalid();
             String text = parts.get(0).path("text").asText();
+            return decodeContent(text, context);
+        } catch (AppException exception) {
+            throw exception;
+        } catch (IllegalArgumentException | JacksonException exception) {
+            throw invalid();
+        }
+    }
+
+    public GeneratedAdvice decodeContent(String text, Grounding context) {
+        if (text == null || context == null || text.length() > 4096) throw invalid();
+        try {
             if (text.length() > 4096) throw invalid();
             JsonNode output = JSON.readTree(text);
             if (output == null || !output.isObject() || output.size() != 3
@@ -66,11 +77,8 @@ public class GeminiAdviceDecoder {
             }
             if (!used.equals(new HashSet<>(ids))) throw invalid();
             return new GeneratedAdvice(paragraphs, ids, guidance);
-        } catch (AppException exception) {
-            throw exception;
-        } catch (IllegalArgumentException | JacksonException exception) {
-            throw invalid();
-        }
+        } catch (AppException error) { throw error; }
+        catch (IllegalArgumentException | JacksonException error) { throw invalid(); }
     }
 
     private static List<String> strings(JsonNode node, int min, int max, int maxLength) {

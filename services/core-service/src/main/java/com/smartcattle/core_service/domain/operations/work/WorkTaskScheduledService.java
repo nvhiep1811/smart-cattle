@@ -3,7 +3,6 @@ package com.smartcattle.core_service.domain.operations.work;
 import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
@@ -19,7 +18,7 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class WorkTaskScheduledService {
-    private final JdbcTemplate jdbc;
+    private final MaterializeRepository repo;
     private final WorkTaskMaterializationService materializer;
     private final OperationsClock clock;
 
@@ -33,7 +32,7 @@ public class WorkTaskScheduledService {
     )
     public void scheduleNightlyMaterialization() {
         log.info("Starting nightly work task auto-materialization");
-        List<UUID> activeFarms = jdbc.queryForList("SELECT id FROM farms WHERE status = 'ACTIVE'", UUID.class);
+        List<UUID> activeFarms = repo.activeFarmIds();
         LocalDate today = clock.now().toLocalDate();
         LocalDate target = today.plusDays(1);
 

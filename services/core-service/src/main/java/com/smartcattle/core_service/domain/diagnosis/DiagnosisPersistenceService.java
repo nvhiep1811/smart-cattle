@@ -9,7 +9,6 @@ import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiOper
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiResultRef;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,7 +19,7 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class DiagnosisPersistenceService {
-    private final JdbcTemplate jdbc;
+    private final DiagnosisPersistenceQueryRepository queries;
     private final DiagnosisPreviewRepository previews;
     private final DiagnosisRecordRepository records;
     private final DiagnosisImageCleanupRepository cleanupTasks;
@@ -38,10 +37,7 @@ public class DiagnosisPersistenceService {
             DiagnosisPreview preview = previews.findForUpdate(handle.farmId(), handle.actorId(), previewId)
                     .orElseThrow(() -> new AppException(ErrorCode.FORBIDDEN));
             // The ledger holds farm/bucket/operation locks first; business locks follow them.
-            boolean active = !jdbc.queryForList("""
-                    SELECT id FROM cattle WHERE farm_id=? AND id=? AND status='ACTIVE' AND deleted_at IS NULL
-                    FOR SHARE
-                    """, UUID.class, handle.farmId(), preview.cattleId()).isEmpty();
+            boolean active = queries.lockActiveCattleForMeteredPreview(handle.farmId(), preview.cattleId());
             if (!active) throw new AppException(ErrorCode.CONFLICT, "Cattle is no longer active");
             // Re-read time after acquiring SQL locks; the caller's timestamp may predate a lock wait.
             Instant finalizedAt = aiUsageClock.instant();
@@ -68,18 +64,13 @@ public class DiagnosisPersistenceService {
         if (farm == null || actor == null) throw new AppException(ErrorCode.FORBIDDEN);
         // Same farm-first order as tenant commands/account administration. SHARE also blocks
         // non-key status updates; KEY SHARE would not protect enabled/membership status.
-        if (jdbc.queryForList("SELECT id FROM farms WHERE id=? FOR UPDATE", UUID.class, farm).isEmpty()
-                || jdbc.queryForList("SELECT id FROM users WHERE id=? FOR SHARE", UUID.class, actor).isEmpty()
-                || jdbc.queryForList("SELECT id FROM farm_memberships WHERE farm_id=? AND user_id=? FOR SHARE",
-                    UUID.class, farm, actor).isEmpty()) {
+        if (!queries.lockFarm(farm)
+                || !queries.lockActor(actor)
+                || !queries.lockMembership(farm, actor)) {
             throw new AppException(ErrorCode.FORBIDDEN);
         }
         // Fresh SQL after all lock waits, not an in-flight principal or cached JPA membership.
-        boolean allowed = Boolean.TRUE.equals(jdbc.queryForObject("""
-            SELECT EXISTS(SELECT 1 FROM farm_memberships m JOIN farms f ON f.id=m.farm_id
-                JOIN users u ON u.id=m.user_id
-                WHERE m.farm_id=? AND m.user_id=? AND m.status='ACTIVE' AND f.status='ACTIVE' AND u.enabled=true)
-            """, Boolean.class, farm, actor));
+        boolean allowed = queries.hasActiveMembership(farm, actor);
         if (!allowed) throw new AppException(ErrorCode.FORBIDDEN);
         DiagnosisPreview preview = previews.findForUpdate(farm, actor, previewId)
             .orElseThrow(() -> new AppException(ErrorCode.FORBIDDEN, "Diagnosis preview is not accessible"));
@@ -88,9 +79,7 @@ public class DiagnosisPersistenceService {
                 .orElseThrow(() -> new AppException(ErrorCode.CONFLICT, "Diagnosis history is incomplete"))
                 .response();
         }
-        boolean active = !jdbc.queryForList("""
-            SELECT id FROM cattle WHERE farm_id=? AND id=? AND status='ACTIVE' AND deleted_at IS NULL FOR SHARE
-            """, UUID.class, farm, preview.cattleId()).isEmpty();
+        boolean active = queries.lockActiveCattle(farm, preview.cattleId());
         if (!active) throw new AppException(ErrorCode.CONFLICT, "Cattle is no longer active");
 
         DiagnosisPreview saved = preview.complete(attemptToken, now);
