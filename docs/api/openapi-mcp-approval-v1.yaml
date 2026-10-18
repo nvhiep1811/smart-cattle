@@ -4,8 +4,11 @@ info:
   version: 1.0.0
   description: |
     Human HTML workflow, not an MCP execution API. The application context is /api/v1.
-    MCP can only create proposals and poll proposal.get_status; it cannot approve, confirm, or execute.
+    MCP can create proposals, poll proposal.get_status and optionally open their canonical
+    approval links through proposal.open_approval. Apps/URL responses never approve, confirm, or execute.
     The opaque UUID link is a locator, never a credential. Default write/approval flags are OFF.
+    These /approvals/mcp routes remain SELF-only. OWNER proposals use the native
+    /approvals/delegated workflow in openapi-delegated-proposals-v1.yaml instead.
 servers:
   - url: /api/v1
 security:
@@ -22,7 +25,8 @@ paths:
         client proposal scope, allowed farm, membership, account version, and operation-specific role.
         Revalidates business eligibility for live proposals. No business/state/audit write on GET.
         Eligibility reads can lock existing rows; GET does not extend expiry or execute any command.
-        Anonymous users are sent through /mcp/login with a saved internal canonical UUID path only.
+        Anonymous users are sent through /approvals/login with a saved internal canonical UUID path only;
+        /mcp/login remains a native human-login alias when MCP is enabled.
         Query strings, foreign/encoded paths, and arbitrary return URLs are not accepted as saved approval returns.
       responses:
         '200':
@@ -140,16 +144,20 @@ components:
     McpProposalResponse:
       type: object
       description: |
-        Structured output of the eight existing *.propose_create wrappers and proposal.get_status.
+        Structured output of ten *.propose_create wrappers and proposal.get_status.
+        The original eight retain SELF/OWNER. growth_record and cattle_movement accept SELF only;
+        growth allows current Owner/Worker, movement requires Owner. No client-supplied execution basis.
         Scope is client/user/farm/tool/idempotency key; UUID key plus arguments is the catalog wrapper.
         Fingerprint uses normalized typed input; changed payload with the same scoped key conflicts.
         Free text/personnel fields are deliberately omitted from external preview; the human page shows the stored command.
-      required: [proposalId, toolName, status, executionStatus, approvalUrl, expiresAt, executed, preview]
+      required: [proposalId, toolName, status, executionStatus, approvalUrl, expiresAt, executed, preview, approvalMode, reportedActualNotPhysicallyVerified]
       properties:
+        approvalMode: { type: string, enum: [SELF, OWNER], description: Wrapper defaults to SELF; OWNER is opt-in Worker submission, never MCP execution }
+        reportedActualNotPhysicallyVerified: { type: boolean, description: OWNER actual-record report is not proof of physical performance; no personnel IDs or private text exposed }
         proposalId: { type: string, format: uuid }
         toolName:
           type: string
-          enum: [work_task.create, feeding_schedule.create, vaccination_schedule.create, care_schedule.create, sale_plan.create, care_record.create, feeding_log.create, vaccination_record.create]
+          enum: [work_task.create, feeding_schedule.create, vaccination_schedule.create, care_schedule.create, sale_plan.create, care_record.create, feeding_log.create, vaccination_record.create, growth_record.create, cattle_movement.create]
         status:
           type: string
           enum: [PENDING, CONFIRMED_PENDING_EXECUTION, REJECTED, EXPIRED]
@@ -159,11 +167,11 @@ components:
         approvalUrl:
           type: string
           format: uri
-          description: Configured trusted HTTPS /approvals/mcp base plus opaque UUID, no credentials/query/fragment/Host derivation
+          description: Trusted HTTPS /approvals/mcp (SELF) or /approvals/delegated (OWNER) plus opaque UUID, no credentials/query/fragment/Host derivation
         expiresAt:
           type: string
           format: date-time
-          description: At most ten minutes and no later than original grant expiry; immutable except shortening
+          description: SELF at most ten minutes; OWNER at most 24 hours. Both bounded by original grant expiry; never extended by replay
         executed: { type: boolean }
         preview:
           type: object

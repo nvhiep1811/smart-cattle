@@ -2,6 +2,7 @@ package com.smartcattle.core_service.domain.mcp.controller;
 
 import com.smartcattle.core_service.domain.mcp.service.McpOAuthConsentService;
 import com.smartcattle.core_service.domain.mcp.service.McpConnectionService;
+import com.smartcattle.core_service.domain.business_tool.service.HumanApprovalAuthenticationProvider;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -35,7 +36,8 @@ public class McpOAuthBrowserController {
     @GetMapping("/mcp/login") public ResponseEntity<String> login(Authentication authentication, HttpServletRequest request) {
         var context = context(request); context.setVariable("failed", request.getParameter("error") != null);
         context.setVariable("authenticated", authentication != null && authentication.isAuthenticated()
-                && authentication.getAuthorities().stream().anyMatch(authority -> "MCP_BROWSER".equals(authority.getAuthority())));
+                && authentication.getAuthorities().stream().anyMatch(authority -> "MCP_BROWSER".equals(authority.getAuthority())
+                    || HumanApprovalAuthenticationProvider.AUTHORITY.equals(authority.getAuthority())));
         return html("login", context);
     }
     @GetMapping("/mcp/consent") public ResponseEntity<String> consent(Authentication authentication, HttpServletRequest request,

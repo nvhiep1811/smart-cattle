@@ -11,6 +11,8 @@ import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiComp
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiOperationKind;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiResultRef;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageService;
+import com.smartcattle.core_service.domain.ai_settings.service.AiInvocationCoordinator;
+import com.smartcattle.core_service.integration.ai.gateway.AiInvocationContext;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -23,9 +25,14 @@ public class AgentMessagePersistence {
     private final AiUsageService usage;
     private final AgentConversationRepository conversations;
     private final AgentAdviceSourcePolicy adviceSources;
+    private final AiInvocationCoordinator invocations;
 
-    public Message complete(AiAdmissionHandle handle, UUID conversationId, String normalizedPrompt, AgentTurn turn) {
-        return usage.complete(handle, () -> {
+    public Message complete(AiAdmissionHandle handle, UUID conversationId, String normalizedPrompt, AgentTurn turn, AiInvocationContext invocation) {
+        if (handle == null) throw new AppException(ErrorCode.INVALID_INPUT);
+        if (invocation == null || !handle.farmId().equals(invocation.farmId()) || !handle.actorId().equals(invocation.actorId()))
+            throw new AppException(ErrorCode.FORBIDDEN);
+        return usage.complete(handle, () -> invocations.lockForCompletion(invocation), () -> {
+            invocations.fenceCompletion(invocation);
             if (turn.kind() == ReplyKind.READ)
                 adviceSources.requireReadVisibleInTransaction(handle.farmId(), handle.actorId(), turn.toolName(), turn.data(), turn.sources());
             else if (turn.kind() == ReplyKind.ADVICE && turn.data() != null)

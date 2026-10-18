@@ -7,6 +7,7 @@ import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.CattleFilter;
 import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.GrowthResponse;
 import com.smartcattle.core_service.domain.agent.AgentDtos.SourceRef;
 import com.smartcattle.core_service.domain.cattle.service.CattleService;
+import com.smartcattle.core_service.domain.cattle.service.CattleReadService;
 import com.smartcattle.core_service.domain.agent.AgentDtos.ReplyKind;
 import org.junit.jupiter.api.Test;
 
@@ -23,7 +24,7 @@ import static org.mockito.Mockito.when;
 
 class AgentReadToolsTest {
     private final CattleService cattle = mock(CattleService.class);
-    private final AgentReadTools tools = new AgentReadTools(cattle, mock(AgentOperationsReadTools.class),
+    private final AgentReadTools tools = new AgentReadTools(cattle, mock(CattleReadService.class), mock(AgentOperationsReadTools.class),
             mock(AgentFarmReportReadTools.class), mock(AgentCatalogReadTools.class));
 
     @Test

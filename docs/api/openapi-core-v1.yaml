@@ -77,6 +77,30 @@ tags:
 security:
   - bearerAuth: []
 paths:
+  /agent/conversations/{id}/delegated-action-drafts:
+    $ref: './openapi-delegated-proposals-v1.yaml#/paths/~1agent~1conversations~1{id}~1delegated-action-drafts'
+  /agent/conversations/{id}/delegated-action-proposals:
+    $ref: './openapi-delegated-proposals-v1.yaml#/paths/~1agent~1conversations~1{id}~1delegated-action-proposals'
+  /farms/{farmId}/delegated-proposals:
+    $ref: './openapi-delegated-proposals-v1.yaml#/paths/~1farms~1{farmId}~1delegated-proposals'
+  /farms/{farmId}/delegated-proposals/{id}:
+    $ref: './openapi-delegated-proposals-v1.yaml#/paths/~1farms~1{farmId}~1delegated-proposals~1{id}'
+  /farms/{farmId}/delegated-proposals/{id}/withdraw:
+    $ref: './openapi-delegated-proposals-v1.yaml#/paths/~1farms~1{farmId}~1delegated-proposals~1{id}~1withdraw'
+  /approvals/login:
+    $ref: './openapi-delegated-proposals-v1.yaml#/paths/~1approvals~1login'
+  /approvals/logout:
+    $ref: './openapi-delegated-proposals-v1.yaml#/paths/~1approvals~1logout'
+  /approvals/delegated/{id}:
+    $ref: './openapi-delegated-proposals-v1.yaml#/paths/~1approvals~1delegated~1{id}'
+  /approvals/delegated/{id}/approve:
+    $ref: './openapi-delegated-proposals-v1.yaml#/paths/~1approvals~1delegated~1{id}~1approve'
+  /approvals/delegated/{id}/reject:
+    $ref: './openapi-delegated-proposals-v1.yaml#/paths/~1approvals~1delegated~1{id}~1reject'
+  /farms/{farmId}/ai-settings:
+    $ref: './openapi-ai-credentials-v1.yaml#/paths/~1farms~1{farmId}~1ai-settings'
+  /farms/{farmId}/ai-provider-keys/{provider}:
+    $ref: './openapi-ai-credentials-v1.yaml#/paths/~1farms~1{farmId}~1ai-provider-keys~1{provider}'
   /vaccination-execution-sessions:
     $ref: './openapi-vaccination-verification-v1.yaml#/paths/~1vaccination-execution-sessions'
   /vaccination-execution-sessions/{id}:
@@ -2015,7 +2039,8 @@ components:
         estimatedAgeMonths:
           type: [integer, 'null']
         purchasePrice:
-          type: number
+          type: [number, 'null']
+          description: Owner-only financial value; Worker list/detail projections return null. Internal domain data remains complete.
         note:
           type: [string, 'null']
         createdAt:
@@ -2142,7 +2167,7 @@ components:
         cattleId: {type: string, format: uuid}
         source: {type: string}
         entryDate: {type: string, format: date}
-        purchasePrice: {type: number}
+        purchasePrice: {type: [number, 'null'], description: Owner-only financial value; null in Worker intake history}
         initialWeightKg: {type: number}
         initialHealthStatus: {type: string}
         createdBy: {type: string, format: uuid}

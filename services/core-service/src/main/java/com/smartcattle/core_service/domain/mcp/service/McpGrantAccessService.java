@@ -53,7 +53,7 @@ public class McpGrantAccessService {
                 .orElseThrow(() -> denied(ErrorCode.FORBIDDEN));
         if (membership.getStatus() != FarmMembership.Status.ACTIVE || membership.getFarm().getStatus() != Farm.Status.ACTIVE)
             throw denied(ErrorCode.FORBIDDEN);
-        return new Authorized(user, new Context(user.getId(), grant.farmId(), grant.clientId(), token.scopes()));
+        return new Authorized(user, new Context(user.getId(), grant.farmId(), grant.clientId(), token.scopes()), grant.expiresAt());
     }
     private AppException denied(ErrorCode code) { return new AppException(code); }
 }

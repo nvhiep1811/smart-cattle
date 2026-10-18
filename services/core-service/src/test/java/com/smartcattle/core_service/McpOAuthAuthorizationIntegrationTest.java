@@ -311,8 +311,15 @@ class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabas
         assertThat(rpc(token, "initialize", Map.of("protocolVersion", "2026-07-28", "capabilities", Map.of(),
                 "clientInfo", Map.of("name", "fixture", "version", "1"))).at("/result/protocolVersion").asText()).isEqualTo("2025-11-25");
         var result = rpc(token, "tools/list", Map.of());
-        assertThat(result.at("/result/tools").size()).isEqualTo(11);
-        assertThat(result.toString()).contains("barn.list", "cattle.get").doesNotContain("herd.report", "feeding.report", "health.report", "propose", "execute", "approve");
+        assertThat(result.at("/result/tools").valueStream().map(tool -> tool.path("name").asText()).toList())
+                .containsExactlyInAnyOrder("cattle.get", "cattle.list", "cattle.growth", "cattle.history",
+                        "barn.list", "barn.get", "production_batch.list", "production_batch.get",
+                        "feeding.schedule.list", "feeding.schedule.get", "care.schedule.list", "care.schedule.get",
+                        "vaccination.schedule.list", "vaccination.schedule.get", "work.list", "work.get",
+                        "care.record.list", "care.record.get", "feeding.log.list", "feeding.log.get",
+                        "vaccination.record.list", "vaccination.record.get", "fcr.summary");
+        assertThat(result.toString()).doesNotContain("herd.report", "feeding.report", "health.report", "growth.report",
+                "work.availability", "propose", "execute", "approve");
         assertThat(counter("used")).isZero(); verifyNoInteractions(planner, drafts, generator);
     }
     @Test void nativeMcpReadUsesOnlyTheGrantedFarmAndDoesNotAcceptScopeFromArguments() throws Exception {

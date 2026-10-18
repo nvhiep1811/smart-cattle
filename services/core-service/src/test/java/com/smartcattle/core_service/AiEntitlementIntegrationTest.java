@@ -37,6 +37,8 @@ import javax.imageio.ImageIO;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.Answers;
+import com.smartcattle.core_service.integration.ai.gateway.AiInvocationContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -91,8 +93,8 @@ class AiEntitlementIntegrationTest {
     @Autowired AgentActionToolRegistry tools;
     @Autowired DiagnosisService diagnosis;
     @MockitoBean AgentIntentPlanner planner;
-    @MockitoBean AgentAdviceGenerator generator;
-    @MockitoBean AgentActionDraftPlanner drafts;
+    @MockitoBean(answers = Answers.CALLS_REAL_METHODS) AgentAdviceGenerator generator;
+    @MockitoBean(answers = Answers.CALLS_REAL_METHODS) AgentActionDraftPlanner drafts;
     @MockitoBean VisionClient vision;
     @MockitoBean DiagnosisImageStorage storage;
     private final List<Actor> actors = new ArrayList<>();
@@ -100,6 +102,10 @@ class AiEntitlementIntegrationTest {
     record Actor(String token, UUID farm, UUID user) { }
 
     @BeforeEach void configureSyntheticPolicyAndExternalPorts() {
+        when(planner.plan(any(AiInvocationContext.class), anyString(), anyList())).thenAnswer(call -> {
+            call.getArgument(0, AiInvocationContext.class).requireLegacyAllowed();
+            return planner.plan(call.getArgument(1, String.class), call.getArgument(2));
+        });
         when(generator.generate(any())).thenThrow(new AiProviderFailure(ErrorCode.SERVICE_UNAVAILABLE, AiFailureEvidence.NO_DISPATCH));
         assertThat(jdbc.queryForObject("SELECT current_schema()", String.class)).isEqualTo("entitlement_ai_verify");
         EntitlementTestFixtures.configure(jdbc,

@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.Duration;
 import java.time.format.DateTimeParseException;
 import java.util.Set;
 import java.util.UUID;
@@ -32,7 +33,7 @@ public class GeminiIntentDecoder {
             "feeding.schedule.get", "care.schedule.get", "vaccination.schedule.get",
             "feeding.log.get", "care.record.get", "vaccination.record.get", "work.get",
             "expense.get", "sale.plan.get", "health.record.get", "diagnosis.history",
-            "sale.transaction.get", "barn.get", "production_batch.get");
+            "sale.transaction.get", "barn.get", "production_batch.get", "cattle.history");
     private static final Set<String> MISSING_FIELDS = Set.of("OBJECT", "DATE", "TIME", "SCOPE", "QUANTITY", "RESULT");
     private final ObjectMapper json;
 
@@ -133,12 +134,18 @@ public class GeminiIntentDecoder {
             if (missingField != null) throw invalid();
             if ("finance.summary".equals(name) || "growth.report".equals(name)
                     || "health.report".equals(name) || "feeding.report".equals(name)) {
-                if (resourceId != null || search != null || unreadOnly != null
+                if (resourceId != null && (!"growth.report".equals(name) || !canonicalUuid(resourceId)) || search != null || unreadOnly != null
                         || from == null || to == null
                         || !validDate(from, false) || !validDate(to, false)) throw invalid();
             } else if ("herd.report".equals(name)) {
                 if (resourceId != null || search != null || from != null || to != null
                         || unreadOnly != null) throw invalid();
+            } else if ("work.availability".equals(name)) {
+                if (resourceId != null || search != null || unreadOnly != null
+                        || !validDate(from, true) || !validDate(to, true)) throw invalid();
+                Duration length = Duration.between(LocalDateTime.parse(from), LocalDateTime.parse(to));
+                if (length.isZero() || length.isNegative() || length.compareTo(Duration.ofDays(1)) > 0
+                        || LocalDateTime.parse(from).getYear() < 1) throw invalid();
             } else if ("fcr.summary".equals(name)) {
                 if (resourceId == null || !canonicalUuid(resourceId) || search != null || unreadOnly != null
                         || from == null || to == null

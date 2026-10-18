@@ -30,7 +30,7 @@ import java.util.UUID;
 public class AgentAdviceSourcePolicy {
     private static final JsonMapper JSON = JsonMapper.builder().enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
     private static final Set<String> OWNER_TOOLS = Set.of("finance.summary", "growth.report", "herd.report",
-            "health.report", "feeding.report", "sale.plan.list", "sale.plan.get", "sale.transaction.list", "sale.transaction.get");
+            "health.report", "feeding.report", "sale.plan.list", "sale.plan.get", "sale.transaction.list", "sale.transaction.get", "work.availability");
     private static final Set<String> LIMITATIONS = Set.of("REFERENCE_ONLY", "USER_INPUT_UNVERIFIED", "DATA_TRUNCATED",
             "NO_RECORDED_DATA", "GENERATION_UNAVAILABLE", "VISION_PRELIMINARY", "CONFIDENCE_NOT_CLINICAL",
             "VISION_NEEDS_REVIEW", "VISION_NOT_ASSESSED");
@@ -176,7 +176,7 @@ public class AgentAdviceSourcePolicy {
         return rows.getFirst();
     }
     private static void requireTool(String tool) {
-        if (tool == null || !(Set.of("cattle.get", "cattle.list", "cattle.growth").contains(tool)
+        if (tool == null || !(Set.of("cattle.get", "cattle.list", "cattle.growth", "cattle.history").contains(tool)
                 || AgentCatalogReadTools.supports(tool) || AgentOperationsReadTools.supports(tool)
                 || AgentFarmReportReadTools.supports(tool))) throw forbidden();
     }
@@ -188,7 +188,7 @@ public class AgentAdviceSourcePolicy {
     private static Rule rule(String tool, String source) {
         if (tool == null) return null;
         return switch (tool) {
-            case "cattle.get", "cattle.list" -> source.equals("CATTLE") ? new Rule("cattle", " AND r.deleted_at IS NULL", false) : null;
+            case "cattle.get", "cattle.list", "cattle.history" -> source.equals("CATTLE") ? new Rule("cattle", " AND r.deleted_at IS NULL", false) : null;
             case "cattle.growth", "growth.report" -> source.equals("GROWTH_RECORD") ? new Rule("growth_records", LIVE_CATTLE, false)
                     : tool.equals("growth.report") && source.equals("FARM") ? new Rule("farms") : null;
             case "barn.list", "barn.get" -> source.equals("BARN") ? new Rule("barns") : null;
@@ -206,7 +206,7 @@ public class AgentAdviceSourcePolicy {
             case "sale.transaction.list", "sale.transaction.get" -> source.equals("SALE_TRANSACTION") ? new Rule("sale_transactions") : null;
             case "health.record.list", "health.record.get" -> source.equals("HEALTH_RECORD") ? new Rule("health_records") : null;
             case "diagnosis.history" -> source.equals("DIAGNOSIS_RECORD") ? new Rule("diagnosis_records", LIVE_CATTLE, false) : null;
-            case "finance.summary", "herd.report" -> source.equals("FARM") ? new Rule("farms") : null;
+            case "finance.summary", "herd.report", "work.availability" -> source.equals("FARM") ? new Rule("farms") : null;
             case "health.report" -> source.equals("FARM") ? new Rule("farms") : source.equals("HEALTH_RECORD") ? new Rule("health_records") : null;
             case "feeding.report" -> source.equals("FARM") ? new Rule("farms") : source.equals("FEED_LOG") ? new Rule("daily_feed_logs") : null;
             default -> null;

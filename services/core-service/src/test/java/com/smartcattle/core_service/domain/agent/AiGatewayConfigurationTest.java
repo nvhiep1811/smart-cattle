@@ -5,19 +5,37 @@ import com.smartcattle.core_service.integration.ai.gateway.AiGateway;
 import com.smartcattle.core_service.integration.ai.gateway.AiGatewayConfiguration;
 import com.smartcattle.core_service.integration.ai.gateway.AiGatewayProperties;
 import com.smartcattle.core_service.integration.ai.gateway.SpringAiProviderModels;
+import com.smartcattle.core_service.integration.ai.gateway.AiProviderModelRegistry;
+import com.smartcattle.core_service.integration.ai.credentials.FarmAiCredentialConfiguration;
+import com.smartcattle.core_service.domain.ai_settings.repository.FarmAiRepository;
+import com.smartcattle.core_service.domain.ai_settings.service.AiInvocationCoordinator;
 import com.smartcattle.core_service.integration.ai.gemini.GeminiConfiguration;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.convert.ApplicationConversionService;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 import org.springframework.context.annotation.Configuration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Base64;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import static org.assertj.core.api.Assertions.*;
+import static org.mockito.Mockito.mock;
 
 class AiGatewayConfigurationTest {
+    @TempDir Path directory;
+    @Test void byokStartupNeedsProtectedKeyringAndTenantAwareRoutingNotPlatformSecrets() throws Exception {
+        Path file = directory.resolve("fixture-wrapping-key"); Files.writeString(file, Base64.getEncoder().encodeToString(new byte[32]));
+        context.withPropertyValues(routes()).withPropertyValues("app.ai.credentials.enabled=true", "app.ai.credentials.active-key-id=current",
+                "app.ai.credentials.key-files.current=" + file).withUserConfiguration(FarmAiCredentialConfiguration.class)
+                .withBean(FarmAiRepository.class, () -> mock(FarmAiRepository.class))
+                .withBean(AiInvocationCoordinator.class, () -> mock(AiInvocationCoordinator.class))
+                .run(application -> assertThat(application).hasNotFailed().hasSingleBean(AiProviderModelRegistry.class));
+    }
     @Configuration(proxyBeanMethods = false)
     @ConfigurationPropertiesScan(basePackageClasses = AiGatewayProperties.class)
     static class ScannedProperties { }

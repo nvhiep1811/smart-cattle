@@ -6,6 +6,7 @@ import com.smartcattle.core_service.domain.agent.AgentDtos.ReplyKind;
 import com.smartcattle.core_service.domain.agent.AgentDtos.SourceRef;
 import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.CattleResponse;
 import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.GrowthResponse;
+import com.smartcattle.core_service.domain.operations.fcr.FcrPolicy;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -47,6 +48,33 @@ public class AgentAdviceGrounding {
                     b.add("measuredAt", g.measuredAt(), source); b.add("weightKg", g.weightKg(), source); b.add("adgKgPerDay", g.adgKgPerDay(), source);
                 }
             }
+            case "cattle.history" -> {
+                SourceRef source = new SourceRef("CATTLE", uuid(intent.resourceId()));
+                for (Object item : b.rows(data)) {
+                    Map<?, ?> row = map(item);
+                    Map<?, ?> details = map(row.get("details"));
+                    String type = String.valueOf(row.get("type"));
+                    if (!Set.of("INTAKE", "MOVEMENT", "GROWTH").contains(type)) throw invalid();
+                    b.add("historyType", type, source);
+                    b.fields(row, source, "occurredAt");
+                    switch (type) {
+                        case "INTAKE" -> b.fields(details, source, "entryDate", "initialWeightKg");
+                        case "MOVEMENT" -> b.fields(details, source, "movedAt");
+                        case "GROWTH" -> b.fields(details, source, "measuredAt", "weightKg", "adgKgPerDay");
+                        default -> throw invalid();
+                    }
+                }
+            }
+            case "work.availability" -> {
+                SourceRef source = new SourceRef("FARM", farmId);
+                b.add("from", intent.from(), source); b.add("to", intent.to(), source);
+                for (Object item : b.rows(data)) {
+                    Map<?, ?> row = map(item);
+                    b.fields(row, source, "state", "availabilityVerified", "busyTotal", "busyTruncated",
+                            "unknownTotal", "unknownTruncated", "nextFreeStart");
+                    if (Boolean.TRUE.equals(row.get("busyTruncated")) || Boolean.TRUE.equals(row.get("unknownTruncated"))) b.truncated = true;
+                }
+            }
             case "barn.list", "barn.get" -> b.projectRows(data, "BARN", "capacity", "occupancy", "status");
             case "production_batch.list", "production_batch.get" -> b.projectRows(data, "PRODUCTION_BATCH", "startDate", "expectedEndDate", "status");
             case "feeding.schedule.list", "feeding.schedule.get" -> b.projectRows(data, "FEEDING_SCHEDULE", "plannedQuantity", "scheduledTime", "startDate", "endDate", "frequency", "status");
@@ -84,6 +112,16 @@ public class AgentAdviceGrounding {
                 SourceRef source = new SourceRef("PRODUCTION_BATCH", uuid(intent.resourceId()));
                 b.add("from", intent.from(), source); b.add("to", intent.to(), source);
                 b.fields(map(data), source, "fcr", "totalFeedKg", "totalGainKg");
+                Object reasons = map(data).get("reasons");
+                if (reasons != null) {
+                    if (!(reasons instanceof List<?> values) || values.size() > FcrPolicy.Reason.values().length) throw invalid();
+                    for (Object reason : values) {
+                        String code = reason instanceof FcrPolicy.Reason typed ? typed.name() : String.valueOf(reason);
+                        try { FcrPolicy.Reason.valueOf(code); }
+                        catch (IllegalArgumentException invalidReason) { throw invalid(); }
+                        b.add("reason", code, source);
+                    }
+                }
             }
             case "herd.report" -> {
                 Map<?, ?> row = map(data); SourceRef source = new SourceRef("FARM", farmId);

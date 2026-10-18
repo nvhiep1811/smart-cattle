@@ -17,6 +17,7 @@ import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiRequ
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.Replay;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageService;
 import com.smartcattle.core_service.integration.ai.AiFailureEvidence;
+import com.smartcattle.core_service.domain.ai_settings.service.AiInvocationCoordinator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,6 +41,7 @@ public class AgentConversationService {
     private final AgentUsageFailures failures;
     private final AgentAdviceService advice;
     private final AgentAdviceSourcePolicy adviceSources;
+    private final AiInvocationCoordinator invocations;
 
     @Transactional
     public Conversation create(UUID farmId) {
@@ -74,11 +76,13 @@ public class AgentConversationService {
         AiFailureEvidence evidence = AiFailureEvidence.NO_DISPATCH;
         boolean plannerFinished = false;
         try {
+            var invocation = invocations.begin(farmId, userId);
             if (!usage.dispatch(handle)) throw new AppException(ErrorCode.AI_REQUEST_EXPIRED);
             List<String> history = conversations.recentUserText(farmId, userId, conversationId).stream()
                     .filter(message -> !AgentPromptPrivacyPolicy.containsSensitiveData(message)).toList();
+            invocations.requireCurrent(invocation, null);
             evidence = AiFailureEvidence.UNKNOWN;
-            AgentIntent intent = planner.plan(prompt, history);
+            AgentIntent intent = planner.plan(invocation, prompt, history);
             evidence = AiFailureEvidence.COMPLETE_NO_RESULT;
             if (intent == null || intent.kind() == null) {
                 throw new AppException(ErrorCode.SERVICE_UNAVAILABLE, "Agent planner returned no safe intent");
@@ -90,11 +94,13 @@ public class AgentConversationService {
                 // Planner already dispatched. Generator NO_DISPATCH cannot erase that evidence;
                 // if result finalization fails after a possible second call, retain UNKNOWN.
                 evidence = AiFailureEvidence.UNKNOWN;
-                var result = advice.generate(prompt, LocaleContextHolder.getLocale().getLanguage(), context);
+                invocations.requireCurrent(invocation, null);
+                var result = advice.generate(invocation, prompt, LocaleContextHolder.getLocale().getLanguage(), context);
                 turn = new AgentTurn(ReplyKind.ADVICE, null, result.content(), result.data(), result.sources());
             } else turn = turn(farmId, intent);
             user(farmId);
-            return persistence.complete(handle, conversationId, prompt, turn);
+            invocations.requireCurrent(invocation, null);
+            return persistence.complete(handle, conversationId, prompt, turn, invocation);
         } catch (RuntimeException error) {
             Runnable history = plannerFinished ? null : () -> conversations.saveExchange(
                     farmId, userId, conversationId, prompt,

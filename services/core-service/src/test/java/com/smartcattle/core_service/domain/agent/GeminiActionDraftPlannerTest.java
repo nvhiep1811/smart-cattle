@@ -64,7 +64,7 @@ class GeminiActionDraftPlannerTest {
             assertThat(planner.plan("Vệ sinh cho BO-01 03/10/2026 lúc 08:30"))
                     .isEqualTo(new AgentActionDraftChoice.NoAction(AgentActionDraftChoice.Reason.UNSUPPORTED, null));
             var request = new ObjectMapper().readTree(requestBody.get());
-            assertThat(request.path("tools").path(0).path("functionDeclarations").size()).isEqualTo(9);
+            assertThat(request.path("tools").path(0).path("functionDeclarations").size()).isEqualTo(11);
             assertThat(request.path("tools").path(0).path("functionDeclarations").path(0).path("name").asText())
                     .isEqualTo("propose_care_schedule");
             assertThat(request.path("tools").path(0).path("functionDeclarations").path(1).path("name").asText())
@@ -82,6 +82,10 @@ class GeminiActionDraftPlannerTest {
             assertThat(request.path("tools").path(0).path("functionDeclarations").path(7).path("name").asText())
                     .isEqualTo("propose_vaccination_record");
             assertThat(request.path("tools").path(0).path("functionDeclarations").path(8).path("name").asText())
+                    .isEqualTo("propose_growth_record");
+            assertThat(request.path("tools").path(0).path("functionDeclarations").path(9).path("name").asText())
+                    .isEqualTo("propose_cattle_movement");
+            assertThat(request.path("tools").path(0).path("functionDeclarations").path(10).path("name").asText())
                     .isEqualTo("no_action");
             assertThat(request.path("toolConfig").path("functionCallingConfig").path("mode").asText())
                     .isEqualTo("ANY");

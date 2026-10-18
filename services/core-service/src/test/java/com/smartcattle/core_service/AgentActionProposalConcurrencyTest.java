@@ -17,6 +17,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.Answers;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -44,7 +45,7 @@ class AgentActionProposalConcurrencyTest {
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager transactions;
-    @MockitoBean AgentActionDraftPlanner planner;
+    @MockitoBean(answers = Answers.CALLS_REAL_METHODS) AgentActionDraftPlanner planner;
     private final List<Actor> created = new ArrayList<>();
 
     record Actor(String token, UUID farmId, UUID userId) { }

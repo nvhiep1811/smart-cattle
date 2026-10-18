@@ -22,6 +22,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.mockito.Answers;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -72,7 +73,7 @@ class AiFarmWorkloadIntegrationTest {
     private final JsonMapper json;
     private final PlatformTransactionManager transactions;
     private final int port;
-    @MockitoBean AgentIntentPlanner planner;
+    @MockitoBean(answers = Answers.CALLS_REAL_METHODS) AgentIntentPlanner planner;
 
     @Autowired
     AiFarmWorkloadIntegrationTest(MockMvc mvc, JdbcTemplate jdbc, JsonMapper json,

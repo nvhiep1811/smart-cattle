@@ -6,18 +6,26 @@ import com.smartcattle.core_service.integration.ai.gateway.AiGateway;
 import com.smartcattle.core_service.integration.ai.gateway.GatewayAttemptFailure;
 import com.smartcattle.core_service.integration.ai.gateway.AiGatewayDtos.FailureKind;
 import lombok.RequiredArgsConstructor;
+import java.util.function.Function;
+import com.smartcattle.core_service.integration.ai.gateway.AiInvocationContext;
+import com.smartcattle.core_service.integration.ai.gateway.AiGatewayDtos.GenerationOutput;
 
 @RequiredArgsConstructor
 public final class GatewayActionDraftPlanner implements AgentActionDraftPlanner {
     private final AiGateway gateway;
     private final GeminiActionDraftDecoder decoder;
     @Override public AgentActionDraftChoice plan(String message) {
-        return gateway.generate(AgentModelPrompts.draft(message), output -> {
+        return plan(null, message);
+    }
+    @Override public AgentActionDraftChoice plan(AiInvocationContext context, String message) {
+        Function<GenerationOutput, AgentActionDraftChoice> decode = output -> {
             if (output.functions().size() != 1 || (output.text() != null && !output.text().isBlank())) throw invalid();
             var draft = output.functions().getFirst();
             try { return decoder.decodeFunction(draft.name(), draft.arguments()); }
             catch (AppException error) { throw invalid(); }
-        });
+        };
+        var request = AgentModelPrompts.draft(message);
+        return context == null ? gateway.generate(request, decode) : gateway.generate(context, request, decode);
     }
     private static GatewayAttemptFailure invalid() {
         return new GatewayAttemptFailure(FailureKind.STRUCTURED_OUTPUT, AiFailureEvidence.COMPLETE_NO_RESULT);

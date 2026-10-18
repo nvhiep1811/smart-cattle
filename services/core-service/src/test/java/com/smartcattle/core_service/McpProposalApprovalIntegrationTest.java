@@ -6,6 +6,9 @@ import io.modelcontextprotocol.json.jackson3.JacksonMcpJsonMapper;
 import io.modelcontextprotocol.common.McpTransportContext;
 import io.modelcontextprotocol.spec.McpSchema.CallToolRequest;
 import com.smartcattle.core_service.domain.mcp.dto.McpGrantDtos.VerifiedToken;
+import com.smartcattle.core_service.domain.mcp.dto.McpGrantDtos.Grant;
+import com.smartcattle.core_service.domain.mcp.repository.McpGrantRepository;
+import com.smartcattle.core_service.domain.mcp.service.McpGrantAccessService;
 import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpSession;
@@ -18,7 +21,9 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.List;
 import java.util.LinkedHashMap;
+import java.util.ArrayList;
 import java.time.Duration;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.sql.Timestamp;
 import java.net.URLDecoder;
@@ -65,6 +70,8 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
     static final String ISSUER = "https://core.example.test/api/v1";
     private static Path keyFile;
     @Autowired McpToolAdapter adapter;
+    @Autowired McpGrantRepository grantRepository;
+    @Autowired McpGrantAccessService grantAccess;
     @MockitoBean McpAccessProperties accessProperties;
     @Autowired PlatformTransactionManager transactions;
     @Autowired RegisteredClientRepository clients;
@@ -76,6 +83,8 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
         Files.writeString(keyFile, "-----BEGIN PRIVATE KEY-----\n" + Base64.getEncoder()
                 .encodeToString(generator.generateKeyPair().getPrivate().getEncoded()) + "\n-----END PRIVATE KEY-----\n");
         properties.add("app.mcp.enabled", () -> true);
+        properties.add("app.approvals.human.enabled", () -> true);
+        properties.add("app.approvals.human.origin", () -> "https://core.example.test");
         properties.add("app.mcp.proposals.write-enabled", () -> true);
         properties.add("app.mcp.proposals.approval-enabled", () -> true);
         properties.add("app.mcp.proposals.approval-base-url", () -> ISSUER + "/approvals/mcp");
@@ -98,14 +107,17 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
         when(accessProperties.allowedFarms()).thenReturn(Set.of(actor.farm()));
         when(accessProperties.grantTtl()).thenReturn(Duration.ofDays(1));
         grant = UUID.randomUUID();
-        jdbc.update("""
-                INSERT INTO mcp_grants(id,user_id,farm_id,client_id,scopes,user_token_version,created_at,expires_at)
-                VALUES (?,?,?,?,'mcp.propose mcp.read',0,now(),now()+interval '1 day')
-                """, grant, actor.user(), actor.farm(), CLIENT);
+        insertValidGrant(grant, actor.farm(), CLIENT, Duration.ofDays(1));
         cattle = UUID.fromString(call(as(post("/cattle"), actor).header("Idempotency-Key", UUID.randomUUID()),
                 Map.of("code", "APPROVAL-" + UUID.randomUUID(), "breed", "Brahman", "sex", "FEMALE", "birthDate", "2024-01-01",
                         "source", "Fixture", "entryDate", "2026-01-01", "purchasePrice", 1000,
                         "initialWeightKg", 200, "initialHealthStatus", "Normal"), 201).at("/data/id").asText());
+    }
+    private void insertValidGrant(UUID id, UUID farmId, String clientId, Duration ttl) {
+        // Consent uses the application clock. DB/JVM clock skew must not invalidate a valid-grant fixture.
+        Instant now = Instant.now();
+        grantRepository.insert(new Grant(id, actor.user(), farmId, clientId, Set.of("mcp.read", "mcp.propose"),
+                0, now.minusSeconds(1), now.plus(ttl), null));
     }
     private JsonNode tool(String name, Map<String, Object> arguments, boolean error) {
         return tool(new VerifiedToken(grant, actor.user(), CLIENT, Set.of("mcp.read", "mcp.propose"), 0), name, arguments, error);
@@ -148,6 +160,22 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
     private void approve(Browser browser, String id) throws Exception {
         perform(post("/approvals/mcp/{id}/approve", id).session(browser.session())
                 .param(browser.csrf().getParameterName(), browser.csrf().getToken())).andExpect(status().isSeeOther());
+    }
+    @Test void genericHumanLoginReturnsToLegacyMcpPreviewWhenBothFeaturesAreEnabled() throws Exception {
+        String id = propose(UUID.randomUUID(), care("Shared browser realm fixture")).path("proposalId").asText();
+        var saved = perform(get("/approvals/mcp/{id}", id)).andExpect(status().is3xxRedirection()).andReturn();
+        var session = (MockHttpSession) saved.getRequest().getSession();
+        var page = perform(get("/approvals/login").session(session)).andExpect(status().isOk()).andReturn();
+        CsrfToken csrf = (CsrfToken) page.getRequest().getAttribute(CsrfToken.class.getName());
+        String username = jdbc.queryForObject("SELECT username FROM users WHERE id=?", String.class, actor.user());
+        var signedIn = perform(post("/approvals/login").session(session).param("_csrf", csrf.getToken())
+                .param("username", username).param("password", "StrongPass!123")).andExpect(status().is3xxRedirection()).andReturn();
+        assertThat(signedIn.getResponse().getRedirectedUrl()).isEqualTo("/approvals/mcp/" + id);
+        session = (MockHttpSession) signedIn.getRequest().getSession(false);
+        var preview = perform(get("/approvals/mcp/{id}", id).session(session)).andExpect(status().isOk()).andReturn();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM care_schedules WHERE farm_id=?", Integer.class, actor.farm())).isZero();
+        approve(new Browser(session, (CsrfToken) preview.getRequest().getAttribute(CsrfToken.class.getName())), id);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM care_schedules WHERE farm_id=?", Integer.class, actor.farm())).isEqualTo(1);
     }
     @Test void structuredCreationReplaysNormalizedPayloadAndConflictsWithoutAnyBusinessOrInferenceWrites() {
         var key = UUID.randomUUID(); var payload = care("  Inspect cattle  ");
@@ -308,10 +336,7 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
                 workerMembership, original.farm(), account.user());
         actor = new Actor(account.user(), original.farm(), account.bearer());
         grant = UUID.randomUUID();
-        jdbc.update("""
-                INSERT INTO mcp_grants(id,user_id,farm_id,client_id,scopes,user_token_version,created_at,expires_at)
-                VALUES (?,?,?,?,'mcp.propose mcp.read',0,now(),now()+interval '1 day')
-                """, grant, actor.user(), actor.farm(), CLIENT);
+        insertValidGrant(grant, actor.farm(), CLIENT, Duration.ofDays(1));
         var browser = login();
         String verifier = "fixture-verifier-0123456789abcdef0123456789abcdef";
         String challenge = Base64.getUrlEncoder().withoutPadding().encodeToString(MessageDigest.getInstance("SHA-256").digest(verifier.getBytes(StandardCharsets.US_ASCII)));
@@ -339,7 +364,7 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
         }
         var transport = McpTransportContext.create(Map.of(McpToolAdapter.BINDING, new VerifiedToken(grant, actor.user(), CLIENT, Set.of("mcp.propose"), 0),
                 McpToolAdapter.REQUEST, new ServletRequestAttributes(new MockHttpServletRequest())));
-        assertThat(adapter.visible(transport)).containsExactlyInAnyOrder("care_record.propose_create", "feeding_log.propose_create", "vaccination_record.propose_create", "proposal.get_status");
+        assertThat(adapter.visible(transport)).containsExactlyInAnyOrder("care_record.propose_create", "feeding_log.propose_create", "vaccination_record.propose_create", "growth_record.propose_create", "proposal.get_status");
         var record = tool("care_record.propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(), "arguments",
                 Map.of("cattleId", cattle.toString(), "performedAt", LocalDateTime.now().minusMinutes(1).withNano(0).toString(), "content", "Inspect", "result", "Normal")), false);
         approve(browser, record.path("proposalId").asText());
@@ -369,10 +394,7 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
         String id = propose(key, payload).path("proposalId").asText(); UUID original = grant;
         jdbc.update("UPDATE mcp_grants SET revoked_at=now() WHERE id=?", original);
         grant = UUID.randomUUID();
-        jdbc.update("""
-                INSERT INTO mcp_grants(id,user_id,farm_id,client_id,scopes,user_token_version,created_at,expires_at)
-                VALUES (?,?,?,?,'mcp.propose mcp.read',0,now(),now()+interval '1 day')
-                """, grant, actor.user(), actor.farm(), CLIENT);
+        insertValidGrant(grant, actor.farm(), CLIENT, Duration.ofDays(1));
         tool("care_schedule.propose_create", Map.of("idempotencyKey", key.toString(), "arguments", payload), true);
         tool("proposal.get_status", Map.of("proposalId", id), true);
         assertThat(jdbc.queryForObject("SELECT mcp_grant_id FROM agent_action_proposals WHERE id=?::uuid", UUID.class, id)).isEqualTo(original);
@@ -381,20 +403,14 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
         var registered = RegisteredClient.from(clients.findByClientId(CLIENT)).id(UUID.randomUUID().toString()).clientId(otherClient).build();
         ((InMemoryRegisteredClientRepository) clients).save(registered);
         UUID otherGrant = UUID.randomUUID();
-        jdbc.update("""
-                INSERT INTO mcp_grants(id,user_id,farm_id,client_id,scopes,user_token_version,created_at,expires_at)
-                VALUES (?,?,?,?,'mcp.propose mcp.read',0,now(),now()+interval '1 day')
-                """, otherGrant, actor.user(), actor.farm(), otherClient);
+        insertValidGrant(otherGrant, actor.farm(), otherClient, Duration.ofDays(1));
         tool(new VerifiedToken(otherGrant, actor.user(), otherClient, Set.of("mcp.read", "mcp.propose"), 0), "proposal.get_status", Map.of("proposalId", id), true);
         tool(new VerifiedToken(grant, UUID.randomUUID(), CLIENT, Set.of("mcp.read", "mcp.propose"), 0), "proposal.get_status", Map.of("proposalId", id), true);
         tool("proposal.get_status", Map.of("proposalId", id, "farmId", UUID.randomUUID().toString()), true);
     }
     @Test void expiryIsCappedByTenMinutesAndOriginalGrantAndReloadNeverExtendsIt() throws Exception {
         grant = UUID.randomUUID();
-        jdbc.update("""
-                INSERT INTO mcp_grants(id,user_id,farm_id,client_id,scopes,user_token_version,created_at,expires_at)
-                VALUES (?,?,?,?,'mcp.propose mcp.read',0,now(),now()+interval '1 minute')
-                """, grant, actor.user(), actor.farm(), CLIENT);
+        insertValidGrant(grant, actor.farm(), CLIENT, Duration.ofMinutes(1));
         var proposal = propose(UUID.randomUUID(), care("Inspect")); String id = proposal.path("proposalId").asText();
         Instant expiry = Instant.parse(proposal.path("expiresAt").asText());
         Instant grantExpiry = jdbc.queryForObject("SELECT expires_at FROM mcp_grants WHERE id=?", Timestamp.class, grant).toInstant();
@@ -453,10 +469,15 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
     }
     @Test void completedWriteWorkflowPublishesOnlyEightProposalsAndScopedStatusNeverExecution() {
         var names = adapter.specifications(new JacksonMcpJsonMapper(json)).stream().map(spec -> spec.tool().name()).toList();
-        assertThat(names).hasSize(23).contains("proposal.get_status", "care_schedule.propose_create",
+        assertThat(names).hasSize(39).contains("proposal.get_status", "care_schedule.propose_create",
                 "work_task.propose_create", "feeding_schedule.propose_create", "vaccination_schedule.propose_create",
                 "sale_plan.propose_create", "care_record.propose_create", "feeding_log.propose_create", "vaccination_record.propose_create")
                 .noneMatch(name -> name.contains("confirm") || name.contains("execute") || name.contains("approve"));
+        assertThat(names.stream().filter(name -> name.endsWith(".propose_create")).toList())
+                .containsExactlyInAnyOrder("work_task.propose_create", "feeding_schedule.propose_create",
+                        "vaccination_schedule.propose_create", "care_schedule.propose_create", "sale_plan.propose_create",
+                        "care_record.propose_create", "feeding_log.propose_create", "vaccination_record.propose_create",
+                        "growth_record.propose_create", "cattle_movement.propose_create");
     }
     private void awaitFarmWait(Future<?> operation) {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8);
@@ -525,7 +546,7 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
     }
     @Test void nativeBearerCanCreateAndPollOnlyAndNeverActsAsTheHumanApprovalCredential() throws Exception {
         var browser = login(); String token = nativeToken(browser, "mcp.propose");
-        var listed = rpc(token, "tools/list", Map.of()); assertThat(listed.at("/result/tools").size()).isEqualTo(9);
+        var listed = rpc(token, "tools/list", Map.of()); assertThat(listed.at("/result/tools").size()).isEqualTo(11);
         var result = rpc(token, "tools/call", Map.of("name", "care_schedule.propose_create", "arguments",
                 Map.of("idempotencyKey", UUID.randomUUID().toString(), "arguments", care("Inspect"))));
         assertThat(result.at("/result/isError").asBoolean()).isFalse(); String id = result.at("/result/structuredContent/proposalId").asText();
@@ -570,12 +591,10 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
                 UUID.randomUUID(), otherFarm.farm(), actor.user());
         when(accessProperties.allowedFarms()).thenReturn(Set.of(actor.farm(), otherFarm.farm()));
         UUID foreignGrant = UUID.randomUUID();
-        jdbc.update("""
-                INSERT INTO mcp_grants(id,user_id,farm_id,client_id,scopes,user_token_version,created_at,expires_at)
-                VALUES (?,?,?,?,'mcp.propose mcp.read',0,now(),now()+interval '1 day')
-                """, foreignGrant, actor.user(), otherFarm.farm(), CLIENT);
-        var denied = tool(new VerifiedToken(foreignGrant, actor.user(), CLIENT, Set.of("mcp.read", "mcp.propose"), 0),
-                "proposal.get_status", Map.of("proposalId", id), true);
+        insertValidGrant(foreignGrant, otherFarm.farm(), CLIENT, Duration.ofDays(1));
+        var binding = new VerifiedToken(foreignGrant, actor.user(), CLIENT, Set.of("mcp.read", "mcp.propose"), 0);
+        assertThat(grantAccess.authorize(binding).context().farmId()).isEqualTo(otherFarm.farm());
+        var denied = tool(binding, "proposal.get_status", Map.of("proposalId", id), true);
         assertThat(denied.path("code").asText()).isEqualTo("RESOURCE_NOT_FOUND");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM care_schedules WHERE farm_id=?", Long.class, otherFarm.farm())).isZero();
     }
@@ -591,6 +610,355 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
         assertThat(jdbc.queryForObject("SELECT revoked_at FROM mcp_grants WHERE id=?", Timestamp.class, grant)).isNull();
         approve(browser, id);
     }
+    // BEGIN selected SELF-only cattle proposal tests (existing discovery assertions remain unchanged).
+    @Test void selfGrowthProposalRequiresHumanApprovalAndPersistsExactWeightOnlyOnce() throws Exception {
+        CattleEffects before = cattleEffects();
+        var proposed = cattleProposal("growth_record", growthArguments(), false);
+        String id = proposed.path("proposalId").asText();
+        assertThat(proposed.path("toolName").asText()).isEqualTo("growth_record.create");
+        assertThat(proposed.path("executed").asBoolean()).isFalse();
+        assertThat(cattleEffects()).isEqualTo(before);
+        assertThat(jdbc.queryForObject("SELECT (proposed_changes->>'weightKg')::numeric FROM agent_action_proposals WHERE id=?::uuid",
+                BigDecimal.class, id)).isEqualByComparingTo("234.567");
+
+        Browser browser = login();
+        String preview = perform(get("/approvals/mcp/{id}", id).session(browser.session()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(preview).contains("234.567", "measuredAt").doesNotContain("adgKgPerDay");
+        assertThat(cattleEffects()).isEqualTo(before);
+        perform(post("/approvals/mcp/{id}/approve", id).session(browser.session())).andExpect(status().isForbidden());
+        assertThat(cattleEffects()).isEqualTo(before);
+        approve(browser, id);
+        approve(browser, id);
+
+        assertThat(cattleEffects()).isEqualTo(new CattleEffects(before.growth() + 1, before.movements(),
+                before.receipts() + 1, before.audit() + 1, before.sync() + 1));
+        UUID growth = jdbc.queryForObject("SELECT id FROM growth_records WHERE farm_id=? AND cattle_id=?", UUID.class, actor.farm(), cattle);
+        assertThat(jdbc.queryForObject("SELECT weight_kg FROM growth_records WHERE id=?", BigDecimal.class, growth))
+                .isEqualByComparingTo("234.567");
+        assertThat(jdbc.queryForObject("SELECT created_by FROM growth_records WHERE id=?", UUID.class, growth)).isEqualTo(actor.user());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM cattle_audit_logs WHERE farm_id=? AND cattle_id=? AND action='GROWTH'",
+                Long.class, actor.farm(), cattle)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM sync_change_logs WHERE farm_id=? AND entity_type='GROWTH_RECORD' AND entity_id=?",
+                Long.class, actor.farm(), growth)).isEqualTo(1);
+        assertCattleProposalReceipt(id, "/cattle/" + cattle + "/growth-records");
+        assertCattleProposalExecutedOnce(id);
+    }
+
+    @Test void selfMovementPreviewUsesStoredFromBarnAndApprovalMovesToDestinationOnlyOnce() throws Exception {
+        UUID source = cattleBarn("Before"), destination = cattleBarn("After");
+        manualCattleMove(source, "2026-02-01T08:00:00");
+        CattleEffects before = cattleEffects();
+        var proposed = cattleProposal("cattle_movement", movementArguments(destination), false);
+        String id = proposed.path("proposalId").asText();
+        assertThat(proposed.path("toolName").asText()).isEqualTo("cattle_movement.create");
+        assertThat(cattleEffects()).isEqualTo(before);
+        JsonNode basis = cattleExecutionBasis(id);
+        assertThat(basis.path("fromBarnId").asText()).isEqualTo(source.toString());
+        JsonNode payload = json.readTree(jdbc.queryForObject("SELECT proposed_changes::text FROM agent_action_proposals WHERE id=?::uuid", String.class, id));
+        assertThat(payload.propertyNames()).doesNotContain("fromBarnId", "execution_basis", "executionBasis", "movementCount");
+        Browser browser = login();
+        String preview = perform(get("/approvals/mcp/{id}", id).session(browser.session()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(preview).contains(source.toString(), destination.toString());
+        assertThat(cattleEffects()).isEqualTo(before);
+        assertThat(currentCattleBarn()).isEqualTo(source);
+        approve(browser, id);
+        approve(browser, id);
+
+        assertThat(currentCattleBarn()).isEqualTo(destination);
+        assertThat(cattleEffects()).isEqualTo(new CattleEffects(before.growth(), before.movements() + 1,
+                before.receipts() + 1, before.audit() + 1, before.sync() + 1));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM cattle_movement_records WHERE farm_id=? AND cattle_id=? AND from_barn_id=? AND to_barn_id=?",
+                Long.class, actor.farm(), cattle, source, destination)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM sync_change_logs WHERE farm_id=? AND entity_type='CATTLE' AND entity_id=? AND payload->>'barnId'=?",
+                Long.class, actor.farm(), cattle, destination.toString())).isEqualTo(1);
+        assertThat(cattleExecutionBasis(id)).isEqualTo(basis);
+        assertCattleProposalReceipt(id, "/cattle/" + cattle + "/movements");
+        assertCattleProposalExecutedOnce(id);
+    }
+
+    @Test void cattleSelfToolsRejectOwnerModeAndAnyClientSuppliedExecutionBasis() throws Exception {
+        UUID destination = cattleBarn("Closed inputs");
+        CattleEffects before = cattleEffects();
+        for (String name : List.of("growth_record", "cattle_movement")) {
+            Map<String, Object> arguments = "growth_record".equals(name) ? growthArguments() : movementArguments(destination);
+            tool(name + ".propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(),
+                    "approvalMode", "OWNER", "arguments", arguments), true);
+            for (String field : List.of("execution_basis", "executionBasis", "fromBarnId", "movementCount")) {
+                Map<String, Object> injected = new LinkedHashMap<>(arguments);
+                injected.put(field, "fromBarnId".equals(field) ? UUID.randomUUID().toString() : Map.of("fromBarnId", UUID.randomUUID().toString()));
+                cattleProposal(name, injected, true);
+            }
+            tool(name + ".propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(), "approvalMode", "SELF",
+                    "arguments", arguments, "execution_basis", Map.of("fromBarnId", UUID.randomUUID().toString())), true);
+        }
+        assertThat(cattleEffects()).isEqualTo(before);
+        assertNoCattleProposalsStored();
+    }
+
+    @Test void growthProposalRejectsScaleCoercionNonfiniteAndInvalidHistoricalTimesWithoutEffects() {
+        CattleEffects before = cattleEffects();
+        for (Object invalid : List.of(new BigDecimal("234.5678"), new BigDecimal("1000000000"),
+                BigDecimal.ZERO, new BigDecimal("-1"), "234.567", Double.NaN, Double.POSITIVE_INFINITY)) {
+            Map<String, Object> arguments = new LinkedHashMap<>(growthArguments());
+            arguments.put("weightKg", invalid);
+            cattleProposal("growth_record", arguments, true);
+        }
+        for (String time : List.of("2025-12-31T23:59:59", "2026-02-30T08:00:00",
+                "2026-02-03T08:00:00Z", "2026-02-03T08:00:00+07:00", "2026-02-03T08:00:00-03:00",
+                LocalDateTime.now().plusDays(1).withNano(0).toString())) {
+            Map<String, Object> arguments = new LinkedHashMap<>(growthArguments());
+            arguments.put("measuredAt", time);
+            cattleProposal("growth_record", arguments, true);
+        }
+        assertThat(cattleEffects()).isEqualTo(before);
+        assertNoCattleProposalsStored();
+    }
+
+    @Test void movementProposalRejectsFutureIntakeAndLastMovementChronologyWithoutEffects() throws Exception {
+        UUID source = cattleBarn("Chronology source"), destination = cattleBarn("Chronology destination");
+        manualCattleMove(source, "2026-02-02T08:00:00");
+        CattleEffects before = cattleEffects();
+        for (String time : List.of("2025-12-31T23:59:59", "2026-02-01T08:00:00",
+                "2026-02-03T08:00:00Z", "2026-02-03T08:00:00+07:00", "2026-02-03T08:00:00-03:00",
+                LocalDateTime.now().plusDays(1).withNano(0).toString())) {
+            Map<String, Object> arguments = new LinkedHashMap<>(movementArguments(destination));
+            arguments.put("movedAt", time);
+            cattleProposal("cattle_movement", arguments, true);
+        }
+        assertThat(currentCattleBarn()).isEqualTo(source);
+        assertThat(cattleEffects()).isEqualTo(before);
+        assertNoCattleProposalsStored();
+    }
+
+    @Test void movementRoundTripInvalidatesStoredBasisEvenWhenBarnAndLastTimestampMatch() throws Exception {
+        UUID source = cattleBarn("Round trip A"), intermediate = cattleBarn("Round trip B"), destination = cattleBarn("Proposed C");
+        String sameTimestamp = "2026-02-01T08:00:00";
+        manualCattleMove(source, sameTimestamp);
+        String id = cattleProposal("cattle_movement", movementArguments(destination), false).path("proposalId").asText();
+        JsonNode basis = cattleExecutionBasis(id);
+        Timestamp originalLastMove = jdbc.queryForObject("SELECT max(moved_at) FROM cattle_movement_records WHERE farm_id=? AND cattle_id=?",
+                Timestamp.class, actor.farm(), cattle);
+        Browser browser = login();
+        perform(get("/approvals/mcp/{id}", id).session(browser.session())).andExpect(status().isOk());
+        // Existing CattleService allows equal timestamps. Two genuine commands still advance history.
+        manualCattleMove(intermediate, sameTimestamp);
+        manualCattleMove(source, sameTimestamp);
+        assertThat(currentCattleBarn()).isEqualTo(source);
+        assertThat(jdbc.queryForObject("SELECT max(moved_at) FROM cattle_movement_records WHERE farm_id=? AND cattle_id=?",
+                Timestamp.class, actor.farm(), cattle)).isEqualTo(originalLastMove);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM cattle_movement_records WHERE farm_id=? AND cattle_id=?",
+                Long.class, actor.farm(), cattle)).isEqualTo(3);
+        CattleEffects afterManualMoves = cattleEffects();
+
+        perform(post("/approvals/mcp/{id}/approve", id).session(browser.session())
+                .param(browser.csrf().getParameterName(), browser.csrf().getToken())).andExpect(status().isConflict());
+        assertThat(currentCattleBarn()).isEqualTo(source);
+        assertThat(cattleEffects()).isEqualTo(afterManualMoves);
+        assertThat(cattleExecutionBasis(id)).isEqualTo(basis);
+        assertThat(jdbc.queryForObject("SELECT execution_status FROM agent_action_proposals WHERE id=?::uuid", String.class, id)).isEqualTo("NOT_EXECUTED");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_action_proposal_events WHERE proposal_id=?::uuid AND event_type='EXEC_OK'", Long.class, id)).isZero();
+    }
+
+    @Test void movementApprovalRechecksOwnerRoleWhileSelfGrowthRemainsAvailableToCurrentWorker() throws Exception {
+        UUID destination = cattleBarn("Role destination");
+        String move = cattleProposal("cattle_movement", movementArguments(destination), false).path("proposalId").asText();
+        String growth = cattleProposal("growth_record", growthArguments(), false).path("proposalId").asText();
+        Browser browser = login();
+        CattleEffects before = cattleEffects();
+        jdbc.update("UPDATE farm_memberships SET farm_role='FIELD_WORKER' WHERE farm_id=? AND user_id=?", actor.farm(), actor.user());
+        perform(get("/approvals/mcp/{id}", move).session(browser.session())).andExpect(status().isForbidden());
+        perform(post("/approvals/mcp/{id}/approve", move).session(browser.session())
+                .param(browser.csrf().getParameterName(), browser.csrf().getToken())).andExpect(status().isForbidden());
+        assertThat(cattleProposal("cattle_movement", movementArguments(destination), true).path("code").asText()).isEqualTo("FORBIDDEN");
+        assertThat(cattleEffects()).isEqualTo(before);
+        approve(browser, growth);
+        assertThat(cattleEffects()).isEqualTo(new CattleEffects(before.growth() + 1, before.movements(),
+                before.receipts() + 1, before.audit() + 1, before.sync() + 1));
+        assertThat(tool("proposal.get_status", Map.of("proposalId", growth), false).path("executed").asBoolean()).isTrue();
+    }
+
+    @Test void cattleSelfApprovalsRequireOriginalUnrevokedGrantAndNeverWriteOnRevocation() throws Exception {
+        UUID destination = cattleBarn("Revoke destination");
+        String growth = cattleProposal("growth_record", growthArguments(), false).path("proposalId").asText();
+        String move = cattleProposal("cattle_movement", movementArguments(destination), false).path("proposalId").asText();
+        Browser browser = login();
+        CattleEffects before = cattleEffects();
+        jdbc.update("UPDATE mcp_grants SET revoked_at=now() WHERE id=?", grant);
+        for (String id : List.of(growth, move)) {
+            perform(get("/approvals/mcp/{id}", id).session(browser.session())).andExpect(status().isForbidden());
+            perform(post("/approvals/mcp/{id}/approve", id).session(browser.session())
+                    .param(browser.csrf().getParameterName(), browser.csrf().getToken())).andExpect(status().isForbidden());
+            assertThat(jdbc.queryForObject("SELECT execution_status FROM agent_action_proposals WHERE id=?::uuid", String.class, id)).isEqualTo("NOT_EXECUTED");
+        }
+        assertThat(cattleEffects()).isEqualTo(before);
+    }
+
+    private Map<String, Object> growthArguments() {
+        return Map.of("cattleId", cattle.toString(), "measuredAt", "2026-02-03T08:00:00",
+                "weightKg", new BigDecimal("234.567"), "note", "Recorded scale measurement");
+    }
+
+    private Map<String, Object> movementArguments(UUID destination) {
+        return Map.of("cattleId", cattle.toString(), "toBarnId", destination.toString(),
+                "movedAt", "2026-02-03T08:00:00", "reason", "Recorded barn reassignment");
+    }
+
+    private JsonNode cattleProposal(String name, Map<String, Object> arguments, boolean error) {
+        // Existing tool helper asserts the real catalog registration first: absent names are a meaningful RED.
+        return tool(name + ".propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(),
+                "approvalMode", "SELF", "arguments", arguments), error);
+    }
+
+    private UUID cattleBarn(String label) throws Exception {
+        return UUID.fromString(call(as(post("/barns"), actor).header("Idempotency-Key", UUID.randomUUID()),
+                Map.of("name", label + " " + UUID.randomUUID(), "capacity", 30), 201).at("/data/id").asText());
+    }
+
+    private void manualCattleMove(UUID destination, String time) throws Exception {
+        call(as(post("/cattle/{id}/movements", cattle), actor).header("Idempotency-Key", UUID.randomUUID()),
+                Map.of("toBarnId", destination, "movedAt", time, "reason", "Manual fixture movement"), 201);
+    }
+
+    private UUID currentCattleBarn() {
+        return jdbc.queryForObject("SELECT barn_id FROM cattle WHERE farm_id=? AND id=?", UUID.class, actor.farm(), cattle);
+    }
+
+    private JsonNode cattleExecutionBasis(String id) {
+        return json.readTree(jdbc.queryForObject("SELECT execution_basis::text FROM agent_action_proposals WHERE id=?::uuid", String.class, id));
+    }
+
+    private record CattleEffects(long growth, long movements, long receipts, long audit, long sync) { }
+
+    private CattleEffects cattleEffects() {
+        return new CattleEffects(
+                jdbc.queryForObject("SELECT count(*) FROM growth_records WHERE farm_id=? AND cattle_id=?", Long.class, actor.farm(), cattle),
+                jdbc.queryForObject("SELECT count(*) FROM cattle_movement_records WHERE farm_id=? AND cattle_id=?", Long.class, actor.farm(), cattle),
+                jdbc.queryForObject("SELECT count(*) FROM cattle_command_receipts WHERE farm_id=?", Long.class, actor.farm()),
+                jdbc.queryForObject("SELECT count(*) FROM cattle_audit_logs WHERE farm_id=? AND cattle_id=?", Long.class, actor.farm(), cattle),
+                jdbc.queryForObject("SELECT count(*) FROM sync_change_logs WHERE farm_id=?", Long.class, actor.farm()));
+    }
+
+    private void assertCattleProposalReceipt(String id, String route) {
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM cattle_command_receipts WHERE farm_id=? AND command_key=? AND route=?",
+                Long.class, actor.farm(), "agent-proposal:" + id, route)).isEqualTo(1);
+    }
+
+    private void assertCattleProposalExecutedOnce(String id) {
+        assertThat(tool("proposal.get_status", Map.of("proposalId", id), false).path("executed").asBoolean()).isTrue();
+        for (String event : List.of("CONFIRM", "EXEC_OK")) {
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_action_proposal_events WHERE proposal_id=?::uuid AND event_type=?",
+                    Long.class, id, event)).isEqualTo(1);
+        }
+        assertThat(counter("used")).isZero();
+        verifyNoInteractions(planner, drafts, generator);
+    }
+
+    private void assertNoCattleProposalsStored() {
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_action_proposals WHERE farm_id=? AND origin='MCP'",
+                Long.class, actor.farm())).isZero();
+    }
+    // END selected SELF-only cattle proposal tests.
+
+    @ParameterizedTest @ValueSource(strings = {"growth_record", "cattle_movement"})
+    void concurrentCattleApprovalPostsCreateOneDomainReceiptAuditAndSyncChange(String toolName) throws Exception {
+        UUID destination = cattleBarn("Concurrent destination");
+        String id = cattleProposal(toolName, toolName.equals("growth_record") ? growthArguments() : movementArguments(destination), false)
+                .path("proposalId").asText();
+        Browser browser = login(); CattleEffects before = cattleEffects();
+        CountDownLatch ready = new CountDownLatch(2), go = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var requests = new ArrayList<Future<Integer>>();
+            for (int i = 0; i < 2; i++) requests.add(pool.submit(() -> {
+                ready.countDown(); assertThat(go.await(10, TimeUnit.SECONDS)).isTrue();
+                return perform(post("/approvals/mcp/{id}/approve", id).session(browser.session())
+                        .param(browser.csrf().getParameterName(), browser.csrf().getToken()))
+                        .andReturn().getResponse().getStatus();
+            }));
+            assertThat(ready.await(10, TimeUnit.SECONDS)).isTrue(); go.countDown();
+            for (var request : requests) assertThat(request.get(15, TimeUnit.SECONDS)).isEqualTo(303);
+        }
+        boolean growth = toolName.equals("growth_record");
+        assertThat(cattleEffects()).isEqualTo(new CattleEffects(before.growth() + (growth ? 1 : 0),
+                before.movements() + (growth ? 0 : 1), before.receipts() + 1, before.audit() + 1, before.sync() + 1));
+        assertCattleProposalExecutedOnce(id);
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"growth_record", "cattle_movement"})
+    void failedCattleAuditRollsBackDomainReceiptSyncAndSuccessThenCanRetry(String toolName) throws Exception {
+        UUID destination = cattleBarn("Rollback destination");
+        String id = cattleProposal(toolName, toolName.equals("growth_record") ? growthArguments() : movementArguments(destination), false)
+                .path("proposalId").asText();
+        JsonNode basis = cattleExecutionBasis(id);
+        Browser browser = login(); CattleEffects before = cattleEffects();
+        jdbc.execute("CREATE FUNCTION cattle_proposal_audit_failure_fixture() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'Fixture audit failure' USING ERRCODE='23514'; END $$");
+        jdbc.execute("CREATE TRIGGER cattle_proposal_audit_failure_fixture BEFORE INSERT ON cattle_audit_logs FOR EACH ROW WHEN (NEW.farm_id='" + actor.farm() + "'::uuid) EXECUTE FUNCTION cattle_proposal_audit_failure_fixture()");
+        try {
+            perform(post("/approvals/mcp/{id}/approve", id).session(browser.session())
+                    .param(browser.csrf().getParameterName(), browser.csrf().getToken())).andExpect(status().isConflict());
+        } finally {
+            jdbc.execute("DROP TRIGGER cattle_proposal_audit_failure_fixture ON cattle_audit_logs");
+            jdbc.execute("DROP FUNCTION cattle_proposal_audit_failure_fixture()");
+        }
+        assertThat(cattleEffects()).isEqualTo(before);
+        assertThat(cattleExecutionBasis(id)).isEqualTo(basis);
+        assertThat(jdbc.queryForObject("SELECT execution_status FROM agent_action_proposals WHERE id=?::uuid", String.class, id)).isEqualTo("NOT_EXECUTED");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_action_proposal_events WHERE proposal_id=?::uuid AND event_type='EXEC_OK'", Long.class, id)).isZero();
+        approve(browser, id);
+        boolean growth = toolName.equals("growth_record");
+        assertThat(cattleEffects()).isEqualTo(new CattleEffects(before.growth() + (growth ? 1 : 0),
+                before.movements() + (growth ? 0 : 1), before.receipts() + 1, before.audit() + 1, before.sync() + 1));
+        assertCattleProposalExecutedOnce(id);
+    }
+
+    @Test void movementRechecksDestinationStateAndCattleStatusAfterPreviewBeforeMutation() throws Exception {
+        UUID destination = cattleBarn("Destination becomes inactive");
+        String move = cattleProposal("cattle_movement", movementArguments(destination), false).path("proposalId").asText();
+        String growth = cattleProposal("growth_record", growthArguments(), false).path("proposalId").asText();
+        Browser browser = login(); CattleEffects before = cattleEffects();
+        jdbc.update("UPDATE barns SET status='INACTIVE' WHERE farm_id=? AND id=?", actor.farm(), destination);
+        perform(post("/approvals/mcp/{id}/approve", move).session(browser.session())
+                .param(browser.csrf().getParameterName(), browser.csrf().getToken())).andExpect(status().isConflict());
+        jdbc.update("UPDATE cattle SET status='EXITED' WHERE farm_id=? AND id=?", actor.farm(), cattle);
+        perform(post("/approvals/mcp/{id}/approve", growth).session(browser.session())
+                .param(browser.csrf().getParameterName(), browser.csrf().getToken())).andExpect(status().isConflict());
+        assertThat(cattleEffects()).isEqualTo(before);
+    }
+
+    @Test void twoMovementApprovalsCannotOverfillTheLastDestinationPlace() throws Exception {
+        UUID destination = UUID.fromString(call(as(post("/barns"), actor).header("Idempotency-Key", UUID.randomUUID()),
+                Map.of("name", "One place " + UUID.randomUUID(), "capacity", 1), 201).at("/data/id").asText());
+        UUID other = UUID.fromString(call(as(post("/cattle"), actor).header("Idempotency-Key", UUID.randomUUID()),
+                Map.of("code", "CAPACITY-" + UUID.randomUUID(), "breed", "Brahman", "sex", "FEMALE", "birthDate", "2024-01-01",
+                        "source", "Fixture", "entryDate", "2026-01-01", "purchasePrice", 1000,
+                        "initialWeightKg", 200, "initialHealthStatus", "Normal"), 201).at("/data/id").asText());
+        var first = cattleProposal("cattle_movement", movementArguments(destination), false).path("proposalId").asText();
+        var otherArguments = new LinkedHashMap<>(movementArguments(destination)); otherArguments.put("cattleId", other.toString());
+        var second = cattleProposal("cattle_movement", otherArguments, false).path("proposalId").asText();
+        Browser browser = login();
+        long receipts = jdbc.queryForObject("SELECT count(*) FROM cattle_command_receipts WHERE farm_id=?", Long.class, actor.farm());
+        long sync = jdbc.queryForObject("SELECT count(*) FROM sync_change_logs WHERE farm_id=?", Long.class, actor.farm());
+        CountDownLatch ready = new CountDownLatch(2), go = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var pending = new ArrayList<Future<Integer>>();
+            for (String id : List.of(first, second)) pending.add(pool.submit(() -> {
+                ready.countDown(); assertThat(go.await(10, TimeUnit.SECONDS)).isTrue();
+                return perform(post("/approvals/mcp/{id}/approve", id).session(browser.session())
+                        .param(browser.csrf().getParameterName(), browser.csrf().getToken())).andReturn().getResponse().getStatus();
+            }));
+            assertThat(ready.await(10, TimeUnit.SECONDS)).isTrue(); go.countDown();
+            assertThat(List.of(pending.get(0).get(15, TimeUnit.SECONDS), pending.get(1).get(15, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(303, 409);
+        }
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM cattle WHERE farm_id=? AND barn_id=?", Long.class, actor.farm(), destination)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM cattle_movement_records WHERE farm_id=?", Long.class, actor.farm())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM cattle_audit_logs WHERE farm_id=? AND action='MOVEMENT'", Long.class, actor.farm())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM cattle_command_receipts WHERE farm_id=?", Long.class, actor.farm())).isEqualTo(receipts + 1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM sync_change_logs WHERE farm_id=?", Long.class, actor.farm())).isEqualTo(sync + 1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_action_proposal_events WHERE proposal_id IN (?::uuid,?::uuid) AND event_type='EXEC_OK'", Long.class, first, second)).isEqualTo(1);
+    }
+
     @Test void clientProposalScopeRemovedDuringExecutionIsRecheckedAtCommitNotOnlyAtTheInitialPage() throws Exception {
         String id = propose(UUID.randomUUID(), care("Inspect")).path("proposalId").asText(); var browser = login();
         var registered = clients.findByClientId(CLIENT); var memory = (InMemoryRegisteredClientRepository) clients;

@@ -24,7 +24,7 @@ public class McpAuditRecorder {
     private final MeterRegistry metrics;
     public McpAuditRecorder(BusinessToolCatalog catalog, MeterRegistry metrics) {
         this.knownTools = Stream.concat(Stream.concat(catalog.readDefinitions().stream(), catalog.writeDefinitions().stream())
-                .map(Definition::name), Stream.of("proposal.get_status")).collect(Collectors.toUnmodifiableSet());
+                .map(Definition::name), Stream.of("proposal.get_status", "proposal.open_approval")).collect(Collectors.toUnmodifiableSet());
         this.metrics = metrics;
     }
     public void response(McpTransportContext transport, JSONRPCRequest request, JSONRPCResponse response) {
@@ -40,5 +40,20 @@ public class McpAuditRecorder {
         metrics.counter("mcp.protocol.requests", "operation", operation, "tool", tool, "outcome", outcome).increment();
         if (transport.get(McpToolAdapter.AUTHORIZED) instanceof Context context)
             log.info("MCP operation={} tool={} client={} actor={} farm={} outcome={}", operation, tool, context.clientId(), context.actorId(), context.farmId(), outcome);
+    }
+    /** Stateful SDK callback audit; no protocol request/response body or session ID is logged. */
+    public void toolResult(McpTransportContext transport, String requested, CallToolResult result) {
+        String tool = knownTools.contains(requested) ? requested : "unknown";
+        String outcome = Boolean.TRUE.equals(result.isError()) ? "rejected" : "completed";
+        metrics.counter("mcp.protocol.requests", "operation", "call", "tool", tool, "outcome", outcome).increment();
+        if (transport.get(McpToolAdapter.AUTHORIZED) instanceof Context context)
+            log.info("MCP operation=call tool={} client={} actor={} farm={} outcome={}", tool, context.clientId(), context.actorId(), context.farmId(), outcome);
+    }
+    /** Authentication receipt only; HTTP success/elicitation responses are not business approvals. */
+    public void authenticatedSessionHttp(Context context, String method) {
+        String verb = Set.of("GET", "POST", "DELETE").contains(method) ? method : "other";
+        metrics.counter("mcp.session.http.requests", "method", verb, "outcome", "authenticated").increment();
+        log.info("MCP session HTTP method={} client={} actor={} farm={} outcome=authenticated", verb,
+                context.clientId(), context.actorId(), context.farmId());
     }
 }

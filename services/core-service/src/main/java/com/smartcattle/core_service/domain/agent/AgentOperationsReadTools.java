@@ -19,6 +19,9 @@ import com.smartcattle.core_service.domain.operations.vaccination.VaccinationDto
 import com.smartcattle.core_service.domain.operations.vaccination.VaccinationService;
 import com.smartcattle.core_service.domain.operations.work.WorkService;
 import com.smartcattle.core_service.domain.operations.work.WorkTask;
+import com.smartcattle.core_service.domain.operations.work.WorkTimeAvailabilityService;
+import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.AvailabilityQuery;
+import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.MemberAvailability;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -27,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.time.LocalDateTime;
 
 @Component
 @RequiredArgsConstructor
@@ -38,13 +42,14 @@ public class AgentOperationsReadTools {
             "feeding.log.list", "feeding.log.get",
             "care.record.list", "care.record.get",
             "vaccination.record.list", "vaccination.record.get",
-            "work.list", "work.get", "notifications.list");
+            "work.list", "work.get", "work.availability", "notifications.list");
 
     private final FeedService feed;
     private final CareService care;
     private final VaccinationService vaccination;
     private final WorkService work;
     private final NotificationInboxService inbox;
+    private final WorkTimeAvailabilityService availability;
 
     public static boolean supports(String name) {
         return TOOLS.contains(name);
@@ -68,9 +73,32 @@ public class AgentOperationsReadTools {
             case "vaccination.record.get" -> getVaccinationRecord(farmId, intent);
             case "work.list" -> listWork(farmId, intent);
             case "work.get" -> getWork(farmId, intent);
+            case "work.availability" -> workAvailability(farmId, intent);
             case "notifications.list" -> listNotifications(farmId, intent);
             default -> throw invalid();
         };
+    }
+
+    private AgentReadTools.Result workAvailability(UUID farmId, AgentIntent intent) {
+        GeminiIntentDecoder.validateRead(intent);
+        LocalDateTime from = LocalDateTime.parse(intent.from()), to = LocalDateTime.parse(intent.to());
+        var page = availability.availability(farmId, new AvailabilityQuery(from, to, to, null, 0, 10, null, null));
+        return new AgentReadTools.Result(intent.toolName(), "Advisory exact-window snapshot only; not a reservation.",
+                new PageResponse<>(page.items().stream().map(this::availabilityMember).toList(), page.page()),
+                List.of(new SourceRef("FARM", farmId)));
+    }
+
+    private Map<String, Object> availabilityMember(MemberAvailability member) {
+        Map<String, Object> row = new LinkedHashMap<>();
+        row.put("membershipId", member.membershipId());
+        row.put("state", member.state());
+        row.put("availabilityVerified", member.availabilityVerified());
+        row.put("busyTotal", member.busyTotal());
+        row.put("busyTruncated", member.busyTruncated());
+        row.put("unknownTotal", member.unknownTotal());
+        row.put("unknownTruncated", member.unknownTruncated());
+        row.put("nextFreeStart", member.nextFreeStart());
+        return row;
     }
 
     private AgentReadTools.Result listFeeding(UUID farmId, AgentIntent intent) {

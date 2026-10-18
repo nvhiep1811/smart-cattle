@@ -8,10 +8,13 @@ import com.smartcattle.core_service.common.tenant.TenantAccessPolicy;
 import com.smartcattle.core_service.domain.agent.AgentActionProposalDtos.CreateRequest;
 import com.smartcattle.core_service.domain.agent.AgentActionProposalDtos.ExecutionResult;
 import com.smartcattle.core_service.domain.agent.AgentActionProposalRepository.ProposalRow;
+import com.smartcattle.core_service.domain.business_tool.dto.DelegatedProposalDtos.RequesterSnapshot;
+import com.smartcattle.core_service.domain.farm.entity.FarmRole;
 import com.smartcattle.core_service.domain.operations.care.CareDtos.CareSchedule;
 import com.smartcattle.core_service.domain.operations.care.CareDtos.ScheduleRequest;
 import com.smartcattle.core_service.domain.operations.care.CareService;
 import java.util.UUID;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,11 +31,27 @@ public class AgentActionToolRegistry {
     private final AgentScheduleActionTools schedules;
     private final AgentSalePlanActionTool salePlans;
     private final AgentActualRecordTools actualRecords;
+    private final AgentCattleActionTools cattleActions;
     private final AgentDraftSourcePolicy sourcePolicy;
     private final ObjectMapper providerJson;
 
     public record ValidatedAction(AgentActionCommand command, String targetKind,
-                                  UUID targetId, Object preview) { }
+                                  UUID targetId, Object preview, CattleActionProposalDtos.Basis executionBasis) {
+        public ValidatedAction(AgentActionCommand command, String targetKind, UUID targetId, Object preview) {
+            this(command, targetKind, targetId, preview, null);
+        }
+    }
+
+    /** Proposal-only entry point. The source adapter supplies a server-issued Worker snapshot. */
+    @Transactional
+    public ValidatedAction validateForProposal(RequesterSnapshot requester, String toolName, JsonNode payload) {
+        var member = access.require(requester.farmId(), false);
+        if (member.getFarmRole() != FarmRole.FIELD_WORKER || !member.getUser().getId().equals(requester.userId())
+                || !member.getId().equals(requester.membershipId()) || member.getVersion() != requester.membershipVersion()
+                || member.getUser().getTokenVersion() != requester.tokenVersion())
+            throw new AppException(ErrorCode.FORBIDDEN);
+        return validateContent(requester.farmId(), toolName, input.parseStored(toolName, payload));
+    }
 
     // Validation includes existing eligibility row locks; provider I/O has already finished.
     @Transactional
@@ -41,7 +60,7 @@ public class AgentActionToolRegistry {
         if (!("work_task.create".equals(toolName) || "feeding_schedule.create".equals(toolName)
                 || "vaccination_schedule.create".equals(toolName) || "sale_plan.create".equals(toolName)
                 || "care_record.create".equals(toolName) || "feeding_log.create".equals(toolName)
-                || "vaccination_record.create".equals(toolName))
+                || "vaccination_record.create".equals(toolName) || CattleActionProposalDtos.supports(toolName))
                 || payload == null || !payload.isObject()) {
             throw new AppException(ErrorCode.SERVICE_UNAVAILABLE, "Action draft tool is not enabled yet");
         }
@@ -65,8 +84,18 @@ public class AgentActionToolRegistry {
         if ("care_schedule.create".equals(toolName) || "work_task.create".equals(toolName)
                 || "feeding_schedule.create".equals(toolName)
                 || "vaccination_schedule.create".equals(toolName)
-                || "sale_plan.create".equals(toolName)) {
+                || "sale_plan.create".equals(toolName) || "cattle_movement.create".equals(toolName)) {
             access.require(farmId, true);
+        }
+        return validateContent(farmId, toolName, command);
+    }
+
+    private ValidatedAction validateContent(UUID farmId, String toolName, AgentActionCommand command) {
+        if ("growth_record.create".equals(toolName) && command instanceof AgentActionCommand.GrowthRecord growth) {
+            return cattleActions.validateGrowth(farmId, growth.payload());
+        }
+        if ("cattle_movement.create".equals(toolName) && command instanceof AgentActionCommand.CattleMovement movement) {
+            return cattleActions.validateMovement(farmId, movement.payload());
         }
         if ("work_task.create".equals(toolName)
                 && command instanceof AgentActionCommand.WorkTask workCommand) {
@@ -111,10 +140,21 @@ public class AgentActionToolRegistry {
         if (!action.targetKind().equals(row.targetKind()) || !action.targetId().equals(row.targetId())) {
             throw new AppException(ErrorCode.INVALID_INPUT, "Proposal target does not match its payload");
         }
+        // Compare only. Never replace/rebase the persisted preview when state changes.
+        if (CattleActionProposalDtos.supports(row.toolName())
+                && (row.executionBasis() == null || !Objects.equals(row.executionBasis(), action.executionBasis()))) {
+            throw new AppException(ErrorCode.CONFLICT, "Cattle state changed; create and review a new proposal");
+        }
         return action;
     }
 
     public ExecutionResult execute(UUID farmId, UUID proposalId, ValidatedAction action) {
+        if (action.command() instanceof AgentActionCommand.GrowthRecord growth) {
+            return cattleActions.executeGrowth(farmId, proposalId, growth.payload());
+        }
+        if (action.command() instanceof AgentActionCommand.CattleMovement movement) {
+            return cattleActions.executeMovement(farmId, proposalId, movement.payload());
+        }
         if (action.command() instanceof AgentActionCommand.WorkTask workCommand) {
             return schedules.executeWork(farmId, proposalId, workCommand.payload());
         }

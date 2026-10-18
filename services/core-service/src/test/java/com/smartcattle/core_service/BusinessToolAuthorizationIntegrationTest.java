@@ -5,6 +5,10 @@ import com.smartcattle.core_service.domain.business_tool.dto.BusinessToolDtos.Co
 import com.smartcattle.core_service.domain.business_tool.service.BusinessToolReadDispatcher;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -109,5 +113,69 @@ class BusinessToolAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDat
         var list = read(actor, "cattle.list", Map.of("search", "SCOPE-C001"), 200);
         assertThat(list.at("/data/items").size()).isEqualTo(1);
         assertThat(list.toString()).doesNotContain("purchasePrice", "PRIVATE_NOTE", "PRIVATE_SUPPLIER");
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"work.get", "care.schedule.get", "feeding.schedule.get", "vaccination.schedule.get"})
+    void operationalDetailsPreserveAssigneeTenantAndRevocationRules(String tool) throws Exception {
+        Actor account = owner(), second = owner(); UUID membership = UUID.randomUUID();
+        jdbc.update("INSERT INTO farm_memberships(id,farm_id,user_id,farm_role,status) VALUES (?,?,?,'FIELD_WORKER','ACTIVE')",
+                membership, actor.farm(), account.user());
+        jdbc.update("INSERT INTO farm_memberships(id,farm_id,user_id,farm_role,status) VALUES (?,?,?,'FIELD_WORKER','ACTIVE')",
+                UUID.randomUUID(), actor.farm(), second.user());
+        Actor assigned = new Actor(account.user(), actor.farm(), account.bearer());
+        Actor unassigned = new Actor(second.user(), actor.farm(), second.bearer());
+        UUID id = operationalDetail(tool, membership);
+        Map<String, Object> input = Map.of("resourceId", id.toString());
+        assertThat(read(actor, tool, input, 200).at("/data/id").asText()).isEqualTo(id.toString());
+        var result = read(assigned, tool, input, 200);
+        assertThat(result.at("/data/id").asText()).isEqualTo(id.toString());
+        assertThat(result.toString()).doesNotContain("password", "createdBy", "tokenVersion", "purchasePrice", "referencePrice");
+        read(unassigned, tool, input, 404);
+        read(account, tool, input, 404); // Same identity's unrelated original farm is not the selected farm.
+        jdbc.update("UPDATE farm_memberships SET status='DISABLED' WHERE id=?", membership);
+        read(assigned, tool, input, 403);
+        assertThat(counter("used")).isZero(); verifyNoInteractions(planner, drafts, generator);
+    }
+
+    private UUID operationalDetail(String tool, UUID member) throws Exception {
+        LocalDateTime at = LocalDateTime.now().plusDays(5).withNano(0);
+        String route;
+        Map<String, Object> body;
+        switch (tool) {
+            case "work.get" -> {
+                route = "/work-tasks";
+                body = Map.of("title", "Read fixture", "scheduledAt", at, "busyUntil", at.plusMinutes(30),
+                        "dueAt", at.plusMinutes(45), "priority", "NORMAL", "assignedMembershipId", member);
+            }
+            case "care.schedule.get" -> {
+                route = "/care-schedules";
+                body = Map.of("cattleId", readCattle(), "taskContent", "Observe recorded condition", "scheduledAt", at,
+                        "priority", "NORMAL", "assignedMembershipId", member, "durationMinutes", 30);
+            }
+            case "feeding.schedule.get" -> {
+                UUID feed = UUID.randomUUID();
+                jdbc.update("INSERT INTO feed_types(id,farm_id,name,unit,reference_price,status) VALUES (?,?,?,'kg',12000,'ACTIVE')",
+                        feed, actor.farm(), "Read feed " + feed);
+                route = "/feeding-schedules";
+                body = Map.of("barnId", barn(actor), "feedTypeId", feed, "plannedQuantity", 10, "scheduledTime", "08:00",
+                        "startDate", at.toLocalDate(), "endDate", at.toLocalDate(), "frequency", "ONCE", "assignedMembershipId", member, "durationMinutes", 30);
+            }
+            case "vaccination.schedule.get" -> {
+                UUID cattle = readCattle();
+                route = "/vaccination-schedules";
+                body = Map.of("targetScope", "CATTLE", "cattleIds", List.of(cattle), "vaccineName", "Recorded plan", "preventedDisease", "Recorded target",
+                        "plannedDosage", "Recorded dosage", "scheduledDate", at.toLocalDate(), "scheduledTime", "08:00",
+                        "assignedMembershipId", member, "durationMinutes", 30);
+            }
+            default -> throw new IllegalArgumentException("Unsupported read fixture");
+        }
+        return UUID.fromString(call(as(post(route), actor).header("Idempotency-Key", UUID.randomUUID()), body, 201).at("/data/id").asText());
+    }
+
+    private UUID readCattle() throws Exception {
+        return UUID.fromString(call(as(post("/cattle"), actor).header("Idempotency-Key", UUID.randomUUID()),
+                Map.of("code", "EXT-" + UUID.randomUUID(), "breed", "Brahman", "sex", "FEMALE",
+                        "birthDate", LocalDate.now().minusYears(2), "entryDate", LocalDate.now().minusDays(1),
+                        "source", "Fixture", "purchasePrice", 100, "initialWeightKg", 200, "initialHealthStatus", "Normal"), 201).at("/data/id").asText());
     }
 }

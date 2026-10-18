@@ -42,6 +42,20 @@ class SpringAiProviderAdapterTest {
         return new PlatformCredentialResolver(new MockEnvironment().withProperty("OPENAI_API_KEY", FAKE_KEY)
                 .withProperty("ANTHROPIC_API_KEY", FAKE_KEY).withProperty("GEMINI_API_KEY", FAKE_KEY).withProperty("DEEPSEEK_API_KEY", FAKE_KEY));
     }
+    @ParameterizedTest @EnumSource(Provider.class)
+    void credentialSpecificClientsDoNotReuseAnotherFarmKey(Provider provider) throws Exception {
+        try (Fixture fixture = new Fixture(200, success(provider, false, "stop"))) {
+            Route route = new Route(provider, "fixture-model", Duration.ofSeconds(2), 1);
+            for (String key : List.of("farm-a-fixture-only-key", "farm-b-fixture-only-key")) {
+                try (var models = new SpringAiProviderModels(selected -> key, List.of(route), fixture.endpoints())) {
+                    assertThat(models.call(route, request(false)).promptTokens()).isEqualTo(7);
+                    assertThat(fixture.credential.get()).isIn(key, "Bearer " + key);
+                    assertThat(fixture.request.get()).doesNotContain(key);
+                }
+            }
+            assertThat(fixture.calls).hasValue(2);
+        }
+    }
 
     @ParameterizedTest @EnumSource(Provider.class)
     void actualAdapterMakesOneBoundedNonStreamingRequest(Provider provider) throws Exception {
@@ -232,10 +246,15 @@ class SpringAiProviderAdapterTest {
         final HttpServer server;
         final AtomicInteger calls = new AtomicInteger();
         final AtomicReference<String> request = new AtomicReference<>();
+        final AtomicReference<String> credential = new AtomicReference<>();
         Fixture(int status, String body) throws Exception {
             server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
             server.createContext("/", exchange -> {
                 calls.incrementAndGet(); request.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+                String key = exchange.getRequestHeaders().getFirst("Authorization");
+                if (key == null) key = exchange.getRequestHeaders().getFirst("x-api-key");
+                if (key == null) key = exchange.getRequestHeaders().getFirst("x-goog-api-key");
+                credential.set(key);
                 byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
                 exchange.getResponseHeaders().set("Content-Type", "application/json");
                 exchange.sendResponseHeaders(status, bytes.length);

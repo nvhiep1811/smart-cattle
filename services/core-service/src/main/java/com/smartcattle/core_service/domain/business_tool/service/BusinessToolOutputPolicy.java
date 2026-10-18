@@ -15,18 +15,29 @@ public final class BusinessToolOutputPolicy {
     private static final Set<String> CATTLE = Set.of("id", "code", "breed", "sex", "birthDate", "estimatedAgeMonths",
             "status", "barnId", "productionBatchId", "entryDate", "initialWeightKg", "initialHealthStatus");
     private static final Set<String> GROWTH = Set.of("id", "cattleId", "measuredAt", "weightKg", "adgKgPerDay");
+    private static final Set<String> CARE_RECORD = Set.of("id", "barnId", "cattleId", "scheduleId", "performedAt", "content", "result");
+    private static final Set<String> FEED_LOG = Set.of("id", "barnId", "productionBatchId", "feedTypeId", "scheduleId", "fedAt", "quantity", "unit", "status");
+    private static final Set<String> VACCINATION_RECORD = Set.of("id", "cattleId", "scheduleId", "vaccineName", "dosage", "vaccinatedAt");
     private final JsonMapper json;
     public BusinessToolOutputPolicy(JsonMapper json) { this.json = json; }
     public AgentReadTools.Result project(AgentReadTools.Result result) {
         if (result == null) throw unavailable();
         JsonNode data = json.valueToTree(result.data());
-        if ("cattle.get".equals(result.toolName())) data = fields(data, CATTLE);
-        else if ("cattle.list".equals(result.toolName()) || "cattle.growth".equals(result.toolName())) {
-            if (!data.isObject() || !data.path("items").isArray() || data.path("items").size() > 10) throw unavailable();
-            var projected = json.createArrayNode();
-            Set<String> allowed = "cattle.list".equals(result.toolName()) ? CATTLE : GROWTH;
-            for (JsonNode row : data.path("items")) projected.add(fields(row, allowed));
-            ((ObjectNode) data).set("items", projected);
+        Set<String> allowed = switch (result.toolName()) {
+            case "cattle.get", "cattle.list" -> CATTLE;
+            case "cattle.growth" -> GROWTH;
+            case "care.record.get", "care.record.list" -> CARE_RECORD;
+            case "feeding.log.get", "feeding.log.list" -> FEED_LOG;
+            case "vaccination.record.get", "vaccination.record.list" -> VACCINATION_RECORD;
+            default -> null;
+        };
+        if (allowed != null) {
+            if (result.toolName().endsWith(".list") || "cattle.growth".equals(result.toolName())) {
+                if (!data.isObject() || !data.path("items").isArray() || data.path("items").size() > 10) throw unavailable();
+                var projected = json.createArrayNode();
+                for (JsonNode row : data.path("items")) projected.add(fields(row, allowed));
+                ((ObjectNode) data).set("items", projected);
+            } else data = fields(data, allowed);
         }
         if (json.writeValueAsBytes(data).length > 65536) throw unavailable();
         return new AgentReadTools.Result(result.toolName(), result.reply(), data, result.sources());

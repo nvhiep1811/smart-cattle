@@ -12,6 +12,19 @@ import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiComp
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiOperationKind;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiResultRef;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageService;
+import com.smartcattle.core_service.domain.ai_settings.service.AiInvocationCoordinator;
+import com.smartcattle.core_service.integration.ai.gateway.AiInvocationContext;
+import com.smartcattle.core_service.domain.business_tool.dto.DelegatedProposalDtos;
+import com.smartcattle.core_service.domain.business_tool.dto.DelegatedProposalDtos.CanonicalRequest;
+import com.smartcattle.core_service.domain.business_tool.dto.DelegatedProposalDtos.RequesterSnapshot;
+import com.smartcattle.core_service.domain.business_tool.dto.DelegatedProposalDtos.View;
+import com.smartcattle.core_service.domain.business_tool.service.DelegatedProposalService;
+import com.smartcattle.core_service.domain.business_tool.service.DelegatedProposalAuthorization;
+import com.smartcattle.core_service.domain.business_tool.service.BusinessToolCatalog;
+import com.smartcattle.core_service.domain.business_tool.service.BusinessToolProposalInput;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import tools.jackson.databind.json.JsonMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,14 +40,65 @@ public class AgentActionDraftPersistence {
     private final AgentActionProposalService proposals;
     private final AgentConversationRepository conversations;
     private final AiUsageService usage;
+    private final DelegatedProposalService delegations;
+    private final DelegatedProposalAuthorization delegatedAuthority;
+    private final BusinessToolCatalog catalog;
+    private final BusinessToolProposalInput input;
+    private final JsonMapper json;
+    private final AiInvocationCoordinator invocations;
+
+    public DelegatedProposalDtos.DraftResponse completeDelegated(AiAdmissionHandle handle, UUID farmId, UUID actorId,
+            UUID conversationId, String content, DraftDecision decision, Admission admission, RequesterSnapshot requester,
+            Runnable currentInvocation) {
+        Objects.requireNonNull(admission).requireFor(farmId, actorId, conversationId);
+        if (!farmId.equals(handle.farmId()) || !actorId.equals(handle.actorId()) || !farmId.equals(requester.farmId())
+                || !actorId.equals(requester.userId()) || !conversationId.equals(requester.conversationId())) throw new AppException(ErrorCode.FORBIDDEN);
+        return usage.complete(handle, () -> delegatedAuthority.lock(requester, null), () -> {
+            delegatedAuthority.requireSubmissionIdentity(requester); currentInvocation.run();
+            UUID assistant = conversations.saveDraftExchange(farmId, actorId, conversationId, content, decision.message());
+            View proposal = null;
+            if (decision.kind() == Kind.PROPOSAL) {
+                String tool = decision.action() == null ? "care_schedule.create" : decision.toolName();
+                var definition = catalog.writeDefinitions().stream().filter(d -> catalog.internalWrite(d.name()).equals(tool))
+                        .findFirst().orElseThrow(() -> new AppException(ErrorCode.INVALID_INPUT));
+                var envelope = json.createObjectNode().put("idempotencyKey", handle.operationId().toString()).put("approvalMode", "OWNER");
+                envelope.set("arguments", json.valueToTree(decision.action() == null ? decision.request() : decision.action().command().payload()));
+                var parsed = input.parse(definition, tool, envelope);
+                proposal = delegations.create(requester, new CanonicalRequest(parsed.key(), tool, parsed.approvalMode(), parsed.command(), parsed.fingerprint()));
+            }
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override public void beforeCommit(boolean readOnly) {
+                    delegatedAuthority.requireCurrent(requester); currentInvocation.run();
+                }
+            });
+            return new AiCompletion<>(new DelegatedProposalDtos.DraftResponse(decision.kind(), decision.message(), proposal),
+                    new AiResultRef(AiOperationKind.AGENT_DRAFT, assistant, decision.kind().name(), decision.message(),
+                            proposal == null ? null : proposal.proposalId()));
+        });
+    }
+
+    @Transactional(readOnly = true)
+    public DelegatedProposalDtos.DraftResponse replayDelegated(UUID farmId, UUID actorId, UUID conversationId, AiResultRef result) {
+        delegatedAuthority.requireAgentRequester(farmId, conversationId);
+        if (!actorId.equals(proposals.actor(farmId))) throw new AgentConversationNotFoundException();
+        Kind kind = replayKind(farmId, actorId, conversationId, result);
+        View proposal = result.proposalId() == null ? null : delegations.find(farmId, result.proposalId());
+        // The message reference is conversation-bound; proposal source ownership is checked separately by find().
+        if (proposal != null && !actorId.equals(proposal.requesterId())) throw new AppException(ErrorCode.FORBIDDEN);
+        return new DelegatedProposalDtos.DraftResponse(kind, result.safeDraftMessage(), proposal);
+    }
 
     public DraftResponse complete(AiAdmissionHandle handle, UUID farmId, UUID actorId, UUID conversationId,
-                                 String content, DraftDecision decision, Admission admission) {
+                                 String content, DraftDecision decision, Admission admission, AiInvocationContext invocation) {
         Objects.requireNonNull(admission).requireFor(farmId, actorId, conversationId);
-        if (!farmId.equals(handle.farmId()) || !actorId.equals(handle.actorId())) {
+        if (!farmId.equals(handle.farmId()) || !actorId.equals(handle.actorId()) || invocation == null
+                || !farmId.equals(invocation.farmId()) || !actorId.equals(invocation.actorId())) {
             throw new AppException(ErrorCode.FORBIDDEN);
         }
-        return usage.complete(handle, () -> persist(farmId, actorId, conversationId, content, decision, admission));
+        return usage.complete(handle, () -> invocations.lockForCompletion(invocation), () -> {
+            invocations.fenceCompletion(invocation);
+            return persist(farmId, actorId, conversationId, content, decision, admission);
+        });
     }
 
     private AiCompletion<DraftResponse> persist(UUID farmId, UUID actorId, UUID conversationId,
@@ -55,6 +119,15 @@ public class AgentActionDraftPersistence {
     @Transactional(readOnly = true)
     public DraftResponse replay(UUID farmId, UUID actorId, UUID conversationId, AiResultRef result) {
         if (!actorId.equals(proposals.actor(farmId))) throw new AgentConversationNotFoundException();
+        Kind kind = replayKind(farmId, actorId, conversationId, result);
+        ProposalResponse proposal = result.proposalId() == null ? null : proposals.get(farmId, result.proposalId());
+        if (proposal != null && !conversationId.equals(proposal.conversationId())) {
+            throw new AgentConversationNotFoundException();
+        }
+        return new DraftResponse(kind, result.safeDraftMessage(), proposal);
+    }
+
+    private Kind replayKind(UUID farmId, UUID actorId, UUID conversationId, AiResultRef result) {
         if (result == null || result.kind() != AiOperationKind.AGENT_DRAFT || result.resourceId() == null
                 || result.safeDraftMessage() == null || result.safeDraftMessage().isBlank()
                 || result.safeDraftMessage().length() > 2000 || result.safeDraftMessage().indexOf('\0') >= 0) {
@@ -65,11 +138,7 @@ public class AgentActionDraftPersistence {
         catch (IllegalArgumentException | NullPointerException invalid) { throw new AppException(ErrorCode.CONFLICT); }
         if ((kind == Kind.PROPOSAL) != (result.proposalId() != null)) throw new AppException(ErrorCode.CONFLICT);
         conversations.requireDraftMessage(farmId, actorId, conversationId, result.resourceId());
-        ProposalResponse proposal = result.proposalId() == null ? null : proposals.get(farmId, result.proposalId());
-        if (proposal != null && !conversationId.equals(proposal.conversationId())) {
-            throw new AgentConversationNotFoundException();
-        }
-        return new DraftResponse(kind, result.safeDraftMessage(), proposal);
+        return kind;
     }
 
     @Transactional

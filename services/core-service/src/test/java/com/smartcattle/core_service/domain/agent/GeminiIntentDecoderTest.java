@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import org.junit.jupiter.api.Test;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -11,6 +12,40 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class GeminiIntentDecoderTest {
     private final GeminiIntentDecoder decoder = new GeminiIntentDecoder(new ObjectMapper());
+
+    @Test
+    void actualGatewayRequestAdvertisesTheNewBoundedReads() throws Exception {
+        var request = AgentModelPrompts.intent("Xem lịch sử bò và tình trạng phân công", List.of());
+        var names = new ObjectMapper().readTree(request.outputSchema()).at("/properties/toolName/enum");
+        assertThat(names).anyMatch(n -> n.asText().equals("cattle.history"))
+                .anyMatch(n -> n.asText().equals("work.availability"));
+    }
+
+    @Test
+    void historyAndExactAvailabilityWorkForReadAndAdviceButNeverBroadenTheWindow() {
+        for (String kind : new String[]{"READ", "ADVICE"}) {
+            AgentIntent history = decoder.decodeContent("""
+                    {"kind":"%s","toolName":"cattle.history","arguments":{"resourceId":"00000000-0000-0000-0000-000000000001"}}
+                    """.formatted(kind));
+            assertThat(history.resourceId()).isEqualTo("00000000-0000-0000-0000-000000000001");
+            AgentIntent window = decoder.decodeContent("""
+                    {"kind":"%s","toolName":"work.availability","arguments":{"from":"2090-01-02T08:00:00","to":"2090-01-03T08:00:00"}}
+                    """.formatted(kind));
+            assertThat(window.from()).isEqualTo("2090-01-02T08:00:00");
+            assertThat(window.to()).isEqualTo("2090-01-03T08:00:00");
+        }
+        for (String arguments : new String[]{"{}", "{\"from\":\"2090-01-02T08:00:00\"}",
+                "{\"from\":\"2090-01-02\",\"to\":\"2090-01-03\"}",
+                "{\"from\":\"2090-01-02T08:00:00\",\"to\":\"2090-01-02T08:00:00\"}",
+                "{\"from\":\"2090-01-02T08:00:00\",\"to\":\"2090-01-03T08:00:01\"}",
+                "{\"from\":\"2090-01-02T08:00:00\",\"to\":\"2090-01-03T08:00:00\",\"resourceId\":\"00000000-0000-0000-0000-000000000001\"}",
+                "{\"from\":\"2090-01-02T08:00:00\",\"to\":\"2090-01-03T08:00:00\",\"searchUntil\":\"2090-01-04T08:00:00\"}"}) {
+            assertUnavailable(wrapper("{\"kind\":\"READ\",\"toolName\":\"work.availability\",\"arguments\":" + arguments + "}"));
+        }
+        assertUnavailable(wrapper("""
+                {"kind":"ADVICE","toolName":"cattle.history","arguments":{"resourceId":"1-1-1-1-1"}}
+                """));
+    }
 
     @Test
     void typedAdviceAndLegacyReadDecodeStrictly() {

@@ -16,6 +16,15 @@ import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiRequ
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.Replay;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageService;
 import com.smartcattle.core_service.integration.ai.AiFailureEvidence;
+import com.smartcattle.core_service.domain.ai_settings.service.AiInvocationCoordinator;
+import com.smartcattle.core_service.integration.ai.gateway.AiInvocationContext;
+import com.smartcattle.core_service.domain.business_tool.dto.DelegatedProposalDtos;
+import com.smartcattle.core_service.domain.business_tool.dto.DelegatedProposalDtos.RequesterSnapshot;
+import com.smartcattle.core_service.domain.business_tool.service.DelegatedProposalAuthorization;
+import com.smartcattle.core_service.domain.business_tool.service.BusinessProposalPolicy;
+import com.smartcattle.core_service.config.properties.DelegatedProposalProperties;
+import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiResultRef;
+import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
@@ -35,6 +44,10 @@ public class AgentActionDraftService {
     private final JsonMapper json;
     private final AiUsageService usage;
     private final AgentUsageFailures failures;
+    private final AiInvocationCoordinator invocations;
+    private final DelegatedProposalAuthorization delegatedAuthorization;
+    private final BusinessProposalPolicy delegatedPolicy;
+    private final DelegatedProposalProperties delegatedProperties;
 
     /** Server-issued only after admission; never accepted from a request or planner output. */
     static final class Admission {
@@ -55,35 +68,69 @@ public class AgentActionDraftService {
     }
 
     public DraftResponse draft(UUID farmId, UUID conversationId, String content, String requestKey) {
+        return run(farmId, conversationId, content, requestKey, null,
+                result -> persistence.replay(farmId, proposals.actor(farmId), conversationId, result),
+                (handle, prompt, decision, admission, invocation) ->
+                        persistence.complete(handle, farmId, handle.actorId(), conversationId, prompt, decision, admission, invocation));
+    }
+
+    public DelegatedProposalDtos.DraftResponse draftDelegated(UUID farmId, UUID conversationId, String content, String requestKey) {
+        validateContent(content);
+        if (!delegatedProperties.creationEnabled()) throw new AppException(ErrorCode.SERVICE_UNAVAILABLE);
+        var requester = delegatedAuthorization.requireAgentRequester(farmId, conversationId);
+        return run(farmId, conversationId, content, requestKey, requester,
+                result -> persistence.replayDelegated(farmId, requester.userId(), conversationId, result),
+                (handle, prompt, decision, admission, invocation) -> persistence.completeDelegated(handle, farmId, requester.userId(),
+                        conversationId, prompt, decision, admission, requester, () -> invocations.requireCurrent(invocation, null)));
+    }
+
+    @FunctionalInterface
+    private interface Completion<T> {
+        T complete(AiAdmissionHandle handle, String prompt, DraftDecision decision, Admission admission, AiInvocationContext invocation);
+    }
+
+    private <T> T run(UUID farmId, UUID conversationId, String content, String requestKey, RequesterSnapshot requester,
+                      Function<AiResultRef, T> replayResult, Completion<T> completion) {
+        validateContent(content);
+        String prompt = content.strip();
+        UUID actorId = proposals.actor(farmId);
+        conversations.get(farmId, actorId, conversationId);
+        String fingerprint = requester == null ? AiRequestFingerprint.agent(AiOperationKind.AGENT_DRAFT, conversationId, prompt)
+                : AiRequestFingerprint.agentDelegatedDraft(conversationId, prompt);
+        var result = usage.admit(new AiRequest(farmId, actorId, AiOperationKind.AGENT_DRAFT,
+                conversationId, requestKey, fingerprint));
+        if (result instanceof Replay replay) return replayResult.apply(replay.result());
+        AiAdmissionHandle handle = AgentUsageFailures.accepted(result);
+        Admission admission = new Admission(farmId, actorId, conversationId);
+        AiFailureEvidence evidence = AiFailureEvidence.NO_DISPATCH;
+        boolean plannerFinished = false;
+        try {
+            var invocation = invocations.begin(farmId, actorId);
+            if (!usage.dispatch(handle)) throw new AppException(ErrorCode.AI_REQUEST_EXPIRED);
+            invocations.requireCurrent(invocation, null);
+            evidence = AiFailureEvidence.UNKNOWN;
+            AgentActionDraftChoice choice = planner.plan(invocation, prompt);
+            evidence = AiFailureEvidence.COMPLETE_NO_RESULT;
+            plannerFinished = true;
+            reauthorize(farmId, actorId, conversationId);
+            if (requester != null) delegatedAuthorization.requireCurrent(requester);
+            invocations.requireCurrent(invocation, null);
+            return completion.complete(handle, prompt, decide(farmId, actorId, prompt, choice, requester), admission,
+                    invocation);
+        } catch (RuntimeException error) {
+            Runnable history = plannerFinished ? null : () -> persistence.persistFailureExchange(
+                    farmId, actorId, conversationId, prompt);
+            throw failures.settle(handle, error, evidence, history);
+        }
+    }
+
+    private void validateContent(String content) {
         if (content == null || content.isBlank() || content.length() > 2000 || content.indexOf('\0') >= 0) {
             throw new AppException(ErrorCode.INVALID_INPUT, "Invalid agent message");
         }
         String prompt = content.strip();
         if (AgentPromptPrivacyPolicy.containsSensitiveData(prompt)) {
             throw new AppException(ErrorCode.INVALID_INPUT, "Do not include credentials or payment details in agent messages");
-        }
-        UUID actorId = proposals.actor(farmId);
-        conversations.get(farmId, actorId, conversationId);
-        var result = usage.admit(new AiRequest(farmId, actorId, AiOperationKind.AGENT_DRAFT,
-                conversationId, requestKey, AiRequestFingerprint.agent(AiOperationKind.AGENT_DRAFT, conversationId, prompt)));
-        if (result instanceof Replay replay) return persistence.replay(farmId, actorId, conversationId, replay.result());
-        AiAdmissionHandle handle = AgentUsageFailures.accepted(result);
-        Admission admission = new Admission(farmId, actorId, conversationId);
-        AiFailureEvidence evidence = AiFailureEvidence.NO_DISPATCH;
-        boolean plannerFinished = false;
-        try {
-            if (!usage.dispatch(handle)) throw new AppException(ErrorCode.AI_REQUEST_EXPIRED);
-            evidence = AiFailureEvidence.UNKNOWN;
-            AgentActionDraftChoice choice = planner.plan(prompt);
-            evidence = AiFailureEvidence.COMPLETE_NO_RESULT;
-            plannerFinished = true;
-            reauthorize(farmId, actorId, conversationId);
-            return persistence.complete(handle, farmId, actorId, conversationId, prompt,
-                    decide(farmId, actorId, prompt, choice), admission);
-        } catch (RuntimeException error) {
-            Runnable history = plannerFinished ? null : () -> persistence.persistFailureExchange(
-                    farmId, actorId, conversationId, prompt);
-            throw failures.settle(handle, error, evidence, history);
         }
     }
 
@@ -92,7 +139,7 @@ public class AgentActionDraftService {
         conversations.get(farmId, actorId, conversationId);
     }
 
-    private DraftDecision decide(UUID farmId, UUID actorId, String prompt, AgentActionDraftChoice choice) {
+    private DraftDecision decide(UUID farmId, UUID actorId, String prompt, AgentActionDraftChoice choice, RequesterSnapshot requester) {
         if (choice instanceof AgentActionDraftChoice.NoAction noAction) {
             if (noAction.reason() == AgentActionDraftChoice.Reason.UNSUPPORTED) {
                 return new DraftDecision(Kind.UNSUPPORTED, "Yêu cầu này chưa được hỗ trợ.", null);
@@ -101,8 +148,13 @@ public class AgentActionDraftService {
         }
         if (choice instanceof AgentActionDraftChoice.ProposeTyped proposedTyped) {
             try {
-                ValidatedAction action = registry.validateDraft(farmId, actorId, proposedTyped.toolName(),
+                ValidatedAction action;
+                if (requester == null) action = registry.validateDraft(farmId, actorId, proposedTyped.toolName(),
                         json.readTree(proposedTyped.candidate().toString()), prompt);
+                else {
+                    sourcePolicy.validateTyped(prompt, proposedTyped);
+                    action = delegatedPolicy.validateForProposal(requester, proposedTyped.toolName(), json.readTree(proposedTyped.candidate().toString()));
+                }
                 return new DraftDecision(Kind.PROPOSAL,
                         previewMessage(action),
                         null, proposedTyped.toolName(), action);
@@ -152,13 +204,21 @@ public class AgentActionDraftService {
         }
         if (action.command() instanceof AgentActionCommand.CareRecord
                 || action.command() instanceof AgentActionCommand.FeedingLog
-                || action.command() instanceof AgentActionCommand.VaccinationRecord) {
+                || action.command() instanceof AgentActionCommand.VaccinationRecord
+                || action.command() instanceof AgentActionCommand.GrowthRecord) {
             return "Đã tạo đề xuất bản ghi thực tế; vui lòng kiểm tra và xác nhận.";
+        }
+        if (action.command() instanceof AgentActionCommand.CattleMovement) {
+            return "Đã tạo đề xuất điều chuyển bò; vui lòng kiểm tra chuồng hiện tại, chuồng đích và xác nhận.";
         }
         return "Đã tạo đề xuất công việc; vui lòng kiểm tra và xác nhận.";
     }
 
     private String typedClarification(String toolName) {
+        if ("growth_record.create".equals(toolName))
+            return "Vui lòng xác nhận bò, ngày giờ cân cụ thể và khối lượng đã đo bằng kg.";
+        if ("cattle_movement.create".equals(toolName))
+            return "Vui lòng xác nhận bò, chuồng đích, ngày giờ điều chuyển cụ thể và lý do.";
         return "sale_plan.create".equals(toolName)
                 ? "Vui lòng xác nhận tên kế hoạch, ngày dự kiến và danh sách bò; giá, khối lượng nếu có."
                 : "care_record.create".equals(toolName) || "feeding_log.create".equals(toolName)

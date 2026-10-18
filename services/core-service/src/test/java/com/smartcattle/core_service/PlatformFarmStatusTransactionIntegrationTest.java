@@ -13,6 +13,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +27,8 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
@@ -35,6 +38,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 @SpringBootTest
 @AutoConfigureMockMvc
 class PlatformFarmStatusTransactionIntegrationTest {
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+    @DynamicPropertySource static void configuration(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+    @AfterAll static void dropSchema(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
     @Autowired UserRepository users;
@@ -60,19 +66,24 @@ class PlatformFarmStatusTransactionIntegrationTest {
         if (admin != null) users.deleteById(admin.getId());
     }
 
-    @Test void auditForeignKeyFailureRollsBackStatusAndVersion() {
-        // A missing audit actor forces a real database failure after the status UPDATE.
-        User missingActor = User.builder().id(UUID.randomUUID()).platformRole(PlatformRole.SUPER_ADMIN).build();
+    @Test void auditInsertFailureRollsBackStatusAndVersion() {
+        // An isolated fixture constraint fails the audit INSERT after a valid actor's UPDATE.
+        jdbc.execute("ALTER TABLE farm_status_audit_logs ADD CONSTRAINT fixture_reject_audit CHECK (false) NOT VALID");
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
-                missingActor, null, List.of(new SimpleGrantedAuthority("ROLE_SUPER_ADMIN"))));
-        Throwable failure = catchThrowable(() -> service.change(farmId,
-                new ChangeFarmStatusRequest("SUSPENDED", 0L, "Rollback fixture")));
+                admin, null, List.of(new SimpleGrantedAuthority("ROLE_SUPER_ADMIN"))));
+        Throwable failure;
+        try {
+            failure = catchThrowable(() -> service.change(farmId,
+                    new ChangeFarmStatusRequest("SUSPENDED", 0L, "Rollback fixture")));
+        } finally {
+            jdbc.execute("ALTER TABLE farm_status_audit_logs DROP CONSTRAINT fixture_reject_audit");
+        }
         assertThat(failure).isInstanceOf(DataIntegrityViolationException.class);
         Throwable root = failure;
         while (root.getCause() != null) root = root.getCause();
         assertThat(root).isInstanceOf(SQLException.class);
-        assertThat(((SQLException) root).getSQLState()).isEqualTo("23503");
-        assertThat(root.getMessage()).contains("farm_status_audit_logs_actor_id_fkey");
+        assertThat(((SQLException) root).getSQLState()).isEqualTo("23514");
+        assertThat(root.getMessage()).contains("fixture_reject_audit");
         assertThat(jdbc.queryForMap("SELECT status,version FROM farms WHERE id=?", farmId))
                 .containsEntry("status", "ACTIVE").containsEntry("version", 0L);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_status_audit_logs WHERE farm_id=?", Integer.class, farmId))

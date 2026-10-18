@@ -7,6 +7,7 @@ import com.smartcattle.core_service.domain.agent.AgentAdviceDtos.Grounding;
 import com.smartcattle.core_service.domain.agent.AgentAdviceDtos.RenderedAdvice;
 import com.smartcattle.core_service.domain.agent.AgentDtos.ReplyKind;
 import com.smartcattle.core_service.integration.ai.AiProviderFailure;
+import com.smartcattle.core_service.integration.ai.gateway.AiInvocationContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -42,6 +43,11 @@ public class AgentAdviceService {
     public RenderedAdvice generate(String prompt, String locale, Grounding context) {
         AdviceRequest request = new AdviceRequest(prompt, locale, context);
         try { return renderer.generated(request, generator.generate(request)); }
+        catch (AiProviderFailure unavailable) { return renderer.fallback(request); }
+    }
+    public RenderedAdvice generate(AiInvocationContext invocation, String prompt, String locale, Grounding context) {
+        AdviceRequest request = new AdviceRequest(prompt, locale, context);
+        try { return renderer.generated(request, generator.generate(invocation, request)); }
         catch (AiProviderFailure unavailable) { return renderer.fallback(request); }
     }
 }

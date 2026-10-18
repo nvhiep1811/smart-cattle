@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-__NONCE__'; style-src 'nonce-__NONCE__'; connect-src 'none'; img-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Đề xuất SmartCattle</title>
+  <style nonce="__NONCE__">
+    :root{font-family:system-ui,sans-serif;color:#172d26;background:#fff;font-size:15px;color-scheme:light}
+    *{box-sizing:border-box}body{margin:0;padding:20px;max-width:720px}h1{font-size:1.2rem;margin:0 0 8px}
+    p{line-height:1.55;margin:8px 0}small{color:#465d55}dl{display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px;margin:18px 0}
+    dt{color:#465d55}dd{margin:0;overflow-wrap:anywhere}.actions{display:flex;gap:10px;flex-wrap:wrap}
+    button{font:inherit;border:1px solid #34644e;border-radius:6px;padding:10px 14px;background:#f1f7f3;color:#153b29;cursor:pointer}
+    #open{background:#20583c;color:#fff}button:disabled{opacity:.55;cursor:default}button:focus-visible,a:focus-visible{outline:3px solid #1667b2;outline-offset:3px}
+    a{color:#135b3d;overflow-wrap:anywhere}#warning{padding:10px;background:#fff6dc;color:#594200;border-radius:5px}
+    #feedback{min-height:24px;color:#465d55;font-size:.9rem}@media(max-width:360px){body{padding:14px}dl{grid-template-columns:1fr;gap:4px}dd{margin-bottom:8px}}
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Đề xuất SmartCattle</h1>
+    <small id="phase">Đang kết nối với ứng dụng MCP…</small>
+    <p>Đây là bản xem trước. Bạn phải đăng nhập SmartCattle và kiểm tra nội dung đầy đủ trước khi phê duyệt.</p>
+    <dl>
+      <dt>Thao tác</dt><dd id="action">Chưa có đề xuất</dd>
+      <dt>Tham chiếu</dt><dd id="reference">—</dd>
+      <dt>Trạng thái</dt><dd id="state">—</dd>
+      <dt>Hết hạn</dt><dd id="expires">—</dd>
+    </dl>
+    <p id="warning" hidden>Bản ghi do người dùng khai báo; không phải bằng chứng đã thực hiện tại trang trại.</p>
+    <div class="actions">
+      <button id="open" type="button" disabled>Xem trên SmartCattle</button>
+      <button id="refresh" type="button" disabled>Kiểm tra trạng thái</button>
+    </div>
+    <p id="feedback" role="status" aria-live="polite">Chưa có dữ liệu đề xuất.</p>
+    <p><a id="link" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"></a></p>
+  </main>
+  <script id="config" type="application/json" nonce="__NONCE__">__CONFIG__</script>
+  <script nonce="__NONCE__">__SCRIPT__</script>
+</body>
+</html>

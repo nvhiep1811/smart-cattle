@@ -59,6 +59,10 @@ class McpTokenCodecTest {
         assertThat(verified.userTokenVersion()).isEqualTo(3);
         assertThat(verified.toString()).doesNotContain(USER.toString(), "fixture-client");
     }
+    @Test void validatedExpiryRemainsAvailableToBoundStatefulTransportLifetime() {
+        var verified = codec().decode(sign(claims(), "at+jwt"));
+        assertThat(verified).hasFieldOrPropertyWithValue("expiresAt", NOW.plusSeconds(299));
+    }
     @Test void wrongIssuerAudienceTypeAndFutureIssuedAtAreRejected() {
         for (var invalid : List.of(claims().issuer("https://other.example.test"), claims().audience(List.of("other-api")),
                 claims().audience(List.of(RESOURCE, "other-api")), claims().issuedAt(NOW.plusSeconds(40)))) {

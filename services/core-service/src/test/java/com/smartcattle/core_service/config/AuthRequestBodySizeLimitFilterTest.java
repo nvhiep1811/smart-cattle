@@ -21,6 +21,19 @@ class AuthRequestBodySizeLimitFilterTest {
                 new ObjectMapper(), AUTH_BODY_LIMIT, PASSKEY_BODY_LIMIT);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"/agent/conversations/fixture/delegated-action-proposals", "/agent/conversations/fixture/delegated-action-drafts",
+            "/farms/fixture/delegated-proposals/fixture/withdraw"})
+    void delegatedBodiesAreBoundedBeforeParsingEvenWhenChunkedAndPreservedAtLimit(String path) throws Exception {
+        var rejected = new MockHttpServletResponse(); var blocked = new MockFilterChain();
+        filter().doFilter(new ChunkedMockHttpServletRequest("/api/v1" + path, new byte[8193]), rejected, blocked);
+        assertThat(rejected.getStatus()).isEqualTo(413); assertThat(blocked.getRequest()).isNull();
+        byte[] body = new byte[8192]; body[0] = '{'; body[8191] = '}';
+        var accepted = new MockHttpServletResponse(); var passed = new MockFilterChain();
+        filter().doFilter(new ChunkedMockHttpServletRequest("/api/v1" + path, body), accepted, passed);
+        assertThat(accepted.getStatus()).isEqualTo(200); assertThat(passed.getRequest().getInputStream().readAllBytes()).containsExactly(body);
+    }
+
     @Test
     void rejectsOversizedLoginBodyBeforeMvcCanParseIt() throws Exception {
         var request = request("/api/v1/auth/login", new byte[AUTH_BODY_LIMIT + 1]);

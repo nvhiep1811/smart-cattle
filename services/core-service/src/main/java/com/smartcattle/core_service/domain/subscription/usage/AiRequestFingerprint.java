@@ -29,6 +29,11 @@ public final class AiRequestFingerprint {
                 mediaType, normalizedNote == null ? "" : normalizedNote);
     }
 
+    public static String agentDelegatedDraft(UUID conversationId, String normalizedContent) {
+        if (conversationId == null || normalizedContent == null) throw new AppException(ErrorCode.INVALID_INPUT);
+        return digest("worker-owner-v1", "OWNER", AiOperationKind.AGENT_DRAFT.name(), conversationId.toString(), normalizedContent);
+    }
+
     private static String digest(String... fields) {
         try {
             MessageDigest hash = MessageDigest.getInstance("SHA-256");

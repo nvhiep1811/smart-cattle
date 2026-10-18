@@ -19,6 +19,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.sql.Timestamp;
 import java.util.Set;
 import java.util.UUID;
 
@@ -63,6 +64,8 @@ class McpGrantAccessIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         assertThat(authorized.context().farmId()).isEqualTo(actor.farm());
         assertThat(authorized.context().actorId()).isEqualTo(actor.user());
         assertThat(authorized.context().scopes()).containsExactly("mcp.read");
+        Instant storedExpiry = jdbc.queryForObject("SELECT expires_at FROM mcp_grants WHERE id=?", Timestamp.class, grant.id()).toInstant();
+        assertThat(authorized).hasFieldOrPropertyWithValue("grantExpiresAt", storedExpiry);
         assertThat(counter("used")).isZero();
         assertThat(counter("reserved")).isZero();
         verifyNoInteractions(planner, drafts, generator);

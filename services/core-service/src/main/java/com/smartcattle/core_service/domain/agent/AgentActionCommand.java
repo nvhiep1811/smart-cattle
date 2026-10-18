@@ -12,7 +12,7 @@ public sealed interface AgentActionCommand permits AgentActionCommand.CareSchedu
         AgentActionCommand.FeedingSchedule, AgentActionCommand.VaccinationSchedule,
         AgentActionCommand.WorkTask, AgentActionCommand.SalePlan,
         AgentActionCommand.FeedingLog, AgentActionCommand.CareRecord,
-        AgentActionCommand.VaccinationRecord {
+        AgentActionCommand.VaccinationRecord, AgentActionCommand.GrowthRecord, AgentActionCommand.CattleMovement {
     Object payload();
 
     record CareSchedule(CreateRequest payload) implements AgentActionCommand { }
@@ -23,4 +23,6 @@ public sealed interface AgentActionCommand permits AgentActionCommand.CareSchedu
     record FeedingLog(FeedDtos.LogRequest payload) implements AgentActionCommand { }
     record CareRecord(CareDtos.RecordRequest payload) implements AgentActionCommand { }
     record VaccinationRecord(VaccinationDtos.RecordRequest payload) implements AgentActionCommand { }
+    record GrowthRecord(CattleActionProposalDtos.Growth payload) implements AgentActionCommand { }
+    record CattleMovement(CattleActionProposalDtos.Movement payload) implements AgentActionCommand { }
 }

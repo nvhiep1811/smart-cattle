@@ -8,6 +8,9 @@ import com.smartcattle.core_service.domain.agent.AgentActionDraftChoice;
 import com.smartcattle.core_service.domain.agent.AgentActionDraftPlanner;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.Answers;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -20,6 +23,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.LocalDateTime;
+import java.math.BigDecimal;
+import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -54,9 +59,405 @@ class AgentActionDraftIntegrationTest {
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
     @Autowired EntityManager entityManager;
-    @MockitoBean AgentActionDraftPlanner planner;
+    @MockitoBean(answers = Answers.CALLS_REAL_METHODS) AgentActionDraftPlanner planner;
 
     record Actor(String token, UUID farmId, UUID userId) { }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void ownerAndWorkerGrowthDraftConfirmExecutePreservesExactWeightAndReplaysOnce(boolean asWorker) throws Exception {
+        // Catches decimal rounding, premature writes, or a replay dispatching the domain command twice.
+        Actor owner = owner();
+        Actor actor = asWorker ? worker(owner) : owner;
+        UUID conversation = conversation(actor);
+        UUID cattleId = cattle(owner, "GROWTH-" + UUID.randomUUID());
+        CattleEffects before = cattleEffects(owner, cattleId);
+        Map<String, Object> payload = asWorker
+                ? Map.of("cattleId", cattleId, "measuredAt", "2026-02-10T09:00:00",
+                        "weightKg", new BigDecimal("234.567"))
+                : Map.of("cattleId", cattleId, "measuredAt", "2026-02-10T09:00:00",
+                        "weightKg", new BigDecimal("234.567"), "note", "cân buổi sáng");
+        String prompt = "Ghi nhận cân bò " + cattleId + " lúc 2026-02-10 09:00 khối lượng 234.567 kg"
+                + (asWorker ? "" : ", ghi chú cân buổi sáng");
+
+        JsonNode preview = cattlePreview(actor, conversation, "growth_record.create", payload, prompt);
+        UUID proposalId = UUID.fromString(preview.at("/proposal/proposalId").asText());
+        assertThat(preview.at("/proposal/proposedChanges/weightKg").decimalValue())
+                .isEqualByComparingTo("234.567");
+        JsonNode stored = json.readTree(jdbc.queryForObject(
+                "SELECT proposed_changes::text FROM agent_action_proposals WHERE id=?", String.class, proposalId));
+        // Optional note may be omitted or normalized to null, but server basis is never a command field.
+        assertThat(stored.size()).isBetween(3, 4);
+        assertThat(stored.has("executionBasis")).isFalse();
+        assertThat(stored.has("movementCount")).isFalse();
+        assertThat(stored.path("weightKg").decimalValue()).isEqualByComparingTo("234.567");
+        JsonNode basis = cattleBasis(proposalId);
+        assertThat(basis.path("cattleId").asText()).isEqualTo(cattleId.toString());
+        assertThat(cattleEffects(owner, cattleId)).isEqualTo(before);
+
+        assertThat(action(actor, proposalId, "confirm").at("/data/confirmationStatus").asText())
+                .isEqualTo("CONFIRMED_PENDING_EXECUTION");
+        assertThat(cattleEffects(owner, cattleId)).isEqualTo(before);
+        assertThat(cattleBasis(proposalId)).isEqualTo(basis);
+
+        JsonNode executed = action(actor, proposalId, "execute").path("data");
+        UUID recordId = UUID.fromString(executed.at("/executionResult/resourceId").asText());
+        assertThat(executed.path("executionStatus").asText()).isEqualTo("SUCCEEDED");
+        assertThat(executed.at("/executionResult/resourceType").asText()).isEqualTo("GROWTH_RECORD");
+        JsonNode replay = action(actor, proposalId, "execute").path("data");
+        assertThat(replay.path("executionResult")).isEqualTo(executed.path("executionResult"));
+        assertThat(replay.path("auditReference")).isEqualTo(executed.path("auditReference"));
+        assertThat(executed.path("auditReference").asText()).isEqualTo(jdbc.queryForObject(
+                "SELECT id::text FROM agent_action_proposal_events WHERE proposal_id=? AND event_type='EXEC_OK'",
+                String.class, proposalId));
+        assertThat(jdbc.queryForObject("SELECT weight_kg FROM growth_records WHERE id=? AND cattle_id=?",
+                BigDecimal.class, recordId, cattleId)).isEqualByComparingTo("234.567");
+        assertThat(jdbc.queryForObject("SELECT measured_at FROM growth_records WHERE id=?",
+                LocalDateTime.class, recordId)).isEqualTo(LocalDateTime.parse("2026-02-10T09:00:00"));
+        assertThat(jdbc.queryForObject("SELECT note FROM growth_records WHERE id=?", String.class, recordId))
+                .isEqualTo(asWorker ? null : "cân buổi sáng");
+        assertThat(jdbc.queryForObject("SELECT created_by FROM growth_records WHERE id=?", UUID.class, recordId))
+                .isEqualTo(actor.userId());
+        assertThat(cattleEffects(owner, cattleId).growth()).isEqualTo(1);
+        assertThat(cattleEffects(owner, cattleId).movements()).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM cattle_audit_logs WHERE farm_id=? AND cattle_id=? "
+                + "AND actor_id=? AND action='GROWTH'", Integer.class, owner.farmId(), cattleId, actor.userId())).isEqualTo(1);
+        assertSingleCattleExecution(actor, cattleId, proposalId, before,
+                "/cattle/" + cattleId + "/growth-records", "GROWTH_RECORD", recordId);
+        assertThat(new BigDecimal(jdbc.queryForObject("SELECT payload->>'weightKg' FROM sync_change_logs "
+                + "WHERE farm_id=? AND entity_type='GROWTH_RECORD' AND entity_id=?",
+                String.class, owner.farmId(), recordId))).isEqualByComparingTo("234.567");
+        assertThat(cattleBasis(proposalId)).isEqualTo(basis);
+    }
+
+    @Test
+    void ownerMovementDraftConfirmExecuteReplaysOnceWithoutPrematureMutation() throws Exception {
+        Actor owner = owner();
+        UUID conversation = conversation(owner);
+        UUID cattleId = cattle(owner, "MOVE-" + UUID.randomUUID());
+        UUID fromBarn = cattleBarn(owner);
+        UUID toBarn = cattleBarn(owner);
+        moveCattle(owner, cattleId, fromBarn);
+        CattleEffects before = cattleEffects(owner, cattleId);
+
+        JsonNode preview = cattlePreview(owner, conversation, "cattle_movement.create",
+                movementPayload(cattleId, toBarn), movementPrompt(cattleId, toBarn));
+        UUID proposalId = UUID.fromString(preview.at("/proposal/proposalId").asText());
+        JsonNode basis = cattleBasis(proposalId);
+        assertThat(basis.path("fromBarnId").asText()).isEqualTo(fromBarn.toString());
+        assertThat(basis.path("movementCount").asLong()).isEqualTo(1);
+        JsonNode stored = json.readTree(jdbc.queryForObject(
+                "SELECT proposed_changes::text FROM agent_action_proposals WHERE id=?", String.class, proposalId));
+        assertThat(stored.size()).isEqualTo(4);
+        assertThat(stored.has("fromBarnId")).isFalse();
+        assertThat(stored.has("movementCount")).isFalse();
+        assertThat(cattleEffects(owner, cattleId)).isEqualTo(before);
+        action(owner, proposalId, "confirm");
+        assertThat(cattleEffects(owner, cattleId)).isEqualTo(before);
+        assertThat(cattleBasis(proposalId)).isEqualTo(basis);
+
+        JsonNode executed = action(owner, proposalId, "execute").path("data");
+        UUID movementId = UUID.fromString(executed.at("/executionResult/resourceId").asText());
+        assertThat(executed.path("executionStatus").asText()).isEqualTo("SUCCEEDED");
+        assertThat(executed.at("/executionResult/resourceType").asText()).isEqualTo("CATTLE_MOVEMENT");
+        JsonNode replay = action(owner, proposalId, "execute").path("data");
+        assertThat(replay.path("executionResult")).isEqualTo(executed.path("executionResult"));
+        assertThat(replay.path("auditReference")).isEqualTo(executed.path("auditReference"));
+        assertThat(executed.path("auditReference").asText()).isEqualTo(jdbc.queryForObject(
+                "SELECT id::text FROM agent_action_proposal_events WHERE proposal_id=? AND event_type='EXEC_OK'",
+                String.class, proposalId));
+        assertThat(jdbc.queryForObject("SELECT barn_id FROM cattle WHERE id=?", UUID.class, cattleId)).isEqualTo(toBarn);
+        assertThat(jdbc.queryForObject("SELECT from_barn_id FROM cattle_movement_records WHERE id=?",
+                UUID.class, movementId)).isEqualTo(fromBarn);
+        assertThat(jdbc.queryForObject("SELECT to_barn_id FROM cattle_movement_records WHERE id=?",
+                UUID.class, movementId)).isEqualTo(toBarn);
+        assertThat(jdbc.queryForObject("SELECT moved_at FROM cattle_movement_records WHERE id=?",
+                LocalDateTime.class, movementId)).isEqualTo(LocalDateTime.parse("2026-02-10T09:00:00"));
+        assertThat(jdbc.queryForObject("SELECT reason FROM cattle_movement_records WHERE id=?",
+                String.class, movementId)).isEqualTo("phân đàn");
+        assertThat(jdbc.queryForObject("SELECT created_by FROM cattle_movement_records WHERE id=?",
+                UUID.class, movementId)).isEqualTo(owner.userId());
+        assertThat(cattleEffects(owner, cattleId).movements()).isEqualTo(2);
+        assertThat(cattleEffects(owner, cattleId).growth()).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM cattle_audit_logs WHERE farm_id=? AND cattle_id=? "
+                + "AND actor_id=? AND action='MOVEMENT'", Integer.class, owner.farmId(), cattleId, owner.userId())).isEqualTo(2);
+        assertSingleCattleExecution(owner, cattleId, proposalId, before,
+                "/cattle/" + cattleId + "/movements", "CATTLE", cattleId);
+        assertThat(cattleBasis(proposalId)).isEqualTo(basis);
+    }
+
+    @Test
+    void movementRoundTripWithUnchangedTimestampsRejectsStaleBasisWithoutRebasing() throws Exception {
+        // Returning to A is not the original state: movementCount must catch what timestamps cannot.
+        Actor owner = owner();
+        UUID conversation = conversation(owner);
+        UUID cattleId = cattle(owner, "STALE-MOVE-" + UUID.randomUUID());
+        UUID barnA = cattleBarn(owner);
+        UUID barnB = cattleBarn(owner);
+        UUID destination = cattleBarn(owner);
+        moveCattle(owner, cattleId, barnA);
+        Timestamp originalUpdatedAt = jdbc.queryForObject("SELECT updated_at FROM cattle WHERE id=?",
+                Timestamp.class, cattleId);
+        UUID proposalId = UUID.fromString(cattlePreview(owner, conversation, "cattle_movement.create",
+                movementPayload(cattleId, destination), movementPrompt(cattleId, destination))
+                .at("/proposal/proposalId").asText());
+        JsonNode originalBasis = cattleBasis(proposalId);
+        assertThat(originalBasis.path("fromBarnId").asText()).isEqualTo(barnA.toString());
+        assertThat(originalBasis.path("movementCount").asLong()).isEqualTo(1);
+        action(owner, proposalId, "confirm");
+
+        moveCattle(owner, cattleId, barnB);
+        moveCattle(owner, cattleId, barnA);
+        // Isolate the count guard even from implementations that compare cattle.updated_at.
+        jdbc.update("UPDATE cattle SET updated_at=? WHERE id=?", originalUpdatedAt, cattleId);
+        entityManager.clear();
+        assertThat(jdbc.queryForObject("SELECT barn_id FROM cattle WHERE id=?", UUID.class, cattleId)).isEqualTo(barnA);
+        assertThat(jdbc.queryForObject("SELECT max(moved_at) FROM cattle_movement_records WHERE cattle_id=?",
+                LocalDateTime.class, cattleId)).isEqualTo(LocalDateTime.parse("2026-02-09T08:00:00"));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM cattle_movement_records WHERE cattle_id=?",
+                Integer.class, cattleId)).isEqualTo(3);
+        CattleEffects afterRoundTrip = cattleEffects(owner, cattleId);
+
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mvc.perform(post("/agent/action-proposals/{id}/execute", proposalId)
+                            .header("Authorization", "Bearer " + owner.token())
+                            .header("X-Farm-Id", owner.farmId()))
+                    .andExpect(status().isConflict());
+            assertThat(cattleEffects(owner, cattleId)).isEqualTo(afterRoundTrip);
+            assertThat(cattleBasis(proposalId)).isEqualTo(originalBasis);
+        }
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM cattle_command_receipts WHERE farm_id=? AND command_key=?",
+                Integer.class, owner.farmId(), "agent-proposal:" + proposalId)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_action_proposal_events "
+                + "WHERE proposal_id=? AND event_type='EXEC_OK'", Integer.class, proposalId)).isZero();
+        assertThat(jdbc.queryForObject("SELECT result_resource_id FROM agent_action_proposals WHERE id=?",
+                UUID.class, proposalId)).isNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"growth_record.create", "cattle_movement.create"})
+    void cattleExecutionRechecksCurrentMembershipAndRole(String tool) throws Exception {
+        Actor owner = owner();
+        boolean movement = "cattle_movement.create".equals(tool);
+        Actor actor = movement ? owner : worker(owner);
+        UUID conversation = conversation(actor);
+        UUID cattleId = cattle(owner, "ROLE-" + UUID.randomUUID());
+        UUID barn = cattleBarn(owner);
+        UUID proposalId = UUID.fromString(cattlePreview(actor, conversation, tool,
+                movement ? movementPayload(cattleId, barn) : Map.of("cattleId", cattleId,
+                        "measuredAt", "2026-02-10T09:00:00", "weightKg", new BigDecimal("234.567")),
+                movement ? movementPrompt(cattleId, barn)
+                        : "Ghi nhận cân bò " + cattleId + " lúc 2026-02-10 09:00 khối lượng 234.567 kg")
+                .at("/proposal/proposalId").asText());
+        action(actor, proposalId, "confirm");
+        JsonNode basis = cattleBasis(proposalId);
+        CattleEffects before = cattleEffects(owner, cattleId);
+        if (movement) {
+            jdbc.update("UPDATE farm_memberships SET farm_role='FIELD_WORKER' WHERE farm_id=? AND user_id=?",
+                    owner.farmId(), actor.userId());
+        } else {
+            jdbc.update("UPDATE farm_memberships SET status='DISABLED' WHERE farm_id=? AND user_id=?",
+                    owner.farmId(), actor.userId());
+        }
+        entityManager.clear();
+        for (String operation : List.of("confirm", "execute")) {
+            mvc.perform(post("/agent/action-proposals/{id}/{operation}", proposalId, operation)
+                            .header("Authorization", "Bearer " + actor.token())
+                            .header("X-Farm-Id", owner.farmId()))
+                    .andExpect(status().isForbidden());
+        }
+        assertThat(cattleEffects(owner, cattleId)).isEqualTo(before);
+        assertThat(cattleBasis(proposalId)).isEqualTo(basis);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_action_proposal_events "
+                + "WHERE proposal_id=? AND event_type='EXEC_OK'", Integer.class, proposalId)).isZero();
+    }
+
+    @Test
+    void workerMovementDraftCannotCreateSelfOrOwnerProposal() throws Exception {
+        Actor owner = owner();
+        Actor worker = worker(owner);
+        UUID conversation = conversation(worker);
+        UUID cattleId = cattle(owner, "WORKER-MOVE-" + UUID.randomUUID());
+        UUID barn = cattleBarn(owner);
+        CattleEffects before = cattleEffects(owner, cattleId);
+        planCattleCommand("cattle_movement.create", movementPayload(cattleId, barn));
+
+        assertCattleDraftClosed(worker, conversation, movementPrompt(cattleId, barn));
+        assertThat(count("agent_action_proposals", conversation)).isZero();
+        assertThat(cattleEffects(owner, cattleId)).isEqualTo(before);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"growthForeignCattle", "movementForeignCattle", "movementForeignBarn"})
+    void cattleDraftRejectsForeignCattleAndBarnWithoutMutation(String scenario) throws Exception {
+        Actor owner = owner();
+        Actor other = owner();
+        UUID conversation = conversation(owner);
+        UUID localCattle = cattle(owner, "LOCAL-" + UUID.randomUUID());
+        UUID foreignCattle = cattle(other, "FOREIGN-" + UUID.randomUUID());
+        UUID localBarn = cattleBarn(owner);
+        UUID foreignBarn = cattleBarn(other);
+        CattleEffects localBefore = cattleEffects(owner, localCattle);
+        CattleEffects foreignBefore = cattleEffects(other, foreignCattle);
+        UUID targetCattle = "movementForeignBarn".equals(scenario) ? localCattle : foreignCattle;
+        UUID targetBarn = "movementForeignBarn".equals(scenario) ? foreignBarn : localBarn;
+        String prompt;
+        if ("growthForeignCattle".equals(scenario)) {
+            planCattleCommand("growth_record.create", Map.of("cattleId", targetCattle,
+                    "measuredAt", "2026-02-10T09:00:00", "weightKg", new BigDecimal("234.567")));
+            prompt = "Ghi nhận cân bò " + targetCattle + " lúc 2026-02-10 09:00 khối lượng 234.567 kg";
+        } else {
+            planCattleCommand("cattle_movement.create", movementPayload(targetCattle, targetBarn));
+            prompt = movementPrompt(targetCattle, targetBarn);
+        }
+
+        assertCattleDraftClosed(owner, conversation, prompt);
+        assertThat(count("agent_action_proposals", conversation)).isZero();
+        assertThat(cattleEffects(owner, localCattle)).isEqualTo(localBefore);
+        assertThat(cattleEffects(other, foreignCattle)).isEqualTo(foreignBefore);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"growthMissingCattle", "growthMissingTime", "growthMissingWeight", "growthInventedNote",
+            "movementMissingCattle", "movementMissingBarn", "movementMissingTime", "movementMissingReason"})
+    void cattleDraftClarifiesPlannerInventedIdsTimesAndObservations(String scenario) throws Exception {
+        Actor owner = owner();
+        UUID conversation = conversation(owner);
+        UUID cattleId = cattle(owner, "SOURCE-" + UUID.randomUUID());
+        UUID barn = cattleBarn(owner);
+        CattleEffects before = cattleEffects(owner, cattleId);
+        String prompt = switch (scenario) {
+            case "growthMissingCattle" -> "Ghi nhận cân bò lúc 2026-02-10 09:00 khối lượng 234.567 kg";
+            case "growthMissingTime" -> "Ghi nhận cân bò " + cattleId + " khối lượng 234.567 kg";
+            case "growthMissingWeight", "growthInventedNote" ->
+                    "Ghi nhận cân bò " + cattleId + " lúc 2026-02-10 09:00"
+                            + ("growthInventedNote".equals(scenario) ? " khối lượng 234.567 kg" : "");
+            case "movementMissingCattle" -> "Chuyển bò đến chuồng " + barn + " lúc 2026-02-10 09:00 lý do phân đàn";
+            case "movementMissingBarn" -> "Chuyển bò " + cattleId + " đến chuồng lúc 2026-02-10 09:00 lý do phân đàn";
+            case "movementMissingTime" -> "Chuyển bò " + cattleId + " đến chuồng " + barn + " lý do phân đàn";
+            case "movementMissingReason" -> "Chuyển bò " + cattleId + " đến chuồng " + barn + " lúc 2026-02-10 09:00";
+            default -> throw new IllegalArgumentException(scenario);
+        };
+        if (scenario.startsWith("growth")) {
+            planCattleCommand("growth_record.create", "growthInventedNote".equals(scenario)
+                    ? Map.of("cattleId", cattleId, "measuredAt", "2026-02-10T09:00:00",
+                            "weightKg", new BigDecimal("234.567"), "note", "cân buổi sáng")
+                    : Map.of("cattleId", cattleId, "measuredAt", "2026-02-10T09:00:00",
+                            "weightKg", new BigDecimal("234.567")));
+        } else {
+            planCattleCommand("cattle_movement.create", movementPayload(cattleId, barn));
+        }
+
+        JsonNode response = json.readTree(draft(owner, conversation, prompt, 201)).path("data");
+        assertThat(response.path("kind").asText()).isEqualTo("CLARIFICATION");
+        assertThat(response.path("proposal").isNull()).isTrue();
+        assertThat(count("agent_action_proposals", conversation)).isZero();
+        assertThat(cattleEffects(owner, cattleId)).isEqualTo(before);
+    }
+
+    private record CattleEffects(int growth, int movements, int receipts, int audits, int sync,
+                                 long lastSequence, String cattleState) { }
+
+    private CattleEffects cattleEffects(Actor actor, UUID cattleId) {
+        return new CattleEffects(
+                jdbc.queryForObject("SELECT count(*) FROM growth_records WHERE farm_id=?", Integer.class, actor.farmId()),
+                jdbc.queryForObject("SELECT count(*) FROM cattle_movement_records WHERE farm_id=?", Integer.class, actor.farmId()),
+                jdbc.queryForObject("SELECT count(*) FROM cattle_command_receipts WHERE farm_id=?", Integer.class, actor.farmId()),
+                jdbc.queryForObject("SELECT count(*) FROM cattle_audit_logs WHERE farm_id=?", Integer.class, actor.farmId()),
+                jdbc.queryForObject("SELECT count(*) FROM sync_change_logs WHERE farm_id=?", Integer.class, actor.farmId()),
+                jdbc.queryForObject("SELECT coalesce(max(sequence),0) FROM sync_change_logs WHERE farm_id=?", Long.class, actor.farmId()),
+                jdbc.queryForObject("SELECT row_to_json(c)::text FROM cattle c WHERE farm_id=? AND id=?",
+                        String.class, actor.farmId(), cattleId));
+    }
+
+    private void planCattleCommand(String tool, Map<String, ?> payload) throws Exception {
+        when(planner.plan(anyString())).thenReturn(new AgentActionDraftChoice.ProposeTyped(
+                tool, json.readTree(json.writeValueAsString(payload))));
+    }
+
+    private JsonNode cattlePreview(Actor actor, UUID conversation, String tool, Map<String, ?> payload,
+                                  String prompt) throws Exception {
+        planCattleCommand(tool, payload);
+        JsonNode preview = json.readTree(draft(actor, conversation, prompt, 201)).path("data");
+        assertThat(preview.path("kind").asText()).isEqualTo("PROPOSAL");
+        assertThat(preview.at("/proposal/toolName").asText()).isEqualTo(tool);
+        assertThat(preview.at("/proposal/confirmationStatus").asText()).isEqualTo("PENDING");
+        UUID proposalId = UUID.fromString(preview.at("/proposal/proposalId").asText());
+        assertThat(jdbc.queryForObject("SELECT approval_mode FROM agent_action_proposals WHERE id=?",
+                String.class, proposalId)).isEqualTo("SELF");
+        assertThat(jdbc.queryForObject("SELECT origin FROM agent_action_proposals WHERE id=?",
+                String.class, proposalId)).isEqualTo("INTERNAL_AGENT");
+        assertThat(count("agent_action_proposals", conversation)).isEqualTo(1);
+        return preview;
+    }
+
+    private JsonNode cattleBasis(UUID proposalId) throws Exception {
+        String stored = jdbc.queryForObject("SELECT execution_basis::text FROM agent_action_proposals WHERE id=?",
+                String.class, proposalId);
+        assertThat(stored).isNotBlank();
+        JsonNode basis = json.readTree(stored);
+        assertThat(basis.isObject()).isTrue();
+        return basis;
+    }
+
+    private UUID cattleBarn(Actor owner) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("INSERT INTO barns(id,farm_id,name,capacity,status) VALUES (?,?,?,10,'ACTIVE')",
+                id, owner.farmId(), "B-" + id);
+        return id;
+    }
+
+    private Map<String, Object> movementPayload(UUID cattleId, UUID barn) {
+        return Map.of("cattleId", cattleId, "toBarnId", barn,
+                "movedAt", "2026-02-10T09:00:00", "reason", "phân đàn");
+    }
+
+    private String movementPrompt(UUID cattleId, UUID barn) {
+        return "Chuyển bò " + cattleId + " đến chuồng " + barn + " lúc 2026-02-10 09:00 lý do phân đàn";
+    }
+
+    private void moveCattle(Actor owner, UUID cattleId, UUID barn) throws Exception {
+        mvc.perform(post("/cattle/{id}/movements", cattleId)
+                        .header("Authorization", "Bearer " + owner.token())
+                        .header("X-Farm-Id", owner.farmId())
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType("application/json")
+                        .content(json.writeValueAsString(Map.of("toBarnId", barn,
+                                "movedAt", "2026-02-09T08:00:00", "reason", "sắp xếp đàn"))))
+                .andExpect(status().isCreated());
+    }
+
+    private void assertSingleCattleExecution(Actor actor, UUID cattleId, UUID proposalId, CattleEffects before,
+                                             String route, String syncType, UUID syncEntity) {
+        CattleEffects after = cattleEffects(actor, cattleId);
+        assertThat(after.receipts()).isEqualTo(before.receipts() + 1);
+        assertThat(after.audits()).isEqualTo(before.audits() + 1);
+        assertThat(after.sync()).isEqualTo(before.sync() + 1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM cattle_command_receipts "
+                + "WHERE farm_id=? AND user_id=? AND method='POST' AND route=? AND command_key=?",
+                Integer.class, actor.farmId(), actor.userId(), route, "agent-proposal:" + proposalId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_action_proposal_events "
+                + "WHERE proposal_id=? AND event_type='EXEC_OK'", Integer.class, proposalId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM sync_change_logs "
+                + "WHERE farm_id=? AND sequence>? AND entity_type=? AND entity_id=? AND operation='UPSERT' AND changed_by=?",
+                Integer.class, actor.farmId(), before.lastSequence(), syncType, syncEntity, actor.userId())).isEqualTo(1);
+    }
+
+    private void assertCattleDraftClosed(Actor actor, UUID conversation, String prompt) throws Exception {
+        var response = mvc.perform(post("/agent/conversations/{id}/action-drafts", conversation)
+                        .header("Idempotency-Key", AgentRetryTestFixtures.key())
+                        .with(request -> { request.setRemoteAddr("198.51.100." + IP.incrementAndGet()); return request; })
+                        .header("Authorization", "Bearer " + actor.token())
+                        .header("X-Farm-Id", actor.farmId())
+                        .contentType("application/json").content(json.writeValueAsString(Map.of("content", prompt))))
+                .andReturn().getResponse();
+        assertThat(response.getStatus()).isIn(201, 400, 403, 404, 409);
+        if (response.getStatus() == 201) {
+            JsonNode data = json.readTree(response.getContentAsString()).path("data");
+            assertThat(data.path("kind").asText()).isIn("CLARIFICATION", "UNSUPPORTED");
+            assertThat(data.path("proposal").isNull()).isTrue();
+        }
+    }
 
     @Test
     void workerCanDraftAndExecuteExplicitCareRecordOnce() throws Exception {

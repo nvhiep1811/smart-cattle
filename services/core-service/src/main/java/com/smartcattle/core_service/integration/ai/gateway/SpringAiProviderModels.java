@@ -80,7 +80,7 @@ public final class SpringAiProviderModels implements ProviderCall, AutoCloseable
             throw new IllegalStateException("Model tool execution is forbidden");
         }
     };
-    private final PlatformCredentialResolver credentials;
+    private final Function<Provider, String> credentials;
     private final Map<Provider, String> endpoints;
     private final Map<Route, Entry> entries = new ConcurrentHashMap<>();
     private final List<AutoCloseable> resources = new ArrayList<>();
@@ -90,6 +90,10 @@ public final class SpringAiProviderModels implements ProviderCall, AutoCloseable
     }
     // Test seam: endpoint overrides are never bound to user inputs or environment.
     SpringAiProviderModels(PlatformCredentialResolver credentials, List<Route> routes, Map<Provider, String> endpoints) {
+        this(credentials::resolve, routes, endpoints);
+    }
+    SpringAiProviderModels(Function<Provider, String> credentials, List<Route> routes) { this(credentials, routes, ENDPOINTS); }
+    SpringAiProviderModels(Function<Provider, String> credentials, List<Route> routes, Map<Provider, String> endpoints) {
         this.credentials = credentials; this.endpoints = Map.copyOf(endpoints);
         try { for (Route route : routes) entries.computeIfAbsent(route, this::create); }
         catch (RuntimeException error) { close(); throw new GatewayAttemptFailure(FailureKind.CONFIGURATION, AiFailureEvidence.NO_DISPATCH); }
@@ -109,7 +113,7 @@ public final class SpringAiProviderModels implements ProviderCall, AutoCloseable
     }
 
     private Entry create(Route route) {
-        String key = credentials.resolve(route.provider()), endpoint = endpoints.get(route.provider());
+        String key = credentials.apply(route.provider()), endpoint = endpoints.get(route.provider());
         if (endpoint == null) throw new IllegalArgumentException("Missing provider endpoint");
         var dispatcher = Executors.newVirtualThreadPerTaskExecutor();
         resources.add(dispatcher::shutdownNow);

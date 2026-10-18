@@ -22,13 +22,17 @@ class BusinessToolCatalogTest {
         assertThat(catalog.readDefinitions().stream().map(definition -> definition.name())).containsExactlyInAnyOrder(
                 "cattle.get", "cattle.list", "cattle.growth", "barn.list", "barn.get", "production_batch.list",
                 "production_batch.get", "feeding.schedule.list", "care.schedule.list", "vaccination.schedule.list",
-                "work.list", "herd.report", "feeding.report", "health.report");
+                "work.list", "herd.report", "feeding.report", "health.report", "work.get", "care.schedule.get",
+                "feeding.schedule.get", "vaccination.schedule.get", "care.record.get", "care.record.list",
+                "feeding.log.get", "feeding.log.list", "vaccination.record.get", "vaccination.record.list",
+                "cattle.history", "growth.report", "fcr.summary", "work.availability");
         assertThatThrownBy(() -> catalog.read("finance.summary")).isInstanceOf(AppException.class);
         assertThatThrownBy(() -> catalog.read("diagnosis.history")).isInstanceOf(AppException.class);
         assertThatThrownBy(() -> catalog.read("execute")).isInstanceOf(AppException.class);
     }
     @Test void eightWriteMappingsAreProposalOnlyWithStrictEnvelopeAndCanonicalPayloadSchemas() {
-        assertThat(catalog.writeDefinitions()).hasSize(8);
+        // The original eight remain available; two additional cattle commands are SELF-only.
+        assertThat(catalog.writeDefinitions()).hasSize(10);
         assertThat(catalog.internalWrite("work_task.propose_create")).isEqualTo("work_task.create");
         for (var definition : catalog.writeDefinitions()) {
             assertThat(definition.name()).endsWith(".propose_create");
@@ -37,6 +41,10 @@ class BusinessToolCatalogTest {
             assertThat(schema.path("properties").has("arguments")).isTrue();
             assertThat(schema.path("properties").has("idempotencyKey")).isTrue();
             assertThat(schema.toString()).doesNotContain("apiKey", "userId", "farmId");
+            var modes = schema.at("/properties/approvalMode/enum");
+            assertThat(modes).isEqualTo(json.readTree(List.of("growth_record.propose_create", "cattle_movement.propose_create")
+                    .contains(definition.name()) ? "[\"SELF\"]" : "[\"SELF\",\"OWNER\"]"));
+            assertThat(catalog.externalWrite(catalog.internalWrite(definition.name()))).isEqualTo(definition.name());
         }
         assertThatThrownBy(() -> catalog.internalWrite("proposal.execute")).isInstanceOf(AppException.class);
     }

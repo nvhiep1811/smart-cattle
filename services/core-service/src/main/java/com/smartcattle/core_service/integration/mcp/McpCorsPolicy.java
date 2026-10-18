@@ -16,11 +16,15 @@ public final class McpCorsPolicy {
     }
 
     public static UrlBasedCorsConfigurationSource source(McpOAuthProperties properties) {
+        return source(properties, false);
+    }
+    public static UrlBasedCorsConfigurationSource source(McpOAuthProperties properties, boolean sessions) {
         var policy = new CorsConfiguration();
         policy.setAllowedOrigins(origins(properties));
-        policy.setAllowedMethods(List.of("GET", "POST", "OPTIONS"));
+        policy.setAllowedMethods(sessions ? List.of("GET", "POST", "DELETE", "OPTIONS") : List.of("GET", "POST", "OPTIONS"));
         policy.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept", "MCP-Protocol-Version", "MCP-Session-Id", "Last-Event-ID"));
-        policy.setExposedHeaders(List.of("WWW-Authenticate", "MCP-Protocol-Version", "Retry-After"));
+        policy.setExposedHeaders(sessions ? List.of("WWW-Authenticate", "MCP-Protocol-Version", "Retry-After", "MCP-Session-Id")
+                : List.of("WWW-Authenticate", "MCP-Protocol-Version", "Retry-After"));
         policy.setAllowCredentials(false); policy.setMaxAge(600L);
         var source = new UrlBasedCorsConfigurationSource();
         for (String path : List.of("/mcp", "/oauth2/token", "/oauth2/jwks", "/.well-known/**")) {

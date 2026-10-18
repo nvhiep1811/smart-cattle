@@ -9,12 +9,21 @@ import com.smartcattle.core_service.domain.agent.AgentActionProposalRepository.P
 import com.smartcattle.core_service.domain.agent.AgentActionProposalDtos.ExecutionResult;
 import com.smartcattle.core_service.domain.agent.AgentActionProposalDtos.TargetResource;
 import com.smartcattle.core_service.domain.agent.AgentActionToolRegistry;
+import com.smartcattle.core_service.domain.agent.CattleActionProposalDtos;
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
 import com.smartcattle.core_service.domain.business_tool.dto.BusinessToolDtos.Context;
 import com.smartcattle.core_service.domain.business_tool.dto.BusinessToolDtos.Definition;
 import com.smartcattle.core_service.domain.business_tool.service.BusinessToolCatalog;
 import com.smartcattle.core_service.domain.business_tool.service.BusinessToolProposalInput;
 import com.smartcattle.core_service.domain.business_tool.service.SharedProposalLifecycle;
+import com.smartcattle.core_service.domain.business_tool.service.DelegatedProposalAuthorization;
+import com.smartcattle.core_service.domain.business_tool.service.DelegatedProposalService;
+import com.smartcattle.core_service.domain.business_tool.service.BusinessProposalPolicy;
+import com.smartcattle.core_service.domain.business_tool.service.HumanApprovalSessionPolicy;
+import com.smartcattle.core_service.domain.business_tool.repository.DelegatedProposalRepository;
+import com.smartcattle.core_service.domain.business_tool.dto.DelegatedProposalDtos.ApprovalMode;
+import com.smartcattle.core_service.domain.business_tool.dto.DelegatedProposalDtos.CanonicalRequest;
+import com.smartcattle.core_service.common.tenant.TenantContext;
 import com.smartcattle.core_service.domain.mcp.dto.McpGrantDtos.VerifiedToken;
 import com.smartcattle.core_service.domain.mcp.dto.McpProposalDtos.Page;
 import com.smartcattle.core_service.domain.mcp.dto.McpProposalDtos.Response;
@@ -59,6 +68,12 @@ public class McpProposalService {
     private final UserRepository users;
     private final EntityManager entities;
     private final JsonMapper json;
+    private final DelegatedProposalAuthorization delegationAuthority;
+    private final DelegatedProposalService delegations;
+    private final DelegatedProposalRepository delegated;
+    private final BusinessProposalPolicy delegatedPolicy;
+    private final HumanApprovalSessionPolicy humanSessions;
+    private final TenantContext tenant;
 
     @Transactional
     public Response propose(VerifiedToken binding, String tool, JsonNode body) {
@@ -67,9 +82,20 @@ public class McpProposalService {
         Definition definition = definition(tool);
         String command = catalog.internalWrite(tool);
         var parsed = input.parse(definition, command, body);
+        if (parsed.approvalMode() == ApprovalMode.OWNER) {
+            var requester = delegationAuthority.requireMcpRequester(binding);
+            delegationAuthority.lock(requester, null);
+            if (delegated.mcpMode(context, command, parsed.key()).filter(mode -> mode != ApprovalMode.OWNER).isPresent())
+                throw new AppException(ErrorCode.CONFLICT);
+            var view = delegations.create(requester,
+                    new CanonicalRequest(parsed.key(), command, parsed.approvalMode(), parsed.command(), parsed.fingerprint()));
+            return delegatedResponse(context, view.proposalId());
+        }
         rights.lock(context, binding.grantId());
         entities.clear(); // Initial token/membership checks may have filled JPA's first-level cache before the wait.
         requireCurrent(context, binding.grantId(), binding.userTokenVersion(), definition.ownerOnly());
+        if (delegated.mcpMode(context, command, parsed.key()).filter(mode -> mode != ApprovalMode.SELF).isPresent())
+            throw new AppException(ErrorCode.CONFLICT);
         var replay = proposals.findMcpReplay(context, command, parsed.key());
         if (replay.isPresent()) {
             var stored = replay.get();
@@ -89,7 +115,10 @@ public class McpProposalService {
     public Response status(VerifiedToken binding, JsonNode body) {
         properties.requireAvailable();
         Context context = access.authorize(binding).context();
-        var stored = proposals.findMcpOwned(context, input.statusId(body));
+        if (!context.scopes().contains("mcp.propose")) throw new AppException(ErrorCode.FORBIDDEN);
+        UUID id = input.statusId(body);
+        if (delegated.mcpId(context, id).isPresent()) return delegatedResponse(context, id);
+        var stored = proposals.findMcpOwned(context, id);
         requireCurrent(context, stored.grantId(), binding.userTokenVersion(), ownerOnly(stored.proposal()));
         return response(stored.proposal());
     }
@@ -103,7 +132,9 @@ public class McpProposalService {
             boolean live = !row.expired() && ("PENDING".equals(row.confirmationStatus())
                     || "CONFIRMED_PENDING_EXECUTION".equals(row.confirmationStatus()) && "NOT_EXECUTED".equals(row.executionStatus()));
             if (live) registry.validateStored(row, bound.context().actorId());
-            Map<String, Object> changes = json.convertValue(row.proposedChanges().payload(), Map.class);
+            Map<String, Object> changes = CattleActionProposalDtos.supports(row.toolName())
+                    ? CattleActionProposalDtos.preview(row.proposedChanges(), row.executionBasis())
+                    : json.convertValue(row.proposedChanges().payload(), Map.class);
             return new Page(result, row.createdBy(), row.farmId(), bound.stored().clientId(), changes,
                     live, live && "PENDING".equals(row.confirmationStatus()));
         });
@@ -163,15 +194,20 @@ public class McpProposalService {
         return catalog.writeDefinitions().stream().filter(tool -> tool.name().equals(name)).findFirst()
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_INPUT));
     }
-    private boolean ownerOnly(ProposalRow row) { return definition(row.toolName().replace(".create", ".propose_create")).ownerOnly(); }
+    private boolean ownerOnly(ProposalRow row) { return definition(catalog.externalWrite(row.toolName())).ownerOnly(); }
     private <T> T domain(Context context, Supplier<T> action) {
         var previous = SecurityContextHolder.getContext();
+        UUID previousFarm = tenant.getFarmId(), previousMembership = tenant.getMembershipId();
+        var previousRole = tenant.getRole();
         try {
             var security = SecurityContextHolder.createEmptyContext();
             security.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
                     users.findById(context.actorId()).orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED)), null, List.of()));
             SecurityContextHolder.setContext(security); return action.get();
-        } finally { SecurityContextHolder.setContext(previous); }
+        } finally {
+            tenant.select(previousFarm, previousMembership, previousRole);
+            SecurityContextHolder.setContext(previous);
+        }
     }
     private void fence(Runnable policy) {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
@@ -179,13 +215,28 @@ public class McpProposalService {
         });
     }
     private Response response(ProposalRow row) {
+        return response(row, properties.approvalBaseUrl() + "/" + row.id());
+    }
+    private Response delegatedResponse(Context context, UUID id) {
+        if (delegated.mcpId(context, id).isEmpty()) throw new AppException(ErrorCode.RESOURCE_NOT_FOUND);
+        var requester = delegated.requester(id);
+        delegationAuthority.requireSubmissionIdentity(requester);
+        var stored = delegated.find(context.farmId(), id, false);
+        delegatedPolicy.requireRequesterScope(stored);
+        var view = delegations.view(stored);
+        var projected = response(stored.proposal(), humanSessions.origin().resolve(view.approvalUrl()).toString());
+        return new Response(projected.proposalId(), projected.toolName(), projected.status(), projected.executionStatus(),
+                projected.approvalUrl(), projected.expiresAt(), projected.executed(), projected.preview(), projected.result(),
+                "OWNER", view.reportedActualNotPhysicallyVerified());
+    }
+    private Response response(ProposalRow row, String approvalUrl) {
         String status = "PENDING".equals(row.confirmationStatus()) && row.expired() ? "EXPIRED" : row.confirmationStatus();
         String execution = "CONFIRMED_PENDING_EXECUTION".equals(status) && "NOT_EXECUTED".equals(row.executionStatus()) && row.expired()
                 ? "EXPIRED" : row.executionStatus();
         boolean executed = "SUCCEEDED".equals(row.executionStatus());
         var result = executed ? new ExecutionResult(row.toolName().substring(0, row.toolName().indexOf('.')).toUpperCase(Locale.ROOT),
                 row.resultResourceId(), row.executedAt()) : null;
-        return new Response(row.id(), row.toolName(), status, execution, properties.approvalBaseUrl() + "/" + row.id(), row.expiresAt(), executed,
+        return new Response(row.id(), row.toolName(), status, execution, approvalUrl, row.expiresAt(), executed,
                 new TargetResource(row.targetKind(), row.targetId()), result);
     }
 }

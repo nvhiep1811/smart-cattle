@@ -4,6 +4,7 @@ import com.smartcattle.core_service.common.ApiResponse;
 import com.smartcattle.core_service.common.paging.PageResponse;
 import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.*;
 import com.smartcattle.core_service.domain.cattle.service.CattleService;
+import com.smartcattle.core_service.domain.cattle.service.CattleReadService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
@@ -15,6 +16,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class CattleController {
     private final CattleService service;
+    private final CattleReadService reads;
     @PostMapping @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<CattleResponse> create(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,
             @RequestHeader(value="Idempotency-Key",required=false) String key,@Valid @RequestBody CreateCattleRequest r) {
@@ -27,10 +29,10 @@ public class CattleController {
             @RequestParam(required=false) UUID barnId,@RequestParam(required=false) UUID productionBatchId,
             @RequestParam(required=false) Status status,@RequestParam(required=false) String breed,
             @RequestParam(required=false) Integer minAgeMonths,@RequestParam(required=false) Integer maxAgeMonths) {
-        return ok(service.list(farm,new CattleFilter(code,search,barnId,productionBatchId,status,breed,minAgeMonths,maxAgeMonths),page,size));
+        return ok(reads.list(farm,new CattleFilter(code,search,barnId,productionBatchId,status,breed,minAgeMonths,maxAgeMonths),page,size));
     }
     @GetMapping("/{id}")
-    public ApiResponse<CattleResponse> get(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id) { return ok(service.get(farm,id)); }
+    public ApiResponse<CattleResponse> get(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id) { return ok(reads.get(farm,id)); }
     @PatchMapping("/{id}")
     public ApiResponse<CattleResponse> update(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id,
             @RequestHeader(value="Idempotency-Key",required=false) String key,@Valid @RequestBody UpdateCattleRequest r) {
@@ -55,7 +57,7 @@ public class CattleController {
     @GetMapping("/{id}/history")
     public ApiResponse<PageResponse<HistoryResponse>> history(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id,
             @RequestParam(required=false) HistoryType type,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size) {
-        return ok(service.history(farm,id,type,page,size));
+        return ok(reads.history(farm,id,type,page,size));
     }
     @Deprecated
     @PostMapping("/{id}/intake")

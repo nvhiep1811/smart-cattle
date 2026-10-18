@@ -11,6 +11,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.Duration;
 import java.time.DateTimeException;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
@@ -22,20 +24,35 @@ public final class BusinessToolInputPolicy {
     public AgentIntent read(Definition definition, JsonNode arguments) {
         if (definition == null || definition.mode() != Mode.READ || arguments == null || !arguments.isObject()
                 || json.writeValueAsBytes(arguments).length > 4096) throw invalid();
-        JsonNode properties = json.readTree(definition.inputSchema()).path("properties");
-        if (!arguments.propertyNames().equals(properties.propertyNames())) throw invalid();
+        JsonNode schema = json.readTree(definition.inputSchema());
+        JsonNode properties = schema.path("properties");
+        if (!properties.propertyNames().containsAll(arguments.propertyNames())) throw invalid();
+        for (JsonNode required : schema.path("required")) if (!arguments.has(required.asText())) throw invalid();
         try {
             String resource = value(arguments, "resourceId"), search = value(arguments, "search");
             String from = value(arguments, "from"), to = value(arguments, "to");
             if (resource != null && !UUID.fromString(resource).toString().equalsIgnoreCase(resource)) throw invalid();
             if (search != null && (search.isBlank() || search.length() > 80)) throw invalid();
             if (from != null) {
-                if (!from.matches("\\d{4}-\\d{2}-\\d{2}") || !to.matches("\\d{4}-\\d{2}-\\d{2}")) throw invalid();
-                long days = ChronoUnit.DAYS.between(LocalDate.parse(from), LocalDate.parse(to));
-                if (days < 1 || days > 366) throw invalid();
+                if ("work.availability".equals(definition.name()) || "fcr.summary".equals(definition.name())) {
+                    LocalDateTime start = timestamp(from), end = timestamp(to);
+                    Duration length = Duration.between(start, end);
+                    boolean availability = "work.availability".equals(definition.name());
+                    if (length.isNegative() || length.isZero() || length.compareTo(Duration.ofDays(availability ? 1 : 366)) > 0) throw invalid();
+                } else {
+                    if (!from.matches("\\d{4}-\\d{2}-\\d{2}") || !to.matches("\\d{4}-\\d{2}-\\d{2}")) throw invalid();
+                    long days = ChronoUnit.DAYS.between(LocalDate.parse(from), LocalDate.parse(to));
+                    if (days < 1 || days > 366) throw invalid();
+                }
             }
             return new AgentIntent(ReplyKind.READ, definition.name(), resource, search, from, to, null, null);
         } catch (IllegalArgumentException | DateTimeException exception) { throw invalid(); }
+    }
+    private LocalDateTime timestamp(String value) {
+        if (value == null || !value.matches("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}")) throw invalid();
+        LocalDateTime parsed = LocalDateTime.parse(value);
+        if (parsed.getYear() < 1) throw invalid();
+        return parsed;
     }
     private String value(JsonNode arguments, String key) {
         JsonNode value = arguments.get(key);

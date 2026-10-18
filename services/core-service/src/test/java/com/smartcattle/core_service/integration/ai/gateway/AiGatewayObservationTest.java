@@ -26,6 +26,21 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class AiGatewayObservationTest {
+    @Test void contextualMetricsHaveOnlyClosedCredentialSourceAndKeepUnknownUsage() {
+        var registry = new SimpleMeterRegistry();
+        try {
+            var observer = observer(registry);
+            observer.record(CredentialSource.FARM, Capability.INTENT, route, 10, "SUCCESS", null);
+            observer.dispatched(CredentialSource.FARM, Capability.INTENT, route);
+            observer.fallback(CredentialSource.PLATFORM, Capability.INTENT, route);
+            assertThat(registry.get("smartcattle.ai.provider.usage").tags("credential_source", "FARM", "direction", "input", "status", "UNKNOWN").counter().count()).isEqualTo(1);
+            assertThat(registry.get("smartcattle.ai.provider.invocations").tag("credential_source", "FARM").counter().count()).isEqualTo(1);
+            assertThat(registry.get("smartcattle.ai.provider.fallbacks").tag("credential_source", "PLATFORM").counter().count()).isEqualTo(1);
+            assertThat(registry.getMeters()).allSatisfy(meter -> assertThat(meter.getId().getTags()).allSatisfy(tag ->
+                    assertThat(tag.getKey()).isNotIn("farm_id", "user_id", "credential_id", "key", "prompt")));
+            assertThat(registry.find("smartcattle.ai.provider.tokens.input").counter()).isNull();
+        } finally { registry.close(); }
+    }
     private static final Instant NOW = Instant.parse("2026-10-14T00:00:00Z");
     private final Route route = new Route(Provider.OPENAI, "fixture-model", Duration.ofSeconds(1), 1);
 

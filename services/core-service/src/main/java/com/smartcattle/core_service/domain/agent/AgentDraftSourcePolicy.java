@@ -106,6 +106,13 @@ public class AgentDraftSourcePolicy {
 
     private final OperationsClock clock;
 
+    // Actual observations may include seconds; never accept a truncated prefix of their timestamp.
+    private static final Pattern ACTUAL_ISO = Pattern.compile("(?<![0-9])([0-9]{4}-[0-9]{2}-[0-9]{2})[ T]([0-9]{2}:[0-9]{2}(?::[0-9]{2})?)(?![0-9:.+Z-])");
+    private static final Pattern ACTUAL_ISO_DATE = Pattern.compile("(?<![A-Za-z0-9])[0-9]{4}-[0-9]{2}-[0-9]{2}(?=T|[^A-Za-z0-9]|$)");
+    private static final Pattern ACTUAL_VIETNAMESE = Pattern.compile("(?iu)(?<![0-9])([0-9]{2}/[0-9]{2}/[0-9]{4})\\s+(?:lúc\\s+)?([0-9]{2}:[0-9]{2}(?::[0-9]{2})?)(?![0-9:.+Z-])");
+    private static final DateTimeFormatter ACTUAL_VIETNAMESE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/uuuu HH:mm[:ss]")
+            .withResolverStyle(ResolverStyle.STRICT);
+
     public ValidatedDraft validate(String userText, AgentActionDraftChoice.Propose choice) {
         if (userText == null || userText.isBlank() || userText.length() > 2000 || choice == null
                 || choice.cattleCode() == null || choice.cattleCode().isBlank()
@@ -155,6 +162,7 @@ public class AgentDraftSourcePolicy {
         if ("care_record.create".equals(choice.toolName())) return validateCareRecord(userText, choice);
         if ("feeding_log.create".equals(choice.toolName())) return validateFeedingLog(userText, choice);
         if ("vaccination_record.create".equals(choice.toolName())) return validateVaccinationRecord(userText, choice);
+        if (CattleActionProposalDtos.supports(choice.toolName())) return validateCattleActual(userText, choice);
         if (!"work_task.create".equals(choice.toolName())) throw unsupported();
         if (UNSAFE_WORK_ACTION.matcher(userText).find()) throw unsupported();
         JsonNode candidate = choice.candidate();
@@ -194,6 +202,50 @@ public class AgentDraftSourcePolicy {
         } catch (DateTimeException | IllegalArgumentException exception) {
             throw invalid();
         }
+    }
+
+    private ValidatedTypedDraft validateCattleActual(String text, AgentActionDraftChoice.ProposeTyped choice) {
+        boolean movement = "cattle_movement.create".equals(choice.toolName());
+        Pattern intent = Pattern.compile(movement ? "chuyển (?:chuồng|bò)|điều chuyển|\\b(?:move|transfer)\\b"
+                : "ghi (?:nhận )?cân|cân nặng|\\b(?:record weight|weigh(?:ed|ing)?)\\b", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+        if (!intent.matcher(text).find() || RELATIVE_DATE.matcher(text).find() || CLINICAL.matcher(text).find()
+                || UNSAFE_WORK_ACTION.matcher(text).find()
+                || Pattern.compile("bán|xuất bán|\\b(?:sell|sale|feeding|vaccination)\\b", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE).matcher(text).find()) throw unsupported();
+        JsonNode candidate = choice.candidate();
+        Set<String> fields = movement ? Set.of("cattleId", "toBarnId", "movedAt", "reason")
+                : Set.of("cattleId", "measuredAt", "weightKg", "note");
+        candidate.fieldNames().forEachRemaining(field -> { if (!fields.contains(field)) throw invalid(); });
+        try {
+            Set<UUID> requested = new HashSet<>();
+            String cattle = typedText(candidate, "cattleId", 36, true);
+            if (!sourceUuid(text, cattle)) throw invalid();
+            requested.add(UUID.fromString(cattle));
+            if (movement) {
+                String barn = typedText(candidate, "toBarnId", 36, true);
+                String reason = typedText(candidate, "reason", 1000, true);
+                if (!sourceUuid(text, barn) || !requested.add(UUID.fromString(barn)) || !sourcePhrase(text, reason)) throw invalid();
+            } else {
+                if (!candidate.path("weightKg").isNumber()) throw invalid();
+                BigDecimal weight = candidate.path("weightKg").decimalValue();
+                Matcher kilograms = Pattern.compile("(?iu)(?<![\\p{L}\\p{N}.,+\\-−])([+-]?[0-9]+(?:[.,][0-9]+)?)\\s*kg(?![\\p{L}\\p{N}])").matcher(text);
+                if (!kilograms.find() || new BigDecimal(kilograms.group(1).replace(',', '.')).compareTo(weight) != 0 || kilograms.find()) throw invalid();
+                String note = typedText(candidate, "note", 1000, false);
+                if (note != null && !sourcePhrase(text, note)) throw invalid();
+            }
+            Set<UUID> supplied = new HashSet<>();
+            Matcher ids = UUID_TEXT.matcher(text);
+            while (ids.find()) supplied.add(UUID.fromString(ids.group()));
+            if (!supplied.equals(requested)) throw invalid();
+            LocalDateTime at = LocalDateTime.parse(typedText(candidate, movement ? "movedAt" : "measuredAt", 40, true));
+            List<LocalDateTime> dates = new ArrayList<>();
+            if (ACTUAL_ISO_DATE.matcher(text).results().count() + VIETNAMESE_DATE.matcher(text).results().count() != 1) throw invalid();
+            Matcher iso = ACTUAL_ISO.matcher(text);
+            while (iso.find()) dates.add(LocalDateTime.parse(iso.group(1) + "T" + iso.group(2)));
+            Matcher vietnamese = ACTUAL_VIETNAMESE.matcher(text);
+            while (vietnamese.find()) dates.add(LocalDateTime.parse(vietnamese.group(1) + " " + vietnamese.group(2), ACTUAL_VIETNAMESE_FORMAT));
+            if (dates.size() != 1 || !dates.getFirst().equals(at) || at.isAfter(clock.now())) throw invalid();
+            return new ValidatedTypedDraft(choice.toolName(), candidate.deepCopy());
+        } catch (DateTimeException | IllegalArgumentException invalidValue) { throw invalid(); }
     }
 
     private ValidatedTypedDraft validateFeeding(String userText, AgentActionDraftChoice.ProposeTyped choice) {

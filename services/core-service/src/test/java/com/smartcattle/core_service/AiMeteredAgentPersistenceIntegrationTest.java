@@ -6,6 +6,11 @@ import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.agent.AgentConversationRepository;
 import com.smartcattle.core_service.domain.agent.AgentConversationNotFoundException;
 import com.smartcattle.core_service.domain.agent.AgentDtos.AgentTurn;
+import com.smartcattle.core_service.domain.agent.AgentDtos.Message;
+import com.smartcattle.core_service.domain.ai_settings.service.AiInvocationCoordinator;
+import com.smartcattle.core_service.domain.ai_settings.dto.FarmAiDtos.Mode;
+import com.smartcattle.core_service.domain.farm.entity.FarmRole;
+import com.smartcattle.core_service.integration.ai.gateway.AiInvocationContext;
 import com.smartcattle.core_service.domain.agent.AgentDtos.ReplyKind;
 import com.smartcattle.core_service.domain.agent.AgentMessagePersistence;
 import com.smartcattle.core_service.domain.agent.AgentAdviceSourcePolicy;
@@ -25,6 +30,7 @@ import com.smartcattle.core_service.domain.subscription.usage.AiUsageRepository;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageService;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -41,17 +47,18 @@ import org.springframework.transaction.TransactionSystemException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 
 /** Real committed SQL fixtures: a test-wide transaction would hide the admission inputs. */
 class AiMeteredAgentPersistenceIntegrationTest extends AiUsageTestDatabase {
     private AgentConversationRepository conversations;
-    private AgentMessagePersistence persistence;
+    private FixturePersistence persistence;
     private static final AgentTurn TURN = new AgentTurn(ReplyKind.ADVICE, null,
             "Safe server reply", null, List.of());
 
     @BeforeEach void persistenceBoundary() {
         conversations = new AgentConversationRepository(jdbc, new ObjectMapper().findAndRegisterModules());
-        persistence = new AgentMessagePersistence(usage, conversations, new AgentAdviceSourcePolicy(jdbc, new ExpenseRepository(jdbc)));
+        persistence = new FixturePersistence(usage, conversations, new AgentAdviceSourcePolicy(jdbc, new ExpenseRepository(jdbc)));
     }
 
     @Test void resultAndUsageCommitTogetherAndRetryReturnsTheSameMessage() {
@@ -191,7 +198,7 @@ class AiMeteredAgentPersistenceIntegrationTest extends AiUsageTestDatabase {
                 new SubscriptionPolicyProperties(EnforcementMode.ENFORCE),
                 new AiUsageProperties(Duration.ofMinutes(15), Duration.ofMinutes(1), 100, 10),
                 clock, metrics, transactions);
-        persistence = new AgentMessagePersistence(usage, conversations, new AgentAdviceSourcePolicy(jdbc, new ExpenseRepository(jdbc)));
+        persistence = new FixturePersistence(usage, conversations, new AgentAdviceSourcePolicy(jdbc, new ExpenseRepository(jdbc)));
         var request = request(owner, key());
         var handle = ((Accepted) usage.admit(request)).handle();
         usage.dispatch(handle);
@@ -233,6 +240,17 @@ class AiMeteredAgentPersistenceIntegrationTest extends AiUsageTestDatabase {
         assertThat(counter("used")).isZero();
         assertThat(counter("reserved")).isEqualTo(1);
         assertThat(state(handle)).isEqualTo("DISPATCHED");
+    }
+
+    /** Isolate exchange/quota atomicity here; real invocation locks/revocation are HTTP-tested in AgentSelfCompletionFenceIntegrationTest. */
+    private static final class FixturePersistence extends AgentMessagePersistence {
+        FixturePersistence(AiUsageService usage, AgentConversationRepository conversations, AgentAdviceSourcePolicy sources) {
+            super(usage, conversations, sources, mock(AiInvocationCoordinator.class));
+        }
+        Message complete(AiAdmissionHandle handle, UUID conversation, String prompt, AgentTurn turn) {
+            var invocation = new AiInvocationContext(handle.farmId(), handle.actorId(), 0, FarmRole.FARM_OWNER, Mode.PLATFORM, 0, false, Map.of());
+            return super.complete(handle, conversation, prompt, turn, invocation);
+        }
     }
 
     private static final class LostAcknowledgement implements PlatformTransactionManager {

@@ -30,6 +30,60 @@ class AgentAdviceGroundingTest {
     private final UUID farm = UUID.randomUUID();
 
     @Test
+    void operationalFcrGroundingRetainsEvidenceReasonsAlongsideNullRatio() {
+        UUID batch = UUID.randomUUID();
+        Map<String, Object> row = new LinkedHashMap<>();
+        row.put("fcr", null); row.put("totalFeedKg", null); row.put("totalGainKg", null);
+        row.put("reasons", List.of("MISSING_BOUNDARY_WEIGHT", "FEED_NOT_CONFIRMED"));
+        var context = projection.project(farm, intent("fcr.summary", batch),
+                new AgentReadTools.Result("fcr.summary", "retrieved", row), Instant.EPOCH);
+        assertThat(context.facts()).anyMatch(f -> f.field().equals("fcr") && f.value() == null)
+                .anyMatch(f -> f.field().equals("reason") && "MISSING_BOUNDARY_WEIGHT".equals(f.value()))
+                .anyMatch(f -> f.field().equals("reason") && "FEED_NOT_CONFIRMED".equals(f.value()));
+        row.put("reasons", List.of("PRIVATE_FAKE_REASON"));
+        assertThatThrownBy(() -> projection.project(farm, intent("fcr.summary", batch),
+                new AgentReadTools.Result("fcr.summary", "retrieved", row), Instant.EPOCH))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void historyGroundsOnlyTypedOperationalFactsWithoutBusinessTextOrIdentifiers() {
+        UUID cattle = UUID.randomUUID(), record = UUID.randomUUID();
+        var result = new AgentReadTools.Result("cattle.history", "retrieved", PageResponse.of(List.of(
+                Map.of("id", record, "type", "INTAKE", "occurredAt", "2026-01-01T00:00:00",
+                        "details", Map.of("entryDate", "2026-01-01", "initialWeightKg", 200,
+                                "purchasePrice", 12345, "initialHealthStatus", "PRIVATE_HEALTH", "source", "PRIVATE_SOURCE")),
+                Map.of("id", UUID.randomUUID(), "type", "GROWTH", "occurredAt", "2026-02-01T00:00:00",
+                        "details", Map.of("weightKg", 220, "note", "PRIVATE_NOTE"))), 0, 10, 12));
+        var context = projection.project(farm, intent("cattle.history", cattle), result, Instant.EPOCH);
+        assertThat(context.truncated()).isTrue();
+        assertThat(context.facts()).anyMatch(f -> f.field().equals("initialWeightKg") && f.value().equals(200))
+                .anyMatch(f -> f.field().equals("weightKg") && f.value().equals(220));
+        assertThat(context.sources()).containsExactly(new SourceRef("CATTLE", cattle));
+        assertThat(JsonMapper.builder().build().writeValueAsString(projection.providerFacts(context)))
+                .doesNotContain("PRIVATE_", "12345", record.toString(), cattle.toString(), "purchasePrice");
+    }
+
+    @Test
+    void availabilityGroundingKeepsUnverifiedAndNullWithoutIdentifyingStaff() {
+        Map<String, Object> row = new LinkedHashMap<>(Map.of("membershipId", UUID.randomUUID(),
+                "fullName", "PRIVATE_NAME", "state", "UNVERIFIED", "availabilityVerified", false,
+                "busyTotal", 0, "busyTruncated", false, "unknownTotal", 53, "unknownTruncated", true));
+        row.put("nextFreeStart", null);
+        row.put("unknownSources", List.of(Map.of("id", UUID.randomUUID(), "name", "PRIVATE_TASK")));
+        var result = new AgentReadTools.Result("work.availability", "snapshot", PageResponse.of(List.of(row), 0, 10, 13));
+        var context = projection.project(farm, intent("work.availability", null), result, Instant.EPOCH);
+        assertThat(context.facts()).anyMatch(f -> f.field().equals("state") && f.value().equals("UNVERIFIED"))
+                .anyMatch(f -> f.field().equals("availabilityVerified") && Boolean.FALSE.equals(f.value()))
+                .anyMatch(f -> f.field().equals("nextFreeStart") && f.value() == null)
+                .anyMatch(f -> f.field().equals("unknownTotal") && f.value().equals(53));
+        assertThat(context.sources()).containsExactly(new SourceRef("FARM", farm));
+        assertThat(context.truncated()).isTrue();
+        assertThat(JsonMapper.builder().build().writeValueAsString(projection.providerFacts(context)))
+                .doesNotContain("PRIVATE_", farm.toString(), row.get("membershipId").toString(), "unknownSources");
+    }
+
+    @Test
     void everyReadToolHasAnExplicitPrivateFieldFreeProjection() {
         Map<String, String> fields = new LinkedHashMap<>();
         fields.put("barn", "capacity"); fields.put("production_batch", "status");

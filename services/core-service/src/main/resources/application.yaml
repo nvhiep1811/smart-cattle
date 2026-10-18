@@ -60,8 +60,29 @@ spring:
     baseline-on-migrate: false
 
 app:
+  approvals:
+    human:
+      enabled: ${HUMAN_APPROVAL_ENABLED:false}
+      origin: ${HUMAN_APPROVAL_ORIGIN:}
+      session-ttl: PT15M
+  proposals:
+    delegated:
+      creation-enabled: ${DELEGATED_PROPOSALS_CREATION_ENABLED:false}
+      decisions-enabled: ${DELEGATED_PROPOSALS_DECISIONS_ENABLED:false}
+      requester-pending-cap: 20
+      farm-pending-cap: 200
+      lock-timeout: PT5S
+      ttl: PT24H
   ai:
     require-input-gate: ${APP_AI_REQUIRE_INPUT_GATE:false}
+    credentials:
+      enabled: ${AI_CREDENTIALS_ENABLED:false}
+      hybrid-enabled: ${AI_CREDENTIALS_HYBRID_ENABLED:false}
+      active-key-id: ${AI_CREDENTIALS_ACTIVE_KEY_ID:}
+      # Operator-protected additional YAML supplies key-files: {key-id: absolute-file-path}.
+      # Files contain Base64-encoded 32-byte wrapping keys; never provider/JWT/email secrets.
+      key-files: {}
+      maintenance: ${AI_CREDENTIALS_MAINTENANCE:NONE}
     gateway:
       enabled: ${AI_GATEWAY_ENABLED:false}
       failover-enabled: ${AI_GATEWAY_FAILOVER_ENABLED:false}
@@ -198,6 +219,8 @@ logging:
     # Native SDK diagnostics can include supplied clientInfo/input-validation data.
     # Keep them off; use the closed, metadata-only McpAuditRecorder and low-cardinality metrics.
     io.modelcontextprotocol: "OFF"
+    # Spring transport has separate loggers; error branches may include opaque session IDs.
+    org.springframework.ai.mcp.server.webmvc.transport: "OFF"
 
 management:
   endpoint:

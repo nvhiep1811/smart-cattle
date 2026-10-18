@@ -10,6 +10,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import java.util.*;
+import java.math.BigDecimal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -116,6 +117,20 @@ class CattleLifecycleIntegrationTest {
         call(as(get("/cattle/" + cow.path("id").asText()), a), null, 200);
         call(as(post("/cattle/" + cow.path("id").asText() + "/growth-records"), a).header("Idempotency-Key", "weight"),
                 Map.of("measuredAt", "2026-01-11T09:00:00", "weightKg", 190), 201);
+    }
+    @Test void workerReadProjectionsNeverExposePurchasePriceAndOwnerKeepsTheOriginalValue() throws Exception {
+        Actor a = owner(); String id = create(a, cattle("PRICE"), "price-owner", 201).path("id").asText();
+        String[] paths = {"/cattle/" + id, "/cattle", "/cattle/" + id + "/history", "/cattle/" + id + "/history?type=INTAKE"};
+        String[] pointers = {"/purchasePrice", "/items/0/purchasePrice", "/items/0/details/purchasePrice", "/items/0/details/purchasePrice"};
+        for (int i = 0; i < paths.length; i++)
+            assertThat(call(as(get(paths[i]), a), null, 200).at(pointers[i]).decimalValue()).isEqualByComparingTo("1000");
+        jdbc.update("UPDATE farm_memberships SET farm_role='FIELD_WORKER' WHERE farm_id=? AND user_id=?", a.farm(), a.user());
+        for (int i = 0; i < paths.length; i++) {
+            JsonNode price = call(as(get(paths[i]), a), null, 200).at(pointers[i]);
+            assertThat(price.isNull() || price.isMissingNode()).as("Worker price at %s", paths[i]).isTrue();
+        }
+        assertThat(jdbc.queryForObject("SELECT purchase_price FROM cattle_intake_records WHERE farm_id=? AND cattle_id=?", BigDecimal.class, a.farm(), UUID.fromString(id)))
+                .isEqualByComparingTo("1000");
     }
     @Test void growthUsesImmediatePreviousDateAndPreservesNegativeAdg() throws Exception {
         Actor a = owner(); String id = create(a, cattle("ADG"), "c", 201).path("id").asText();

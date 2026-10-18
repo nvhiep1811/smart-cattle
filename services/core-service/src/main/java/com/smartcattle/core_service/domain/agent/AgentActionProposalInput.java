@@ -31,6 +31,19 @@ public class AgentActionProposalInput {
         if (toolName == null || body == null || !body.isObject()) throw invalid();
         try {
             return switch (toolName) {
+                case "growth_record.create" -> {
+                    canonicalUuid(body, "cattleId");
+                    localTimestamp(body, "measuredAt");
+                    if (!body.path("weightKg").isNumber()) throw invalid();
+                    yield new AgentActionCommand.GrowthRecord(decode(body, CattleActionProposalDtos.Growth.class,
+                            "cattleId", "measuredAt", "weightKg", "note"));
+                }
+                case "cattle_movement.create" -> {
+                    canonicalUuid(body, "cattleId"); canonicalUuid(body, "toBarnId");
+                    localTimestamp(body, "movedAt");
+                    yield new AgentActionCommand.CattleMovement(decode(body, CattleActionProposalDtos.Movement.class,
+                            "cattleId", "toBarnId", "movedAt", "reason"));
+                }
                 case "care_schedule.create" -> new AgentActionCommand.CareSchedule(parse(body));
                 case "feeding_schedule.create" -> new AgentActionCommand.FeedingSchedule(
                         decode(body, FeedDtos.ScheduleRequest.class, "barnId", "productionBatchId",
@@ -60,6 +73,18 @@ public class AgentActionProposalInput {
         } catch (RuntimeException exception) {
             throw invalid();
         }
+    }
+
+    private void canonicalUuid(JsonNode body, String field) {
+        JsonNode value = body.path(field);
+        if (!value.isString() || !UUID.fromString(value.asText()).toString().equalsIgnoreCase(value.asText())) throw invalid();
+    }
+
+    private void localTimestamp(JsonNode body, String field) {
+        JsonNode value = body.path(field);
+        if (!value.isString() || value.asText().length() > 40) throw invalid();
+        // Jackson can coerce a Z timestamp/array to LocalDateTime. Do not silently discard its timezone/type.
+        LocalDateTime.parse(value.asText());
     }
 
     private SalePlanDtos.CreateRequest salePlan(JsonNode body) {

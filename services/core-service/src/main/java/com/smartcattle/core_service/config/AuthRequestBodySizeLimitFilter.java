@@ -28,7 +28,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.util.UriUtils;
 
-/** Rejects oversized authentication and onboarding requests before MVC parses their bodies. */
+/** Rejects oversized authentication, onboarding and delegated-proposal bodies before MVC parsing. */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 20)
 public class AuthRequestBodySizeLimitFilter extends OncePerRequestFilter {
@@ -97,6 +97,8 @@ public class AuthRequestBodySizeLimitFilter extends OncePerRequestFilter {
     }
 
     private int maxBodyBytesFor(String path) {
+        if (path.matches("/agent/conversations/[^/]+/delegated-action-(proposals|drafts)")
+                || path.matches("/farms/[^/]+/delegated-proposals/[^/]+/withdraw")) return 8192;
         if (PASSKEY_VERIFICATION_PATHS.contains(path)) {
             return passkeyVerificationMaxBytes;
         }

@@ -9,6 +9,7 @@ import com.smartcattle.core_service.domain.agent.AgentActionDraftPlanner;
 import com.smartcattle.core_service.domain.agent.AgentActionProposalDtos.CreateRequest;
 import com.smartcattle.core_service.domain.agent.AgentActionProposalRepository;
 import org.junit.jupiter.api.Test;
+import org.mockito.Answers;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -56,7 +57,7 @@ class AgentActionDraftConcurrencyTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
-    @MockitoBean AgentActionDraftPlanner planner;
+    @MockitoBean(answers = Answers.CALLS_REAL_METHODS) AgentActionDraftPlanner planner;
     @MockitoSpyBean AgentActionProposalRepository proposals;
 
     record Actor(String token, UUID farmId) { }

@@ -92,9 +92,24 @@ public class GeminiActionDraftDecoder {
                 case "propose_care_record" -> careRecord(args);
                 case "propose_feeding_log" -> feedingLog(args);
                 case "propose_vaccination_record" -> vaccinationRecord(args);
+                case "propose_growth_record" -> cattleActual(args, false);
+                case "propose_cattle_movement" -> cattleActual(args, true);
                 case "no_action" -> noAction(args);
                 default -> throw invalid();
             };
+    }
+
+    private AgentActionDraftChoice.ProposeTyped cattleActual(JsonNode args, boolean movement) {
+        keys(args, movement ? Set.of("cattleId", "toBarnId", "movedAt", "reason")
+                : Set.of("cattleId", "measuredAt", "weightKg", "note"));
+        requiredText(args, "cattleId", 36);
+        if (movement) {
+            requiredText(args, "toBarnId", 36); requiredText(args, "movedAt", 40); requiredText(args, "reason", 1000);
+        } else {
+            requiredText(args, "measuredAt", 40); optionalText(args, "note", 1000);
+            if (!args.path("weightKg").isNumber()) throw invalid();
+        }
+        return new AgentActionDraftChoice.ProposeTyped(movement ? "cattle_movement.create" : "growth_record.create", args.deepCopy());
     }
 
     private AgentActionDraftChoice.Propose proposal(JsonNode args) {

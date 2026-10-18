@@ -9,6 +9,8 @@ import com.smartcattle.core_service.domain.agent.AgentAdviceGenerator;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.integration.ai.AiProviderFailure;
 import com.smartcattle.core_service.integration.ai.AiFailureEvidence;
+import com.smartcattle.core_service.integration.ai.gateway.AiInvocationContext;
+import com.smartcattle.core_service.domain.agent.AgentAdviceDtos.AdviceRequest;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementPolicyCodec;
 import com.smartcattle.core_service.domain.subscription.entitlement.LegacyEntitlementReviewService;
 import com.smartcattle.core_service.domain.subscription.entitlement.LegacyEntitlementReviewRepository;
@@ -78,6 +80,12 @@ abstract class AiMeteredAgentHttpTestDatabase {
         when(planner.plan(anyString(), anyList())).thenReturn(advice());
         when(drafts.plan(anyString())).thenReturn(new AgentActionDraftChoice.NoAction(
                 AgentActionDraftChoice.Reason.MISSING_DETAILS, AgentActionDraftChoice.MissingField.MULTIPLE));
+        when(planner.plan(any(AiInvocationContext.class), anyString(), anyList()))
+                .thenAnswer(call -> planner.plan(call.getArgument(1, String.class), call.getArgument(2)));
+        when(drafts.plan(any(AiInvocationContext.class), anyString()))
+                .thenAnswer(call -> drafts.plan(call.getArgument(1, String.class)));
+        when(generator.generate(any(AiInvocationContext.class), any(AdviceRequest.class)))
+                .thenAnswer(call -> generator.generate(call.getArgument(1, AdviceRequest.class)));
         actor = owner();
         conversation = UUID.fromString(call(as(post("/agent/conversations"), actor), null, 201).path("data").path("id").asText());
     }

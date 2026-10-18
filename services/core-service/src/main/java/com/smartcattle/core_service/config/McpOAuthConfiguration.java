@@ -6,33 +6,27 @@ import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
 import com.smartcattle.core_service.common.exception.AppException;
-import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.mcp.dto.McpGrantDtos.VerifiedToken;
 import com.smartcattle.core_service.domain.mcp.repository.McpGrantRepository;
-import com.smartcattle.core_service.domain.mcp.service.McpBrowserSessionPolicy;
+import com.smartcattle.core_service.domain.business_tool.service.HumanApprovalSessionPolicy;
 import com.smartcattle.core_service.domain.mcp.service.McpClientRegistry;
 import com.smartcattle.core_service.domain.mcp.service.McpGrantAccessService;
-import com.smartcattle.core_service.integration.mcp.McpBrowserAuthenticationProvider;
+import com.smartcattle.core_service.integration.approval.HumanApprovalSessionFilter;
 import com.smartcattle.core_service.integration.mcp.McpCorsPolicy;
 import com.smartcattle.core_service.integration.mcp.McpOAuthCodeExchangeProvider;
 import com.smartcattle.core_service.integration.mcp.McpOAuthGuardedAuthorizationService;
 import com.smartcattle.core_service.integration.mcp.McpOAuthProperties;
 import com.smartcattle.core_service.integration.mcp.McpSigningKeys;
 import com.smartcattle.core_service.integration.mcp.McpTokenCodec;
-import jakarta.servlet.FilterChain;
-import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.boot.web.servlet.ServletContextInitializer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
@@ -55,18 +49,13 @@ import org.springframework.security.oauth2.server.authorization.settings.TokenSe
 import org.springframework.security.oauth2.server.authorization.token.JwtEncodingContext;
 import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenCustomizer;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
-import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
-import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 
-import java.io.IOException;
-import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
@@ -140,7 +129,7 @@ public class McpOAuthConfiguration {
     }
     @Bean @Order(0) SecurityFilterChain mcpAuthorizationChain(HttpSecurity http, McpOAuthProperties properties,
             OAuth2AuthorizationService authorizations, McpGrantRepository grants, McpGrantAccessService access,
-            JdbcTemplate jdbc, PlatformTransactionManager transactions, McpBrowserSessionPolicy browser) throws Exception {
+            JdbcTemplate jdbc, PlatformTransactionManager transactions, HumanApprovalSessionPolicy browser) throws Exception {
         http.oauth2AuthorizationServer(server -> {
             // Native protocol matchers are method-specific; registered-client preflight must use this chain too.
             http.securityMatcher(new OrRequestMatcher(server.getEndpointsMatcher(), request ->
@@ -168,83 +157,14 @@ public class McpOAuthConfiguration {
                 .cors(cors -> cors.configurationSource(McpCorsPolicy.source(properties)))
                 .exceptionHandling(errors -> errors.authenticationEntryPoint(new LoginUrlAuthenticationEntryPoint("/mcp/login")))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
-                .requestCache(cache -> cache.requestCache(browserRequestCache()))
-                .addFilterAfter(browserFilter(browser, properties), SecurityContextHolderFilter.class);
-        return http.build();
-    }
-    @Bean @Order(1) SecurityFilterChain mcpBrowserChain(HttpSecurity http, McpBrowserAuthenticationProvider authentication,
-            McpBrowserSessionPolicy browser, McpOAuthProperties properties) throws Exception {
-        var cache = browserRequestCache();
-        http.securityMatcher("/mcp/login", "/mcp/logout", "/mcp/consent", "/mcp/connections", "/mcp/connections/**", "/approvals/mcp/**")
-                .authorizeHttpRequests(requests -> requests.requestMatchers("/mcp/login").permitAll().anyRequest().hasAuthority("MCP_BROWSER"))
-                .authenticationProvider(authentication)
-                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED).sessionFixation(fixation -> fixation.changeSessionId()))
-                .requestCache(requests -> requests.requestCache(cache))
-                .headers(headers -> headers.frameOptions(frame -> frame.deny()).contentSecurityPolicy(policy ->
-                        policy.policyDirectives("default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")))
-                .formLogin(form -> form.loginPage("/mcp/login").loginProcessingUrl("/mcp/login").failureUrl("/mcp/login?error")
-                        .successHandler((request, response, authenticated) -> {
-                            var session = request.getSession(); session.setMaxInactiveInterval((int) properties.browserSessionTtl().toSeconds());
-                            session.setAttribute("MCP_LOGIN_AT", Instant.now());
-                            var saved = cache.getRequest(request, response); cache.removeRequest(request, response);
-                            String target = request.getContextPath() + "/mcp/login?authenticated";
-                            if (saved != null) {
-                                URI uri = URI.create(saved.getRedirectUrl());
-                                if (uri.getPath().equals(request.getContextPath() + "/oauth2/authorize")) target = uri.getRawPath() + "?" + uri.getRawQuery();
-                                else if (uri.getRawQuery() == null && safeApprovalPath(uri.getRawPath().substring(request.getContextPath().length())))
-                                    target = uri.getRawPath();
-                            }
-                            response.sendRedirect(target);
-                        }))
-                .logout(logout -> logout.logoutUrl("/mcp/logout").logoutSuccessUrl("/mcp/login").invalidateHttpSession(true))
-                .addFilterBefore(browserFilter(browser, properties), UsernamePasswordAuthenticationFilter.class);
+                .requestCache(cache -> cache.requestCache(HumanApprovalSecurityConfiguration.browserRequestCache(true)))
+                .addFilterAfter(new HumanApprovalSessionFilter(browser), SecurityContextHolderFilter.class);
         return http.build();
     }
     @Bean("mcpPageTemplates") TemplateEngine mcpPageTemplates() {
         var resolver = new ClassLoaderTemplateResolver(); resolver.setPrefix("templates/mcp/"); resolver.setSuffix(".html");
         resolver.setCharacterEncoding("UTF-8"); resolver.setTemplateMode("HTML");
         var engine = new TemplateEngine(); engine.setTemplateResolver(resolver); return engine;
-    }
-    @Bean public ServletContextInitializer mcpSessionCookie() {
-        return context -> {
-            var cookie = context.getSessionCookieConfig();
-            cookie.setName("SMARTCATTLE_MCP_SESSION"); cookie.setHttpOnly(true); cookie.setSecure(true);
-            cookie.setAttribute("SameSite", "Lax");
-        };
-    }
-    private HttpSessionRequestCache browserRequestCache() {
-        var cache = new HttpSessionRequestCache();
-        // Spring's default adds ?continue to the saved locator; the approval allowlist deliberately has no query.
-        cache.setMatchingRequestParameterName(null);
-        cache.setRequestMatcher(request -> "GET".equals(request.getMethod()) && ("/oauth2/authorize".equals(path(request))
-                || request.getQueryString() == null && safeApprovalPath(path(request))));
-        return cache;
-    }
-    private boolean safeApprovalPath(String path) {
-        return path.matches("/approvals/mcp/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
-    }
-    private OncePerRequestFilter browserFilter(McpBrowserSessionPolicy browser, McpOAuthProperties properties) {
-        return new OncePerRequestFilter() {
-            @Override protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
-                    throws ServletException, IOException {
-                String path = path(request);
-                response.setHeader("Cache-Control", "no-store"); response.setHeader("Referrer-Policy", "no-referrer");
-                if ("/oauth2/authorize".equals(path) && !"GET".equals(request.getMethod())) { response.setStatus(403); return; }
-                boolean humanRoute = path.startsWith("/mcp/") || path.startsWith("/approvals/") || "/oauth2/authorize".equals(path);
-                var authentication = SecurityContextHolder.getContext().getAuthentication();
-                if (humanRoute && authentication != null) {
-                    try {
-                        browser.require(authentication);
-                        var session = request.getSession(false);
-                        if (session == null || !(session.getAttribute("MCP_LOGIN_AT") instanceof Instant loggedIn)
-                                || !loggedIn.plus(properties.browserSessionTtl()).isAfter(Instant.now())) throw new AppException(ErrorCode.UNAUTHORIZED);
-                    } catch (AppException denied) {
-                        SecurityContextHolder.clearContext(); var session = request.getSession(false); if (session != null) session.invalidate();
-                    }
-                }
-                chain.doFilter(request, response);
-            }
-        };
     }
     private String path(HttpServletRequest request) { return request.getRequestURI().substring(request.getContextPath().length()); }
 }

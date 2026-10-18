@@ -96,8 +96,7 @@ public class AgentActionProposalService {
         }
         if (admission == null) features.requireCapability(farmId, Capability.AI_AGENT);
         else admission.requireFor(farmId, actorId, conversationId);
-        return response(proposals.createTyped(farmId, actorId, conversationId, toolName,
-                current.targetKind(), current.targetId(), current.command()));
+        return response(proposals.createTyped(farmId, actorId, conversationId, toolName, current));
     }
 
     @Transactional(readOnly = true)
@@ -140,8 +139,8 @@ public class AgentActionProposalService {
     void requireToolRole(UUID farmId, ProposalRow row) {
         switch (row.toolName()) {
             case "care_schedule.create", "feeding_schedule.create", "vaccination_schedule.create",
-                    "work_task.create", "sale_plan.create" -> owner(farmId);
-            case "feeding_log.create", "care_record.create", "vaccination_record.create" -> actor(farmId);
+                    "work_task.create", "sale_plan.create", "cattle_movement.create" -> owner(farmId);
+            case "feeding_log.create", "care_record.create", "vaccination_record.create", "growth_record.create" -> actor(farmId);
             default -> throw new AppException(ErrorCode.INVALID_INPUT, "Unknown action tool");
         }
     }
@@ -155,7 +154,8 @@ public class AgentActionProposalService {
         ExecutionResult result = "SUCCEEDED".equals(row.executionStatus())
                 ? new ExecutionResult(resultType(row.toolName()), row.resultResourceId(), row.executedAt()) : null;
         return new ProposalResponse(row.id(), row.conversationId(), row.farmId(), row.toolName(),
-                new TargetResource(row.targetKind(), row.targetId()), row.proposedChanges().payload(), status,
+                new TargetResource(row.targetKind(), row.targetId()), CattleActionProposalDtos.supports(row.toolName())
+                        ? CattleActionProposalDtos.preview(row.proposedChanges(), row.executionBasis()) : row.proposedChanges().payload(), status,
                 executionStatus, row.expiresAt(), row.auditReference(), result);
     }
 
@@ -169,6 +169,8 @@ public class AgentActionProposalService {
             case "feeding_log.create" -> "FEEDING_LOG";
             case "care_record.create" -> "CARE_RECORD";
             case "vaccination_record.create" -> "VACCINATION_RECORD";
+            case "growth_record.create" -> "GROWTH_RECORD";
+            case "cattle_movement.create" -> "CATTLE_MOVEMENT";
             default -> throw new AppException(ErrorCode.INVALID_INPUT, "Unknown action tool");
         };
     }

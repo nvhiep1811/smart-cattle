@@ -326,9 +326,8 @@ public class AgentFarmReportReadTools {
     }
 
     private AgentReadTools.Result growthReport(UUID farmId, AgentIntent intent) {
-        if (intent.resourceId() != null) throw invalid();
         GrowthReportDto report = growthReports.report(farmId, date(intent.from()), date(intent.to()),
-                null, 0, 10);
+                intent.resourceId() == null ? null : parseUuid(intent.resourceId()), 0, 10);
         PageResponse<GrowthResponse> measurements = report.measurements();
         Map<String, Object> value = new LinkedHashMap<>();
         value.put("from", report.from());

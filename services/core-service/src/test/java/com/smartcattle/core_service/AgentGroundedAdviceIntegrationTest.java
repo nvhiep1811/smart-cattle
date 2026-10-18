@@ -250,7 +250,7 @@ class AgentGroundedAdviceIntegrationTest {
             jdbc.update("UPDATE farm_memberships SET farm_role='FIELD_WORKER' WHERE farm_id=? AND user_id=?",
                     actor.farm(), actor.user());
             return invocation.callRealMethod();
-        }).when(persistence).complete(any(), any(), any(), any());
+        }).when(persistence).complete(any(), any(), any(), any(), any());
         ask(actor, conversation, "finance.summary", AgentRetryTestFixtures.key(), 403);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_messages WHERE conversation_id=?",
                 Integer.class, conversation)).isZero();
@@ -384,7 +384,7 @@ class AgentGroundedAdviceIntegrationTest {
             Object result = invocation.callRealMethod();
             if (afterCommit.compareAndSet(false, true)) throw new TransactionSystemException("Synthetic lost acknowledgement");
             return result;
-        }).when(persistence).complete(any(), any(), any(), any());
+        }).when(persistence).complete(any(), any(), any(), any(), any());
         String key = AgentRetryTestFixtures.key(), prompt = "barn.get " + barn;
         ask(actor, conversation, prompt, key, 500);
         JsonNode replay = ask(actor, conversation, prompt, key, 201);

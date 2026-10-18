@@ -11,6 +11,7 @@ import com.smartcattle.core_service.domain.catalog.dto.CatalogDtos.BatchResponse
 import com.smartcattle.core_service.domain.catalog.dto.CatalogDtos.BatchStatus;
 import com.smartcattle.core_service.domain.catalog.service.CatalogService;
 import com.smartcattle.core_service.domain.cattle.service.CattleService;
+import com.smartcattle.core_service.domain.cattle.service.CattleReadService;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -27,7 +28,7 @@ import static org.mockito.Mockito.when;
 
 class AgentCatalogReadToolsTest {
     private final CatalogService catalog = mock(CatalogService.class);
-    private final AgentReadTools tools = new AgentReadTools(mock(CattleService.class),
+    private final AgentReadTools tools = new AgentReadTools(mock(CattleService.class), mock(CattleReadService.class),
             mock(AgentOperationsReadTools.class), mock(AgentFarmReportReadTools.class), new AgentCatalogReadTools(catalog));
     private final ObjectMapper json = new ObjectMapper().findAndRegisterModules();
 
