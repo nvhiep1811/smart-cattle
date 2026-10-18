@@ -60,6 +60,9 @@ spring:
     baseline-on-migrate: false
 
 app:
+  farm-creation:
+    enabled: ${FARM_CREATION_ENABLED:false}
+    max-owned-farms: ${FARM_CREATION_MAX_OWNED_FARMS:5}
   approvals:
     human:
       enabled: ${HUMAN_APPROVAL_ENABLED:false}

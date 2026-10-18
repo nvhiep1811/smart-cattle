@@ -842,6 +842,54 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
   /farms:
+    post:
+      tags: [Farms]
+      operationId: createAdditionalFarm
+      summary: Create an isolated additional farm for an existing verified Owner
+      description: |
+        Opt-in FARM_CREATION_ENABLED; disabled by default. X-Farm-Id identifies an existing
+        ACTIVE farm with the caller's ACTIVE FARM_OWNER membership, never the farm being created.
+        Enabled, email-verified ordinary accounts only; Worker and SUPER_ADMIN are denied.
+        Default ownership cap is 5, configurable; suspended/closed farms and disabled Owner
+        memberships still count. Existing data above the cap remains accessible under normal rights.
+        Creates the farm, Owner membership, DEFAULT subscription and immutable receipt atomically.
+        No source data, staff, paid subscription, AI credentials, usage, MCP grants or devices are copied.
+        Canonical UUID Idempotency-Key is scoped to the account across source farms. Successful replay
+        returns the same IDs with 201 after checking current source/result farm rights, even at the cap.
+        Same key with a different normalized body is CONFLICT; after 90 days the key remains consumed
+        and returns IDEMPOTENCY_REPLAY_EXPIRED. Failed transactions do not consume the key.
+        Default body limit 16 KiB; unknown properties, non-string field values and controls are rejected.
+        Default actor/IP limit 5 requests per minute, including replay. No implicit AI/MCP creation tool.
+      parameters:
+        - name: X-Farm-Id
+          in: header
+          required: true
+          schema: {type: string, format: uuid}
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: './openapi-multi-farm-v1.yaml#/components/schemas/CreateAdditionalFarm'}
+      responses:
+        '201':
+          description: Created or successfully replayed; refresh GET /farms and select explicitly
+          content:
+            application/json:
+              schema: {$ref: './openapi-multi-farm-v1.yaml#/components/schemas/FarmCreationEnvelope'}
+        '400': {description: INVALID_INPUT; malformed or missing header, invalid body/location}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: FORBIDDEN; Owner verification or current source/result farm access failed}
+        '409': {description: 'FARM_OWNERSHIP_LIMIT_EXCEEDED, CONFLICT or IDEMPOTENCY_REPLAY_EXPIRED; do not blindly retry with a new key'}
+        '413': {description: REQUEST_TOO_LARGE; creation body exceeds configured small JSON limit}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+        '503': {description: SERVICE_UNAVAILABLE; feature disabled, Redis unavailable or DEFAULT enrollment unsafe/unavailable}
     get:
       tags: [Farms]
       operationId: listFarms

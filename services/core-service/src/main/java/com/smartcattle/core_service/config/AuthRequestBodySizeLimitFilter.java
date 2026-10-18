@@ -35,6 +35,7 @@ public class AuthRequestBodySizeLimitFilter extends OncePerRequestFilter {
     private static final int READ_BUFFER_SIZE = 4096;
     private static final Set<String> SMALL_JSON_PATHS = Set.of(
             "/onboarding/farms",
+            "/farms",
             "/auth/login",
             "/auth/refresh",
             "/auth/logout",

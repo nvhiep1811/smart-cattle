@@ -17,6 +17,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -27,6 +28,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.context.annotation.Import;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -38,15 +41,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
-@SpringBootTest(properties = {"spring.flyway.default-schema=entitlement_worker_verify",
-        "spring.jpa.properties.hibernate.default_schema=entitlement_worker_verify",
-        "spring.datasource.hikari.schema=entitlement_worker_verify",
-        "app.subscription.entitlements.mode=ENFORCE"})
+@SpringBootTest(properties = "app.subscription.entitlements.mode=ENFORCE")
 @AutoConfigureMockMvc
-@Import(EntitlementEnforceTestConfiguration.class)
+@Import(AiMeteredAgentHttpTestDatabase.Readiness.class)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @Timeout(45)
 class WorkerEntitlementIntegrationTest {
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+    @DynamicPropertySource static void properties(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+    @AfterAll static void cleanupSchema(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
@@ -64,7 +67,7 @@ class WorkerEntitlementIntegrationTest {
     record Worker(UUID membership, UUID user, String token, String emailKey) {}
 
     @BeforeEach void configureOnlyTestPolicy() {
-        assertThat(jdbc.queryForObject("SELECT current_schema()", String.class)).isEqualTo("entitlement_worker_verify");
+        assertThat(jdbc.queryForObject("SELECT current_schema()", String.class)).matches("agent_quota_it_[a-f0-9]{32}");
         EntitlementTestFixtures.configure(jdbc,
                 jdbc.queryForObject("SELECT id FROM service_plans WHERE is_default=true", UUID.class));
     }

@@ -17,6 +17,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,6 +31,9 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -39,13 +43,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = {"spring.flyway.default-schema=entitlement_cattle_verify",
-        "spring.jpa.properties.hibernate.default_schema=entitlement_cattle_verify",
-        "spring.datasource.hikari.schema=entitlement_cattle_verify",
-        "app.subscription.entitlements.mode=ENFORCE"})
+@SpringBootTest(properties = "app.subscription.entitlements.mode=ENFORCE")
 @AutoConfigureMockMvc
-@Import(EntitlementEnforceTestConfiguration.class)
+@Import(AiMeteredAgentHttpTestDatabase.Readiness.class)
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class CattleEntitlementIntegrationTest {
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+    @DynamicPropertySource static void properties(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+    @AfterAll static void cleanupSchema(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
@@ -58,7 +63,7 @@ class CattleEntitlementIntegrationTest {
     record Actor(String token, UUID farm, UUID user) {}
 
     @BeforeEach void configureTestOnlyDefault() {
-        assertThat(jdbc.queryForObject("SELECT current_schema()", String.class)).isEqualTo("entitlement_cattle_verify");
+        assertThat(jdbc.queryForObject("SELECT current_schema()", String.class)).matches("agent_quota_it_[a-f0-9]{32}");
         UUID id = jdbc.queryForObject("SELECT id FROM service_plans WHERE is_default=true", UUID.class);
         EntitlementTestFixtures.configure(jdbc, id);
     }
