@@ -4,6 +4,11 @@ Tài liệu này là điểm bắt đầu khi tích hợp FE với Core API. [Op
 
 ## Lưu ý bảo mật khi tích hợp
 
+Các quyết định đa trại, payment boundary và quy tắc kết hợp JPA/JDBC được chốt tại
+[tài liệu kiến trúc hiện hành](../architecture/smartcattle-architecture-decisions.md).
+Báo cáo đề xuất không thay thế contract/handoff; việc BE kiểm chứng không tự bật
+feature, migrate môi trường đang dùng hoặc nghiệm thu FE/mobile.
+
 MCP có [session, Apps preview và URL navigation tùy chọn](mcp-session-apps-handoff.md),
 mặc định OFF. View/Accept của AI client không phê duyệt; quyết định vẫn qua phiên Core và CSRF.
 
@@ -71,6 +76,10 @@ general Actuator metrics. Đã build và kiểm chứng trên Docker dev ngày 0
 môi trường khác cần deploy Core chứa endpoint mới trước khi dùng.
 
 ## Auth/onboarding hiện hành
+
+Tạo thêm trại cho Owner đã xác minh: xem [bàn giao multi-farm](multi-farm-ownership-handoff.md)
+và [contract multi-farm](openapi-multi-farm-v1.yaml). Feature mặc định tắt; mặc định
+tối đa 5 trại sở hữu. Đây không phải đăng ký tài khoản mới và không mở rộng MCP grant cũ.
 
 AI tháng: đọc [contract metering/retry và gate rollout](ai-monthly-usage-handoff.md)
 trước khi tích hợp inference. Tasks 1–8 đã qua kiểm chứng backend và review/package
@@ -151,7 +160,7 @@ Model hiện phân loại ảnh toàn bộ theo hai nhãn `HEALTHY` và `LSD`; c
 - Kế hoạch bán, giao dịch bán, kết thúc nuôi: [openapi-sale-plans-v1.yaml](openapi-sale-plans-v1.yaml), [openapi-sale-transactions-v1.yaml](openapi-sale-transactions-v1.yaml), [openapi-cattle-exits-v1.yaml](openapi-cattle-exits-v1.yaml); cả ba contract đều được tham chiếu trong OpenAPI tổng hợp.
 - Tài chính và báo cáo: [chi phí](openapi-finance-v1.json), [tổng hợp](openapi-financial-summary-v1.yaml), [theo cá thể/đợt](openapi-scoped-financial-v1.yaml), [chi tiết](openapi-financial-details-v1.json), [tăng trưởng](openapi-growth-report-v1.yaml), [xuất báo cáo](openapi-report-export-v1.yaml).
 - Thông báo và trao đổi: [inbox](openapi-notification-inbox-v1.json), [preferences](openapi-notification-preferences-v1.json), [farm chat](openapi-farm-chat-v1.yaml); hỗ trợ người dùng và quy trình quản trị hỗ trợ: [OpenAPI Support](openapi-support-v1.yaml). Các ghi chú nghiệp vụ theo lát cắt `phase2c*.md` vẫn nêu các giới hạn và quy tắc chi tiết.
-- Gói dịch vụ/thanh toán: [catalog](openapi-service-plan-catalog-v1.yaml), [quản trị gói](openapi-service-plan-admin-v1.yaml), [đăng ký/đơn hàng](openapi-subscription-read-v1.yaml), [checkout](openapi-subscription-orders-v1.yaml), [PayOS webhook](openapi-payos-v1.yaml). Webhook là luồng server-to-server, không gọi từ FE.
+- Gói dịch vụ/thanh toán: [catalog](openapi-service-plan-catalog-v1.yaml), [quản trị gói](openapi-service-plan-admin-v1.yaml), [đăng ký/đơn hàng](openapi-subscription-read-v1.yaml), [checkout](openapi-subscription-orders-v1.yaml), [PayOS webhook](openapi-payos-v1.yaml). Webhook là luồng server-to-server, không gọi từ FE. [Payment boundary](payment-boundary-handoff.md) giữ nguyên contract; hiện chỉ payOS/VND, chưa hỗ trợ đổi merchant khi còn đơn chờ hoặc failover tự động.
 - Mobile offline: [device registry](openapi-sync-devices-v1.yaml), [push](openapi-sync-push-v1.yaml), [changes](openapi-sync-changes-v1.yaml), [bootstrap](openapi-sync-bootstrap-v1.yaml), [ack](openapi-sync-ack-v1.yaml), [quy tắc UC13](phase2d-offline-sync-contract.md). Backend contract không đồng nghĩa mobile queue đã tích hợp/kiểm chứng.
 
 - AI Agent: [OpenAPI Agent](openapi-agent-v1.yaml), [phạm vi backend](phase3a-agent-contract.md), [tám action và checklist FE](uc11-agent-completion.md), [tư vấn dựa trên dữ liệu và danh mục](uc11-grounded-advice-handoff.md). Action routes tắt mặc định; đọc handoff để phân biệt checkpoint backend với nghiệm thu FE/mobile/provider.
