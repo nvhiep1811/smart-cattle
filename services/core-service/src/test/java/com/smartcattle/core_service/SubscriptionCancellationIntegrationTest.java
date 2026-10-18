@@ -1,40 +1,33 @@
 package com.smartcattle.core_service;
 
-import com.smartcattle.core_service.domain.subscription.dto.PaymentDispatchDtos.Ticket;
-
+import com.smartcattle.core_service.common.exception.AppException;
+import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
 import com.smartcattle.core_service.domain.auth.service.JwtService;
-import com.smartcattle.core_service.domain.subscription.service.SubscriptionChangeScheduler;
+import com.smartcattle.core_service.domain.subscription.dto.PaymentDispatchDtos.Ticket;
+import com.smartcattle.core_service.domain.subscription.dto.PaymentProviderDtos.Observation;
+import com.smartcattle.core_service.domain.subscription.dto.PaymentProviderDtos.PaymentLink;
+import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest.Operation;
+import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest;
+import com.smartcattle.core_service.domain.subscription.dto.SubscriptionCancellationRequest;
 import com.smartcattle.core_service.domain.subscription.service.PaymentDispatchService;
 import com.smartcattle.core_service.domain.subscription.service.PaymentSettlementService;
+import com.smartcattle.core_service.domain.subscription.service.SubscriptionCancellationService;
+import com.smartcattle.core_service.domain.subscription.service.SubscriptionChangeScheduler;
 import com.smartcattle.core_service.domain.subscription.service.SubscriptionOrderService;
-import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest;
-import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest.Operation;
-import com.smartcattle.core_service.integration.payment.PayOsClient;
-import com.smartcattle.core_service.integration.payment.PayOsWebhook;
-import com.smartcattle.core_service.integration.payment.PayOsQueryClient;
 import java.net.URI;
-import java.util.List;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-import com.smartcattle.core_service.domain.subscription.service.SubscriptionCancellationService;
-import com.smartcattle.core_service.domain.subscription.dto.SubscriptionCancellationRequest;
-import com.smartcattle.core_service.common.exception.AppException;
-import com.smartcattle.core_service.common.exception.ErrorCode;
 import org.junit.jupiter.api.AfterEach;
-import org.springframework.mock.web.MockHttpServletRequest;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.web.context.request.RequestContextHolder;
-import org.springframework.web.context.request.ServletRequestAttributes;
-import java.sql.Timestamp;
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
-import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -42,10 +35,15 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -349,7 +347,7 @@ class SubscriptionCancellationIntegrationTest {
 
     @Test void partialTerminalPaymentStillBlocksCancellation() throws Exception {
         var intent = terminalUnpaidRenewal();
-        dispatch.recordObservation(intent, new PayOsQueryClient.Observation(intent.request().orderCode(), 10000,
+        dispatch.recordObservation(intent, new Observation(intent.request().orderCode(), 10000,
                 "link-" + intent.orderId(), "CANCELLED", 100, 9900));
         cancel(owner, "partial", body()).andExpect(status().isConflict());
     }
@@ -390,7 +388,7 @@ class SubscriptionCancellationIntegrationTest {
         jdbc.update("UPDATE farm_subscription_cancellations SET effective_at=? WHERE farm_id=?", Timestamp.from(due), farm);
         scheduler.scan();
         assertThat(jdbc.queryForObject("SELECT is_default FROM service_plans WHERE id=?", Boolean.class, activePlan())).isTrue();
-        UUID event = settlements.accept("cancel-test", PayOsWebhook.recovered(intent.request().orderCode(),
+        UUID event = settlements.accept("cancel-test", PaymentGatewayTestFixtures.recovered(intent.request().orderCode(),
                 10000, "link-" + intent.orderId(), "late-" + intent.orderId())).eventId();
         settlements.apply(event);
         Instant restoredExpiry = jdbc.queryForObject("SELECT expires_at FROM farm_subscriptions WHERE farm_id=? AND status='ACTIVE'",
@@ -443,9 +441,9 @@ class SubscriptionCancellationIntegrationTest {
         return asOwner(() -> {
             UUID orderId = orders.prepare(farm, "terminal-order", new PrepareSubscriptionOrderRequest(plan, 0L, Operation.RENEW)).id();
             var intent = dispatch.begin(farm, orderId, "cancel-test", URI.create("https://app.example/cancel"), URI.create("https://app.example/return"));
-            dispatch.complete(intent, new PayOsClient.PaymentLink(intent.request().orderCode(), 10000,
+            dispatch.complete(intent, new PaymentLink(intent.request().orderCode(), 10000,
                     "link-" + orderId, URI.create("https://pay.payos.vn/web/test"), "qr"));
-            dispatch.recordObservation(intent, new PayOsQueryClient.Observation(intent.request().orderCode(), 10000,
+            dispatch.recordObservation(intent, new Observation(intent.request().orderCode(), 10000,
                     "link-" + orderId, "CANCELLED", 0, 10000));
             return intent;
         });
@@ -465,9 +463,9 @@ class SubscriptionCancellationIntegrationTest {
 
     private UUID verifyOrder(UUID orderId) {
         var intent = dispatch.begin(farm, orderId, "cancel-test", URI.create("https://app.example/cancel"), URI.create("https://app.example/return"));
-        dispatch.complete(intent, new PayOsClient.PaymentLink(intent.request().orderCode(), 10000,
+        dispatch.complete(intent, new PaymentLink(intent.request().orderCode(), 10000,
                 "link-" + orderId, URI.create("https://pay.payos.vn/web/test"), "qr"));
-        return settlements.accept("cancel-test", PayOsWebhook.recovered(intent.request().orderCode(),
+        return settlements.accept("cancel-test", PaymentGatewayTestFixtures.recovered(intent.request().orderCode(),
                 10000, "link-" + orderId, "ref-" + orderId)).eventId();
     }
 
@@ -479,9 +477,9 @@ class SubscriptionCancellationIntegrationTest {
             UUID orderId = orders.prepare(farm, UUID.randomUUID().toString(),
                     new PrepareSubscriptionOrderRequest(plan, 0L, Operation.RENEW)).id();
             var intent = dispatch.begin(farm, orderId, "cancel-test", URI.create("https://app.example/cancel"), URI.create("https://app.example/return"));
-            dispatch.complete(intent, new PayOsClient.PaymentLink(intent.request().orderCode(), 10000,
+            dispatch.complete(intent, new PaymentLink(intent.request().orderCode(), 10000,
                     "link-" + orderId, URI.create("https://pay.payos.vn/web/test"), "qr"));
-            return settlements.accept("cancel-test", PayOsWebhook.recovered(intent.request().orderCode(),
+            return settlements.accept("cancel-test", PaymentGatewayTestFixtures.recovered(intent.request().orderCode(),
                     10000, "link-" + orderId, "ref-" + orderId)).eventId();
         } finally {
             SecurityContextHolder.clearContext();

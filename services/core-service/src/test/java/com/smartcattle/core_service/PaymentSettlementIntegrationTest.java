@@ -5,17 +5,18 @@ import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
 import com.smartcattle.core_service.domain.platform.stats.PlatformStatsRepository;
 import com.smartcattle.core_service.domain.platform.stats.RegionalStatsResponse;
-import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest;
+import com.smartcattle.core_service.domain.subscription.dto.PaymentProviderDtos.Observation;
+import com.smartcattle.core_service.domain.subscription.dto.PaymentProviderDtos.PaymentLink;
+import com.smartcattle.core_service.domain.subscription.dto.PaymentProviderDtos.VerifiedPaymentEvent;
 import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest.Operation;
+import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest;
+import com.smartcattle.core_service.domain.subscription.repository.PaymentSettlementRepository;
 import com.smartcattle.core_service.domain.subscription.service.PaymentDispatchService;
 import com.smartcattle.core_service.domain.subscription.service.PaymentReconciliationCoordinator;
 import com.smartcattle.core_service.domain.subscription.service.PaymentSettlementService;
 import com.smartcattle.core_service.domain.subscription.service.SubscriptionChangeActivationService;
 import com.smartcattle.core_service.domain.subscription.service.SubscriptionOrderService;
-import com.smartcattle.core_service.domain.subscription.repository.PaymentSettlementRepository;
-import com.smartcattle.core_service.integration.payment.PayOsClient;
-import com.smartcattle.core_service.integration.payment.PayOsQueryClient;
-import com.smartcattle.core_service.integration.payment.PayOsWebhook;
+import com.smartcattle.core_service.integration.payment.PayOsPaymentEvidence;
 import java.net.URI;
 import java.sql.Timestamp;
 import java.time.Duration;
@@ -36,10 +37,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.init.ScriptUtils;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.init.ScriptUtils;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -92,7 +93,7 @@ class PaymentSettlementIntegrationTest {
                 new PrepareSubscriptionOrderRequest(plan, 0L, Operation.PURCHASE)).id();
         var intent = ledger.begin(farm, order, "test-channel", URI.create("https://app.example/cancel"),
                 URI.create("https://app.example/return"));
-        ledger.complete(intent, new PayOsClient.PaymentLink(intent.request().orderCode(), intent.request().amount(),
+        ledger.complete(intent, new PaymentLink(intent.request().orderCode(), intent.request().amount(),
                 "pay-link", URI.create("https://pay.payos.vn/web/pay-link"), "qr"));
     }
 
@@ -157,7 +158,7 @@ class PaymentSettlementIntegrationTest {
 
     @Test void acceptsSignedBindingAsVerifiedAndDeduplicatesReplay() {
         long code = providerCode();
-        PayOsWebhook event = event(code, "bank-ref-1", 10000, true, "00");
+        VerifiedPaymentEvent event = event(code, "bank-ref-1", 10000, true, "00");
 
         var first = settlements.accept("test-channel", event);
         var replay = settlements.accept("test-channel", event);
@@ -170,7 +171,7 @@ class PaymentSettlementIntegrationTest {
 
     @Test void deduplicatesConcurrentWebhookDelivery() throws Exception {
         long code = providerCode();
-        PayOsWebhook event = event(code, "bank-ref-concurrent", 10000, true, "00");
+        VerifiedPaymentEvent event = event(code, "bank-ref-concurrent", 10000, true, "00");
         ExecutorService executor = Executors.newFixedThreadPool(2);
         try {
             var firstFuture = executor.submit(() -> settlements.accept("test-channel", event));
@@ -194,8 +195,9 @@ class PaymentSettlementIntegrationTest {
 
     @Test void acceptsPaidRecoveryWithProviderReferenceAsSettlementEvidence() {
         var coordinator = new PaymentReconciliationCoordinator(ledger,
-                (orderCode, expectedAmount) -> new PayOsQueryClient.Observation(orderCode, expectedAmount, "pay-link",
-                        "PAID", expectedAmount, 0, "bank-ref-recovery"), settlements);
+                PaymentGatewayTestFixtures.querying("test-channel", (orderCode, expectedAmount) ->
+                        new Observation(orderCode, expectedAmount, "pay-link",
+                                "PAID", expectedAmount, 0, "bank-ref-recovery")), settlements);
 
         var recorded = coordinator.reconcile(farm, order);
         UUID eventId = jdbc.queryForObject("SELECT id FROM subscription_payment_events WHERE subscription_order_id=?",
@@ -229,17 +231,34 @@ class PaymentSettlementIntegrationTest {
         var webhook = settlements.accept("test-channel",
                 event(providerCode(), "bank-ref-recovery-replay", 10000, true, "00"));
 
-        var recovery = settlements.acceptRecovery("test-channel",
-                new PayOsQueryClient.Observation(providerCode(), 10000, "pay-link", "PAID", 10000, 0,
-                        "bank-ref-recovery-replay"));
+        var recovery = settlements.accept("test-channel", PayOsPaymentEvidence.recovered(new Observation(providerCode(), 10000, "pay-link", "PAID", 10000, 0,
+                        "bank-ref-recovery-replay")));
 
         assertThat(recovery.eventId()).isEqualTo(webhook.eventId());
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void recoveryAndWebhookInEitherOrderPublishOnlyOneEntitlementAndReceipt(boolean recoveryFirst) {
+        var recovered = PayOsPaymentEvidence.recovered(new Observation(providerCode(), 10000, "pay-link",
+                "PAID", 10000, 0, "bank-ref-either-order"));
+        var webhook = event(providerCode(), "bank-ref-either-order", 10000, true, "00");
+        var first = settlements.accept("test-channel", recoveryFirst ? recovered : webhook);
+        assertThat(settlements.apply(first.eventId()).state()).isEqualTo("APPLIED");
+        var second = settlements.accept("test-channel", recoveryFirst ? webhook : recovered);
+        assertThat(second.eventId()).isEqualTo(first.eventId());
+        assertThat(settlements.apply(second.eventId()).state()).isEqualTo("APPLIED");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM subscription_payment_settlements WHERE farm_id=?",
+                Integer.class, farm)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_subscriptions WHERE farm_id=? AND status='ACTIVE'",
+                Integer.class, farm)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM email_outbox WHERE idempotency_key=?",
+                Integer.class, "payment-settlement:" + first.settlementId())).isEqualTo(1);
+    }
+
     @Test void rejectsPaidRecoveryWhenProviderReportsAPartialPayment() {
-        assertThatThrownBy(() -> settlements.acceptRecovery("test-channel",
-                new PayOsQueryClient.Observation(providerCode(), 10000, "pay-link", "PAID", 9000, 1000,
-                        "bank-ref-partial")))
+        assertThatThrownBy(() -> settlements.accept("test-channel", PayOsPaymentEvidence.recovered(new Observation(providerCode(), 10000, "pay-link", "PAID", 9000, 1000,
+                        "bank-ref-partial"))))
                 .isInstanceOf(AppException.class);
 
         assertThat(jdbc.queryForObject("SELECT count(*) FROM subscription_payment_settlements", Integer.class))
@@ -247,9 +266,8 @@ class PaymentSettlementIntegrationTest {
     }
 
     @Test void rejectsPaidRecoveryWhenProviderReportsOutstandingAmount() {
-        assertThatThrownBy(() -> settlements.acceptRecovery("test-channel",
-                new PayOsQueryClient.Observation(providerCode(), 10000, "pay-link", "PAID", 10000, 1,
-                        "bank-ref-outstanding")))
+        assertThatThrownBy(() -> settlements.accept("test-channel", PayOsPaymentEvidence.recovered(new Observation(providerCode(), 10000, "pay-link", "PAID", 10000, 1,
+                        "bank-ref-outstanding"))))
                 .isInstanceOf(AppException.class);
 
         assertThat(jdbc.queryForObject("SELECT count(*) FROM subscription_payment_settlements", Integer.class))
@@ -562,7 +580,7 @@ class PaymentSettlementIntegrationTest {
         jdbc.update("UPDATE subscription_orders SET status='RECONCILIATION_REQUIRED',provider_link=NULL WHERE id=?", order);
         var ticket = ledger.begin(farm, order, "test-channel", URI.create("https://app.example/cancel"),
                 URI.create("https://app.example/return"));
-        ledger.recordObservation(ticket, new PayOsQueryClient.Observation(providerCode(), 10000,
+        ledger.recordObservation(ticket, new Observation(providerCode(), 10000,
                 "pay-link", providerStatus, 0, 10000, null));
         var next = orders.prepare(farm, UUID.randomUUID().toString(),
                 new PrepareSubscriptionOrderRequest(plan, 0L, Operation.PURCHASE));
@@ -575,20 +593,20 @@ class PaymentSettlementIntegrationTest {
         jdbc.update("UPDATE subscription_orders SET status='RECONCILIATION_REQUIRED',provider_link=NULL WHERE id=?", order);
         var ticket = ledger.begin(farm, order, "test-channel", URI.create("https://app.example/cancel"),
                 URI.create("https://app.example/return"));
-        ledger.recordObservation(ticket, new PayOsQueryClient.Observation(providerCode(), 10000,
+        ledger.recordObservation(ticket, new Observation(providerCode(), 10000,
                 "pay-link", "EXPIRED", 0, 10000, null));
         orders.prepare(farm, UUID.randomUUID().toString(),
                 new PrepareSubscriptionOrderRequest(plan, 0L, Operation.PURCHASE));
 
-        var partial = ledger.recordObservation(ticket, new PayOsQueryClient.Observation(providerCode(), 10000,
+        var partial = ledger.recordObservation(ticket, new Observation(providerCode(), 10000,
                 "pay-link", "UNDERPAID", 1000, 9000, null));
         assertThat(partial.observation().amountPaid()).isEqualTo(1000);
         assertThat(jdbc.queryForObject("SELECT checkout_resolved_at IS NOT NULL FROM subscription_orders WHERE id=?",
                 Boolean.class, order)).isTrue();
-        var recovered = ledger.recordObservation(ticket, new PayOsQueryClient.Observation(providerCode(), 10000,
+        var recovered = ledger.recordObservation(ticket, new Observation(providerCode(), 10000,
                 "pay-link", "PAID", 10000, 0, "bank-ref-late-recovery"));
         assertThat(recovered.observation().status()).isEqualTo("PAID");
-        var accepted = settlements.acceptRecovery("test-channel", recovered.observation());
+        var accepted = settlements.accept("test-channel", PayOsPaymentEvidence.recovered(recovered.observation()));
         assertThat(settlements.apply(accepted.eventId()).state()).isEqualTo("APPLIED");
         assertThat(settlements.apply(accepted.eventId()).state()).isEqualTo("APPLIED");
     }
@@ -596,7 +614,7 @@ class PaymentSettlementIntegrationTest {
     @Test void terminalObservationWithPartialPaymentDoesNotResolveCheckout() {
         var ticket = ledger.begin(farm, order, "test-channel", URI.create("https://app.example/cancel"),
                 URI.create("https://app.example/return"));
-        ledger.recordObservation(ticket, new PayOsQueryClient.Observation(providerCode(), 10000,
+        ledger.recordObservation(ticket, new Observation(providerCode(), 10000,
                 "pay-link", "CANCELLED", 1000, 9000, null));
         assertThatThrownBy(() -> orders.prepare(farm, UUID.randomUUID().toString(),
                 new PrepareSubscriptionOrderRequest(plan, 0L, Operation.PURCHASE))).isInstanceOf(AppException.class);
@@ -606,7 +624,7 @@ class PaymentSettlementIntegrationTest {
         var accepted = settlements.accept("test-channel", event(providerCode(), "bank-ref-terminal-verified", 10000, true, "00"));
         var ticket = ledger.begin(farm, order, "test-channel", URI.create("https://app.example/cancel"),
                 URI.create("https://app.example/return"));
-        ledger.recordObservation(ticket, new PayOsQueryClient.Observation(providerCode(), 10000,
+        ledger.recordObservation(ticket, new Observation(providerCode(), 10000,
                 "pay-link", "EXPIRED", 0, 10000, null));
         assertThatThrownBy(() -> orders.prepare(farm, UUID.randomUUID().toString(),
                 new PrepareSubscriptionOrderRequest(plan, 0L, Operation.PURCHASE))).isInstanceOf(AppException.class);
@@ -711,7 +729,7 @@ class PaymentSettlementIntegrationTest {
         assertThat(next.id()).isNotEqualTo(order);
 
         // A delayed create-link completion must not resurrect the paid order's uniqueness lock.
-        ledger.complete(originalTicket, new PayOsClient.PaymentLink(originalTicket.request().orderCode(),
+        ledger.complete(originalTicket, new PaymentLink(originalTicket.request().orderCode(),
                 10000, "pay-link", URI.create("https://pay.payos.vn/web/pay-link"), "qr"));
         assertThat(settlements.accept("test-channel", payment).eventId()).isEqualTo(accepted.eventId());
         assertThat(settlements.apply(accepted.eventId()).state()).isEqualTo("APPLIED");
@@ -1093,13 +1111,13 @@ class PaymentSettlementIntegrationTest {
                 new PrepareSubscriptionOrderRequest(selectedPlan, 0L, operation)).id();
         var intent = ledger.begin(farm, prepared, "test-channel", URI.create("https://app.example/cancel"),
                 URI.create("https://app.example/return"));
-        ledger.complete(intent, new PayOsClient.PaymentLink(intent.request().orderCode(), intent.request().amount(),
+        ledger.complete(intent, new PaymentLink(intent.request().orderCode(), intent.request().amount(),
                 "pay-link", URI.create("https://pay.payos.vn/web/pay-link"), "qr"));
         return prepared;
     }
 
-    private PayOsWebhook event(long orderCode, String reference, long amount, boolean success, String providerCode) {
-        return new PayOsWebhook(orderCode, amount, "VND", "pay-link", reference, providerCode, success,
+    private VerifiedPaymentEvent event(long orderCode, String reference, long amount, boolean success, String providerCode) {
+        return new VerifiedPaymentEvent(orderCode, amount, "VND", "pay-link", reference, providerCode, success,
                 "2026-09-14 10:20:30", "hash-" + reference);
     }
 }

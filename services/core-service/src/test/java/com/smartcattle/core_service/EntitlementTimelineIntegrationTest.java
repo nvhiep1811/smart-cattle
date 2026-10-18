@@ -4,8 +4,9 @@ import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
-import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest;
+import com.smartcattle.core_service.domain.subscription.dto.PaymentProviderDtos.PaymentLink;
 import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest.Operation;
+import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.Capability;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.EntitlementPolicy;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.PolicyLimits;
@@ -20,12 +21,10 @@ import com.smartcattle.core_service.domain.subscription.service.SubscriptionOrde
 import com.smartcattle.core_service.domain.subscription.usage.AiQuotaResolver;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiMeter;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiUsagePolicyState;
-import com.smartcattle.core_service.integration.payment.PayOsClient;
-import com.smartcattle.core_service.integration.payment.PayOsWebhook;
 import java.net.URI;
 import java.sql.Timestamp;
-import java.time.Instant;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
@@ -304,7 +303,7 @@ class EntitlementTimelineIntegrationTest {
         var ticket = dispatch.begin(farm, oldOrder, "timeline-channel", URI.create("https://app.example/cancel"),
                 URI.create("https://app.example/return"));
         String link = "timeline-" + oldOrder;
-        dispatch.complete(ticket, new PayOsClient.PaymentLink(ticket.request().orderCode(), 10000, link,
+        dispatch.complete(ticket, new PaymentLink(ticket.request().orderCode(), 10000, link,
                 URI.create("https://pay.example/" + oldOrder), "qr"));
         // Represent an already-dispatched pre-rollout order in this owned fixture only.
         String v1 = "{\"schemaVersion\":1,\"capabilities\":[\"AI_AGENT\"],\"limits\":{\"activeCattle\":50,\"workerSeats\":10}}";
@@ -313,7 +312,7 @@ class EntitlementTimelineIntegrationTest {
         var replay = dispatch.begin(farm, oldOrder, "timeline-channel", URI.create("https://app.example/cancel"),
                 URI.create("https://app.example/return"));
         assertThat(replay.token()).isEqualTo(ticket.token());
-        UUID event = settlements.accept("timeline-channel", PayOsWebhook.recovered(ticket.request().orderCode(),
+        UUID event = settlements.accept("timeline-channel", PaymentGatewayTestFixtures.recovered(ticket.request().orderCode(),
                 10000, link, "timeline-ref-" + oldOrder)).eventId();
         settlements.apply(event); settlements.apply(event);
         var legacy = quotas.resolve(farm, AiMeter.AGENT, FUTURE_END);
@@ -353,8 +352,8 @@ class EntitlementTimelineIntegrationTest {
     private UUID verify(UUID order) {
         var intent = dispatch.begin(farm, order, "timeline-channel", URI.create("https://app.example/cancel"), URI.create("https://app.example/return"));
         String link = "timeline-" + order;
-        dispatch.complete(intent, new PayOsClient.PaymentLink(intent.request().orderCode(), 10000, link, URI.create("https://pay.example/" + order), "qr"));
-        return settlements.accept("timeline-channel", PayOsWebhook.recovered(intent.request().orderCode(), 10000, link, "timeline-ref-" + order)).eventId();
+        dispatch.complete(intent, new PaymentLink(intent.request().orderCode(), 10000, link, URI.create("https://pay.example/" + order), "qr"));
+        return settlements.accept("timeline-channel", PaymentGatewayTestFixtures.recovered(intent.request().orderCode(), 10000, link, "timeline-ref-" + order)).eventId();
     }
 
     private long countTerms() { return jdbc.queryForObject("SELECT count(*) FROM farm_entitlement_terms WHERE farm_id=?", Long.class, farm); }

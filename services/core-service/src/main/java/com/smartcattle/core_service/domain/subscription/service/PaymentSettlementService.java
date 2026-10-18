@@ -4,8 +4,7 @@ import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.subscription.dto.PaymentSettlementDto;
 import com.smartcattle.core_service.domain.subscription.repository.PaymentSettlementRepository;
-import com.smartcattle.core_service.integration.payment.PayOsQueryClient;
-import com.smartcattle.core_service.integration.payment.PayOsWebhook;
+import com.smartcattle.core_service.domain.subscription.dto.PaymentProviderDtos.VerifiedPaymentEvent;
 import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -21,7 +20,7 @@ public class PaymentSettlementService {
     private final PaymentReceiptEmailPublisher receipts;
 
     @Transactional
-    public PaymentSettlementDto accept(String channel, PayOsWebhook event) {
+    public PaymentSettlementDto accept(String channel, VerifiedPaymentEvent event) {
         if (channel == null || !channel.matches("[A-Za-z0-9._:-]{1,128}") || event == null) {
             throw new AppException(ErrorCode.INVALID_INPUT);
         }
@@ -34,7 +33,7 @@ public class PaymentSettlementService {
         UUID orderId = binding.map(b -> b.orderId()).orElse(null);
         String state = "UNMATCHED";
         String reason = null;
-        if (!event.success() || !"00".equals(event.providerCode())) {
+        if (!event.success()) {
             state = "REJECTED";
             reason = "Provider did not report a successful payment";
         } else if (binding.isPresent()) {
@@ -67,7 +66,7 @@ public class PaymentSettlementService {
     }
 
     private PaymentSettlementDto existingOrConflict(PaymentSettlementRepository.ExistingEvent existing,
-                                                    PayOsWebhook event) {
+                                                    VerifiedPaymentEvent event) {
         if (existing.orderCode() != event.orderCode() || existing.amount() != event.amount()
                 || !Objects.equals(existing.currency(), event.currency())
                 || !Objects.equals(existing.paymentLinkId(), event.paymentLinkId())
@@ -77,17 +76,6 @@ public class PaymentSettlementService {
             throw new AppException(ErrorCode.CONFLICT, "Provider reference was reused with different payment data");
         }
         return existing.result();
-    }
-
-    @Transactional
-    public PaymentSettlementDto acceptRecovery(String channel, PayOsQueryClient.Observation observation) {
-        if (observation == null || !"PAID".equals(observation.status()) || observation.reference() == null
-                || observation.reference().isBlank() || observation.amountPaid() != observation.amount()
-                || observation.amountRemaining() != 0) {
-            throw new AppException(ErrorCode.CONFLICT, "Provider recovery is not a fully settled payment");
-        }
-        return accept(channel, PayOsWebhook.recovered(observation.orderCode(), observation.amount(),
-                observation.paymentLinkId(), observation.reference()));
     }
 
     @Transactional

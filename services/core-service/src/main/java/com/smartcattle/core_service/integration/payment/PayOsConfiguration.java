@@ -6,6 +6,9 @@ import com.smartcattle.core_service.domain.subscription.service.PaymentDispatchC
 import com.smartcattle.core_service.domain.subscription.service.PaymentDispatchService;
 import com.smartcattle.core_service.domain.subscription.service.PaymentReconciliationCoordinator;
 import com.smartcattle.core_service.domain.subscription.service.PaymentSettlementService;
+import com.smartcattle.core_service.domain.subscription.gateway.PaymentGateway;
+import com.smartcattle.core_service.domain.subscription.gateway.PaymentGatewayRegistry;
+import java.util.List;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -15,6 +18,17 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties({PayOsProperties.class, PayOsReconciliationProperties.class})
 public class PayOsConfiguration {
+    @Bean
+    public PaymentGatewayRegistry paymentGatewayRegistry(List<PaymentGateway> gateways, PayOsProperties properties) {
+        return new PaymentGatewayRegistry(gateways, properties.channel());
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = "app.payos.enabled", havingValue = "true")
+    public PayOsPaymentGateway payOsPaymentGateway(HttpPayOsClient client, PayOsProperties properties) {
+        return new PayOsPaymentGateway(properties.channel(), client, client);
+    }
+
     @Bean(destroyMethod = "close")
     @ConditionalOnProperty(name = "app.payos.enabled", havingValue = "true")
     public HttpPayOsClient payOsClient(PayOsProperties properties) {
@@ -24,15 +38,15 @@ public class PayOsConfiguration {
     @Bean
     @ConditionalOnProperty(name = "app.payos.enabled", havingValue = "true")
     public PaymentDispatchCoordinator paymentDispatchCoordinator(PaymentDispatchService ledger,
-            HttpPayOsClient client, PayOsProperties properties) {
-        return new PaymentDispatchCoordinator(ledger, client, properties.channel(), properties.cancelUri(), properties.returnUri());
+            PaymentGatewayRegistry gateways, PayOsProperties properties) {
+        return new PaymentDispatchCoordinator(ledger, gateways, properties.cancelUri(), properties.returnUri());
     }
 
     @Bean
     @ConditionalOnProperty(name = "app.payos.enabled", havingValue = "true")
     public PaymentReconciliationCoordinator paymentReconciliationCoordinator(PaymentDispatchService ledger,
-            HttpPayOsClient client, PaymentSettlementService settlements) {
-        return new PaymentReconciliationCoordinator(ledger, client, settlements);
+            PaymentGatewayRegistry gateways, PaymentSettlementService settlements) {
+        return new PaymentReconciliationCoordinator(ledger, gateways, settlements);
     }
 
     @Bean

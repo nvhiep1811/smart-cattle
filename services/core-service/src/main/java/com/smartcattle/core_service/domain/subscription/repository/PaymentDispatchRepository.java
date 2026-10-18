@@ -1,9 +1,11 @@
 package com.smartcattle.core_service.domain.subscription.repository;
 
+import com.smartcattle.core_service.domain.subscription.dto.PaymentProviderDtos.CreateLink;
+import com.smartcattle.core_service.domain.subscription.dto.PaymentProviderDtos.PaymentLink;
+import com.smartcattle.core_service.domain.subscription.dto.PaymentProviderDtos.Observation;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartcattle.core_service.domain.subscription.dto.PaymentDispatchDtos.Ticket;
-import com.smartcattle.core_service.integration.payment.PayOsClient;
-import com.smartcattle.core_service.integration.payment.PayOsQueryClient;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Duration;
@@ -30,21 +32,21 @@ public class PaymentDispatchRepository {
                 String link = rs.getString("provider_link");
                 String observation = rs.getString("provider_observation");
                 return new Ticket(farm, order, rs.getObject("dispatch_token", UUID.class), rs.getString("provider_channel"),
-                        false, rs.getString("status"), request == null ? null : json.readValue(request, PayOsClient.CreateLink.class),
-                        link == null ? null : json.readValue(link, PayOsClient.PaymentLink.class),
-                        observation == null ? null : json.readValue(observation, PayOsQueryClient.Observation.class));
+                        false, rs.getString("status"), request == null ? null : json.readValue(request, CreateLink.class),
+                        link == null ? null : json.readValue(link, PaymentLink.class),
+                        observation == null ? null : json.readValue(observation, Observation.class));
             } catch (Exception failure) { throw new SQLException("Invalid stored payment dispatch", failure); }
         }, farm, order).getFirst();
     }
 
-    public void begin(UUID farm, UUID order, UUID token, String channel, PayOsClient.CreateLink request) {
+    public void begin(UUID farm, UUID order, UUID token, String channel, CreateLink request) {
         jdbc.update("""
             UPDATE subscription_orders SET status='CREATING',provider_order_code=?,provider_channel=?,dispatch_token=?,
                 dispatched_at=?,provider_request=?::jsonb WHERE farm_id=? AND id=? AND status='PREPARED'
             """, request.orderCode(), channel, token, Timestamp.from(Instant.now()), encode(request), farm, order);
     }
 
-    public void finish(Ticket ticket, PayOsClient.PaymentLink link) {
+    public void finish(Ticket ticket, PaymentLink link) {
         jdbc.update("""
             UPDATE subscription_orders SET status=?,provider_link=?::jsonb
             WHERE farm_id=? AND id=? AND dispatch_token=? AND status IN ('CREATING','RECONCILIATION_REQUIRED')
@@ -52,7 +54,7 @@ public class PaymentDispatchRepository {
                 ticket.farmId(), ticket.orderId(), ticket.token());
     }
 
-    public void recordObservation(Ticket ticket, PayOsQueryClient.Observation observation) {
+    public void recordObservation(Ticket ticket, Observation observation) {
         jdbc.update("""
             UPDATE subscription_orders SET provider_observation=evidence.body,reconciliation_checked_at=now(),
                 checkout_resolved_at=CASE WHEN

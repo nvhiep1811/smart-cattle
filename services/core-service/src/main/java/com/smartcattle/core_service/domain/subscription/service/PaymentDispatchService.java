@@ -1,7 +1,9 @@
 package com.smartcattle.core_service.domain.subscription.service;
 
-import com.smartcattle.core_service.integration.payment.PayOsClient;
-import com.smartcattle.core_service.integration.payment.PayOsQueryClient;
+import com.smartcattle.core_service.domain.subscription.dto.PaymentProviderDtos.CreateLink;
+import com.smartcattle.core_service.domain.subscription.dto.PaymentProviderDtos.PaymentLink;
+import com.smartcattle.core_service.domain.subscription.dto.PaymentProviderDtos.Observation;
+
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
@@ -46,14 +48,14 @@ public class PaymentDispatchService {
         catch (ArithmeticException invalid) { throw new AppException(ErrorCode.INVALID_INPUT); }
         if (amount <= 0 || amount > 9007199254740991L || !"VND".equals(current.offer().currency())
                 || current.expiresAt().getEpochSecond() > Integer.MAX_VALUE) throw new AppException(ErrorCode.INVALID_INPUT);
-        var request = new PayOsClient.CreateLink(dispatches.nextCode(), amount, "SMARTCATT", cancelUrl, returnUrl, current.expiresAt());
+        var request = new CreateLink(dispatches.nextCode(), amount, "SMARTCATT", cancelUrl, returnUrl, current.expiresAt());
         UUID token = UUID.randomUUID();
         dispatches.begin(farm, order, token, channel, request);
         return new Ticket(farm, order, token, channel, true, "CREATING", request, null, null);
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public Ticket complete(Ticket ticket, PayOsClient.PaymentLink link) {
+    public Ticket complete(Ticket ticket, PaymentLink link) {
         Ticket stored = lockTicket(ticket);
         if (link == null || link.orderCode() != stored.request().orderCode() || link.amount() != stored.request().amount()) {
             throw new AppException(ErrorCode.CONFLICT, "Payment response does not match dispatch");
@@ -83,7 +85,7 @@ public class PaymentDispatchService {
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public Ticket recordObservation(Ticket ticket, PayOsQueryClient.Observation observation) {
+    public Ticket recordObservation(Ticket ticket, Observation observation) {
         Ticket stored = lockTicket(ticket);
         validateObservation(stored, observation);
         if (stored.link() != null && !stored.link().paymentLinkId().equals(observation.paymentLinkId())) {
@@ -121,7 +123,7 @@ public class PaymentDispatchService {
                 && uri.getUserInfo() == null && uri.getFragment() == null && (uri.getPort() == -1 || uri.getPort() == 443);
     }
 
-    private void validateObservation(Ticket stored, PayOsQueryClient.Observation observation) {
+    private void validateObservation(Ticket stored, Observation observation) {
         if (observation == null || observation.orderCode() != stored.request().orderCode()
                 || observation.amount() != stored.request().amount() || observation.paymentLinkId() == null
                 || observation.paymentLinkId().isBlank()

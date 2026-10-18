@@ -4,14 +4,14 @@ import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
-import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest;
+import com.smartcattle.core_service.domain.subscription.dto.PaymentProviderDtos.Observation;
+import com.smartcattle.core_service.domain.subscription.dto.PaymentProviderDtos.PaymentLink;
 import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest.Operation;
+import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest;
 import com.smartcattle.core_service.domain.subscription.service.PaymentDispatchCoordinator;
 import com.smartcattle.core_service.domain.subscription.service.PaymentDispatchService;
 import com.smartcattle.core_service.domain.subscription.service.PaymentReconciliationCoordinator;
 import com.smartcattle.core_service.domain.subscription.service.SubscriptionOrderService;
-import com.smartcattle.core_service.integration.payment.PayOsClient;
-import com.smartcattle.core_service.integration.payment.PayOsQueryClient;
 import java.net.URI;
 import java.util.List;
 import java.util.UUID;
@@ -103,10 +103,10 @@ class SubscriptionAdmissionRaceIntegrationTest {
             order = prepare();
             var ticket = ledger.begin(farm, order, "race", CANCEL, RETURN);
             jdbc.update("UPDATE farms SET status='SUSPENDED' WHERE id=?", farm);
-            var link = new PayOsClient.PaymentLink(ticket.request().orderCode(), 10000, "race-link",
+            var link = new PaymentLink(ticket.request().orderCode(), 10000, "race-link",
                     URI.create("https://pay.payos.vn/web/race-link"), "qr");
             assertThat(ledger.complete(ticket, link).status()).isEqualTo("PENDING");
-            var observation = new PayOsQueryClient.Observation(ticket.request().orderCode(), 10000,
+            var observation = new Observation(ticket.request().orderCode(), 10000,
                     "race-link", "PAID", 10000, 0);
             assertThat(ledger.recordObservation(ticket, observation).observation().status()).isEqualTo("PAID");
             return null;
@@ -139,7 +139,7 @@ class SubscriptionAdmissionRaceIntegrationTest {
             order = prepare();
             if (entry == Entry.RECONCILE || entry == Entry.DISPATCH_REPLAY) {
                 var ticket = ledger.begin(farm, order, "race", CANCEL, RETURN);
-                if (entry == Entry.DISPATCH_REPLAY) ledger.complete(ticket, new PayOsClient.PaymentLink(
+                if (entry == Entry.DISPATCH_REPLAY) ledger.complete(ticket, new PaymentLink(
                         ticket.request().orderCode(), 10000, "race-link", URI.create("https://pay.payos.vn/web/race-link"), "qr"));
             }
             return null;
@@ -160,15 +160,15 @@ class SubscriptionAdmissionRaceIntegrationTest {
                     try {
                         switch (entry) {
                             case PREPARE, PREPARE_REPLAY -> prepare();
-                            case DISPATCH, DISPATCH_REPLAY -> new PaymentDispatchCoordinator(ledger, request -> {
+                            case DISPATCH, DISPATCH_REPLAY -> new PaymentDispatchCoordinator(ledger, PaymentGatewayTestFixtures.creating("race", request -> {
                                 providerCalls.incrementAndGet();
-                                return new PayOsClient.PaymentLink(request.orderCode(), request.amount(), "race-link",
+                                return new PaymentLink(request.orderCode(), request.amount(), "race-link",
                                         URI.create("https://pay.payos.vn/web/race-link"), "qr");
-                            }, "race", CANCEL, RETURN).dispatch(farm, order);
-                            case RECONCILE -> new PaymentReconciliationCoordinator(ledger, (code, amount) -> {
+                            }), CANCEL, RETURN).dispatch(farm, order);
+                            case RECONCILE -> new PaymentReconciliationCoordinator(ledger, PaymentGatewayTestFixtures.querying("race", (code, amount) -> {
                                 providerCalls.incrementAndGet();
-                                return new PayOsQueryClient.Observation(code, amount, "race-link", "PAID", amount, 0);
-                            }).reconcile(farm, order);
+                                return new Observation(code, amount, "race-link", "PAID", amount, 0);
+                            })).reconcile(farm, order);
                         }
                         return null;
                     } catch (AppException failure) { return failure.getErrorCode(); }

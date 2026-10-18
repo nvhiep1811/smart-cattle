@@ -1,5 +1,7 @@
 package com.smartcattle.core_service.domain.subscription.repository;
 
+import com.smartcattle.core_service.domain.subscription.dto.PaymentProviderDtos.VerifiedPaymentEvent;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartcattle.core_service.domain.subscription.dto.ServicePlanDto;
@@ -8,7 +10,6 @@ import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionO
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.PolicySnapshot;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.PolicyState;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementPolicyCodec;
-import com.smartcattle.core_service.integration.payment.PayOsWebhook;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -27,7 +28,7 @@ public class PaymentSettlementRepository {
     private final ObjectMapper json;
     private final EntitlementPolicyCodec policies;
 
-    public Optional<ExistingEvent> findDuplicate(String channel, PayOsWebhook event) {
+    public Optional<ExistingEvent> findDuplicate(String channel, VerifiedPaymentEvent event) {
         return jdbc.query("""
                 SELECT e.id,e.subscription_order_id,e.state,s.id AS settlement_id,e.provider_order_code,
                        e.amount,e.currency,e.payment_link_id,e.provider_reference,e.provider_code,
@@ -51,7 +52,7 @@ public class PaymentSettlementRepository {
                 """, (rs, row) -> binding(rs), channel, orderCode).stream().findFirst();
     }
 
-    public UUID insertEvent(String channel, PayOsWebhook event, String state, UUID orderId, String reason) {
+    public UUID insertEvent(String channel, VerifiedPaymentEvent event, String state, UUID orderId, String reason) {
         UUID id = UUID.randomUUID();
         int inserted = jdbc.update("""
                 INSERT INTO subscription_payment_events(id,provider_channel,event_hash,provider_order_code,

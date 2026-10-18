@@ -1,26 +1,27 @@
 package com.smartcattle.core_service;
 
+
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
+import com.smartcattle.core_service.domain.farm.repository.DefaultSubscriptionRepository;
+import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.EnforcementMode;
+import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.PolicyState;
+import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementPolicyCodec;
+import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementReadinessRepository;
+import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementReadinessService;
+import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementResolver;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementTermRepository;
+import com.smartcattle.core_service.domain.subscription.entitlement.LegacyEntitlementReviewRepository;
+import com.smartcattle.core_service.domain.subscription.entitlement.LegacyEntitlementReviewService;
+import com.smartcattle.core_service.domain.subscription.entitlement.SubscriptionPolicyProperties;
 import com.smartcattle.core_service.domain.subscription.repository.PaymentSettlementRepository;
+import com.smartcattle.core_service.domain.subscription.repository.SubscriptionEntitlementRepository;
 import com.smartcattle.core_service.domain.subscription.service.PaymentReceiptEmailPublisher;
 import com.smartcattle.core_service.domain.subscription.service.PaymentSettlementService;
 import com.smartcattle.core_service.domain.subscription.service.SubscriptionEntitlementService;
 import com.smartcattle.core_service.domain.subscription.service.SubscriptionLifecycleEmailPublisher;
-import com.smartcattle.core_service.integration.payment.PayOsWebhook;
-import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.PolicyState;
-import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementPolicyCodec;
-import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementReadinessService;
-import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementResolver;
-import com.smartcattle.core_service.domain.subscription.entitlement.LegacyEntitlementReviewService;
-import com.smartcattle.core_service.domain.subscription.entitlement.LegacyEntitlementReviewRepository;
-import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementReadinessRepository;
-import com.smartcattle.core_service.domain.subscription.repository.SubscriptionEntitlementRepository;
-import com.smartcattle.core_service.domain.subscription.entitlement.SubscriptionPolicyProperties;
-import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.EnforcementMode;
-import com.smartcattle.core_service.domain.farm.repository.DefaultSubscriptionRepository;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.UUID;
@@ -28,11 +29,11 @@ import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -223,7 +224,7 @@ class LegacyEntitlementCoverageIntegrationTest {
         UUID order = order(cutoff.minusSeconds(60), cutoff.minusSeconds(30));
         PaymentSettlementService payments = payments();
         long code = jdbc.queryForObject("SELECT provider_order_code FROM subscription_orders WHERE id=?", Long.class, order);
-        UUID event = tx().execute(status -> payments.accept("legacy-test", PayOsWebhook.recovered(code,120000,"legacy-link","legacy-reference")).eventId());
+        UUID event = tx().execute(status -> payments.accept("legacy-test", PaymentGatewayTestFixtures.recovered(code,120000,"legacy-link","legacy-reference")).eventId());
         tx().executeWithoutResult(status -> payments.markRetryable(event,"Fixture: retry before rollout"));
         migrate(null);
         tx().executeWithoutResult(status -> payments.apply(event));
@@ -241,7 +242,7 @@ class LegacyEntitlementCoverageIntegrationTest {
         migrate(null);
         PaymentSettlementService payments = payments();
         long code = jdbc.queryForObject("SELECT provider_order_code FROM subscription_orders WHERE id=?", Long.class, order);
-        UUID event = tx().execute(status -> payments.accept("legacy-test", PayOsWebhook.recovered(code,120000,"new-link","new-reference")).eventId());
+        UUID event = tx().execute(status -> payments.accept("legacy-test", PaymentGatewayTestFixtures.recovered(code,120000,"new-link","new-reference")).eventId());
         assertThatThrownBy(() -> tx().executeWithoutResult(status -> payments.apply(event))).isInstanceOf(AppException.class);
         tx().executeWithoutResult(status -> payments.markRetryable(event,"Policy reconciliation required"));
         assertThat(jdbc.queryForObject("SELECT status FROM subscription_payment_settlements", String.class)).isEqualTo("RETRYABLE");
@@ -255,7 +256,7 @@ class LegacyEntitlementCoverageIntegrationTest {
         jdbc.update("UPDATE subscription_orders SET entitlement_policy_origin='LEGACY_COMPAT' WHERE id=?", order);
         PaymentSettlementService payments = payments();
         long code = jdbc.queryForObject("SELECT provider_order_code FROM subscription_orders WHERE id=?", Long.class, order);
-        UUID event = tx().execute(status -> payments.accept("legacy-test", PayOsWebhook.recovered(code,120000,"fake-link","fake-reference")).eventId());
+        UUID event = tx().execute(status -> payments.accept("legacy-test", PaymentGatewayTestFixtures.recovered(code,120000,"fake-link","fake-reference")).eventId());
         assertThatThrownBy(() -> tx().executeWithoutResult(status -> payments.apply(event))).isInstanceOf(AppException.class);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_entitlement_terms", Integer.class)).isZero();
     }
@@ -292,7 +293,7 @@ class LegacyEntitlementCoverageIntegrationTest {
         jdbc.update("UPDATE subscription_orders SET plan_id=?,operation='CHANGE',status='PENDING',provider_link='{}',offer=jsonb_set(offer,'{id}',to_jsonb(?::text)) WHERE id=?", next, next.toString(), paidChange);
         PaymentSettlementService payments = payments();
         long changeCode = jdbc.queryForObject("SELECT provider_order_code FROM subscription_orders WHERE id=?", Long.class, paidChange);
-        UUID changeEvent = tx().execute(status -> payments.accept("legacy-test", PayOsWebhook.recovered(changeCode,120000,"paid-change-link","paid-change-reference")).eventId());
+        UUID changeEvent = tx().execute(status -> payments.accept("legacy-test", PaymentGatewayTestFixtures.recovered(changeCode,120000,"paid-change-link","paid-change-reference")).eventId());
         // This fixture deliberately represents V73 data, before resolution-marker
         // columns exist. Seed its historical APPLIED evidence before upgrading;
         // current application repositories must only run against the current schema.
@@ -314,7 +315,7 @@ class LegacyEntitlementCoverageIntegrationTest {
                     entitlement_policy_snapshot=(SELECT entitlement_policy FROM service_plans WHERE id=?) WHERE id=?
                 """, subscription, Timestamp.from(boundary), plan, renewal);
         long renewCode = jdbc.queryForObject("SELECT provider_order_code FROM subscription_orders WHERE id=?", Long.class, renewal);
-        UUID renewalEvent = tx().execute(status -> payments.accept("legacy-test", PayOsWebhook.recovered(renewCode,120000,"renew-link","renew-reference")).eventId());
+        UUID renewalEvent = tx().execute(status -> payments.accept("legacy-test", PaymentGatewayTestFixtures.recovered(renewCode,120000,"renew-link","renew-reference")).eventId());
         tx().executeWithoutResult(status -> payments.apply(renewalEvent));
         assertThatCode(this::review).doesNotThrowAnyException();
         var resolver = new EntitlementResolver(jdbc, new EntitlementPolicyCodec());
@@ -335,7 +336,7 @@ class LegacyEntitlementCoverageIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_entitlement_terms", Integer.class)).isZero();
         PaymentSettlementService payments = payments();
         long code = jdbc.queryForObject("SELECT provider_order_code FROM subscription_orders WHERE id=?", Long.class, order);
-        UUID event = tx().execute(status -> payments.accept("legacy-test", PayOsWebhook.recovered(code,120000,"late-link","late-reference")).eventId());
+        UUID event = tx().execute(status -> payments.accept("legacy-test", PaymentGatewayTestFixtures.recovered(code,120000,"late-link","late-reference")).eventId());
         tx().executeWithoutResult(status -> payments.apply(event));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_entitlement_terms", Integer.class)).isEqualTo(1);
         assertThat(readiness().validate().ready()).isTrue();

@@ -3,22 +3,25 @@ package com.smartcattle.core_service;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
-import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest;
+import com.smartcattle.core_service.domain.subscription.dto.PaymentProviderDtos.CreateLink;
+import com.smartcattle.core_service.domain.subscription.dto.PaymentProviderDtos.Observation;
+import com.smartcattle.core_service.domain.subscription.dto.PaymentProviderDtos.PaymentLink;
 import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest.Operation;
+import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest;
 import com.smartcattle.core_service.domain.subscription.service.PaymentDispatchCoordinator;
 import com.smartcattle.core_service.domain.subscription.service.PaymentDispatchService;
 import com.smartcattle.core_service.domain.subscription.service.PaymentReconciliationCoordinator;
 import com.smartcattle.core_service.domain.subscription.service.SubscriptionOrderService;
-import com.smartcattle.core_service.integration.payment.PayOsClient;
 import com.smartcattle.core_service.integration.payment.PayOsClientException;
-import com.smartcattle.core_service.integration.payment.PayOsQueryClient;
 import java.net.URI;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BiFunction;
+import java.util.function.Function;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,7 +31,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
@@ -44,6 +49,7 @@ class PaymentDispatchIntegrationTest {
     @Autowired UserRepository users;
     @Autowired SubscriptionOrderService orders;
     @Autowired PaymentDispatchService ledger;
+    @Autowired PlatformTransactionManager transactionManager;
     private UUID farm;
     private UUID plan;
     private UUID order;
@@ -83,25 +89,39 @@ class PaymentDispatchIntegrationTest {
         if (owner != null) users.deleteById(owner.getId());
     }
 
-    private PaymentDispatchCoordinator coordinator(PayOsClient provider) {
-        return new PaymentDispatchCoordinator(ledger, provider, "test-channel", CANCEL, RETURN);
+    private PaymentDispatchCoordinator coordinator(Function<CreateLink, PaymentLink> provider) {
+        return new PaymentDispatchCoordinator(ledger, PaymentGatewayTestFixtures.creating("test-channel", provider), CANCEL, RETURN);
     }
 
-    private PaymentReconciliationCoordinator reconciler(PayOsQueryClient provider) {
-        return new PaymentReconciliationCoordinator(ledger, provider);
+    private PaymentReconciliationCoordinator reconciler(BiFunction<Long, Long, Observation> provider) {
+        return new PaymentReconciliationCoordinator(ledger, PaymentGatewayTestFixtures.querying("test-channel", provider));
     }
 
-    private PayOsQueryClient.Observation observation(long orderCode, long amount, String status) {
+    private Observation observation(long orderCode, long amount, String status) {
         return observation(orderCode, amount, "recovered-link", status);
     }
 
-    private PayOsQueryClient.Observation observation(long orderCode, long amount, String linkId, String status) {
-        return new PayOsQueryClient.Observation(orderCode, amount, linkId, status, 10000, 0);
+    private Observation observation(long orderCode, long amount, String linkId, String status) {
+        return new Observation(orderCode, amount, linkId, status, 10000, 0);
     }
 
-    private PayOsClient.PaymentLink link(PayOsClient.CreateLink request) {
-        return new PayOsClient.PaymentLink(request.orderCode(), request.amount(), "test-link",
+    private PaymentLink link(CreateLink request) {
+        return new PaymentLink(request.orderCode(), request.amount(), "test-link",
                 URI.create("https://pay.payos.vn/web/test-link"), "qr-test");
+    }
+
+    @Test void reconciliationRejectsCallerTransactionBeforeProviderIo() {
+        ledger.begin(farm, order, "test-channel", CANCEL, RETURN);
+        AtomicInteger calls = new AtomicInteger();
+        var provider = reconciler((code, amount) -> {
+            calls.incrementAndGet();
+            return observation(code, amount, "PENDING");
+        });
+        var transaction = new TransactionTemplate(transactionManager);
+        assertThatThrownBy(() -> transaction.executeWithoutResult(status -> provider.reconcile(farm, order)))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("outside caller transaction");
+        assertThat(calls).hasValue(0);
     }
 
     @Test void ambiguousPreparedOfferCannotAllocateProviderIdentity() {
@@ -143,7 +163,7 @@ class PaymentDispatchIntegrationTest {
 
     @Test void uncertainOutcomeSurvivesRestartAndLocalExpiryWithoutRedispatch() {
         AtomicInteger calls = new AtomicInteger();
-        PayOsClient failure = request -> { calls.incrementAndGet(); throw new PayOsClientException(PayOsClientException.Reason.UNKNOWN_OUTCOME); };
+        Function<CreateLink, PaymentLink> failure = request -> { calls.incrementAndGet(); throw new PayOsClientException(PayOsClientException.Reason.UNKNOWN_OUTCOME); };
         assertThatCode(() -> {
             var result = coordinator(failure).dispatch(farm, order);
             assertThat(result.status()).isEqualTo("RECONCILIATION_REQUIRED");
@@ -217,7 +237,7 @@ class PaymentDispatchIntegrationTest {
         AtomicInteger calls = new AtomicInteger();
         var bad = coordinator(request -> {
             calls.incrementAndGet();
-            return new PayOsClient.PaymentLink(request.orderCode(), request.amount() + 1, "bad", RETURN, "bad");
+            return new PaymentLink(request.orderCode(), request.amount() + 1, "bad", RETURN, "bad");
         });
         assertThatThrownBy(() -> bad.dispatch(farm, order)).isInstanceOf(AppException.class);
         assertThat(jdbc.queryForObject("SELECT status FROM subscription_orders WHERE id=?", String.class, order)).isEqualTo("CREATING");
@@ -292,7 +312,7 @@ class PaymentDispatchIntegrationTest {
     @Test void doesNotQueryProviderAgainWithinThePersistedReconciliationCooldown() {
         ledger.begin(farm, order, "test-channel", CANCEL, RETURN);
         AtomicInteger calls = new AtomicInteger();
-        PayOsQueryClient provider = (orderCode, amount) -> {
+        BiFunction<Long, Long, Observation> provider = (orderCode, amount) -> {
             calls.incrementAndGet();
             return observation(orderCode, amount, "PAID");
         };
@@ -306,7 +326,7 @@ class PaymentDispatchIntegrationTest {
 
     @Test void mismatchedProviderObservationCannotBePersisted() {
         var intent = ledger.begin(farm, order, "test-channel", CANCEL, RETURN);
-        assertThatThrownBy(() -> reconciler((orderCode, amount) -> new PayOsQueryClient.Observation(
+        assertThatThrownBy(() -> reconciler((orderCode, amount) -> new Observation(
                 orderCode + 1, amount, "recovered-link", "PAID", 10000, 0)).reconcile(farm, order))
                 .isInstanceOf(AppException.class);
         assertThat(jdbc.queryForObject("SELECT provider_observation FROM subscription_orders WHERE id=?", Object.class, order)).isNull();
