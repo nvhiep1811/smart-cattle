@@ -120,8 +120,26 @@ Only complete valid usage plus a matching currently effective entry yields an es
 4. Keep additive V104–V107 schemas, historical Agent conversations, grants, proposals and audit. Do not run Flyway clean, drop tables or rewrite applied migrations.
 5. Verify the ordinary Agent/REST path and the intended disabled surfaces. Record denied requests, data preservation and artifact/config revisions before closing the incident.
 
+For V110 growth/movement SELF proposals, follow the [additional reader/drain constraints](../api/cattle-action-proposals-handoff.md#triển-khai-và-rollback).
+Keep V108–V110 as well. Once new command rows exist (even terminal), a pre-V110 binary cannot parse them;
+do not downgrade blindly or delete proposal/audit data. Preserve a compatible reader and roll forward or prepare a reviewed compatibility release.
+
 ## Verified backend / remaining activation gates
 
+- Latest extension A–D gate (18/10): full Core/package passed3234 executed cases,26 explicit opt-in skips,0failures/errors; the exact new Core JAR passed Java21 OFF/stateless/session-Apps/BYOK fixtures. Core→FastAPI/classifier2/2 also passed separately. Use the [current hashes and evidence boundaries](../api/mcp-session-apps-handoff.md#gate-cuối-nhóm-d--18102026); the older checkpoints below are historical, not the latest artifact. Test checkouts must contain no root/Core dotenv and must include Core scripts/wrapper, not just src/POM. This verification did not restart or certify the developer's Core container.
 - Phase 4 human approval/roles/expiry/revocation/concurrency and final broader Agent/quota/Gateway/MCP regression passed. Final related suite: 708 executed, 6 live skips, zero failures/errors.
 - Post-review usage fix passed wire fixtures; Core/validator package and the new Java21 runtime artifact passed. Separate actual Vision regression evidence and exact limits are in `docs/api/ai-gateway-mcp-handoff.md` and Phase 5 ledger.
 - Actual operator TLS/client/provider setup and FE/mobile testing where applicable. These are deployment/integration gates, not claimed from local fixture results.
+# Delegated extension
+
+The optional Worker→Owner flow has a separate [runbook](delegated-approval-runbook.md).
+MCP can remain OFF; native Core TLS and matching REST/probe topology must be configured
+explicitly. Historical verification in this document does not certify that extension.
+
+## Optional session / Apps transport
+
+See [session, Apps and URL navigation](../api/mcp-session-apps-handoff.md) for flags,
+protocol lifecycle/capacity, owning-node affinity, native-map reclamation, drain/reconnect
+and rollback. This is not a distributed-session release or inline client authorization.
+For transport incidents disable the session/UI flags only with client reinitialization;
+for authority incidents disable the affected MCP/Write/Approval surface, not merely its view.

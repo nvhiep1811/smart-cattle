@@ -4,6 +4,17 @@ Tài liệu này là điểm bắt đầu khi tích hợp FE với Core API. [Op
 
 ## Lưu ý bảo mật khi tích hợp
 
+MCP có [session, Apps preview và URL navigation tùy chọn](mcp-session-apps-handoff.md),
+mặc định OFF. View/Accept của AI client không phê duyệt; quyết định vẫn qua phiên Core và CSRF.
+
+AI Agent có [BYOK/Hybrid theo trang trại](ai-byok-hybrid-handoff.md) và
+[OpenAPI quản lý key](openapi-ai-credentials-v1.yaml). Owner nhập key qua HTTPS,
+không đọc lại secret; mặc định OFF, lưu key không tự đổi payer. Không dùng key này cho Vision/MCP.
+
+Agent/MCP ghi cân và điều chuyển bò có [bàn giao hai proposal SELF](cattle-action-proposals-handoff.md):
+không tự ghi dữ liệu trước khi người khởi tạo duyệt, không mở OWNER delegation,
+preview/basis bất biến và yêu cầu reader V110 trước khi rollout.
+
 Giao việc chống trùng: đọc [khung giờ và lượt cho ăn](work-assignment-occupancy-handoff.md)
 trước khi tích hợp availability, legacy repair, group/split, Agent và Sync.
 `busyUntil` không phải `dueAt`; command luôn kiểm lại sau preflight.
@@ -159,3 +170,8 @@ AI Service có test và container smoke riêng, nhưng các kết quả đó kh�
 - [Queue telemetry contract](openapi-operations-health-v1.yaml): SUPER_ADMIN aggregate-only endpoint.
 - [Monitoring and approved retention](../operations/backend-operations-monitoring.md): 30-day email payload minimization; 90-day business replay window and `IDEMPOTENCY_REPLAY_EXPIRED` (409). FE must reconcile through read APIs, not silently resend with a new key.
 - [Production PostgreSQL roles](../operations/postgresql-roles.md): explicit existing-volume migration; no automatic reset.
+# Worker → Owner delegated approval
+
+- [Contract](openapi-delegated-proposals-v1.yaml) — JWT source/read routes and separate native human forms.
+- [FE/mobile handoff](delegated-proposals-handoff.md) — attribution, metadata, retry and acceptance checklist.
+- [Operator runbook](../operations/delegated-approval-runbook.md) — opt-in HTTPS, drain and data-preserving rollback.

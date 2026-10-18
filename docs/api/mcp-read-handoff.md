@@ -1,6 +1,6 @@
 # MCP Read — operator and backend handoff
 
-Status: Core OAuth/MCP Read, separate Write/Approval and final roadmap technical regression/artifact/review-fix gates are verified. MCP is OFF by default. Write/Approval acceptance has its own Phase 4 evidence, not these Read test results. Consolidated final evidence: `docs/api/ai-gateway-mcp-handoff.md`. This is not a production activation or external-client acceptance report.
+Status: the original Core OAuth/MCP Read and separate Write/Approval technical gates are recorded in `docs/api/ai-gateway-mcp-handoff.md`. The 17/10 additive read surface below has separate regression evidence; that earlier artifact does not certify it. MCP is OFF by default. This is not production activation, external-client acceptance or completion of the remaining extension roadmap.
 
 ## Trust boundaries
 
@@ -11,9 +11,19 @@ Status: Core OAuth/MCP Read, separate Write/Approval and final roadmap technical
 
 ## Read surface
 
-`cattle.get`, `cattle.list`, `cattle.growth`, `barn.list`, `barn.get`, `production_batch.list`, `production_batch.get`, `feeding.schedule.list`, `care.schedule.list`, `vaccination.schedule.list`, `work.list`.
+The closed catalog has **28 reads**: 23 member-visible subject to domain/assignment checks, plus five Owner-only reads. Naming a hidden tool never bypasses its permission check.
 
-Owners additionally see `herd.report`, `feeding.report`, `health.report`. Discovery is request-specific and callers cannot bypass the underlying role checks by naming hidden tools directly. Reads reuse domain services and bounded projections; client-provided farm/user/role fields are not authority. Financial/private notes are excluded from the MCP cattle/growth projections.
+| Group | Exact tool names | Input / projection |
+| --- | --- | --- |
+| Cattle | `cattle.get`, `cattle.list`, `cattle.growth`, `cattle.history` | Canonical cattle `resourceId`, except list requires `search` (1–80 characters). Growth/history return the first ten rows. History includes intake/movement/growth events, not purchase price, supplier, creator, movement reason or private notes, even for Owner. |
+| Catalog | `barn.list`, `barn.get`, `production_batch.list`, `production_batch.get` | Lists accept `{}`; details require `resourceId`; no generic CRUD dispatch. |
+| Schedules | `feeding.schedule.list`, `feeding.schedule.get`, `care.schedule.list`, `care.schedule.get`, `vaccination.schedule.list`, `vaccination.schedule.get` | Lists accept `{}`; details require `resourceId`. Owner or current assignee visibility remains. A plan is not proof of physical completion. |
+| Recorded actuals | `care.record.list`, `care.record.get`, `feeding.log.list`, `feeding.log.get`, `vaccination.record.list`, `vaccination.record.get` | Same list/detail shapes. Exclude notes, finance fields and vaccination evidence/reviewer metadata. Existing evidence ACLs remain separate. |
+| Work | `work.list`, `work.get`, `work.availability` | List/detail retain assignment ACL. **Owner-only availability** requires `from`/`to` local timestamps, positive window ≤24h, first ten members. No names, staff selector, editing source or later-slot search. `UNVERIFIED` means timing is incomplete; null `nextFreeStart` is not a free slot. This is a snapshot, not a reservation. |
+| Owner reports | `herd.report`, `feeding.report`, `health.report`, `growth.report` | Herd accepts `{}`. Others require `[from,to)` date bounds, 1–366 days, first ten details. Growth additionally permits optional same-farm cattle `resourceId`; omitted means farm-wide. ADG may be null, not zero. Existing scoped report aggregates are unchanged. |
+| Operational FCR | `fcr.summary` | Same-farm member; batch `resourceId` plus historical `[from,to)` local timestamps ≤366 days. Returns only `fcr`, `totalFeedKg`, `totalGainKg`, `reasons`. Missing evidence remains null with reason codes; no boundary dump, cost or implicit feed-completeness confirmation. |
+
+Date inputs are `YYYY-MM-DD`; business timestamps are `YYYY-MM-DDTHH:mm:ss`, without `Z` or offset. Dates/times follow the existing domain business clock, not an inferred timezone. All inputs are closed: clients cannot override farm, actor, role, page or size. Data output is capped at 64KiB. These reads call existing domain services; no provider, inference quota debit, proposal, reservation or domain mutation is created. Internal Agent uses the same adapters and validates stored READ/ADVICE visibility again on replay/history.
 
 Official SDK transport: stateless Streamable HTTP at `/api/v1/mcp`, using native JSON-RPC handling. The tested SDK negotiates **2025-11-25**, including fallback from a request for 2026-07-28. Do not advertise unsupported protocol revisions. Resource/prompt/completion and automatic service/method export are disabled.
 
@@ -37,6 +47,14 @@ Official SDK transport: stateless Streamable HTTP at `/api/v1/mcp`, using native
 - Native SDK package logging is OFF because its diagnostics can echo client metadata/validation input. `McpAuditRecorder` emits closed operation/tool names and trusted actor/client/farm IDs only; counters never use tenant/user IDs as tags. Removing a registered client's scope invalidates an old token on its next request; reauthorization must use the client's remaining permitted scopes.
 
 ## Verification and rollback
+
+17/10 additive-read checkpoint: **296/296 executed, 0 failures/errors/skips**, including official HTTPS SDK (11 cases), raw OAuth/discovery and actual Agent READ/ADVICE persistence/history/replay. Focused reporting gate **101/101** overlaps this selection; do not add the totals. Separate source-boundary tests **10/10** and CI-runner safety tests **23/23** passed. An independent scoped source review found no actionable read issue. The later combined group B gate passed550/550 and an additional last-place concurrency case passed1/1; see the [cattle SELF handoff](cattle-action-proposals-handoff.md) for the full scope and build evidence. These results do not certify session transport/Apps, fresh-artifact startup, the bare full Core suite or production/client activation.
+
+Read regression selector (use the existing sanitized dedicated-test runner, not `.env`):
+
+```text
+-Dtest=BusinessTool*Test,AdditionalReadToolsContractTest,Mcp*Test,Agent*Read*Test,Agent*Advice*Test,GeminiIntent*Test,GatewayAgentRegressionTest,AgentReportingReadIntegrationTest,StructuredProposalHttpMessageConverterTest
+```
 
 Reproduction commands and consolidated results are in `docs/api/ai-gateway-mcp-handoff.md`; development ledgers remain local. Verified test coverage includes native Core OAuth/PKCE/CSRF/replay/concurrency/current rights, tenant-separated reads, cookie delivery over real loopback HTTPS and the official SDK. Separate real-Nginx fixtures test TLS routing/CA/hostname/body limits; their fake Core is not Spring authorization proof.
 
