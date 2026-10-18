@@ -53,6 +53,17 @@ class GatewayComposeContract(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("GATEWAY_IMAGE_TAG", result.stderr)
 
+    def test_native_human_approval_has_no_plaintext_catchall_and_uses_native_tls_upstream(self):
+        for filename in ("nginx.conf", "nginx.prod.conf"):
+            with self.subTest(config=filename):
+                config = (ROOT / "infrastructure/nginx" / filename).read_text(encoding="utf-8")
+                self.assertIn("approvals/(login|logout|delegated($|/)|mcp/)", config)
+        tls = (ROOT / "infrastructure/nginx/mcp-tls-server.conf.example").read_text(encoding="utf-8")
+        self.assertIn("approvals/(login|logout|delegated/|mcp/)", tls)
+        self.assertIn("proxy_pass https://mcp_tls_core", tls)
+        self.assertIn("proxy_ssl_verify on", tls)
+        self.assertIn("access_log off", tls)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

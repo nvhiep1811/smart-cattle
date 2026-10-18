@@ -104,6 +104,22 @@ class McpTlsGateway(GatewaySmoke):
         logged = docker("logs", self.gateway)
         self.assertNotIn(marker, logged.stdout + logged.stderr)
 
+    def test_native_human_tls_preserves_host_origin_and_replaces_untrusted_proxy_headers(self):
+        status, _, body = self.request_tls("/api/v1/approvals/login", Origin=self.tls_base,
+                **{"Forwarded": "proto=http;host=evil.invalid", "X-Forwarded-Proto": "https", "X-Forwarded-For": "198.51.100.17"})
+        self.assertEqual(status, 200)
+        observed = json.loads(body)
+        self.assertEqual(observed["host"], self.tls_base.removeprefix("https://"))
+        self.assertEqual(observed["origin"], self.tls_base)
+        self.assertEqual(observed["scheme"], "https")
+        self.assertEqual(observed["forwarded"], "")
+        self.assertEqual(observed["proto"], "")
+        self.assertNotEqual(observed["client"], "198.51.100.17")
+        for path in ("/api/v1/approvals/login", "/api/v1/approvals/logout",
+                     "/api/v1/approvals/delegated/00000000-0000-0000-0000-000000000001/approve"):
+            with self.subTest(path=path):
+                self.assertEqual(self.request_tls(path, "POST", **{"Content-Length": "8193"})[0], 413)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
