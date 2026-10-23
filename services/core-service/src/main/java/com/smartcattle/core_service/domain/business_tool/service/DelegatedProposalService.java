@@ -3,9 +3,9 @@ package com.smartcattle.core_service.domain.business_tool.service;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.config.properties.DelegatedProposalProperties;
-import com.smartcattle.core_service.domain.agent.AgentActionCommand;
-import com.smartcattle.core_service.domain.agent.AgentActionProposalRepository;
-import com.smartcattle.core_service.domain.agent.AgentActionProposalExpiredException;
+import com.smartcattle.core_service.domain.business_tool.api.BusinessActionCommand;
+import com.smartcattle.core_service.domain.business_tool.proposal.ProposalRepository;
+import com.smartcattle.core_service.domain.business_tool.proposal.ProposalExpiredException;
 import com.smartcattle.core_service.domain.business_tool.dto.DelegatedProposalDtos.ApprovalMode;
 import com.smartcattle.core_service.domain.business_tool.dto.DelegatedProposalDtos.CanonicalRequest;
 import com.smartcattle.core_service.domain.business_tool.dto.DelegatedProposalDtos.Decision;
@@ -32,7 +32,7 @@ public class DelegatedProposalService {
     private final DelegatedProposalProperties properties;
     private final DelegatedProposalAuthorization authorization;
     private final DelegatedProposalRepository delegated;
-    private final AgentActionProposalRepository proposals;
+    private final ProposalRepository proposals;
     private final BusinessProposalPolicy policy;
     private final BusinessToolCatalog catalog;
     private final BusinessToolProposalInput input;
@@ -73,7 +73,7 @@ public class DelegatedProposalService {
     }
 
     /** Creation and Owner-decision gates do not stop a still-authorized requester withdrawing a pending request. */
-    @Transactional(noRollbackFor = AgentActionProposalExpiredException.class)
+    @Transactional(noRollbackFor = ProposalExpiredException.class)
     public View withdraw(UUID farm, UUID id) {
         var requester = delegated.requester(id);
         if (!requester.farmId().equals(farm)) throw new AppException(ErrorCode.RESOURCE_NOT_FOUND);
@@ -143,9 +143,9 @@ public class DelegatedProposalService {
         String execution = "CONFIRMED_PENDING_EXECUTION".equals(status) && "NOT_EXECUTED".equals(row.executionStatus()) && row.expired()
                 ? "EXPIRED" : row.executionStatus();
         boolean succeeded = "SUCCEEDED".equals(row.executionStatus());
-        boolean actual = row.proposedChanges() instanceof AgentActionCommand.CareRecord
-                || row.proposedChanges() instanceof AgentActionCommand.FeedingLog
-                || row.proposedChanges() instanceof AgentActionCommand.VaccinationRecord;
+        boolean actual = row.proposedChanges() instanceof BusinessActionCommand.CareRecord
+                || row.proposedChanges() instanceof BusinessActionCommand.FeedingLog
+                || row.proposedChanges() instanceof BusinessActionCommand.VaccinationRecord;
         return new View(row.id(), row.farmId(), row.toolName(), ApprovalMode.OWNER, status, execution, stored.decision(), row.expiresAt(),
                 "/api/v1/approvals/delegated/" + row.id(), json.valueToTree(row.proposedChanges().payload()), row.createdBy(),
                 succeeded && stored.approver() != null ? stored.approver().userId() : null, row.resultResourceId(), actual);

@@ -4,7 +4,7 @@ import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.common.tenant.TenantContext;
 import com.smartcattle.core_service.config.properties.DelegatedProposalProperties;
-import com.smartcattle.core_service.domain.agent.AgentActionProposalExpiredException;
+import com.smartcattle.core_service.domain.business_tool.proposal.ProposalExpiredException;
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
 import com.smartcattle.core_service.domain.business_tool.dto.DelegatedProposalDtos.AuthorizedDecision;
 import com.smartcattle.core_service.domain.business_tool.dto.DelegatedProposalDtos.Decision;
@@ -43,7 +43,7 @@ public class DelegatedApprovalService {
         policy.requireRequesterScope(decision.stored());
         return proposals.view(decision.stored());
     }
-    @Transactional(noRollbackFor = AgentActionProposalExpiredException.class)
+    @Transactional(noRollbackFor = ProposalExpiredException.class)
     public void confirm(Authentication authentication, UUID id) {
         requireDecisions();
         var decision = authorization.lockAndRequireOwner(authentication, id);
@@ -58,7 +58,7 @@ public class DelegatedApprovalService {
             return null;
         });
     }
-    @Transactional(noRollbackFor = AgentActionProposalExpiredException.class)
+    @Transactional(noRollbackFor = ProposalExpiredException.class)
     public void reject(Authentication authentication, UUID id) {
         requireDecisions();
         var decision = authorization.lockAndRequireOwner(authentication, id);

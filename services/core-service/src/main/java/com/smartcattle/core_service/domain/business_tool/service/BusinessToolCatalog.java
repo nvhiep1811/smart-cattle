@@ -2,8 +2,8 @@ package com.smartcattle.core_service.domain.business_tool.service;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
-import com.smartcattle.core_service.domain.agent.AgentActionProposalDtos;
-import com.smartcattle.core_service.domain.agent.CattleActionProposalDtos;
+import com.smartcattle.core_service.domain.business_tool.api.BusinessActionPayloads;
+import com.smartcattle.core_service.domain.business_tool.api.CattleActionPayloads;
 import com.smartcattle.core_service.domain.business_tool.dto.BusinessToolDtos.Definition;
 import com.smartcattle.core_service.domain.business_tool.dto.BusinessToolDtos.Mode;
 import com.smartcattle.core_service.domain.operations.care.CareDtos;
@@ -63,13 +63,13 @@ public final class BusinessToolCatalog {
         write("work_task", WorkTaskDtos.CreateRequest.class, true, Set.of("title", "scheduledAt", "busyUntil", "dueAt", "priority", "assignedMembershipId"));
         write("feeding_schedule", FeedDtos.ScheduleRequest.class, true, Set.of("feedTypeId", "plannedQuantity", "scheduledTime", "startDate", "endDate", "frequency", "durationMinutes"));
         write("vaccination_schedule", VaccinationDtos.ScheduleRequest.class, true, Set.of("targetScope", "cattleIds", "vaccineName", "preventedDisease", "plannedDosage", "scheduledDate", "scheduledTime", "durationMinutes"));
-        write("care_schedule", AgentActionProposalDtos.CreateRequest.class, true, Set.of("taskContent", "scheduledAt", "priority", "durationMinutes"));
+        write("care_schedule", BusinessActionPayloads.CreateRequest.class, true, Set.of("taskContent", "scheduledAt", "priority", "durationMinutes"));
         write("sale_plan", SalePlanDtos.CreateRequest.class, true, Set.of("name", "expectedSaleDate", "items"));
         write("care_record", CareDtos.RecordRequest.class, false, Set.of("performedAt", "content", "result"));
         write("feeding_log", FeedDtos.LogRequest.class, false, Set.of("feedTypeId", "actualQuantity", "fedAt"));
         write("vaccination_record", VaccinationDtos.RecordRequest.class, false, Set.of("cattleId", "vaccineName", "dosage", "vaccinatedAt"));
-        write("growth_record", CattleActionProposalDtos.Growth.class, false, Set.of("cattleId", "measuredAt", "weightKg"), false);
-        write("cattle_movement", CattleActionProposalDtos.Movement.class, true, Set.of("cattleId", "toBarnId", "movedAt", "reason"), false);
+        write("growth_record", CattleActionPayloads.Growth.class, false, Set.of("cattleId", "measuredAt", "weightKg"), false);
+        write("cattle_movement", CattleActionPayloads.Movement.class, true, Set.of("cattleId", "toBarnId", "movedAt", "reason"), false);
     }
     public List<Definition> readDefinitions() { return List.copyOf(reads.values()); }
     /** Internal metadata only; publishing write tools remains gated on the approval workflow. */

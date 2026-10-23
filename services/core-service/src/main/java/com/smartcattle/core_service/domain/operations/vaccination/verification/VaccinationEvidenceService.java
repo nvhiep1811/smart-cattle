@@ -3,12 +3,12 @@ package com.smartcattle.core_service.domain.operations.vaccination.verification;
 import com.smartcattle.core_service.common.paging.PageResponse;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
-import com.smartcattle.core_service.domain.attachment.AttachmentBindingService;
-import com.smartcattle.core_service.domain.attachment.AttachmentModels.AccessChannel;
-import com.smartcattle.core_service.domain.attachment.AttachmentModels.BindingTarget;
-import com.smartcattle.core_service.domain.attachment.AttachmentModels.Caller;
-import com.smartcattle.core_service.domain.attachment.AttachmentModels.Purpose;
-import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentBindings;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.AccessChannel;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.BindingTarget;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.Caller;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.Purpose;
+import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.domain.operations.shared.OperationsNotFoundException;
 import com.smartcattle.core_service.domain.operations.vaccination.verification.VaccinationEvidenceDtos.Declare;
 import com.smartcattle.core_service.domain.operations.vaccination.verification.VaccinationEvidenceDtos.EvidenceView;
@@ -24,11 +24,11 @@ import static com.smartcattle.core_service.domain.operations.shared.OperationsPo
 @Service
 @RequiredArgsConstructor
 public class VaccinationEvidenceService {
-    private final CattleCommandGuard guard;
+    private final FarmCommandGuard guard;
     private final VaccinationExecutionRepository sessions;
     private final VaccinationSessionAccess access;
     private final VaccinationEvidenceRepository evidence;
-    private final AttachmentBindingService bindings;
+    private final AttachmentBindings bindings;
     @Transactional public EvidenceView declare(UUID farm,UUID session,String key,Declare request) {
         // Live session ACL also precedes a stored reply; revocation cannot replay private proof.
         guard.lock(farm,false);var authorized=sessions.get(farm,session,true);UUID actor=access.require(authorized);

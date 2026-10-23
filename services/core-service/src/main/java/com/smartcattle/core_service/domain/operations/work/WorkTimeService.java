@@ -1,6 +1,6 @@
 package com.smartcattle.core_service.domain.operations.work;
 
-import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
+import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.domain.operations.shared.OperationsPolicy;
 import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.Plan;
 import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.Rule;
@@ -11,11 +11,10 @@ import com.smartcattle.core_service.domain.operations.shared.OperationsRepositor
 import com.smartcattle.core_service.domain.operations.shared.OperationsChangePublisher;
 import com.smartcattle.core_service.domain.operations.feed.FeedDtos.FeedSchedule;
 import com.smartcattle.core_service.domain.operations.feed.FeedDtos.Frequency;
-import com.smartcattle.core_service.domain.operations.care.CareDtos.CareSchedule;
-import com.smartcattle.core_service.domain.operations.vaccination.VaccinationDtos.VaccinationSchedule;
 import com.smartcattle.core_service.domain.operations.shared.OperationsRepository.Table;
 import java.util.Objects;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.HashSet;
 import java.util.Set;
 import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.RoundRequest;
@@ -25,15 +24,14 @@ import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.Executio
 import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.TimingResult;
 import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.TimingState;
 import com.smartcattle.core_service.domain.operations.work.WorkTask;
-import com.smartcattle.core_service.domain.notifications.repository.WorkNotificationRepository;
+import com.smartcattle.core_service.domain.notifications.api.WorkNotifications;
 import com.smartcattle.core_service.common.sync.ScopeVersionUpdater;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.SourceType;
+import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.Status;
 import com.smartcattle.core_service.domain.operations.work.WorkTimeConflictException.Reason;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.LocalDateTime;
-import java.time.Instant;
-import java.sql.Timestamp;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeSet;
@@ -46,20 +44,19 @@ import org.springframework.transaction.annotation.Transactional;
 import static com.smartcattle.core_service.domain.operations.shared.OperationsPolicy.available;
 import static com.smartcattle.core_service.domain.operations.shared.OperationsPolicy.valid;
 import static com.smartcattle.core_service.domain.operations.shared.OperationsRepository.Table.WORK_TASK;
-import static com.smartcattle.core_service.domain.operations.shared.OperationsRepository.values;
 
 /** One farm-serialized policy, shared by planned source writers; never called to reject actual facts. */
 @Service
 @RequiredArgsConstructor
 public class WorkTimeService {
     private final WorkTimeRepository times;
-    private final CattleCommandGuard guard;
+    private final FarmCommandGuard guard;
     private final OperationsPolicy policy;
     private final OperationsRepository operations;
     private final WorkTaskRepository tasks;
     private final OperationsChangePublisher sync;
     private final ScopeVersionUpdater scopeVersions;
-    private final WorkNotificationRepository notifications;
+    private final WorkNotifications notifications;
 
     public SourceRef sourceOf(WorkTask task) {
         UUID id=switch(task.sourceType()) {case STANDALONE->task.id();case FEEDING->task.feedingScheduleId();case CARE->task.careScheduleId();case VACCINATION->task.vaccinationScheduleId();};
@@ -71,27 +68,27 @@ public class WorkTimeService {
 
     /** Actual writers merge these facts into their single optimistic task mutation. */
     @Transactional(propagation=Propagation.MANDATORY)
-    public Map<String,Object> timingChanges(WorkTask task,String state,UUID member,LocalDateTime at,boolean explicitReplan) {
+    public WorkTaskPatch timingChanges(WorkTask task,String state,UUID member,LocalDateTime at,boolean explicitReplan) {
         return timingChanges(task,state,member,at,explicitReplan,false);
     }
-    private Map<String,Object> timingChanges(WorkTask task,String state,UUID member,LocalDateTime at,boolean explicitReplan,boolean initial) {
+    private WorkTaskPatch timingChanges(WorkTask task,String state,UUID member,LocalDateTime at,boolean explicitReplan,boolean initial) {
         boolean terminal=state.equals("COMPLETED")||state.equals("CANCELLED");
         boolean wasTerminal=task.status().equals("COMPLETED")||task.status().equals("CANCELLED");
-        if(wasTerminal && terminal && !initial)return Map.of(); // Immutable terminal snapshots.
+        if(wasTerminal && terminal && !initial)return new WorkTaskPatch(); // Immutable terminal snapshots.
         if(!terminal && !explicitReplan && !initial && (wasTerminal || task.timingState()==TimingState.REPLAN_REQUIRED)) {
-            if(task.plannedStartsAt()==null)return Map.of();
-            return values("timing_state","REPLAN_REQUIRED");
+            if(task.plannedStartsAt()==null)return new WorkTaskPatch();
+            return new WorkTaskPatch().timingState(TimingState.REPLAN_REQUIRED);
         }
         if(terminal && task.timeSlotId()!=null) {
             if(task.executionRoundId()==null || roundCompleted(task.farmId(),task.executionRoundId(),task.scheduledAt().toLocalDate())) {
                 times.releaseSlot(task.farmId(),task.timeSlotId());
-                return values("timing_state","RELEASED");
+                return new WorkTaskPatch().timingState(TimingState.RELEASED);
             }
-            return Map.of(); // Another child still owns the shared round reservation.
+            return new WorkTaskPatch(); // Another child still owns the shared round reservation.
         }
-        if(state.equals("CANCELLED"))return Map.of(); // Do not invent a cancelled task's missing past slot.
+        if(state.equals("CANCELLED"))return new WorkTaskPatch(); // Do not invent a cancelled task's missing past slot.
         var maybe=times.planForOccurrence(task.farmId(),sourceOf(task),at.toLocalDate());
-        if(maybe.isEmpty() || maybe.get().assignedMembershipId()==null)return Map.of();
+        if(maybe.isEmpty() || maybe.get().assignedMembershipId()==null)return new WorkTaskPatch();
         Plan plan=maybe.get();Window window=plan.standaloneWindow()!=null?plan.standaloneWindow():plan.rule().occurrence(at.toLocalDate());
         if(!Objects.equals(plan.assignedMembershipId(),member) || (task.sourceType()!=SourceType.VACCINATION && !window.startsAt().equals(at)))
             return snapshot(plan,window,null,TimingState.REPLAN_REQUIRED);
@@ -104,9 +101,9 @@ public class WorkTimeService {
         return snapshot(plan,window,attempt.slot().id(),completed?TimingState.RELEASED:TimingState.RESERVED);
     }
 
-    private Map<String,Object> snapshot(Plan plan,Window window,UUID slot,TimingState state) {
-        return values("time_slot_id",slot,"timing_state",state.name(),"planned_starts_at",window.startsAt(),"planned_ends_at",window.endsAt(),
-                "time_plan_version",plan.version(),"execution_round_id",plan.executionRoundId());
+    private WorkTaskPatch snapshot(Plan plan,Window window,UUID slot,TimingState state) {
+        return new WorkTaskPatch().timeSlotId(slot).timingState(state).plannedStartsAt(window.startsAt()).plannedEndsAt(window.endsAt())
+                .timePlanVersion(plan.version()).executionRoundId(plan.executionRoundId());
     }
 
     private boolean roundCompleted(UUID farm,UUID round,LocalDate date) {
@@ -127,7 +124,13 @@ public class WorkTimeService {
     @Transactional(propagation=Propagation.MANDATORY)
     public TimingResult initializeOccurrence(UUID farm,UUID id,UUID actor,boolean explicitReplan) {
         var task=tasks.get(farm,id);var changes=timingChanges(task,task.status(),task.assignedMembershipId(),task.scheduledAt(),explicitReplan,true);
-        if(!changes.isEmpty())operations.update(WORK_TASK,farm,id,changes);
+        if(!changes.isEmpty())operations.initializeWorkTiming(farm,id,
+                changes.timeSlotIdOr(task.timeSlotId()),
+                changes.timingStateOr(task.timingState()),
+                changes.plannedStartsAtOr(task.plannedStartsAt()),
+                changes.plannedEndsAtOr(task.plannedEndsAt()),
+                changes.timePlanVersionOr(task.timePlanVersion()),
+                changes.executionRoundIdOr(task.executionRoundId()));
         var updated=tasks.get(farm,id);notifyTiming(updated);
         return result(updated);
     }
@@ -146,10 +149,8 @@ public class WorkTimeService {
         }
         notifyTiming(before);return result(before);
     }
-    private boolean timingDiffers(WorkTask task,Map<String,Object> changes) {
-        var current=values("time_slot_id",task.timeSlotId(),"timing_state",task.timingState().name(),"planned_starts_at",task.plannedStartsAt(),"planned_ends_at",task.plannedEndsAt(),
-                "time_plan_version",task.timePlanVersion(),"execution_round_id",task.executionRoundId(),"assigned_membership_id",task.assignedMembershipId());
-        return changes.entrySet().stream().anyMatch(e->!Objects.equals(current.get(e.getKey()),e.getValue()));
+    private boolean timingDiffers(WorkTask task,WorkTaskPatch changes) {
+        return changes.differsFrom(task);
     }
     public void notifyTiming(WorkTask task) {
         if(task.timingState()==TimingState.REPLAN_REQUIRED && !task.status().equals("COMPLETED") && !task.status().equals("CANCELLED"))notifications.replanRequired(task.farmId(),task.id());
@@ -168,11 +169,9 @@ public class WorkTimeService {
         var slots=times.sharedFeedingSlots(farm,source);
         valid(slots.size()<=10000,"Source cancellation exceeds 10000 shared reservations");
         for(var slot:slots) {
-            UUID id=(UUID)slot.get("id"),round=(UUID)slot.get("round_id");
-            LocalDate day=((Timestamp)slot.get("occurrence_at")).toLocalDateTime().toLocalDate();
-            if(roundCompleted(farm,round,day)) {
-                times.releaseSlot(farm,id);
-                publishReleasedSlotSnapshots(farm,id,actor);
+            if(roundCompleted(farm,slot.roundId(),slot.occurrenceAt().toLocalDate())) {
+                times.releaseSlot(farm,slot.id());
+                publishReleasedSlotSnapshots(farm,slot.id(),actor);
             }
         }
     }
@@ -180,7 +179,7 @@ public class WorkTimeService {
     private void publishReleasedSlotSnapshots(UUID farm,UUID slot,UUID actor) {
         var ids=times.terminalTaskIdsForSlot(farm,slot);
         for(UUID id:ids) {
-            var old=tasks.get(farm,id);var updated=tasks.update(farm,old,values("timing_state","RELEASED"));
+            var old=tasks.get(farm,id);var updated=tasks.update(farm,old,new WorkTaskPatch().timingState(TimingState.RELEASED));
             operations.audit(farm,actor,"TIME_RELEASE",WORK_TASK,id,"All shared round children completed or cancelled");sync.workTask(actor,updated);
         }
     }
@@ -199,10 +198,10 @@ public class WorkTimeService {
                 var old=tasks.get(plan.farmId(),id);LocalDate date=old.scheduledAt().toLocalDate();dates.add(date);
                 var desired=plan.rule().occurrence(date).startsAt();
                 if(!old.scheduledAt().equals(desired)) {
-                    var changes=values("status","CANCELLED");changes.putAll(timingChanges(old,"CANCELLED",old.assignedMembershipId(),old.scheduledAt(),false));
+                    var changes=new WorkTaskPatch().status("CANCELLED").merge(timingChanges(old,"CANCELLED",old.assignedMembershipId(),old.scheduledAt(),false));
                     var updated=tasks.update(plan.farmId(),old,changes);operations.audit(plan.farmId(),actor,"ROUND_REPLAN",WORK_TASK,id,"Replaced untouched occurrence identity");sync.workTask(actor,updated);
                 }else {
-                    var changes=values("assigned_membership_id",plan.assignedMembershipId());changes.putAll(timingChanges(old,"PLANNED",plan.assignedMembershipId(),desired,true));
+                    var changes=new WorkTaskPatch().assignedMembershipId(plan.assignedMembershipId()).merge(timingChanges(old,"PLANNED",plan.assignedMembershipId(),desired,true));
                     boolean memberChanged=!Objects.equals(old.assignedMembershipId(),plan.assignedMembershipId());
                     if(memberChanged || timingDiffers(old,changes)) {
                         var updated=tasks.update(plan.farmId(),old,changes);operations.audit(plan.farmId(),actor,"ROUND_REPLAN",WORK_TASK,id,"Explicit round placement");
@@ -217,7 +216,7 @@ public class WorkTimeService {
                     available(existingStates.stream().allMatch("PLANNED"::equals),"A historical occurrence identity cannot be reused; choose another explicit clock");
                     continue;
                 }
-                UUID id=UUID.randomUUID();operations.insert(WORK_TASK,values("id",id,"farm_id",plan.farmId(),"feeding_schedule_id",plan.source().id(),"scheduled_at",at,"assigned_membership_id",plan.assignedMembershipId(),"status","PLANNED","created_by",actor));
+                UUID id=UUID.randomUUID();operations.insertSourceTask(plan.farmId(),id,actor,plan.source(),at,plan.assignedMembershipId(),Status.PLANNED,null);
                 initializeOccurrence(plan.farmId(),id,actor,true);operations.audit(plan.farmId(),actor,"CREATE",WORK_TASK,id,"Explicit round occurrence");notifications.assigned(plan.farmId(),id);sync.workTask(actor,tasks.get(plan.farmId(),id));
             }
         }
@@ -233,7 +232,7 @@ public class WorkTimeService {
             policy.assignee(farm,request.assignedMembershipId());
             var oldPlans=new ArrayList<Plan>();Rule common=null;
             for(UUID id:request.feedingScheduleIds()) {
-                var source=new SourceRef(SourceType.FEEDING,id);var schedule=operations.get(Table.FEED_SCHEDULE,farm,id,FeedSchedule.class);
+                var source=new SourceRef(SourceType.FEEDING,id);var schedule=operations.getFeedSchedule(farm,id);
                 unexecutedFrom(farm,schedule,request.effectiveFrom());
                 var plan=times.planForSource(farm,source).orElseThrow(()->new WorkTimeConflictException(Reason.UNVERIFIED,request.assignedMembershipId(),null,List.of(source)));
                 if(plan.rule()==null)throw new WorkTimeConflictException(Reason.UNVERIFIED,request.assignedMembershipId(),null,List.of(source));
@@ -279,7 +278,7 @@ public class WorkTimeService {
                 var placement=request.placements().stream().filter(p->p.feedingScheduleId().equals(old.source().id())).findFirst().orElseThrow();
                 valid(placement.assignedMembershipId()!=null && placement.expectedPlanVersion()!=null,"Each split placement requires an assignee and version");
                 available(Objects.equals(placement.expectedPlanVersion(),old.version()) && !request.effectiveFrom().isBefore(old.effectiveFrom()),"Source time plan version conflict");
-                var schedule=operations.get(Table.FEED_SCHEDULE,farm,old.source().id(),FeedSchedule.class);
+                var schedule=operations.getFeedSchedule(farm,old.source().id());
                 if(schedule.status().name().equals("CANCELLED")) {
                     // Detach, never resurrect or alter a cancelled source. Its version still participates.
                     available(Objects.equals(placement.assignedMembershipId(),old.assignedMembershipId())
@@ -324,16 +323,14 @@ public class WorkTimeService {
     }
 
     private void publishFeedingPlacement(UUID farm,Plan plan,UUID actor,boolean split) {
-        var before=operations.get(Table.FEED_SCHEDULE,farm,plan.source().id(),FeedSchedule.class);
-        var changes=values("assigned_membership_id",plan.assignedMembershipId(),"updated_at",Timestamp.from(Instant.now()));
-        if(split)changes.put("scheduled_time",plan.rule().startTime());
-        operations.update(Table.FEED_SCHEDULE,farm,plan.source().id(),changes);
+        var before=operations.getFeedSchedule(farm,plan.source().id());
+        operations.updateFeedingAssignment(farm,plan.source().id(),plan.assignedMembershipId(),split?plan.rule().startTime():null);
         if(!Objects.equals(before.assignedMembershipId(),plan.assignedMembershipId())) {
             if(before.assignedMembershipId()!=null)scopeVersions.touch(farm,before.assignedMembershipId());
             scopeVersions.touch(farm,plan.assignedMembershipId());
         }
         operations.audit(farm,actor,split?"ROUND_SPLIT":"ROUND_GROUP",Table.FEED_SCHEDULE,plan.source().id(),"Time plan version "+plan.version());
-        sync.feedingSchedule(actor,operations.get(Table.FEED_SCHEDULE,farm,plan.source().id(),FeedSchedule.class));
+        sync.feedingSchedule(actor,operations.getFeedSchedule(farm,plan.source().id()));
     }
 
     @Transactional
@@ -347,7 +344,8 @@ public class WorkTimeService {
             Window window=new Window(task.scheduledAt(),request.busyUntil());
             Plan plan=planStandaloneAssignment(farm,source.id(),task.assignedMembershipId(),window,request.expectedVersion());
             var slot=times.reserveStandaloneSlot(plan,window);
-            var updated=tasks.update(farm,task,values("time_slot_id",slot.id(),"timing_state","RESERVED","planned_starts_at",window.startsAt(),"planned_ends_at",window.endsAt(),"time_plan_version",plan.version()));
+            var updated=tasks.update(farm,task,new WorkTaskPatch().timeSlotId(slot.id()).timingState(TimingState.RESERVED)
+                    .plannedStartsAt(window.startsAt()).plannedEndsAt(window.endsAt()).timePlanVersion(plan.version()));
             UUID actor=guard.authorize(farm,true);
             operations.audit(farm,actor,"TIME_REPAIR",WORK_TASK,source.id(),"Explicit occupied interval; time plan version "+plan.version());
             sync.workTask(actor,updated);
@@ -361,7 +359,7 @@ public class WorkTimeService {
         switch(source.type()) {
             case FEEDING -> {
                 valid(request.scheduledTime()==null,"Feeding clock is edited through its schedule");
-                var schedule=operations.get(Table.FEED_SCHEDULE,farm,source.id(),FeedSchedule.class);
+                var schedule=operations.getFeedSchedule(farm,source.id());
                 available(!schedule.status().name().equals("CANCELLED") && (schedule.frequency()==Frequency.DAILY || !schedule.status().name().equals("COMPLETED")),"Terminal feeding timing is immutable");
                 valid(request.effectiveFrom()!=null,"Feeding timing requires an explicit effectiveFrom");
                 member=schedule.assignedMembershipId();effective=request.effectiveFrom();
@@ -370,14 +368,14 @@ public class WorkTimeService {
             }
             case CARE -> {
                 valid(request.scheduledTime()==null && request.effectiveFrom()==null,"Care timing only accepts durationMinutes");
-                var schedule=operations.get(Table.CARE_SCHEDULE,farm,source.id(),CareSchedule.class);
+                var schedule=operations.getCareSchedule(farm,source.id());
                 available(schedule.status().name().equals("PLANNED")||schedule.status().name().equals("IN_PROGRESS"),"Terminal care timing is immutable");
                 member=schedule.assignedMembershipId();effective=schedule.scheduledAt().toLocalDate();
                 rule=sourceRule(effective,effective,schedule.scheduledAt().toLocalTime(),request.durationMinutes(),false);
             }
             case VACCINATION -> {
                 valid(request.effectiveFrom()==null,"Vaccination timing uses its scheduled date");
-                var schedule=operations.get(Table.VACCINATION_SCHEDULE,farm,source.id(),VaccinationSchedule.class);
+                var schedule=operations.getVaccinationSchedule(farm,source.id());
                 available(schedule.status().name().equals("PLANNED")||schedule.status().name().equals("IN_PROGRESS"),"Terminal vaccination timing is immutable");
                 member=schedule.assignedMembershipId();effective=schedule.scheduledDate();
                 var clock=request.scheduledTime()==null?schedule.scheduledTime():request.scheduledTime();
@@ -394,16 +392,16 @@ public class WorkTimeService {
             // A date-only vaccination task keeps its old occurrence identity at midnight.
             Window window=rule.occurrence(task.scheduledAt().toLocalDate());
             var slot=times.reserveSourceSlot(plan,window);
-            var updated=tasks.update(farm,task,values("time_slot_id",slot.id(),"timing_state","RESERVED","planned_starts_at",window.startsAt(),"planned_ends_at",window.endsAt(),"time_plan_version",plan.version()));
+            var updated=tasks.update(farm,task,new WorkTaskPatch().timeSlotId(slot.id()).timingState(TimingState.RESERVED)
+                    .plannedStartsAt(window.startsAt()).plannedEndsAt(window.endsAt()).timePlanVersion(plan.version()));
             operations.audit(farm,actor,"TIME_REPAIR",WORK_TASK,taskId,"Explicit source time plan version "+plan.version());
             sync.workTask(actor,updated);
         }
-        Table sourceTable=switch(source.type()) {case FEEDING->Table.FEED_SCHEDULE;case CARE->Table.CARE_SCHEDULE;case VACCINATION->Table.VACCINATION_SCHEDULE;case STANDALONE->throw new IllegalArgumentException("Not a source schedule");};
-        operations.update(sourceTable,farm,source.id(),values("updated_at",Timestamp.from(Instant.now())));
+        operations.touchSource(farm,source);
         switch(source.type()) {
-            case FEEDING -> {operations.audit(farm,actor,"TIME_REPAIR",Table.FEED_SCHEDULE,source.id(),"Time plan version "+plan.version());sync.feedingSchedule(actor,operations.get(Table.FEED_SCHEDULE,farm,source.id(),FeedSchedule.class));}
-            case CARE -> {operations.audit(farm,actor,"TIME_REPAIR",Table.CARE_SCHEDULE,source.id(),"Time plan version "+plan.version());sync.careSchedule(actor,operations.get(Table.CARE_SCHEDULE,farm,source.id(),CareSchedule.class));}
-            case VACCINATION -> {operations.audit(farm,actor,"TIME_REPAIR",Table.VACCINATION_SCHEDULE,source.id(),"Time plan version "+plan.version());sync.vaccinationSchedule(actor,operations.get(Table.VACCINATION_SCHEDULE,farm,source.id(),VaccinationSchedule.class));}
+            case FEEDING -> {operations.audit(farm,actor,"TIME_REPAIR",Table.FEED_SCHEDULE,source.id(),"Time plan version "+plan.version());sync.feedingSchedule(actor,operations.getFeedSchedule(farm,source.id()));}
+            case CARE -> {operations.audit(farm,actor,"TIME_REPAIR",Table.CARE_SCHEDULE,source.id(),"Time plan version "+plan.version());sync.careSchedule(actor,operations.getCareSchedule(farm,source.id()));}
+            case VACCINATION -> {operations.audit(farm,actor,"TIME_REPAIR",Table.VACCINATION_SCHEDULE,source.id(),"Time plan version "+plan.version());sync.vaccinationSchedule(actor,operations.getVaccinationSchedule(farm,source.id()));}
             default -> throw new IllegalArgumentException("Not a source schedule");
         }
         return plan;
@@ -544,5 +542,22 @@ public class WorkTimeService {
         var result=new ArrayList<>(missing.stream().filter(source->source.type()!=SourceType.FEEDING || !times.priorCoverageKnown(farm,source,first,last)).toList());
         result.addAll(times.replanRequiredSources(farm,member,first,last));
         return result.stream().distinct().toList();
+    }
+
+    /** Availability reads a bounded employee page, never one policy query per employee/source. */
+    public Map<UUID,List<SourceRef>> unknownSourcesForMembers(UUID farm,List<UUID> members,LocalDate first,LocalDate last) {
+        if(members.isEmpty())return Map.of();
+        var missing=times.missingActiveSourcesForMembers(farm,members,first,last);
+        var known=missing.values().stream().flatMap(List::stream).anyMatch(source->source.type()==SourceType.FEEDING)
+                ?times.priorCoverageKnownForMembers(farm,members,first,last):Set.<SourceRef>of();
+        var replans=times.replanRequiredSourcesForMembers(farm,members,first,last);
+        Map<UUID,List<SourceRef>> result=new LinkedHashMap<>();
+        for(UUID member:members) {
+            var unknown=new ArrayList<>(missing.getOrDefault(member,List.of()).stream()
+                    .filter(source->source.type()!=SourceType.FEEDING || !known.contains(source)).toList());
+            unknown.addAll(replans.getOrDefault(member,List.of()));
+            result.put(member,unknown.stream().distinct().toList());
+        }
+        return result;
     }
 }

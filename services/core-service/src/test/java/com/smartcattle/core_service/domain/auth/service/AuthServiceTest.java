@@ -8,7 +8,7 @@ import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.auth.repository.RefreshTokenRepository;
 import com.smartcattle.core_service.domain.auth.repository.WebAuthnCredentialRepository;
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
-import com.smartcattle.core_service.domain.farm.repository.FarmMembershipRepository;
+import com.smartcattle.core_service.domain.auth.api.AccountMemberships;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -55,7 +55,7 @@ class AuthServiceTest {
     private JwtService jwtService;
 
     @Mock
-    private FarmMembershipRepository memberships;
+    private AccountMemberships memberships;
 
     @Mock
     private PasswordResetDelivery resetDelivery;

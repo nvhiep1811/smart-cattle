@@ -1,10 +1,12 @@
 package com.smartcattle.core_service.domain.agent;
 
+import com.smartcattle.core_service.domain.agent.advice.AgentAdviceSourcePolicy;
+
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
-import com.smartcattle.core_service.domain.agent.AgentDtos.Message;
-import com.smartcattle.core_service.domain.agent.AgentDtos.ReplyKind;
-import com.smartcattle.core_service.domain.agent.AgentDtos.SourceRef;
+import com.smartcattle.core_service.domain.agent.api.AgentDtos.Message;
+import com.smartcattle.core_service.domain.agent.api.AgentDtos.ReplyKind;
+import com.smartcattle.core_service.domain.business_tool.api.SourceRef;
 import com.smartcattle.core_service.domain.operations.expense.ExpenseRepository;
 import java.sql.ResultSet;
 import java.sql.SQLException;

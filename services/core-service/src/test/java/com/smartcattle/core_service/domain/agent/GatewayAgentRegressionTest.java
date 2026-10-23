@@ -1,7 +1,17 @@
 package com.smartcattle.core_service.domain.agent;
 
+import com.smartcattle.core_service.domain.agent.advice.AgentAdviceGrounding;
+import com.smartcattle.core_service.domain.agent.api.AgentIntent;
+import com.smartcattle.core_service.domain.agent.planning.AgentActionDraftChoice;
+import com.smartcattle.core_service.domain.agent.planning.GatewayActionDraftPlanner;
+import com.smartcattle.core_service.domain.agent.planning.GatewayAdviceGenerator;
+import com.smartcattle.core_service.domain.agent.planning.GatewayIntentPlanner;
+import com.smartcattle.core_service.domain.agent.planning.GeminiActionDraftDecoder;
+import com.smartcattle.core_service.domain.agent.planning.GeminiAdviceDecoder;
+import com.smartcattle.core_service.domain.agent.planning.GeminiIntentDecoder;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.smartcattle.core_service.domain.agent.AgentAdviceDtos.AdviceRequest;
+import com.smartcattle.core_service.domain.agent.api.AgentAdviceDtos.AdviceRequest;
 import com.smartcattle.core_service.integration.ai.AiProviderFailure;
 import com.smartcattle.core_service.integration.ai.gateway.RoutingAiGateway;
 import com.smartcattle.core_service.integration.ai.gateway.AiAttemptObserver;

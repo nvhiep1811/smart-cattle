@@ -2,9 +2,9 @@ package com.smartcattle.core_service.domain.business_tool.service;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
-import com.smartcattle.core_service.domain.agent.AgentActionProposalInput;
-import com.smartcattle.core_service.domain.agent.AgentActionToolRegistry;
-import com.smartcattle.core_service.domain.agent.AgentActionToolRegistry.ValidatedAction;
+import com.smartcattle.core_service.domain.business_tool.proposal.ActionPayloadCodec;
+import com.smartcattle.core_service.domain.business_tool.execution.BusinessActionRegistry;
+import com.smartcattle.core_service.domain.business_tool.api.ValidatedAction;
 import com.smartcattle.core_service.domain.business_tool.dto.DelegatedProposalDtos.OwnerSnapshot;
 import com.smartcattle.core_service.domain.business_tool.dto.DelegatedProposalDtos.RequesterSnapshot;
 import com.smartcattle.core_service.domain.business_tool.dto.DelegatedProposalDtos.Stored;
@@ -17,8 +17,8 @@ import tools.jackson.databind.json.JsonMapper;
 /** Proposal permission is narrower than execution permission; no principal impersonation or domain writes. */
 @Service @RequiredArgsConstructor
 public class BusinessProposalPolicy {
-    private final AgentActionProposalInput input;
-    private final AgentActionToolRegistry registry;
+    private final ActionPayloadCodec input;
+    private final BusinessActionRegistry registry;
     private final DelegatedProposalAuthorizationRepository rights;
     private final JsonMapper json;
 

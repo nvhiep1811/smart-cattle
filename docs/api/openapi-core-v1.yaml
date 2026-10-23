@@ -18,7 +18,8 @@ info:
     dùng cùng dữ liệu và công thức ADG của lịch sử cân.
     Subscription checkout sử dụng PayOS khi merchant configuration được bật; webhook và settlement
     không được xem là thao tác từ trình duyệt và không thay thế xác minh server-side.
-    Chưa có endpoint tự tạo thêm trang trại cho chủ trại đã đăng ký.
+    Khi tính năng được bật, chủ trại đã xác minh email có thể tạo thêm trang trại qua POST /farms,
+    theo giới hạn sở hữu do operator cấu hình (mặc định 5, tính cả trại bị tạm khóa).
     This root indexes all implemented Core Service application routes. Domain Path Items are stored
     in adjacent OpenAPI files and resolved through relative references. Framework-provided API
     documentation and operational endpoints are outside this application contract.
@@ -191,6 +192,10 @@ paths:
     $ref: './openapi-subscription-orders-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1orders~1{orderId}~1reconcile'
   /webhooks/payos:
     $ref: './openapi-payos-v1.yaml#/paths/~1webhooks~1payos'
+  /admin/payments/recovery:
+    $ref: './openapi-payment-recovery-v1.yaml#/paths/~1admin~1payments~1recovery'
+  /admin/payments/recovery/{kind}/{orderId}/retry:
+    $ref: './openapi-payment-recovery-v1.yaml#/paths/~1admin~1payments~1recovery~1{kind}~1{orderId}~1retry'
   /admin/service-plans:
     $ref: './openapi-service-plan-admin-v1.yaml#/paths/~1admin~1service-plans'
   /admin/service-plans/{id}:

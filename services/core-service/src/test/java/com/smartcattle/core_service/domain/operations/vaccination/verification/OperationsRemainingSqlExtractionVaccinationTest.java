@@ -1,6 +1,6 @@
 package com.smartcattle.core_service.domain.operations.vaccination.verification;
 
-import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
+import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.domain.operations.shared.OperationsNotFoundException;
 import com.smartcattle.core_service.domain.operations.vaccination.verification.VerificationDtos.RecordVerification;
 import com.smartcattle.core_service.domain.operations.vaccination.verification.VerificationDtos.VerificationStatus;
@@ -57,7 +57,7 @@ class OperationsRemainingSqlExtractionVaccinationTest {
     }
 
     @Test void serviceDeduplicatesRequestButRestoresFirstRequestOrderAfterQuery() {
-        var guard=mock(CattleCommandGuard.class);var repository=mock(VaccinationVerificationQueryRepository.class);
+        var guard=mock(FarmCommandGuard.class);var repository=mock(VaccinationVerificationQueryRepository.class);
         var access=mock(VaccinationSessionAccess.class);var sessions=mock(VaccinationExecutionRepository.class);
         UUID second=UUID.randomUUID();var firstRow=new RecordVerification(record,null,VerificationStatus.NOT_REQUIRED);
         var secondRow=new RecordVerification(second,null,VerificationStatus.LEGACY_UNVERIFIED);
@@ -70,7 +70,7 @@ class OperationsRemainingSqlExtractionVaccinationTest {
     }
 
     @Test void missingRecordFailsBeforeSessionAuthorization() {
-        var guard=mock(CattleCommandGuard.class);var repository=mock(VaccinationVerificationQueryRepository.class);
+        var guard=mock(FarmCommandGuard.class);var repository=mock(VaccinationVerificationQueryRepository.class);
         var access=mock(VaccinationSessionAccess.class);var sessions=mock(VaccinationExecutionRepository.class);
         when(repository.forRecords(farm,List.of(record))).thenReturn(List.of());
         assertThatThrownBy(()->new VaccinationVerificationReadService(guard,repository,access,sessions).forRecords(farm,List.of(record)))

@@ -2,9 +2,9 @@ package com.smartcattle.core_service.domain.support.service;
 
 import com.smartcattle.core_service.domain.support.repository.SupportTicketWorkflowRepository;
 
-import com.smartcattle.core_service.domain.attachment.AttachmentBindingService;
-import com.smartcattle.core_service.domain.attachment.AttachmentModels.Caller;
-import com.smartcattle.core_service.domain.attachment.AttachmentModels.Purpose;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentBindings;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.Caller;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.Purpose;
 import com.smartcattle.core_service.domain.support.dto.SupportTicketDtos.Detail;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class SupportTicketAttachmentService {
     private final SupportTicketWorkflowRepository workflow;
-    private final AttachmentBindingService bindings;
+    private final AttachmentBindings bindings;
 
     @Transactional(propagation=Propagation.MANDATORY)
     public Detail detail(Detail ticket,Caller caller) {

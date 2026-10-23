@@ -10,7 +10,7 @@ import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.UUID;
 import java.util.List;
-import com.smartcattle.core_service.domain.attachment.AttachmentDtos.FileSummary;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentDtos.FileSummary;
 
 public final class SupportTicketWorkflowDtos {
     private SupportTicketWorkflowDtos() { }

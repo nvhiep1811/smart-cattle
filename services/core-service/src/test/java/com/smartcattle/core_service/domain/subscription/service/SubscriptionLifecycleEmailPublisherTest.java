@@ -4,20 +4,16 @@ import com.smartcattle.core_service.integration.email.EmailOutboxService;
 import com.smartcattle.core_service.integration.email.EmailProperties;
 import com.smartcattle.core_service.integration.email.EmailTemplateRequest;
 import com.smartcattle.core_service.integration.email.EmailTemplateRenderer;
+import com.smartcattle.core_service.domain.subscription.repository.SubscriptionEmailRepository;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentMatchers;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowMapper;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -25,15 +21,15 @@ import static org.mockito.Mockito.when;
 class SubscriptionLifecycleEmailPublisherTest {
     @Test
     void publisherPreservesWhichBusinessChangeWasResolved() {
-        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        SubscriptionEmailRepository repository = mock(SubscriptionEmailRepository.class);
         EmailOutboxService outbox = mock(EmailOutboxService.class);
-        when(jdbc.query(anyString(), ArgumentMatchers.<RowMapper<String>>any(), any(UUID.class)))
-                .thenReturn(List.of("owner@example.test"));
-        when(jdbc.queryForObject(anyString(), eq(String.class), any(UUID.class))).thenReturn("Plus");
+        when(repository.verifiedOwner(any(UUID.class))).thenReturn("owner@example.test");
+        when(repository.cancellationPlan(any(UUID.class),any(UUID.class))).thenReturn("Plus");
+        when(repository.planName(any(UUID.class))).thenReturn("Plus");
         EmailTemplateRequest[] captured = new EmailTemplateRequest[1];
         doAnswer(call -> { captured[0] = call.getArgument(1); return UUID.randomUUID(); })
                 .when(outbox).enqueue(anyString(), any());
-        var publisher = new SubscriptionLifecycleEmailPublisher(jdbc, outbox,
+        var publisher = new SubscriptionLifecycleEmailPublisher(repository, outbox,
                 new EmailProperties("smtp", "fixture@example.test", "help@example.test", null, "vi", null));
         var renderer = new EmailTemplateRenderer(Locale.forLanguageTag("vi"));
         Instant effectiveAt = Instant.parse("2026-10-08T10:00:00Z");

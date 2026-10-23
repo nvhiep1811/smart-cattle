@@ -6,9 +6,8 @@ import com.smartcattle.core_service.common.paging.PageResponse;
 import com.smartcattle.core_service.common.tenant.TenantAccessPolicy;
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.auth.dto.UpdateProfileRequest;
-import com.smartcattle.core_service.domain.auth.repository.UserRepository;
-import com.smartcattle.core_service.domain.auth.service.PasswordService;
-import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
+import com.smartcattle.core_service.domain.auth.api.AuthWorkerAccounts;
+import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.CreateRequest;
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.ProfileRequest;
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.StatusRequest;
@@ -17,16 +16,12 @@ import com.smartcattle.core_service.domain.farm.entity.FarmMembership;
 import com.smartcattle.core_service.domain.farm.entity.FarmRole;
 import com.smartcattle.core_service.domain.farm.repository.FarmMembershipRepository;
 import com.smartcattle.core_service.domain.farm.repository.FarmWorkerAuditRepository;
-import com.smartcattle.core_service.domain.sync.SyncScopeVersionService;
-import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.Capacity;
-import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementUsageRepository;
-import com.smartcattle.core_service.domain.subscription.entitlement.SubscriptionFeatureGuard;
+import com.smartcattle.core_service.common.sync.ScopeVersionUpdater;
+import com.smartcattle.core_service.domain.farm.spi.WorkerCapacity;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.UUID;
-import java.util.Base64;
 import java.util.Objects;
-import java.security.SecureRandom;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -37,17 +32,14 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class FarmWorkerService {
-    private static final SecureRandom RANDOM = new SecureRandom();
     private final TenantAccessPolicy access;
-    private final CattleCommandGuard guard;
-    private final UserRepository users;
+    private final FarmCommandGuard guard;
+    private final AuthWorkerAccounts accounts;
     private final FarmMembershipRepository memberships;
-    private final PasswordService passwords;
-    private final SyncScopeVersionService scopes;
+    private final ScopeVersionUpdater scopes;
     private final FarmWorkerAuditRepository audits;
     private final FarmWorkerInvitationService invitations;
-    private final SubscriptionFeatureGuard features;
-    private final EntitlementUsageRepository usage;
+    private final WorkerCapacity capacity;
 
     public PageResponse<WorkerView> list(UUID farmId, int page, int size) {
         access.require(farmId, true);
@@ -73,16 +65,12 @@ public class FarmWorkerService {
                 || username.codePoints().anyMatch(Character::isISOControl)) {
             throw new AppException(ErrorCode.INVALID_INPUT);
         }
-        if (users.existsByUsername(username)) throw new AppException(ErrorCode.USERNAME_ALREADY_EXISTS);
-        if (users.existsByEmail(email)) throw new AppException(ErrorCode.EMAIL_ALREADY_EXISTS);
-        features.requireIncrease(farmId, Capacity.WORKER_SEATS, 1);
+        if (accounts.usernameExists(username)) throw new AppException(ErrorCode.USERNAME_ALREADY_EXISTS);
+        if (accounts.emailExists(email)) throw new AppException(ErrorCode.EMAIL_ALREADY_EXISTS);
+        capacity.requireIncrease(farmId, 1);
         String name = new UpdateProfileRequest(request.displayName() == null
                 ? username : request.displayName()).displayName();
-        byte[] placeholder = new byte[32];
-        RANDOM.nextBytes(placeholder);
-        String encodedPassword = passwords.encode(Base64.getUrlEncoder().withoutPadding().encodeToString(placeholder));
-        User user = users.saveAndFlush(User.builder().username(username).email(email)
-                .password(encodedPassword).displayName(name).enabled(false).emailVerified(false).build());
+        User user = accounts.createInvited(username, email, name);
         var membership = new FarmMembership();
         membership.setFarm(access.require(farmId, true).getFarm());
         membership.setUser(user);
@@ -102,8 +90,8 @@ public class FarmWorkerService {
                 : FarmMembership.Status.DISABLED;
         if (membership.getStatus() == next) throw new AppException(ErrorCode.CONFLICT);
         FarmMembership.Status previous = membership.getStatus();
-        if (next == FarmMembership.Status.ACTIVE && usage.hasWorkerSeatPotential(farmId, membershipId, Instant.now())) {
-            features.requireIncrease(farmId, Capacity.WORKER_SEATS, 1);
+        if (next == FarmMembership.Status.ACTIVE) {
+            capacity.requireReactivation(farmId, membershipId, Instant.now());
         }
         membership.setStatus(next);
         memberships.saveAndFlush(membership);

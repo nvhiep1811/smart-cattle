@@ -1,8 +1,8 @@
 package com.smartcattle.core_service.domain.operations.vaccination.verification;
 
 import com.smartcattle.core_service.common.paging.PageResponse;
-import com.smartcattle.core_service.domain.attachment.AttachmentDtos.FileSummary;
-import com.smartcattle.core_service.domain.attachment.AttachmentModels.State;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentDtos.FileSummary;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.State;
 import com.smartcattle.core_service.domain.operations.shared.OperationsNotFoundException;
 import com.smartcattle.core_service.domain.operations.vaccination.verification.VaccinationEvidenceDtos.CaptureSource;
 import com.smartcattle.core_service.domain.operations.vaccination.verification.VaccinationEvidenceDtos.Declare;

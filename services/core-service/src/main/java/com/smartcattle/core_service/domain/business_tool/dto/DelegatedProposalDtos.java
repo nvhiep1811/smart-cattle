@@ -1,8 +1,12 @@
 package com.smartcattle.core_service.domain.business_tool.dto;
 
-import com.smartcattle.core_service.domain.agent.AgentActionCommand;
-import com.smartcattle.core_service.domain.agent.AgentActionDraftDtos.Kind;
-import com.smartcattle.core_service.domain.agent.AgentActionProposalRepository.ProposalRow;
+import com.smartcattle.core_service.domain.business_tool.api.ProposalDrafts;
+
+import com.smartcattle.core_service.domain.business_tool.proposal.ProposalRepository;
+
+import com.smartcattle.core_service.domain.business_tool.api.BusinessActionCommand;
+import com.smartcattle.core_service.domain.business_tool.api.ProposalDrafts.Kind;
+import com.smartcattle.core_service.domain.business_tool.api.ProposalSnapshot;
 import java.time.Instant;
 import java.util.UUID;
 import tools.jackson.databind.JsonNode;
@@ -34,8 +38,8 @@ public final class DelegatedProposalDtos {
         @Override public String toString() { return "OwnerSnapshot[REDACTED]"; }
     }
     public record CanonicalRequest(UUID key, String toolName, ApprovalMode mode,
-                                   AgentActionCommand command, String fingerprint) { }
-    public record Stored(ProposalRow proposal, RequesterSnapshot requester, OwnerSnapshot approver,
+                                   BusinessActionCommand command, String fingerprint) { }
+    public record Stored(ProposalSnapshot proposal, RequesterSnapshot requester, OwnerSnapshot approver,
                          Decision decision, UUID decisionActorId) { }
     public record AuthorizedDecision(Stored stored, OwnerSnapshot owner) { }
     public record Filter(String status, int page, int size) { }

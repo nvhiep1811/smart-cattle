@@ -1,5 +1,9 @@
 package com.smartcattle.core_service.domain.agent;
 
+import com.smartcattle.core_service.domain.agent.api.AgentDtos;
+import com.smartcattle.core_service.domain.agent.api.AgentIntent;
+import com.smartcattle.core_service.domain.agent.planning.AgentIntentPlanner;
+
 import com.smartcattle.core_service.domain.ai_settings.dto.FarmAiDtos.Mode;
 import com.smartcattle.core_service.domain.farm.entity.FarmRole;
 import com.smartcattle.core_service.integration.ai.gateway.AiInvocationContext;

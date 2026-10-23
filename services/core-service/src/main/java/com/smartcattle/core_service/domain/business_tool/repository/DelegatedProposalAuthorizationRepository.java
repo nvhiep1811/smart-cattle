@@ -2,7 +2,7 @@ package com.smartcattle.core_service.domain.business_tool.repository;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
-import com.smartcattle.core_service.domain.agent.AgentActionCommand;
+import com.smartcattle.core_service.domain.business_tool.api.BusinessActionCommand;
 import com.smartcattle.core_service.config.properties.DelegatedProposalProperties;
 import com.smartcattle.core_service.domain.business_tool.dto.DelegatedProposalDtos.Origin;
 import com.smartcattle.core_service.domain.business_tool.dto.DelegatedProposalDtos.OwnerSnapshot;
@@ -87,36 +87,36 @@ public class DelegatedProposalAuthorizationRepository {
         return farms;
     }
 
-    public void requireScope(RequesterSnapshot requester, AgentActionCommand command) {
+    public void requireScope(RequesterSnapshot requester, BusinessActionCommand command) {
         requireCurrent(requester);
         UUID farm = requester.farmId();
         switch (command) {
-            case AgentActionCommand.GrowthRecord ignored -> throw new AppException(ErrorCode.FORBIDDEN);
-            case AgentActionCommand.CattleMovement ignored -> throw new AppException(ErrorCode.FORBIDDEN);
-            case AgentActionCommand.CareSchedule c -> {
+            case BusinessActionCommand.GrowthRecord ignored -> throw new AppException(ErrorCode.FORBIDDEN);
+            case BusinessActionCommand.CattleMovement ignored -> throw new AppException(ErrorCode.FORBIDDEN);
+            case BusinessActionCommand.CareSchedule c -> {
                 assignee(requester, c.payload().assignedMembershipId(), false);
                 careTarget(farm, c.payload().barnId(), c.payload().cattleId());
             }
-            case AgentActionCommand.FeedingSchedule c -> {
+            case BusinessActionCommand.FeedingSchedule c -> {
                 assignee(requester, c.payload().assignedMembershipId(), false);
                 feedTarget(farm, c.payload().barnId(), c.payload().productionBatchId());
                 visible(farm, Resource.FEED, c.payload().feedTypeId());
             }
-            case AgentActionCommand.VaccinationSchedule c -> {
+            case BusinessActionCommand.VaccinationSchedule c -> {
                 assignee(requester, c.payload().assignedMembershipId(), false);
                 if (c.payload().cattleIds() == null || c.payload().cattleIds().isEmpty() || c.payload().cattleIds().size() > 20) throw invalid();
                 c.payload().cattleIds().forEach(id -> visible(farm, Resource.CATTLE, id));
             }
-            case AgentActionCommand.WorkTask c -> assignee(requester, c.payload().assignedMembershipId(), true);
-            case AgentActionCommand.SalePlan c -> {
+            case BusinessActionCommand.WorkTask c -> assignee(requester, c.payload().assignedMembershipId(), true);
+            case BusinessActionCommand.SalePlan c -> {
                 if (c.payload().items() == null || c.payload().items().isEmpty() || c.payload().items().size() > 20) throw invalid();
                 c.payload().items().forEach(item -> visible(farm, Resource.CATTLE, item.cattleId()));
             }
-            case AgentActionCommand.CareRecord c -> {
+            case BusinessActionCommand.CareRecord c -> {
                 careTarget(farm, c.payload().barnId(), c.payload().cattleId());
                 if (c.payload().scheduleId() != null) assigned(requester, Resource.CARE_SCHEDULE, c.payload().scheduleId());
             }
-            case AgentActionCommand.FeedingLog c -> {
+            case BusinessActionCommand.FeedingLog c -> {
                 feedTarget(farm, c.payload().barnId(), c.payload().productionBatchId());
                 visible(farm, Resource.FEED, c.payload().feedTypeId());
                 if (c.payload().scheduleId() != null) {
@@ -128,7 +128,7 @@ public class DelegatedProposalAuthorizationRepository {
                     if (!requester.membershipId().equals(member)) throw hidden();
                 }
             }
-            case AgentActionCommand.VaccinationRecord c -> {
+            case BusinessActionCommand.VaccinationRecord c -> {
                 visible(farm, Resource.CATTLE, c.payload().cattleId());
                 if ((c.payload().scheduleId() == null) != (c.payload().targetId() == null)) throw invalid();
                 if (c.payload().scheduleId() != null) {

@@ -1,5 +1,7 @@
 package com.smartcattle.core_service.domain.agent;
 
+import com.smartcattle.core_service.domain.business_tool.proposal.ActionPayloadCodec;
+
 import com.smartcattle.core_service.common.exception.AppException;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -13,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class CattleActionProposalInputTest {
     private final JsonMapper json = JsonMapper.builder().build();
-    private final AgentActionProposalInput input = new AgentActionProposalInput(json);
+    private final ActionPayloadCodec input = new ActionPayloadCodec(json);
     private static final String CATTLE = "00000000-0000-0000-0000-000000000001";
     private static final String BARN = "00000000-0000-0000-0000-000000000002";
 

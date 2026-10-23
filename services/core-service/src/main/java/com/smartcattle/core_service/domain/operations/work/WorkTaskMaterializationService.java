@@ -1,7 +1,7 @@
 package com.smartcattle.core_service.domain.operations.work;
 
 import com.smartcattle.core_service.domain.operations.shared.OperationsRepository;
-import com.smartcattle.core_service.domain.notifications.repository.WorkNotificationRepository;
+import com.smartcattle.core_service.domain.notifications.api.WorkNotifications;
 import com.smartcattle.core_service.domain.operations.shared.OperationsChangePublisher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -24,13 +24,13 @@ import static com.smartcattle.core_service.domain.operations.shared.OperationsRe
 public class WorkTaskMaterializationService {
     private final MaterializeRepository repo;
     private final OperationsRepository operations;
-    private final WorkNotificationRepository notifications;
+    private final WorkNotifications notifications;
     private final OperationsChangePublisher sync;
     private final WorkTimeService times;
 
     @Transactional
     public int materializeFarmWindow(UUID farmId, LocalDate from, LocalDate to) {
-        // Same row and lock order as CattleCommandGuard: farm before schedules/tasks.
+        // Same row and lock order as FarmCommandGuard: farm before schedules/tasks.
         // Read sources only after any concurrent schedule command has committed.
         var farms = repo.farmStatusesForUpdate(farmId);
         if (farms.isEmpty() || !"ACTIVE".equals(farms.getFirst())) return 0;
@@ -56,7 +56,7 @@ public class WorkTaskMaterializationService {
                         times.initializeOccurrence(farmId,task,actor);
                         operations.audit(farmId, actor, "CREATE", WORK_TASK, task, "Nightly auto-materialized task");
                         notifications.assigned(farmId, task);
-                        sync.workTask(actor, operations.get(WORK_TASK, farmId, task, WorkTask.class));
+                        sync.workTask(actor, operations.getWorkTask(farmId,task));
                     }
                     UUID existing=task==null?repo.existingTask(farmId,source,date.atTime(source.time())):task;
                     if(existing!=null)times.reconcileOccurrence(farmId,existing,actor);

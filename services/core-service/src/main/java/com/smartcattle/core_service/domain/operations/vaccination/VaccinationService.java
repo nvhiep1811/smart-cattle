@@ -3,7 +3,7 @@ package com.smartcattle.core_service.domain.operations.vaccination;
 import com.smartcattle.core_service.common.paging.PageResponse;
 import com.smartcattle.core_service.common.tenant.TenantContext;
 import com.smartcattle.core_service.domain.farm.entity.FarmRole;
-import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
+import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.domain.operations.health.HealthRepository;
 import com.smartcattle.core_service.domain.operations.shared.*;
 import com.smartcattle.core_service.domain.operations.work.WorkService;
@@ -14,16 +14,14 @@ import com.smartcattle.core_service.domain.operations.shared.OperationsChangePub
 import com.smartcattle.core_service.common.sync.ScopeVersionUpdater;
 import com.smartcattle.core_service.domain.operations.vaccination.VaccinationDtos.*;
 import com.smartcattle.core_service.domain.operations.vaccination.verification.VaccinationExecutionService;
+import com.smartcattle.core_service.domain.operations.shared.OperationsWrites.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import java.sql.Timestamp;
-import java.time.Instant;
 import java.time.LocalTime;
 import java.util.*;
 import static com.smartcattle.core_service.domain.operations.shared.OperationsPolicy.*;
 import static com.smartcattle.core_service.domain.operations.shared.OperationsRepository.Table.*;
-import static com.smartcattle.core_service.domain.operations.shared.OperationsRepository.values;
 
 @Service @RequiredArgsConstructor
 public class VaccinationService {
@@ -31,7 +29,7 @@ public class VaccinationService {
     private final VaccinationRepository vaccination;
     private final HealthRepository health;
     private final OperationsPolicy policy;
-    private final CattleCommandGuard guard;
+    private final FarmCommandGuard guard;
     private final TenantContext tenant;
     private final WorkService work;
     private final OperationsChangePublisher sync;
@@ -45,9 +43,7 @@ public class VaccinationService {
             policy.assignee(farm,r.assignedMembershipId());
             var targets=vaccination.resolve(farm,r.targetScope(),r.barnId(),r.cattleIds());
             UUID id=UUID.randomUUID(),actor=guard.authorize(farm,true);
-            repo.insert(VACCINATION_SCHEDULE,values("id",id,"farm_id",farm,"target_scope",r.targetScope().name(),"barn_id",r.barnId(),
-                    "vaccine_name",r.vaccineName().trim(),"prevented_disease",r.preventedDisease().trim(),"planned_dosage",r.plannedDosage().trim(),
-                    "scheduled_date",r.scheduledDate(),"assigned_membership_id",r.assignedMembershipId(),"status","PLANNED","created_by",actor));
+            repo.insertVaccinationSchedule(farm,id,actor,new VaccinationScheduleWrite(r.targetScope(),r.barnId(),r.vaccineName().trim(),r.preventedDisease().trim(),r.plannedDosage().trim(),r.scheduledDate(),r.assignedMembershipId(),ScheduleStatus.PLANNED));
             times.planSourceAssignment(farm,new SourceRef(SourceType.VACCINATION,id),r.assignedMembershipId(),
                     WorkTimeService.sourceRule(r.scheduledDate(),r.scheduledDate(),r.scheduledTime(),r.durationMinutes(),false),0L);
             if(r.assignedMembershipId()!=null)scopeVersions.touch(farm,r.assignedMembershipId());
@@ -58,7 +54,7 @@ public class VaccinationService {
     }
     @Transactional public VaccinationSchedule patchSchedule(UUID farm,UUID id,String key,SchedulePatch r) {
         return guard.execute(farm,true,"PATCH","/vaccination-schedules/"+id,key,r,VaccinationSchedule.class,()->{
-            var old=repo.get(VACCINATION_SCHEDULE,farm,id,VaccinationSchedule.class);
+            var old=repo.getVaccinationSchedule(farm,id);
             available(old.status()!=ScheduleStatus.CANCELLED,"Cancelled schedule cannot be changed");
             valid(r.status()==null||r.status()==ScheduleStatus.CANCELLED,"Schedule status is derived; only CANCELLED may be requested");
             String vaccine=text(r.vaccineName(),old.vaccineName()),disease=text(r.preventedDisease(),old.preventedDisease()),dosage=text(r.plannedDosage(),old.plannedDosage());
@@ -91,9 +87,7 @@ public class VaccinationService {
                         WorkTimeService.sourceRule(date,date,time,duration,false),r.expectedTimePlanVersion());
             }
             if(desired!=null)publishTargets(farm,actor,vaccination.refresh(farm,id,desired,r.removalReason(),actor));
-            repo.update(VACCINATION_SCHEDULE,farm,id,values("target_scope",scope.name(),"barn_id",barn,"vaccine_name",vaccine,"prevented_disease",disease,
-                    "planned_dosage",dosage,"scheduled_date",r.scheduledDate()==null?old.scheduledDate():r.scheduledDate(),"assigned_membership_id",assignee,
-                    "status",r.status()==null?old.status().name():r.status().name(),"updated_at",Timestamp.from(Instant.now())));
+            repo.updateVaccinationSchedule(farm,id,new VaccinationScheduleWrite(scope,barn,vaccine,disease,dosage,r.scheduledDate()==null?old.scheduledDate():r.scheduledDate(),assignee,r.status()==null?old.status():r.status()));
             if(!Objects.equals(old.assignedMembershipId(),assignee)) {
                 if(old.assignedMembershipId()!=null)scopeVersions.touch(farm,old.assignedMembershipId());
                 if(assignee!=null)scopeVersions.touch(farm,assignee);
@@ -108,21 +102,21 @@ public class VaccinationService {
         return progress(farm,id,actor,false);
     }
     private VaccinationSchedule progress(UUID farm,UUID id,UUID actor,boolean explicitReplan) {
-        var row=repo.get(VACCINATION_SCHEDULE,farm,id,VaccinationSchedule.class);
+        var row=repo.getVaccinationSchedule(farm,id);
         var state=row.status()==ScheduleStatus.CANCELLED?ScheduleStatus.CANCELLED:vaccination.aggregate(farm,id);
         if(row.status()!=state) {
-            repo.update(VACCINATION_SCHEDULE,farm,id,values("status",state.name(),"updated_at",Timestamp.from(Instant.now())));
+            repo.updateVaccinationScheduleStatus(farm,id,state);
             repo.audit(farm,actor,"VACCINATION_PROGRESS",VACCINATION_SCHEDULE,id,row.status()+" -> "+state);
         }
         work.vaccinationProgress(farm,id,row.scheduledDate().atTime(row.scheduledTime()==null?LocalTime.MIDNIGHT:row.scheduledTime()),row.assignedMembershipId(),actor,
                 state==ScheduleStatus.CANCELLED?"CANCELLED":state==ScheduleStatus.COMPLETED?"COMPLETED":"PLANNED",explicitReplan);
-        var finalRow=repo.get(VACCINATION_SCHEDULE,farm,id,VaccinationSchedule.class);sync.vaccinationSchedule(actor,finalRow);return finalRow;
+        var finalRow=repo.getVaccinationSchedule(farm,id);sync.vaccinationSchedule(actor,finalRow);return finalRow;
     }
     @Transactional public VaccinationTarget patchTarget(UUID farm,UUID id,UUID target,String key,TargetPatch r) {
         return guard.execute(farm,false,"PATCH","/vaccination-schedules/"+id+"/targets/"+target,key,r,VaccinationTarget.class,()->{
-            var schedule=repo.get(VACCINATION_SCHEDULE,farm,id,VaccinationSchedule.class);policy.executor(schedule.assignedMembershipId());
+            var schedule=repo.getVaccinationSchedule(farm,id);policy.executor(schedule.assignedMembershipId());
             available(schedule.status()!=ScheduleStatus.CANCELLED,"Schedule is cancelled");
-            var row=repo.get(VACCINATION_TARGET,farm,target,VaccinationTarget.class);
+            var row=repo.getVaccinationTarget(farm,target);
             if(!row.scheduleId().equals(id))throw new OperationsNotFoundException();
             available(row.status()!=TargetStatus.COMPLETED,"Completed target is immutable");
             valid(r.status()!=TargetStatus.COMPLETED,"Only actual records complete targets");
@@ -133,10 +127,10 @@ public class VaccinationService {
                 available(row.selected(),"Owner must reselect a removed target before reopening");health.activeCattle(farm,row.cattleId());
             }
             UUID actor=guard.authorize(farm,false);
-            repo.update(VACCINATION_TARGET,farm,target,values("status",r.status().name(),"reason",r.status()==TargetStatus.PENDING?null:r.reason().trim(),"updated_at",Timestamp.from(Instant.now())));
+            repo.updateVaccinationTargetStatus(farm,target,r.status(),r.status()==TargetStatus.PENDING?null:r.reason().trim());
             repo.audit(farm,actor,"TARGET_STATUS",VACCINATION_TARGET,target,row.status()+" -> "+r.status());
-            sync.vaccinationTarget(actor,repo.get(VACCINATION_TARGET,farm,target,VaccinationTarget.class));progress(farm,id,actor);
-            return repo.get(VACCINATION_TARGET,farm,target,VaccinationTarget.class);
+            sync.vaccinationTarget(actor,repo.getVaccinationTarget(farm,target));progress(farm,id,actor);
+            return repo.getVaccinationTarget(farm,target);
         });
     }
     @Transactional public VaccinationRecord createRecord(UUID farm,String key,RecordRequest r) {
@@ -145,43 +139,42 @@ public class VaccinationService {
             execution.checkRecord(farm,r);
             health.actualCattle(farm,r.cattleId(),r.vaccinatedAt());
             if(r.scheduleId()!=null) {
-                var schedule=repo.get(VACCINATION_SCHEDULE,farm,r.scheduleId(),VaccinationSchedule.class);policy.executor(schedule.assignedMembershipId());
+                var schedule=repo.getVaccinationSchedule(farm,r.scheduleId());policy.executor(schedule.assignedMembershipId());
                 available(schedule.status()!=ScheduleStatus.CANCELLED,"Schedule is cancelled");
-                var target=repo.get(VACCINATION_TARGET,farm,r.targetId(),VaccinationTarget.class);
+                var target=repo.getVaccinationTarget(farm,r.targetId());
                 valid(target.scheduleId().equals(r.scheduleId())&&target.cattleId().equals(r.cattleId()),"Target must match schedule and cattle");
                 available(target.selected()&&(target.status()==TargetStatus.PENDING||target.status()==TargetStatus.POSTPONED),"Target must be pending or postponed; completed results cannot repeat");
                 valid(schedule.vaccineName().equals(r.vaccineName().trim()),"Vaccine must match schedule");
             }
             UUID id=UUID.randomUUID(),actor=guard.authorize(farm,false);
-            repo.insert(VACCINATION_RECORD,values("id",id,"farm_id",farm,"cattle_id",r.cattleId(),"schedule_id",r.scheduleId(),"target_id",r.targetId(),
-                    "vaccine_name",r.vaccineName().trim(),"dosage",r.dosage().trim(),"vaccinated_at",r.vaccinatedAt(),"vaccine_lot",r.vaccineLot(),"reaction",r.reaction(),"note",r.note(),"created_by",actor,"execution_session_id",r.executionSessionId()));
+            repo.insertVaccinationRecord(farm,id,actor,new VaccinationRecordWrite(r.cattleId(),r.scheduleId(),r.targetId(),r.vaccineName().trim(),r.dosage().trim(),r.vaccinatedAt(),r.vaccineLot(),r.reaction(),r.note(),r.executionSessionId()));
             execution.recordCreated(farm,actor,id,r.executionSessionId());
             if(r.targetId()!=null) {
-                repo.update(VACCINATION_TARGET,farm,r.targetId(),values("status","COMPLETED","updated_at",Timestamp.from(Instant.now())));
+                repo.completeVaccinationTarget(farm,r.targetId());
                 repo.audit(farm,actor,"COMPLETED",VACCINATION_TARGET,r.targetId(),"Actual "+id);progress(farm,r.scheduleId(),actor);
-                sync.vaccinationTarget(actor,repo.get(VACCINATION_TARGET,farm,r.targetId(),VaccinationTarget.class));
+                sync.vaccinationTarget(actor,repo.getVaccinationTarget(farm,r.targetId()));
             }
             repo.audit(farm,actor,"CREATE",VACCINATION_RECORD,id,null);
-            var row=repo.get(VACCINATION_RECORD,farm,id,VaccinationRecord.class);sync.vaccinationRecord(actor,row);return row;
+            var row=repo.getVaccinationRecord(farm,id);sync.vaccinationRecord(actor,row);return row;
         });
     }
     private void publishTargets(UUID farm,UUID actor,List<UUID> ids) {
-        for(UUID id:ids)sync.vaccinationTarget(actor,repo.get(VACCINATION_TARGET,farm,id,VaccinationTarget.class));
+        for(UUID id:ids)sync.vaccinationTarget(actor,repo.getVaccinationTarget(farm,id));
     }
     @Transactional(readOnly=true) public VaccinationSchedule getSchedule(UUID farm,UUID id) {
-        guard.authorize(farm,false);var row=repo.get(VACCINATION_SCHEDULE,farm,id,VaccinationSchedule.class);
+        guard.authorize(farm,false);var row=repo.getVaccinationSchedule(farm,id);
         if(tenant.getRole()!=FarmRole.FARM_OWNER&&!Objects.equals(row.assignedMembershipId(),tenant.getMembershipId()))throw new OperationsNotFoundException();return row;
     }
     @Transactional(readOnly=true) public PageResponse<VaccinationSchedule> schedules(UUID farm,int page,int size) {
-        guard.authorize(farm,false);return repo.list(VACCINATION_SCHEDULE,farm,page,size,tenant.getRole()==FarmRole.FARM_OWNER?null:tenant.getMembershipId(),VaccinationSchedule.class);
+        guard.authorize(farm,false);return repo.listVaccinationSchedules(farm,page,size,tenant.getRole()==FarmRole.FARM_OWNER?null:tenant.getMembershipId());
     }
     @Transactional(readOnly=true) public PageResponse<VaccinationTarget> targets(UUID farm,UUID id,int page,int size) {
         getSchedule(farm,id);return vaccination.targets(farm,id,page,size);
     }
     @Transactional(readOnly=true) public VaccinationRecord getRecord(UUID farm,UUID id) {
-        guard.authorize(farm,false);return repo.get(VACCINATION_RECORD,farm,id,VaccinationRecord.class);
+        guard.authorize(farm,false);return repo.getVaccinationRecord(farm,id);
     }
     @Transactional(readOnly=true) public PageResponse<VaccinationRecord> records(UUID farm,int page,int size) {
-        guard.authorize(farm,false);return repo.list(VACCINATION_RECORD,farm,page,size,null,VaccinationRecord.class);
+        guard.authorize(farm,false);return repo.listVaccinationRecords(farm,page,size);
     }
 }

@@ -2,8 +2,9 @@ package com.smartcattle.core_service.domain.business_tool.service;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
-import com.smartcattle.core_service.domain.agent.AgentDtos.ReplyKind;
-import com.smartcattle.core_service.domain.agent.AgentIntent;
+import com.smartcattle.core_service.domain.business_tool.api.ReadArguments;
+import com.smartcattle.core_service.domain.business_tool.api.ToolQuery;
+import com.smartcattle.core_service.domain.business_tool.read.ToolQueryPolicy;
 import com.smartcattle.core_service.domain.business_tool.dto.BusinessToolDtos.Definition;
 import com.smartcattle.core_service.domain.business_tool.dto.BusinessToolDtos.Mode;
 import org.springframework.stereotype.Component;
@@ -21,7 +22,7 @@ import java.util.UUID;
 public final class BusinessToolInputPolicy {
     private final JsonMapper json;
     public BusinessToolInputPolicy(JsonMapper json) { this.json = json; }
-    public AgentIntent read(Definition definition, JsonNode arguments) {
+    public ToolQuery read(Definition definition, JsonNode arguments) {
         if (definition == null || definition.mode() != Mode.READ || arguments == null || !arguments.isObject()
                 || json.writeValueAsBytes(arguments).length > 4096) throw invalid();
         JsonNode schema = json.readTree(definition.inputSchema());
@@ -45,7 +46,7 @@ public final class BusinessToolInputPolicy {
                     if (days < 1 || days > 366) throw invalid();
                 }
             }
-            return new AgentIntent(ReplyKind.READ, definition.name(), resource, search, from, to, null, null);
+            return ToolQueryPolicy.parse(new ReadArguments(definition.name(), resource, search, from, to, null, null));
         } catch (IllegalArgumentException | DateTimeException exception) { throw invalid(); }
     }
     private LocalDateTime timestamp(String value) {

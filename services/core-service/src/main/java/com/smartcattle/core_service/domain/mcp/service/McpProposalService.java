@@ -1,26 +1,28 @@
 package com.smartcattle.core_service.domain.mcp.service;
 
+import com.smartcattle.core_service.domain.business_tool.api.BusinessActionPayloads;
+
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
-import com.smartcattle.core_service.domain.agent.AgentActionProposalExpiredException;
-import com.smartcattle.core_service.domain.agent.AgentActionProposalRepository;
-import com.smartcattle.core_service.domain.agent.AgentActionProposalRepository.McpProposalRow;
-import com.smartcattle.core_service.domain.agent.AgentActionProposalRepository.ProposalRow;
-import com.smartcattle.core_service.domain.agent.AgentActionProposalDtos.ExecutionResult;
-import com.smartcattle.core_service.domain.agent.AgentActionProposalDtos.TargetResource;
-import com.smartcattle.core_service.domain.agent.AgentActionToolRegistry;
-import com.smartcattle.core_service.domain.agent.CattleActionProposalDtos;
+import com.smartcattle.core_service.domain.business_tool.proposal.ProposalExpiredException;
+import com.smartcattle.core_service.domain.business_tool.api.ProposalDrafts;
+import com.smartcattle.core_service.domain.business_tool.api.SourceProposalSnapshot;
+import com.smartcattle.core_service.domain.business_tool.api.ProposalSnapshot;
+import com.smartcattle.core_service.domain.business_tool.api.BusinessActionPayloads.ExecutionResult;
+import com.smartcattle.core_service.domain.business_tool.api.BusinessActionPayloads.TargetResource;
+import com.smartcattle.core_service.domain.business_tool.execution.BusinessActionRegistry;
+import com.smartcattle.core_service.domain.business_tool.api.CattleActionPayloads;
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
 import com.smartcattle.core_service.domain.business_tool.dto.BusinessToolDtos.Context;
 import com.smartcattle.core_service.domain.business_tool.dto.BusinessToolDtos.Definition;
 import com.smartcattle.core_service.domain.business_tool.service.BusinessToolCatalog;
 import com.smartcattle.core_service.domain.business_tool.service.BusinessToolProposalInput;
-import com.smartcattle.core_service.domain.business_tool.service.SharedProposalLifecycle;
+import com.smartcattle.core_service.domain.business_tool.api.HumanProposalDecisions;
 import com.smartcattle.core_service.domain.business_tool.service.DelegatedProposalAuthorization;
 import com.smartcattle.core_service.domain.business_tool.service.DelegatedProposalService;
 import com.smartcattle.core_service.domain.business_tool.service.BusinessProposalPolicy;
 import com.smartcattle.core_service.domain.business_tool.service.HumanApprovalSessionPolicy;
-import com.smartcattle.core_service.domain.business_tool.repository.DelegatedProposalRepository;
+import com.smartcattle.core_service.domain.business_tool.api.DelegatedProposalLookup;
 import com.smartcattle.core_service.domain.business_tool.dto.DelegatedProposalDtos.ApprovalMode;
 import com.smartcattle.core_service.domain.business_tool.dto.DelegatedProposalDtos.CanonicalRequest;
 import com.smartcattle.core_service.common.tenant.TenantContext;
@@ -56,9 +58,9 @@ import tools.jackson.databind.json.JsonMapper;
 public class McpProposalService {
     private final BusinessToolCatalog catalog;
     private final BusinessToolProposalInput input;
-    private final AgentActionToolRegistry registry;
-    private final SharedProposalLifecycle lifecycle;
-    private final AgentActionProposalRepository proposals;
+    private final BusinessActionRegistry registry;
+    private final HumanProposalDecisions lifecycle;
+    private final ProposalDrafts proposals;
     private final McpGrantAccessService access;
     private final McpProposalAuthorizationRepository rights;
     private final McpBrowserSessionPolicy browser;
@@ -69,8 +71,9 @@ public class McpProposalService {
     private final EntityManager entities;
     private final JsonMapper json;
     private final DelegatedProposalAuthorization delegationAuthority;
+    private final McpProposalRequester requesterAuthority;
     private final DelegatedProposalService delegations;
-    private final DelegatedProposalRepository delegated;
+    private final DelegatedProposalLookup delegated;
     private final BusinessProposalPolicy delegatedPolicy;
     private final HumanApprovalSessionPolicy humanSessions;
     private final TenantContext tenant;
@@ -83,7 +86,7 @@ public class McpProposalService {
         String command = catalog.internalWrite(tool);
         var parsed = input.parse(definition, command, body);
         if (parsed.approvalMode() == ApprovalMode.OWNER) {
-            var requester = delegationAuthority.requireMcpRequester(binding);
+            var requester = requesterAuthority.require(binding);
             delegationAuthority.lock(requester, null);
             if (delegated.mcpMode(context, command, parsed.key()).filter(mode -> mode != ApprovalMode.OWNER).isPresent())
                 throw new AppException(ErrorCode.CONFLICT);
@@ -104,7 +107,8 @@ public class McpProposalService {
             return response(stored.proposal());
         }
         return domain(context, () -> {
-            var action = registry.validateStored(context.farmId(), context.actorId(), command, json.valueToTree(parsed.command().payload()));
+            JsonNode payload = json.valueToTree(parsed.command().payload());
+            var action = registry.validateStored(context.farmId(), context.actorId(), command, payload);
             var saved = proposals.createMcp(context, binding.grantId(), command, action, parsed.key(), parsed.fingerprint());
             requireCurrent(context, saved.grantId(), binding.userTokenVersion(), definition.ownerOnly());
             fence(() -> requireCurrent(context, saved.grantId(), binding.userTokenVersion(), definition.ownerOnly()));
@@ -132,14 +136,14 @@ public class McpProposalService {
             boolean live = !row.expired() && ("PENDING".equals(row.confirmationStatus())
                     || "CONFIRMED_PENDING_EXECUTION".equals(row.confirmationStatus()) && "NOT_EXECUTED".equals(row.executionStatus()));
             if (live) registry.validateStored(row, bound.context().actorId());
-            Map<String, Object> changes = CattleActionProposalDtos.supports(row.toolName())
-                    ? CattleActionProposalDtos.preview(row.proposedChanges(), row.executionBasis())
+            Map<String, Object> changes = CattleActionPayloads.supports(row.toolName())
+                    ? CattleActionPayloads.preview(row.proposedChanges(), row.executionBasis())
                     : json.convertValue(row.proposedChanges().payload(), Map.class);
             return new Page(result, row.createdBy(), row.farmId(), bound.stored().clientId(), changes,
                     live, live && "PENDING".equals(row.confirmationStatus()));
         });
     }
-    @Transactional(noRollbackFor = AgentActionProposalExpiredException.class)
+    @Transactional(noRollbackFor = ProposalExpiredException.class)
     public void confirm(Authentication authentication, UUID id) {
         var bound = human(authentication, id, true);
         domain(bound.context(), () -> {
@@ -147,7 +151,7 @@ public class McpProposalService {
             return null;
         });
     }
-    @Transactional(noRollbackFor = AgentActionProposalExpiredException.class)
+    @Transactional(noRollbackFor = ProposalExpiredException.class)
     public void reject(Authentication authentication, UUID id) {
         var bound = human(authentication, id, true);
         lifecycle.reject(bound.stored().proposal(), bound.context().actorId());
@@ -166,7 +170,7 @@ public class McpProposalService {
         if (expiry) lifecycle.recordExpiry(bound.stored().proposal(), bound.context().actorId());
         else lifecycle.recordFailure(bound.stored().proposal(), bound.context().actorId(), code);
     }
-    private record Bound(Context context, McpProposalRow stored, long version) { }
+    private record Bound(Context context, SourceProposalSnapshot stored, long version) { }
     private Bound human(Authentication authentication, UUID id, boolean lock) {
         properties.requireAvailable();
         var actor = browser.require(authentication);
@@ -194,7 +198,7 @@ public class McpProposalService {
         return catalog.writeDefinitions().stream().filter(tool -> tool.name().equals(name)).findFirst()
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_INPUT));
     }
-    private boolean ownerOnly(ProposalRow row) { return definition(catalog.externalWrite(row.toolName())).ownerOnly(); }
+    private boolean ownerOnly(ProposalSnapshot row) { return definition(catalog.externalWrite(row.toolName())).ownerOnly(); }
     private <T> T domain(Context context, Supplier<T> action) {
         var previous = SecurityContextHolder.getContext();
         UUID previousFarm = tenant.getFarmId(), previousMembership = tenant.getMembershipId();
@@ -214,7 +218,7 @@ public class McpProposalService {
             @Override public void beforeCommit(boolean readOnly) { policy.run(); }
         });
     }
-    private Response response(ProposalRow row) {
+    private Response response(ProposalSnapshot row) {
         return response(row, properties.approvalBaseUrl() + "/" + row.id());
     }
     private Response delegatedResponse(Context context, UUID id) {
@@ -229,7 +233,7 @@ public class McpProposalService {
                 projected.approvalUrl(), projected.expiresAt(), projected.executed(), projected.preview(), projected.result(),
                 "OWNER", view.reportedActualNotPhysicallyVerified());
     }
-    private Response response(ProposalRow row, String approvalUrl) {
+    private Response response(ProposalSnapshot row, String approvalUrl) {
         String status = "PENDING".equals(row.confirmationStatus()) && row.expired() ? "EXPIRED" : row.confirmationStatus();
         String execution = "CONFIRMED_PENDING_EXECUTION".equals(status) && "NOT_EXECUTED".equals(row.executionStatus()) && row.expired()
                 ? "EXPIRED" : row.executionStatus();

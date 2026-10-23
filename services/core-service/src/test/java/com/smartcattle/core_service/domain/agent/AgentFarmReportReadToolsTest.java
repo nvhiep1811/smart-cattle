@@ -1,10 +1,14 @@
 package com.smartcattle.core_service.domain.agent;
 
+import com.smartcattle.core_service.domain.business_tool.api.BusinessReadOperations;
+import com.smartcattle.core_service.domain.business_tool.api.ReadArguments;
+import com.smartcattle.core_service.domain.business_tool.read.FarmReportReadTools;
+
 import com.smartcattle.core_service.common.paging.PageResponse;
-import com.smartcattle.core_service.domain.agent.AgentDtos.ReplyKind;
-import com.smartcattle.core_service.domain.agent.AgentDtos.SourceRef;
-import com.smartcattle.core_service.domain.diagnosis.DiagnosisService;
-import com.smartcattle.core_service.domain.diagnosis.DiagnosisDtos.DiagnosisRecordResponse;
+import com.smartcattle.core_service.domain.agent.api.AgentDtos.ReplyKind;
+import com.smartcattle.core_service.domain.business_tool.api.SourceRef;
+import com.smartcattle.core_service.domain.diagnosis.workflow.DiagnosisService;
+import com.smartcattle.core_service.domain.diagnosis.api.DiagnosisDtos.DiagnosisRecordResponse;
 import com.smartcattle.core_service.integration.ai.VisionResult;
 import com.smartcattle.core_service.integration.ai.VisionAssessment;
 import com.smartcattle.core_service.domain.operations.expense.ExpenseService;
@@ -58,7 +62,7 @@ class AgentFarmReportReadToolsTest {
     @Mock private HerdReportService herdReports;
     @Mock private HealthReportService healthReports;
     @Mock private FeedingReportService feedingReports;
-    @InjectMocks private AgentFarmReportReadTools tools;
+    @InjectMocks private FarmReportReadTools tools;
 
     @Test
     void fcrUsesOperationalReadAndPreservesUnavailableRatioWithoutFinancialFields() {
@@ -66,7 +70,7 @@ class AgentFarmReportReadToolsTest {
         LocalDateTime from = LocalDateTime.parse("2026-09-01T00:00:00"), to = from.plusDays(1);
         when(fcr.evaluateOperational(farm, batch, from, to)).thenReturn(new FcrPolicy.Result(
                 null, BigDecimal.ZERO, BigDecimal.ZERO, List.of(FcrPolicy.Reason.NO_FEED_DATA), List.of()));
-        var result = tools.execute(farm, new AgentIntent(ReplyKind.READ, "fcr.summary", batch.toString(),
+        var result = tools.execute(farm, new ReadArguments("fcr.summary", batch.toString(),
                 null, "2026-09-01T00:00:00", "2026-09-02T00:00:00", null, null));
         var data = (Map<?, ?>) result.data();
         assertThat(data.keySet()).hasSize(4);
@@ -85,7 +89,7 @@ class AgentFarmReportReadToolsTest {
                     true, 1, "Not a clinical diagnosis", assessment);
             var row = new DiagnosisRecordResponse(UUID.randomUUID(), cattle, UUID.randomUUID(), result, Instant.EPOCH, Instant.EPOCH);
             when(diagnosis.history(farm, cattle, 0, 10)).thenReturn(PageResponse.of(List.of(row), 0, 10, 1));
-            var read = tools.execute(farm, new AgentIntent(ReplyKind.READ, "diagnosis.history", cattle.toString(), null, null, null, null, null));
+            var read = tools.execute(farm, new ReadArguments("diagnosis.history", cattle.toString(), null, null, null, null, null));
             var projected = (Map<?, ?>) ((PageResponse<?>) read.data()).items().getFirst();
             assertThat(projected.get("assessmentStatus")).isEqualTo(assessment.status());
             assertThat(projected.get("warningCodes")).isEqualTo(assessment.reasonCodes());
@@ -102,7 +106,7 @@ class AgentFarmReportReadToolsTest {
                 120, 100, 12, 8, barns, batches);
         when(herdReports.report(farm)).thenReturn(report);
 
-        AgentReadTools.Result result = tools.execute(farm, intent("herd.report", null, null));
+        BusinessReadOperations.Result result = tools.execute(farm, intent("herd.report", null, null));
 
         assertThat(result.toolName()).isEqualTo("herd.report");
         assertThat(result.sources()).isEmpty();
@@ -137,7 +141,7 @@ class AgentFarmReportReadToolsTest {
                 2, 4, PageResponse.of(List.of(observation), 0, 10, 18));
         when(healthReports.report(farm, from, to, 0, 10)).thenReturn(report);
 
-        AgentReadTools.Result result = tools.execute(farm, intent("health.report", from.toString(), to.toString()));
+        BusinessReadOperations.Result result = tools.execute(farm, intent("health.report", from.toString(), to.toString()));
 
         Map<?, ?> data = (Map<?, ?>) result.data();
         assertThat(data.get("observationCount")).isEqualTo(18L);
@@ -173,7 +177,7 @@ class AgentFarmReportReadToolsTest {
                 totals, PageResponse.of(List.of(log), 0, 10, 21));
         when(feedingReports.report(farm, from, to, 0, 10)).thenReturn(report);
 
-        AgentReadTools.Result result = tools.execute(farm, intent("feeding.report", from.toString(), to.toString()));
+        BusinessReadOperations.Result result = tools.execute(farm, intent("feeding.report", from.toString(), to.toString()));
 
         Map<?, ?> data = (Map<?, ?>) result.data();
         assertThat(data.get("activeLogCount")).isEqualTo(21L);
@@ -193,7 +197,7 @@ class AgentFarmReportReadToolsTest {
         return result;
     }
 
-    private static AgentIntent intent(String tool, String from, String to) {
-        return new AgentIntent(ReplyKind.READ, tool, null, null, from, to, null, null);
+    private static ReadArguments intent(String tool, String from, String to) {
+        return new ReadArguments(tool, null, null, from, to, null, null);
     }
 }

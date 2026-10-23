@@ -4,10 +4,10 @@ import com.smartcattle.core_service.domain.sales.repository.CattleExitRepository
 import com.smartcattle.core_service.domain.sales.policy.SaleChronologyPolicy;
 
 import com.smartcattle.core_service.domain.cattle.repository.CattleRepository;
-import com.smartcattle.core_service.domain.sync.SyncCoreChangePublisher;
+import com.smartcattle.core_service.domain.cattle.api.CattleChangePublisher;
 
 import com.smartcattle.core_service.common.paging.PageResponse;
-import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
+import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -21,8 +21,8 @@ import static com.smartcattle.core_service.domain.operations.shared.OperationsPo
 @RequiredArgsConstructor
 public class CattleExitService {
     private final CattleRepository cattleRepository;
-    private final SyncCoreChangePublisher changes;
-    private final CattleCommandGuard guard;
+    private final CattleChangePublisher changes;
+    private final FarmCommandGuard guard;
     private final SaleChronologyPolicy chronology;
     private final CattleExitRepository repo;
     private final Validator validator;

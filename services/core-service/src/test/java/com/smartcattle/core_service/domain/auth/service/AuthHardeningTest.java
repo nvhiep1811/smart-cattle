@@ -3,7 +3,7 @@ package com.smartcattle.core_service.domain.auth.service;
 import com.smartcattle.core_service.domain.auth.dto.*;
 import com.smartcattle.core_service.domain.auth.entity.*;
 import com.smartcattle.core_service.domain.auth.repository.*;
-import com.smartcattle.core_service.domain.farm.repository.FarmMembershipRepository;
+import com.smartcattle.core_service.domain.auth.api.AccountMemberships;
 import com.smartcattle.core_service.common.exception.AppException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -25,7 +25,7 @@ class AuthHardeningTest {
     @Mock PasswordResetRedisService resetTokens;
     @Mock PasswordService passwords;
     @Mock JwtService jwt;
-    @Mock FarmMembershipRepository memberships;
+    @Mock AccountMemberships memberships;
     @Mock PasswordResetDelivery resetDelivery;
     @Mock PasswordLoginThrottle passwordLoginThrottle;
     @Mock AuthEmailNotices emailNotices;

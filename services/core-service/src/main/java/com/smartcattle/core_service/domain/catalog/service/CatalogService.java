@@ -1,10 +1,11 @@
 package com.smartcattle.core_service.domain.catalog.service;
 
-import com.smartcattle.core_service.domain.sync.SyncCoreChangePublisher;
+import com.smartcattle.core_service.domain.catalog.api.CatalogChangePublisher;
+import com.smartcattle.core_service.domain.catalog.api.CatalogLookup;
 
 import com.smartcattle.core_service.domain.catalog.dto.CatalogDtos.*;
 import com.smartcattle.core_service.domain.catalog.repository.CatalogRepository;
-import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
+import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.common.exception.*;
 import com.smartcattle.core_service.common.paging.PageResponse;
 import lombok.RequiredArgsConstructor;
@@ -16,12 +17,14 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly=true)
-public class CatalogService {
-    private final SyncCoreChangePublisher changes;
-    private final CattleCommandGuard guard;
+public class CatalogService implements CatalogLookup {
+    private final CatalogChangePublisher changes;
+    private final FarmCommandGuard guard;
     private final CatalogRepository repo;
     public BarnResponse barn(UUID farm,UUID id) { guard.authorize(farm,false); return repo.barn(farm,id); }
     public BatchResponse batch(UUID farm,UUID id) { guard.authorize(farm,false); return repo.batch(farm,id); }
+    @Override public BarnResponse requireBarn(UUID farm,UUID id) { return barn(farm,id); }
+    @Override public BatchResponse requireBatch(UUID farm,UUID id) { return batch(farm,id); }
     public PageResponse<BarnResponse> barns(UUID farm,int page,int size) {
         guard.authorize(farm,false); PageResponse.validate(page,size); return repo.barns(farm,page,size);
     }

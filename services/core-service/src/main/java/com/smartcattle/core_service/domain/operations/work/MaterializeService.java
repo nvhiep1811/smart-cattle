@@ -1,8 +1,8 @@
 package com.smartcattle.core_service.domain.operations.work;
 
 import com.smartcattle.core_service.common.tenant.TenantContext;
-import com.smartcattle.core_service.domain.notifications.repository.WorkNotificationRepository;
-import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
+import com.smartcattle.core_service.domain.notifications.api.WorkNotifications;
+import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.domain.farm.entity.FarmRole;
 import com.smartcattle.core_service.domain.operations.shared.OperationsRepository;
 import com.smartcattle.core_service.domain.operations.work.MaterializeDtos.*;
@@ -19,11 +19,11 @@ import static com.smartcattle.core_service.domain.operations.shared.OperationsRe
 
 @Service @RequiredArgsConstructor
 public class MaterializeService {
-    private final CattleCommandGuard guard;
+    private final FarmCommandGuard guard;
     private final TenantContext tenant;
     private final MaterializeRepository repo;
     private final OperationsRepository operations;
-    private final WorkNotificationRepository notifications;
+    private final WorkNotifications notifications;
     private final OperationsChangePublisher sync;
     private final WorkTimeService times;
 
@@ -50,13 +50,13 @@ public class MaterializeService {
                     if(task!=null) {
                         created++;times.initializeOccurrence(farm,task,actor);
                         operations.audit(farm,actor,"CREATE",WORK_TASK,task,"Materialized source occurrence");
-                        notifications.assigned(farm,task);sync.workTask(actor,operations.get(WORK_TASK,farm,task,WorkTask.class));
+                        notifications.assigned(farm,task);sync.workTask(actor,operations.getWorkTask(farm,task));
                     }
                     UUID existing=task==null?repo.existingTask(farm,source,date.atTime(source.time())):task;
                     if(existing!=null) {
                         var timing=times.reconcileOccurrence(farm,existing,actor);
                         if(timing.reason()!=null) {
-                            issues++;if(diagnostics.size()<50)diagnostics.add(new Diagnostic(source.feed()?WorkTaskDtos.SourceType.FEEDING:WorkTaskDtos.SourceType.CARE,source.id(),operations.get(WORK_TASK,farm,existing,WorkTask.class).scheduledAt(),timing.reason()));
+                            issues++;if(diagnostics.size()<50)diagnostics.add(new Diagnostic(source.feed()?WorkTaskDtos.SourceType.FEEDING:WorkTaskDtos.SourceType.CARE,source.id(),operations.getWorkTask(farm,existing).scheduledAt(),timing.reason()));
                         }
                     }
                 }

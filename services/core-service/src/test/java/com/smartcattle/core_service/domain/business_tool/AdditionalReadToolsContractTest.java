@@ -1,7 +1,8 @@
 package com.smartcattle.core_service.domain.business_tool;
 
+import com.smartcattle.core_service.domain.business_tool.api.BusinessReadOperations;
+
 import com.smartcattle.core_service.common.exception.AppException;
-import com.smartcattle.core_service.domain.agent.AgentReadTools;
 import com.smartcattle.core_service.domain.business_tool.service.BusinessToolCatalog;
 import com.smartcattle.core_service.domain.business_tool.service.BusinessToolInputPolicy;
 import com.smartcattle.core_service.domain.business_tool.service.BusinessToolOutputPolicy;
@@ -32,7 +33,7 @@ class AdditionalReadToolsContractTest {
             assertThat(definition.requiredScope()).isEqualTo("mcp.read");
             var intent = inputs.read(definition, json.valueToTree(Map.of("resourceId", id.toString())));
             assertThat(intent.toolName()).isEqualTo(name);
-            assertThat(intent.resourceId()).isEqualTo(id.toString());
+            assertThat(intent.resourceId()).isEqualTo(id);
             assertThatThrownBy(() -> inputs.read(definition, json.valueToTree(Map.of("resourceId", id.toString(), "farmId", id.toString()))))
                     .isInstanceOf(AppException.class);
         });
@@ -53,7 +54,7 @@ class AdditionalReadToolsContractTest {
         var data = json.createObjectNode().put("id", "fixture-id").put("note", "PRIVATE_NOTE").put("unitPrice", 1000)
                 .put("costAmount", 5000).put("reaction", "PRIVATE_REACTION").put("executionSessionId", "PRIVATE_PROOF")
                 .put("createdBy", "PRIVATE_ACTOR");
-        var projected = json.valueToTree(outputs.project(new AgentReadTools.Result(name, "Recorded observation", data)).data());
+        var projected = json.valueToTree(outputs.project(new BusinessReadOperations.Result(name, "Recorded observation", data)).data());
         assertThat(projected.path("id").asText()).isEqualTo("fixture-id");
         assertThat(projected.toString()).doesNotContain("PRIVATE_", "unitPrice", "costAmount", "executionSessionId", "createdBy", "reaction");
     }

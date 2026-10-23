@@ -3,7 +3,7 @@ package com.smartcattle.core_service.domain.subscription.service;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.common.tenant.TenantAccessPolicy;
-import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
+import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.domain.subscription.dto.ActiveSubscriptionDto;
 import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest;
 import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest.Operation;
@@ -30,7 +30,7 @@ public class SubscriptionOrderService {
     private final SubscriptionReadRepository subscriptions;
     private final SubscriptionCancellationRepository cancellations;
     private final PlanPolicyRepository policies;
-    private final CattleCommandGuard guard;
+    private final FarmCommandGuard guard;
     @Value("${app.subscription.orders.preparation-minutes:15}")
     private int preparationMinutes;
 

@@ -99,7 +99,8 @@ public class AuthRequestBodySizeLimitFilter extends OncePerRequestFilter {
 
     private int maxBodyBytesFor(String path) {
         if (path.matches("/agent/conversations/[^/]+/delegated-action-(proposals|drafts)")
-                || path.matches("/farms/[^/]+/delegated-proposals/[^/]+/withdraw")) return 8192;
+                || path.matches("/farms/[^/]+/delegated-proposals/[^/]+/withdraw")
+                || path.matches("/admin/payments/recovery/[^/]+/[^/]+/retry")) return 8192;
         if (PASSKEY_VERIFICATION_PATHS.contains(path)) {
             return passkeyVerificationMaxBytes;
         }

@@ -7,14 +7,14 @@ import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.common.paging.PageResponse;
 import com.smartcattle.core_service.domain.auth.entity.User;
-import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
-import com.smartcattle.core_service.domain.attachment.AttachmentBindingService;
-import com.smartcattle.core_service.domain.attachment.AttachmentAuthorizer;
-import com.smartcattle.core_service.domain.attachment.AttachmentDtos.IntentRequest;
-import com.smartcattle.core_service.domain.attachment.AttachmentModels.AccessChannel;
-import com.smartcattle.core_service.domain.attachment.AttachmentModels.BindingTarget;
-import com.smartcattle.core_service.domain.attachment.AttachmentModels.Caller;
-import com.smartcattle.core_service.domain.attachment.AttachmentModels.Purpose;
+import com.smartcattle.core_service.common.command.FarmCommandGuard;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentBindings;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentIntentAccess;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentDtos.IntentRequest;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.AccessChannel;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.BindingTarget;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.Caller;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.Purpose;
 import com.smartcattle.core_service.domain.support.dto.SupportConversationDtos.Content;
 import com.smartcattle.core_service.domain.support.dto.SupportConversationDtos.CreateContent;
 import com.smartcattle.core_service.domain.support.dto.SupportConversationDtos.LegacyContent;
@@ -33,11 +33,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class SupportConversationService {
-    private final CattleCommandGuard guard;
+    private final FarmCommandGuard guard;
     private final SupportConversationRepository conversations;
     private final Validator validator;
-    private final AttachmentBindingService attachments;
-    private final AttachmentAuthorizer attachmentAuthorizer;
+    private final AttachmentBindings attachments;
+    private final AttachmentIntentAccess attachmentAuthorizer;
 
     @Transactional
     public Conversation create(UUID farm, String key, Content request) {

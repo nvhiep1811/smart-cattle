@@ -1,5 +1,13 @@
 package com.smartcattle.core_service.domain.agent;
 
+import com.smartcattle.core_service.domain.agent.advice.AgentAdviceGrounding;
+import com.smartcattle.core_service.domain.agent.planning.GeminiActionDraftDecoder;
+import com.smartcattle.core_service.domain.agent.planning.GeminiActionDraftPlanner;
+import com.smartcattle.core_service.domain.agent.planning.GeminiAdviceDecoder;
+import com.smartcattle.core_service.domain.agent.planning.GeminiAdviceGenerator;
+import com.smartcattle.core_service.domain.agent.planning.GeminiIntentDecoder;
+import com.smartcattle.core_service.domain.agent.planning.GeminiIntentPlanner;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartcattle.core_service.integration.ai.AiFailureEvidence;
 import com.smartcattle.core_service.integration.ai.AiProviderFailure;

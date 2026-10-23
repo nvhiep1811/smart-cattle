@@ -2,7 +2,7 @@ package com.smartcattle.core_service.domain.operations.expense;
 
 import com.smartcattle.core_service.common.exception.*;
 import com.smartcattle.core_service.common.tenant.TenantContext;
-import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
+import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.domain.farm.entity.FarmRole;
 import com.smartcattle.core_service.domain.operations.shared.OperationsNotFoundException;
 import lombok.RequiredArgsConstructor;
@@ -19,7 +19,7 @@ import static com.smartcattle.core_service.domain.operations.shared.OperationsPo
 
 @Service @RequiredArgsConstructor
 public class ExpenseService {
-    private final CattleCommandGuard guard;
+    private final FarmCommandGuard guard;
     private final ExpenseRepository repo;
     private final TenantContext tenant;
 

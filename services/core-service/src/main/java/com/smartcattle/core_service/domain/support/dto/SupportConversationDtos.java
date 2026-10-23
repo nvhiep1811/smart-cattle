@@ -1,6 +1,6 @@
 package com.smartcattle.core_service.domain.support.dto;
 
-import com.smartcattle.core_service.domain.attachment.AttachmentDtos.FileSummary;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentDtos.FileSummary;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;

@@ -1,8 +1,9 @@
 package com.smartcattle.core_service.domain.business_tool.service;
 
+import com.smartcattle.core_service.domain.business_tool.api.BusinessReadOperations;
+
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
-import com.smartcattle.core_service.domain.agent.AgentReadTools;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -20,7 +21,7 @@ public final class BusinessToolOutputPolicy {
     private static final Set<String> VACCINATION_RECORD = Set.of("id", "cattleId", "scheduleId", "vaccineName", "dosage", "vaccinatedAt");
     private final JsonMapper json;
     public BusinessToolOutputPolicy(JsonMapper json) { this.json = json; }
-    public AgentReadTools.Result project(AgentReadTools.Result result) {
+    public BusinessReadOperations.Result project(BusinessReadOperations.Result result) {
         if (result == null) throw unavailable();
         JsonNode data = json.valueToTree(result.data());
         Set<String> allowed = switch (result.toolName()) {
@@ -40,7 +41,7 @@ public final class BusinessToolOutputPolicy {
             } else data = fields(data, allowed);
         }
         if (json.writeValueAsBytes(data).length > 65536) throw unavailable();
-        return new AgentReadTools.Result(result.toolName(), result.reply(), data, result.sources());
+        return new BusinessReadOperations.Result(result.toolName(), result.reply(), data, result.sources());
     }
     private ObjectNode fields(JsonNode source, Set<String> allowed) {
         if (source == null || !source.isObject()) throw unavailable();

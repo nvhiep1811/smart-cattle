@@ -2,8 +2,8 @@ package com.smartcattle.core_service.domain.agent;
 
 import org.junit.jupiter.api.Test;
 import org.yaml.snakeyaml.Yaml;
-import com.smartcattle.core_service.domain.agent.AgentAdviceDtos.AdviceData;
-import com.smartcattle.core_service.domain.agent.AgentAdviceDtos.ContextStatus;
+import com.smartcattle.core_service.domain.agent.api.AgentAdviceDtos.AdviceData;
+import com.smartcattle.core_service.domain.agent.api.AgentAdviceDtos.ContextStatus;
 import tools.jackson.databind.json.JsonMapper;
 import java.nio.file.Files;
 import java.nio.file.Path;

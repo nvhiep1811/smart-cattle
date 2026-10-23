@@ -1,10 +1,15 @@
 package com.smartcattle.core_service.domain.agent;
 
+import com.smartcattle.core_service.domain.agent.advice.AgentAdviceGrounding;
+import com.smartcattle.core_service.domain.agent.api.AgentIntent;
+
+import com.smartcattle.core_service.domain.business_tool.api.BusinessReadOperations;
+
 import com.smartcattle.core_service.common.paging.PageResponse;
-import com.smartcattle.core_service.domain.agent.AgentAdviceDtos.ContextStatus;
-import com.smartcattle.core_service.domain.agent.AgentAdviceDtos.Fact;
-import com.smartcattle.core_service.domain.agent.AgentDtos.ReplyKind;
-import com.smartcattle.core_service.domain.agent.AgentDtos.SourceRef;
+import com.smartcattle.core_service.domain.agent.api.AgentAdviceDtos.ContextStatus;
+import com.smartcattle.core_service.domain.agent.api.AgentAdviceDtos.Fact;
+import com.smartcattle.core_service.domain.agent.api.AgentDtos.ReplyKind;
+import com.smartcattle.core_service.domain.business_tool.api.SourceRef;
 import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.CattleResponse;
 import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.GrowthResponse;
 import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.Sex;
@@ -36,20 +41,20 @@ class AgentAdviceGroundingTest {
         row.put("fcr", null); row.put("totalFeedKg", null); row.put("totalGainKg", null);
         row.put("reasons", List.of("MISSING_BOUNDARY_WEIGHT", "FEED_NOT_CONFIRMED"));
         var context = projection.project(farm, intent("fcr.summary", batch),
-                new AgentReadTools.Result("fcr.summary", "retrieved", row), Instant.EPOCH);
+                new BusinessReadOperations.Result("fcr.summary", "retrieved", row), Instant.EPOCH);
         assertThat(context.facts()).anyMatch(f -> f.field().equals("fcr") && f.value() == null)
                 .anyMatch(f -> f.field().equals("reason") && "MISSING_BOUNDARY_WEIGHT".equals(f.value()))
                 .anyMatch(f -> f.field().equals("reason") && "FEED_NOT_CONFIRMED".equals(f.value()));
         row.put("reasons", List.of("PRIVATE_FAKE_REASON"));
         assertThatThrownBy(() -> projection.project(farm, intent("fcr.summary", batch),
-                new AgentReadTools.Result("fcr.summary", "retrieved", row), Instant.EPOCH))
+                new BusinessReadOperations.Result("fcr.summary", "retrieved", row), Instant.EPOCH))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void historyGroundsOnlyTypedOperationalFactsWithoutBusinessTextOrIdentifiers() {
         UUID cattle = UUID.randomUUID(), record = UUID.randomUUID();
-        var result = new AgentReadTools.Result("cattle.history", "retrieved", PageResponse.of(List.of(
+        var result = new BusinessReadOperations.Result("cattle.history", "retrieved", PageResponse.of(List.of(
                 Map.of("id", record, "type", "INTAKE", "occurredAt", "2026-01-01T00:00:00",
                         "details", Map.of("entryDate", "2026-01-01", "initialWeightKg", 200,
                                 "purchasePrice", 12345, "initialHealthStatus", "PRIVATE_HEALTH", "source", "PRIVATE_SOURCE")),
@@ -71,7 +76,7 @@ class AgentAdviceGroundingTest {
                 "busyTotal", 0, "busyTruncated", false, "unknownTotal", 53, "unknownTruncated", true));
         row.put("nextFreeStart", null);
         row.put("unknownSources", List.of(Map.of("id", UUID.randomUUID(), "name", "PRIVATE_TASK")));
-        var result = new AgentReadTools.Result("work.availability", "snapshot", PageResponse.of(List.of(row), 0, 10, 13));
+        var result = new BusinessReadOperations.Result("work.availability", "snapshot", PageResponse.of(List.of(row), 0, 10, 13));
         var context = projection.project(farm, intent("work.availability", null), result, Instant.EPOCH);
         assertThat(context.facts()).anyMatch(f -> f.field().equals("state") && f.value().equals("UNVERIFIED"))
                 .anyMatch(f -> f.field().equals("availabilityVerified") && Boolean.FALSE.equals(f.value()))
@@ -103,7 +108,7 @@ class AgentAdviceGroundingTest {
                         "name", "PRIVATE_NAME", "description", "PRIVATE_DESCRIPTION", "farmId", farm,
                         "note", "PRIVATE_NOTE", "email", "private@example.test"));
                 Object data = suffix.equals(".list") ? PageResponse.of(List.of(row), 0, 10, 1) : row;
-                var result = new AgentReadTools.Result(tool, "retrieved", data, List.of(new SourceRef("FIXTURE", id)));
+                var result = new BusinessReadOperations.Result(tool, "retrieved", data, List.of(new SourceRef("FIXTURE", id)));
                 var grounding = projection.project(farm, intent(tool, suffix.equals(".get") ? id : null), result, Instant.EPOCH);
                 assertThat(grounding.contextStatus()).as(tool).isEqualTo(ContextStatus.RECORDED);
                 assertThat(grounding.facts()).as(tool).anyMatch(f -> f.field().equals(entry.getValue()));
@@ -113,7 +118,7 @@ class AgentAdviceGroundingTest {
         }
         for (var entry : Map.of("finance.summary", "revenue", "fcr.summary", "totalFeedKg", "herd.report", "activeCattleCount",
                 "health.report", "observationCount", "feeding.report", "activeLogCount").entrySet()) {
-            var result = new AgentReadTools.Result(entry.getKey(), "retrieved", Map.of(entry.getValue(), 12));
+            var result = new BusinessReadOperations.Result(entry.getKey(), "retrieved", Map.of(entry.getValue(), 12));
             var grounding = projection.project(farm, intent(entry.getKey(), entry.getKey().equals("fcr.summary") ? UUID.randomUUID() : null), result, Instant.EPOCH);
             assertThat(grounding.facts()).as(entry.getKey()).anyMatch(f -> f.field().equals(entry.getValue()));
             assertThat(grounding.sources()).isNotEmpty();
@@ -128,7 +133,7 @@ class AgentAdviceGroundingTest {
             row.put("status", "ACTIVE"); row.put("name", "Trại bò " + "ế".repeat(150));
             return row;
         }).toList();
-        var result = new AgentReadTools.Result("barn.list", "retrieved", PageResponse.of(rows, 0, 10, 11));
+        var result = new BusinessReadOperations.Result("barn.list", "retrieved", PageResponse.of(rows, 0, 10, 11));
         var grounding = projection.project(farm, intent("barn.list", null), result, Instant.EPOCH);
         assertThat(grounding.facts()).isNotEmpty().hasSizeLessThanOrEqualTo(30);
         assertThat(grounding.sources()).hasSizeLessThanOrEqualTo(10);
@@ -150,7 +155,7 @@ class AgentAdviceGroundingTest {
         UUID id = UUID.randomUUID();
         for (var entry : Map.of("expense.get", Map.of("id", id, "amount", 12, "category", "PRIVATE_BUSINESS_TEXT"),
                 "feeding.log.get", Map.of("id", id, "quantity", 12, "unit", "PRIVATE_BUSINESS_TEXT")).entrySet()) {
-            var result = new AgentReadTools.Result(entry.getKey(), "retrieved", entry.getValue());
+            var result = new BusinessReadOperations.Result(entry.getKey(), "retrieved", entry.getValue());
             var context = projection.project(farm, intent(entry.getKey(), id), result, Instant.EPOCH);
             assertThat(JsonMapper.builder().build().writeValueAsString(projection.providerFacts(context))).doesNotContain("PRIVATE_BUSINESS_TEXT");
         }
@@ -158,7 +163,7 @@ class AgentAdviceGroundingTest {
 
     @Test
     void emptyListIsNoDataWithoutInventedSources() {
-        var result = new AgentReadTools.Result("barn.list", "empty", PageResponse.of(List.of(), 0, 10, 0));
+        var result = new BusinessReadOperations.Result("barn.list", "empty", PageResponse.of(List.of(), 0, 10, 0));
         var context = projection.project(farm, intent("barn.list", null), result, Instant.EPOCH);
         assertThat(context.contextStatus()).isEqualTo(ContextStatus.NO_DATA);
         assertThat(context.groundedAt()).isEqualTo(Instant.EPOCH);
@@ -185,7 +190,7 @@ class AgentAdviceGroundingTest {
                 case "diagnosis.history" -> PageResponse.of(List.of(diagnosis), 0, 10, 1);
                 default -> Map.of("measurements", PageResponse.of(List.of(Map.of("id", record, "weightKg", 220, "note", "PRIVATE_NOTE")), 0, 10, 1));
             };
-            var grounding = projection.project(farm, intent(tool, cattle), new AgentReadTools.Result(tool, "retrieved", data), Instant.EPOCH);
+            var grounding = projection.project(farm, intent(tool, cattle), new BusinessReadOperations.Result(tool, "retrieved", data), Instant.EPOCH);
             assertThat(grounding.facts()).as(tool).isNotEmpty();
             assertThat(grounding.sources()).as(tool).isNotEmpty();
             assertThat(JsonMapper.builder().build().writeValueAsString(projection.providerFacts(grounding)))

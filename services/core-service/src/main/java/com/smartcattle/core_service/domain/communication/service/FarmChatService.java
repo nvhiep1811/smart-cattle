@@ -5,14 +5,14 @@ import com.smartcattle.core_service.domain.communication.repository.FarmChatRepo
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.common.paging.PageResponse;
-import com.smartcattle.core_service.domain.attachment.AttachmentBindingService;
-import com.smartcattle.core_service.domain.attachment.AttachmentModels.AccessChannel;
-import com.smartcattle.core_service.domain.attachment.AttachmentModels.BindingTarget;
-import com.smartcattle.core_service.domain.attachment.AttachmentModels.Caller;
-import com.smartcattle.core_service.domain.attachment.AttachmentModels.Purpose;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentBindings;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.AccessChannel;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.BindingTarget;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.Caller;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.Purpose;
 import com.smartcattle.core_service.domain.auth.entity.PlatformRole;
 import com.smartcattle.core_service.domain.auth.entity.User;
-import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
+import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.domain.communication.dto.FarmChatDtos.Conversation;
 import com.smartcattle.core_service.domain.communication.dto.FarmChatDtos.ConversationType;
 import com.smartcattle.core_service.domain.communication.dto.FarmChatDtos.CreateCommand;
@@ -35,10 +35,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class FarmChatService {
-    private final CattleCommandGuard guard;
+    private final FarmCommandGuard guard;
     private final FarmChatRepository conversations;
     private final Validator validator;
-    private final AttachmentBindingService attachments;
+    private final AttachmentBindings attachments;
 
     @Transactional
     public Conversation create(UUID farm, String key, CreateConversationRequest request) {

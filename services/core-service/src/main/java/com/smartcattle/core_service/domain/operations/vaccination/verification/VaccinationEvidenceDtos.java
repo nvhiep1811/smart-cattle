@@ -1,6 +1,6 @@
 package com.smartcattle.core_service.domain.operations.vaccination.verification;
 
-import com.smartcattle.core_service.domain.attachment.AttachmentDtos.FileSummary;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentDtos.FileSummary;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;

@@ -1,7 +1,7 @@
 package com.smartcattle.core_service.domain.business_tool.controller;
 
 import com.smartcattle.core_service.config.properties.DelegatedProposalProperties;
-import com.smartcattle.core_service.domain.agent.AgentActionProposalExpiredException;
+import com.smartcattle.core_service.domain.business_tool.proposal.ProposalExpiredException;
 import com.smartcattle.core_service.domain.business_tool.service.DelegatedApprovalFacade;
 import com.smartcattle.core_service.domain.business_tool.service.DelegatedApprovalService;
 import com.smartcattle.core_service.domain.business_tool.service.HumanApprovalSessionPolicy;
@@ -64,7 +64,7 @@ public class DelegatedApprovalController {
         limiter.check(browser.require(authentication).getId(), request, Operation.DECISION);
         workflow.reject(authentication, id); return redirect(request, id);
     }
-    @ExceptionHandler(AgentActionProposalExpiredException.class)
+    @ExceptionHandler(ProposalExpiredException.class)
     public ResponseEntity<String> expired() {
         return html(410, "<!doctype html><html lang=\"vi\"><head><meta charset=\"UTF-8\"><title>Đề xuất đã hết hạn</title></head><body><main><h1>Đề xuất đã hết hạn</h1><p>Hãy tạo đề xuất mới nếu vẫn cần thao tác này.</p></main></body></html>");
     }

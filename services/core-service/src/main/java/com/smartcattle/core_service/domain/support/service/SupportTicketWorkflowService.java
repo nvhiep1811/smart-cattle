@@ -9,7 +9,7 @@ import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.common.paging.PageResponse;
 import com.smartcattle.core_service.domain.auth.entity.User;
-import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
+import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.domain.support.dto.SupportTicketDtos.Detail;
 import com.smartcattle.core_service.domain.support.dto.SupportTicketDtos.Status;
 import com.smartcattle.core_service.domain.support.dto.SupportTicketWorkflowDtos.Assign;
@@ -25,11 +25,11 @@ import jakarta.validation.Validator;
 import java.util.UUID;
 import java.util.List;
 import java.util.HashSet;
-import com.smartcattle.core_service.domain.attachment.AttachmentBindingService;
-import com.smartcattle.core_service.domain.attachment.AttachmentModels.Caller;
-import com.smartcattle.core_service.domain.attachment.AttachmentModels.AccessChannel;
-import com.smartcattle.core_service.domain.attachment.AttachmentModels.BindingTarget;
-import com.smartcattle.core_service.domain.attachment.AttachmentModels.Purpose;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentBindings;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.Caller;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.AccessChannel;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.BindingTarget;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.Purpose;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -40,13 +40,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class SupportTicketWorkflowService {
-    private final CattleCommandGuard guard;
+    private final FarmCommandGuard guard;
     private final SupportTicketRepository tickets;
     private final SupportTicketWorkflowRepository workflow;
     private final SupportTicketNotificationRepository notifications;
     private final SupportTicketEmailPublisher emails;
     private final Validator validator;
-    private final AttachmentBindingService bindings;
+    private final AttachmentBindings bindings;
     private final SupportTicketAttachmentService attachmentDetails;
 
     @Transactional

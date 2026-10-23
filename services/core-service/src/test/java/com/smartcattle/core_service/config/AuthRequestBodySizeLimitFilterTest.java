@@ -21,6 +21,19 @@ class AuthRequestBodySizeLimitFilterTest {
                 new ObjectMapper(), AUTH_BODY_LIMIT, PASSKEY_BODY_LIMIT);
     }
 
+    @Test void paymentOperatorRetryIsBoundedBeforeParsingEvenForChunkedBodies() throws Exception {
+        String path = "/api/v1/admin/payments/recovery/SETTLEMENT/fixture/retry";
+        var response = new MockHttpServletResponse();
+        var chain = new MockFilterChain();
+        filter().doFilter(new ChunkedMockHttpServletRequest(path, new byte[8193]), response, chain);
+        assertThat(response.getStatus()).isEqualTo(413);
+        assertThat(chain.getRequest()).isNull();
+        byte[] body = "{\"expectedVersion\":2,\"reason\":\"Repair completed\"}".getBytes(StandardCharsets.UTF_8);
+        var accepted = new MockFilterChain();
+        filter().doFilter(new ChunkedMockHttpServletRequest(path, body), new MockHttpServletResponse(), accepted);
+        assertThat(accepted.getRequest().getInputStream().readAllBytes()).containsExactly(body);
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"/agent/conversations/fixture/delegated-action-proposals", "/agent/conversations/fixture/delegated-action-drafts",
             "/farms/fixture/delegated-proposals/fixture/withdraw"})

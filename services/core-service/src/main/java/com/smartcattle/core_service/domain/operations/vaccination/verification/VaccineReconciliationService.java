@@ -3,7 +3,7 @@ package com.smartcattle.core_service.domain.operations.vaccination.verification;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.common.paging.PageResponse;
-import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
+import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.domain.operations.shared.OperationsNotFoundException;
 import com.smartcattle.core_service.domain.operations.shared.OperationsPolicy;
 import com.smartcattle.core_service.domain.operations.vaccination.verification.VerificationDtos.Allocate;
@@ -32,7 +32,7 @@ import static com.smartcattle.core_service.domain.operations.shared.OperationsPo
 @RequiredArgsConstructor
 public class VaccineReconciliationService {
     private static final BigDecimal MAX_QUANTITY=new BigDecimal("999999999999.999999");
-    private final CattleCommandGuard guard;
+    private final FarmCommandGuard guard;
     private final OperationsPolicy policy;
     private final VaccinationExecutionRepository sessions;
     private final VaccinationExecutionService execution;

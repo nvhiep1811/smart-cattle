@@ -1,9 +1,11 @@
 package com.smartcattle.core_service.domain.business_tool.repository;
 
+import com.smartcattle.core_service.domain.business_tool.api.DelegatedProposalLookup;
+
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.config.properties.DelegatedProposalProperties;
-import com.smartcattle.core_service.domain.agent.AgentActionProposalRepository;
+import com.smartcattle.core_service.domain.business_tool.proposal.ProposalRepository;
 import com.smartcattle.core_service.domain.business_tool.dto.DelegatedProposalDtos.Decision;
 import com.smartcattle.core_service.domain.business_tool.dto.DelegatedProposalDtos.Origin;
 import com.smartcattle.core_service.domain.business_tool.dto.DelegatedProposalDtos.OwnerSnapshot;
@@ -29,9 +31,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 /** Owns only delegation metadata; parsing, root storage and lifecycle stay in the shared engine. */
 @Repository @RequiredArgsConstructor
-public class DelegatedProposalRepository {
+public class DelegatedProposalRepository implements DelegatedProposalLookup {
     private final JdbcTemplate jdbc;
-    private final AgentActionProposalRepository proposals;
+    private final ProposalRepository proposals;
     private final DelegatedProposalProperties properties;
 
     /** Mode-only idempotency lookup: never returns payloads across approval paths. Caller holds authority locks. */

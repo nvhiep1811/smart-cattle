@@ -3,8 +3,8 @@ package com.smartcattle.core_service.domain.business_tool.service;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.common.tenant.TenantAccessPolicy;
-import com.smartcattle.core_service.domain.agent.AgentActionProposalService;
 import com.smartcattle.core_service.domain.auth.entity.User;
+import com.smartcattle.core_service.domain.business_tool.dto.BusinessToolDtos.Context;
 import com.smartcattle.core_service.domain.business_tool.dto.DelegatedProposalDtos.Origin;
 import com.smartcattle.core_service.domain.business_tool.dto.DelegatedProposalDtos.RequesterSnapshot;
 import com.smartcattle.core_service.domain.business_tool.dto.DelegatedProposalDtos.OwnerSnapshot;
@@ -14,18 +14,8 @@ import com.smartcattle.core_service.domain.business_tool.repository.DelegatedPro
 import com.smartcattle.core_service.domain.business_tool.repository.DelegatedProposalRepository;
 import jakarta.persistence.EntityManager;
 import com.smartcattle.core_service.domain.farm.entity.FarmRole;
-import com.smartcattle.core_service.domain.mcp.dto.McpGrantDtos.VerifiedToken;
-import com.smartcattle.core_service.domain.mcp.service.McpClientRegistry;
-import com.smartcattle.core_service.domain.mcp.service.McpGrantAccessService;
-import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.Capability;
-import com.smartcattle.core_service.domain.subscription.entitlement.SubscriptionFeatureGuard;
-import com.smartcattle.core_service.integration.mcp.McpAccessProperties;
-import com.smartcattle.core_service.integration.mcp.McpProposalProperties;
-import com.smartcattle.core_service.integration.mcp.McpOAuthProperties;
-import java.util.stream.Collectors;
 import java.util.UUID;
 import java.util.Set;
-import java.util.EnumSet;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -37,15 +27,9 @@ import org.springframework.stereotype.Service;
 public class DelegatedProposalAuthorization {
     private final TenantAccessPolicy access;
     private final DelegatedProposalAuthorizationRepository rights;
-    private final AgentActionProposalService actions;
-    private final SubscriptionFeatureGuard features;
-    private final ObjectProvider<McpGrantAccessService> mcp;
-    private final ObjectProvider<McpClientRegistry> clients;
-    private final ObjectProvider<McpAccessProperties> farms;
-    private final McpProposalProperties mcpProposals;
+    private final ProposalOriginRegistry origins;
     private final DelegatedProposalRepository delegated;
     private final ObjectProvider<HumanApprovalSessionPolicy> browser;
-    private final ObjectProvider<McpOAuthProperties> oauth;
     private final EntityManager entities;
 
     public Reader requireReader(UUID farm) {
@@ -58,24 +42,10 @@ public class DelegatedProposalAuthorization {
     }
     /** Queue metadata is origin-gated, but never claims that a stale request is still executable. */
     public Set<Origin> readableOrigins(UUID farm) {
-        var origins = EnumSet.noneOf(Origin.class);
-        try { actions.ensureEnabled(); features.requireCapability(farm, Capability.AI_AGENT); origins.add(Origin.INTERNAL_AGENT); }
-        catch (AppException unavailable) {
-            if (unavailable.getErrorCode() != ErrorCode.SERVICE_UNAVAILABLE && unavailable.getErrorCode() != ErrorCode.FEATURE_NOT_INCLUDED
-                    && unavailable.getErrorCode() != ErrorCode.SUBSCRIPTION_POLICY_UNAVAILABLE) throw unavailable;
-        }
-        var allowed = farms.getIfAvailable();
-        if (mcpProposals.available() && mcp.getIfAvailable() != null && clients.getIfAvailable() != null
-                && allowed != null && allowed.allowedFarms().contains(farm)) origins.add(Origin.MCP);
-        if (origins.isEmpty()) throw new AppException(ErrorCode.SERVICE_UNAVAILABLE, "Proposal sources are unavailable");
-        return Set.copyOf(origins);
+        return origins.readable(farm);
     }
     public Set<String> readableMcpClients() {
-        var configured = oauth.getIfAvailable(); var registry = clients.getIfAvailable();
-        if (configured == null || registry == null) return Set.of();
-        return configured.clients().stream().map(McpOAuthProperties.Client::id)
-                .filter(id -> registry.isRegistered(id) && registry.permittedScopes(id).contains("mcp.propose"))
-                .collect(Collectors.toUnmodifiableSet());
+        return origins.readableClients(Origin.MCP);
     }
 
     /** One ordered lock set for both actors, followed by fresh SQL and browser authority checks. */
@@ -114,30 +84,18 @@ public class DelegatedProposalAuthorization {
         requireCurrent(snapshot);
         return snapshot;
     }
-    public RequesterSnapshot requireMcpRequester(VerifiedToken token) {
-        var authorizer = mcp.getIfAvailable();
-        if (authorizer == null || token == null || !token.scopes().contains("mcp.propose")) throw denied();
-        var authorized = authorizer.authorize(token);
-        var context = authorized.context();
+    /** Trusted protocol adapter supplies identity, never a repository projection or bearer credential. */
+    public RequesterSnapshot requireClientRequester(Context context, long tokenVersion, UUID grantId) {
+        if (context == null || !context.scopes().contains("mcp.propose")) throw denied();
         var member = rights.member(context.farmId(), context.actorId());
         var snapshot = new RequesterSnapshot(Origin.MCP, context.farmId(), context.actorId(), member.id(),
-                member.membershipVersion(), token.userTokenVersion(), null, token.clientId(), token.grantId());
+                member.membershipVersion(), tokenVersion, null, context.clientId(), grantId);
         requireCurrent(snapshot);
         return snapshot;
     }
     public void requireCurrent(RequesterSnapshot requester) {
         rights.requireCurrent(requester);
-        if (requester.origin() == Origin.INTERNAL_AGENT) {
-            actions.ensureEnabled();
-            features.requireCapability(requester.farmId(), Capability.AI_AGENT);
-        } else {
-            mcpProposals.requireAvailable();
-            var registry = clients.getIfAvailable();
-            var allowed = farms.getIfAvailable();
-            if (mcp.getIfAvailable() == null || registry == null || allowed == null
-                    || !allowed.allowedFarms().contains(requester.farmId()) || !registry.isRegistered(requester.clientId())
-                    || !registry.permittedScopes(requester.clientId()).contains("mcp.propose")) throw denied();
-        }
+        origins.requireCurrent(requester);
     }
     public void lock(RequesterSnapshot requester, UUID owner) {
         rights.lock(requester, owner);

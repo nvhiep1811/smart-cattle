@@ -1,7 +1,9 @@
 package com.smartcattle.core_service.domain.agent;
 
-import com.smartcattle.core_service.domain.agent.AgentAdviceDtos.*;
-import com.smartcattle.core_service.domain.agent.AgentDtos.SourceRef;
+import com.smartcattle.core_service.domain.agent.advice.AgentAdviceRenderer;
+
+import com.smartcattle.core_service.domain.agent.api.AgentAdviceDtos.*;
+import com.smartcattle.core_service.domain.business_tool.api.SourceRef;
 import org.junit.jupiter.api.Test;
 import java.time.Instant;
 import java.util.List;

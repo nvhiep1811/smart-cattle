@@ -1,7 +1,9 @@
 package com.smartcattle.core_service.domain.mcp.dto;
 
-import com.smartcattle.core_service.domain.agent.AgentActionProposalDtos.ExecutionResult;
-import com.smartcattle.core_service.domain.agent.AgentActionProposalDtos.TargetResource;
+import com.smartcattle.core_service.domain.business_tool.api.BusinessActionPayloads;
+
+import com.smartcattle.core_service.domain.business_tool.api.BusinessActionPayloads.ExecutionResult;
+import com.smartcattle.core_service.domain.business_tool.api.BusinessActionPayloads.TargetResource;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;

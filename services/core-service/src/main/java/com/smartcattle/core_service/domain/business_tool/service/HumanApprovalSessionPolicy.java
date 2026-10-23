@@ -5,7 +5,7 @@ import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.config.properties.HumanApprovalProperties;
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
-import com.smartcattle.core_service.integration.mcp.McpOAuthProperties;
+import com.smartcattle.core_service.domain.business_tool.spi.HumanApprovalSessionConstraint;
 import java.net.URI;
 import java.time.Duration;
 import java.util.UUID;
@@ -23,7 +23,7 @@ public class HumanApprovalSessionPolicy {
     public static final String LOGIN_AT = "MCP_LOGIN_AT"; // Legacy scalar session key, retained for compatibility.
     private final UserRepository users;
     private final HumanApprovalProperties properties;
-    private final ObjectProvider<McpOAuthProperties> mcp;
+    private final ObjectProvider<HumanApprovalSessionConstraint> constraints;
 
     public User require(Authentication authentication) {
         if (authentication == null || !authentication.isAuthenticated() || !(authentication.getPrincipal() instanceof UserDetails)
@@ -39,15 +39,15 @@ public class HumanApprovalSessionPolicy {
         } catch (IllegalArgumentException malformed) { throw denied(); }
     }
     public Duration ttl() {
-        var oauth = mcp.getIfAvailable();
-        return oauth != null && oauth.browserSessionTtl().compareTo(properties.sessionTtl()) < 0
-                ? oauth.browserSessionTtl() : properties.sessionTtl();
+        var constraint = constraints.getIfAvailable();
+        return constraint != null && constraint.maximumTtl().compareTo(properties.sessionTtl()) < 0
+                ? constraint.maximumTtl() : properties.sessionTtl();
     }
     public URI origin() {
-        var oauth = mcp.getIfAvailable();
+        var constraint = constraints.getIfAvailable();
         URI configured = properties.origin();
-        if (configured == null && oauth != null) configured = oauth.issuer();
-        if (configured == null || oauth != null && !sameOrigin(configured, oauth.issuer()))
+        if (configured == null && constraint != null) configured = constraint.requiredOrigin();
+        if (configured == null || constraint != null && !sameOrigin(configured, constraint.requiredOrigin()))
             throw new IllegalArgumentException("Shared human and OAuth browser origins must match");
         return URI.create(configured.getScheme() + "://" + configured.getRawAuthority());
     }

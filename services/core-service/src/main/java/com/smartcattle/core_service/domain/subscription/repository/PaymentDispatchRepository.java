@@ -76,6 +76,9 @@ public class PaymentDispatchRepository {
                 AND status IN ('CREATING','PENDING','RECONCILIATION_REQUIRED')
                 AND (reconciliation_checked_at IS NULL
                     OR reconciliation_checked_at <= now() - (? * interval '1 millisecond'))
+                AND NOT EXISTS (SELECT 1 FROM subscription_payment_recovery r
+                    WHERE r.kind='RECONCILIATION' AND r.subscription_order_id=subscription_orders.id
+                      AND r.state='LEASED' AND r.lease_until>clock_timestamp())
             """, ticket.farmId(), ticket.orderId(), ticket.token(), intervalMillis) == 1;
     }
 

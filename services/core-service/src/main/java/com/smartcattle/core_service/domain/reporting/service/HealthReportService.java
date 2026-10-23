@@ -3,7 +3,7 @@ package com.smartcattle.core_service.domain.reporting.service;
 import com.smartcattle.core_service.domain.reporting.repository.HealthReportRepository;
 
 import com.smartcattle.core_service.common.paging.PageResponse;
-import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
+import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.domain.reporting.dto.HealthReportDtos.Report;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -19,7 +19,7 @@ import static com.smartcattle.core_service.domain.operations.shared.OperationsPo
 @Service
 @RequiredArgsConstructor
 public class HealthReportService {
-    private final CattleCommandGuard guard;
+    private final FarmCommandGuard guard;
     private final HealthReportRepository reports;
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)

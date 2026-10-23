@@ -2,7 +2,7 @@ package com.smartcattle.core_service.domain.mcp.service;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
-import com.smartcattle.core_service.domain.agent.AgentActionProposalExpiredException;
+import com.smartcattle.core_service.domain.business_tool.proposal.ProposalExpiredException;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,7 +19,7 @@ public class McpApprovalService {
         try {
             workflow.confirm(authentication, id);
             workflow.execute(authentication, id);
-        } catch (AgentActionProposalExpiredException expired) {
+        } catch (ProposalExpiredException expired) {
             audit(authentication, id, ErrorCode.CONFLICT, true); throw expired;
         } catch (AppException failure) {
             audit(authentication, id, failure.getErrorCode(), false); throw failure;

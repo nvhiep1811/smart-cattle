@@ -1,7 +1,8 @@
 package com.smartcattle.core_service.domain.business_tool;
 
+import com.smartcattle.core_service.domain.business_tool.api.BusinessReadOperations;
+
 import com.smartcattle.core_service.common.exception.AppException;
-import com.smartcattle.core_service.domain.agent.AgentReadTools;
 import com.smartcattle.core_service.domain.business_tool.service.BusinessToolCatalog;
 import com.smartcattle.core_service.domain.business_tool.service.BusinessToolInputPolicy;
 import com.smartcattle.core_service.domain.business_tool.service.BusinessToolOutputPolicy;
@@ -85,7 +86,7 @@ class BusinessToolCatalogTest {
     }
     @Test void cattleProjectionDoesNotOpenFinancialOrFreeTextFieldsThroughAReadTool() {
         var output = new BusinessToolOutputPolicy(json);
-        var result = output.project(new AgentReadTools.Result("cattle.get", "retrieved", Map.of(
+        var result = output.project(new BusinessReadOperations.Result("cattle.get", "retrieved", Map.of(
                 "id", "fixture", "code", "C001", "purchasePrice", 9000000, "note", "private", "source", "private supplier")));
         var data = json.valueToTree(result.data());
         assertThat(data.path("code").asText()).isEqualTo("C001");

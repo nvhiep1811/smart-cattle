@@ -2,8 +2,8 @@ package com.smartcattle.core_service.domain.business_tool;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
-import com.smartcattle.core_service.domain.agent.AgentActionProposalInput;
-import com.smartcattle.core_service.domain.agent.AgentActionToolRegistry;
+import com.smartcattle.core_service.domain.business_tool.proposal.ActionPayloadCodec;
+import com.smartcattle.core_service.domain.business_tool.execution.BusinessActionRegistry;
 import com.smartcattle.core_service.domain.business_tool.dto.DelegatedProposalDtos.Origin;
 import com.smartcattle.core_service.domain.business_tool.dto.DelegatedProposalDtos.RequesterSnapshot;
 import com.smartcattle.core_service.domain.business_tool.repository.DelegatedProposalAuthorizationRepository;
@@ -21,8 +21,8 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 class BusinessProposalPolicyTest {
     private final JsonMapper json = JsonMapper.builder().findAndAddModules().build();
-    private final AgentActionProposalInput input = new AgentActionProposalInput(json);
-    private final AgentActionToolRegistry registry = mock(AgentActionToolRegistry.class);
+    private final ActionPayloadCodec input = new ActionPayloadCodec(json);
+    private final BusinessActionRegistry registry = mock(BusinessActionRegistry.class);
     private final DelegatedProposalAuthorizationRepository rights = mock(DelegatedProposalAuthorizationRepository.class);
     private final BusinessProposalPolicy policy = new BusinessProposalPolicy(input, registry, rights, json);
     private final RequesterSnapshot requester = new RequesterSnapshot(Origin.INTERNAL_AGENT, UUID.randomUUID(), UUID.randomUUID(),

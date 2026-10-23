@@ -1,7 +1,7 @@
 package com.smartcattle.core_service.domain.operations.work;
 
 import com.smartcattle.core_service.common.paging.PageResponse;
-import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
+import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.domain.operations.shared.OperationsRepository;
 import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.AvailabilityQuery;
 import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.AvailabilityState;
@@ -9,6 +9,7 @@ import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.BusyWind
 import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.MemberAvailability;
 import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.Plan;
 import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.SlotState;
+import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.Slot;
 import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.SourceRef;
 import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.Window;
 import com.smartcattle.core_service.domain.operations.work.WorkTimeRepository.AvailabilityMember;
@@ -32,7 +33,7 @@ import static com.smartcattle.core_service.domain.operations.shared.OperationsPo
 @Service
 @RequiredArgsConstructor
 public class WorkTimeAvailabilityService {
-    private final CattleCommandGuard guard;
+    private final FarmCommandGuard guard;
     private final OperationsRepository operations;
     private final WorkTimeRepository times;
     private final WorkTimeService policy;
@@ -50,26 +51,29 @@ public class WorkTimeAvailabilityService {
         SourceRef editing=query.editingSourceType()==null?null:new SourceRef(query.editingSourceType(),query.editingSourceId());
         Plan editedPlan=null;
         if(editing!=null) {
-            var table=switch(editing.type()) {case STANDALONE->OperationsRepository.Table.WORK_TASK;case FEEDING->OperationsRepository.Table.FEED_SCHEDULE;case CARE->OperationsRepository.Table.CARE_SCHEDULE;case VACCINATION->OperationsRepository.Table.VACCINATION_SCHEDULE;};
-            operations.get(table,farm,editing.id(),Map.class);
+            operations.requireSource(farm,editing);
             editedPlan=times.planForSource(farm,editing).orElse(null);
         }
         var members=times.availabilityMembers(farm,query.membershipId(),query.page(),query.size());
+        var memberIds=members.items().stream().map(AvailabilityMember::id).toList();
+        var unknown=policy.unknownSourcesForMembers(farm,memberIds,query.startsAt().toLocalDate(),query.searchUntil().toLocalDate());
+        var slots=times.slotsForMembersPeriod(farm,memberIds,query.startsAt(),query.searchUntil());
+        var plans=times.activePlansForMembers(farm,memberIds,query.startsAt().toLocalDate(),query.searchUntil().toLocalDate());
         var items=new ArrayList<MemberAvailability>();
-        for(var member:members.items())items.add(evaluate(farm,member,query,requested,editing,editedPlan));
+        for(var member:members.items())items.add(evaluate(member,query,requested,editing,editedPlan,
+                unknown.getOrDefault(member.id(),List.of()),slots.getOrDefault(member.id(),List.of()),plans.getOrDefault(member.id(),List.of())));
         return new PageResponse<>(List.copyOf(items),members.page());
     }
 
     private record Reservation(UUID owner,Window window) { }
 
-    private MemberAvailability evaluate(UUID farm,AvailabilityMember member,AvailabilityQuery query,Window requested,SourceRef editing,Plan editedPlan) {
-        var unknown=policy.unknownSources(farm,member.id(),query.startsAt().toLocalDate(),query.searchUntil().toLocalDate()).stream()
-                .filter(source->!source.equals(editing)).toList();
-        var slots=times.slotsForPeriod(farm,member.id(),query.startsAt(),query.searchUntil());
+    private MemberAvailability evaluate(AvailabilityMember member,AvailabilityQuery query,Window requested,SourceRef editing,Plan editedPlan,
+                                        List<SourceRef> unknownSources,List<Slot> slots,List<Plan> plans) {
+        var unknown=unknownSources.stream().filter(source->!source.equals(editing)).toList();
         Set<Reservation> released=slots.stream().filter(slot->slot.state()==SlotState.RELEASED)
                 .map(slot->new Reservation(slot.roundId()==null?slot.planId():slot.roundId(),slot.window())).collect(Collectors.toSet());
         Map<Reservation,BusyWindow> busy=new LinkedHashMap<>();
-        for(Plan plan:times.activePlansForMember(farm,member.id(),query.startsAt().toLocalDate(),query.searchUntil().toLocalDate())) {
+        for(Plan plan:plans) {
             if(plan.source().equals(editing))continue;
             if(plan.standaloneWindow()!=null) add(busy,plan,plan.standaloneWindow(),query,released);
             else if(plan.rule()!=null) {

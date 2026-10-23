@@ -1,7 +1,7 @@
 package com.smartcattle.core_service.domain.business_tool;
 
 import com.smartcattle.core_service.common.exception.AppException;
-import com.smartcattle.core_service.domain.agent.AgentActionProposalInput;
+import com.smartcattle.core_service.domain.business_tool.proposal.ActionPayloadCodec;
 import com.smartcattle.core_service.domain.business_tool.dto.BusinessToolDtos.Definition;
 import com.smartcattle.core_service.domain.business_tool.service.BusinessToolCatalog;
 import com.smartcattle.core_service.domain.business_tool.service.BusinessToolProposalInput;
@@ -16,7 +16,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class DelegatedProposalInputTest {
     private final JsonMapper json = JsonMapper.builder().findAndAddModules().build();
     private final BusinessToolCatalog catalog = new BusinessToolCatalog(json);
-    private final BusinessToolProposalInput input = new BusinessToolProposalInput(new AgentActionProposalInput(json), json);
+    private final BusinessToolProposalInput input = new BusinessToolProposalInput(new ActionPayloadCodec(json), json);
     private final Definition definition = catalog.writeDefinitions().stream()
             .filter(item -> item.name().equals("care_schedule.propose_create")).findFirst().orElseThrow();
 

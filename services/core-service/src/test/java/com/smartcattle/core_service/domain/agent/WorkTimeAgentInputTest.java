@@ -1,5 +1,11 @@
 package com.smartcattle.core_service.domain.agent;
 
+import com.smartcattle.core_service.domain.agent.dialogue.AgentDraftSourcePolicy;
+import com.smartcattle.core_service.domain.agent.planning.AgentActionDraftChoice;
+import com.smartcattle.core_service.domain.agent.planning.GeminiActionDraftDecoder;
+
+import com.smartcattle.core_service.domain.business_tool.proposal.ActionPayloadCodec;
+
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
 import java.time.Clock;
@@ -36,7 +42,7 @@ class WorkTimeAgentInputTest {
     }
 
     @Test void storedCareAcceptsDurationButLegacyIsReadable() {
-        var input = new AgentActionProposalInput(json);
+        var input = new ActionPayloadCodec(json);
         assertThat(input.parse(json.readTree("{\"durationMinutes\":30}")).toString()).contains("durationMinutes=30");
         assertThat(input.parse(json.readTree("{}"))).isNotNull();
         for (String value : new String[]{"30.0", "\"30\"", "true", "0", "1441"}) {

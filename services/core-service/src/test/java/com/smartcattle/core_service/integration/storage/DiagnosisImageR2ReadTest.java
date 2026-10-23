@@ -1,7 +1,7 @@
 package com.smartcattle.core_service.integration.storage;
 
 import com.smartcattle.core_service.config.properties.R2Properties;
-import com.smartcattle.core_service.domain.diagnosis.DiagnosisStorageException;
+import com.smartcattle.core_service.domain.diagnosis.api.DiagnosisStorageException;
 import java.time.Duration;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;

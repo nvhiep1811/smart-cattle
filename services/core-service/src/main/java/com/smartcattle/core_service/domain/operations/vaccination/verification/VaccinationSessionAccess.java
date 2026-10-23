@@ -3,7 +3,7 @@ package com.smartcattle.core_service.domain.operations.vaccination.verification;
 import com.smartcattle.core_service.common.tenant.TenantContext;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
-import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
+import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.domain.operations.shared.OperationsNotFoundException;
 import com.smartcattle.core_service.domain.operations.vaccination.verification.VerificationDtos.SessionView;
 import java.util.Objects;
@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 public class VaccinationSessionAccess {
-    private final CattleCommandGuard guard;
+    private final FarmCommandGuard guard;
     private final TenantContext tenant;
     private final JdbcTemplate jdbc;
     public UUID require(SessionView session) {

@@ -1,5 +1,11 @@
 package com.smartcattle.core_service.domain.agent;
 
+import com.smartcattle.core_service.domain.agent.dialogue.AgentActionExecutionAudit;
+import com.smartcattle.core_service.domain.agent.dialogue.AgentActionExecutionFacade;
+import com.smartcattle.core_service.domain.agent.dialogue.AgentActionExecutionTx;
+
+import com.smartcattle.core_service.domain.business_tool.proposal.ProposalExpiredException;
+
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import java.util.UUID;
@@ -35,7 +41,7 @@ class AgentActionExecutionFacadeTest {
         AgentActionExecutionFacade facade = new AgentActionExecutionFacade(transaction, audit);
         UUID farmId = UUID.randomUUID();
         UUID proposalId = UUID.randomUUID();
-        AgentActionProposalExpiredException original = new AgentActionProposalExpiredException();
+        ProposalExpiredException original = new ProposalExpiredException();
         when(transaction.execute(farmId, proposalId)).thenThrow(original);
         doThrow(new DataAccessResourceFailureException("test DB failure"))
                 .when(audit).recordExpiry(farmId, proposalId);

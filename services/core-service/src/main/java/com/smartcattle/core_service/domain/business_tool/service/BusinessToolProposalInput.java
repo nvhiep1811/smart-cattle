@@ -2,8 +2,8 @@ package com.smartcattle.core_service.domain.business_tool.service;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
-import com.smartcattle.core_service.domain.agent.AgentActionCommand;
-import com.smartcattle.core_service.domain.agent.AgentActionProposalInput;
+import com.smartcattle.core_service.domain.business_tool.api.BusinessActionCommand;
+import com.smartcattle.core_service.domain.business_tool.proposal.ActionPayloadCodec;
 import com.smartcattle.core_service.domain.business_tool.dto.BusinessToolDtos.Definition;
 import com.smartcattle.core_service.domain.business_tool.dto.DelegatedProposalDtos.ApprovalMode;
 import java.nio.charset.StandardCharsets;
@@ -20,9 +20,9 @@ import tools.jackson.databind.json.JsonMapper;
 /** Closed catalog schema + the existing typed parser, without Agent natural-language/source admission. */
 @Component @RequiredArgsConstructor
 public class BusinessToolProposalInput {
-    private final AgentActionProposalInput input;
+    private final ActionPayloadCodec input;
     private final JsonMapper json;
-    public record Parsed(UUID key, AgentActionCommand command, String fingerprint, ApprovalMode approvalMode) { }
+    public record Parsed(UUID key, BusinessActionCommand command, String fingerprint, ApprovalMode approvalMode) { }
     public Parsed parse(Definition definition, String internalTool, JsonNode body) {
         if (body == null || !body.isObject() || json.writeValueAsBytes(body).length > 8192
                 || !(body.propertyNames().equals(Set.of("idempotencyKey", "arguments"))
