@@ -37,7 +37,7 @@ PayOS/SMTP không được gọi trong các lượt này.
 
 ## Test opt-in Core → provider → persistence
 
-[AiProviderEndToEndIntegrationTest](../../services/core-service/src/test/java/com/smartcattle/core_service/AiProviderEndToEndIntegrationTest.java)
+[AiProviderEndToEndIntegrationTest](../../services/core-service/src/test/java/com/smartcattle/core_service/integration/ai/AiProviderEndToEndIntegrationTest.java)
 dùng MockMvc với Spring filters/controller/service/repository thật, SQL/Redis
 thật, Gemini/ONNX/R2 thật. Spy chỉ đếm hoặc ghi key cleanup rồi gọi adapter
 thật, không trả kết quả giả. Đây chưa phải đường mạng FE → Gateway → Core.

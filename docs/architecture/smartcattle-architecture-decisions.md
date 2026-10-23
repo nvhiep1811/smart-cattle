@@ -221,3 +221,25 @@ CQRS hay cần đổi toàn bộ repository về một công nghệ.
 Receipt nghiệp vụ đã có [retention 90 ngày và tombstone](../operations/backend-operations-monitoring.md).
 Ghi chú “chưa chốt retention” trong checkpoint mục 8 đã được thay thế; không xóa
 khóa/hash để tái dùng command cũ sau cửa sổ replay.
+
+## 13. Hardening sau review 22/10/2026
+
+[Bàn giao hardening backend](../api/backend-architecture-hardening-handoff.md) mô tả
+durable auth notices, payment recovery có lease/backoff/operator retry, typed
+Operations persistence, batch availability và reminder có ngân sách mỗi tick.
+Giữ PostgreSQL outbox/jobs, chưa thêm broker. Core vẫn là modular monolith với
+các cạnh phối hợp domain được chỉ rõ; kiểm tra ArchUnit bổ sung generic/method
+body/service phẳng, không biến các package hiện có thành module độc lập trên danh nghĩa.
+Public REST nghiệp vụ giữ nguyên; API operator recovery mới chỉ dành SUPER_ADMIN.
+
+## 14. Module boundary và kiểm chứng 23/10/2026
+
+[Bàn giao module backend](../api/backend-module-boundaries-handoff.md) ghi lại
+ownership của journal, proposal/tool, attachment, account/enrollment/capacity và
+cattle intake effects. Giữ package-private ở các cohort nội bộ, tổ chức package
+theo trách nhiệm thay vì tạo lớp thư mục đồng loạt. Test dùng cùng ownership;
+chỉ fixture thật sự liên tính năng được chia sẻ trong testsupport.
+
+Source và bytecode không còn chu trình giữa các domain đã rà; sáu import của
+tenant/security/error kernel vẫn được chỉ rõ và có guard chống mở rộng. Không
+coi kết quả này là domain-free common, deploy độc lập hoặc nghiệm thu HA.

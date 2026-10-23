@@ -4,6 +4,13 @@ Tài liệu này là điểm bắt đầu khi tích hợp FE với Core API. [Op
 
 ## Lưu ý bảo mật khi tích hợp
 
+Lượt [hardening kiến trúc backend](backend-architecture-hardening-handoff.md) bổ sung
+durable auth notice, payment recovery/operator retry, typed Operations và batch availability.
+Các payload nghiệp vụ FE hiện có được giữ nguyên; API recovery mới chỉ dành SUPER_ADMIN.
+
+[Bàn giao module backend](backend-module-boundaries-handoff.md) mô tả ownership,
+tổ chức thư mục/test, kết quả hồi quy và các giới hạn nghiệm thu của bản hiện tại.
+
 Các quyết định đa trại, payment boundary và quy tắc kết hợp JPA/JDBC được chốt tại
 [tài liệu kiến trúc hiện hành](../architecture/smartcattle-architecture-decisions.md).
 Báo cáo đề xuất không thay thế contract/handoff; việc BE kiểm chứng không tự bật
