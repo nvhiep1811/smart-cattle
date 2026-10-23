@@ -1,112 +1,36 @@
 ---
 name: spring-boot-best-practices
-description: Enterprise Spring Boot 3x & Java 21 engineering standards, covering dependency injection, layered architecture, RESTful API versioning, Security, Redis caching, Exception handling, and Lombok best practices.
+description: SmartCattle Core modular-monolith standards for Spring Boot, Java, module boundaries, security and testing; inspect the Maven build for current versions.
 ---
 
-# Spring Boot 3.x & Java 21 Best Practices
+# SmartCattle Core Engineering
 
-When writing, reviewing, or refactoring Java / Spring Boot backend code in SmartCattle (`services/core-service`), follow these 6 core priority guidelines:
+## Baseline and architecture
+- Read `services/core-service/pom.xml` and the relevant implementation/tests first. Current baseline is Spring Boot 4.1.1 and Java 21; dependency management and lock/build configuration, not examples in a skill, determine compatible versions.
+- Keep Core a modular monolith and Vision separate. Do not introduce microservices, MQ or a wholesale Clean Architecture rewrite without an approved need.
+- Organize by feature and cohesive responsibility. Do not mechanically create controller/service/repository/entity folders everywhere.
+- Preserve package-private encapsulation and producer-owned narrow API/SPI boundaries. Consumers must not reach through another module's internal services, persistence or JPA entities.
+- Follow the current architecture tests and documented explicit exceptions. Do not solve cycles by moving business ownership into common utilities.
+- Use typed persistence projections instead of positional Object arrays for confirmed query cases.
 
----
+## Implementation
+- Use constructor injection; final dependencies with Lombok RequiredArgsConstructor or explicit constructors. No field injection.
+- Use imports rather than inline fully qualified names, except actual name collisions or generated code.
+- Put business authorization and transaction boundaries in the appropriate service/command path. Keep controllers thin and never expose JPA entities as public response DTOs.
+- Preserve idempotency, replay/tombstone semantics, locking and audit behavior across REST, Sync, Agent and MCP entrypoints.
+- Reuse the current Jackson configuration. Do not globally replace Jackson 2 where an integration still requires it.
 
-## 1. Dependency Injection & Immutability
-- **Constructor Injection Only**: Always use constructor-based injection for required dependencies. NEVER use `@Autowired` on private fields.
-- **Lombok Immutability**: Declare all injected dependency fields as `private final` and use `@RequiredArgsConstructor` at the class level.
+## HTTP and security boundaries
+- Business REST uses the existing /api/v1 context and ApiResponse/ErrorCode conventions. Do not duplicate the context prefix in controller mappings.
+- Preserve protocol-specific contracts for OAuth, MCP, HTML approvals, binary downloads, health and other existing exceptions; do not wrap them in a business JSON envelope.
+- The application REST chain is stateless. OAuth/browser human approval has separate, intentional session and CSRF policies; do not force stateless behavior onto every chain.
+- MCP credentials are not application login credentials. Write tools create proposals; execution requires the authenticated human approval flow and current permission checks.
+- Resolve selected farm and current membership through existing authorization helpers. Never infer a single farm from the user account.
+- Use existing token stores, hashing, expiry and invalidation behavior. Do not introduce a second raw-token Redis implementation from a generic example.
 
-```java
-// ✅ Recommended
-@Service
-@RequiredArgsConstructor
-public class UserService {
-    private final UserRepository userRepository;
-    private final PasswordService passwordService;
-}
-
-// ❌ Avoid
-@Service
-public class UserService {
-    @Autowired
-    private UserRepository userRepository; // Avoid field injection
-}
-```
-
----
-
-## 2. Package Structure & Layering
-Follow standard Spring Boot layered architecture grouped by domain:
-
-```
-com.smartcattle.core_service/
-├── common/             # ApiResponse, ErrorCode, GlobalExceptionHandler
-├── config/             # Spring Security, WebAuthn, Redis, CORS
-└── domain/             # Feature domains (auth, cattle, vaccination, etc.)
-    └── auth/
-        ├── controller/ # @RestController (/api/v1/auth)
-        ├── service/    # Business logic & @Transactional
-        ├── repository/ # JpaRepository interfaces
-        ├── entity/     # JPA Entities (@Entity, @Table)
-        └── dto/        # Request & Response DTOs
-```
-
----
-
-## 3. Web Layer & REST API Versioning
-- **Explicit API Versioning**: Always include API versioning in request mappings (e.g. `@RequestMapping("/auth")` with servlet context-path `/api/v1`).
-- **Standardized API Response**: Always return `ResponseEntity<ApiResponse<T>>` with machine-readable `code`, default English `message`, and typed `data`.
-- **Validation**: Annotate request DTO parameters with `@Valid` and appropriate `@NotBlank`, `@Email`, `@Size` constraints.
-
-```java
-@RestController
-@RequestMapping("/auth")
-@RequiredArgsConstructor
-public class AuthController {
-    private final AuthService authService;
-
-    @PostMapping("/login")
-    public ResponseEntity<ApiResponse<AuthResponse>> login(@Valid @RequestBody PasswordLoginRequest request) {
-        AuthResponse response = authService.passwordLogin(request);
-        return ResponseEntity.ok(ApiResponse.success(
-            ErrorCode.AUTH_LOGIN_SUCCESS.getCode(),
-            ErrorCode.AUTH_LOGIN_SUCCESS.getDefaultMessage(),
-            response
-        ));
-    }
-}
-```
-
----
-
-## 4. Date & Time Standards (`java.time`)
-- **System Audit & Tokens (`createdAt`, `updatedAt`, `expiryDate`, `issuedAt`)**: Always use `java.time.Instant` (UTC timestamp).
-- **User / Business Domain Events (Vaccination dates, medical events)**: Use `java.time.LocalDateTime`.
-- **Daily Recurring Schedules (Feeding time, milking time)**: Use `java.time.LocalTime`.
-- **Pure Dates (Birth date, entry date)**: Use `java.time.LocalDate`.
-
----
-
-## 5. Security & In-Memory Redis Caching
-- **Stateless Spring Security**: Use Spring Security 6 `SessionCreationPolicy.STATELESS` with JWT access tokens.
-- **Short-Lived Reset Tokens in Redis**: Store short-lived tokens (Password Reset, OTPs) in Redis with automatic TTL expiration (e.g., 15 minutes) via `StringRedisTemplate`.
-
-```java
-@Service
-@RequiredArgsConstructor
-public class PasswordResetRedisService {
-    private final StringRedisTemplate stringRedisTemplate;
-
-    public void saveResetToken(String resetToken, UUID userId, long ttlMinutes) {
-        stringRedisTemplate.opsForValue().set(
-            "auth:reset_token:" + resetToken, 
-            userId.toString(), 
-            ttlMinutes, 
-            TimeUnit.MINUTES
-        );
-    }
-}
-```
-
----
-
-## 6. Centralized Exception Handling & i18n Error Codes
-- **Centralized Handler**: Handle all exceptions centrally via `@RestControllerAdvice` in `GlobalExceptionHandler`.
-- **Machine-Readable Error Codes**: Map domain exceptions to machine-readable `ErrorCode` enum values for internationalization (i18n).
+## Dates, contracts and tests
+- Audit/token timestamps: Instant; pure dates: LocalDate; daily recurrence: LocalTime.
+- Business local date-times use LocalDateTime with the existing farm-zone/BusinessClock rules. Preserve explicitly timezone-aware instants for scheduling/overlap checks where the current contract requires them; do not mechanically convert existing fields.
+- Validate request DTOs and centrally map sanitized failures to existing error codes.
+- Keep feature-based tests and package-private friend tests where needed. Run focused regression tests, architecture boundary tests and the build appropriate to the change.
+- A source-only check is not database/provider/runtime acceptance. Report skipped tests and environment limitations.

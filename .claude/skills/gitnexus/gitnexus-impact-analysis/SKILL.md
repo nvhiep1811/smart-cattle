@@ -5,6 +5,8 @@ description: "Use when the user wants to know what will break if they change som
 
 # Impact Analysis with GitNexus
 
+Graph results identify candidate dependencies, not guaranteed breakage. Confirm index freshness, source-level compatibility and relevant tests; absence from the graph is not proof of isolation.
+
 ## When to Use
 
 - "Is it safe to change this function?"
@@ -29,7 +31,7 @@ description: "Use when the user wants to know what will break if they change som
 
 ```
 - [ ] impact({target, direction: "upstream"}) to find dependents
-- [ ] Review d=1 items first (these WILL BREAK)
+- [ ] Review d=1 items first (these require compatibility review)
 - [ ] Check high-confidence (>0.8) dependencies
 - [ ] READ processes to check affected execution flows
 - [ ] detect_changes() for pre-commit check
@@ -40,7 +42,7 @@ description: "Use when the user wants to know what will break if they change som
 
 | Depth | Risk Level       | Meaning                  |
 | ----- | ---------------- | ------------------------ |
-| d=1   | **WILL BREAK**   | Direct callers/importers |
+| d=1   | **DIRECTLY DEPENDENT**   | Direct callers/importers |
 | d=2   | LIKELY AFFECTED  | Indirect dependencies    |
 | d=3   | MAY NEED TESTING | Transitive effects       |
 
@@ -65,7 +67,7 @@ impact({
   maxDepth: 3
 })
 
-→ d=1 (WILL BREAK):
+→ d=1 (DIRECTLY DEPENDENT):
   - loginHandler (src/auth/login.ts:42) [CALLS, 100%]
   - apiMiddleware (src/api/middleware.ts:15) [CALLS, 100%]
 
@@ -87,7 +89,7 @@ detect_changes({scope: "staged"})
 
 ```
 1. impact({target: "validateUser", direction: "upstream"})
-   → d=1: loginHandler, apiMiddleware (WILL BREAK)
+   → d=1: loginHandler, apiMiddleware (DIRECTLY DEPENDENT)
    → d=2: authRouter, sessionManager (LIKELY AFFECTED)
 
 2. READ gitnexus://repo/my-app/processes

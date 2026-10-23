@@ -9,6 +9,8 @@ metadata:
 
 # Vercel React Best Practices
 
+Apply these guidelines to the installed framework/version, not as a mandate to add Next.js or another library. Read `.agents/skills/README.md` before running tooling.
+
 Comprehensive performance optimization guide for React and Next.js applications, maintained by Vercel Engineering. Contains 70 rules across 8 categories, prioritized by impact to guide automated refactoring and code generation.
 
 ## Rule Categories by Priority
@@ -33,7 +35,7 @@ Comprehensive performance optimization guide for React and Next.js applications,
 - **`async-suspense-boundaries`**: Wrap slow components in `<Suspense>` to enable non-blocking UI streaming.
 
 ### 2. Bundle Size Optimization (CRITICAL - `bundle-`)
-- **`bundle-barrel-imports`**: Import specific subpath modules directly (e.g. `import Icon from 'lucide-react/Icon'`) instead of importing from root barrel files to enable tree-shaking.
+- **`bundle-barrel-imports`**: Use supported package exports and measure bundle impact. Do not invent deep import paths; preserve the installed icon library's documented import API.
 - **`bundle-dynamic-imports`**: Use dynamic `import()` or `React.lazy()` for large/optional modals, dialogs, and route components.
 - **`bundle-defer-third-party`**: Defer non-critical third-party analytics, logging, and heavy scripts until after initial page hydration.
 
