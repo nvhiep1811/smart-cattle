@@ -24,13 +24,15 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
         "app.proposals.delegated.creation-enabled=true"})
 class DelegatedProposalNotificationIntegrationTest extends DelegatedProposalTestDatabase {
     private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+    // A retry must reuse the same business request, even when calls cross a wall-clock second.
+    private final LocalDateTime scheduledAt = LocalDateTime.now().plusDays(5).withNano(0);
     @DynamicPropertySource static void schema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
     @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
     private JsonNode submit(Worker worker, UUID key, UUID cattle, int status) throws Exception {
         return call(as(post("/test/delegated/create"), worker.actor()).header("Idempotency-Key", key),
                 Map.of("conversationId", worker.conversation(), "toolName", "care_schedule.create", "arguments",
                         Map.of("cattleId", cattle, "taskContent", "PRIVATE_INPUT_DO_NOT_NOTIFY", "priority", "NORMAL", "durationMinutes", 30,
-                                "scheduledAt", LocalDateTime.now().plusDays(5).withNano(0))), status);
+                                "scheduledAt", scheduledAt)), status);
     }
     @Test void creationReplayNotifiesCurrentOwnerOnceWithoutPayloadAndWithoutInference() throws Exception {
         var worker = worker(); UUID cattle = cattle(), key = UUID.randomUUID();

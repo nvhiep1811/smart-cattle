@@ -62,6 +62,13 @@ def plan(gate, root):
     def add(name, command, cwd, **environment):
         steps.append(dict(name=name, command=command, cwd=cwd, environment=environment))
 
+    if gate == 'api-contract':
+        # Explicit context-free tests only: no Spring application, local dotenv,
+        # database fixtures, network providers or model loading.
+        add('OpenAPI graph, controller/DTO contracts and public wire projections',
+            maven + ['-Dtest=com.smartcattle.core_service.contract.*Test,'
+                     'EmailDeploymentConfigurationTest,AgentAdviceOpenApiContractTest,AttachmentContractTest',
+                     'test'], core)
     if gate in ('provider-free', 'all'):
         add('Architecture domain boundary tests',
             [sys.executable, '-m', 'unittest', 'discover', '-s',
@@ -154,7 +161,7 @@ def require_no_dotenv(root):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('gate', choices=('provider-free', 'core', 'ai', 'contract', 'docker', 'all'))
+    parser.add_argument('gate', choices=('provider-free', 'api-contract', 'core', 'ai', 'contract', 'docker', 'all'))
     parser.add_argument('--dry-run', action='store_true', help='Print commands; execute nothing')
     parser.add_argument('--isolated-services', action='store_true',
                         help='Confirm dedicated loopback smartcattle_test and Redis :16379 are disposable')

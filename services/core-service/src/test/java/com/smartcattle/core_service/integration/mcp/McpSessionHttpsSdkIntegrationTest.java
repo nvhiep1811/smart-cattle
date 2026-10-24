@@ -252,13 +252,21 @@ class McpSessionHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase {
     @ParameterizedTest @CsvSource({"revoked", "expired"})
     void openSseIsClosedOnRevocationOrExpiryWithoutAnotherToolCall(String cause) throws Exception {
         String bearer = cause.equals("expired") ? token(Instant.now().plusSeconds(8)) : token();
-        try (var http = HttpClient.newBuilder().sslContext(trust).followRedirects(HttpClient.Redirect.NEVER).build()) {
+        var http = HttpClient.newBuilder().sslContext(trust).followRedirects(HttpClient.Redirect.NEVER).build();
+        try {
             String body = json.writeValueAsString(Map.of("jsonrpc", "2.0", "id", 1, "method", "initialize", "params",
                     Map.of("protocolVersion", "2025-11-25", "capabilities", Map.of(), "clientInfo", Map.of("name", "sse-fixture", "version", "1"))));
             var initialized = http.send(HttpRequest.newBuilder(URI.create(issuer() + "/mcp")).timeout(Duration.ofSeconds(10))
                     .header("Authorization", "Bearer " + bearer).header("Accept", "application/json, text/event-stream")
                     .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
             assertThat(initialized.statusCode()).isEqualTo(200); String id = initialized.headers().firstValue("MCP-Session-Id").orElseThrow();
+            // Complete the protocol handshake before opening the listener, as the real SDK does.
+            var ready = http.send(HttpRequest.newBuilder(URI.create(issuer() + "/mcp")).timeout(Duration.ofSeconds(10))
+                    .header("Authorization", "Bearer " + bearer).header("Accept", "application/json, text/event-stream")
+                    .header("MCP-Protocol-Version", "2025-11-25").header("MCP-Session-Id", id)
+                    .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(
+                            "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}")).build(), HttpResponse.BodyHandlers.ofString());
+            assertThat(ready.statusCode()).isEqualTo(202);
             var response = http.send(HttpRequest.newBuilder(URI.create(issuer() + "/mcp")).timeout(Duration.ofSeconds(15))
                     .header("Authorization", "Bearer " + bearer).header("Accept", "text/event-stream")
                     .header("MCP-Protocol-Version", "2025-11-25").header("MCP-Session-Id", id).GET().build(), HttpResponse.BodyHandlers.ofInputStream());
@@ -269,6 +277,11 @@ class McpSessionHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase {
                 ended.get(15, TimeUnit.SECONDS);
             }
             noDecision();
+        } finally {
+            // HttpClient.close() waits for an unfinished SSE exchange after a header timeout.
+            // Abort this test-owned client rather than extending a failed test by minutes.
+            http.shutdownNow();
+            assertThat(http.awaitTermination(Duration.ofSeconds(5))).as("test HTTP client terminated").isTrue();
         }
     }
     @Test void unansweredUrlRequestTimesOutToALinkRatherThanAnImplicitDecision() throws Exception {

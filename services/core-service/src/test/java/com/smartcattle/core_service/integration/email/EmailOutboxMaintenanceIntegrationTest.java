@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.TaskScheduler;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -25,6 +27,9 @@ import static org.assertj.core.api.Assertions.assertThat;
         "spring.datasource.hikari.schema=phase_email_maintenance_verify"
 })
 class EmailOutboxMaintenanceIntegrationTest {
+    // Test one explicit maintenance pass, not a race with Spring's initial scheduled callback.
+    // The maintenance/claim/result services and PostgreSQL transactions remain real.
+    @MockitoBean TaskScheduler taskScheduler;
     @Autowired EmailOutboxClaimService claims;
     @Autowired EmailOutboxExpiryService maintenance;
     @Autowired EmailOutboxResultService results;
