@@ -1,0 +1,380 @@
+openapi: 3.1.0
+info:
+  title: SmartCattle clinical record lifecycle
+  version: 1.0.0
+  description: |
+    Owner-only online commands with expected version, idempotency receipt and
+    immutable before/after history. Correct the complete mutable value snapshot,
+    never farm/cattle/source/medicine identity or original actual/start timestamps.
+    Missing nullable text clears it. Missing/null treatment endedAt retains the
+    recorded end; changing an end requires currently ACTIVE cattle and valid time.
+    Completion does not change cost. An explicit treatment cost correction updates
+    its one source expense atomically; void excludes it from totals.
+    Receipt replay returns the original command result, not current record state.
+    Clinical commands are not exposed as offline Sync push or new Agent/MCP tools.
+    Command JSON bodies are bounded at 64 KiB before parsing, including unknown
+    Content-Length/chunked requests; oversized bodies return 413 REQUEST_TOO_LARGE.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+paths:
+  /treatment-records/{id}/complete:
+    parameters:
+      - $ref: '#/components/parameters/Farm'
+      - $ref: '#/components/parameters/RecordId'
+    post:
+      operationId: completeTreatmentRecord
+      tags: [Health]
+      description: |
+        Current FARM_OWNER only. Complete an ACTIVE treatment whose endedAt is absent;
+        cattle must still be ACTIVE, end must be at/after start and no later than the
+        Operations clock. Sets end/result on the same ID, increments recordVersion,
+        appends history and audit atomically. Does not insert or change an expense.
+        Existing receipt replay returns its original snapshot, not the latest detail.
+        A second distinct completion or stale version returns 409.
+      parameters:
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CompleteTreatment'}
+      responses: &treatmentResponses
+        '200':
+          description: Current treatment projection or original successful receipt snapshot.
+          content:
+            application/json:
+              schema: {$ref: './openapi-health-v1.json#/components/schemas/TreatmentRecordEnvelope'}
+        '400': {$ref: './openapi-core-v1.yaml#/components/responses/InvalidInput'}
+        '401': {$ref: './openapi-core-v1.yaml#/components/responses/Unauthorized'}
+        '403': {$ref: './openapi-core-v1.yaml#/components/responses/Forbidden'}
+        '404': {$ref: './openapi-core-v1.yaml#/components/responses/NotFound'}
+        '409': {$ref: './openapi-core-v1.yaml#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '413': {$ref: '#/components/responses/ClinicalBodyTooLarge'}
+  /treatment-records/{id}/corrections:
+    parameters:
+      - $ref: '#/components/parameters/Farm'
+      - $ref: '#/components/parameters/RecordId'
+    get:
+      operationId: listTreatmentRecordChanges
+      tags: [Health]
+      description: Current FARM_OWNER only; immutable complete/correction/void history, newest version first. Worker cannot read historical financial snapshots through this route.
+      parameters:
+        - $ref: './openapi-core-v1.yaml#/components/parameters/Page'
+        - $ref: './openapi-core-v1.yaml#/components/parameters/Size'
+      responses: &historyResponses
+        '200':
+          description: Scoped history page.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ChangePageEnvelope'}
+        '400': {$ref: './openapi-core-v1.yaml#/components/responses/InvalidInput'}
+        '401': {$ref: './openapi-core-v1.yaml#/components/responses/Unauthorized'}
+        '403': {$ref: './openapi-core-v1.yaml#/components/responses/Forbidden'}
+        '404': {$ref: './openapi-core-v1.yaml#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+    post:
+      operationId: correctTreatmentRecord
+      tags: [Health]
+      description: Current FARM_OWNER only. Explicit cost corrections require both quantityUsed and unitPrice if medicine is present; medicine identity/catalog snapshots remain unchanged. Void linked active treatments before voiding their health observation.
+      parameters: [{$ref: '#/components/parameters/Key'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TreatmentCorrection'}
+      responses: *treatmentResponses
+  /care-records/{id}/corrections:
+    parameters: [{$ref: '#/components/parameters/Farm'}, {$ref: '#/components/parameters/RecordId'}]
+    get:
+      operationId: listCareRecordChanges
+      tags: [Care]
+      parameters: [{$ref: './openapi-core-v1.yaml#/components/parameters/Page'}, {$ref: './openapi-core-v1.yaml#/components/parameters/Size'}]
+      responses: *historyResponses
+    post:
+      operationId: correctCareRecord
+      tags: [Care]
+      parameters: [{$ref: '#/components/parameters/Key'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CareCorrection'}
+      responses:
+        '200':
+          description: Corrected current projection or original receipt result.
+          content:
+            application/json:
+              schema: {$ref: './openapi-operations-v1.json#/components/schemas/CareRecordEnvelope'}
+        '400': {$ref: './openapi-core-v1.yaml#/components/responses/InvalidInput'}
+        '401': {$ref: './openapi-core-v1.yaml#/components/responses/Unauthorized'}
+        '403': {$ref: './openapi-core-v1.yaml#/components/responses/Forbidden'}
+        '404': {$ref: './openapi-core-v1.yaml#/components/responses/NotFound'}
+        '409': {$ref: './openapi-core-v1.yaml#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '413': {$ref: '#/components/responses/ClinicalBodyTooLarge'}
+  /health-records/{id}/corrections:
+    parameters: [{$ref: '#/components/parameters/Farm'}, {$ref: '#/components/parameters/RecordId'}]
+    get:
+      operationId: listHealthRecordChanges
+      tags: [Health]
+      parameters: [{$ref: './openapi-core-v1.yaml#/components/parameters/Page'}, {$ref: './openapi-core-v1.yaml#/components/parameters/Size'}]
+      responses: *historyResponses
+    post:
+      operationId: correctHealthRecord
+      tags: [Health]
+      parameters: [{$ref: '#/components/parameters/Key'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/HealthCorrection'}
+      responses:
+        '200':
+          description: Corrected current projection; original notification remains historical.
+          content:
+            application/json:
+              schema: {$ref: './openapi-health-v1.json#/components/schemas/HealthRecordEnvelope'}
+        '400': {$ref: './openapi-core-v1.yaml#/components/responses/InvalidInput'}
+        '401': {$ref: './openapi-core-v1.yaml#/components/responses/Unauthorized'}
+        '403': {$ref: './openapi-core-v1.yaml#/components/responses/Forbidden'}
+        '404': {$ref: './openapi-core-v1.yaml#/components/responses/NotFound'}
+        '409': {$ref: './openapi-core-v1.yaml#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '413': {$ref: '#/components/responses/ClinicalBodyTooLarge'}
+  /vaccination-records/{id}/corrections:
+    parameters: [{$ref: '#/components/parameters/Farm'}, {$ref: '#/components/parameters/RecordId'}]
+    get:
+      operationId: listVaccinationRecordChanges
+      tags: [Vaccination]
+      parameters: [{$ref: './openapi-core-v1.yaml#/components/parameters/Page'}, {$ref: './openapi-core-v1.yaml#/components/parameters/Size'}]
+      responses: *historyResponses
+    post:
+      operationId: correctVaccinationRecord
+      tags: [Vaccination]
+      description: Invalidates affected review lineage in the same transaction. A frozen session becomes DISPUTED until independently reviewed and reconciled. Cancelled verification may reopen for correction; cancelled work and terminal cattle do not.
+      parameters: [{$ref: '#/components/parameters/Key'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/VaccinationCorrection'}
+      responses:
+        '200':
+          description: Corrected clinical projection, not proof of physical vaccination or verification.
+          content:
+            application/json:
+              schema: {$ref: './openapi-health-v1.json#/components/schemas/VaccinationRecordEnvelope'}
+        '400': {$ref: './openapi-core-v1.yaml#/components/responses/InvalidInput'}
+        '401': {$ref: './openapi-core-v1.yaml#/components/responses/Unauthorized'}
+        '403': {$ref: './openapi-core-v1.yaml#/components/responses/Forbidden'}
+        '404': {$ref: './openapi-core-v1.yaml#/components/responses/NotFound'}
+        '409': {$ref: './openapi-core-v1.yaml#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '413': {$ref: '#/components/responses/ClinicalBodyTooLarge'}
+  /care-records/{id}/void:
+    parameters: [{$ref: '#/components/parameters/Farm'}, {$ref: '#/components/parameters/RecordId'}]
+    post:
+      operationId: voidCareRecord
+      tags: [Care]
+      description: Void an ACTIVE actual without deleting evidence. Reconcile its source/work only where appropriate; reopened work requires replan, never silent acquisition of a past slot. A new actual uses a distinct key and ID.
+      parameters: [{$ref: '#/components/parameters/Key'}]
+      requestBody: &voidBody
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/VoidRequest'}
+      responses: &voidResponses
+        '200':
+          description: Voided identity and new version, or original receipt.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VoidEnvelope'}
+        '400': {$ref: './openapi-core-v1.yaml#/components/responses/InvalidInput'}
+        '401': {$ref: './openapi-core-v1.yaml#/components/responses/Unauthorized'}
+        '403': {$ref: './openapi-core-v1.yaml#/components/responses/Forbidden'}
+        '404': {$ref: './openapi-core-v1.yaml#/components/responses/NotFound'}
+        '409': {$ref: './openapi-core-v1.yaml#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '413': {$ref: '#/components/responses/ClinicalBodyTooLarge'}
+  /health-records/{id}/void:
+    parameters: [{$ref: '#/components/parameters/Farm'}, {$ref: '#/components/parameters/RecordId'}]
+    post:
+      operationId: voidHealthRecord
+      tags: [Health]
+      description: Requires no linked ACTIVE treatment; void those explicitly first. Current reports exclude this observation. Original notification and history are preserved.
+      parameters: [{$ref: '#/components/parameters/Key'}]
+      requestBody: *voidBody
+      responses: *voidResponses
+  /treatment-records/{id}/void:
+    parameters: [{$ref: '#/components/parameters/Farm'}, {$ref: '#/components/parameters/RecordId'}]
+    post:
+      operationId: voidTreatmentRecord
+      tags: [Health]
+      description: Void the same treatment and its source expense atomically, without deleting either or reopening cattle.
+      parameters: [{$ref: '#/components/parameters/Key'}]
+      requestBody: *voidBody
+      responses: *voidResponses
+  /vaccination-records/{id}/void:
+    parameters: [{$ref: '#/components/parameters/Farm'}, {$ref: '#/components/parameters/RecordId'}]
+    post:
+      operationId: voidVaccinationRecord
+      tags: [Vaccination]
+      description: |
+        Void actual, reconcile target/schedule/work and repeat affected verification
+        atomically. Reverse live dose allocations, not declared physical RETURN,
+        WASTE or DISCARD; require explicit reconciliation of actual material use.
+        An empty cohort cannot be ACCEPTED. Historical cohorts/evidence remain.
+      parameters: [{$ref: '#/components/parameters/Key'}]
+      requestBody: *voidBody
+      responses: *voidResponses
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  responses:
+    ClinicalBodyTooLarge:
+      description: REQUEST_TOO_LARGE; clinical command body exceeds 64 KiB before JSON parsing.
+      content:
+        application/json:
+          schema: {$ref: './openapi-core-v1.yaml#/components/schemas/ErrorResponse'}
+    RateLimited:
+      description: Request rate limit exceeded.
+      content:
+        application/json:
+          schema: {$ref: './openapi-core-v1.yaml#/components/schemas/ErrorResponse'}
+  parameters:
+    Farm: {$ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'}
+    RecordId:
+      in: path
+      name: id
+      required: true
+      schema: {type: string, format: uuid}
+    Key:
+      in: header
+      name: Idempotency-Key
+      required: true
+      schema: {type: string, minLength: 1, maxLength: 128}
+  schemas:
+    VersionReason:
+      type: object
+      required: [expectedVersion, reason]
+      properties:
+        expectedVersion: {type: integer, format: int64, minimum: 0, description: JSON integer only; numeric strings and fractions are rejected.}
+        reason: {type: string, minLength: 1, maxLength: 2000}
+    VoidRequest: {$ref: '#/components/schemas/VersionReason'}
+    CareCorrection:
+      allOf:
+        - $ref: '#/components/schemas/VersionReason'
+        - type: object
+          required: [values]
+          properties:
+            values:
+              type: object
+              required: [content, result]
+              properties:
+                content: {type: string, minLength: 1, maxLength: 2000}
+                result: {type: string, minLength: 1, maxLength: 2000}
+                note: {type: [string, 'null'], maxLength: 2000}
+    HealthCorrection:
+      allOf:
+        - $ref: '#/components/schemas/VersionReason'
+        - type: object
+          required: [values]
+          properties:
+            values:
+              type: object
+              required: [symptoms, severity]
+              properties:
+                symptoms: {type: string, minLength: 1, maxLength: 2000}
+                severity: {type: string, enum: [MILD, MODERATE, SEVERE]}
+                temperature: {type: [number, 'null'], description: Up to three integer digits and two fractional digits, as on creation.}
+                followUp: {type: [string, 'null'], maxLength: 2000}
+                note: {type: [string, 'null'], maxLength: 2000}
+    TreatmentCorrection:
+      allOf:
+        - $ref: '#/components/schemas/VersionReason'
+        - type: object
+          required: [values]
+          properties:
+            values:
+              type: object
+              required: [conditionDescription, dosage]
+              properties:
+                conditionDescription: {type: string, minLength: 1, maxLength: 2000}
+                dosage: {type: string, minLength: 1, maxLength: 2000}
+                endedAt: {type: [string, 'null'], description: Local business date-time; null/absent retains an already recorded end.}
+                result: {type: [string, 'null'], maxLength: 2000}
+                quantityUsed: {type: [number, 'null'], exclusiveMinimum: 0, description: Required with unitPrice when medicine is present; 12 integer and 6 fractional digits maximum.}
+                unitPrice: {type: [number, 'null'], minimum: 0, description: Required with quantityUsed when medicine is present; 17 integer and 6 fractional digits maximum.}
+    VaccinationCorrection:
+      allOf:
+        - $ref: '#/components/schemas/VersionReason'
+        - type: object
+          required: [values]
+          properties:
+            values:
+              type: object
+              required: [dosage]
+              properties:
+                dosage: {type: string, minLength: 1, maxLength: 500}
+                vaccineLot: {type: [string, 'null'], maxLength: 200}
+                reaction: {type: [string, 'null'], maxLength: 2000}
+                note: {type: [string, 'null'], maxLength: 2000}
+    ActualSnapshot:
+      anyOf:
+        - $ref: './openapi-operations-v1.json#/components/schemas/CareRecord'
+        - $ref: './openapi-health-v1.json#/components/schemas/HealthRecord'
+        - $ref: './openapi-health-v1.json#/components/schemas/TreatmentRecord'
+        - $ref: './openapi-health-v1.json#/components/schemas/VaccinationRecord'
+    VoidEnvelope:
+      allOf:
+        - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [id, recordType, recordStatus, recordVersion]
+              properties:
+                id: {type: string, format: uuid}
+                recordType: {type: string, enum: [CARE, HEALTH, TREATMENT, VACCINATION]}
+                recordStatus: {type: string, const: VOIDED}
+                recordVersion: {type: integer, format: int64, minimum: 1}
+    CompleteTreatment:
+      type: object
+      required: [expectedVersion, reason, endedAt, result]
+      properties:
+        expectedVersion: {type: integer, format: int64, minimum: 0}
+        reason: {type: string, minLength: 1, maxLength: 2000}
+        endedAt:
+          type: string
+          description: Local business date-time without UTC offset, using Operations clock semantics.
+          example: '2026-10-20T11:00:00'
+        result: {type: string, minLength: 1, maxLength: 2000}
+    Change:
+      type: object
+      required: [id, recordId, recordType, operation, beforeVersion, afterVersion, before, after, reason, actorId, recordedAt]
+      properties:
+        id: {type: string, format: uuid}
+        recordId: {type: string, format: uuid}
+        recordType: {type: string, enum: [CARE, HEALTH, TREATMENT, VACCINATION]}
+        operation: {type: string, enum: [COMPLETE, CORRECT, VOID]}
+        beforeVersion: {type: integer, format: int64, minimum: 0}
+        afterVersion: {type: integer, format: int64, minimum: 1}
+        before: {$ref: '#/components/schemas/ActualSnapshot'}
+        after: {$ref: '#/components/schemas/ActualSnapshot'}
+        reason: {type: string}
+        actorId: {type: string, format: uuid}
+        recordedAt: {type: string, format: date-time}
+    ChangePageEnvelope:
+      allOf:
+        - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [items, page]
+              properties:
+                items: {type: array, items: {$ref: '#/components/schemas/Change'}}
+                page: {$ref: './openapi-core-v1.yaml#/components/schemas/PageMetadata'}

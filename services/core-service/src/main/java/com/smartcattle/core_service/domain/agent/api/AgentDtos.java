@@ -11,6 +11,8 @@ import java.util.UUID;
 public final class AgentDtos {
     private AgentDtos() { }
 
+    public record ConversationSummary(UUID id, UUID farmId, Instant createdAt, Instant updatedAt) { }
+
     public record Conversation(UUID id, UUID farmId, Instant createdAt, Instant updatedAt,
                                List<Message> messages) { }
 

@@ -1247,6 +1247,9 @@
       "HealthRecord": {
         "type": "object",
         "properties": {
+          "recordStatus": {"type": "string", "enum": ["ACTIVE", "VOIDED"]},
+          "recordVersion": {"type": "integer", "format": "int64", "minimum": 0},
+          "updatedAt": {"type": "string", "format": "date-time"},
           "id": {
             "type": "string",
             "format": "uuid"
@@ -1420,6 +1423,9 @@
       "TreatmentRecord": {
         "type": "object",
         "properties": {
+          "recordStatus": { "type": "string", "enum": ["ACTIVE", "VOIDED"] },
+          "recordVersion": { "type": "integer", "format": "int64", "minimum": 0 },
+          "updatedAt": { "type": "string", "format": "date-time" },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -2296,6 +2302,9 @@
       "VaccinationRecord": {
         "type": "object",
         "properties": {
+          "recordStatus": {"type": "string", "enum": ["ACTIVE", "VOIDED"]},
+          "recordVersion": {"type": "integer", "format": "int64", "minimum": 0},
+          "updatedAt": {"type": "string", "format": "date-time"},
           "executionSessionId": {
             "type": [
               "string",

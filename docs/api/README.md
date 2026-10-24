@@ -2,6 +2,26 @@
 
 Tài liệu này là điểm bắt đầu khi tích hợp FE với Core API. [OpenAPI tổng hợp](openapi-core-v1.yaml) là mục lục máy đọc được cho các route ứng dụng đã triển khai trong Core Service; các Path Item theo miền được lưu ở những tệp OpenAPI lân cận và được tham chiếu bằng đường dẫn tương đối. Các endpoint framework như Swagger UI/OpenAPI và Actuator không thuộc contract ứng dụng này; API admin có kiểm soát quyền như attachment readiness vẫn được ghi trong contract. Nếu ghi chú nghiệp vụ và schema khác nhau, dùng request/response trong OpenAPI cùng ghi chú của miền tương ứng để xác định hành vi.
 
+[Checklist nghiệm thu Backend ↔ Web/Mobile](frontend-integration-acceptance.md)
+chốt baseline, feature mode, quy tắc consumer và 15 luồng cần kiểm xuyên hệ thống.
+Các hàng chưa chạy với FE không được coi là đã nghiệm thu từ test BE.
+
+[Ma trận vòng đời nghiệp vụ](backend-business-lifecycle-evidence.md) liên kết đủ
+41 UC baseline với 17 nhóm bất biến liên domain, bằng chứng sẵn có và lượt chọn
+166 test integration ngày 23/10. Không thay thế nghiệm thu UI/device/provider.
+Lượt rà theo nhu cầu sử dụng còn ghi B01–B04: tìm lại đơn thanh toán/hội thoại
+và hoàn tất/đính chính hồ sơ thực tế. Đã bổ sung source/contract của các luồng này;
+[bàn giao vòng đời hồ sơ](clinical-record-lifecycle-handoff.md) nêu command,
+version/replay, expense, công việc, kiểm chứng tiêm phòng và Sync liên quan.
+Kết quả kiểm chứng/gate hiện tại nằm trong ma trận bằng chứng; không nhầm
+test xanh với nghiệm thu FE hoặc khẳng định hệ thống không còn lỗi.
+
+[Khắc phục findings backend](../architecture/2026-10-24-backend-findings-remediation.md)
+ghi trạng thái kiểm chứng mới nhất. Các command JSON chat/support có budget
+64 KiB trước MVC (không áp cho binary attachment upload); payload vượt budget trả
+413/`REQUEST_TOO_LARGE`. Giới hạn thành viên, hội thoại và contract response hiện
+có được giữ nguyên; V117 chỉ làm schema expense khớp reason clinical 2.000 ký tự.
+
 ## Lưu ý bảo mật khi tích hợp
 
 Lượt [hardening kiến trúc backend](backend-architecture-hardening-handoff.md) bổ sung
@@ -174,8 +194,11 @@ Model hiện phân loại ảnh toàn bộ theo hai nhãn `HEALTHY` và `LSD`; c
 
 ## Gate bàn giao và giới hạn đã biết
 
-Checkpoint tích hợp mới nhất: [Backend handoff 2026-10-08](backend-handoff-2026-10-08.md)
-— tổng hợp mọi bổ sung, migrations, model/artifact local và các gate FE/mobile còn lại.
+Baseline kiểm chứng BE ngày 23/10/2026 nằm trong
+[bàn giao module backend](backend-module-boundaries-handoff.md);
+[checklist tích hợp](frontend-integration-acceptance.md) dùng để nghiệm thu với FE.
+[Backend handoff 2026-10-08](backend-handoff-2026-10-08.md) là checkpoint lịch sử,
+không thay thế các contract/handoff cập nhật sau đó hoặc trạng thái deployment thực tế.
 
 Trước khi chốt tích hợp, chạy API smoke qua Gateway với tài khoản/fixture phù hợp từng role; xác nhận đăng nhập/refresh, chọn farm, một read và một write có idempotency cho mỗi nhóm FE đang làm. Với UC10, kiểm tra readiness, upload ảnh qua Core, kết quả, xác nhận lưu và đọc lịch sử bằng model ONNX thật. Với UC13, kiểm tra queue SQLite, mất mạng/khởi động lại, retry, replay/conflict và chỉ chuyển sang `SYNCED` sau server ACK.
 

@@ -31,7 +31,7 @@ public class HealthReportRepository {
                        count(*) FILTER (WHERE severity = 'MODERATE') AS moderate_count,
                        count(*) FILTER (WHERE severity = 'SEVERE') AS severe_count
                 FROM health_records
-                WHERE farm_id = ? AND observed_at >= ? AND observed_at < ?
+                WHERE farm_id = ? AND record_status='ACTIVE' AND observed_at >= ? AND observed_at < ?
                 """, (result, row) -> new HealthTotals(result.getLong("total_count"),
                 result.getLong("mild_count"), result.getLong("moderate_count"),
                 result.getLong("severe_count")), farm, Timestamp.valueOf(start), Timestamp.valueOf(end));
@@ -41,7 +41,7 @@ public class HealthReportRepository {
         List<Observation> observations = jdbc.query("""
                 SELECT id, cattle_id, observed_at, symptoms, temperature, severity, follow_up, note
                 FROM health_records
-                WHERE farm_id = ? AND observed_at >= ? AND observed_at < ?
+                WHERE farm_id = ? AND record_status='ACTIVE' AND observed_at >= ? AND observed_at < ?
                 ORDER BY observed_at DESC, id DESC
                 LIMIT ? OFFSET ?
                 """, (result, row) -> observation(result), farm, Timestamp.valueOf(start),
@@ -53,7 +53,7 @@ public class HealthReportRepository {
 
     private long countEvents(String table, String timestampColumn, UUID farm, LocalDateTime start,
                              LocalDateTime end) {
-        String sql = "SELECT count(*) FROM " + table + " WHERE farm_id = ? AND " + timestampColumn
+        String sql = "SELECT count(*) FROM " + table + " WHERE farm_id = ? AND record_status='ACTIVE' AND " + timestampColumn
                 + " >= ? AND " + timestampColumn + " < ?";
         Long count = jdbc.queryForObject(sql, Long.class, farm, Timestamp.valueOf(start), Timestamp.valueOf(end));
         return count == null ? 0 : count;

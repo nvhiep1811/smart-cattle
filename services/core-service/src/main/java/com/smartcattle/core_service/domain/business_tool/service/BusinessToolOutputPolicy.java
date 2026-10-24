@@ -16,9 +16,11 @@ public final class BusinessToolOutputPolicy {
     private static final Set<String> CATTLE = Set.of("id", "code", "breed", "sex", "birthDate", "estimatedAgeMonths",
             "status", "barnId", "productionBatchId", "entryDate", "initialWeightKg", "initialHealthStatus");
     private static final Set<String> GROWTH = Set.of("id", "cattleId", "measuredAt", "weightKg", "adgKgPerDay");
-    private static final Set<String> CARE_RECORD = Set.of("id", "barnId", "cattleId", "scheduleId", "performedAt", "content", "result");
+    private static final Set<String> CARE_RECORD = Set.of("id", "barnId", "cattleId", "scheduleId", "performedAt", "content", "result",
+            "recordStatus", "recordVersion", "updatedAt");
     private static final Set<String> FEED_LOG = Set.of("id", "barnId", "productionBatchId", "feedTypeId", "scheduleId", "fedAt", "quantity", "unit", "status");
-    private static final Set<String> VACCINATION_RECORD = Set.of("id", "cattleId", "scheduleId", "vaccineName", "dosage", "vaccinatedAt");
+    private static final Set<String> VACCINATION_RECORD = Set.of("id", "cattleId", "scheduleId", "vaccineName", "dosage", "vaccinatedAt",
+            "recordStatus", "recordVersion", "updatedAt");
     private final JsonMapper json;
     public BusinessToolOutputPolicy(JsonMapper json) { this.json = json; }
     public BusinessReadOperations.Result project(BusinessReadOperations.Result result) {

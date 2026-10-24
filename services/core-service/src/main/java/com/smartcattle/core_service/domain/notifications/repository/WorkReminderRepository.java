@@ -58,7 +58,7 @@ public class WorkReminderRepository {
                     FROM care_schedules s CROSS JOIN reminder_window w
                     WHERE s.farm_id=w.farm AND s.assigned_membership_id IS NULL
                       AND s.status IN ('PLANNED','IN_PROGRESS') AND s.scheduled_at BETWEEN w.starts AND w.ends
-                      AND NOT EXISTS (SELECT 1 FROM care_records r WHERE r.farm_id=s.farm_id AND r.schedule_id=s.id)
+                      AND NOT EXISTS (SELECT 1 FROM care_records r WHERE r.farm_id=s.farm_id AND r.schedule_id=s.id AND r.record_status='ACTIVE')
                     UNION ALL
                     SELECT s.id,s.farm_id,'FEEDING_SCHEDULE',d.day::date+s.scheduled_time,false
                     FROM feeding_schedules s CROSS JOIN reminder_window w

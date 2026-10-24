@@ -32,7 +32,8 @@ class OperationsRemainingSqlExtractionVaccinationTest {
         var jdbc=mock(JdbcTemplate.class);UUID second=UUID.randomUUID();
         when(jdbc.query(anyString(),any(RowMapper.class),any(Object[].class))).thenAnswer(call->{
             assertThat(call.getArgument(0,String.class)).isEqualTo("""
-                SELECT r.id,r.execution_session_id,CASE WHEN s.status='CANCELLED' THEN 'PENDING_REVIEW'
+                SELECT r.id,r.execution_session_id,CASE WHEN r.record_status='VOIDED' THEN 'DISPUTED'
+                WHEN s.status='CANCELLED' THEN 'PENDING_REVIEW'
                 WHEN c.record_id IS NOT NULL AND c.review_required=false THEN 'NOT_REQUIRED'
                 WHEN d.outcome='CONFIRMED' THEN 'VERIFIED' WHEN d.outcome='DISPUTED' THEN 'DISPUTED'
                 WHEN r.execution_session_id IS NOT NULL THEN 'PENDING_REVIEW'

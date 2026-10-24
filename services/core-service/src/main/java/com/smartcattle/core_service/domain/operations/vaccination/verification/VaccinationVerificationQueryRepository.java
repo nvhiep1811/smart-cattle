@@ -17,7 +17,8 @@ public class VaccinationVerificationQueryRepository {
     public List<RecordVerification> forRecords(UUID farm,List<UUID> ids) {
         var args=new ArrayList<Object>();args.add(farm);args.addAll(ids);
         return jdbc.query("""
-                SELECT r.id,r.execution_session_id,CASE WHEN s.status='CANCELLED' THEN 'PENDING_REVIEW'
+                SELECT r.id,r.execution_session_id,CASE WHEN r.record_status='VOIDED' THEN 'DISPUTED'
+                WHEN s.status='CANCELLED' THEN 'PENDING_REVIEW'
                 WHEN c.record_id IS NOT NULL AND c.review_required=false THEN 'NOT_REQUIRED'
                 WHEN d.outcome='CONFIRMED' THEN 'VERIFIED' WHEN d.outcome='DISPUTED' THEN 'DISPUTED'
                 WHEN r.execution_session_id IS NOT NULL THEN 'PENDING_REVIEW'

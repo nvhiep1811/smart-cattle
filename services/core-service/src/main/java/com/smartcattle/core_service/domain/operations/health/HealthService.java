@@ -53,7 +53,11 @@ public class HealthService {
         return guard.execute(farm,false,"POST","/treatment-records",key,r,TreatmentRecord.class,()->{
             health.actualCattle(farm,r.cattleId(),r.startedAt());
             if(r.endedAt()!=null) {health.actualCattle(farm,r.cattleId(),r.endedAt());valid(!r.endedAt().isBefore(r.startedAt()),"Treatment end precedes start");}
-            if(r.healthRecordId()!=null)valid(repo.getHealthRecord(farm,r.healthRecordId()).cattleId().equals(r.cattleId()),"Health record must reference same cattle");
+            if(r.healthRecordId()!=null) {
+                var observation=repo.getHealthRecord(farm,r.healthRecordId());
+                valid(observation.cattleId().equals(r.cattleId()),"Health record must reference same cattle");
+                available("ACTIVE".equals(observation.recordStatus()),"Voided health observation cannot receive a new treatment");
+            }
             Medication med=r.medicationId()==null?null:repo.getMedication(farm,r.medicationId());
             if(med==null)valid(r.quantityUsed()==null&&r.unitPrice()==null,"No medication cost without medication");
             else {available(med.status()==CatalogStatus.ACTIVE,"Medication is inactive");valid(r.quantityUsed()!=null&&r.quantityUsed().signum()>0,"Medication requires quantityUsed > 0");}

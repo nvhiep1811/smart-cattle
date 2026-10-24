@@ -3,13 +3,13 @@ info:
   title: SmartCattle Core API
   version: 1.0.0
   description: |
-    Contract gồm Phase 1C: Auth, onboarding, farm, barn, production batch
-    và cattle lifecycle; các API vận hành Phase 1D.1 đã triển khai tại
-    openapi-operations-v1.json. Diagnosis preview/save/history is implemented as the UC10 contract.
-    API sức khỏe và tiêm phòng Phase 1D.2 tại openapi-health-v1.json đã qua
-    kiểm thử tích hợp, hồi quy và review; chưa triển khai lên môi trường dùng chung.
-    API chi phí, xác nhận thức ăn và FCR Phase 1D.3 tại openapi-finance-v1.json
-    đã triển khai và kiểm thử; review chốt phase đang tiếp tục.
+    Contract bao gồm Auth, onboarding, farm, barn, production batch và cattle lifecycle;
+    vận hành tại openapi-operations-v1.json, sức khỏe/tiêm phòng tại openapi-health-v1.json,
+    chi phí tại openapi-finance-v1.json và FCR tại openapi-fcr-v1.json.
+    Diagnosis hỗ trợ preview/save/history theo contract UC10 hiện hành.
+    Contract mô tả giao diện đã triển khai trong source, không xác nhận feature được bật
+    hoặc đã nghiệm thu trên môi trường dùng chung. Xem README.md và
+    frontend-integration-acceptance.md cho baseline và gate Web/Mobile.
     Các contract reporting bao gồm báo cáo tổng hợp tài chính, cá thể/đợt nuôi,
     tăng trưởng, sức khỏe, thức ăn, tổng đàn, xuất bán, FCR và PDF/XLSX.
     API báo cáo trang trại chỉ dành cho Chủ trang trại; thống kê nền tảng SUPER_ADMIN
@@ -378,6 +378,24 @@ paths:
     $ref: './openapi-health-v1.json#/paths/~1treatment-records'
   /treatment-records/{id}:
     $ref: './openapi-health-v1.json#/paths/~1treatment-records~1{id}'
+  /treatment-records/{id}/complete:
+    $ref: './openapi-clinical-records-v1.yaml#/paths/~1treatment-records~1{id}~1complete'
+  /treatment-records/{id}/corrections:
+    $ref: './openapi-clinical-records-v1.yaml#/paths/~1treatment-records~1{id}~1corrections'
+  /treatment-records/{id}/void:
+    $ref: './openapi-clinical-records-v1.yaml#/paths/~1treatment-records~1{id}~1void'
+  /health-records/{id}/corrections:
+    $ref: './openapi-clinical-records-v1.yaml#/paths/~1health-records~1{id}~1corrections'
+  /health-records/{id}/void:
+    $ref: './openapi-clinical-records-v1.yaml#/paths/~1health-records~1{id}~1void'
+  /care-records/{id}/corrections:
+    $ref: './openapi-clinical-records-v1.yaml#/paths/~1care-records~1{id}~1corrections'
+  /care-records/{id}/void:
+    $ref: './openapi-clinical-records-v1.yaml#/paths/~1care-records~1{id}~1void'
+  /vaccination-records/{id}/corrections:
+    $ref: './openapi-clinical-records-v1.yaml#/paths/~1vaccination-records~1{id}~1corrections'
+  /vaccination-records/{id}/void:
+    $ref: './openapi-clinical-records-v1.yaml#/paths/~1vaccination-records~1{id}~1void'
   /vaccination-schedules:
     $ref: './openapi-health-v1.json#/paths/~1vaccination-schedules'
   /vaccination-schedules/{id}:

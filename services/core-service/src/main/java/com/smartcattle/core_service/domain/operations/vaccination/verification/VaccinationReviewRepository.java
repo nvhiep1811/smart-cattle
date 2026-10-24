@@ -22,7 +22,7 @@ public class VaccinationReviewRepository {
                   WHERE a.farm_id=r.farm_id AND a.session_id=l.session_id AND a.record_id=r.id AND a.direction=1
                     AND NOT EXISTS(SELECT 1 FROM vaccine_record_allocations reversal WHERE reversal.reverses_id=a.id)) AS allocated
                 FROM vaccination_execution_record_links l JOIN vaccination_records r ON r.farm_id=l.farm_id AND r.id=l.record_id
-                WHERE l.farm_id=? AND l.session_id=? AND l.association_kind='CURRENT' ORDER BY r.id
+                WHERE l.farm_id=? AND l.session_id=? AND l.association_kind='CURRENT' AND r.record_status='ACTIVE' ORDER BY r.id
                 """,(row,index)->new CurrentRecord(row.getObject(1,UUID.class),row.getObject(2,UUID.class),row.getObject(3,UUID.class),row.getBoolean(4)),farm,session);
     }
     public void freeze(UUID farm, SessionView session, UUID actor, List<CurrentRecord> records, Set<UUID> selected) {
@@ -40,12 +40,13 @@ public class VaccinationReviewRepository {
             boolean required=selected.contains(record.id())||session.policy().mode()==EvidenceMode.DUAL_CONFIRMATION;
             jdbc.update("""
                     INSERT INTO vaccination_review_cohort_records(farm_id,session_id,cohort_version,record_id,cattle_id,performed_by,review_required,review_input_version,allocations)
-                    SELECT ?,?,?,?,?,?,?,?,jsonb_agg(jsonb_build_object('allocationId',a.id,'lotId',a.lot_id,'quantity',a.quantity,
+                    SELECT ?,?,?,?,?,?,(? OR EXISTS(SELECT 1 FROM vaccination_records r
+                      WHERE r.farm_id=? AND r.id=? AND r.record_version>0)),?,jsonb_agg(jsonb_build_object('allocationId',a.id,'lotId',a.lot_id,'quantity',a.quantity,
                       'unit',l.unit,'productCode',l.product_code,'doseDefinition',l.dose_definition) ORDER BY a.lot_id,a.id)
                     FROM vaccine_record_allocations a JOIN vaccine_session_lots l ON l.farm_id=a.farm_id AND l.session_id=a.session_id AND l.lot_id=a.lot_id
                     WHERE a.farm_id=? AND a.session_id=? AND a.record_id=? AND a.direction=1
                       AND NOT EXISTS(SELECT 1 FROM vaccine_record_allocations reversal WHERE reversal.reverses_id=a.id)
-                    """,farm,session.id(),version,record.id(),record.cattleId(),record.performedBy(),required,version,farm,session.id(),record.id());
+                    """,farm,session.id(),version,record.id(),record.cattleId(),record.performedBy(),required,farm,record.id(),version,farm,session.id(),record.id());
             if(selected.contains(record.id()))jdbc.update("INSERT INTO vaccination_review_samples(id,farm_id,session_id,cohort_version,record_id,cattle_id) VALUES (?,?,?,?,?,?)",
                     UUID.randomUUID(),farm,session.id(),version,record.id(),record.cattleId());
         }

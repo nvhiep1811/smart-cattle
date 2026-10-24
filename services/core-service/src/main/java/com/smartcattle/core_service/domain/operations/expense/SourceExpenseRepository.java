@@ -56,4 +56,20 @@ public class SourceExpenseRepository {
                 on conflict(farm_id,source_type,source_id) do nothing
                 """,id,farm,source);
     }
+
+    public List<UUID> reconcileTreatment(UUID farm,UUID source,UUID actor,String reason) {
+        return jdbc.query("""
+                UPDATE expense_records e SET amount=t.cost_amount,incurred_date=t.started_at::date,
+                    status=CASE WHEN t.record_status='VOIDED' THEN 'VOID' ELSE 'ACTIVE' END,
+                    void_reason=CASE WHEN t.record_status='VOIDED' THEN ? ELSE NULL END,
+                    voided_by=CASE WHEN t.record_status='VOIDED' THEN CAST(? AS uuid) ELSE NULL END,
+                    voided_at=CASE WHEN t.record_status='VOIDED' THEN clock_timestamp() ELSE NULL END,
+                    updated_at=clock_timestamp()
+                FROM treatment_records t WHERE t.farm_id=? AND t.id=? AND t.cost_amount IS NOT NULL
+                  AND e.farm_id=t.farm_id AND e.source_type='TREATMENT' AND e.source_id=t.id
+                  AND (e.amount IS DISTINCT FROM t.cost_amount OR e.incurred_date IS DISTINCT FROM t.started_at::date
+                    OR e.status IS DISTINCT FROM CASE WHEN t.record_status='VOIDED' THEN 'VOID' ELSE 'ACTIVE' END)
+                RETURNING e.id
+                """,(row,index)->row.getObject(1,UUID.class),reason,actor,farm,source);
+    }
 }

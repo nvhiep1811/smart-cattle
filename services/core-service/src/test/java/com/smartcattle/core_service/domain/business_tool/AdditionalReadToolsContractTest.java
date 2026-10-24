@@ -23,6 +23,18 @@ class AdditionalReadToolsContractTest {
     private final BusinessToolInputPolicy inputs = new BusinessToolInputPolicy(json);
     private final BusinessToolOutputPolicy outputs = new BusinessToolOutputPolicy(json);
 
+    @ParameterizedTest @ValueSource(strings = {"care.record.get", "vaccination.record.get"})
+    void currentClinicalStateSurvivesPublicToolProjectionWithoutPrivateHistory(String name) {
+        var data = json.createObjectNode().put("id", "fixture-id").put("recordStatus", "VOIDED")
+                .put("recordVersion", 2).put("updatedAt", "2026-10-24T00:00:00Z")
+                .put("reason", "PRIVATE_REASON").put("before", "PRIVATE_HISTORY").put("costAmount", 123);
+        var projected = json.valueToTree(outputs.project(new BusinessReadOperations.Result(name, "Historical actual", data)).data());
+        assertThat(projected.path("recordStatus").asText()).isEqualTo("VOIDED");
+        assertThat(projected.path("recordVersion").asLong()).isEqualTo(2);
+        assertThat(projected.path("updatedAt").asText()).isEqualTo("2026-10-24T00:00:00Z");
+        assertThat(projected.toString()).doesNotContain("PRIVATE_", "costAmount");
+    }
+
     @ParameterizedTest @ValueSource(strings = {"work.get", "care.schedule.get", "feeding.schedule.get", "vaccination.schedule.get",
             "care.record.get", "feeding.log.get", "vaccination.record.get"})
     void selectedDetailsHaveClosedCanonicalResourceInputs(String name) {

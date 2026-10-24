@@ -388,6 +388,9 @@ public class FarmReportReadTools {
     private Map<String, Object> healthRecord(HealthRecord item) {
         Map<String, Object> value = new LinkedHashMap<>();
         value.put("id", item.id());
+        value.put("recordStatus", item.recordStatus());
+        value.put("recordVersion", item.recordVersion());
+        value.put("updatedAt", item.updatedAt());
         value.put("cattleId", item.cattleId());
         value.put("observedAt", item.observedAt());
         value.put("symptoms", clipped(item.symptoms()));

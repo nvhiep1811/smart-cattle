@@ -48,7 +48,7 @@ public class VaccinationRepository {
         return PageResponse.of(rows.stream().map(id->repo.getVaccinationTarget(farm,id)).toList(),page,size,count);
     }
     public boolean hasResults(UUID farm,UUID schedule) {
-        return Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from vaccination_records where farm_id=? and schedule_id=?)",Boolean.class,farm,schedule));
+        return Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from vaccination_records where farm_id=? and schedule_id=? and record_status='ACTIVE')",Boolean.class,farm,schedule));
     }
     /** Farm lock and transaction are held by the command service. Never rewrite completed rows. */
     public List<UUID> refresh(UUID farm,UUID schedule,List<UUID> desired,String reason,UUID actor) {

@@ -37,4 +37,11 @@ public class SourceExpenseService {
         int count=sources.insertTreatment(id,farm,source);
         if(count==1)expenses.audit(farm,id,actor,"CREATE","Frozen treatment cost");
     }
+
+    public void clinicalTreatmentChanged(UUID farm,UUID source,UUID actor,String reason,boolean voided) {
+        // A new correction can repair a missing legacy source expense, but never creates one on void.
+        if(!voided)treatment(farm,source,actor);
+        for(UUID id:sources.reconcileTreatment(farm,source,actor,reason))
+            expenses.audit(farm,id,actor,voided?"VOID":"UPDATE",reason);
+    }
 }

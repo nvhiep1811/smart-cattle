@@ -8,6 +8,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.Conversation;
+import com.smartcattle.core_service.domain.agent.api.AgentDtos.ConversationSummary;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.AgentTurn;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.Message;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.ReplyKind;
@@ -37,6 +38,22 @@ public class AgentConversationRepository {
         return get(farmId, userId, id);
     }
 
+    public List<ConversationSummary> list(UUID farmId, UUID userId, int size, long offset) {
+        return jdbc.query("""
+                SELECT id,farm_id,created_at,updated_at FROM agent_conversations
+                WHERE farm_id=? AND created_by=?
+                ORDER BY updated_at DESC,id DESC LIMIT ? OFFSET ?
+                """, (row, number) -> new ConversationSummary(
+                row.getObject("id", UUID.class), row.getObject("farm_id", UUID.class),
+                row.getTimestamp("created_at").toInstant(), row.getTimestamp("updated_at").toInstant()),
+                farmId, userId, size, offset);
+    }
+
+    public long count(UUID farmId, UUID userId) {
+        return jdbc.queryForObject("SELECT count(*) FROM agent_conversations WHERE farm_id=? AND created_by=?",
+                Long.class, farmId, userId);
+    }
+
     public Conversation get(UUID farmId, UUID userId, UUID id) {
         List<Conversation> rows = jdbc.query("""
                         SELECT id,farm_id,created_at,updated_at FROM agent_conversations
@@ -63,6 +80,22 @@ public class AgentConversationRepository {
         List<String> chronological = new ArrayList<>(recent);
         Collections.reverse(chronological);
         return List.copyOf(chronological);
+    }
+
+    /** Advisory preflight only; the final locked guard still arbitrates concurrent exchanges. */
+    @Transactional(readOnly = true)
+    public void requireRoomForExchange(UUID farmId, UUID userId, UUID conversationId) {
+        List<Integer> counts = jdbc.query("""
+                SELECT count(m.id) AS message_count
+                FROM agent_conversations c
+                LEFT JOIN agent_messages m ON m.conversation_id=c.id AND m.farm_id=c.farm_id
+                WHERE c.id=? AND c.farm_id=? AND c.created_by=?
+                GROUP BY c.id
+                """, (row, number) -> row.getInt("message_count"), conversationId, farmId, userId);
+        if (counts.isEmpty()) throw new AgentConversationNotFoundException();
+        if (counts.getFirst() > 98) {
+            throw new AppException(ErrorCode.CONFLICT, "Agent conversation is full");
+        }
     }
 
     @Transactional

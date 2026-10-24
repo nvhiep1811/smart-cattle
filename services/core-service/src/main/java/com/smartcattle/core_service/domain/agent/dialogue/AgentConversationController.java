@@ -2,6 +2,8 @@ package com.smartcattle.core_service.domain.agent.dialogue;
 
 import com.smartcattle.core_service.common.ApiResponse;
 import com.smartcattle.core_service.common.annotation.RateLimit;
+import com.smartcattle.core_service.common.paging.PageResponse;
+import com.smartcattle.core_service.domain.agent.api.AgentDtos.ConversationSummary;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.Conversation;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.Message;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.MessageRequest;
@@ -14,6 +16,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -24,6 +27,14 @@ import java.util.UUID;
 @RequestMapping("/agent/conversations")
 public class AgentConversationController {
     private final AgentConversationService service;
+
+    @GetMapping
+    @RateLimit(limit = 60, keyPrefix = "agent_conversation_list:")
+    public ApiResponse<PageResponse<ConversationSummary>> list(
+            @RequestHeader(value = "X-Farm-Id", required = false) UUID farmId,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+        return ApiResponse.success("SUCCESS", "Agent conversations", service.list(farmId, page, size));
+    }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)

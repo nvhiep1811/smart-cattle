@@ -19,7 +19,7 @@ public final class FarmChatDtos {
     public record CreateConversationRequest(
             @NotNull ConversationType conversationType,
             @Size(max = 160) String title,
-            @NotEmpty List<@NotNull UUID> memberMembershipIds,
+            @NotEmpty @Size(max = 49) List<@NotNull UUID> memberMembershipIds,
             @Size(max = 10000) String initialMessage) { }
 
     public record MessageRequest(@Size(max = 10000) String content,

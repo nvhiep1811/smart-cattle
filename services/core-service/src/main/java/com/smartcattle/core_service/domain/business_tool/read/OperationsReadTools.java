@@ -312,6 +312,9 @@ public class OperationsReadTools {
     private Map<String, Object> careRecord(CareRecord item) {
         Map<String, Object> value = new LinkedHashMap<>();
         value.put("id", item.id());
+        value.put("recordStatus", item.recordStatus());
+        value.put("recordVersion", item.recordVersion());
+        value.put("updatedAt", item.updatedAt());
         value.put("barnId", item.barnId());
         value.put("cattleId", item.cattleId());
         value.put("scheduleId", item.scheduleId());
@@ -325,6 +328,9 @@ public class OperationsReadTools {
     private Map<String, Object> vaccinationRecord(VaccinationRecord item) {
         Map<String, Object> value = new LinkedHashMap<>();
         value.put("id", item.id());
+        value.put("recordStatus", item.recordStatus());
+        value.put("recordVersion", item.recordVersion());
+        value.put("updatedAt", item.updatedAt());
         value.put("cattleId", item.cattleId());
         value.put("scheduleId", item.scheduleId());
         value.put("vaccineName", item.vaccineName());

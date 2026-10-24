@@ -135,6 +135,13 @@ public class FarmChatService {
                 || request.memberMembershipIds().isEmpty()) {
             throw new AppException(ErrorCode.INVALID_INPUT);
         }
+        int targetCount = request.memberMembershipIds().size();
+        if (request.conversationType() == ConversationType.DIRECT && targetCount != 1) {
+            throw new AppException(ErrorCode.INVALID_INPUT, "A direct conversation requires one target membership");
+        }
+        if (request.conversationType() == ConversationType.GROUP && (targetCount < 1 || targetCount > 49)) {
+            throw new AppException(ErrorCode.INVALID_INPUT, "A group must contain between 2 and 50 members");
+        }
         List<UUID> targetMemberships = new ArrayList<>(request.memberMembershipIds());
         if (targetMemberships.stream().anyMatch(id -> id == null)
                 || new HashSet<>(targetMemberships).size() != targetMemberships.size()) {
@@ -144,13 +151,6 @@ public class FarmChatService {
 
         String title = normalizeTitle(request.conversationType(), request.title());
         String initialMessage = normalizeOptionalMessage(request.initialMessage());
-        if (request.conversationType() == ConversationType.DIRECT && targetMemberships.size() != 1) {
-            throw new AppException(ErrorCode.INVALID_INPUT, "A direct conversation requires one target membership");
-        }
-        if (request.conversationType() == ConversationType.GROUP
-                && (targetMemberships.size() < 1 || targetMemberships.size() > 49)) {
-            throw new AppException(ErrorCode.INVALID_INPUT, "A group must contain between 2 and 50 members");
-        }
         return new CreateCommand(request.conversationType(), title, targetMemberships, initialMessage);
     }
 

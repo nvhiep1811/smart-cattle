@@ -1,6 +1,8 @@
 package com.smartcattle.core_service.domain.operations.shared;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.cfg.JsonNodeFeature;
 import com.smartcattle.core_service.common.paging.PageResponse;
 import com.smartcattle.core_service.domain.operations.care.CareDtos.CareRecord;
 import com.smartcattle.core_service.domain.operations.care.CareDtos.CareSchedule;
@@ -77,7 +79,10 @@ public class OperationsRepository {
     }
     private <T> T decode(String raw,Class<T> type) {
         try {
-            var node=json.readTree(raw);var camel=json.createObjectNode();
+            // Preserve NUMERIC values before tree conversion, without changing the shared mapper.
+            var node=json.reader().with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
+                    .without(JsonNodeFeature.STRIP_TRAILING_BIGDECIMAL_ZEROES).readTree(raw);
+            var camel=json.createObjectNode();
             node.properties().forEach(e->{String[] words=e.getKey().split("_");StringBuilder key=new StringBuilder(words[0]);
                 for(int i=1;i<words.length;i++)key.append(Character.toUpperCase(words[i].charAt(0))).append(words[i].substring(1));
                 camel.set(key.toString(),e.getValue());});

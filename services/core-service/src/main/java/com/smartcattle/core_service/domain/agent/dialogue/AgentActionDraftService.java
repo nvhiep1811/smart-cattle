@@ -120,6 +120,7 @@ public class AgentActionDraftService {
         AiFailureEvidence evidence = AiFailureEvidence.NO_DISPATCH;
         boolean plannerFinished = false;
         try {
+            conversations.requireRoomForExchange(farmId, actorId, conversationId);
             var invocation = invocations.begin(farmId, actorId);
             if (!usage.dispatch(handle)) throw new AppException(ErrorCode.AI_REQUEST_EXPIRED);
             invocations.requireCurrent(invocation, null);

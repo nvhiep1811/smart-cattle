@@ -90,7 +90,10 @@ class SyncOperationProjectionSerializationIntegrationTest {
                 LocalDateTime.of(2026, 9, 21, 9, 5), "Inspect", "Healthy", null, other, audit)));
         assertThat(names(schedule)).hasSize(12).contains("assignedMembershipId", "scheduledAt", "priority");
         assertThat(names(record)).isEqualTo(Set.of("id", "farmId", "barnId", "cattleId", "scheduleId",
-                "performedAt", "content", "result", "note", "createdBy", "createdAt"));
+                "performedAt", "content", "result", "note", "createdBy", "createdAt", "recordStatus", "recordVersion", "updatedAt"));
+        assertThat(record.path("recordStatus").asString()).isEqualTo("ACTIVE");
+        assertThat(record.path("recordVersion").asLong()).isZero();
+        assertThat(record.path("updatedAt").asString()).isEqualTo(audit.toString());
         assertThat(schedule.get("barnId").isNull()).isTrue();
         assertThat(record.get("note").isNull()).isTrue();
     }
@@ -109,7 +112,10 @@ class SyncOperationProjectionSerializationIntegrationTest {
         assertThat(names(target)).isEqualTo(Set.of("id", "farmId", "scheduleId", "cattleId", "selected",
                 "status", "reason", "createdAt", "updatedAt"));
         assertThat(names(record)).isEqualTo(Set.of("id", "farmId", "cattleId", "scheduleId", "targetId",
-                "vaccineName", "dosage", "vaccinatedAt", "vaccineLot", "reaction", "note", "createdBy", "createdAt"));
+                "vaccineName", "dosage", "vaccinatedAt", "vaccineLot", "reaction", "note", "createdBy", "createdAt",
+                "recordStatus", "recordVersion", "updatedAt"));
+        assertThat(record.path("recordStatus").asString()).isEqualTo("ACTIVE");
+        assertThat(record.path("recordVersion").asLong()).isZero();
     }
 
     @Test void workProjectionContainsOnlyOperationalTaskFields() {

@@ -33,6 +33,33 @@ tags:
   - name: Agent
 paths:
   /agent/conversations:
+    get:
+      tags: [Agent]
+      operationId: listAgentConversations
+      summary: Discover own conversation summaries in the selected farm
+      description: |
+        Requires current active membership in the selected active farm. Only conversations
+        created by the authenticated actor in that farm are visible, including for owners;
+        another creator's conversations are never included. Ordered by updatedAt DESC,
+        id DESC. Summaries contain only id, farmId, createdAt and updatedAt, never messages,
+        prompt/content, title, tool results, sources or previews. This read performs no
+        inference, quota admission, commercial capability check or mutation and remains
+        available after downgrade. GET by id retains current history/source authorization.
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - $ref: './openapi-core-v1.yaml#/components/parameters/Page'
+        - $ref: './openapi-core-v1.yaml#/components/parameters/Size'
+      responses:
+        '200':
+          description: Paginated own conversation summaries.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConversationPageEnvelope'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
     post:
       tags: [Agent]
       operationId: createAgentConversation
@@ -722,6 +749,30 @@ components:
       properties:
         resourceType: {type: string, pattern: '^[A-Z_]{1,40}$'}
         resourceId: {type: string, format: uuid}
+    ConversationSummary:
+      type: object
+      additionalProperties: false
+      required: [id, farmId, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        farmId: {type: string, format: uuid}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    ConversationPage:
+      type: object
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items: {$ref: '#/components/schemas/ConversationSummary'}
+        page: {$ref: './openapi-core-v1.yaml#/components/schemas/PageMetadata'}
+    ConversationPageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/ConversationPage'}
     Conversation:
       type: object
       required: [id, farmId, createdAt, updatedAt, messages]

@@ -158,3 +158,8 @@ components:
             scheduledTime. Legacy missing timing is unknown, not a default duration.
             Dynamic deadlineOverdue/executionOverrun/evaluatedAt exist only on online
             task reads, never in Sync. No planned schedule create/PATCH via offline push.
+            New CARE_RECORD and VACCINATION_RECORD snapshots include recordStatus,
+            recordVersion and updatedAt. VOIDED rows remain historical records,
+            not current completed actuals. Already frozen snapshots are not rewritten;
+            subsequent changes deliver the corrected/voided current projection.
+            Private clinical reasons, before/after history and cost fields stay excluded.

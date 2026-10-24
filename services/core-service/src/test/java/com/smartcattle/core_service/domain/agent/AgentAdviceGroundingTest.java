@@ -34,6 +34,20 @@ class AgentAdviceGroundingTest {
     private final AgentAdviceGrounding projection = new AgentAdviceGrounding();
     private final UUID farm = UUID.randomUUID();
 
+    @Test void voidedClinicalActualsCannotGroundCurrentAdvice() {
+        for (String tool : List.of("health.record.get", "care.record.get", "vaccination.record.get")) {
+            UUID id = UUID.randomUUID();
+            Map<String,Object> row = Map.of("id", id, "recordStatus", "VOIDED", "temperature", 40,
+                    "severity", "SEVERE", "performedAt", "2026-10-20T10:00:00", "vaccinatedAt", "2026-10-20T10:00:00");
+            var context = projection.project(farm, intent(tool, id),
+                    new BusinessReadOperations.Result(tool, "Historical actual", row), Instant.EPOCH);
+            assertThat(context.contextStatus()).as(tool).isEqualTo(ContextStatus.NO_DATA);
+            assertThat(context.facts()).as(tool).isEmpty();
+            assertThat(context.sources()).as(tool).isEmpty();
+            assertThat(context.limitations()).contains("NO_RECORDED_DATA");
+        }
+    }
+
     @Test
     void operationalFcrGroundingRetainsEvidenceReasonsAlongsideNullRatio() {
         UUID batch = UUID.randomUUID();

@@ -45,7 +45,7 @@ public final class SyncOperationProjections {
 
     public record CareRecord(UUID id, UUID farmId, UUID barnId, UUID cattleId, UUID scheduleId,
             LocalDateTime performedAt, String content, String result, String note, UUID createdBy,
-            Instant createdAt) { }
+            Instant createdAt, String recordStatus, long recordVersion, Instant updatedAt) { }
 
     public record VaccinationSchedule(UUID id, UUID farmId, TargetScope targetScope, UUID barnId,
             String vaccineName, String preventedDisease, String plannedDosage, LocalDate scheduledDate,
@@ -61,7 +61,13 @@ public final class SyncOperationProjections {
     public record VaccinationRecord(UUID id, UUID farmId, UUID cattleId, UUID scheduleId, UUID targetId,
             String vaccineName, String dosage, LocalDateTime vaccinatedAt, String vaccineLot,
             String reaction, String note, UUID createdBy, Instant createdAt,
-            @JsonInclude(JsonInclude.Include.NON_NULL) UUID executionSessionId) {
+            @JsonInclude(JsonInclude.Include.NON_NULL) UUID executionSessionId,
+            String recordStatus,long recordVersion,Instant updatedAt) {
+        public VaccinationRecord(UUID id, UUID farmId, UUID cattleId, UUID scheduleId, UUID targetId,
+                String vaccineName, String dosage, LocalDateTime vaccinatedAt, String vaccineLot,
+                String reaction, String note, UUID createdBy, Instant createdAt,UUID executionSessionId) {
+            this(id,farmId,cattleId,scheduleId,targetId,vaccineName,dosage,vaccinatedAt,vaccineLot,reaction,note,createdBy,createdAt,executionSessionId,"ACTIVE",0,createdAt);
+        }
         public VaccinationRecord(UUID id, UUID farmId, UUID cattleId, UUID scheduleId, UUID targetId,
                 String vaccineName, String dosage, LocalDateTime vaccinatedAt, String vaccineLot,
                 String reaction, String note, UUID createdBy, Instant createdAt) {

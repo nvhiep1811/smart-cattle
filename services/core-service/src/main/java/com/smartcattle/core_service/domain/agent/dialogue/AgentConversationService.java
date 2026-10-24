@@ -10,6 +10,8 @@ import com.smartcattle.core_service.domain.business_tool.api.BusinessReadOperati
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.common.tenant.TenantAccessPolicy;
+import com.smartcattle.core_service.common.paging.PageResponse;
+import com.smartcattle.core_service.domain.agent.api.AgentDtos.ConversationSummary;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.Conversation;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.AgentTurn;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.Message;
@@ -28,6 +30,7 @@ import com.smartcattle.core_service.domain.ai_settings.service.AiInvocationCoord
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.context.i18n.LocaleContextHolder;
 
 import java.util.List;
@@ -64,6 +67,14 @@ public class AgentConversationService {
         return conversation;
     }
 
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public PageResponse<ConversationSummary> list(UUID farmId, int page, int size) {
+        UUID actor = user(farmId);
+        PageResponse.validate(page, size);
+        return PageResponse.of(conversations.list(farmId, actor, size, (long) page * size), page, size,
+                conversations.count(farmId, actor));
+    }
+
     public Message send(UUID farmId, UUID conversationId, MessageRequest request, String requestKey) {
         if (request == null || request.content() == null || request.content().isBlank()
                 || request.content().length() > 2000 || request.content().indexOf('\0') >= 0) {
@@ -83,6 +94,7 @@ public class AgentConversationService {
         AiFailureEvidence evidence = AiFailureEvidence.NO_DISPATCH;
         boolean plannerFinished = false;
         try {
+            conversations.requireRoomForExchange(farmId, userId, conversationId);
             var invocation = invocations.begin(farmId, userId);
             if (!usage.dispatch(handle)) throw new AppException(ErrorCode.AI_REQUEST_EXPIRED);
             List<String> history = conversations.recentUserText(farmId, userId, conversationId).stream()

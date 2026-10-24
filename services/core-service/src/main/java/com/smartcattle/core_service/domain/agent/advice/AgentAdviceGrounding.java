@@ -196,7 +196,13 @@ public class AgentAdviceGrounding {
             return List.of(data);
         }
         private void projectRows(Object data, String type, String... fields) {
-            for (Object row : rows(data)) { Map<?, ?> value = map(row); fields(value, new SourceRef(type, uuid(value.get("id"))), fields); }
+            for (Object row : rows(data)) {
+                Map<?, ?> value = map(row);
+                // Keep voided evidence readable as history, never as facts for a new clinical recommendation.
+                if (Set.of("CARE_RECORD", "HEALTH_RECORD", "VACCINATION_RECORD").contains(type)
+                        && "VOIDED".equals(value.get("recordStatus"))) continue;
+                fields(value, new SourceRef(type, uuid(value.get("id"))), fields);
+            }
         }
         private void groups(Object data, SourceRef source, String... fields) {
             if (data == null) return;
