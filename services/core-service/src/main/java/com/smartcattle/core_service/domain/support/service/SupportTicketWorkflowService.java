@@ -3,6 +3,7 @@ package com.smartcattle.core_service.domain.support.service;
 import com.smartcattle.core_service.domain.support.exception.SupportTicketNotFoundException;
 import com.smartcattle.core_service.domain.support.repository.SupportTicketRepository;
 import com.smartcattle.core_service.domain.support.repository.SupportTicketWorkflowRepository;
+import com.smartcattle.core_service.domain.support.repository.SupportAdminRepository;
 import com.smartcattle.core_service.domain.support.repository.SupportTicketNotificationRepository;
 
 import com.smartcattle.core_service.common.exception.AppException;
@@ -43,6 +44,7 @@ public class SupportTicketWorkflowService {
     private final FarmCommandGuard guard;
     private final SupportTicketRepository tickets;
     private final SupportTicketWorkflowRepository workflow;
+    private final SupportAdminRepository admins;
     private final SupportTicketNotificationRepository notifications;
     private final SupportTicketEmailPublisher emails;
     private final Validator validator;
@@ -60,7 +62,9 @@ public class SupportTicketWorkflowService {
     public Message replyAdmin(UUID id, String key, Reply request) {
         UUID actor = adminActor();
         if(request!=null && !request.attachmentIds().isEmpty()) bindings.lockSupportTicket(new Caller(actor,null,AccessChannel.ADMIN),id);
-        return reply(workflow.lockAdmin(id), actor, key, request, true);
+        State before = workflow.lockAdmin(id);
+        if (!admins.lockActive(actor)) throw new AppException(ErrorCode.FORBIDDEN);
+        return reply(before, actor, key, request, true);
     }
 
     @Transactional
@@ -145,6 +149,7 @@ public class SupportTicketWorkflowService {
         UUID actor = adminActor();
         validate(request);
         State before = workflow.lockAdmin(id);
+        if (!admins.lockActive(actor)) throw new AppException(ErrorCode.FORBIDDEN);
         requireVersion(before, request.expectedVersion());
         boolean allowed = switch (before.status()) {
             case OPEN -> request.status() == Status.IN_PROGRESS;
@@ -165,9 +170,11 @@ public class SupportTicketWorkflowService {
         UUID actor = adminActor();
         validate(request);
         State before = workflow.lockAdmin(id);
+        var currentAdmins = admins.lockActive(actor, request.assignedAdminId());
+        if (!currentAdmins.contains(actor)) throw new AppException(ErrorCode.FORBIDDEN);
         requireVersion(before, request.expectedVersion());
         requireOpen(before);
-        if (!workflow.activeAdmin(request.assignedAdminId())) throw new AppException(ErrorCode.INVALID_INPUT, "Assignee must be an active system administrator");
+        if (!currentAdmins.contains(request.assignedAdminId())) throw new AppException(ErrorCode.INVALID_INPUT, "Assignee must be an active system administrator");
         if (request.assignedAdminId().equals(before.assignee())) throw new AppException(ErrorCode.CONFLICT, "Ticket is already assigned to this administrator");
         workflow.updateAndAudit(before, actor, "ASSIGN", before.status(), request.assignedAdminId());
         return attachmentDetails.detail(tickets.findAdmin(id).orElseThrow(SupportTicketNotFoundException::new),new Caller(actor,before.farmId(),AccessChannel.ADMIN));
@@ -179,6 +186,7 @@ public class SupportTicketWorkflowService {
         UUID actor = adminActor();
         validate(request);
         State state = workflow.lockAdmin(id);
+        if (!admins.lockActive(actor)) throw new AppException(ErrorCode.FORBIDDEN);
         requireVersion(state, request.expectedVersion());
         requireOpen(state);
         // Read the classification only after acquiring the shared workflow's ticket lock.

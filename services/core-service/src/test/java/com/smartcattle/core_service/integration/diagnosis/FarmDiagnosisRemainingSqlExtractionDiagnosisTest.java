@@ -145,7 +145,7 @@ class FarmDiagnosisRemainingSqlExtractionDiagnosisTest {
             jdbc.events.add("history"); return normalized;
         });
 
-        var response = persistence(Clock.fixed(NOW, ZoneOffset.UTC))
+        var response = persistence(Clock.fixed(NOW.plusSeconds(2), ZoneOffset.UTC))
                 .finalizeSave(FARM, ACTOR, PREVIEW, ATTEMPT, "permanent-key", NOW.plusSeconds(2));
 
         assertThat(response).isEqualTo(normalized.response());
@@ -210,7 +210,7 @@ class FarmDiagnosisRemainingSqlExtractionDiagnosisTest {
         lockedPreview(before);
         when(records.insert(FARM, after, "key", NOW, NOW.plusSeconds(2))).thenReturn(record(after, NOW));
         jdbc.updatedRows = 0;
-        assertConflict(() -> persistence(Clock.fixed(NOW, ZoneOffset.UTC))
+        assertConflict(() -> persistence(Clock.fixed(NOW.plusSeconds(2), ZoneOffset.UTC))
                 .finalizeSave(FARM, ACTOR, PREVIEW, ATTEMPT, "key", NOW.plusSeconds(2)));
         assertThat(jdbc.events).endsWith(CATTLE_LOCK, CLEANUP_SQL, CAS_SQL);
     }

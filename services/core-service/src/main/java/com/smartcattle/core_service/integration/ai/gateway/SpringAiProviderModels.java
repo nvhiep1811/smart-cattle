@@ -5,6 +5,7 @@ import com.anthropic.errors.AnthropicInvalidDataException;
 import com.anthropic.models.messages.Usage;
 import com.google.genai.Client;
 import com.google.genai.errors.ApiException;
+import com.google.genai.types.ClientOptions;
 import com.google.genai.types.HttpOptions;
 import com.google.genai.types.HttpRetryOptions;
 import com.google.genai.types.GenerateContentResponseUsageMetadata;
@@ -15,6 +16,9 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.smartcattle.core_service.integration.ai.AiFailureEvidence;
 import io.micrometer.observation.ObservationRegistry;
 import okhttp3.Interceptor;
+import okhttp3.ConnectionPool;
+import okhttp3.Dispatcher;
+import okhttp3.OkHttpClient;
 import okhttp3.ResponseBody;
 import org.springframework.ai.anthropic.AnthropicChatModel;
 import org.springframework.ai.anthropic.AnthropicChatOptions;
@@ -43,7 +47,9 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestClient;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -52,10 +58,13 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.time.Duration;
 import java.net.URI;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.web.client.ResponseErrorHandler;
 import org.springframework.http.client.ClientHttpResponse;
 
@@ -146,7 +155,14 @@ public final class SpringAiProviderModels implements ProviderCall, AutoCloseable
                         .disableParallelToolUse(true).build());
             }
             case GEMINI -> {
-                var client = Client.builder().apiKey(key).vertexAI(false).httpOptions(HttpOptions.builder()
+                var http = new OkHttpClient.Builder().dispatcher(new Dispatcher(dispatcher))
+                        .connectionPool(new ConnectionPool(0, 1, TimeUnit.SECONDS))
+                        .callTimeout(route.timeout()).connectTimeout(route.timeout())
+                        .readTimeout(route.timeout()).writeTimeout(route.timeout())
+                        .retryOnConnectionFailure(false).addInterceptor(boundedBody()).build();
+                var client = Client.builder().apiKey(key).vertexAI(false)
+                        .clientOptions(ClientOptions.builder().customHttpClient(http).build())
+                        .httpOptions(HttpOptions.builder()
                         .baseUrl(endpoint).timeout(Math.toIntExact(route.timeout().toMillis()))
                         .retryOptions(HttpRetryOptions.builder().attempts(1).build()).build()).build();
                 resources.add(client);
@@ -166,7 +182,9 @@ public final class SpringAiProviderModels implements ProviderCall, AutoCloseable
                 resources.add(http);
                 var factory = new JdkClientHttpRequestFactory(http); factory.setReadTimeout(route.timeout());
                 var api = DeepSeekApi.builder().apiKey(key).baseUrl(endpoint)
-                        .restClientBuilder(RestClient.builder().requestFactory(factory))
+                        .restClientBuilder(RestClient.builder().requestFactory(factory)
+                                .requestInterceptor((request, body, execution) ->
+                                        boundedResponse(execution.execute(request, body))))
                         .responseErrorHandler(new ResponseErrorHandler() {
                             @Override public boolean hasError(ClientHttpResponse response) throws IOException {
                                 return response.getStatusCode().isError();
@@ -207,6 +225,29 @@ public final class SpringAiProviderModels implements ProviderCall, AutoCloseable
             if (bytes.length > 65536) throw structured();
             return response.newBuilder().body(ResponseBody.create(bytes, body.contentType())).build();
         };
+    }
+
+    /** Buffer only the bounded envelope, then release the transport before any JSON converter runs. */
+    private static ClientHttpResponse boundedResponse(ClientHttpResponse response) throws IOException {
+        // Close the stream first: JdkClientHttpResponse.close() otherwise drains an unbounded tail.
+        try (response; InputStream input = response.getBody()) {
+            HttpStatusCode code = response.getStatusCode();
+            // HTTP error evidence wins over body size; never decode a provider error body.
+            if (code.isError()) throw status(code.value());
+            if (response.getHeaders().getContentLength() > 65536) throw structured();
+            byte[] bytes = input.readNBytes(65537);
+            if (bytes.length > 65536) throw structured();
+            String text = response.getStatusText();
+            HttpHeaders headers = HttpHeaders.readOnlyHttpHeaders(response.getHeaders());
+            InputStream body = new ByteArrayInputStream(bytes);
+            return new ClientHttpResponse() {
+                @Override public HttpStatusCode getStatusCode() { return code; }
+                @Override public String getStatusText() { return text; }
+                @Override public HttpHeaders getHeaders() { return headers; }
+                @Override public InputStream getBody() { return body; }
+                @Override public void close() { }
+            };
+        }
     }
 
     private static GenerationOutput normalize(Provider provider, GenerationRequest request, ChatResponse response) {

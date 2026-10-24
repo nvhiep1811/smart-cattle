@@ -2,6 +2,7 @@ package com.smartcattle.core_service.domain.support.service;
 
 import com.smartcattle.core_service.domain.support.exception.SupportConversationNotFoundException;
 import com.smartcattle.core_service.domain.support.repository.SupportConversationRepository;
+import com.smartcattle.core_service.domain.support.repository.SupportAdminRepository;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
@@ -35,6 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class SupportConversationService {
     private final FarmCommandGuard guard;
     private final SupportConversationRepository conversations;
+    private final SupportAdminRepository admins;
     private final Validator validator;
     private final AttachmentBindings attachments;
     private final AttachmentIntentAccess attachmentAuthorizer;
@@ -121,6 +123,7 @@ public class SupportConversationService {
                     new IntentRequest(Purpose.SUPPORT_CONVERSATION_MESSAGE, id, null, null, null, 0));
         }
         SupportConversationRepository.State before = conversations.lockAdmin(id);
+        if (!admins.lockActive(sender)) throw new AppException(ErrorCode.FORBIDDEN);
         return send(before, sender, commandKey, content, AccessChannel.ADMIN);
     }
 

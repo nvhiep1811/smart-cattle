@@ -142,10 +142,7 @@ public class FarmWorkerInvitationService {
     }
 
     private String requirePublicOrigin() {
-        String origin = email.publicWebOrigin();
-        if (!origin.matches("https://[^/]+(:[0-9]+)?") && !origin.matches("http://localhost(:[0-9]+)?"))
-            throw new AppException(ErrorCode.SERVICE_UNAVAILABLE, "Worker invitation origin is not configured");
-        return origin;
+        return email.requirePublicWebOrigin();
     }
 
     private static String token() {

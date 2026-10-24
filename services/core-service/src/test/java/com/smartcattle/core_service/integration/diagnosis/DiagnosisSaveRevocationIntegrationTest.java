@@ -8,11 +8,13 @@ import com.smartcattle.core_service.domain.diagnosis.cleanup.DiagnosisImageClean
 import com.smartcattle.core_service.domain.diagnosis.api.DiagnosisImageStorage;
 import com.smartcattle.core_service.domain.diagnosis.workflow.DiagnosisPersistenceService;
 import com.smartcattle.core_service.domain.diagnosis.api.DiagnosisPreview;
+import com.smartcattle.core_service.domain.diagnosis.api.DiagnosisPreviewException;
 import com.smartcattle.core_service.domain.diagnosis.workflow.DiagnosisPreviewRepository;
 import com.smartcattle.core_service.domain.diagnosis.workflow.DiagnosisRecordRepository;
 import com.smartcattle.core_service.domain.diagnosis.workflow.DiagnosisService;
 import com.smartcattle.core_service.integration.ai.VisionResult;
 import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -27,6 +29,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -45,6 +48,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.when;
 
 /** Real SQL transactions/locks, fake storage only: no AI, R2 or development database calls. */
 @SpringBootTest(properties = {"spring.flyway.default-schema=diagnosis_revocation_verify",
@@ -61,6 +65,7 @@ class DiagnosisSaveRevocationIntegrationTest {
     @Autowired DiagnosisImageCleanupWorker cleanupWorker;
     @Autowired PlatformTransactionManager transactions;
     @MockitoBean DiagnosisImageStorage storage;
+    @MockitoBean(name = "aiUsageClock") Clock clock;
     private UUID farm;
     private UUID cattle;
     private User worker;
@@ -69,6 +74,7 @@ class DiagnosisSaveRevocationIntegrationTest {
     private String permanentKey;
 
     @BeforeEach void setup() {
+        when(clock.instant()).thenAnswer(call -> Instant.now());
         farm = UUID.randomUUID();
         cattle = UUID.randomUUID();
         String name = "diagnosis_race_" + UUID.randomUUID();
@@ -180,6 +186,36 @@ class DiagnosisSaveRevocationIntegrationTest {
     @Test void rollbackDoesNotLeaveHistoryOrSuccessfulCleanupIntent() {
         reserve();
         new TransactionTemplate(transactions).executeWithoutResult(tx -> { finalizeSave(); tx.setRollbackOnly(); });
+        assertRejectedSave();
+    }
+
+    @ParameterizedTest @ValueSource(strings = {"farms", "cattle"})
+    void leaseExpiringDuringSqlLockWaitCannotCommitUsingCallerTime(String table) throws Exception {
+        reserve();
+        // PostgreSQL stores microseconds; use the persisted deadline for an exact boundary test.
+        Instant persistedDeadline = previews.find(farm, worker.getId(), pending.id()).orElseThrow().leaseExpiresAt();
+        Instant submittedAt = persistedDeadline.minusSeconds(1);
+        when(clock.instant()).thenReturn(submittedAt);
+        AtomicReference<Future<RuntimeException>> save = new AtomicReference<>();
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            new TransactionTemplate(transactions).executeWithoutResult(tx -> {
+                int blocker = jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class);
+                jdbc.queryForObject("SELECT id FROM " + table + " WHERE id=? FOR UPDATE", UUID.class,
+                        table.equals("farms") ? farm : cattle);
+                save.set(executor.submit(() -> {
+                    try {
+                        persistence.finalizeSave(farm, worker.getId(), pending.id(), reserved.attemptToken(),
+                                permanentKey, submittedAt);
+                        return null;
+                    } catch (RuntimeException failure) { return failure; }
+                }));
+                awaitLock(blocker, save.get());
+                when(clock.instant()).thenReturn(persistedDeadline);
+            });
+            assertThat(save.get().get(15, TimeUnit.SECONDS))
+                    .isInstanceOfSatisfying(DiagnosisPreviewException.class, failure ->
+                            assertThat(failure.reason()).isEqualTo(DiagnosisPreviewException.Reason.STALE_SAVE_ATTEMPT));
+        }
         assertRejectedSave();
     }
 

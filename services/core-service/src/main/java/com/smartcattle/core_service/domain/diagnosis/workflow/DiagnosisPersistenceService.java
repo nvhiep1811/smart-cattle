@@ -87,9 +87,11 @@ public class DiagnosisPersistenceService {
         boolean active = queries.lockActiveCattle(farm, preview.cattleId());
         if (!active) throw new AppException(ErrorCode.CONFLICT, "Cattle is no longer active");
 
-        DiagnosisPreview saved = preview.complete(attemptToken, now);
-        DiagnosisRecord record = records.insert(farm, saved, permanentKey, saved.createdAt(), now);
-        cleanupTasks.enqueueAfterSuccessfulSave(preview.imageObjectKey(), now);
+        // A caller timestamp can predate any of the authority/preview/cattle lock waits.
+        Instant finalizedAt = aiUsageClock.instant();
+        DiagnosisPreview saved = preview.complete(attemptToken, finalizedAt);
+        DiagnosisRecord record = records.insert(farm, saved, permanentKey, saved.createdAt(), finalizedAt);
+        cleanupTasks.enqueueAfterSuccessfulSave(preview.imageObjectKey(), finalizedAt);
         if (!previews.compareAndSet(preview, saved)) {
             throw new AppException(ErrorCode.CONFLICT, "Diagnosis preview changed; retry the save");
         }
