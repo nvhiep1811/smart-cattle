@@ -1,7 +1,7 @@
 package com.smartcattle.core_service.domain.operations.vaccination.verification;
 
 import com.smartcattle.core_service.common.paging.PageResponse;
-import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
+import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.domain.operations.shared.OperationsPolicy;
 import com.smartcattle.core_service.domain.operations.vaccination.verification.VerificationDtos.CreateLot;
 import com.smartcattle.core_service.domain.operations.vaccination.verification.VerificationDtos.LotView;
@@ -15,7 +15,7 @@ import static com.smartcattle.core_service.domain.operations.shared.OperationsPo
 @RequiredArgsConstructor
 public class VaccineLotService {
     private final VaccineLotRepository repository;
-    private final CattleCommandGuard guard;
+    private final FarmCommandGuard guard;
     private final OperationsPolicy policy;
     private final VaccinationSessionAccess access;
     @Transactional public LotView create(UUID farm, String key, CreateLot request) {

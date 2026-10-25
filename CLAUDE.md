@@ -1,7 +1,7 @@
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence
 
-This project is indexed by GitNexus as **smart-cattle** (13546 symbols, 37341 relationships, 300 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
+This project is indexed by GitNexus as **smart-cattle** (23737 symbols, 61431 relationships, 300 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
 
 > Index stale? Run `node .gitnexus/run.cjs analyze` from the project root — it auto-selects an available runner. No `.gitnexus/run.cjs` yet? `npx gitnexus analyze` (npm 11 crash → `npm i -g gitnexus`; #1939).
 
@@ -55,17 +55,17 @@ This project is indexed by GitNexus as **smart-cattle** (13546 symbols, 37341 re
 - Always wrap controller outputs in `ApiResponse<T>` with `code` (Machine-readable ErrorCode), `message` (Default English/Vietnamese text), and `data`.
 - Handle exceptions centrally via `GlobalExceptionHandler` with unified error payload structure.
 
-## ☕ Backend Spring Boot 3x Standard
+## ☕ Backend Spring Boot Standard
 - Detailed in `.agents/skills/spring-boot-best-practices/SKILL.md`.
 - Use constructor injection (`private final` + `@RequiredArgsConstructor`).
-- Enforce API versioning (`/api/v1/...`) and stateless JWT & Redis TTL caching.
-- Separate domain layers strictly: `Controller` -> `Service` -> `Repository` -> `DTO`. Never expose JPA `@Entity` directly.
+- Preserve versioned business REST (`/api/v1/...`), stateless application JWT and existing Redis policies. OAuth/MCP and human approval retain their protocol-specific contracts, sessions and CSRF protections.
+- Organize by feature and cohesive responsibility; preserve package-private encapsulation and producer-owned API/SPI boundaries. Do not mechanically add layer folders. Keep business logic out of controllers and never expose JPA entities as public response DTOs.
 
 ## 🐍 AI Computer Vision & FastAPI Standard (Cattle Skin Disease)
 - Detailed in `.agents/skills/fastapi-pytorch-vision-best-practices/SKILL.md`.
-- Lightweight Python 3.12 + FastAPI + PyTorch 2.5 + TorchVision + OpenCV stack.
+- Runtime: Python 3.12+ with FastAPI, ONNX Runtime, NumPy and Pillow; use pyproject.toml/uv.lock as the dependency source of truth. PyTorch/TorchVision are training/export concerns, not required runtime dependencies.
 - Single model load on container startup via FastAPI `lifespan` pattern.
-- Output contract format: `disease_name`, `confidence` (%), `description`, `is_healthy`.
+- Preserve the typed contracts in ai-service schemas.py and the Core Vision client, including assessment, input assessment and screening guidance. Classification is limited to LSD/HEALTHY; confidence is not a clinical probability and HEALTHY does not exclude other diseases.
 - Keep stack lean: Avoid bloated dependencies (MediaPipe, DeepStream, heavy YOLO tracking) unless explicitly required.
 
 ## ⚛️ Frontend React & Performance Standard
@@ -92,8 +92,8 @@ This project is indexed by GitNexus as **smart-cattle** (13546 symbols, 37341 re
 
 | Skill Name | Purpose | Location |
 | :--- | :--- | :--- |
-| **`fastapi-pytorch-vision-best-practices`** | AI Skin Disease Classification (PyTorch/OpenCV) | `.agents/skills/fastapi-pytorch-vision-best-practices/SKILL.md` |
-| **`spring-boot-best-practices`** | Enterprise Spring Boot 3x, Java 21 & REST Standards | `.agents/skills/spring-boot-best-practices/SKILL.md` |
+| **`fastapi-pytorch-vision-best-practices`** | Vision inference (FastAPI/ONNX Runtime) | `.agents/skills/fastapi-pytorch-vision-best-practices/SKILL.md` |
+| **`spring-boot-best-practices`** | Spring Boot 4.x, Java 21 & module boundaries | `.agents/skills/spring-boot-best-practices/SKILL.md` |
 | **`react-best-practices`** | React, Next.js & Frontend Performance (Vercel Rules) | `.agents/skills/react-best-practices/SKILL.md` |
 | **`owasp-api-security`** | OWASP Top 10 API Security & Multi-Tenant BOLA Rules | `.agents/skills/owasp-api-security/SKILL.md` |
 | **`ui-ux-pro-max`** | UI/UX Design Intelligence (BM25 search, 84 styles) | `.agents/skills/ui-ux-pro-max/SKILL.md` |

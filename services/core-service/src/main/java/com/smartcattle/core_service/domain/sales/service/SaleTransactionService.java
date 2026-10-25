@@ -5,10 +5,11 @@ import com.smartcattle.core_service.domain.sales.repository.SalePlanRepository;
 import com.smartcattle.core_service.domain.sales.repository.SaleTransactionRepository;
 
 import com.smartcattle.core_service.domain.cattle.repository.CattleRepository;
-import com.smartcattle.core_service.domain.sync.SyncCoreChangePublisher;
+import com.smartcattle.core_service.domain.cattle.api.CattleChangePublisher;
 
 import com.smartcattle.core_service.common.paging.PageResponse;
-import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
+import com.smartcattle.core_service.common.command.FarmCommandGuard;
+import com.smartcattle.core_service.common.command.CommandReplayPolicy;
 import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -24,15 +25,17 @@ import static com.smartcattle.core_service.domain.operations.shared.OperationsPo
 @Service @RequiredArgsConstructor
 public class SaleTransactionService {
     private final CattleRepository cattleRepository;
-    private final SyncCoreChangePublisher changes;
-    private final CattleCommandGuard guard;
+    private final CattleChangePublisher changes;
+    private final FarmCommandGuard guard;
     private final SaleTransactionRepository repo;
     private final SaleChronologyPolicy chronology;
     private final SalePlanRepository plans;
     private final Validator validator;
     @Transactional
     public Preview preview(UUID farm,String key,PreviewRequest request) {
-        return guard.execute(farm,true,"POST","/sale-transactions/preview",key,request,Preview.class,()->{
+        // A legacy scrubbed preview must never be regenerated with a new validity window.
+        return guard.execute(farm,true,"POST","/sale-transactions/preview",key,request,Preview.class,
+                CommandReplayPolicy.REQUIRE_STORED_RESPONSE,()->{
             validate(request);var seen=new HashSet<UUID>();
             for(var row:request.items())valid(seen.add(row.cattleId()),"Each cattle can appear only once in a sale");
             var codes=new HashMap<UUID,String>();

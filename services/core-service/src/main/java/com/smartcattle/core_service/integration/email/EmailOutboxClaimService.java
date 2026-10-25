@@ -18,22 +18,13 @@ public class EmailOutboxClaimService {
     private final JdbcTemplate jdbc;
     private final EmailProperties properties;
 
-    /** Single-row claim batch; the worker controls the per-scan delivery budget. */
+    /**
+     * Claim just in time; the worker controls the delivery budget. Terminal cleanup
+     * belongs to the independent bounded maintenance job, never to this hot path.
+     */
     @Transactional
     public List<ClaimedEmail> claimBatch(Instant now) {
         Timestamp timestamp = Timestamp.from(now);
-        jdbc.update("""
-                UPDATE email_outbox
-                SET status='DEAD',secret_payload=NULL,lease_token=NULL,leased_until=NULL,
-                    error_code='EMAIL_EXPIRED',updated_at=?
-                WHERE status IN ('PENDING','SENDING') AND expires_at IS NOT NULL AND expires_at<=?
-                """, timestamp, timestamp);
-        jdbc.update("""
-                UPDATE email_outbox
-                SET status='DEAD',secret_payload=NULL,lease_token=NULL,leased_until=NULL,
-                    error_code='EMAIL_ATTEMPTS_EXHAUSTED',updated_at=?
-                WHERE status='SENDING' AND leased_until<=? AND attempts>=?
-                """, timestamp, timestamp, properties.outbox().maxAttempts());
         List<ClaimedEmail> candidates = jdbc.query("""
                 SELECT id,recipient,template_id,locale,plain_variables::text AS plain_json,
                        secret_payload,expires_at,attempts

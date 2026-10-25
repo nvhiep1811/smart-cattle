@@ -1,8 +1,8 @@
 package com.smartcattle.core_service.integration.storage;
 
 import com.smartcattle.core_service.config.properties.R2Properties;
-import com.smartcattle.core_service.domain.diagnosis.DiagnosisImageStorage;
-import com.smartcattle.core_service.domain.diagnosis.DiagnosisStorageException;
+import com.smartcattle.core_service.domain.diagnosis.api.DiagnosisImageStorage;
+import com.smartcattle.core_service.domain.diagnosis.api.DiagnosisStorageException;
 import software.amazon.awssdk.core.exception.SdkClientException;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
@@ -20,7 +20,7 @@ import java.time.Duration;
 import java.util.UUID;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 
-import static com.smartcattle.core_service.domain.diagnosis.DiagnosisStorageException.Reason.*;
+import static com.smartcattle.core_service.domain.diagnosis.api.DiagnosisStorageException.Reason.*;
 
 /** Cloudflare R2 adapter using its S3-compatible API and server-owned object keys. */
 public final class CloudflareR2DiagnosisImageStorage implements DiagnosisImageStorage {

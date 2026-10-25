@@ -3,6 +3,9 @@ info:
   title: SmartCattle Agent API
   version: 1.0.0
   description: |
+    Worker-to-Owner OWNER submissions use the separate delegated contract
+    openapi-delegated-proposals-v1.yaml. SELF confirmation/execution routes below
+    cannot approve or execute OWNER proposals; Owner receives no conversation access.
     Phase 3A.1 read-only conversations, Phase 3A.2 structured proposals, and
     Phase 3A.3 confirmed, typed actions and natural-language drafting.
     Action routes remain
@@ -30,6 +33,33 @@ tags:
   - name: Agent
 paths:
   /agent/conversations:
+    get:
+      tags: [Agent]
+      operationId: listAgentConversations
+      summary: Discover own conversation summaries in the selected farm
+      description: |
+        Requires current active membership in the selected active farm. Only conversations
+        created by the authenticated actor in that farm are visible, including for owners;
+        another creator's conversations are never included. Ordered by updatedAt DESC,
+        id DESC. Summaries contain only id, farmId, createdAt and updatedAt, never messages,
+        prompt/content, title, tool results, sources or previews. This read performs no
+        inference, quota admission, commercial capability check or mutation and remains
+        available after downgrade. GET by id retains current history/source authorization.
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - $ref: './openapi-core-v1.yaml#/components/parameters/Page'
+        - $ref: './openapi-core-v1.yaml#/components/parameters/Size'
+      responses:
+        '200':
+          description: Paginated own conversation summaries.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConversationPageEnvelope'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
     post:
       tags: [Agent]
       operationId: createAgentConversation
@@ -536,6 +566,29 @@ components:
         reaction: {type: [string, 'null'], maxLength: 2000}
         note: {type: [string, 'null'], maxLength: 2000}
       description: Schedule and target IDs appear together; the vaccine and dose must be supplied by the user.
+    GrowthRecordProposalChanges:
+      type: object
+      additionalProperties: false
+      required: [cattleId, cattleCode, measuredAt, weightKg, note]
+      properties:
+        cattleId: {type: string, format: uuid}
+        cattleCode: {type: string, minLength: 1, maxLength: 80}
+        measuredAt: {type: string, description: Past or present local business timestamp; not before intake.}
+        weightKg: {type: number, exclusiveMinimum: 0, maximum: 999999999.999, multipleOf: 0.001}
+        note: {type: [string, 'null'], maxLength: 1000}
+      description: SELF only, Owner or Worker. The cattle code is server-owned preview data, not writable input. ADG is not frozen in the preview.
+    CattleMovementProposalChanges:
+      type: object
+      additionalProperties: false
+      required: [cattleId, cattleCode, fromBarnId, toBarnId, movedAt, reason]
+      properties:
+        cattleId: {type: string, format: uuid}
+        cattleCode: {type: string, minLength: 1, maxLength: 80}
+        fromBarnId: {type: [string, 'null'], format: uuid}
+        toBarnId: {type: string, format: uuid}
+        movedAt: {type: string, description: Past or present local business timestamp; not before intake or last movement.}
+        reason: {type: string, minLength: 1, maxLength: 1000}
+      description: SELF only, Owner. fromBarnId is immutable server preview data, not writable input. Changed movement history (including A-to-B-to-A) requires a new proposal.
     Proposal:
       type: object
       required: [proposalId, conversationId, farmId, toolName, targetResource,
@@ -544,7 +597,7 @@ components:
         proposalId: {type: string, format: uuid}
         conversationId: {type: string, format: uuid}
         farmId: {type: string, format: uuid}
-        toolName: {type: string, enum: [care_schedule.create, work_task.create, feeding_schedule.create, vaccination_schedule.create, sale_plan.create, care_record.create, feeding_log.create, vaccination_record.create]}
+        toolName: {type: string, enum: [care_schedule.create, work_task.create, feeding_schedule.create, vaccination_schedule.create, sale_plan.create, care_record.create, feeding_log.create, vaccination_record.create, growth_record.create, cattle_movement.create]}
         targetResource:
           type: object
           required: [kind, id]
@@ -561,6 +614,8 @@ components:
             - $ref: '#/components/schemas/CareRecordProposalChanges'
             - $ref: '#/components/schemas/FeedingLogProposalChanges'
             - $ref: '#/components/schemas/VaccinationRecordProposalChanges'
+            - $ref: '#/components/schemas/GrowthRecordProposalChanges'
+            - $ref: '#/components/schemas/CattleMovementProposalChanges'
           description: care_schedule.create retains legacy JSON; feeding targets BARN or PRODUCTION_BATCH; vaccination and sale plans target FARM. Sale plans do not create sales or payments; missing weight or price means revenue cannot be estimated.
         confirmationStatus:
           type: string
@@ -576,7 +631,7 @@ components:
       type: object
       required: [resourceType, resourceId, executedAt]
       properties:
-        resourceType: {type: string, enum: [CARE_SCHEDULE, WORK_TASK, FEEDING_SCHEDULE, VACCINATION_SCHEDULE, SALE_PLAN, CARE_RECORD, FEEDING_LOG, VACCINATION_RECORD]}
+        resourceType: {type: string, enum: [CARE_SCHEDULE, WORK_TASK, FEEDING_SCHEDULE, VACCINATION_SCHEDULE, SALE_PLAN, CARE_RECORD, FEEDING_LOG, VACCINATION_RECORD, GROWTH_RECORD, CATTLE_MOVEMENT]}
         resourceId: {type: string, format: uuid}
         executedAt: {type: string, format: date-time}
     ProposalEnvelope:
@@ -694,6 +749,30 @@ components:
       properties:
         resourceType: {type: string, pattern: '^[A-Z_]{1,40}$'}
         resourceId: {type: string, format: uuid}
+    ConversationSummary:
+      type: object
+      additionalProperties: false
+      required: [id, farmId, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        farmId: {type: string, format: uuid}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    ConversationPage:
+      type: object
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items: {$ref: '#/components/schemas/ConversationSummary'}
+        page: {$ref: './openapi-core-v1.yaml#/components/schemas/PageMetadata'}
+    ConversationPageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/ConversationPage'}
     Conversation:
       type: object
       required: [id, farmId, createdAt, updatedAt, messages]

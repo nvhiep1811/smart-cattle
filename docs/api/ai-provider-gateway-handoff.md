@@ -55,6 +55,12 @@ Metrics chỉ gắn provider/model/capability đã cấu hình, outcome đóng v
 
 ## Kiểm chứng và phần chưa nghiệm thu
 
+Mở rộng hiện tại: [BYOK/Hybrid](ai-byok-hybrid-handoff.md), mặc định OFF. Context
+được tạo từ actor/farm đã xác thực; cache/circuit tách credential, quota nghiệp vụ giữ nguyên.
+HYBRID chỉ fallback nền tảng khi Owner consent và lỗi đủ điều kiện. Metrics contextual có
+label đóng `credential_source`, không tenant ID; circuit gauge cũ chỉ phản ánh platform circuit.
+Kết quả lịch sử bên dưới không thay thế bằng chứng kiểm chứng của lượt BYOK hiện tại.
+
 Test adapter dùng HTTP fixture loopback và key giả; test quota dùng PostgreSQL/Redis test cùng schema riêng. Không chứng minh khả dụng model/key thật, billing, provider latency thực tế hoặc FE/mobile integration. Lệnh hồi quy và kết quả tổng hợp được ghi ở `docs/api/ai-gateway-mcp-handoff.md`; nhật ký phát triển từng lượt giữ riêng local.
 
 MCP/OAuth/approval là các phase riêng; thêm Gateway không tự mở chúng. SDK hiện thương lượng MCP 2025-11-25, không phải 2026-07-28. Core OAuth/Read có bằng chứng riêng ở Phase 3; shared approval ở Phase 4. Hồi quy cuối có 708 test chạy đạt, 6 live skip; package và JAR Java21 đạt, lỗi usage từ review đã sửa và test wire. Kết quả tổng hợp: `docs/api/ai-gateway-mcp-handoff.md`. Client/public deployment chưa được nghiệm thu. Vận hành/quay lui: `docs/operations/ai-gateway-mcp-runbook.md`.

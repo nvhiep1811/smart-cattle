@@ -1,6 +1,6 @@
 package com.smartcattle.core_service.domain.operations.vaccination.verification;
 
-import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
+import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.domain.operations.shared.OperationsNotFoundException;
 import com.smartcattle.core_service.domain.operations.vaccination.verification.VerificationDtos.RecordVerification;
 import com.smartcattle.core_service.domain.operations.vaccination.verification.VerificationDtos.VerificationStatus;
@@ -32,7 +32,8 @@ class OperationsRemainingSqlExtractionVaccinationTest {
         var jdbc=mock(JdbcTemplate.class);UUID second=UUID.randomUUID();
         when(jdbc.query(anyString(),any(RowMapper.class),any(Object[].class))).thenAnswer(call->{
             assertThat(call.getArgument(0,String.class)).isEqualTo("""
-                SELECT r.id,r.execution_session_id,CASE WHEN s.status='CANCELLED' THEN 'PENDING_REVIEW'
+                SELECT r.id,r.execution_session_id,CASE WHEN r.record_status='VOIDED' THEN 'DISPUTED'
+                WHEN s.status='CANCELLED' THEN 'PENDING_REVIEW'
                 WHEN c.record_id IS NOT NULL AND c.review_required=false THEN 'NOT_REQUIRED'
                 WHEN d.outcome='CONFIRMED' THEN 'VERIFIED' WHEN d.outcome='DISPUTED' THEN 'DISPUTED'
                 WHEN r.execution_session_id IS NOT NULL THEN 'PENDING_REVIEW'
@@ -57,7 +58,7 @@ class OperationsRemainingSqlExtractionVaccinationTest {
     }
 
     @Test void serviceDeduplicatesRequestButRestoresFirstRequestOrderAfterQuery() {
-        var guard=mock(CattleCommandGuard.class);var repository=mock(VaccinationVerificationQueryRepository.class);
+        var guard=mock(FarmCommandGuard.class);var repository=mock(VaccinationVerificationQueryRepository.class);
         var access=mock(VaccinationSessionAccess.class);var sessions=mock(VaccinationExecutionRepository.class);
         UUID second=UUID.randomUUID();var firstRow=new RecordVerification(record,null,VerificationStatus.NOT_REQUIRED);
         var secondRow=new RecordVerification(second,null,VerificationStatus.LEGACY_UNVERIFIED);
@@ -70,7 +71,7 @@ class OperationsRemainingSqlExtractionVaccinationTest {
     }
 
     @Test void missingRecordFailsBeforeSessionAuthorization() {
-        var guard=mock(CattleCommandGuard.class);var repository=mock(VaccinationVerificationQueryRepository.class);
+        var guard=mock(FarmCommandGuard.class);var repository=mock(VaccinationVerificationQueryRepository.class);
         var access=mock(VaccinationSessionAccess.class);var sessions=mock(VaccinationExecutionRepository.class);
         when(repository.forRecords(farm,List.of(record))).thenReturn(List.of());
         assertThatThrownBy(()->new VaccinationVerificationReadService(guard,repository,access,sessions).forRecords(farm,List.of(record)))

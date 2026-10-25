@@ -36,9 +36,16 @@
 		<jackson-bom.version>3.1.7</jackson-bom.version>
 		<jackson-2-bom.version>2.21.7</jackson-2-bom.version>
 		<spring-ai.version>2.0.1</spring-ai.version>
+		<!-- Stable SDK set for standard MCP Apps capability negotiation; Spring transport gated by regression. -->
+		<smartcattle.mcp-sdk.version>2.1.0</smartcattle.mcp-sdk.version>
 	</properties>
 	<dependencyManagement>
 		<dependencies>
+			<dependency>
+				<groupId>io.modelcontextprotocol.sdk</groupId>
+				<artifactId>mcp-core</artifactId>
+				<version>${smartcattle.mcp-sdk.version}</version>
+			</dependency>
 			<dependency>
 				<groupId>org.springframework.ai</groupId>
 				<artifactId>spring-ai-bom</artifactId>
@@ -74,7 +81,7 @@
 		<dependency>
 			<groupId>io.modelcontextprotocol.sdk</groupId>
 			<artifactId>mcp-json-jackson3</artifactId>
-			<version>2.0.0</version>
+			<version>${smartcattle.mcp-sdk.version}</version>
 		</dependency>
 		<dependency>
 			<groupId>org.apache.poi</groupId>
@@ -236,6 +243,12 @@
 		<dependency>
 			<groupId>org.springframework.security</groupId>
 			<artifactId>spring-security-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>com.tngtech.archunit</groupId>
+			<artifactId>archunit</artifactId>
+			<version>1.5.1</version>
 			<scope>test</scope>
 		</dependency>
 		<dependency>

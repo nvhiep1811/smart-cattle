@@ -83,7 +83,7 @@ public class MaterializeRepository {
         String column=source.feed()?"feeding_schedule_id":"care_schedule_id";
         String actual=source.feed()?
                 "select 1 from daily_feed_logs where farm_id=? and schedule_id=? and occurrence_at=? and status='ACTIVE'":
-                "select 1 from care_records where farm_id=? and schedule_id=?";
+                "select 1 from care_records where farm_id=? and schedule_id=? and record_status='ACTIVE'";
         String sql="with actual as (select exists("+actual+") done) "+
                 "insert into work_tasks(id,farm_id,"+column+",scheduled_at,assigned_membership_id,status,created_by,progress_percent,completed_at) "+
                 "select ?,?,?,?,?,case when done then 'COMPLETED' else 'PLANNED' end,?,case when done then 100 else 0 end,case when done then cast(? as timestamp) else null end from actual "+

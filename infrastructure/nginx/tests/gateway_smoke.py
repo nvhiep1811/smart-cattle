@@ -177,6 +177,13 @@ class GatewaySmoke(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(self.request(path, **{"X-Forwarded-Proto": "https"})[0], 426)
 
+    def test_04_native_human_approval_never_reaches_a_plaintext_upstream(self):
+        for path in ("/api/v1/approvals/login", "/api/v1/approvals/logout", "/api/v1/approvals/delegated",
+                     "/api/v1/approvals/delegated/00000000-0000-0000-0000-000000000001",
+                     "/api/v1/approvals/delegated/00000000-0000-0000-0000-000000000001/approve"):
+            with self.subTest(path=path):
+                self.assertEqual(self.request(path, **{"X-Forwarded-Proto": "https", "Forwarded": "proto=https"})[0], 426)
+
     def test_04_oauth_query_and_referer_credentials_are_not_access_logged(self):
         marker = "FAKE_QUERY_SECRET_" + uuid.uuid4().hex
         self.request("/api/v1/oauth2/authorize?state=" + marker, Referer="https://fixture.invalid/?token=" + marker)

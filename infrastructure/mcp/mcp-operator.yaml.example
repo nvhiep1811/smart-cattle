@@ -3,6 +3,16 @@
 app:
   mcp:
     enabled: false
+    # Optional node-local protocol sessions. Leave OFF until the session gate and topology review pass.
+    session:
+      enabled: false
+      max-sessions: 64
+      max-streams: 128
+      absolute-ttl: PT5M # Capped further by the original access token and grant expiry; never sliding.
+      idle-timeout: PT30S
+    ui:
+      enabled: false # MCP Apps resources; requires session.enabled=true.
+      url-navigation-enabled: false # Optional URL elicitation only; never business approval.
     proposals:
       write-enabled: false
       approval-enabled: false

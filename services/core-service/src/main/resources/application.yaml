@@ -63,8 +63,32 @@ spring:
     out-of-order: true
 
 app:
+  farm-creation:
+    enabled: ${FARM_CREATION_ENABLED:false}
+    max-owned-farms: ${FARM_CREATION_MAX_OWNED_FARMS:5}
+  approvals:
+    human:
+      enabled: ${HUMAN_APPROVAL_ENABLED:false}
+      origin: ${HUMAN_APPROVAL_ORIGIN:}
+      session-ttl: PT15M
+  proposals:
+    delegated:
+      creation-enabled: ${DELEGATED_PROPOSALS_CREATION_ENABLED:false}
+      decisions-enabled: ${DELEGATED_PROPOSALS_DECISIONS_ENABLED:false}
+      requester-pending-cap: 20
+      farm-pending-cap: 200
+      lock-timeout: PT5S
+      ttl: PT24H
   ai:
     require-input-gate: ${APP_AI_REQUIRE_INPUT_GATE:false}
+    credentials:
+      enabled: ${AI_CREDENTIALS_ENABLED:false}
+      hybrid-enabled: ${AI_CREDENTIALS_HYBRID_ENABLED:false}
+      active-key-id: ${AI_CREDENTIALS_ACTIVE_KEY_ID:}
+      # Operator-protected additional YAML supplies key-files: {key-id: absolute-file-path}.
+      # Files contain Base64-encoded 32-byte wrapping keys; never provider/JWT/email secrets.
+      key-files: {}
+      maintenance: ${AI_CREDENTIALS_MAINTENANCE:NONE}
     gateway:
       enabled: ${AI_GATEWAY_ENABLED:false}
       failover-enabled: ${AI_GATEWAY_FAILOVER_ENABLED:false}
@@ -117,6 +141,8 @@ app:
       scan-delay: ${SYNC_RETENTION_SCAN_DELAY:PT5M}
   notifications:
     reminders:
+      max-farms-per-tick: ${NOTIFICATION_REMINDERS_MAX_FARMS_PER_TICK:500}
+      max-tick-duration: ${NOTIFICATION_REMINDERS_MAX_TICK_DURATION:PT15S}
       enabled: ${NOTIFICATION_REMINDERS_ENABLED:true}
       lead-minutes: ${NOTIFICATION_REMINDERS_LEAD_MINUTES:30}
       scan-delay: ${NOTIFICATION_REMINDERS_SCAN_DELAY:PT5M}
@@ -169,6 +195,17 @@ app:
     trusted-proxy-cidrs: ${RATE_LIMIT_TRUSTED_PROXY_CIDRS:}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+  payments:
+    recovery:
+      # Both schedulers also require app.payos.enabled; this is their independent kill switch.
+      enabled: ${PAYMENT_RECOVERY_ENABLED:true}
+      batch-size: ${PAYMENT_RECOVERY_BATCH_SIZE:25}
+      max-attempts: ${PAYMENT_RECOVERY_MAX_ATTEMPTS:8}
+      initial-backoff: ${PAYMENT_RECOVERY_INITIAL_BACKOFF:30s}
+      max-backoff: ${PAYMENT_RECOVERY_MAX_BACKOFF:6h}
+      lease: ${PAYMENT_RECOVERY_LEASE:2m}
+      dispatch-grace: ${PAYMENT_RECOVERY_DISPATCH_GRACE:30s}
+      reconciliation-scan-delay: ${PAYMENT_RECOVERY_RECONCILIATION_SCAN_DELAY:PT30S}
   payos:
     enabled: ${PAYOS_ENABLED:false}
     base-url: ${PAYOS_BASE_URL:https://api-merchant.payos.vn}
@@ -220,6 +257,8 @@ logging:
     # Native SDK diagnostics can include supplied clientInfo/input-validation data.
     # Keep them off; use the closed, metadata-only McpAuditRecorder and low-cardinality metrics.
     io.modelcontextprotocol: "OFF"
+    # Spring transport has separate loggers; error branches may include opaque session IDs.
+    org.springframework.ai.mcp.server.webmvc.transport: "OFF"
 
 management:
   endpoint:

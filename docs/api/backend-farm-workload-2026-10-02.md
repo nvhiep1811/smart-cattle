@@ -41,7 +41,7 @@ diagnostic repeat reproduced `Failed to obtain JDBC Connection` with
 
 `.superpowers/farm-workload/c22ab2b46c3143e4a05e54efbc192b89/`.
 
-In [AgentConversationRepository.get](../../services/core-service/src/main/java/com/smartcattle/core_service/domain/agent/AgentConversationRepository.java),
+In [AgentConversationRepository.get](../../services/core-service/src/main/java/com/smartcattle/core_service/domain/agent/dialogue/AgentConversationRepository.java),
 the original outer `JdbcTemplate.query` row mapper called `messages`, which performed
 another query while the first connection is still held. The `send` service
 path is not wrapped in a shared read transaction at this point. Four callers
@@ -66,7 +66,7 @@ requires an owner/farm-matching conversation, and only then loads the same
 latest-twenty chronological message window. Existing enclosing transactions
 remain supported; no transaction is added around provider calls.
 
-[AgentConversationSmallPoolIntegrationTest](../../services/core-service/src/test/java/com/smartcattle/core_service/AgentConversationSmallPoolIntegrationTest.java)
+[AgentConversationSmallPoolIntegrationTest](../../services/core-service/src/test/java/com/smartcattle/core_service/integration/agent/AgentConversationSmallPoolIntegrationTest.java)
 uses real PostgreSQL, the existing Flyway fixture and an owned one-connection
 Hikari pool without an outer transaction. Before the fix, two of three cases
 failed with nested acquisition (`total=1, active=1, idle=0`, about 500 ms timeout).

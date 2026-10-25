@@ -1,6 +1,6 @@
 package com.smartcattle.core_service.domain.operations.fcr;
 
-import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
+import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -13,7 +13,7 @@ import static com.smartcattle.core_service.domain.operations.shared.OperationsPo
 
 @Service @RequiredArgsConstructor
 public class FcrService {
-    private final CattleCommandGuard guard;
+    private final FarmCommandGuard guard;
     private final OperationsClock clock;
     private final FcrRepository repo;
     private final FcrPolicy policy=new FcrPolicy();

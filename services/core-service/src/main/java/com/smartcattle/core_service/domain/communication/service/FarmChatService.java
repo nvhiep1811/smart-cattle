@@ -5,14 +5,14 @@ import com.smartcattle.core_service.domain.communication.repository.FarmChatRepo
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.common.paging.PageResponse;
-import com.smartcattle.core_service.domain.attachment.AttachmentBindingService;
-import com.smartcattle.core_service.domain.attachment.AttachmentModels.AccessChannel;
-import com.smartcattle.core_service.domain.attachment.AttachmentModels.BindingTarget;
-import com.smartcattle.core_service.domain.attachment.AttachmentModels.Caller;
-import com.smartcattle.core_service.domain.attachment.AttachmentModels.Purpose;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentBindings;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.AccessChannel;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.BindingTarget;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.Caller;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.Purpose;
 import com.smartcattle.core_service.domain.auth.entity.PlatformRole;
 import com.smartcattle.core_service.domain.auth.entity.User;
-import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
+import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.domain.communication.dto.FarmChatDtos.Conversation;
 import com.smartcattle.core_service.domain.communication.dto.FarmChatDtos.ConversationType;
 import com.smartcattle.core_service.domain.communication.dto.FarmChatDtos.CreateCommand;
@@ -35,10 +35,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class FarmChatService {
-    private final CattleCommandGuard guard;
+    private final FarmCommandGuard guard;
     private final FarmChatRepository conversations;
     private final Validator validator;
-    private final AttachmentBindingService attachments;
+    private final AttachmentBindings attachments;
 
     @Transactional
     public Conversation create(UUID farm, String key, CreateConversationRequest request) {
@@ -135,6 +135,13 @@ public class FarmChatService {
                 || request.memberMembershipIds().isEmpty()) {
             throw new AppException(ErrorCode.INVALID_INPUT);
         }
+        int targetCount = request.memberMembershipIds().size();
+        if (request.conversationType() == ConversationType.DIRECT && targetCount != 1) {
+            throw new AppException(ErrorCode.INVALID_INPUT, "A direct conversation requires one target membership");
+        }
+        if (request.conversationType() == ConversationType.GROUP && (targetCount < 1 || targetCount > 49)) {
+            throw new AppException(ErrorCode.INVALID_INPUT, "A group must contain between 2 and 50 members");
+        }
         List<UUID> targetMemberships = new ArrayList<>(request.memberMembershipIds());
         if (targetMemberships.stream().anyMatch(id -> id == null)
                 || new HashSet<>(targetMemberships).size() != targetMemberships.size()) {
@@ -144,13 +151,6 @@ public class FarmChatService {
 
         String title = normalizeTitle(request.conversationType(), request.title());
         String initialMessage = normalizeOptionalMessage(request.initialMessage());
-        if (request.conversationType() == ConversationType.DIRECT && targetMemberships.size() != 1) {
-            throw new AppException(ErrorCode.INVALID_INPUT, "A direct conversation requires one target membership");
-        }
-        if (request.conversationType() == ConversationType.GROUP
-                && (targetMemberships.size() < 1 || targetMemberships.size() > 49)) {
-            throw new AppException(ErrorCode.INVALID_INPUT, "A group must contain between 2 and 50 members");
-        }
         return new CreateCommand(request.conversationType(), title, targetMemberships, initialMessage);
     }
 

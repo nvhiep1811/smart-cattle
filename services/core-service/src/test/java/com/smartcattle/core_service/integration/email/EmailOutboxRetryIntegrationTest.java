@@ -7,6 +7,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.Map;
@@ -25,6 +26,7 @@ class EmailOutboxRetryIntegrationTest {
     @Autowired EmailOutboxService outbox;
     @Autowired EmailOutboxClaimService claims;
     @Autowired EmailOutboxResultService results;
+    @Autowired EmailOutboxExpiryService expiry;
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager transactions;
 
@@ -54,8 +56,10 @@ class EmailOutboxRetryIntegrationTest {
     void expiredSecretMailIsDiscardedAndCiphertextCleared() {
         UUID id = enqueue("expiry", Instant.now().plusSeconds(5));
         try {
-            assertThat(claims.claimBatch(Instant.now().plusSeconds(10)).stream()
+            jdbc.update("UPDATE email_outbox SET expires_at=? WHERE id=?", Timestamp.from(Instant.now().minusSeconds(1)), id);
+            assertThat(claims.claimBatch(Instant.now()).stream()
                     .noneMatch(item -> item.id().equals(id))).isTrue();
+            expiry.purgeExpired();
             assertThat(jdbc.queryForObject("SELECT status FROM email_outbox WHERE id=?", String.class, id))
                     .isEqualTo("DEAD");
             assertThat(jdbc.queryForObject("SELECT secret_payload FROM email_outbox WHERE id=?", byte[].class, id))

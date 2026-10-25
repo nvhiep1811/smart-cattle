@@ -1,7 +1,7 @@
 package com.smartcattle.core_service.domain.auth.dto;
 
 import com.smartcattle.core_service.domain.auth.entity.PlatformRole;
-import com.smartcattle.core_service.domain.farm.dto.MembershipDto;
+import com.smartcattle.core_service.domain.auth.api.AuthMembershipView;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -21,5 +21,5 @@ public class UserDto {
     private String displayName;
     private boolean hasPasskey;
     private PlatformRole platformRole;
-    private List<MembershipDto> memberships;
+    private List<AuthMembershipView> memberships;
 }

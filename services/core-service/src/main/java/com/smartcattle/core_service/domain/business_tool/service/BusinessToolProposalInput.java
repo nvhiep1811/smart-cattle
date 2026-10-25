@@ -2,9 +2,11 @@ package com.smartcattle.core_service.domain.business_tool.service;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
-import com.smartcattle.core_service.domain.agent.AgentActionCommand;
-import com.smartcattle.core_service.domain.agent.AgentActionProposalInput;
+import com.smartcattle.core_service.domain.business_tool.api.BusinessActionCommand;
+import com.smartcattle.core_service.domain.business_tool.proposal.ActionPayloadCodec;
 import com.smartcattle.core_service.domain.business_tool.dto.BusinessToolDtos.Definition;
+import com.smartcattle.core_service.domain.business_tool.dto.DelegatedProposalDtos.ApprovalMode;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
@@ -18,23 +20,35 @@ import tools.jackson.databind.json.JsonMapper;
 /** Closed catalog schema + the existing typed parser, without Agent natural-language/source admission. */
 @Component @RequiredArgsConstructor
 public class BusinessToolProposalInput {
-    private final AgentActionProposalInput input;
+    private final ActionPayloadCodec input;
     private final JsonMapper json;
-    public record Parsed(UUID key, AgentActionCommand command, String fingerprint) { }
+    public record Parsed(UUID key, BusinessActionCommand command, String fingerprint, ApprovalMode approvalMode) { }
     public Parsed parse(Definition definition, String internalTool, JsonNode body) {
         if (body == null || !body.isObject() || json.writeValueAsBytes(body).length > 8192
-                || !body.propertyNames().equals(Set.of("idempotencyKey", "arguments"))) throw invalid();
+                || !(body.propertyNames().equals(Set.of("idempotencyKey", "arguments"))
+                    || body.propertyNames().equals(Set.of("idempotencyKey", "arguments", "approvalMode")))) throw invalid();
+        ApprovalMode mode = ApprovalMode.SELF;
+        if (body.has("approvalMode")) {
+            if (!body.path("approvalMode").isString()) throw invalid();
+            try { mode = ApprovalMode.valueOf(body.path("approvalMode").asText()); }
+            catch (IllegalArgumentException unknownMode) { throw invalid(); }
+        }
         UUID key = uuid(body.path("idempotencyKey"));
         var schema = json.readTree(definition.inputSchema());
+        if (body.has("approvalMode"))
+            validate(body.path("approvalMode"), schema.path("properties").path("approvalMode"), schema, 0, false);
         validate(body.path("arguments"), schema.path("properties").path("arguments"), schema, 0, false);
         var command = input.parseStored(internalTool, normalized(body.path("arguments")));
         // Typed reserialization makes omitted/null optional fields and UUID/time/number spelling canonical.
         var canonical = normalized(json.valueToTree(command.payload()));
         command = input.parseStored(internalTool, canonical);
         try {
-            String fingerprint = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
-                    .digest(json.writeValueAsBytes(canonical)));
-            return new Parsed(key, command, fingerprint);
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            // SELF must remain byte-for-byte compatible with the historical canonical payload hash.
+            if (mode == ApprovalMode.OWNER)
+                digest.update(("worker-owner-v1\0OWNER\0" + internalTool + "\0").getBytes(StandardCharsets.UTF_8));
+            String fingerprint = HexFormat.of().formatHex(digest.digest(json.writeValueAsBytes(canonical)));
+            return new Parsed(key, command, fingerprint, mode);
         } catch (NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
     }
     public UUID statusId(JsonNode body) {

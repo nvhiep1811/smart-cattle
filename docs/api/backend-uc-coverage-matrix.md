@@ -1,7 +1,10 @@
 # Backend coverage matrix — UC01–UC41
 
 Snapshot date: 2026-10-01 (auth/email and subscription-policy rows updated).
-Latest supplemental handoff and regression: [2026-10-08](backend-handoff-2026-10-08.md).
+Current backend source/regression baseline: [module handoff 2026-10-23](backend-module-boundaries-handoff.md).
+Cross-domain lifecycle evidence: [business lifecycle matrix](backend-business-lifecycle-evidence.md);
+consumer acceptance: [Web/Mobile checklist](frontend-integration-acceptance.md).
+Earlier supplemental checkpoint: [2026-10-08](backend-handoff-2026-10-08.md).
 This newer checkpoint does not convert pending FE/mobile/production gates into completed UCs.
 Baseline UC reference: [BCKL.pdf](../../BCKL.pdf), Table 3.10; subsequent approved
 decisions and current contracts extend this baseline. API surface: the OpenAPI

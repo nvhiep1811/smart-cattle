@@ -51,6 +51,13 @@ web-build/
 *.key
 secrets/
 credentials/
+# Credential-handling Java is source, not secret material. Keep all non-Java files ignored.
+!/services/core-service/src/main/java/com/smartcattle/core_service/integration/ai/credentials/
+/services/core-service/src/main/java/com/smartcattle/core_service/integration/ai/credentials/*
+!/services/core-service/src/main/java/com/smartcattle/core_service/integration/ai/credentials/*.java
+!/services/core-service/src/test/java/com/smartcattle/core_service/integration/ai/credentials/
+/services/core-service/src/test/java/com/smartcattle/core_service/integration/ai/credentials/*
+!/services/core-service/src/test/java/com/smartcattle/core_service/integration/ai/credentials/*.java
 
 # ==================================================
 # Code Intelligence & AI Agent Local Cache

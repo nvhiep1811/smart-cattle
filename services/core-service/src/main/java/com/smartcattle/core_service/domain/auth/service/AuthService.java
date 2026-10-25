@@ -9,8 +9,8 @@ import com.smartcattle.core_service.domain.auth.entity.WebAuthnCredential;
 import com.smartcattle.core_service.domain.auth.repository.RefreshTokenRepository;
 import com.smartcattle.core_service.domain.auth.repository.WebAuthnCredentialRepository;
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
-import com.smartcattle.core_service.domain.farm.dto.MembershipDto;
-import com.smartcattle.core_service.domain.farm.repository.FarmMembershipRepository;
+import com.smartcattle.core_service.domain.auth.api.AccountMemberships;
+import com.smartcattle.core_service.domain.auth.api.VerifiedAccountSessions;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +18,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Propagation;
 
 import java.time.Instant;
 import java.util.List;
@@ -29,7 +30,7 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class AuthService {
+public class AuthService implements VerifiedAccountSessions {
 
     private static final long RESET_TOKEN_TTL_MINUTES = 15;
 
@@ -39,7 +40,7 @@ public class AuthService {
     private final PasswordResetRedisService passwordResetRedisService;
     private final PasswordService passwordService;
     private final JwtService jwtService;
-    private final FarmMembershipRepository memberships;
+    private final AccountMemberships memberships;
     private final PasswordResetDelivery resetDelivery;
     private final PasswordLoginThrottle passwordLoginThrottle;
     private final AuthEmailNotices emailNotices;
@@ -106,6 +107,16 @@ public class AuthService {
                 .tokenType("Bearer")
                 .user(toUserDto(currentUser))
                 .build();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public AuthResponse issue(UUID verifiedUserId) {
+        User user = userRepository.findById(verifiedUserId)
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_CREDENTIALS));
+        AuthResponse response = createAuthResponse(user);
+        response.setUser(toUserDto(user));
+        return response;
     }
 
     @Transactional
@@ -322,8 +333,7 @@ public class AuthService {
                 .displayName(user.getDisplayName())
                 .hasPasskey(hasPasskey)
                 .platformRole(user.getPlatformRole())
-                .memberships(memberships.findByUserId(user.getId()).stream()
-                        .map(MembershipDto::from).toList())
+                .memberships(memberships.listForUser(user.getId()))
                 .build();
     }
 

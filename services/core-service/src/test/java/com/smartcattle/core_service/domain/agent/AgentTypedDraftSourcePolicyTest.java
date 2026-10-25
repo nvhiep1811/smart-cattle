@@ -1,5 +1,8 @@
 package com.smartcattle.core_service.domain.agent;
 
+import com.smartcattle.core_service.domain.agent.dialogue.AgentDraftSourcePolicy;
+import com.smartcattle.core_service.domain.agent.planning.AgentActionDraftChoice;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
 import java.math.BigDecimal;

@@ -2,6 +2,8 @@ package com.smartcattle.core_service.integration.mcp;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.tenant.TenantAccessPolicy;
+import com.smartcattle.core_service.common.tenant.TenantContext;
+import com.smartcattle.core_service.config.properties.DelegatedProposalProperties;
 import com.smartcattle.core_service.domain.business_tool.service.BusinessToolCatalog;
 import com.smartcattle.core_service.domain.business_tool.service.BusinessToolReadDispatcher;
 import com.smartcattle.core_service.domain.mcp.service.McpGrantAccessService;
@@ -22,7 +24,7 @@ class McpProposalPropertiesTest {
                 new McpProposalProperties(true, false, locator), new McpProposalProperties(false, true, locator)}) {
             assertThatThrownBy(properties::requireAvailable).isInstanceOf(AppException.class);
             var adapter = new McpToolAdapter(catalog, mock(BusinessToolReadDispatcher.class), mock(McpGrantAccessService.class), json,
-                    mock(McpProposalService.class), properties, mock(TenantAccessPolicy.class));
+                    mock(McpProposalService.class), properties, mock(TenantAccessPolicy.class), mock(DelegatedProposalProperties.class), mock(TenantContext.class));
             assertThat(adapter.specifications(new JacksonMcpJsonMapper(json)).stream().map(spec -> spec.tool().name()))
                     .noneMatch(name -> name.contains("propose") || name.startsWith("proposal."));
         }

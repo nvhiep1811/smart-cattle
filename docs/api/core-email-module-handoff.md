@@ -43,6 +43,12 @@ V71 adds `subscription_payment_settlements.last_attempt_at` and a pending-retry 
 ## Other email events
 
 - Password reset remains Redis-token based; its raw token never enters the SQL outbox. A completed reset and password/Passkey changes queue security notices where applicable.
+  Security notice intent now commits in the same SQL transaction as the auth change;
+  enqueue failure rolls back that change instead of being swallowed after commit.
+  Delivery remains asynchronous. A consumed Redis reset token is not restored if SQL
+  rolls back: request a fresh reset link rather than replaying the old token.
+  Claiming no longer sweeps the entire outbox. Independent maintenance handles at most
+  100 expired, 100 exhausted and 100 retention rows per tick, even when delivery is disabled.
 - A successfully applied PayOS settlement queues one VND receipt with plan, amount, provider reference and effective date. Payment replay does not queue a second receipt; scheduled changes take effect only at their recorded date. This is **not** a tax invoice.
 - A paid-term cancellation queues an end-of-term notice; applied/superseded cancellation and applied plan change queue final-state notices. A 7-day or 1-day expiry reminder is keyed per subscription and window, expires with the paid term, and is suppressed by a committed future paid term. Nothing implies automatic charging or refund.
 - A newly accepted support ticket queues creator receipt and platform notice. Admin reply/status transition queues a creator update; member replies, assignment, classification and request replays do not. Email contains ticket ID/link/update type, never ticket title, body or reply text. The in-app inbox remains unchanged.

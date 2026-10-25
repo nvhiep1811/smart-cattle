@@ -1,5 +1,7 @@
 package com.smartcattle.core_service.domain.cattle.service;
 
+import com.smartcattle.core_service.common.command.FarmCommandGuard;
+
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.common.paging.PageResponse;
@@ -11,7 +13,7 @@ import com.smartcattle.core_service.domain.cattle.dto.GrowthCorrectionDtos.Value
 import com.smartcattle.core_service.domain.cattle.repository.CattleRepository;
 import com.smartcattle.core_service.domain.cattle.repository.GrowthCorrectionRepository;
 import com.smartcattle.core_service.domain.cattle.repository.GrowthCorrectionRepository.State;
-import com.smartcattle.core_service.domain.sync.SyncCoreChangePublisher;
+import com.smartcattle.core_service.domain.cattle.api.CattleChangePublisher;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
@@ -23,10 +25,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class GrowthCorrectionService {
-    private final CattleCommandGuard guard;
+    private final FarmCommandGuard guard;
     private final CattleRepository cattle;
     private final GrowthCorrectionRepository repository;
-    private final SyncCoreChangePublisher changes;
+    private final CattleChangePublisher changes;
 
     @Transactional(readOnly=true, isolation=Isolation.REPEATABLE_READ)
     public Detail detail(UUID farmId, UUID cattleId, UUID growthId) {

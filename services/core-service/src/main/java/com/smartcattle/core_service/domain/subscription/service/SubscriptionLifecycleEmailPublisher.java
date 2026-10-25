@@ -4,12 +4,12 @@ import com.smartcattle.core_service.integration.email.EmailOutboxService;
 import com.smartcattle.core_service.integration.email.EmailProperties;
 import com.smartcattle.core_service.integration.email.EmailTemplate;
 import com.smartcattle.core_service.integration.email.EmailTemplateRequest;
+import com.smartcattle.core_service.domain.subscription.repository.SubscriptionEmailRepository;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class SubscriptionLifecycleEmailPublisher {
-    private final JdbcTemplate jdbc;
+    private final SubscriptionEmailRepository repository;
     private final EmailOutboxService outbox;
     private final EmailProperties properties;
 
@@ -27,7 +27,7 @@ public class SubscriptionLifecycleEmailPublisher {
         if (recipient == null) return;
         enqueue("subscription-cancellation:" + farmId + ":scheduled:" + cancellationId,
                 EmailTemplate.SUBSCRIPTION_CANCELLATION_SCHEDULED, recipient,
-                Map.of("planName", cancellationPlan(cancellationId), "effectiveAt", effectiveAt.toString()), null);
+                Map.of("planName", repository.cancellationPlan(farmId,cancellationId), "effectiveAt", effectiveAt.toString()), null);
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -36,7 +36,7 @@ public class SubscriptionLifecycleEmailPublisher {
         if (recipient == null) return;
         enqueue("subscription-cancellation:" + farmId + ":resolved:" + cancellationId,
                 EmailTemplate.SUBSCRIPTION_LIFECYCLE_RESOLVED, recipient,
-                Map.of("planName", cancellationPlan(cancellationId), "status", status,
+                Map.of("planName", repository.cancellationPlan(farmId,cancellationId), "status", status,
                         "changeType", "CANCELLATION", "effectiveAt", effectiveAt.toString()), null);
     }
 
@@ -64,24 +64,11 @@ public class SubscriptionLifecycleEmailPublisher {
     }
 
     private String owner(UUID farmId) {
-        return jdbc.query("""
-                SELECT u.email FROM farm_memberships m JOIN users u ON u.id=m.user_id
-                WHERE m.farm_id=? AND m.farm_role='FARM_OWNER' AND m.status='ACTIVE'
-                  AND u.enabled=true AND u.email_verified=true
-                ORDER BY m.created_at,m.id LIMIT 1
-                """, (rs, row) -> rs.getString(1), farmId).stream().findFirst().orElse(null);
-    }
-
-    private String cancellationPlan(UUID cancellationId) {
-        return jdbc.queryForObject("""
-                SELECT p.name FROM farm_subscription_cancellations c
-                JOIN farm_subscriptions s ON s.id=c.subscription_id
-                JOIN service_plans p ON p.id=s.service_plan_id WHERE c.id=?
-                """, String.class, cancellationId);
+        return repository.verifiedOwner(farmId);
     }
 
     private String planName(UUID planId) {
-        return jdbc.queryForObject("SELECT name FROM service_plans WHERE id=?", String.class, planId);
+        return repository.planName(planId);
     }
 
     private void enqueue(String key, EmailTemplate template, String recipient,

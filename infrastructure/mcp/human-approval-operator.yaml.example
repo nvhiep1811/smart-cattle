@@ -1,0 +1,30 @@
+# Operator-only example, NOT imported automatically. All new features default OFF.
+# Keep this protected outside Git once it contains credentials. MCP can remain OFF.
+# Native primary SSL example (below, commented) REPLACES the HTTP primary connector.
+# Before enabling it, adapt ALL REST upstreams/probes/healthchecks and CA trust;
+# the default Compose HTTP-8080 upstream is NOT compatible with this topology.
+server:
+  forward-headers-strategy: NONE
+  # port: 8443
+  # ssl:
+  #   enabled: true
+  #   key-store: file:/run/secrets/human-upstream.p12
+  #   key-store-type: PKCS12
+  #   key-store-password: ${HUMAN_TLS_KEY_STORE_PASSWORD:}
+app:
+  approvals:
+    human:
+      enabled: false
+      origin: https://approvals.smartcattle.example
+      session-ttl: PT15M
+  proposals:
+    delegated:
+      creation-enabled: false
+      decisions-enabled: false
+      requester-pending-cap: 20
+      farm-pending-cap: 200
+      lock-timeout: PT5S
+      ttl: PT24H
+# When MCP is deliberately enabled too, its existing optional additional TLS
+# connector can preserve HTTP REST 8080. Use mcp-operator.yaml.example in that case;
+# origins must agree. Do NOT enable MCP merely to obtain an HTTPS connector.

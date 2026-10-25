@@ -74,6 +74,12 @@ edits therefore require a new release artifact. The obsolete `web_static_data` v
 is no longer declared or mounted; existing volumes/data are **not deleted** by this
 change. Any later removal needs a separate scoped inspection/approval.
 
+Native approval extension: `gateway_smoke.py` also checks that forged Forwarded/proto
+headers cannot proxy human login/logout/delegated preview or decisions to plaintext.
+Run `python -m unittest infrastructure.nginx.tests.mcp_tls_smoke.McpTlsGateway` from the repo root for
+isolated HTTPS→HTTPS CA trust, Host/Origin, client-IP replacement and 8 KiB form bounds.
+Fixtures use cached images and fake certificates, not real accounts/providers.
+
 Local verification 2026-10-09: full frontend+Gateway artifact built with pinned
 builder dependencies; packaged assets/config and `nginx -t` passed. The isolated
 runtime suite passed all 16 tests and removed its owned containers/networks.

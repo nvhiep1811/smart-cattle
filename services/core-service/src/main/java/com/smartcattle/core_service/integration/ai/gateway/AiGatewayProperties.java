@@ -19,6 +19,9 @@ public class AiGatewayProperties {
     private Duration overallTimeout = Duration.ofSeconds(12);
     private Map<Capability, List<Route>> routes = new EnumMap<>(Capability.class);
     public void validate(PlatformCredentialResolver credentials) {
+        validate(credentials, true);
+    }
+    public void validate(PlatformCredentialResolver credentials, boolean requirePlatformKeys) {
         if (!enabled) return;
         if (overallTimeout == null || overallTimeout.isNegative() || overallTimeout.isZero()
                 || overallTimeout.compareTo(Duration.ofSeconds(60)) > 0) throw new IllegalArgumentException("Invalid AI gateway timeout");
@@ -28,7 +31,7 @@ public class AiGatewayProperties {
                     || entries.stream().map(Route::provider).distinct().count() != entries.size()) {
                 throw new IllegalArgumentException("Every AI capability requires bounded, unique provider routes");
             }
-            for (Route route : entries) credentials.resolve(route.provider());
+            if (requirePlatformKeys) for (Route route : entries) credentials.resolve(route.provider());
         }
     }
 }

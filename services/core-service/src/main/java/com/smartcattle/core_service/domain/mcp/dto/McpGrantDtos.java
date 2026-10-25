@@ -29,12 +29,18 @@ public final class McpGrantDtos {
         @Override public String toString() { return "McpGrant[REDACTED]"; }
     }
     /** Created ONLY after OAuth token signature/issuer/audience/expiry validation by the resource server. */
-    public record VerifiedToken(UUID grantId, UUID subject, String clientId, Set<String> scopes, long userTokenVersion) {
+    public record VerifiedToken(UUID grantId, UUID subject, String clientId, Set<String> scopes, long userTokenVersion,
+                                Instant expiresAt) {
+        /** Pre-issuance grant checks have no token expiry; never sufficient to create a native session. */
+        public VerifiedToken(UUID grantId, UUID subject, String clientId, Set<String> scopes, long userTokenVersion) {
+            this(grantId, subject, clientId, scopes, userTokenVersion, null);
+        }
         public VerifiedToken { scopes = scopes == null ? Set.of() : Set.copyOf(scopes); }
         @Override public String toString() { return "McpTokenBinding[REDACTED]"; }
     }
     /** Internal authentication adapter result; never a controller/MCP response. */
-    public record Authorized(User actor, Context context) {
+    public record Authorized(User actor, Context context, Instant grantExpiresAt) {
+        public Authorized(User actor, Context context) { this(actor, context, null); }
         @Override public String toString() { return "McpAuthorizedContext[REDACTED]"; }
     }
     /** Request-local, already-verified identity. Contains no bearer credential and is never a browser session principal. */

@@ -31,7 +31,7 @@ class McpBrowserAuthenticationProviderTest {
         assertThat(result.getName()).isEqualTo(id.toString());
         assertThat(result.getCredentials()).isNull();
         assertThat(result.getDetails()).isEqualTo("7"); // Portable scalar for the native authorization-service mapper.
-        assertThat(result.getAuthorities()).extracting("authority").containsExactly("MCP_BROWSER");
+        assertThat(result.getAuthorities()).extracting("authority").containsExactly("HUMAN_APPROVAL_BROWSER");
         assertThat(result.toString()).doesNotContain("PRIVATE_PASSWORD");
         var submitted = ArgumentCaptor.forClass(PasswordLoginRequest.class);
         verify(accounts).authenticatePassword(submitted.capture());

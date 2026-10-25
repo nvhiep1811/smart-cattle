@@ -1,13 +1,23 @@
 package com.smartcattle.core_service.domain.agent;
 
+import com.smartcattle.core_service.domain.agent.api.AgentIntent;
+import com.smartcattle.core_service.domain.agent.dialogue.AgentReadTools;
+
+import com.smartcattle.core_service.domain.business_tool.api.BusinessReadOperations;
+import com.smartcattle.core_service.domain.business_tool.read.BusinessReadService;
+import com.smartcattle.core_service.domain.business_tool.read.OperationsReadTools;
+import com.smartcattle.core_service.domain.business_tool.read.FarmReportReadTools;
+import com.smartcattle.core_service.domain.business_tool.read.CatalogReadTools;
+
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.paging.PageResponse;
 import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.CattleResponse;
 import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.CattleFilter;
 import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.GrowthResponse;
-import com.smartcattle.core_service.domain.agent.AgentDtos.SourceRef;
+import com.smartcattle.core_service.domain.business_tool.api.SourceRef;
 import com.smartcattle.core_service.domain.cattle.service.CattleService;
-import com.smartcattle.core_service.domain.agent.AgentDtos.ReplyKind;
+import com.smartcattle.core_service.domain.cattle.service.CattleReadService;
+import com.smartcattle.core_service.domain.agent.api.AgentDtos.ReplyKind;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -23,8 +33,8 @@ import static org.mockito.Mockito.when;
 
 class AgentReadToolsTest {
     private final CattleService cattle = mock(CattleService.class);
-    private final AgentReadTools tools = new AgentReadTools(cattle, mock(AgentOperationsReadTools.class),
-            mock(AgentFarmReportReadTools.class), mock(AgentCatalogReadTools.class));
+    private final AgentReadTools tools = new AgentReadTools(new BusinessReadService(cattle, mock(CattleReadService.class), mock(OperationsReadTools.class),
+            mock(FarmReportReadTools.class), mock(CatalogReadTools.class)));
 
     @Test
     void modelCannotSelectMutationOrUnknownTool() {
@@ -45,7 +55,7 @@ class AgentReadToolsTest {
                 null, null, null);
         when(cattle.get(farm, cattleId)).thenReturn(response);
 
-        AgentReadTools.Result result = tools.execute(farm, new AgentIntent("cattle.get", cattleId.toString(), null));
+        BusinessReadOperations.Result result = tools.execute(farm, new AgentIntent("cattle.get", cattleId.toString(), null));
         assertThat(result.data()).isEqualTo(response);
         assertThat(result.toolName()).isEqualTo("cattle.get");
         assertThatThrownBy(() -> tools.execute(farm, new AgentIntent("cattle.get", "not-a-uuid", null)))
@@ -60,7 +70,7 @@ class AgentReadToolsTest {
         PageResponse<CattleResponse> page = PageResponse.of(List.of(), 0, 10, 0);
         when(cattle.list(eq(farm), any(CattleFilter.class), eq(0), eq(10))).thenReturn(page);
 
-        AgentReadTools.Result result = tools.execute(farm, new AgentIntent("cattle.list", null, "Brahman"));
+        BusinessReadOperations.Result result = tools.execute(farm, new AgentIntent("cattle.list", null, "Brahman"));
         assertThat(result.data()).isEqualTo(page);
         assertThatThrownBy(() -> tools.execute(farm, new AgentIntent("cattle.list", null, " ")))
                 .isInstanceOf(AppException.class);

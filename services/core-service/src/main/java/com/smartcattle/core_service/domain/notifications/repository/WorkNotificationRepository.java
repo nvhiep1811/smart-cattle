@@ -1,6 +1,7 @@
 package com.smartcattle.core_service.domain.notifications.repository;
 
 import lombok.RequiredArgsConstructor;
+import com.smartcattle.core_service.domain.notifications.api.WorkNotifications;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
@@ -9,7 +10,7 @@ import java.util.UUID;
 
 @Repository
 @RequiredArgsConstructor
-public class WorkNotificationRepository {
+public class WorkNotificationRepository implements WorkNotifications {
     private final JdbcTemplate jdbc;
 
     @Transactional(propagation=Propagation.MANDATORY)

@@ -8,12 +8,9 @@ import com.smartcattle.core_service.domain.operations.vaccination.VaccinationDto
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
-import java.sql.Timestamp;
-import java.time.Instant;
 import java.util.*;
 import static com.smartcattle.core_service.domain.operations.shared.OperationsPolicy.*;
 import static com.smartcattle.core_service.domain.operations.shared.OperationsRepository.Table.*;
-import static com.smartcattle.core_service.domain.operations.shared.OperationsRepository.values;
 
 @Repository @RequiredArgsConstructor
 public class VaccinationRepository {
@@ -48,16 +45,16 @@ public class VaccinationRepository {
         long count=jdbc.queryForObject("select count(*) from vaccination_targets where farm_id=? and schedule_id=?",Long.class,farm,schedule);
         var rows=jdbc.query("select id from vaccination_targets where farm_id=? and schedule_id=? order by created_at,id limit ? offset ?",
                 (r,n)->r.getObject(1,UUID.class),farm,schedule,size,(long)page*size);
-        return PageResponse.of(rows.stream().map(id->repo.get(VACCINATION_TARGET,farm,id,VaccinationTarget.class)).toList(),page,size,count);
+        return PageResponse.of(rows.stream().map(id->repo.getVaccinationTarget(farm,id)).toList(),page,size,count);
     }
     public boolean hasResults(UUID farm,UUID schedule) {
-        return Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from vaccination_records where farm_id=? and schedule_id=?)",Boolean.class,farm,schedule));
+        return Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from vaccination_records where farm_id=? and schedule_id=? and record_status='ACTIVE')",Boolean.class,farm,schedule));
     }
     /** Farm lock and transaction are held by the command service. Never rewrite completed rows. */
     public List<UUID> refresh(UUID farm,UUID schedule,List<UUID> desired,String reason,UUID actor) {
         List<UUID> changed=new ArrayList<>();
         var rows=jdbc.query("select id from vaccination_targets where farm_id=? and schedule_id=? order by id",
-                (r,n)->repo.get(VACCINATION_TARGET,farm,r.getObject(1,UUID.class),VaccinationTarget.class),farm,schedule);
+                (r,n)->repo.getVaccinationTarget(farm,r.getObject(1,UUID.class)),farm,schedule);
         Set<UUID> remaining=new LinkedHashSet<>(desired);
         for(var row:rows) {
             boolean retain=remaining.remove(row.cattleId());
@@ -65,18 +62,18 @@ public class VaccinationRepository {
             if(!retain&&row.selected()) {
                 valid(reason!=null&&!reason.isBlank(),"removalReason is required for removed targets");
                 String removalReason = Objects.requireNonNull(reason).trim();
-                repo.update(VACCINATION_TARGET,farm,row.id(),values("selected",false,"status","SKIPPED","reason",removalReason,"updated_at",Timestamp.from(Instant.now())));
+                repo.removeVaccinationTarget(farm,row.id(),removalReason);
                 repo.audit(farm,actor,"TARGET_REMOVED",VACCINATION_TARGET,row.id(),removalReason);
                 changed.add(row.id());
             } else if(retain&&!row.selected()) {
                 // Reselection does not silently undo a skip; explicit target PENDING is required.
-                repo.update(VACCINATION_TARGET,farm,row.id(),values("selected",true,"updated_at",Timestamp.from(Instant.now())));
+                repo.reselectVaccinationTarget(farm,row.id());
                 repo.audit(farm,actor,"TARGET_RESELECTED",VACCINATION_TARGET,row.id(),null);
                 changed.add(row.id());
             }
         }
         for(UUID cattle:remaining) {
-            UUID id=UUID.randomUUID();repo.insert(VACCINATION_TARGET,values("id",id,"farm_id",farm,"schedule_id",schedule,"cattle_id",cattle,"status","PENDING"));
+            UUID id=UUID.randomUUID();repo.insertVaccinationTarget(farm,id,schedule,cattle);
             repo.audit(farm,actor,"CREATE",VACCINATION_TARGET,id,"Schedule snapshot");
             changed.add(id);
         }

@@ -14,6 +14,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -39,6 +40,17 @@ public class SubscriptionOrderRepository {
     public Optional<SubscriptionOrderDto> find(UUID farm, UUID id, Instant now) {
         return jdbc.query("SELECT * FROM subscription_orders WHERE farm_id=? AND id=?",
                 (rs, row) -> map(rs, now), farm, id).stream().findFirst();
+    }
+
+    public List<SubscriptionOrderDto> list(UUID farm, Instant now, int size, long offset) {
+        return jdbc.query("""
+                SELECT * FROM subscription_orders WHERE farm_id=?
+                ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?
+                """, (rs, row) -> map(rs, now), farm, size, offset);
+    }
+
+    public long count(UUID farm) {
+        return jdbc.queryForObject("SELECT count(*) FROM subscription_orders WHERE farm_id=?", Long.class, farm);
     }
 
     public void expireLocalOrders(UUID farm, Instant now) {

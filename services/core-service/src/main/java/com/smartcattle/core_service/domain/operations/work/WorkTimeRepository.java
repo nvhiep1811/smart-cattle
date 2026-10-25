@@ -27,6 +27,10 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.HashSet;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -54,8 +58,8 @@ public class WorkTimeRepository {
         return jdbc.queryForObject("select exists(select 1 from work_time_slots where farm_id=? and id=? and state='RELEASED')",Boolean.class,farm,slot);
     }
 
-    public List<Map<String,Object>> sharedFeedingSlots(UUID farm,UUID source) {
-        return jdbc.queryForList("""
+    public List<SharedFeedingSlot> sharedFeedingSlots(UUID farm,UUID source) {
+        return jdbc.query("""
                 select s.id,s.round_id,s.occurrence_at from work_time_slots s
                 where s.farm_id=? and s.state='RESERVED' and s.round_id is not null
                   and exists(select 1 from work_time_plans p where p.farm_id=s.farm_id and p.feeding_schedule_id=?
@@ -63,7 +67,8 @@ public class WorkTimeRepository {
                       where h.farm_id=p.farm_id and h.plan_id=p.id and h.execution_round_id=s.round_id
                         and h.first_date<=s.occurrence_at::date and h.last_date>=s.occurrence_at::date)))
                 order by s.occurrence_at,s.id limit 10001
-                """,farm,source);
+                """,(row,index)->new SharedFeedingSlot(row.getObject("id",UUID.class),row.getObject("round_id",UUID.class),
+                        row.getTimestamp("occurrence_at").toLocalDateTime()),farm,source);
     }
 
     public List<UUID> terminalTaskIdsForSlot(UUID farm,UUID slot) {
@@ -148,6 +153,174 @@ public class WorkTimeRepository {
     }
 
     public record AvailabilityMember(UUID id,String name) { }
+
+    private record MemberSource(UUID member,SourceRef source) { }
+
+    /** Same diagnostics/date padding as the command preflight, grouped by the bounded employee page. */
+    public Map<UUID,List<SourceRef>> missingActiveSourcesForMembers(UUID farm,List<UUID> members,LocalDate first,LocalDate last) {
+        if(members.isEmpty())return Map.of();
+        String ids=memberPlaceholders(members);
+        var args=new ArrayList<Object>();
+        for(int i=0;i<4;i++){args.add(farm);args.addAll(members);}
+        args.add(first);args.add(last);args.add(last);
+        var rows=jdbc.query("""
+                select member_id,type,id from (
+                  select t.assigned_membership_id member_id,'STANDALONE' as type,t.id,t.scheduled_at::date as first_day,t.scheduled_at::date as last_day
+                  from work_tasks t left join work_time_plans p on p.farm_id=t.farm_id and p.work_task_id=t.id
+                  where t.farm_id=? and t.assigned_membership_id in (%s) and t.source_type='STANDALONE' and t.status in ('PLANNED','IN_PROGRESS')
+                  and (p.id is null or (p.first_date is null and p.standalone_starts_at is null))
+                  union all
+                  select f.assigned_membership_id,'FEEDING',f.id,f.start_date,case when p.first_date is not null then least(coalesce(f.end_date,p.effective_from-1),p.effective_from-1)
+                    when f.frequency='DAILY' then f.end_date else f.start_date end
+                  from feeding_schedules f left join work_time_plans p on p.farm_id=f.farm_id and p.feeding_schedule_id=f.id
+                  where f.farm_id=? and f.assigned_membership_id in (%s) and f.status<>'CANCELLED' and (f.frequency='DAILY' or f.status<>'COMPLETED')
+                  and (p.id is null or p.first_date is null or p.effective_from>f.start_date)
+                  union all
+                  select c.assigned_membership_id,'CARE',c.id,c.scheduled_at::date,c.scheduled_at::date
+                  from care_schedules c left join work_time_plans p on p.farm_id=c.farm_id and p.care_schedule_id=c.id
+                  where c.farm_id=? and c.assigned_membership_id in (%s) and c.status in ('PLANNED','IN_PROGRESS') and (p.id is null or p.first_date is null)
+                  union all
+                  select v.assigned_membership_id,'VACCINATION',v.id,v.scheduled_date,v.scheduled_date
+                  from vaccination_schedules v left join work_time_plans p on p.farm_id=v.farm_id and p.vaccination_schedule_id=v.id
+                  where v.farm_id=? and v.assigned_membership_id in (%s) and v.status in ('PLANNED','IN_PROGRESS') and (p.id is null or p.first_date is null)
+                ) missing where (last_day is null or last_day>=?::date-1) and (?::date is null or first_day<=?::date+1)
+                order by member_id,type,id
+                """.formatted(ids,ids,ids,ids),(row,index)->new MemberSource(row.getObject("member_id",UUID.class),
+                        new SourceRef(SourceType.valueOf(row.getString("type")),row.getObject("id",UUID.class))),args.toArray());
+        return memberSources(rows);
+    }
+
+    public Map<UUID,List<SourceRef>> replanRequiredSourcesForMembers(UUID farm,List<UUID> members,LocalDate first,LocalDate last) {
+        if(members.isEmpty())return Map.of();
+        var args=new ArrayList<Object>();args.add(farm);args.addAll(members);args.add(first);args.add(last);args.add(last);
+        return memberSources(jdbc.query("""
+                select assigned_membership_id,source_type,coalesce(feeding_schedule_id,care_schedule_id,vaccination_schedule_id,id) source_id
+                from work_tasks where farm_id=? and assigned_membership_id in (%s)
+                  and status in ('PLANNED','IN_PROGRESS') and timing_state='REPLAN_REQUIRED'
+                  and coalesce(planned_ends_at,scheduled_at)::date>=?::date-1
+                  and (?::date is null or coalesce(planned_starts_at,scheduled_at)::date<=?::date+1)
+                """.formatted(memberPlaceholders(members)),(row,index)->new MemberSource(row.getObject("assigned_membership_id",UUID.class),
+                        new SourceRef(SourceType.valueOf(row.getString("source_type")),row.getObject("source_id",UUID.class))),args.toArray()));
+    }
+
+    private Map<UUID,List<SourceRef>> memberSources(List<MemberSource> rows) {
+        return rows.stream().collect(Collectors.groupingBy(MemberSource::member,LinkedHashMap::new,
+                Collectors.mapping(MemberSource::source,Collectors.toList())));
+    }
+
+    private String memberPlaceholders(List<UUID> members) {
+        if(members.size()>100 || members.stream().anyMatch(Objects::isNull) || new HashSet<>(members).size()!=members.size())
+            throw new IllegalArgumentException("Availability requires at most 100 distinct employee IDs");
+        return String.join(",",Collections.nCopies(members.size(),"?"));
+    }
+
+    private String requestedMembers(List<UUID> members) {
+        memberPlaceholders(members);
+        return "with requested_members(id) as (values "+String.join(",",Collections.nCopies(members.size(),"(?::uuid)"))+") ";
+    }
+
+    private <T> Map<UUID,List<T>> boundedMemberRows(List<T> rows,Function<T,UUID> memberId) {
+        Map<UUID,List<T>> grouped=new LinkedHashMap<>();
+        for(T row:rows) {
+            UUID member=memberId.apply(row);
+            var values=grouped.computeIfAbsent(member,key->new ArrayList<>());
+            values.add(row);
+            if(values.size()>10000)throw new WorkTimeConflictException(Reason.UNVERIFIED,member,null,List.of());
+        }
+        return grouped;
+    }
+
+    /** LATERAL applies the SQL sentinel limit to EACH employee, not to the whole page. */
+    public Map<UUID,List<Slot>> slotsForMembersPeriod(UUID farm,List<UUID> members,LocalDateTime from,LocalDateTime until) {
+        if(members.isEmpty())return Map.of();
+        var args=new ArrayList<Object>(members);args.add(farm);args.add(until);args.add(from);
+        var rows=jdbc.query(requestedMembers(members)+"""
+                select s.* from requested_members m cross join lateral (
+                    select * from work_time_slots where farm_id=? and assigned_membership_id=m.id
+                    and starts_at<? and ends_at>? order by starts_at,id limit 10001
+                ) s
+                """,this::slot,args.toArray());
+        return boundedMemberRows(rows,Slot::assignedMembershipId);
+    }
+
+    public Map<UUID,List<Plan>> activePlansForMembers(UUID farm,List<UUID> members,LocalDate first,LocalDate last) {
+        if(members.isEmpty())return Map.of();
+        Objects.requireNonNull(first);Objects.requireNonNull(last);
+        var args=new ArrayList<Object>(members);args.add(farm);args.add(last);args.add(first.minusDays(1));
+        String activeJoins="""
+                left join work_tasks t on t.farm_id=p.farm_id and t.id=p.work_task_id
+                left join feeding_schedules f on f.farm_id=p.farm_id and f.id=p.feeding_schedule_id
+                left join care_schedules c on c.farm_id=p.farm_id and c.id=p.care_schedule_id
+                left join vaccination_schedules v on v.farm_id=p.farm_id and v.id=p.vaccination_schedule_id
+                """;
+        String active="""
+                and (t.status in ('PLANNED','IN_PROGRESS') or
+                    (f.status<>'CANCELLED' and (f.frequency='DAILY' or f.status<>'COMPLETED')) or
+                    c.status in ('PLANNED','IN_PROGRESS') or v.status in ('PLANNED','IN_PROGRESS'))
+                """;
+        var rows=new ArrayList<>(jdbc.query(requestedMembers(members)+"select p.* from requested_members m cross join lateral (select p.* from work_time_plans p "
+                +activeJoins+" where p.farm_id=? and p.assigned_membership_id=m.id "+active+"""
+                and coalesce(p.standalone_starts_at::date,p.effective_from)<=?
+                and (coalesce(p.standalone_ends_at::date,p.last_date) is null or coalesce(p.standalone_ends_at::date,p.last_date)>=?)
+                order by p.id limit 10001) p
+                """,this::plan,args.toArray()));
+        rows.addAll(jdbc.query(requestedMembers(members)+"""
+                select p.* from requested_members m cross join lateral (
+                select p.*,h.first_date prior_first,h.last_date prior_last,h.start_time prior_time,
+                       h.duration_minutes prior_duration,h.daily prior_daily,h.assigned_membership_id prior_member,
+                       h.execution_round_id prior_round,h.version prior_version
+                from work_time_plan_history h join work_time_plans p on p.farm_id=h.farm_id and p.id=h.plan_id
+                """+activeJoins+" where h.farm_id=? and h.assigned_membership_id=m.id "+active+"""
+                and h.first_date<=? and h.last_date>=? order by h.first_date,h.id limit 10001) p
+                """,(row,index)->{
+                    Plan current=plan(row,index);
+                    Rule prior=new Rule(row.getObject("prior_first",LocalDate.class),row.getObject("prior_last",LocalDate.class),
+                            row.getObject("prior_time",LocalTime.class),row.getInt("prior_duration"),row.getBoolean("prior_daily"));
+                    return new Plan(current.id(),farm,current.source(),row.getObject("prior_member",UUID.class),prior,prior.firstDate(),
+                            row.getLong("prior_version"),row.getObject("prior_round",UUID.class));
+                },args.toArray()));
+        return boundedMemberRows(rows,Plan::assignedMembershipId);
+    }
+
+    private record PriorCoverage(SourceRef source,LocalDate sourceFirst,LocalDate effectiveFrom,boolean planned,
+                                 LocalDate first,LocalDate last) { }
+
+    /** Resolve all potentially missing feeding histories in ONE query, independent of source count. */
+    public Set<SourceRef> priorCoverageKnownForMembers(UUID farm,List<UUID> members,LocalDate first,LocalDate last) {
+        if(members.isEmpty())return Set.of();
+        var args=new ArrayList<Object>();args.add(first);args.add(last);args.add(farm);args.addAll(members);
+        var rows=jdbc.query("""
+                select f.id source_id,f.start_date source_first,p.effective_from,p.first_date,
+                       h.first_date prior_first,h.last_date prior_last
+                from feeding_schedules f left join work_time_plans p on p.farm_id=f.farm_id and p.feeding_schedule_id=f.id
+                left join work_time_plan_history h on h.farm_id=p.farm_id and h.plan_id=p.id
+                  and h.last_date>=greatest(?::date-1,f.start_date)
+                  and h.first_date<=least(p.effective_from-1,?::date+1)
+                where f.farm_id=? and f.assigned_membership_id in (%s)
+                  and f.status<>'CANCELLED' and (f.frequency='DAILY' or f.status<>'COMPLETED')
+                  and (p.id is null or p.first_date is null or p.effective_from>f.start_date)
+                order by f.id,h.first_date,h.last_date
+                """.formatted(memberPlaceholders(members)),(row,index)->new PriorCoverage(
+                        new SourceRef(SourceType.FEEDING,row.getObject("source_id",UUID.class)),row.getObject("source_first",LocalDate.class),
+                        row.getObject("effective_from",LocalDate.class),row.getObject("first_date")!=null,
+                        row.getObject("prior_first",LocalDate.class),row.getObject("prior_last",LocalDate.class)),args.toArray());
+        var grouped=rows.stream().collect(Collectors.groupingBy(PriorCoverage::source,LinkedHashMap::new,Collectors.toList()));
+        Set<SourceRef> known=new HashSet<>();
+        for(var entry:grouped.entrySet()) {
+            var coverage=entry.getValue().getFirst();
+            if(!coverage.planned())continue;
+            LocalDate cursor=first.minusDays(1).isAfter(coverage.sourceFirst())?first.minusDays(1):coverage.sourceFirst();
+            LocalDate until=coverage.effectiveFrom().minusDays(1);
+            if(last!=null && last.plusDays(1).isBefore(until))until=last.plusDays(1);
+            if(cursor.isAfter(until)){known.add(entry.getKey());continue;}
+            for(var range:entry.getValue()) {
+                if(range.first()==null || range.first().isAfter(cursor))break;
+                if(!range.last().isBefore(until)){known.add(entry.getKey());break;}
+                if(!range.last().isBefore(cursor))cursor=range.last().plusDays(1);
+            }
+        }
+        return known;
+    }
 
     public PageResponse<AvailabilityMember> availabilityMembers(UUID farm,UUID membershipId,int page,int size) {
         String filter=membershipId==null?"":" and m.id=?";

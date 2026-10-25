@@ -1,8 +1,8 @@
 package com.smartcattle.core_service.integration.storage;
 
 import com.smartcattle.core_service.config.properties.R2Properties;
-import com.smartcattle.core_service.domain.diagnosis.DiagnosisImageStorage;
-import com.smartcattle.core_service.domain.diagnosis.UnavailableDiagnosisImageStorage;
+import com.smartcattle.core_service.domain.diagnosis.api.DiagnosisImageStorage;
+import com.smartcattle.core_service.domain.diagnosis.workflow.UnavailableDiagnosisImageStorage;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

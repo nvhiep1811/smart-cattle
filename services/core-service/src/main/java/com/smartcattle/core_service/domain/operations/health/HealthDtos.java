@@ -23,7 +23,12 @@ public final class HealthDtos {
             @Digits(integer=3,fraction=2) BigDecimal temperature,@NotNull Severity severity,@Size(max=2000) String followUp,@Size(max=2000) String note) {}
     @JsonIgnoreProperties(ignoreUnknown=true)
     public record HealthRecord(UUID id,UUID farmId,UUID cattleId,LocalDateTime observedAt,String symptoms,BigDecimal temperature,
-            Severity severity,String followUp,String note,UUID createdBy,Instant createdAt) {}
+            Severity severity,String followUp,String note,UUID createdBy,Instant createdAt,String recordStatus,long recordVersion,Instant updatedAt) {
+        public HealthRecord {
+            if(recordStatus==null)recordStatus="ACTIVE";
+            if(updatedAt==null)updatedAt=createdAt;
+        }
+    }
     public record TreatmentRequest(@NotNull UUID cattleId,UUID healthRecordId,UUID medicationId,
             @NotBlank @Size(max=2000) String conditionDescription,@NotBlank @Size(max=2000) String dosage,
             @NotNull LocalDateTime startedAt,LocalDateTime endedAt,@Size(max=2000) String result,
@@ -32,5 +37,11 @@ public final class HealthDtos {
     @JsonIgnoreProperties(ignoreUnknown=true)
     public record TreatmentRecord(UUID id,UUID farmId,UUID cattleId,UUID healthRecordId,UUID medicationId,String conditionDescription,
             String dosage,LocalDateTime startedAt,LocalDateTime endedAt,String result,BigDecimal quantityUsed,BigDecimal unitPrice,BigDecimal costAmount,
-            String medicationName,String medicationUnit,String dosageForm,String basicInstructions,Integer withdrawalPeriodDays,UUID createdBy,Instant createdAt) {}
+            String medicationName,String medicationUnit,String dosageForm,String basicInstructions,Integer withdrawalPeriodDays,UUID createdBy,Instant createdAt,
+            String recordStatus,long recordVersion,Instant updatedAt) {
+        public TreatmentRecord {
+            if(recordStatus==null)recordStatus="ACTIVE";
+            if(updatedAt==null)updatedAt=createdAt;
+        }
+    }
 }

@@ -2,15 +2,15 @@ package com.smartcattle.core_service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.smartcattle.core_service.domain.catalog.dto.BarnSlotDtos.Cases;
-import com.smartcattle.core_service.domain.catalog.dto.BarnSlotDtos.DailyGain;
-import com.smartcattle.core_service.domain.catalog.dto.BarnSlotDtos.FactorKind;
-import com.smartcattle.core_service.domain.catalog.dto.BarnSlotDtos.HealthFactor;
-import com.smartcattle.core_service.domain.catalog.dto.BarnSlotDtos.HealthIndex;
-import com.smartcattle.core_service.domain.catalog.dto.BarnSlotDtos.SkinScan;
-import com.smartcattle.core_service.domain.catalog.dto.BarnSlotDtos.Temperature;
-import com.smartcattle.core_service.domain.catalog.dto.BarnSlotDtos.Vaccination;
-import com.smartcattle.core_service.domain.catalog.service.HealthIndexRules;
+import com.smartcattle.core_service.domain.reporting.dto.BarnSlotDtos.Cases;
+import com.smartcattle.core_service.domain.reporting.dto.BarnSlotDtos.DailyGain;
+import com.smartcattle.core_service.domain.reporting.dto.BarnSlotDtos.FactorKind;
+import com.smartcattle.core_service.domain.reporting.dto.BarnSlotDtos.HealthFactor;
+import com.smartcattle.core_service.domain.reporting.dto.BarnSlotDtos.HealthIndex;
+import com.smartcattle.core_service.domain.reporting.dto.BarnSlotDtos.SkinScan;
+import com.smartcattle.core_service.domain.reporting.dto.BarnSlotDtos.Temperature;
+import com.smartcattle.core_service.domain.reporting.dto.BarnSlotDtos.Vaccination;
+import com.smartcattle.core_service.domain.reporting.service.HealthIndexRules;
 import com.smartcattle.core_service.domain.operations.health.HealthDtos.Severity;
 import java.math.BigDecimal;
 import java.time.Instant;

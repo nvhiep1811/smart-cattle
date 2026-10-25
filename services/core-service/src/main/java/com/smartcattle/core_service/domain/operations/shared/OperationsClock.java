@@ -3,12 +3,13 @@ package com.smartcattle.core_service.domain.operations.shared;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import com.smartcattle.core_service.common.time.BusinessClock;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 @Component
-public class OperationsClock {
+public class OperationsClock implements BusinessClock {
     private final Clock clock;
 
     @Autowired

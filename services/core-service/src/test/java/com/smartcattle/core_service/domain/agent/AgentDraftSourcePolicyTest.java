@@ -1,5 +1,8 @@
 package com.smartcattle.core_service.domain.agent;
 
+import com.smartcattle.core_service.domain.agent.dialogue.AgentDraftSourcePolicy;
+import com.smartcattle.core_service.domain.agent.planning.AgentActionDraftChoice;
+
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.domain.operations.care.CareDtos.Priority;
 import com.smartcattle.core_service.domain.operations.shared.OperationsClock;

@@ -3,17 +3,14 @@ package com.smartcattle.core_service.domain.farm.service;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.auth.entity.User;
-import com.smartcattle.core_service.domain.auth.repository.UserRepository;
-import com.smartcattle.core_service.domain.auth.service.PasswordService;
-import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
+import com.smartcattle.core_service.domain.auth.api.AuthWorkerAccounts;
+import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.domain.farm.entity.FarmMembership;
 import com.smartcattle.core_service.domain.farm.entity.FarmRole;
 import com.smartcattle.core_service.domain.farm.repository.FarmMembershipRepository;
 import com.smartcattle.core_service.domain.farm.repository.FarmWorkerAuditRepository;
 import com.smartcattle.core_service.domain.farm.repository.FarmWorkerInvitationRepository;
-import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.Capacity;
-import com.smartcattle.core_service.domain.subscription.entitlement.SubscriptionFeatureGuard;
-import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementUsageRepository;
+import com.smartcattle.core_service.domain.farm.spi.WorkerCapacity;
 import com.smartcattle.core_service.integration.email.EmailOutboxService;
 import com.smartcattle.core_service.integration.email.EmailProperties;
 import com.smartcattle.core_service.integration.email.EmailTemplate;
@@ -44,14 +41,12 @@ public class FarmWorkerInvitationService {
 
     private final FarmWorkerInvitationRepository invitations;
     private final FarmMembershipRepository memberships;
-    private final UserRepository users;
-    private final PasswordService passwords;
-    private final CattleCommandGuard guard;
+    private final AuthWorkerAccounts accounts;
+    private final FarmCommandGuard guard;
     private final EmailOutboxService outbox;
     private final EmailProperties email;
     private final FarmWorkerAuditRepository audits;
-    private final SubscriptionFeatureGuard features;
-    private final EntitlementUsageRepository usage;
+    private final WorkerCapacity capacity;
 
     /** Internal caller holds the authorized farm lock and admits a new reservation before account allocation. */
     @Transactional(propagation = Propagation.MANDATORY)
@@ -81,7 +76,7 @@ public class FarmWorkerInvitationService {
         FarmMembership membership = memberships.findByIdAndFarmId(membershipId, farmId)
                 .filter(row -> row.getFarmRole() == FarmRole.FIELD_WORKER)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
-        User worker = users.findByIdForUpdate(membership.getUser().getId())
+        User worker = accounts.lock(membership.getUser().getId())
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
         if (worker.isEnabled() || worker.isEmailVerified() || membership.getStatus() != FarmMembership.Status.ACTIVE)
             throw new AppException(ErrorCode.CONFLICT);
@@ -89,7 +84,7 @@ public class FarmWorkerInvitationService {
         Instant now = Instant.now(); // after all waits; an expired reservation is a positive increase
         boolean reserved = previous != null && previous.userId().equals(worker.getId())
                 && previous.tokenExpiresAt().isAfter(now);
-        features.requireIncrease(farmId, Capacity.WORKER_SEATS, reserved ? 0 : 1);
+        capacity.requireIncrease(farmId, reserved ? 0 : 1);
         if (previous != null) {
             outbox.cancel(previous.emailKey());
             invitations.revoke(previous.id(), now);
@@ -100,7 +95,7 @@ public class FarmWorkerInvitationService {
 
     @Transactional
     public void accept(String rawToken, String password) {
-        passwords.validateNewPassword(password);
+        accounts.validateInvitationPassword(password);
         if (rawToken == null || rawToken.isBlank() || rawToken.length() > 256)
             throw new AppException(ErrorCode.INVALID_INPUT, "Invalid invitation token");
         String tokenHash = hash(rawToken.trim());
@@ -109,13 +104,13 @@ public class FarmWorkerInvitationService {
             throw new AppException(ErrorCode.INVALID_INPUT, "Invalid invitation token");
         // Global enablement can affect legacy multi-farm accounts: all farms (ordered) -> user -> invitation -> outbox.
         // A public token is not an owner session: never call the owner-only guard here.
-        var workerFarms = usage.lockWorkerFarms(located.userId(), located.farmId());
+        var workerFarms = capacity.lockAccountFarms(located.userId(), located.farmId());
         if (!workerFarms.contains(located.farmId())) throw new AppException(ErrorCode.INVALID_INPUT, "Invalid invitation token");
         FarmMembership membership = memberships.findByIdAndFarmId(located.membershipId(), located.farmId())
                 .filter(row -> row.getFarmRole() == FarmRole.FIELD_WORKER
                         && row.getStatus() == FarmMembership.Status.ACTIVE)
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_INPUT, "Invalid invitation token"));
-        User worker = users.findByIdForUpdate(located.userId())
+        User worker = accounts.lock(located.userId())
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_INPUT, "Invalid invitation token"));
         FarmWorkerInvitationRepository.Invitation invitation = invitations.lockPendingByTokenHash(tokenHash);
         Instant now = Instant.now();
@@ -127,12 +122,9 @@ public class FarmWorkerInvitationService {
         if (!worker.getId().equals(membership.getUser().getId()) || worker.isEnabled() || worker.isEmailVerified())
             throw new AppException(ErrorCode.INVALID_INPUT, "Invalid invitation token");
         for (UUID farm : workerFarms) {
-            features.requireIncrease(farm, Capacity.WORKER_SEATS, usage.workerSeatIncreaseOnAccountEnable(farm, worker.getId(), now));
+            capacity.requireAccountEnable(farm, worker.getId(), now);
         }
-        worker.setPassword(passwords.encode(password));
-        worker.setEnabled(true);
-        worker.setEmailVerified(true);
-        users.saveAndFlush(worker);
+        accounts.activateInvited(worker, password);
         invitations.markAccepted(invitation.id(), now);
         outbox.cancel(invitation.emailKey());
         audits.recordInvitationAccept(UUID.randomUUID(), invitation.farmId(), worker.getId(), invitation.membershipId());
@@ -150,10 +142,7 @@ public class FarmWorkerInvitationService {
     }
 
     private String requirePublicOrigin() {
-        String origin = email.publicWebOrigin();
-        if (!origin.matches("https://[^/]+(:[0-9]+)?") && !origin.matches("http://localhost(:[0-9]+)?"))
-            throw new AppException(ErrorCode.SERVICE_UNAVAILABLE, "Worker invitation origin is not configured");
-        return origin;
+        return email.requirePublicWebOrigin();
     }
 
     private static String token() {

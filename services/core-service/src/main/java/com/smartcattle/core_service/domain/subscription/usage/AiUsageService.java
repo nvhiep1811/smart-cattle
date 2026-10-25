@@ -101,9 +101,15 @@ public class AiUsageService {
     }
 
     public <T> T complete(AiAdmissionHandle handle, Supplier<AiCompletion<T>> writer) {
+        return complete(handle, () -> { }, writer);
+    }
+
+    /** Trusted local SQL only: acquire any wider ordered authority set inside this transaction, before quota locks. */
+    public <T> T complete(AiAdmissionHandle handle, Runnable beforeLocks, Supplier<AiCompletion<T>> writer) {
         requireHandle(handle); requirePrincipal(handle.actorId());
-        if (writer == null) throw new AppException(ErrorCode.INVALID_INPUT);
+        if (writer == null || beforeLocks == null) throw new AppException(ErrorCode.INVALID_INPUT);
         return transaction(() -> {
+            beforeLocks.run();
             var stored = lock(handle);
             repository.authorize(handle.farmId(), handle.actorId(), true);
             Instant now = aiUsageClock.instant();

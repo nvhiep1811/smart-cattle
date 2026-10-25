@@ -31,7 +31,13 @@ public final class AiGatewayTelemetry implements AiAttemptObserver {
     }
 
     @Override public void record(Capability capability, Route route, long elapsedNanos, String outcome, GenerationOutput output) {
-        Tags tags = routeTags(capability, route).and("outcome", outcome != null && OUTCOMES.contains(outcome) ? outcome : "INTERNAL");
+        recordTags(routeTags(capability, route), route, elapsedNanos, outcome, output);
+    }
+    @Override public void record(CredentialSource source, Capability capability, Route route, long elapsedNanos, String outcome, GenerationOutput output) {
+        recordTags(routeTags(capability, route).and("credential_source", source.name()), route, elapsedNanos, outcome, output);
+    }
+    private void recordTags(Tags routeTags, Route route, long elapsedNanos, String outcome, GenerationOutput output) {
+        Tags tags = routeTags.and("outcome", outcome != null && OUTCOMES.contains(outcome) ? outcome : "INTERNAL");
         registry.counter("smartcattle.ai.provider.attempts", tags).increment();
         Timer.builder("smartcattle.ai.provider.latency").tags(tags).publishPercentileHistogram()
                 .minimumExpectedValue(Duration.ofMillis(1)).maximumExpectedValue(Duration.ofSeconds(60))
@@ -72,6 +78,12 @@ public final class AiGatewayTelemetry implements AiAttemptObserver {
     }
     @Override public void fallback(Capability capability, Route route) {
         registry.counter("smartcattle.ai.provider.fallbacks", routeTags(capability, route)).increment();
+    }
+    @Override public void dispatched(CredentialSource source, Capability capability, Route route) {
+        registry.counter("smartcattle.ai.provider.invocations", routeTags(capability, route).and("credential_source", source.name())).increment();
+    }
+    @Override public void fallback(CredentialSource source, Capability capability, Route route) {
+        registry.counter("smartcattle.ai.provider.fallbacks", routeTags(capability, route).and("credential_source", source.name())).increment();
     }
     @Override public void circuit(Capability capability, Route route, IntSupplier state) {
         Gauge.builder("smartcattle.ai.provider.circuit.state", state, IntSupplier::getAsInt)

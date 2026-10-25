@@ -1,11 +1,11 @@
 package com.smartcattle.core_service.domain.operations.vaccination.verification;
 
-import com.smartcattle.core_service.domain.attachment.AttachmentModels.AccessChannel;
-import com.smartcattle.core_service.domain.attachment.AttachmentModels.BindingTarget;
-import com.smartcattle.core_service.domain.attachment.AttachmentModels.Caller;
-import com.smartcattle.core_service.domain.attachment.AttachmentModels.Purpose;
-import com.smartcattle.core_service.domain.attachment.AttachmentModels.Scope;
-import com.smartcattle.core_service.domain.attachment.AttachmentPurposeHandler;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.AccessChannel;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.BindingTarget;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.Caller;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.Purpose;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.Scope;
+import com.smartcattle.core_service.domain.attachment.spi.AttachmentPurposeHandler;
 import com.smartcattle.core_service.domain.operations.shared.OperationsNotFoundException;
 import com.smartcattle.core_service.domain.operations.vaccination.verification.VerificationDtos.SessionStatus;
 import java.util.List;

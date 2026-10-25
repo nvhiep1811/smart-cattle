@@ -39,10 +39,10 @@ public class SaleChronologyPolicy {
                 select max(event_at) from (
                   select measured_at event_at from growth_records where farm_id=? and cattle_id=?
                   union all select moved_at from cattle_movement_records where farm_id=? and cattle_id=?
-                  union all select observed_at from health_records where farm_id=? and cattle_id=?
-                  union all select performed_at from care_records where farm_id=? and cattle_id=?
-                  union all select vaccinated_at from vaccination_records where farm_id=? and cattle_id=?
-                  union all select greatest(started_at,ended_at) from treatment_records where farm_id=? and cattle_id=?
+                  union all select observed_at from health_records where farm_id=? and cattle_id=? and record_status='ACTIVE'
+                  union all select performed_at from care_records where farm_id=? and cattle_id=? and record_status='ACTIVE'
+                  union all select vaccinated_at from vaccination_records where farm_id=? and cattle_id=? and record_status='ACTIVE'
+                  union all select greatest(started_at,ended_at) from treatment_records where farm_id=? and cattle_id=? and record_status='ACTIVE'
                 ) events
                 """,LocalDateTime.class,farm,cattle,farm,cattle,farm,cattle,farm,cattle,farm,cattle,farm,cattle);
         available(last==null||!last.isAfter(at),"Recorded animal activity is later than terminal event: "+c.code());

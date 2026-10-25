@@ -1,13 +1,25 @@
 package com.smartcattle.core_service.domain.agent;
 
+import com.smartcattle.core_service.domain.agent.advice.AgentAdviceGrounding;
+import com.smartcattle.core_service.domain.agent.api.AgentIntent;
+import com.smartcattle.core_service.domain.agent.planning.AgentActionDraftChoice;
+import com.smartcattle.core_service.domain.agent.planning.GatewayActionDraftPlanner;
+import com.smartcattle.core_service.domain.agent.planning.GatewayAdviceGenerator;
+import com.smartcattle.core_service.domain.agent.planning.GatewayIntentPlanner;
+import com.smartcattle.core_service.domain.agent.planning.GeminiActionDraftDecoder;
+import com.smartcattle.core_service.domain.agent.planning.GeminiAdviceDecoder;
+import com.smartcattle.core_service.domain.agent.planning.GeminiIntentDecoder;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.smartcattle.core_service.domain.agent.AgentAdviceDtos.AdviceRequest;
+import com.smartcattle.core_service.domain.agent.api.AgentAdviceDtos.AdviceRequest;
 import com.smartcattle.core_service.integration.ai.AiProviderFailure;
 import com.smartcattle.core_service.integration.ai.gateway.RoutingAiGateway;
 import com.smartcattle.core_service.integration.ai.gateway.AiAttemptObserver;
+import com.smartcattle.core_service.integration.ai.gateway.GatewayAttemptFailure;
 import org.junit.jupiter.api.Test;
 import java.time.Duration;
 import java.util.List;
+import java.util.Collections;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import static com.smartcattle.core_service.integration.ai.gateway.AiGatewayDtos.*;
@@ -39,7 +51,9 @@ class GatewayAgentRegressionTest {
     }
     @Test void actionRemainsTypedDraftWithNoExecutableCallbacks() {
         try (var gateway = gateway((route, input) -> {
-            assertThat(input.functions()).hasSize(9);
+            assertThat(input.functions()).hasSize(11);
+            assertThat(input.functions().stream().map(FunctionDeclaration::name))
+                    .contains("propose_growth_record", "propose_cattle_movement");
             assertThat(input.functions().stream().map(FunctionDeclaration::name)).doesNotContain("approve", "execute", "confirm");
             assertThat(input.functions().getFirst().inputSchema()).doesNotContain("\"STRING\"", "\"OBJECT\"");
             return new GenerationOutput(null, List.of(new FunctionDraft("no_action", "{\"reason\":\"UNSUPPORTED\"}")), null, null);
@@ -70,6 +84,10 @@ class GatewayAgentRegressionTest {
                     .isInstanceOf(AiProviderFailure.class);
             assertThatThrownBy(() -> new GatewayActionDraftPlanner(gateway, new GeminiActionDraftDecoder()).plan("bad\0input"))
                     .isInstanceOf(AiProviderFailure.class);
+            var tooMany = new GenerationRequest(Capability.ACTION_DRAFT, "System", "User", null,
+                    Collections.nCopies(12, new FunctionDeclaration("no_action", "Fixture", "{}")));
+            assertThatThrownBy(() -> gateway.generate(tooMany, output -> output))
+                    .isInstanceOf(GatewayAttemptFailure.class);
             assertThat(calls).hasValue(0);
         }
     }

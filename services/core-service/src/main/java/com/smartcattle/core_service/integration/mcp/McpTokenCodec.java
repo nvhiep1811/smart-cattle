@@ -65,7 +65,7 @@ public final class McpTokenCodec {
                     || versionClaim instanceof Long || versionClaim instanceof BigInteger)) throw unauthorized();
             long version = new BigInteger(versionClaim.toString()).longValueExact();
             if (version < 0) throw unauthorized();
-            return new VerifiedToken(grant, subject, client, scopes, version);
+            return new VerifiedToken(grant, subject, client, scopes, version, jwt.getExpiresAt());
         } catch (JwtException | IllegalArgumentException | ArithmeticException exception) {
             // No attached cause: native exceptions can contain claims/token fragments.
             throw unauthorized();

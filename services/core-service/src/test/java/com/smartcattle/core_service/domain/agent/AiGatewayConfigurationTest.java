@@ -1,23 +1,56 @@
 package com.smartcattle.core_service.domain.agent;
 
+import com.smartcattle.core_service.domain.agent.advice.AgentAdviceGrounding;
+import com.smartcattle.core_service.domain.agent.planning.AgentActionDraftPlanner;
+import com.smartcattle.core_service.domain.agent.planning.AgentAdviceGenerator;
+import com.smartcattle.core_service.domain.agent.planning.AgentIntentPlanner;
+import com.smartcattle.core_service.domain.agent.planning.GatewayActionDraftPlanner;
+import com.smartcattle.core_service.domain.agent.planning.GatewayAdviceGenerator;
+import com.smartcattle.core_service.domain.agent.planning.GatewayAgentConfiguration;
+import com.smartcattle.core_service.domain.agent.planning.GatewayIntentPlanner;
+import com.smartcattle.core_service.domain.agent.planning.GeminiActionDraftDecoder;
+import com.smartcattle.core_service.domain.agent.planning.GeminiActionDraftPlanner;
+import com.smartcattle.core_service.domain.agent.planning.GeminiAdviceDecoder;
+import com.smartcattle.core_service.domain.agent.planning.GeminiAdviceGenerator;
+import com.smartcattle.core_service.domain.agent.planning.GeminiIntentDecoder;
+import com.smartcattle.core_service.domain.agent.planning.GeminiIntentPlanner;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartcattle.core_service.integration.ai.gateway.AiGateway;
 import com.smartcattle.core_service.integration.ai.gateway.AiGatewayConfiguration;
 import com.smartcattle.core_service.integration.ai.gateway.AiGatewayProperties;
 import com.smartcattle.core_service.integration.ai.gateway.SpringAiProviderModels;
+import com.smartcattle.core_service.integration.ai.gateway.AiProviderModelRegistry;
+import com.smartcattle.core_service.integration.ai.credentials.FarmAiCredentialConfiguration;
+import com.smartcattle.core_service.domain.ai_settings.repository.FarmAiRepository;
+import com.smartcattle.core_service.domain.ai_settings.service.AiInvocationCoordinator;
 import com.smartcattle.core_service.integration.ai.gemini.GeminiConfiguration;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.convert.ApplicationConversionService;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
 import org.springframework.context.annotation.Configuration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Base64;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import static org.assertj.core.api.Assertions.*;
+import static org.mockito.Mockito.mock;
 
 class AiGatewayConfigurationTest {
+    @TempDir Path directory;
+    @Test void byokStartupNeedsProtectedKeyringAndTenantAwareRoutingNotPlatformSecrets() throws Exception {
+        Path file = directory.resolve("fixture-wrapping-key"); Files.writeString(file, Base64.getEncoder().encodeToString(new byte[32]));
+        context.withPropertyValues(routes()).withPropertyValues("app.ai.credentials.enabled=true", "app.ai.credentials.active-key-id=current",
+                "app.ai.credentials.key-files.current=" + file).withUserConfiguration(FarmAiCredentialConfiguration.class)
+                .withBean(FarmAiRepository.class, () -> mock(FarmAiRepository.class))
+                .withBean(AiInvocationCoordinator.class, () -> mock(AiInvocationCoordinator.class))
+                .run(application -> assertThat(application).hasNotFailed().hasSingleBean(AiProviderModelRegistry.class));
+    }
     @Configuration(proxyBeanMethods = false)
     @ConfigurationPropertiesScan(basePackageClasses = AiGatewayProperties.class)
     static class ScannedProperties { }

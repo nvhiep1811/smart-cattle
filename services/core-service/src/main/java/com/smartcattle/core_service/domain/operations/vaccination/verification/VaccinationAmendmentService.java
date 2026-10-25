@@ -2,7 +2,7 @@ package com.smartcattle.core_service.domain.operations.vaccination.verification;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
-import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
+import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.domain.operations.vaccination.verification.VerificationDtos.Amendment;
 import com.smartcattle.core_service.domain.operations.vaccination.verification.VerificationDtos.SessionStatus;
 import com.smartcattle.core_service.domain.operations.vaccination.verification.VerificationDtos.SessionView;
@@ -21,7 +21,7 @@ import static com.smartcattle.core_service.domain.operations.shared.OperationsPo
 @Service
 @RequiredArgsConstructor
 public class VaccinationAmendmentService {
-    private final CattleCommandGuard guard;
+    private final FarmCommandGuard guard;
     private final VaccinationSessionAccess access;
     private final VaccinationExecutionRepository sessions;
     private final VaccinationDecisionRepository decisions;

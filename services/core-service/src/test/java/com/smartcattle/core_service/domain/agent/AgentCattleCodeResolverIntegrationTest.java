@@ -1,5 +1,7 @@
 package com.smartcattle.core_service.domain.agent;
 
+import com.smartcattle.core_service.domain.agent.dialogue.AgentCattleCodeResolver;
+
 import com.smartcattle.core_service.common.exception.AppException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

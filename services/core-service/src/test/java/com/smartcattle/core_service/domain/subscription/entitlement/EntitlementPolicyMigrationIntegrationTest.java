@@ -1,6 +1,6 @@
 package com.smartcattle.core_service.domain.subscription.entitlement;
 
-import com.smartcattle.core_service.DedicatedTestDatabase;
+import com.smartcattle.core_service.testsupport.database.DedicatedTestDatabase;
 import java.util.List;
 import java.util.UUID;
 import org.flywaydb.core.Flyway;

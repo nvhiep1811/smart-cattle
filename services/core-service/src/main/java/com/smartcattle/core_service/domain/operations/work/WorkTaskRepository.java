@@ -17,13 +17,10 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.PropertyNamingStrategies;
 import static com.smartcattle.core_service.domain.operations.shared.OperationsPolicy.available;
-import static com.smartcattle.core_service.domain.operations.shared.OperationsRepository.Table.WORK_TASK;
 
 /** Work-task-only optimistic writes. Caller holds the farm lock. */
 @Repository
@@ -33,7 +30,7 @@ public class WorkTaskRepository {
     private final JdbcTemplate jdbc;
     private final JsonMapper rows=JsonMapper.builder().propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE).build();
 
-    public WorkTask get(UUID farm,UUID id) { return operations.get(WORK_TASK,farm,id,WorkTask.class); }
+    public WorkTask get(UUID farm,UUID id) { return operations.getWorkTask(farm,id); }
 
     public boolean activeFeedingResultExists(UUID farm,UUID source,LocalDateTime at) {
         return Boolean.TRUE.equals(jdbc.queryForObject(
@@ -89,10 +86,10 @@ public class WorkTaskRepository {
     }
 
     @Transactional(propagation=Propagation.MANDATORY)
-    public WorkTask update(UUID farm,WorkTask before,Map<String,Object> requested) {
+    public WorkTask update(UUID farm,WorkTask before,WorkTaskPatch requested) {
         available(farm.equals(before.farmId()),"Task outside current farm");
         var changes=new LinkedHashMap<String,Object>();
-        requested.forEach((key,value)->{ if(!Objects.equals(current(before,key),value)) changes.put(key,value); });
+        requested.changesAgainst(before).forEach(change -> changes.put(column(change.field()),sqlValue(change.value())));
         available(!changes.isEmpty(),"No work task changes");
         available(before.version()<Long.MAX_VALUE,"Work task version exhausted");
         var args=new ArrayList<>(changes.values());
@@ -103,28 +100,29 @@ public class WorkTaskRepository {
         return get(farm,before.id());
     }
 
-    private Object current(WorkTask task,String key) {
-        return switch(key) {
-            case "title" -> task.title();
-            case "description" -> task.description();
-            case "scheduled_at" -> task.scheduledAt();
-            case "due_at" -> task.dueAt();
-            case "priority" -> task.priority()==null?null:task.priority().name();
-            case "assigned_membership_id" -> task.assignedMembershipId();
-            case "status" -> task.status();
-            case "progress_percent" -> task.progressPercent();
-            case "progress_note" -> task.progressNote();
-            case "result" -> task.result();
-            case "cancellation_reason" -> task.cancellationReason();
-            case "started_at" -> task.startedAt();
-            case "completed_at" -> task.completedAt();
-            case "time_slot_id" -> task.timeSlotId();
-            case "timing_state" -> task.timingState() == null ? null : task.timingState().name();
-            case "planned_starts_at" -> task.plannedStartsAt();
-            case "planned_ends_at" -> task.plannedEndsAt();
-            case "time_plan_version" -> task.timePlanVersion();
-            case "execution_round_id" -> task.executionRoundId();
-            default -> throw new IllegalArgumentException("Not a writable work task column");
+    private String column(WorkTaskPatch.Field field) {
+        return switch(field) {
+            case TITLE -> "title";
+            case DESCRIPTION -> "description";
+            case SCHEDULED_AT -> "scheduled_at";
+            case DUE_AT -> "due_at";
+            case PRIORITY -> "priority";
+            case ASSIGNED_MEMBERSHIP_ID -> "assigned_membership_id";
+            case STATUS -> "status";
+            case PROGRESS_PERCENT -> "progress_percent";
+            case PROGRESS_NOTE -> "progress_note";
+            case RESULT -> "result";
+            case CANCELLATION_REASON -> "cancellation_reason";
+            case STARTED_AT -> "started_at";
+            case COMPLETED_AT -> "completed_at";
+            case TIME_SLOT_ID -> "time_slot_id";
+            case TIMING_STATE -> "timing_state";
+            case PLANNED_STARTS_AT -> "planned_starts_at";
+            case PLANNED_ENDS_AT -> "planned_ends_at";
+            case TIME_PLAN_VERSION -> "time_plan_version";
+            case EXECUTION_ROUND_ID -> "execution_round_id";
         };
     }
+
+    private Object sqlValue(Object value) { return value instanceof Enum<?> item ? item.name() : value; }
 }

@@ -1,8 +1,11 @@
 package com.smartcattle.core_service.integration.email;
 
+import com.smartcattle.core_service.common.exception.AppException;
+import com.smartcattle.core_service.common.exception.ErrorCode;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.ConstructorBinding;
 
+import java.net.URI;
 import java.time.Duration;
 import java.time.ZoneId;
 import java.time.DateTimeException;
@@ -22,6 +25,10 @@ public record EmailProperties(String provider, String from, String supportTo, St
         from = from == null ? "" : from.trim();
         supportTo = supportTo == null ? "" : supportTo.trim();
         publicWebOrigin = publicWebOrigin == null ? "" : publicWebOrigin.trim();
+        // Strip only a valid origin's root slash, never disguise an invalid path/query/fragment.
+        if (isPublicWebOrigin(publicWebOrigin) && publicWebOrigin.endsWith("/")) {
+            publicWebOrigin = publicWebOrigin.substring(0, publicWebOrigin.length() - 1);
+        }
         defaultLocale = defaultLocale == null || defaultLocale.isBlank() ? "vi" : defaultLocale.trim().toLowerCase(Locale.ROOT);
         defaultTimeZone = defaultTimeZone == null || defaultTimeZone.isBlank()
                 ? "Asia/Ho_Chi_Minh" : defaultTimeZone.trim();
@@ -31,6 +38,26 @@ public record EmailProperties(String provider, String from, String supportTo, St
             throw new IllegalArgumentException("Invalid email timezone");
         }
         outbox = outbox == null ? new Outbox(false, "", null, 0, null, null, 0) : outbox;
+    }
+
+    public String requirePublicWebOrigin() {
+        if (!isPublicWebOrigin(publicWebOrigin)) {
+            throw new AppException(ErrorCode.SERVICE_UNAVAILABLE, "Email public web origin is not configured");
+        }
+        return publicWebOrigin;
+    }
+
+    private static boolean isPublicWebOrigin(String value) {
+        try {
+            URI uri = URI.create(value);
+            return uri.getHost() != null && !uri.getHost().isBlank()
+                    && ("https".equalsIgnoreCase(uri.getScheme())
+                        || "http".equalsIgnoreCase(uri.getScheme()) && "localhost".equalsIgnoreCase(uri.getHost()))
+                    && uri.getRawUserInfo() == null && uri.getRawQuery() == null && uri.getRawFragment() == null
+                    && (uri.getRawPath() == null || uri.getRawPath().isEmpty() || "/".equals(uri.getRawPath()));
+        } catch (IllegalArgumentException invalid) {
+            return false;
+        }
     }
 
     public record Outbox(boolean deliveryEnabled, String encryptionKey, Duration pollDelay,

@@ -1,7 +1,7 @@
 package com.smartcattle.core_service.domain.communication.dto;
 
 import com.smartcattle.core_service.domain.farm.entity.FarmRole;
-import com.smartcattle.core_service.domain.attachment.AttachmentDtos.FileSummary;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentDtos.FileSummary;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -19,7 +19,7 @@ public final class FarmChatDtos {
     public record CreateConversationRequest(
             @NotNull ConversationType conversationType,
             @Size(max = 160) String title,
-            @NotEmpty List<@NotNull UUID> memberMembershipIds,
+            @NotEmpty @Size(max = 49) List<@NotNull UUID> memberMembershipIds,
             @Size(max = 10000) String initialMessage) { }
 
     public record MessageRequest(@Size(max = 10000) String content,

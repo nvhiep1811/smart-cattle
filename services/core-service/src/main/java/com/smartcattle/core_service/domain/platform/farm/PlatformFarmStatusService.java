@@ -3,6 +3,7 @@ package com.smartcattle.core_service.domain.platform.farm;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.auth.entity.User;
+import com.smartcattle.core_service.domain.platform.account.PlatformAccountRepository;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +19,7 @@ public class PlatformFarmStatusService {
     private static final Set<String> ALLOWED = Set.of("ACTIVE", "SUSPENDED");
     private final PlatformFarmStatusRepository statuses;
     private final PlatformFarmRepository farms;
+    private final PlatformAccountRepository accounts;
 
     @Transactional
     public PlatformFarmView change(UUID id, ChangeFarmStatusRequest request) {
@@ -31,6 +33,14 @@ public class PlatformFarmStatusService {
             throw new AppException(ErrorCode.FORBIDDEN);
         }
         var before = statuses.lock(id);
+        // Re-read authority after the farm wait and retain the account lock through commit.
+        // Match account administration's farm -> ordered user lock order.
+        var currentActor = accounts.lockActorAndTarget(actor.getId(), actor.getId()).stream()
+                .filter(account -> account.id().equals(actor.getId())).findFirst()
+                .orElseThrow(() -> new AppException(ErrorCode.FORBIDDEN));
+        if (!currentActor.enabled() || !"SUPER_ADMIN".equals(currentActor.platformRole())) {
+            throw new AppException(ErrorCode.FORBIDDEN);
+        }
         if (before.version() != request.expectedVersion()) {
             throw new AppException(ErrorCode.CONFLICT, "Farm was changed by another request");
         }

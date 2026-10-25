@@ -109,6 +109,10 @@ public class CattleRepository {
         return jdbc.queryForObject("SELECT max(moved_at) FROM cattle_movement_records WHERE farm_id=? AND cattle_id=?",
                 LocalDateTime.class,farm,id);
     }
+    public long movementCount(UUID farm, UUID id) {
+        return jdbc.queryForObject("SELECT count(*) FROM cattle_movement_records WHERE farm_id=? AND cattle_id=?",
+                Long.class, farm, id);
+    }
     private final RowMapper<MovementResponse> movementMapper=(r,n)->new MovementResponse(r.getObject("id",UUID.class),
             r.getObject("cattle_id",UUID.class),r.getObject("from_barn_id",UUID.class),r.getObject("to_barn_id",UUID.class),
             r.getObject("moved_at",LocalDateTime.class),r.getString("reason"),instant(r,"created_at"),r.getObject("to_slot_no",Integer.class));

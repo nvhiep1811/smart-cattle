@@ -40,5 +40,14 @@ public final class CareDtos {
             @NotBlank @Size(max=2000) String content,@NotBlank @Size(max=2000) String result,@Size(max=2000) String note) {}
     @JsonIgnoreProperties(ignoreUnknown=true)
     public record CareRecord(UUID id,UUID farmId,UUID barnId,UUID cattleId,UUID scheduleId,LocalDateTime performedAt,
-            String content,String result,String note,UUID createdBy,Instant createdAt) {}
+            String content,String result,String note,UUID createdBy,Instant createdAt,String recordStatus,long recordVersion,Instant updatedAt) {
+        public CareRecord {
+            if(recordStatus==null)recordStatus="ACTIVE";
+            if(updatedAt==null)updatedAt=createdAt;
+        }
+        public CareRecord(UUID id,UUID farmId,UUID barnId,UUID cattleId,UUID scheduleId,LocalDateTime performedAt,
+                String content,String result,String note,UUID createdBy,Instant createdAt) {
+            this(id,farmId,barnId,cattleId,scheduleId,performedAt,content,result,note,createdBy,createdAt,"ACTIVE",0,createdAt);
+        }
+    }
 }

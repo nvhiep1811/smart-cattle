@@ -33,6 +33,7 @@ import static com.smartcattle.core_service.integration.ai.gateway.AiGatewayDtos.
 public final class RoutingAiGateway implements AiGateway, AutoCloseable {
     private record Key(Capability capability, Provider provider) { }
     private record Guard(Bulkhead bulkhead, CircuitBreaker circuit) { }
+    private record LogicalOutcome(RuntimeException failure) { }
     private final Map<Capability, List<Route>> routes;
     private final Duration overallTimeout;
     private final boolean failover;
@@ -68,25 +69,29 @@ public final class RoutingAiGateway implements AiGateway, AutoCloseable {
     }
 
     @Override public <T> T generate(GenerationRequest request, Function<GenerationOutput, T> decode) {
+        return generate(null, request, decode);
+    }
+    @Override public <T> T generate(AiInvocationContext context, GenerationRequest request, Function<GenerationOutput,T> decode) {
         validate(request);
         Objects.requireNonNull(decode);
-        List<Route> ordered = routes.get(request.capability());
+        List<AiRoutePlan.Attempt> ordered = new AiRoutePlan(routes).plan(context, request.capability());
         if (ordered == null || ordered.isEmpty()) throw new GatewayAttemptFailure(FailureKind.CONFIGURATION, AiFailureEvidence.NO_DISPATCH);
         long deadline = System.nanoTime() + overallTimeout.toNanos();
         AiFailureEvidence evidence = AiFailureEvidence.NO_DISPATCH;
         int routeIndex = 0;
-        for (Route route : failover ? ordered : ordered.subList(0, 1)) {
+        for (var selected : failover ? ordered : ordered.subList(0, 1)) {
+            Route route = selected.route();
             long remaining = deadline - System.nanoTime();
             if (remaining <= 0 || Thread.currentThread().isInterrupted()) break;
             if (routeIndex++ > 0) {
-                try { observer.fallback(request.capability(), route); }
+                try { if (context == null) observer.fallback(request.capability(), route); else observer.fallback(selected.credential().source(), request.capability(), route); }
                 catch (RuntimeException ignored) { /* Telemetry never controls routing. */ }
             }
             long started = System.nanoTime();
             AtomicReference<GenerationOutput> output = new AtomicReference<>();
             String outcome = "INTERNAL";
             try {
-                T result = attempt(route, request, Duration.ofNanos(Math.min(remaining, route.timeout().toNanos())), decode, output);
+                T result = attempt(context, selected, request, Duration.ofNanos(Math.min(remaining, route.timeout().toNanos())), decode, output);
                 outcome = "SUCCESS";
                 return result;
             } catch (GatewayAttemptFailure error) {
@@ -99,69 +104,91 @@ public final class RoutingAiGateway implements AiGateway, AutoCloseable {
                                 ? AiFailureEvidence.NO_DISPATCH : AiFailureEvidence.COMPLETE_NO_RESULT)));
             } catch (AppException error) {
                 // Authorization/business validation is never a provider fallback condition.
+                if (context != null) throw error;
                 throw new AiProviderFailure(error.getErrorCode(), "AI request unavailable",
                         output.get() == null ? evidence : merge(evidence, AiFailureEvidence.COMPLETE_NO_RESULT));
             } catch (RuntimeException error) {
                 throw failure(merge(evidence, AiFailureEvidence.UNKNOWN));
             } finally {
-                try { observer.record(request.capability(), route, System.nanoTime() - started, outcome, output.get()); }
+                try {
+                    if (context == null) observer.record(request.capability(), route, System.nanoTime() - started, outcome, output.get());
+                    else observer.record(selected.credential().source(), request.capability(), route, System.nanoTime() - started, outcome, output.get());
+                }
                 catch (RuntimeException ignored) { /* Observability cannot change business outcomes. */ }
             }
         }
         throw failure(evidence);
     }
 
-    private <T> T attempt(Route route, GenerationRequest request, Duration budget,
+    private <T> T attempt(AiInvocationContext context, AiRoutePlan.Attempt selected, GenerationRequest request, Duration budget,
                           Function<GenerationOutput, T> decode, AtomicReference<GenerationOutput> output) {
+        Route route = selected.route();
+        boolean platform = selected.credential().source() == CredentialSource.PLATFORM;
         Guard guard = guards.get(new Key(request.capability(), route.provider()));
         if (!guard.bulkhead().tryAcquirePermission()) throw new GatewayAttemptFailure(FailureKind.BUSY, AiFailureEvidence.NO_DISPATCH);
-        try { guard.circuit().acquirePermission(); }
+        try { if (platform) guard.circuit().acquirePermission(); }
         catch (CallNotPermittedException error) {
             guard.bulkhead().onComplete();
             throw new GatewayAttemptFailure(FailureKind.CIRCUIT, AiFailureEvidence.NO_DISPATCH);
         }
         CompletableFuture<T> future = new CompletableFuture<>();
         long started = System.nanoTime();
+        long physicalDeadline = started + budget.toNanos();
+        var prepared = new AtomicReference<PreparedCall>();
+        var logical = new AtomicReference<LogicalOutcome>();
         try {
             workers.execute(() -> {
+                PreparedCall call = null;
                 try {
-                    try { observer.dispatched(request.capability(), route); }
+                    call = provider.prepare(context, selected, request); prepared.set(call);
+                    var finished = logical.get();
+                    if (finished != null) call.outcome(finished.failure());
+                    if (finished != null || System.nanoTime() >= physicalDeadline)
+                        throw new GatewayAttemptFailure(FailureKind.TIMEOUT, AiFailureEvidence.NO_DISPATCH);
+                    try { if (context == null) observer.dispatched(request.capability(), route); else observer.dispatched(selected.credential().source(), request.capability(), route); }
                     catch (RuntimeException ignored) { /* Telemetry never controls provider dispatch. */ }
-                    GenerationOutput result = Objects.requireNonNull(provider.call(route, request));
+                    GenerationOutput result = Objects.requireNonNull(call.callBefore(physicalDeadline));
                     output.set(result);
                     future.complete(Objects.requireNonNull(decode.apply(result)));
                 } catch (RuntimeException error) {
                     future.completeExceptionally(error);
-                } finally { guard.bulkhead().onComplete(); }
+                } finally {
+                    try { if (call != null) call.close(); } finally { guard.bulkhead().onComplete(); }
+                }
             });
         } catch (RejectedExecutionException error) {
-            guard.circuit().releasePermission(); guard.bulkhead().onComplete();
+            if (platform) guard.circuit().releasePermission(); guard.bulkhead().onComplete();
             throw new GatewayAttemptFailure(FailureKind.BUSY, AiFailureEvidence.NO_DISPATCH);
         }
+        RuntimeException failure = null;
         try {
             T result = TimeLimiter.of(TimeLimiterConfig.custom().timeoutDuration(budget).cancelRunningFuture(false).build())
                     .executeFutureSupplier(() -> future);
-            guard.circuit().onSuccess(System.nanoTime() - started, TimeUnit.NANOSECONDS);
+            if (platform) guard.circuit().onSuccess(System.nanoTime() - started, TimeUnit.NANOSECONDS);
             return result;
         } catch (TimeoutException error) {
-            throw recordFailure(guard, started, new GatewayAttemptFailure(FailureKind.TIMEOUT, AiFailureEvidence.UNKNOWN));
+            failure = new GatewayAttemptFailure(FailureKind.TIMEOUT, AiFailureEvidence.UNKNOWN); throw recordFailure(guard, started, failure, platform);
         } catch (InterruptedException error) {
             Thread.currentThread().interrupt();
-            throw recordFailure(guard, started, new GatewayAttemptFailure(FailureKind.TIMEOUT, AiFailureEvidence.UNKNOWN));
+            failure = new GatewayAttemptFailure(FailureKind.TIMEOUT, AiFailureEvidence.UNKNOWN); throw recordFailure(guard, started, failure, platform);
         } catch (AiProviderFailure error) {
-            throw recordFailure(guard, started, error);
+            failure = error; throw recordFailure(guard, started, error, platform);
         } catch (AppException error) {
-            throw recordFailure(guard, started, error);
+            failure = error; throw recordFailure(guard, started, error, platform);
         } catch (RuntimeException error) {
-            throw recordFailure(guard, started, new GatewayAttemptFailure(FailureKind.INTERNAL, AiFailureEvidence.UNKNOWN));
+            failure = new GatewayAttemptFailure(FailureKind.INTERNAL, AiFailureEvidence.UNKNOWN); throw recordFailure(guard, started, failure, platform);
         } catch (Exception error) {
-            throw recordFailure(guard, started, new GatewayAttemptFailure(FailureKind.INTERNAL, AiFailureEvidence.UNKNOWN));
+            failure = new GatewayAttemptFailure(FailureKind.INTERNAL, AiFailureEvidence.UNKNOWN); throw recordFailure(guard, started, failure, platform);
+        } finally {
+            logical.set(new LogicalOutcome(failure));
+            var call = prepared.get();
+            if (call != null) call.outcome(failure);
         }
     }
 
-    private static <E extends RuntimeException> E recordFailure(Guard guard, long started, E failure) {
+    private static <E extends RuntimeException> E recordFailure(Guard guard, long started, E failure, boolean platform) {
         // Exactly one logical outcome. Physical late completion cannot reset this circuit result.
-        guard.circuit().onError(System.nanoTime() - started, TimeUnit.NANOSECONDS, failure);
+        if (platform) guard.circuit().onError(System.nanoTime() - started, TimeUnit.NANOSECONDS, failure);
         return failure;
     }
 
@@ -178,7 +205,7 @@ public final class RoutingAiGateway implements AiGateway, AutoCloseable {
         if (request == null || request.capability() == null || request.system() == null || request.system().isBlank()
                 || request.system().length() > 16000 || request.user() == null || request.user().isBlank()
                 || request.user().length() > 24000 || request.user().indexOf('\0') >= 0
-                || request.functions().size() > 9 || (request.outputSchema() != null && request.outputSchema().length() > 32000)) {
+                || request.functions().size() > 11 || (request.outputSchema() != null && request.outputSchema().length() > 32000)) {
             throw new GatewayAttemptFailure(FailureKind.INVALID_INPUT, AiFailureEvidence.NO_DISPATCH);
         }
     }

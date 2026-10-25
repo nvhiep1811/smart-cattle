@@ -13,6 +13,43 @@ def imported_project_packages(file):
 
 
 class DomainBoundaryTest(unittest.TestCase):
+    def test_cross_domain_imports_have_no_cycles(self):
+        graph = {}
+        for file in (SOURCE / 'domain').rglob('*.java'):
+            source = file.relative_to(SOURCE / 'domain').parts[0]
+            for imported in imported_project_packages(file):
+                if imported.startswith('domain.'):
+                    target = imported.split('.')[1]
+                    if source != target:
+                        graph.setdefault(source, set()).add(target)
+
+        def reaches(current, goal, seen):
+            if current == goal:
+                return True
+            if current in seen:
+                return False
+            seen.add(current)
+            return any(reaches(target, goal, seen) for target in graph.get(current, ()))
+
+        cycles = sorted(f'{source} -> {target}' for source, targets in graph.items()
+                        for target in targets if reaches(target, source, set()))
+        self.assertEqual(cycles, [])
+
+    def test_shared_kernel_domain_imports_stay_at_the_reviewed_owners(self):
+        # These are deliberate tenant/security/error dependencies, not domain-free common.
+        expected = {
+            ('tenant/TenantContext.java', 'domain.farm.entity.FarmRole'),
+            ('tenant/TenantAccessPolicy.java', 'domain.auth.entity.User'),
+            ('tenant/TenantAccessPolicy.java', 'domain.farm.entity.*'),
+            ('tenant/TenantAccessPolicy.java', 'domain.farm.repository.FarmMembershipRepository'),
+            ('exception/GlobalExceptionHandler.java', 'domain.operations.work.WorkTimeConflictException'),
+            ('aspect/RateLimitAspect.java', 'domain.auth.entity.User'),
+        }
+        actual = {(file.relative_to(SOURCE / 'common').as_posix(), imported)
+                  for file in (SOURCE / 'common').rglob('*.java')
+                  for imported in imported_project_packages(file) if imported.startswith('domain.')}
+        self.assertEqual(actual, expected)
+
     def test_domain_services_do_not_access_jdbc_directly(self):
         offenders = []
         for file in (SOURCE / 'domain').rglob('*Service.java'):
@@ -23,10 +60,12 @@ class DomainBoundaryTest(unittest.TestCase):
 
     def test_attachment_binding_does_not_own_support_or_chat_sql(self):
         offenders = []
-        for name in ('AttachmentBindingService', 'AttachmentReadService',
-                     'TicketAttachmentBindings', 'SupportAttachmentAuthorizer',
-                     'CommunicationAttachmentAuthorizer'):
-            file = SOURCE / 'domain/attachment' / (name + '.java')
+        for relative in ('domain/attachment/internal/AttachmentBindingService.java',
+                         'domain/attachment/internal/AttachmentReadService.java',
+                         'domain/attachment/internal/TicketAttachmentBindings.java',
+                         'domain/support/attachment/SupportAttachmentAuthorizer.java',
+                         'domain/communication/attachment/CommunicationAttachmentAuthorizer.java'):
+            file = SOURCE / relative
             text = file.read_text(encoding='utf-8')
             if re.search(r'\b(?:JdbcTemplate|NamedParameterJdbcTemplate)\b', text):
                 offenders.append(str(file.relative_to(ROOT)))
@@ -117,7 +156,7 @@ class DomainBoundaryTest(unittest.TestCase):
 
     def test_receipt_metadata_has_no_network_dependency(self):
         # No HTTP/provider I/O may enter the shared mutation lock/receipt transaction.
-        path = SOURCE / 'domain/cattle/service/CattleCommandGuard.java'
+        path = SOURCE / 'common/command/FarmCommandGuard.java'
         imports = imported_project_packages(path)
         self.assertEqual([i for i in imports if i.startswith('integration.')], [])
 

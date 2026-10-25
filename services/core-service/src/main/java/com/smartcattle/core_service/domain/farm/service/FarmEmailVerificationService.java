@@ -4,15 +4,14 @@ import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.auth.dto.AuthResponse;
 import com.smartcattle.core_service.domain.auth.entity.User;
-import com.smartcattle.core_service.domain.auth.repository.UserRepository;
-import com.smartcattle.core_service.domain.auth.service.AuthService;
-import com.smartcattle.core_service.domain.auth.service.PasswordService;
+import com.smartcattle.core_service.domain.auth.api.AuthRegistrationAccounts;
+import com.smartcattle.core_service.domain.auth.api.VerifiedAccountSessions;
 import com.smartcattle.core_service.domain.farm.dto.OnboardingPendingResponse;
 import com.smartcattle.core_service.domain.farm.dto.OnboardingRequest;
 import com.smartcattle.core_service.domain.farm.entity.Farm;
 import com.smartcattle.core_service.domain.farm.entity.FarmMembership;
 import com.smartcattle.core_service.domain.farm.entity.FarmRole;
-import com.smartcattle.core_service.domain.farm.repository.DefaultSubscriptionRepository;
+import com.smartcattle.core_service.domain.farm.spi.FarmSubscriptionEnrollment;
 import com.smartcattle.core_service.domain.farm.repository.FarmMembershipRepository;
 import com.smartcattle.core_service.domain.farm.repository.FarmRegistrationDraftRepository;
 import com.smartcattle.core_service.domain.farm.repository.FarmRepository;
@@ -47,14 +46,13 @@ public class FarmEmailVerificationService {
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final FarmRegistrationDraftRepository drafts;
-    private final UserRepository users;
+    private final AuthRegistrationAccounts accounts;
     private final FarmRepository farms;
     private final FarmMembershipRepository memberships;
-    private final DefaultSubscriptionRepository subscriptions;
+    private final FarmSubscriptionEnrollment subscriptions;
     private final CountryCodePolicy countries;
     private final ProvinceService provinces;
-    private final PasswordService passwords;
-    private final AuthService auth;
+    private final VerifiedAccountSessions sessions;
     private final EmailOutboxService outbox;
     private final EmailProperties email;
 
@@ -70,14 +68,14 @@ public class FarmEmailVerificationService {
         String provinceCode = provinces.requireKnown(request.provinceCode());
         if (provinceCode != null && !"VN".equals(countryCode))
             throw new AppException(ErrorCode.INVALID_INPUT, "Province requires country VN");
-        if (users.existsByUsername(username)) throw new AppException(ErrorCode.USERNAME_ALREADY_EXISTS);
-        if (users.existsByEmail(emailAddress)) throw new AppException(ErrorCode.EMAIL_ALREADY_EXISTS);
+        if (accounts.usernameExists(username)) throw new AppException(ErrorCode.USERNAME_ALREADY_EXISTS);
+        if (accounts.emailExists(emailAddress)) throw new AppException(ErrorCode.EMAIL_ALREADY_EXISTS);
         String origin = requirePublicOrigin();
         String token = token();
         UUID id = UUID.randomUUID();
         String emailKey = emailKey(username);
         FarmRegistrationDraftRepository.Draft draft = new FarmRegistrationDraftRepository.Draft(id,
-                username, emailAddress, passwords.encode(request.password()),
+                username, emailAddress, accounts.passwordHash(request.password()),
                 request.displayName() == null ? username : request.displayName().trim(),
                 request.farmName().trim(), address, countryCode, provinceCode, hash(token),
                 now.plus(TOKEN_TTL), now.plus(DRAFT_TTL), emailKey, now);
@@ -98,12 +96,9 @@ public class FarmEmailVerificationService {
         Instant now = Instant.now();
         if (draft == null || !draft.tokenExpiresAt().isAfter(now) || !draft.expiresAt().isAfter(now))
             throw new AppException(ErrorCode.INVALID_INPUT, "Invalid verification token");
-        if (users.existsByUsername(draft.username()) || users.existsByEmail(draft.email()))
+        if (accounts.usernameExists(draft.username()) || accounts.emailExists(draft.email()))
             throw new AppException(ErrorCode.INVALID_INPUT, "Registration is no longer available");
-        User user = User.builder().username(draft.username()).email(draft.email())
-                .password(draft.passwordHash()).displayName(draft.displayName())
-                .emailVerified(true).enabled(true).build();
-        user = users.saveAndFlush(user);
+        User user = accounts.createVerified(draft.username(), draft.email(), draft.passwordHash(), draft.displayName());
         Farm farm = new Farm();
         farm.setName(draft.farmName());
         farm.setAddress(draft.address());
@@ -118,9 +113,7 @@ public class FarmEmailVerificationService {
         subscriptions.enroll(farm.getId());
         outbox.cancel(draft.emailKey());
         drafts.delete(draft.id());
-        AuthResponse response = auth.createAuthResponse(user);
-        response.setUser(auth.toUserDto(user));
-        return response;
+        return sessions.issue(user.getId());
     }
 
     @Transactional
@@ -154,10 +147,7 @@ public class FarmEmailVerificationService {
     }
 
     private String requirePublicOrigin() {
-        String origin = email.publicWebOrigin();
-        if (!origin.matches("https://[^/]+(:[0-9]+)?") && !origin.matches("http://localhost(:[0-9]+)?"))
-            throw new AppException(ErrorCode.SERVICE_UNAVAILABLE, "Email verification origin is not configured");
-        return origin;
+        return email.requirePublicWebOrigin();
     }
 
     private String normalizeEmail(String value) {

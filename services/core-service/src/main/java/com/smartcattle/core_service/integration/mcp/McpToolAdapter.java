@@ -8,7 +8,9 @@ import com.smartcattle.core_service.domain.mcp.dto.McpGrantDtos.VerifiedToken;
 import com.smartcattle.core_service.domain.mcp.service.McpGrantAccessService;
 import com.smartcattle.core_service.domain.mcp.service.McpProposalService;
 import com.smartcattle.core_service.common.tenant.TenantAccessPolicy;
+import com.smartcattle.core_service.common.tenant.TenantContext;
 import com.smartcattle.core_service.domain.farm.entity.FarmRole;
+import com.smartcattle.core_service.config.properties.DelegatedProposalProperties;
 import io.modelcontextprotocol.common.McpTransportContext;
 import io.modelcontextprotocol.json.McpJsonMapper;
 import io.modelcontextprotocol.server.McpStatelessServerFeatures.SyncToolSpecification;
@@ -31,7 +33,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Semaphore;
 import java.util.function.Supplier;
-import java.util.stream.Collectors;
 
 /** Closed business adapter. Writes create proposals only; no provider, confirmation or execution exports. */
 @Component @RequiredArgsConstructor
@@ -47,6 +48,8 @@ public class McpToolAdapter {
     private final McpProposalService proposals;
     private final McpProposalProperties properties;
     private final TenantAccessPolicy tenant;
+    private final DelegatedProposalProperties delegated;
+    private final TenantContext selected;
     private final Semaphore inFlight = new Semaphore(8);
 
     public List<SyncToolSpecification> specifications(McpJsonMapper mapper) {
@@ -77,8 +80,11 @@ public class McpToolAdapter {
             var visible = new HashSet<String>();
             if (binding.scopes().contains("mcp.read")) reads.list(authorized.context()).forEach(definition -> visible.add(definition.name()));
             if (properties.available() && binding.scopes().contains("mcp.propose")) {
-                boolean owner = tenant.require(authorized.context().farmId(), false).getFarmRole() == FarmRole.FARM_OWNER;
-                catalog.writeDefinitions().stream().filter(definition -> !definition.ownerOnly() || owner)
+                var role = tenant.require(authorized.context().farmId(), false).getFarmRole();
+                boolean owner = role == FarmRole.FARM_OWNER;
+                boolean requester = role == FarmRole.FIELD_WORKER && delegated.creationEnabled();
+                catalog.writeDefinitions().stream().filter(definition -> !definition.ownerOnly() || owner
+                        || requester && catalog.supportsOwnerApproval(definition.name()))
                         .forEach(definition -> visible.add(definition.name()));
                 visible.add("proposal.get_status");
             }
@@ -91,10 +97,14 @@ public class McpToolAdapter {
         var previousSecurity = SecurityContextHolder.getContext();
         var previousRequest = RequestContextHolder.getRequestAttributes();
         try {
-            var security = SecurityContextHolder.createEmptyContext();
-            security.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(authorized.actor(), null, List.of()));
-            SecurityContextHolder.setContext(security); RequestContextHolder.setRequestAttributes(request);
-            return operation.get();
+            RequestContextHolder.setRequestAttributes(request);
+            var previousFarm = selected.getFarmId(); var previousMembership = selected.getMembershipId(); var previousRole = selected.getRole();
+            try {
+                var security = SecurityContextHolder.createEmptyContext();
+                security.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(authorized.actor(), null, List.of()));
+                SecurityContextHolder.setContext(security);
+                return operation.get();
+            } finally { selected.select(previousFarm, previousMembership, previousRole); }
         } finally {
             SecurityContextHolder.setContext(previousSecurity);
             if (previousRequest == null) RequestContextHolder.resetRequestAttributes();

@@ -1,9 +1,9 @@
 package com.smartcattle.core_service.domain.operations.work;
-import com.smartcattle.core_service.domain.notifications.repository.WorkNotificationRepository;
+import com.smartcattle.core_service.domain.notifications.api.WorkNotifications;
 import com.smartcattle.core_service.common.paging.PageResponse;
 import com.smartcattle.core_service.common.tenant.TenantContext;
 import com.smartcattle.core_service.domain.farm.entity.FarmRole;
-import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
+import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.domain.operations.shared.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -11,7 +11,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.*;
 import java.util.*;
 import static com.smartcattle.core_service.domain.operations.shared.OperationsRepository.Table.*;
-import static com.smartcattle.core_service.domain.operations.shared.OperationsRepository.values;
 import com.smartcattle.core_service.domain.operations.feed.FeedDtos.ScheduleRequest;
 import com.smartcattle.core_service.domain.operations.shared.OperationsChangePublisher;
 import com.smartcattle.core_service.common.exception.AppException;
@@ -19,13 +18,15 @@ import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.Filter;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.SourceType;
 import tools.jackson.databind.json.JsonMapper;
+import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.Status;
+import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.SourceRef;
 
 @Service @RequiredArgsConstructor
 public class WorkService {
     private final OperationsRepository repo;
-    private final CattleCommandGuard guard;
+    private final FarmCommandGuard guard;
     private final TenantContext tenant;
-    private final WorkNotificationRepository notifications;
+    private final WorkNotifications notifications;
     private final OperationsChangePublisher sync;
     private final WorkTaskRepository tasks;
     private final OperationsClock clock;
@@ -50,7 +51,7 @@ public class WorkService {
     }
     @Transactional(readOnly=true)
     public WorkTask get(UUID farm,UUID id) {
-        guard.authorize(farm,false);var task=repo.get(WORK_TASK,farm,id,WorkTask.class);
+        guard.authorize(farm,false);var task=repo.getWorkTask(farm,id);
         if(tenant.getRole()!=FarmRole.FARM_OWNER&&!task.assignedMembershipId().equals(tenant.getMembershipId()))throw new OperationsNotFoundException();return evaluated(task,clock.now());
     }
     private WorkTask evaluated(WorkTask task,LocalDateTime now) {
@@ -72,14 +73,12 @@ public class WorkService {
         // Backdated recording may encounter an already completed next occurrence.
         // Only a void (no remaining active result) may reopen it.
         if(feed&&state.equals("PLANNED")&&tasks.activeFeedingResultExists(farm,source,at)) state="COMPLETED";
-        String column=feed?"feeding_schedule_id":"care_schedule_id";
         var existing=tasks.sourceOccurrenceIds(farm,feed?SourceType.FEEDING:SourceType.CARE,source,at);
         if(existing.isEmpty()) {
-            UUID id=UUID.randomUUID();repo.insert(WORK_TASK,values("id",id,"farm_id",farm,column,source,"scheduled_at",at,"assigned_membership_id",assignee,"created_by",actor,"status",state,
-                    "progress_percent",state.equals("COMPLETED")?100:0,"completed_at",state.equals("COMPLETED")?clock.now():null));
+            UUID id=UUID.randomUUID();repo.insertSourceTask(farm,id,actor,new SourceRef(feed?SourceType.FEEDING:SourceType.CARE,source),at,assignee,Status.valueOf(state),state.equals("COMPLETED")?clock.now():null);
             timeService.initializeOccurrence(farm,id,actor,explicitReplan);
             repo.audit(farm,actor,"CREATE",WORK_TASK,id,"Source occurrence "+state);
-            notifications.assigned(farm,id);sync.workTask(actor,repo.get(WORK_TASK,farm,id,WorkTask.class));
+            notifications.assigned(farm,id);sync.workTask(actor,repo.getWorkTask(farm,id));
             timeService.publishReleasedSiblings(tasks.get(farm,id),actor);
         } else reconcile(tasks.get(farm,existing.getFirst()),state,assignee,at,actor,"RESULT_STATE",explicitReplan);
     }
@@ -130,11 +129,10 @@ public class WorkService {
             var plan=times.planForOccurrence(farm,new WorkTimeDtos.SourceRef(SourceType.VACCINATION,source),at.toLocalDate());
             if(plan.isPresent())at=plan.get().rule().occurrence(at.toLocalDate()).startsAt();
             UUID id=UUID.randomUUID();
-            repo.insert(WORK_TASK,values("id",id,"farm_id",farm,"vaccination_schedule_id",source,"scheduled_at",at,"assigned_membership_id",assignee,"created_by",actor,"status",state,
-                    "progress_percent",state.equals("COMPLETED")?100:0,"completed_at",state.equals("COMPLETED")?clock.now():null));
+            repo.insertSourceTask(farm,id,actor,new SourceRef(SourceType.VACCINATION,source),at,assignee,Status.valueOf(state),state.equals("COMPLETED")?clock.now():null);
             timeService.initializeOccurrence(farm,id,actor,explicitReplan);
             repo.audit(farm,actor,"CREATE",WORK_TASK,id,"Vaccination aggregate "+state);
-            notifications.assigned(farm,id);sync.workTask(actor,repo.get(WORK_TASK,farm,id,WorkTask.class));
+            notifications.assigned(farm,id);sync.workTask(actor,repo.getWorkTask(farm,id));
         } else {
             var old=tasks.get(farm,rows.getFirst());
             // A repaired date-only identity remains midnight; its planned bounds carry the real clock.
@@ -164,16 +162,16 @@ public class WorkService {
                 "Completed or cancelled source work cannot change assignee or schedule time");
         if(state.equals("PLANNED")&&old.status().equals("IN_PROGRESS")&&!executionChanged) state="IN_PROGRESS";
         if(state.equals(old.status())&&!executionChanged) {timeService.reconcileOccurrence(old.farmId(),old.id(),actor,explicitReplan);return;}
-        var changes=values("status",state,"assigned_membership_id",assignee,"scheduled_at",at);
+        var changes=new WorkTaskPatch().status(state).assignedMembershipId(assignee).scheduledAt(at);
         if(state.equals("COMPLETED")) {
-            changes.put("progress_percent",100);
-            if(!old.status().equals("COMPLETED"))changes.put("completed_at",clock.now());
+            changes.progressPercent(100);
+            if(!old.status().equals("COMPLETED"))changes.completedAt(clock.now());
         } else if(state.equals("PLANNED")) {
-            changes.putAll(values("progress_percent",0,"progress_note",null,"started_at",null,"completed_at",null));
+            changes.progressPercent(0).progressNote(null).startedAt(null).completedAt(null);
         } else if(state.equals("CANCELLED")&&old.status().equals("COMPLETED")) {
-            changes.putAll(values("progress_percent",0,"completed_at",null));
+            changes.progressPercent(0).completedAt(null);
         }
-        changes.putAll(timeService.timingChanges(old,state,assignee,at,explicitReplan));
+        changes.merge(timeService.timingChanges(old,state,assignee,at,explicitReplan));
         var updated=tasks.update(old.farmId(),old,changes);
         repo.audit(old.farmId(),actor,action,WORK_TASK,old.id(),auditJson.writeValueAsString(Map.of("before",old,"after",updated)));
         if(!old.assignedMembershipId().equals(assignee))notifications.assigned(old.farmId(),old.id());

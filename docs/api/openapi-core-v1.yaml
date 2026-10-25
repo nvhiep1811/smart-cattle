@@ -3,13 +3,13 @@ info:
   title: SmartCattle Core API
   version: 1.0.0
   description: |
-    Contract gồm Phase 1C: Auth, onboarding, farm, barn, production batch
-    và cattle lifecycle; các API vận hành Phase 1D.1 đã triển khai tại
-    openapi-operations-v1.json. Diagnosis preview/save/history is implemented as the UC10 contract.
-    API sức khỏe và tiêm phòng Phase 1D.2 tại openapi-health-v1.json đã qua
-    kiểm thử tích hợp, hồi quy và review; chưa triển khai lên môi trường dùng chung.
-    API chi phí, xác nhận thức ăn và FCR Phase 1D.3 tại openapi-finance-v1.json
-    đã triển khai và kiểm thử; review chốt phase đang tiếp tục.
+    Contract bao gồm Auth, onboarding, farm, barn, production batch và cattle lifecycle;
+    vận hành tại openapi-operations-v1.json, sức khỏe/tiêm phòng tại openapi-health-v1.json,
+    chi phí tại openapi-finance-v1.json và FCR tại openapi-fcr-v1.json.
+    Diagnosis hỗ trợ preview/save/history theo contract UC10 hiện hành.
+    Contract mô tả giao diện đã triển khai trong source, không xác nhận feature được bật
+    hoặc đã nghiệm thu trên môi trường dùng chung. Xem README.md và
+    frontend-integration-acceptance.md cho baseline và gate Web/Mobile.
     Các contract reporting bao gồm báo cáo tổng hợp tài chính, cá thể/đợt nuôi,
     tăng trưởng, sức khỏe, thức ăn, tổng đàn, xuất bán, FCR và PDF/XLSX.
     API báo cáo trang trại chỉ dành cho Chủ trang trại; thống kê nền tảng SUPER_ADMIN
@@ -18,7 +18,8 @@ info:
     dùng cùng dữ liệu và công thức ADG của lịch sử cân.
     Subscription checkout sử dụng PayOS khi merchant configuration được bật; webhook và settlement
     không được xem là thao tác từ trình duyệt và không thay thế xác minh server-side.
-    Chưa có endpoint tự tạo thêm trang trại cho chủ trại đã đăng ký.
+    Khi tính năng được bật, chủ trại đã xác minh email có thể tạo thêm trang trại qua POST /farms,
+    theo giới hạn sở hữu do operator cấu hình (mặc định 5, tính cả trại bị tạm khóa).
     This root indexes all implemented Core Service application routes. Domain Path Items are stored
     in adjacent OpenAPI files and resolved through relative references. Framework-provided API
     documentation and operational endpoints are outside this application contract.
@@ -77,6 +78,30 @@ tags:
 security:
   - bearerAuth: []
 paths:
+  /agent/conversations/{id}/delegated-action-drafts:
+    $ref: './openapi-delegated-proposals-v1.yaml#/paths/~1agent~1conversations~1{id}~1delegated-action-drafts'
+  /agent/conversations/{id}/delegated-action-proposals:
+    $ref: './openapi-delegated-proposals-v1.yaml#/paths/~1agent~1conversations~1{id}~1delegated-action-proposals'
+  /farms/{farmId}/delegated-proposals:
+    $ref: './openapi-delegated-proposals-v1.yaml#/paths/~1farms~1{farmId}~1delegated-proposals'
+  /farms/{farmId}/delegated-proposals/{id}:
+    $ref: './openapi-delegated-proposals-v1.yaml#/paths/~1farms~1{farmId}~1delegated-proposals~1{id}'
+  /farms/{farmId}/delegated-proposals/{id}/withdraw:
+    $ref: './openapi-delegated-proposals-v1.yaml#/paths/~1farms~1{farmId}~1delegated-proposals~1{id}~1withdraw'
+  /approvals/login:
+    $ref: './openapi-delegated-proposals-v1.yaml#/paths/~1approvals~1login'
+  /approvals/logout:
+    $ref: './openapi-delegated-proposals-v1.yaml#/paths/~1approvals~1logout'
+  /approvals/delegated/{id}:
+    $ref: './openapi-delegated-proposals-v1.yaml#/paths/~1approvals~1delegated~1{id}'
+  /approvals/delegated/{id}/approve:
+    $ref: './openapi-delegated-proposals-v1.yaml#/paths/~1approvals~1delegated~1{id}~1approve'
+  /approvals/delegated/{id}/reject:
+    $ref: './openapi-delegated-proposals-v1.yaml#/paths/~1approvals~1delegated~1{id}~1reject'
+  /farms/{farmId}/ai-settings:
+    $ref: './openapi-ai-credentials-v1.yaml#/paths/~1farms~1{farmId}~1ai-settings'
+  /farms/{farmId}/ai-provider-keys/{provider}:
+    $ref: './openapi-ai-credentials-v1.yaml#/paths/~1farms~1{farmId}~1ai-provider-keys~1{provider}'
   /vaccination-execution-sessions:
     $ref: './openapi-vaccination-verification-v1.yaml#/paths/~1vaccination-execution-sessions'
   /vaccination-execution-sessions/{id}:
@@ -167,6 +192,10 @@ paths:
     $ref: './openapi-subscription-orders-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1orders~1{orderId}~1reconcile'
   /webhooks/payos:
     $ref: './openapi-payos-v1.yaml#/paths/~1webhooks~1payos'
+  /admin/payments/recovery:
+    $ref: './openapi-payment-recovery-v1.yaml#/paths/~1admin~1payments~1recovery'
+  /admin/payments/recovery/{kind}/{orderId}/retry:
+    $ref: './openapi-payment-recovery-v1.yaml#/paths/~1admin~1payments~1recovery~1{kind}~1{orderId}~1retry'
   /admin/service-plans:
     $ref: './openapi-service-plan-admin-v1.yaml#/paths/~1admin~1service-plans'
   /admin/service-plans/{id}:
@@ -353,6 +382,24 @@ paths:
     $ref: './openapi-health-v1.json#/paths/~1treatment-records'
   /treatment-records/{id}:
     $ref: './openapi-health-v1.json#/paths/~1treatment-records~1{id}'
+  /treatment-records/{id}/complete:
+    $ref: './openapi-clinical-records-v1.yaml#/paths/~1treatment-records~1{id}~1complete'
+  /treatment-records/{id}/corrections:
+    $ref: './openapi-clinical-records-v1.yaml#/paths/~1treatment-records~1{id}~1corrections'
+  /treatment-records/{id}/void:
+    $ref: './openapi-clinical-records-v1.yaml#/paths/~1treatment-records~1{id}~1void'
+  /health-records/{id}/corrections:
+    $ref: './openapi-clinical-records-v1.yaml#/paths/~1health-records~1{id}~1corrections'
+  /health-records/{id}/void:
+    $ref: './openapi-clinical-records-v1.yaml#/paths/~1health-records~1{id}~1void'
+  /care-records/{id}/corrections:
+    $ref: './openapi-clinical-records-v1.yaml#/paths/~1care-records~1{id}~1corrections'
+  /care-records/{id}/void:
+    $ref: './openapi-clinical-records-v1.yaml#/paths/~1care-records~1{id}~1void'
+  /vaccination-records/{id}/corrections:
+    $ref: './openapi-clinical-records-v1.yaml#/paths/~1vaccination-records~1{id}~1corrections'
+  /vaccination-records/{id}/void:
+    $ref: './openapi-clinical-records-v1.yaml#/paths/~1vaccination-records~1{id}~1void'
   /vaccination-schedules:
     $ref: './openapi-health-v1.json#/paths/~1vaccination-schedules'
   /vaccination-schedules/{id}:
@@ -822,6 +869,54 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
   /farms:
+    post:
+      tags: [Farms]
+      operationId: createAdditionalFarm
+      summary: Create an isolated additional farm for an existing verified Owner
+      description: |
+        Opt-in FARM_CREATION_ENABLED; disabled by default. X-Farm-Id identifies an existing
+        ACTIVE farm with the caller's ACTIVE FARM_OWNER membership, never the farm being created.
+        Enabled, email-verified ordinary accounts only; Worker and SUPER_ADMIN are denied.
+        Default ownership cap is 5, configurable; suspended/closed farms and disabled Owner
+        memberships still count. Existing data above the cap remains accessible under normal rights.
+        Creates the farm, Owner membership, DEFAULT subscription and immutable receipt atomically.
+        No source data, staff, paid subscription, AI credentials, usage, MCP grants or devices are copied.
+        Canonical UUID Idempotency-Key is scoped to the account across source farms. Successful replay
+        returns the same IDs with 201 after checking current source/result farm rights, even at the cap.
+        Same key with a different normalized body is CONFLICT; after 90 days the key remains consumed
+        and returns IDEMPOTENCY_REPLAY_EXPIRED. Failed transactions do not consume the key.
+        Default body limit 16 KiB; unknown properties, non-string field values and controls are rejected.
+        Default actor/IP limit 5 requests per minute, including replay. No implicit AI/MCP creation tool.
+      parameters:
+        - name: X-Farm-Id
+          in: header
+          required: true
+          schema: {type: string, format: uuid}
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+            pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: './openapi-multi-farm-v1.yaml#/components/schemas/CreateAdditionalFarm'}
+      responses:
+        '201':
+          description: Created or successfully replayed; refresh GET /farms and select explicitly
+          content:
+            application/json:
+              schema: {$ref: './openapi-multi-farm-v1.yaml#/components/schemas/FarmCreationEnvelope'}
+        '400': {description: INVALID_INPUT; malformed or missing header, invalid body/location}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: FORBIDDEN; Owner verification or current source/result farm access failed}
+        '409': {description: 'FARM_OWNERSHIP_LIMIT_EXCEEDED, CONFLICT or IDEMPOTENCY_REPLAY_EXPIRED; do not blindly retry with a new key'}
+        '413': {description: REQUEST_TOO_LARGE; creation body exceeds configured small JSON limit}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+        '503': {description: SERVICE_UNAVAILABLE; feature disabled, Redis unavailable or DEFAULT enrollment unsafe/unavailable}
     get:
       tags: [Farms]
       operationId: listFarms
@@ -2164,7 +2259,8 @@ components:
         estimatedAgeMonths:
           type: [integer, 'null']
         purchasePrice:
-          type: number
+          type: [number, 'null']
+          description: Owner-only financial value; Worker list/detail projections return null. Internal domain data remains complete.
         note:
           type: [string, 'null']
         createdAt:
@@ -2291,7 +2387,7 @@ components:
         cattleId: {type: string, format: uuid}
         source: {type: string}
         entryDate: {type: string, format: date}
-        purchasePrice: {type: number}
+        purchasePrice: {type: [number, 'null'], description: Owner-only financial value; null in Worker intake history}
         initialWeightKg: {type: number}
         initialHealthStatus: {type: string}
         createdBy: {type: string, format: uuid}

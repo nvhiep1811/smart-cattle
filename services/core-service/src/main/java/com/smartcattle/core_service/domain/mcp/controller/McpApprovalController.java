@@ -1,6 +1,6 @@
 package com.smartcattle.core_service.domain.mcp.controller;
 
-import com.smartcattle.core_service.domain.agent.AgentActionProposalExpiredException;
+import com.smartcattle.core_service.domain.business_tool.proposal.ProposalExpiredException;
 import com.smartcattle.core_service.domain.mcp.service.McpApprovalService;
 import com.smartcattle.core_service.domain.mcp.service.McpProposalService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -48,7 +48,7 @@ public class McpApprovalController {
     public ResponseEntity<Void> reject(Authentication authentication, HttpServletRequest request, @PathVariable UUID id) {
         proposals.reject(authentication, id); return redirect(request, id);
     }
-    @ExceptionHandler(AgentActionProposalExpiredException.class)
+    @ExceptionHandler(ProposalExpiredException.class)
     public ResponseEntity<String> expired() {
         return html(410, "<!doctype html><html lang=\"vi\"><head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Đề xuất đã hết hạn</title></head><body><main><h1>Đề xuất đã hết hạn</h1><p>Không có dữ liệu nghiệp vụ được tạo. Hãy tạo đề xuất mới nếu vẫn cần thao tác này.</p></main></body></html>");
     }

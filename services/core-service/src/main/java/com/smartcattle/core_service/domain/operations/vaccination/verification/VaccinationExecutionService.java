@@ -3,7 +3,7 @@ package com.smartcattle.core_service.domain.operations.vaccination.verification;
 import com.smartcattle.core_service.common.paging.PageResponse;
 import com.smartcattle.core_service.common.tenant.TenantContext;
 import com.smartcattle.core_service.config.properties.AttachmentProperties;
-import com.smartcattle.core_service.domain.cattle.service.CattleCommandGuard;
+import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.domain.operations.shared.OperationsPolicy;
 import com.smartcattle.core_service.domain.operations.shared.OperationsRepository;
 import com.smartcattle.core_service.domain.operations.vaccination.VaccinationDtos.RecordRequest;
@@ -31,7 +31,7 @@ import static com.smartcattle.core_service.domain.operations.shared.OperationsRe
 @RequiredArgsConstructor
 public class VaccinationExecutionService {
     private final VaccinationExecutionRepository repository;
-    private final CattleCommandGuard guard;
+    private final FarmCommandGuard guard;
     private final OperationsRepository operations;
     private final OperationsPolicy policy;
     private final TenantContext tenant;
@@ -65,7 +65,7 @@ public class VaccinationExecutionService {
     }
     private void schedule(UUID farm,UUID schedule,UUID assignee,String vaccine) {
         if(schedule==null)return;
-        var row=operations.get(VACCINATION_SCHEDULE,farm,schedule,VaccinationSchedule.class);
+        var row=operations.getVaccinationSchedule(farm,schedule);
         available(row.status()!=ScheduleStatus.CANCELLED,"Schedule is cancelled");
         valid(Objects.equals(row.assignedMembershipId(),assignee),"Session assignee must match schedule");
         valid(row.vaccineName().equals(vaccine),"Session vaccine must match schedule");
@@ -83,7 +83,7 @@ public class VaccinationExecutionService {
     public void recordCreated(UUID farm,UUID actor,UUID record,UUID session) {
         if(session==null)return;
         var row=repository.get(farm,session,true);
-        var actual=operations.get(VACCINATION_RECORD,farm,record,VaccinationRecord.class);
+        var actual=operations.getVaccinationRecord(farm,record);
         available(row.status()!=SessionStatus.DRAFT,"Session has not been opened");
         policy.executor(row.assignedMembershipId());
         valid(Objects.equals(actual.executionSessionId(),session)&&Objects.equals(actual.scheduleId(),row.scheduleId())

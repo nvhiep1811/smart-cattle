@@ -1,16 +1,24 @@
 package com.smartcattle.core_service.domain.agent;
 
+import com.smartcattle.core_service.domain.agent.api.AgentIntent;
+import com.smartcattle.core_service.domain.agent.dialogue.AgentReadTools;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.paging.PageResponse;
-import com.smartcattle.core_service.domain.agent.AgentDtos.ReplyKind;
-import com.smartcattle.core_service.domain.agent.AgentDtos.SourceRef;
+import com.smartcattle.core_service.domain.agent.api.AgentDtos.ReplyKind;
+import com.smartcattle.core_service.domain.business_tool.api.SourceRef;
+import com.smartcattle.core_service.domain.business_tool.read.BusinessReadService;
+import com.smartcattle.core_service.domain.business_tool.read.OperationsReadTools;
+import com.smartcattle.core_service.domain.business_tool.read.FarmReportReadTools;
+import com.smartcattle.core_service.domain.business_tool.read.CatalogReadTools;
 import com.smartcattle.core_service.domain.catalog.dto.CatalogDtos.BarnResponse;
 import com.smartcattle.core_service.domain.catalog.dto.CatalogDtos.BarnStatus;
 import com.smartcattle.core_service.domain.catalog.dto.CatalogDtos.BatchResponse;
 import com.smartcattle.core_service.domain.catalog.dto.CatalogDtos.BatchStatus;
 import com.smartcattle.core_service.domain.catalog.service.CatalogService;
 import com.smartcattle.core_service.domain.cattle.service.CattleService;
+import com.smartcattle.core_service.domain.cattle.service.CattleReadService;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -27,8 +35,8 @@ import static org.mockito.Mockito.when;
 
 class AgentCatalogReadToolsTest {
     private final CatalogService catalog = mock(CatalogService.class);
-    private final AgentReadTools tools = new AgentReadTools(mock(CattleService.class),
-            mock(AgentOperationsReadTools.class), mock(AgentFarmReportReadTools.class), new AgentCatalogReadTools(catalog));
+    private final AgentReadTools tools = new AgentReadTools(new BusinessReadService(mock(CattleService.class), mock(CattleReadService.class),
+            mock(OperationsReadTools.class), mock(FarmReportReadTools.class), new CatalogReadTools(catalog)));
     private final ObjectMapper json = new ObjectMapper().findAndRegisterModules();
 
     @Test

@@ -54,6 +54,9 @@ public class McpOAuthBoundaryFilter extends OncePerRequestFilter {
         if (human && !"GET".equals(request.getMethod()) && ("cross-site".equals(request.getHeader("Sec-Fetch-Site"))
                 || origin != null && !origin.equals(origin(properties.issuer())))) { response.setStatus(403); return; }
         int limit = path.equals("/mcp") ? MCP_MAXIMUM : MAXIMUM;
+        if (path.equals("/mcp") && ("GET".equals(request.getMethod()) || "DELETE".equals(request.getMethod()))
+                && (request.getContentLengthLong() > 0 || request.getHeader("Transfer-Encoding") != null
+                    || request.getInputStream().read() != -1)) { response.setStatus(400); return; }
         if (request.getContentLengthLong() > limit) { response.setStatus(413); return; }
         if ("POST".equals(request.getMethod())) {
             byte[] content = request.getInputStream().readNBytes(limit + 1);

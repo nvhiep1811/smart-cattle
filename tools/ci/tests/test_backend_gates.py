@@ -125,6 +125,27 @@ class BackendGatesTest(unittest.TestCase):
         self.assertTrue(any(arg.startswith('-Dvision.smoke.python=') for arg in step['command']))
         self.assertEqual(step['environment']['AI_DISABLE_MODEL'], 'true')
 
+    def test_api_contract_gate_runs_only_explicit_context_free_contracts(self):
+        steps = self.runner.plan('api-contract', Path('repo').resolve())
+        self.assertEqual(len(steps), 1, 'Missing explicit context-free API contract gate')
+        step = steps[0]
+        selector = next(arg for arg in step['command'] if arg.startswith('-Dtest='))
+        self.assertEqual(selector, '-Dtest=com.smartcattle.core_service.contract.*Test,'
+                         'EmailDeploymentConfigurationTest,AgentAdviceOpenApiContractTest,AttachmentContractTest')
+        self.assertEqual(step['command'][-1], 'test')
+        self.assertIn('-Dspring.config.import=', step['command'])
+        self.assertNotIn('package', step['command'])
+        self.assertFalse(any('vision.smoke' in arg for arg in step['command']))
+        self.assertEqual(step['environment'], {})
+
+    def test_api_contract_cli_dry_run_accepts_without_service_or_provider_opt_ins(self):
+        result = subprocess.run([sys.executable, str(RUNNER), 'api-contract', '--dry-run'],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('OpenApi', result.stdout)
+        self.assertNotIn('docker', result.stdout)
+        self.assertNotIn('VisionFastApiSmokeTest', result.stdout)
+
     def test_ai_runs_existing_suite_smoke_and_locked_build(self):
         steps = self.runner.plan('ai', Path('repo').resolve())
         commands = [step['command'] for step in steps]

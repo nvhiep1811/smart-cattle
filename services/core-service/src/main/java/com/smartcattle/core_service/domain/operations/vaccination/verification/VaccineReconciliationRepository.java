@@ -63,7 +63,11 @@ public class VaccineReconciliationRepository {
                 UUID.randomUUID(),farm,session.id(),movement,actor,reason,session.version()+1);
     }
     public void currentRecord(UUID farm, UUID session, UUID record) {
-        if(!Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM vaccination_execution_record_links WHERE farm_id=? AND session_id=? AND record_id=? AND association_kind='CURRENT')",
+        if(!Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM vaccination_execution_record_links l
+                 JOIN vaccination_records r ON r.farm_id=l.farm_id AND r.id=l.record_id
+                 WHERE l.farm_id=? AND l.session_id=? AND l.record_id=? AND l.association_kind='CURRENT' AND r.record_status='ACTIVE')
+                """,
                 Boolean.class,farm,session,record)))throw new OperationsNotFoundException();
     }
     public List<LiveAllocation> liveAllocations(UUID farm, UUID session, UUID record) {

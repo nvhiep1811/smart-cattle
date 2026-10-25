@@ -10,6 +10,8 @@ metadata:
 
 # Banner Design - Multi-Format Creative Banner System
 
+Read `.agents/skills/README.md` before executing commands. The ai-artist, ai-multimodal and chrome-devtools paths below are upstream integration examples, not bundled prerequisites. Do not run them unless their paths and authorization are confirmed; prefer available host image-generation and screenshot tools. Preserve the existing brand, user files and credential privacy.
+
 Design banners across social, ads, web, and print formats. Generates multiple art direction options per request with AI-powered visual elements. This skill handles banner design only. Does NOT handle video editing, full website design, or print production.
 
 ## When to Activate

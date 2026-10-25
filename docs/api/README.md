@@ -2,7 +2,50 @@
 
 Tài liệu này là điểm bắt đầu khi tích hợp FE với Core API. [OpenAPI tổng hợp](openapi-core-v1.yaml) là mục lục máy đọc được cho các route ứng dụng đã triển khai trong Core Service; các Path Item theo miền được lưu ở những tệp OpenAPI lân cận và được tham chiếu bằng đường dẫn tương đối. Các endpoint framework như Swagger UI/OpenAPI và Actuator không thuộc contract ứng dụng này; API admin có kiểm soát quyền như attachment readiness vẫn được ghi trong contract. Nếu ghi chú nghiệp vụ và schema khác nhau, dùng request/response trong OpenAPI cùng ghi chú của miền tương ứng để xác định hành vi.
 
+[Checklist nghiệm thu Backend ↔ Web/Mobile](frontend-integration-acceptance.md)
+chốt baseline, feature mode, quy tắc consumer và 15 luồng cần kiểm xuyên hệ thống.
+Các hàng chưa chạy với FE không được coi là đã nghiệm thu từ test BE.
+
+[Ma trận vòng đời nghiệp vụ](backend-business-lifecycle-evidence.md) liên kết đủ
+41 UC baseline với 17 nhóm bất biến liên domain, bằng chứng sẵn có và lượt chọn
+166 test integration ngày 23/10. Không thay thế nghiệm thu UI/device/provider.
+Lượt rà theo nhu cầu sử dụng còn ghi B01–B04: tìm lại đơn thanh toán/hội thoại
+và hoàn tất/đính chính hồ sơ thực tế. Đã bổ sung source/contract của các luồng này;
+[bàn giao vòng đời hồ sơ](clinical-record-lifecycle-handoff.md) nêu command,
+version/replay, expense, công việc, kiểm chứng tiêm phòng và Sync liên quan.
+Kết quả kiểm chứng/gate hiện tại nằm trong ma trận bằng chứng; không nhầm
+test xanh với nghiệm thu FE hoặc khẳng định hệ thống không còn lỗi.
+
+[Khắc phục findings backend](../architecture/2026-10-24-backend-findings-remediation.md)
+ghi trạng thái kiểm chứng mới nhất. Các command JSON chat/support có budget
+64 KiB trước MVC (không áp cho binary attachment upload); payload vượt budget trả
+413/`REQUEST_TOO_LARGE`. Giới hạn thành viên, hội thoại và contract response hiện
+có được giữ nguyên; V117 chỉ làm schema expense khớp reason clinical 2.000 ký tự.
+
 ## Lưu ý bảo mật khi tích hợp
+
+Lượt [hardening kiến trúc backend](backend-architecture-hardening-handoff.md) bổ sung
+durable auth notice, payment recovery/operator retry, typed Operations và batch availability.
+Các payload nghiệp vụ FE hiện có được giữ nguyên; API recovery mới chỉ dành SUPER_ADMIN.
+
+[Bàn giao module backend](backend-module-boundaries-handoff.md) mô tả ownership,
+tổ chức thư mục/test, kết quả hồi quy và các giới hạn nghiệm thu của bản hiện tại.
+
+Các quyết định đa trại, payment boundary và quy tắc kết hợp JPA/JDBC được chốt tại
+[tài liệu kiến trúc hiện hành](../architecture/smartcattle-architecture-decisions.md).
+Báo cáo đề xuất không thay thế contract/handoff; việc BE kiểm chứng không tự bật
+feature, migrate môi trường đang dùng hoặc nghiệm thu FE/mobile.
+
+MCP có [session, Apps preview và URL navigation tùy chọn](mcp-session-apps-handoff.md),
+mặc định OFF. View/Accept của AI client không phê duyệt; quyết định vẫn qua phiên Core và CSRF.
+
+AI Agent có [BYOK/Hybrid theo trang trại](ai-byok-hybrid-handoff.md) và
+[OpenAPI quản lý key](openapi-ai-credentials-v1.yaml). Owner nhập key qua HTTPS,
+không đọc lại secret; mặc định OFF, lưu key không tự đổi payer. Không dùng key này cho Vision/MCP.
+
+Agent/MCP ghi cân và điều chuyển bò có [bàn giao hai proposal SELF](cattle-action-proposals-handoff.md):
+không tự ghi dữ liệu trước khi người khởi tạo duyệt, không mở OWNER delegation,
+preview/basis bất biến và yêu cầu reader V110 trước khi rollout.
 
 Giao việc chống trùng: đọc [khung giờ và lượt cho ăn](work-assignment-occupancy-handoff.md)
 trước khi tích hợp availability, legacy repair, group/split, Agent và Sync.
@@ -60,6 +103,10 @@ general Actuator metrics. Đã build và kiểm chứng trên Docker dev ngày 0
 môi trường khác cần deploy Core chứa endpoint mới trước khi dùng.
 
 ## Auth/onboarding hiện hành
+
+Tạo thêm trại cho Owner đã xác minh: xem [bàn giao multi-farm](multi-farm-ownership-handoff.md)
+và [contract multi-farm](openapi-multi-farm-v1.yaml). Feature mặc định tắt; mặc định
+tối đa 5 trại sở hữu. Đây không phải đăng ký tài khoản mới và không mở rộng MCP grant cũ.
 
 AI tháng: đọc [contract metering/retry và gate rollout](ai-monthly-usage-handoff.md)
 trước khi tích hợp inference. Tasks 1–8 đã qua kiểm chứng backend và review/package
@@ -140,15 +187,18 @@ Model hiện phân loại ảnh toàn bộ theo hai nhãn `HEALTHY` và `LSD`; c
 - Kế hoạch bán, giao dịch bán, kết thúc nuôi: [openapi-sale-plans-v1.yaml](openapi-sale-plans-v1.yaml), [openapi-sale-transactions-v1.yaml](openapi-sale-transactions-v1.yaml), [openapi-cattle-exits-v1.yaml](openapi-cattle-exits-v1.yaml); cả ba contract đều được tham chiếu trong OpenAPI tổng hợp.
 - Tài chính và báo cáo: [chi phí](openapi-finance-v1.json), [tổng hợp](openapi-financial-summary-v1.yaml), [theo cá thể/đợt](openapi-scoped-financial-v1.yaml), [chi tiết](openapi-financial-details-v1.json), [tăng trưởng](openapi-growth-report-v1.yaml), [xuất báo cáo](openapi-report-export-v1.yaml).
 - Thông báo và trao đổi: [inbox](openapi-notification-inbox-v1.json), [preferences](openapi-notification-preferences-v1.json), [farm chat](openapi-farm-chat-v1.yaml); hỗ trợ người dùng và quy trình quản trị hỗ trợ: [OpenAPI Support](openapi-support-v1.yaml). Các ghi chú nghiệp vụ theo lát cắt `phase2c*.md` vẫn nêu các giới hạn và quy tắc chi tiết.
-- Gói dịch vụ/thanh toán: [catalog](openapi-service-plan-catalog-v1.yaml), [quản trị gói](openapi-service-plan-admin-v1.yaml), [đăng ký/đơn hàng](openapi-subscription-read-v1.yaml), [checkout](openapi-subscription-orders-v1.yaml), [PayOS webhook](openapi-payos-v1.yaml). Webhook là luồng server-to-server, không gọi từ FE.
+- Gói dịch vụ/thanh toán: [catalog](openapi-service-plan-catalog-v1.yaml), [quản trị gói](openapi-service-plan-admin-v1.yaml), [đăng ký/đơn hàng](openapi-subscription-read-v1.yaml), [checkout](openapi-subscription-orders-v1.yaml), [PayOS webhook](openapi-payos-v1.yaml). Webhook là luồng server-to-server, không gọi từ FE. [Payment boundary](payment-boundary-handoff.md) giữ nguyên contract; hiện chỉ payOS/VND, chưa hỗ trợ đổi merchant khi còn đơn chờ hoặc failover tự động.
 - Mobile offline: [device registry](openapi-sync-devices-v1.yaml), [push](openapi-sync-push-v1.yaml), [changes](openapi-sync-changes-v1.yaml), [bootstrap](openapi-sync-bootstrap-v1.yaml), [ack](openapi-sync-ack-v1.yaml), [quy tắc UC13](phase2d-offline-sync-contract.md). Backend contract không đồng nghĩa mobile queue đã tích hợp/kiểm chứng.
 
 - AI Agent: [OpenAPI Agent](openapi-agent-v1.yaml), [phạm vi backend](phase3a-agent-contract.md), [tám action và checklist FE](uc11-agent-completion.md), [tư vấn dựa trên dữ liệu và danh mục](uc11-grounded-advice-handoff.md). Action routes tắt mặc định; đọc handoff để phân biệt checkpoint backend với nghiệm thu FE/mobile/provider.
 
 ## Gate bàn giao và giới hạn đã biết
 
-Checkpoint tích hợp mới nhất: [Backend handoff 2026-10-08](backend-handoff-2026-10-08.md)
-— tổng hợp mọi bổ sung, migrations, model/artifact local và các gate FE/mobile còn lại.
+Baseline kiểm chứng BE ngày 23/10/2026 nằm trong
+[bàn giao module backend](backend-module-boundaries-handoff.md);
+[checklist tích hợp](frontend-integration-acceptance.md) dùng để nghiệm thu với FE.
+[Backend handoff 2026-10-08](backend-handoff-2026-10-08.md) là checkpoint lịch sử,
+không thay thế các contract/handoff cập nhật sau đó hoặc trạng thái deployment thực tế.
 
 Trước khi chốt tích hợp, chạy API smoke qua Gateway với tài khoản/fixture phù hợp từng role; xác nhận đăng nhập/refresh, chọn farm, một read và một write có idempotency cho mỗi nhóm FE đang làm. Với UC10, kiểm tra readiness, upload ảnh qua Core, kết quả, xác nhận lưu và đọc lịch sử bằng model ONNX thật. Với UC13, kiểm tra queue SQLite, mất mạng/khởi động lại, retry, replay/conflict và chỉ chuyển sang `SYNCED` sau server ACK.
 
@@ -159,3 +209,8 @@ AI Service có test và container smoke riêng, nhưng các kết quả đó kh�
 - [Queue telemetry contract](openapi-operations-health-v1.yaml): SUPER_ADMIN aggregate-only endpoint.
 - [Monitoring and approved retention](../operations/backend-operations-monitoring.md): 30-day email payload minimization; 90-day business replay window and `IDEMPOTENCY_REPLAY_EXPIRED` (409). FE must reconcile through read APIs, not silently resend with a new key.
 - [Production PostgreSQL roles](../operations/postgresql-roles.md): explicit existing-volume migration; no automatic reset.
+# Worker → Owner delegated approval
+
+- [Contract](openapi-delegated-proposals-v1.yaml) — JWT source/read routes and separate native human forms.
+- [FE/mobile handoff](delegated-proposals-handoff.md) — attribution, metadata, retry and acceptance checklist.
+- [Operator runbook](../operations/delegated-approval-runbook.md) — opt-in HTTPS, drain and data-preserving rollback.

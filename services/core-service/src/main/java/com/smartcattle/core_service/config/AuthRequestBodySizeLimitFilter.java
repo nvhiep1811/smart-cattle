@@ -28,13 +28,17 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.util.UriUtils;
 
-/** Rejects oversized authentication and onboarding requests before MVC parses their bodies. */
+/** Rejects oversized authentication, onboarding, proposal, clinical and communication bodies before MVC parsing. */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 20)
 public class AuthRequestBodySizeLimitFilter extends OncePerRequestFilter {
     private static final int READ_BUFFER_SIZE = 4096;
+    private static final int CLINICAL_BODY_MAX_BYTES = 64 * 1024;
+    // Fits 10,000 fully JSON-escaped characters plus maximum title, targets and attachment metadata.
+    private static final int COMMUNICATION_BODY_MAX_BYTES = 64 * 1024;
     private static final Set<String> SMALL_JSON_PATHS = Set.of(
             "/onboarding/farms",
+            "/farms",
             "/auth/login",
             "/auth/refresh",
             "/auth/logout",
@@ -72,12 +76,18 @@ public class AuthRequestBodySizeLimitFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
-        if (!"POST".equalsIgnoreCase(request.getMethod())) {
+        boolean post = "POST".equalsIgnoreCase(request.getMethod());
+        boolean patch = "PATCH".equalsIgnoreCase(request.getMethod());
+        if (!post && !patch) {
             filterChain.doFilter(request, response);
             return;
         }
 
-        int maxBodyBytes = maxBodyBytesFor(requestPath(request));
+        String path = requestPath(request);
+        int maxBodyBytes = patch
+                ? (path.matches("/admin/support-tickets/[^/]+/(status|assignment|classification)")
+                        ? COMMUNICATION_BODY_MAX_BYTES : 0)
+                : maxBodyBytesFor(path);
         if (maxBodyBytes == 0) {
             filterChain.doFilter(request, response);
             return;
@@ -97,6 +107,17 @@ public class AuthRequestBodySizeLimitFilter extends OncePerRequestFilter {
     }
 
     private int maxBodyBytesFor(String path) {
+        if (path.equals("/farm-chat/conversations") || path.equals("/support-conversations")
+                || path.equals("/support-tickets")
+                || path.matches("/farm-chat/conversations/[^/]+/messages")
+                || path.matches("/(admin/)?support-conversations/[^/]+/messages")
+                || path.matches("/support-tickets/[^/]+/(messages|accept|reopen)")
+                || path.matches("/admin/support-tickets/[^/]+/messages")) return COMMUNICATION_BODY_MAX_BYTES;
+        if (path.matches("/(care|health|treatment|vaccination)-records/[^/]+/(corrections|void)")
+                || path.matches("/treatment-records/[^/]+/complete")) return CLINICAL_BODY_MAX_BYTES;
+        if (path.matches("/agent/conversations/[^/]+/delegated-action-(proposals|drafts)")
+                || path.matches("/farms/[^/]+/delegated-proposals/[^/]+/withdraw")
+                || path.matches("/admin/payments/recovery/[^/]+/[^/]+/retry")) return 8192;
         if (PASSKEY_VERIFICATION_PATHS.contains(path)) {
             return passkeyVerificationMaxBytes;
         }

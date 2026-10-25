@@ -11,7 +11,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
-import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
@@ -21,7 +20,7 @@ class EmailPostCommitPublisherTest {
     @Autowired JdbcTemplate jdbc;
 
     @Test
-    void queuesOnlyAfterCommitAndSkipsRollback() {
+    void queuesInBusinessTransactionAndSkipsRollback() {
         String committedKey = "post-commit:" + UUID.randomUUID();
         String rolledBackKey = "post-rollback:" + UUID.randomUUID();
         EmailTemplateRequest request = new EmailTemplateRequest(EmailTemplate.PASSWORD_RESET_NOTICE,
@@ -29,7 +28,7 @@ class EmailPostCommitPublisherTest {
         try {
             new TransactionTemplate(tx).executeWithoutResult(status -> {
                 publisher.publish(committedKey, request);
-                assertThat(count(committedKey)).isZero();
+                assertThat(count(committedKey)).isEqualTo(1);
             });
             assertThat(count(committedKey)).isEqualTo(1);
             new TransactionTemplate(tx).executeWithoutResult(status -> {

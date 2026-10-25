@@ -3021,14 +3021,18 @@
       },
       "CareRecord": {
         "type": "object",
+        "description": "Current projection; voided actuals remain readable as history. Current Owner corrects/voids through explicit clinical commands.",
         "required": [
           "id",
           "farmId",
           "performedAt",
           "content",
-          "result"
+          "result", "recordStatus", "recordVersion", "updatedAt"
         ],
         "properties": {
+          "recordStatus": {"type": "string", "enum": ["ACTIVE", "VOIDED"]},
+          "recordVersion": {"type": "integer", "format": "int64", "minimum": 0},
+          "updatedAt": {"type": "string", "format": "date-time"},
           "id": {
             "type": "string",
             "format": "uuid"

@@ -1,5 +1,8 @@
 package com.smartcattle.core_service.domain.agent;
 
+import com.smartcattle.core_service.domain.agent.planning.AgentActionDraftChoice;
+import com.smartcattle.core_service.domain.agent.planning.GeminiActionDraftDecoder;
+
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import org.junit.jupiter.api.Test;
