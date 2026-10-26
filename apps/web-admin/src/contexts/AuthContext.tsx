@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { clearAuthSession, getStoredToken, setAuthSession } from '../api/apiClient';
 import {
+  confirmFarmEmail,
   fetchCurrentUser,
   loginWithPassword,
   logoutSession,
@@ -60,7 +61,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const register = useCallback(async (input: OnboardingInput) => {
-    const auth = await registerFarm(input);
+    await registerFarm(input);
+  }, []);
+
+  const confirmEmail = useCallback(async (token: string) => {
+    const auth = await confirmFarmEmail(token);
     setAuthSession(auth.token, auth.refreshToken, true);
     setApiUser(auth.user);
   }, []);
@@ -81,9 +86,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isLoading,
       login,
       register,
+      confirmEmail,
       logout,
     };
-  }, [apiUser, isLoading, login, register, logout]);
+  }, [apiUser, isLoading, login, register, confirmEmail, logout]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };

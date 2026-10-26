@@ -17,7 +17,10 @@ export interface paths {
     /** List support tickets in the selected farm */
     get: operations['listMySupportTickets'];
     put?: never;
-    /** Create a support ticket */
+    /**
+     * Create a support ticket
+     * @description A newly accepted ticket queues a receipt for its creator and a separate platform notice. Email never contains the ticket title or body; idempotent request replay does not queue another notice.
+     */
     post: operations['createSupportTicket'];
     delete?: never;
     options?: never;
@@ -236,7 +239,10 @@ export interface paths {
     /** List replies for a support ticket as platform administrator */
     get: operations['listSupportTicketMessagesForAdmin'];
     put?: never;
-    /** Add a platform-administrator reply */
+    /**
+     * Add a platform-administrator reply
+     * @description A new admin reply queues one creator email containing only the ticket ID, update type and link. Member replies and idempotent replays do not queue this email.
+     */
     post: operations['replyToSupportTicketAsAdmin'];
     delete?: never;
     options?: never;
@@ -317,7 +323,10 @@ export interface paths {
     /** List conversations opened by the current member */
     get: operations['listMySupportConversations'];
     put?: never;
-    /** Open a conversation and its first message */
+    /**
+     * Open a conversation and its first message
+     * @description Text is mandatory. Attached opening files require the actor's live SUPPORT_CONVERSATION_CREATE draft; draft consumption, message and file binding are atomic.
+     */
     post: operations['openSupportConversation'];
     delete?: never;
     options?: never;
@@ -466,12 +475,22 @@ export interface components {
       content: string;
       category: components['schemas']['TicketCategory'];
       priority: components['schemas']['TicketPriority'];
+      /**
+       * Format: uuid
+       * @description Actor-owned SUPPORT_TICKET_CREATE draft; mandatory with opening files.
+       */
+      attachmentDraftId?: string | null;
+      /**
+       * @description Ordered READY draft files. Opening text remains mandatory.
+       * @default []
+       */
+      attachmentIds: string[];
     };
     ReplyRequest: {
-      /** @description Plain text; whitespace is trimmed and NUL is rejected. */
-      content: string;
-      /** @description Reserved for file attachments. Omit it or send an empty list; any id is refused with 400 ATTACHMENTS_NOT_SUPPORTED until uploads exist. */
-      attachmentIds?: string[] | null;
+      /** @description Require nonblank text or nonempty attachmentIds; whitespace is trimmed and NUL is rejected. */
+      content?: string | null;
+      /** @default [] */
+      attachmentIds: string[];
     };
     AcceptTicketRequest: {
       /** Format: int64 */
@@ -488,8 +507,21 @@ export interface components {
       expectedVersion: number;
     };
     ContentRequest: {
-      /** @description Must contain non-whitespace text; surrounding whitespace is trimmed and NUL is rejected. */
+      /** @description Require nonblank text or nonempty attachmentIds; whitespace is trimmed and NUL is rejected. */
+      content?: string | null;
+      /** @default [] */
+      attachmentIds: string[];
+    };
+    CreateContentRequest: {
+      /** @description Opening text is mandatory even with files. */
       content: string;
+      /**
+       * Format: uuid
+       * @description Actor-owned SUPPORT_CONVERSATION_CREATE draft; mandatory with opening files.
+       */
+      attachmentDraftId?: string | null;
+      /** @default [] */
+      attachmentIds: string[];
     };
     ChangeTicketStatusRequest: {
       status: components['schemas']['TicketStatus'];
@@ -564,6 +596,8 @@ export interface components {
     TicketDetail: components['schemas']['TicketSummary'] & {
       content: string;
       ratingComment: string | null;
+      /** @description Opening files only, in submitted order. Legacy/text-only tickets return []. */
+      attachments: components['schemas']['FileSummary'][];
     };
     TicketStats: {
       /** Format: int64 */
@@ -601,16 +635,6 @@ export interface components {
       /** @description CLOSED and AUTO_CLOSED only. */
       closeReason: components['schemas']['TicketCloseReason'] | null;
     };
-    /** @description Reserved shape; messages carry an empty list until uploads exist. */
-    TicketAttachment: {
-      /** Format: uuid */
-      id: string;
-      name: string;
-      /** Format: int64 */
-      size: number;
-      contentType: string;
-      url: string;
-    };
     TicketQuota: {
       /**
        * Format: int64
@@ -638,7 +662,10 @@ export interface components {
       /** Format: uuid */
       senderUserId: string;
       content: string;
-      /** Format: int64 */
+      /**
+       * Format: int64
+       * @description Attached opening message uses sequence 0 without advancing ticket version; replies keep existing version-based sequence.
+       */
       sequence: number;
       /** Format: date-time */
       createdAt: string;
@@ -647,7 +674,7 @@ export interface components {
        * @enum {string}
        */
       kind: 'REPLY' | 'REOPEN_REASON';
-      attachments: components['schemas']['TicketAttachment'][];
+      attachments: components['schemas']['FileSummary'][];
     };
     Conversation: {
       /** Format: uuid */
@@ -679,6 +706,7 @@ export interface components {
       sequence: number;
       /** Format: date-time */
       createdAt: string;
+      attachments: components['schemas']['FileSummary'][];
     };
     PageMetadata: {
       page: number;
@@ -733,9 +761,32 @@ export interface components {
         page: components['schemas']['PageMetadata'];
       };
     };
+    FileSummary: {
+      /** Format: uuid */
+      id: string;
+      fileName: string;
+      /** @enum {string} */
+      mediaType: 'image/png' | 'image/jpeg' | 'application/pdf';
+      /** Format: int64 */
+      sizeBytes: number;
+      /** @constant */
+      state: 'BOUND';
+      /** @description Authenticated API path; may use the admin alias for support readers. */
+      downloadPath: string;
+    };
+    Envelope: {
+      success: boolean;
+      code: string;
+      message: string;
+    };
+    'schemas-ErrorEnvelope': components['schemas']['Envelope'] & {
+      /** @constant */
+      success?: false;
+      data?: null;
+    };
   };
   responses: {
-    /** @description Invalid body, header, path or pagination value. A reply that lists attachmentIds gets code ATTACHMENTS_NOT_SUPPORTED. */
+    /** @description Invalid body, header, path or pagination value. */
     InvalidInput: {
       headers: {
         [name: string]: unknown;
@@ -796,6 +847,15 @@ export interface components {
       };
       content: {
         'application/json': components['schemas']['ErrorEnvelope'];
+      };
+    };
+    /** @description Module disabled, dependency unavailable, or bounded processing/read slots exhausted. */
+    Unavailable: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['schemas-ErrorEnvelope'];
       };
     };
   };
@@ -916,6 +976,7 @@ export interface operations {
       401: components['responses']['Unauthorized'];
       403: components['responses']['Forbidden'];
       429: components['responses']['RateLimited'];
+      503: components['responses']['Unavailable'];
     };
   };
   getMySupportTicket: {
@@ -1015,6 +1076,7 @@ export interface operations {
       404: components['responses']['TicketNotFound'];
       409: components['responses']['Conflict'];
       429: components['responses']['RateLimited'];
+      503: components['responses']['Unavailable'];
     };
   };
   acceptMySupportTicketResolution: {
@@ -1268,6 +1330,7 @@ export interface operations {
       404: components['responses']['TicketNotFound'];
       409: components['responses']['Conflict'];
       429: components['responses']['RateLimited'];
+      503: components['responses']['Unavailable'];
     };
   };
   changeSupportTicketStatus: {
@@ -1410,7 +1473,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['ContentRequest'];
+        'application/json': components['schemas']['CreateContentRequest'];
       };
     };
     responses: {
@@ -1428,6 +1491,7 @@ export interface operations {
       403: components['responses']['Forbidden'];
       409: components['responses']['Conflict'];
       429: components['responses']['RateLimited'];
+      503: components['responses']['Unavailable'];
     };
   };
   getMySupportConversation: {
@@ -1527,6 +1591,7 @@ export interface operations {
       404: components['responses']['ConversationNotFound'];
       409: components['responses']['Conflict'];
       429: components['responses']['RateLimited'];
+      503: components['responses']['Unavailable'];
     };
   };
   listSupportConversationsForAdmin: {
@@ -1646,6 +1711,7 @@ export interface operations {
       404: components['responses']['ConversationNotFound'];
       409: components['responses']['Conflict'];
       429: components['responses']['RateLimited'];
+      503: components['responses']['Unavailable'];
     };
   };
 }

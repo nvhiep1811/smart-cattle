@@ -34,7 +34,7 @@ export const tenantNav: TenantNavGroup[] = [
       { to: '/app/barns', label: 'Chuồng trại', icon: Warehouse },
       { to: '/app/reports', label: 'Báo cáo & tăng trọng', icon: BarChart3 },
       { to: '/app/ai-scan', label: 'AI chẩn đoán bệnh', icon: Camera },
-      { to: '/app/staff', label: 'Cấp tài khoản mobile', icon: Smartphone },
+      { to: '/app/staff', label: 'Nhân viên', icon: Smartphone },
       { to: '/app/billing', label: 'Gói cước & hạn mức', icon: CreditCard },
     ],
   },

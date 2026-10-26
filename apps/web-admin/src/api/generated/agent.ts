@@ -11,7 +11,17 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get?: never;
+    /**
+     * Discover own conversation summaries in the selected farm
+     * @description Requires current active membership in the selected active farm. Only conversations
+     *     created by the authenticated actor in that farm are visible, including for owners;
+     *     another creator's conversations are never included. Ordered by updatedAt DESC,
+     *     id DESC. Summaries contain only id, farmId, createdAt and updatedAt, never messages,
+     *     prompt/content, title, tool results, sources or previews. This read performs no
+     *     inference, quota admission, commercial capability check or mutation and remains
+     *     available after downgrade. GET by id retains current history/source authorization.
+     */
+    get: operations['listAgentConversations'];
     put?: never;
     /** Create a private conversation in the selected farm */
     post: operations['createAgentConversation'];
@@ -30,7 +40,7 @@ export interface paths {
     };
     /**
      * Get own conversation and its latest 20 messages
-     * @description Messages are returned oldest-first within the latest 20. Requires active farm membership and conversation ownership.
+     * @description Messages are returned oldest-first within the latest 20. Requires active farm membership and conversation ownership. Structured ADVICE snapshots share one current-source authorization transaction; if any protected source is no longer visible, the whole request returns 403 rather than returning or silently removing that snapshot. Legacy null-data advice keeps its existing behavior.
      */
     get: operations['getAgentConversation'];
     put?: never;
@@ -55,10 +65,18 @@ export interface paths {
      * @description Read allowlist covers cattle; feeding, care and vaccination schedules/records;
      *     work and own notifications; health observations and preliminary image-analysis
      *     history; and bounded farm reports, expenses, sale plans and sale transactions.
+     *     `barn.list` and `production_batch.list` return page 0, size 10 with real
+     *     pagination totals; their `.get` variants require an exact UUID. Barn data
+     *     includes id/name/capacity/status/occupancy; batch data includes id/name/
+     *     startDate/expectedEndDate/status. Free-text descriptions, notes, farmId and
+     *     audit fields are not exposed by these Agent catalog reads. Sources use BARN
+     *     or PRODUCTION_BATCH. These tools retain the domain's farm membership rules.
      *     `herd.report` returns the current owner-only snapshot; `health.report` and
      *     `feeding.report` are owner-only and require a date window of at most 366 days.
      *     Agent report details and group lists are capped at 10 with truncation reported.
-     *     FCR requires a production-batch UUID and closed date-time period. Owner-only
+     *     FCR READ and grounded ADVICE permit active farm owners/workers, require a
+     *     production-batch UUID and closed date-time period, and expose no financial values.
+     *     FCR export and feed completeness confirmation remain owner-only. Owner-only
      *     reports and sales retain their domain authorization; worker expenses retain
      *     assignment filtering. The server validates tool arguments, membership,
      *     conversation ownership and resource scope. A provider/planner 503 stores
@@ -72,9 +90,21 @@ export interface paths {
      *     provider call; matching older USER messages are omitted from follow-up context.
      *     Lists return at most the first 10 projected rows; use the domain API for
      *     further pages. READ, ADVICE, CLARIFICATION, UNSUPPORTED and FAILURE carry a kind;
-     *     non-READ replies have null toolName/data and server-owned text. Advice is
-     *     general reference only, not clinical diagnosis or treatment. No streaming
-     *     is provided. Provider responses not ending in STOP fail closed with 503.
+     *     Structured ADVICE has null toolName and AgentAdviceData with GENERATED or
+     *     FALLBACK content plus GENERAL, RECORDED or NO_DATA context. Legacy ADVICE
+     *     still has null data; CLARIFICATION, UNSUPPORTED and FAILURE are server-owned
+     *     with null toolName/data. Advice is reference only, not clinical diagnosis
+     *     or treatment; server warnings are mandatory. A scoped advice turn reads
+     *     one authorized adapter, at most 30 facts/10 sources, then makes at most two
+     *     internal calls (planner and generator) for one Agent quota unit. Generator
+     *     timeout, 429, non-STOP or unsafe output yields a saved safe FALLBACK without
+     *     automatic retry; planner faults still fail with 503. Authorization, not-found,
+     *     quota and DB faults never become successful fallback. Source visibility is
+     *     rechecked on save/replay/history; lost visibility returns 403. Replay returns
+     *     the exact saved snapshot with no provider call or extra quota. No streaming.
+     *     Idempotency-Key is required; reuse the same key and content on a lost response.
+     *     Pending work returns 409 AI_REQUEST_IN_PROGRESS with own operationId/deadline
+     *     and Retry-After. Never automatically replace a pending key with a new one.
      */
     post: operations['sendAgentMessage'];
     delete?: never;
@@ -105,8 +135,10 @@ export interface paths {
      *     a generic failure exchange if the database remains available.
      *     APP_AGENT_ACTIONS_ENABLED=false by default. The external model never receives
      *     farm records, credentials or conversation history from Core.
-     *     This creation route has no idempotency key: do not automatically retry on
-     *     a lost response. Persist proposalId from a successful response for later
+     *     This inference route requires Idempotency-Key. Reuse the original key and
+     *     unchanged content on a lost response; do not automatically create a new key.
+     *     Pending returns 409 AI_REQUEST_IN_PROGRESS with own operationId/deadline
+     *     and Retry-After, not permission to create another draft. Persist proposalId for later
      *     GET/confirm/execute; conversation messages do not embed the proposal.
      *     Provider responses not ending in STOP fail closed with 503.
      */
@@ -135,6 +167,26 @@ export interface paths {
      *     separate proposal; do not automatically retry this POST.
      */
     post: operations['createCareScheduleActionProposal'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/agent/action-proposals': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List own agent proposals in the selected farm, newest first
+     * @description Disabled with APP_AGENT_ACTIONS_ENABLED=false (503). Lists proposals the caller created from their own conversations; MCP-origin proposals stay on the approval page. FIELD_WORKER callers see only care_record.create, feeding_log.create, vaccination_record.create and growth_record.create rows, matching the single-proposal role rules. status filters the projected lifecycle, so an overdue PENDING proposal matches EXPIRED, not PENDING.
+     */
+    get: operations['listActionProposals'];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -246,7 +298,7 @@ export interface components {
     ActionDraftEnvelope: components['schemas']['Envelope'] & {
       data?: components['schemas']['ActionDraft'];
     };
-    /** @description scheduledAt must be in the future, as a business-local date/time without Z or offset (default zone Asia/Ho_Chi_Minh). Exactly one barnId/cattleId must be non-null. */
+    /** @description scheduledAt must be in the future, as a business-local date/time without Z or offset (default zone Asia/Ho_Chi_Minh). Exactly one barnId/cattleId must be non-null. Explicit duration required; missing draft timing asks for clarification rather than guessing. Availability is checked again at confirm/execute. Old unexecuted proposals missing timing must be recreated; succeeded proposals replay the original result. */
     CareScheduleProposalRequest: {
       /** Format: uuid */
       barnId?: string | null;
@@ -259,6 +311,7 @@ export interface components {
       priority: 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT';
       /** Format: uuid */
       assignedMembershipId?: string | null;
+      durationMinutes: number;
     } & (
       | {
           /** Format: uuid */
@@ -283,6 +336,8 @@ export interface components {
       priority: 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT';
       /** Format: uuid */
       assignedMembershipId?: string | null;
+      /** @description Required for new proposals; optional only for readable legacy snapshots. */
+      durationMinutes?: number | null;
     };
     WorkTaskProposalChanges: {
       title: string;
@@ -295,6 +350,8 @@ export interface components {
       priority: 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT';
       /** Format: uuid */
       assignedMembershipId: string;
+      /** @description Exclusive planned end required for new proposals; independent of dueAt. Legacy snapshots may omit it. */
+      busyUntil?: string | null;
     };
     FeedingScheduleProposalChanges: {
       /**
@@ -320,6 +377,8 @@ export interface components {
       frequency: 'ONCE' | 'DAILY';
       /** Format: uuid */
       assignedMembershipId?: string | null;
+      /** @description Required and user-grounded for new proposals; optional only for legacy snapshots. */
+      durationMinutes?: number | null;
     };
     VaccinationScheduleProposalChanges: {
       /** @enum {string} */
@@ -330,6 +389,9 @@ export interface components {
       plannedDosage: string;
       /** Format: date */
       scheduledDate: string;
+      /** @description Explicit user-grounded clock required for new proposals; never infer midnight from the date. */
+      scheduledTime?: string | null;
+      durationMinutes?: number | null;
       /** Format: uuid */
       barnId?: string | null;
       /** Format: uuid */
@@ -401,6 +463,29 @@ export interface components {
       reaction?: string | null;
       note?: string | null;
     };
+    /** @description SELF only, Owner or Worker. The cattle code is server-owned preview data, not writable input. ADG is not frozen in the preview. */
+    GrowthRecordProposalChanges: {
+      /** Format: uuid */
+      cattleId: string;
+      cattleCode: string;
+      /** @description Past or present local business timestamp; not before intake. */
+      measuredAt: string;
+      weightKg: number;
+      note: string | null;
+    };
+    /** @description SELF only, Owner. fromBarnId is immutable server preview data, not writable input. Changed movement history (including A-to-B-to-A) requires a new proposal. */
+    CattleMovementProposalChanges: {
+      /** Format: uuid */
+      cattleId: string;
+      cattleCode: string;
+      /** Format: uuid */
+      fromBarnId: string | null;
+      /** Format: uuid */
+      toBarnId: string;
+      /** @description Past or present local business timestamp; not before intake or last movement. */
+      movedAt: string;
+      reason: string;
+    };
     Proposal: {
       /** Format: uuid */
       proposalId: string;
@@ -417,7 +502,9 @@ export interface components {
         | 'sale_plan.create'
         | 'care_record.create'
         | 'feeding_log.create'
-        | 'vaccination_record.create';
+        | 'vaccination_record.create'
+        | 'growth_record.create'
+        | 'cattle_movement.create';
       targetResource: {
         /** @enum {string} */
         kind: 'BARN' | 'CATTLE' | 'FARM' | 'PRODUCTION_BATCH';
@@ -433,7 +520,9 @@ export interface components {
         | components['schemas']['SalePlanProposalChanges']
         | components['schemas']['CareRecordProposalChanges']
         | components['schemas']['FeedingLogProposalChanges']
-        | components['schemas']['VaccinationRecordProposalChanges'];
+        | components['schemas']['VaccinationRecordProposalChanges']
+        | components['schemas']['GrowthRecordProposalChanges']
+        | components['schemas']['CattleMovementProposalChanges'];
       /** @enum {string} */
       confirmationStatus: 'PENDING' | 'CONFIRMED_PENDING_EXECUTION' | 'REJECTED' | 'EXPIRED';
       /** @enum {string} */
@@ -454,7 +543,9 @@ export interface components {
         | 'SALE_PLAN'
         | 'CARE_RECORD'
         | 'FEEDING_LOG'
-        | 'VACCINATION_RECORD';
+        | 'VACCINATION_RECORD'
+        | 'GROWTH_RECORD'
+        | 'CATTLE_MOVEMENT';
       /** Format: uuid */
       resourceId: string;
       /** Format: date-time */
@@ -470,6 +561,7 @@ export interface components {
       role: 'USER' | 'ASSISTANT';
       content: string;
       toolName?: string | null;
+      /** @description READ keeps its tool-specific result; legacy ADVICE has null data. Structured ADVICE uses AgentAdviceData. Snapshot is historical, not a refreshed read; source visibility is rechecked on replay/history. */
       data?: unknown;
       /**
        * @description Null on legacy messages; FAILURE is server-owned and cannot be selected by the model.
@@ -480,11 +572,117 @@ export interface components {
       sources?: components['schemas']['AgentSourceRef'][] | null;
       /** Format: date-time */
       createdAt: string;
+    } & unknown;
+    AgentAdviceFact: {
+      id: string;
+      field: string;
+      label: string;
+      /** @description Scalar only; numeric values must be finite. No nested business DTO or free text. */
+      value: string | number | boolean | null;
+      unit: string | null;
+      source: null | components['schemas']['AgentSourceRef'];
+    };
+    /**
+     * @description Server-owned snapshot; content includes mandatory warnings within 2000 characters. Stored data is bounded to 30000 UTF-8 bytes. Generated or fallback consumes one Agent unit, at most two provider calls; replay consumes neither.
+     * @example {
+     *       "generation": "GENERATED",
+     *       "contextStatus": "RECORDED",
+     *       "contextTool": "barn.get",
+     *       "locale": "vi",
+     *       "groundedAt": "2026-10-05T12:00:00Z",
+     *       "facts": [
+     *         {
+     *           "id": "F1",
+     *           "field": "occupancy",
+     *           "label": "Occupancy",
+     *           "value": 12,
+     *           "unit": null,
+     *           "source": {
+     *             "resourceType": "BARN",
+     *             "resourceId": "00000000-0000-0000-0000-00000000000a"
+     *           }
+     *         }
+     *       ],
+     *       "truncated": false,
+     *       "limitations": [
+     *         "REFERENCE_ONLY",
+     *         "USER_INPUT_UNVERIFIED"
+     *       ]
+     *     }
+     * @example {
+     *       "generation": "GENERATED",
+     *       "contextStatus": "GENERAL",
+     *       "contextTool": null,
+     *       "locale": "en",
+     *       "groundedAt": null,
+     *       "facts": [],
+     *       "truncated": false,
+     *       "limitations": [
+     *         "REFERENCE_ONLY",
+     *         "USER_INPUT_UNVERIFIED"
+     *       ]
+     *     }
+     * @example {
+     *       "generation": "FALLBACK",
+     *       "contextStatus": "NO_DATA",
+     *       "contextTool": "care.record.list",
+     *       "locale": "vi",
+     *       "groundedAt": "2026-10-05T12:00:00Z",
+     *       "facts": [],
+     *       "truncated": false,
+     *       "limitations": [
+     *         "REFERENCE_ONLY",
+     *         "USER_INPUT_UNVERIFIED",
+     *         "NO_RECORDED_DATA",
+     *         "GENERATION_UNAVAILABLE"
+     *       ]
+     *     }
+     */
+    AgentAdviceData: {
+      /** @enum {string} */
+      generation: 'GENERATED' | 'FALLBACK';
+      /** @enum {string} */
+      contextStatus: 'GENERAL' | 'RECORDED' | 'NO_DATA';
+      contextTool: string | null;
+      /** @enum {string} */
+      locale: 'vi' | 'en';
+      /** Format: date-time */
+      groundedAt: string | null;
+      facts: components['schemas']['AgentAdviceFact'][];
+      truncated: boolean;
+      limitations: (
+        | 'REFERENCE_ONLY'
+        | 'USER_INPUT_UNVERIFIED'
+        | 'DATA_TRUNCATED'
+        | 'NO_RECORDED_DATA'
+        | 'GENERATION_UNAVAILABLE'
+        | 'VISION_PRELIMINARY'
+        | 'CONFIDENCE_NOT_CLINICAL'
+        | 'VISION_NEEDS_REVIEW'
+        | 'VISION_NOT_ASSESSED'
+      )[];
     };
     AgentSourceRef: {
       resourceType: string;
       /** Format: uuid */
       resourceId: string;
+    };
+    ConversationSummary: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      farmId: string;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    ConversationPage: {
+      items: components['schemas']['ConversationSummary'][];
+      page: components['schemas']['schemas-PageMetadata'];
+    };
+    ConversationPageEnvelope: components['schemas']['Envelope'] & {
+      data?: components['schemas']['ConversationPage'];
     };
     Conversation: {
       /** Format: uuid */
@@ -500,8 +698,58 @@ export interface components {
     ConversationEnvelope: components['schemas']['Envelope'] & {
       data?: components['schemas']['Conversation'];
     };
+    PageMetadata: {
+      page: number;
+      size: number;
+      /** Format: int64 */
+      totalElements: number;
+      /** Format: int64 */
+      totalPages: number;
+    };
+    ProposalSummary: {
+      proposal: components['schemas']['Proposal'];
+      /** Format: date-time */
+      createdAt: string;
+      /**
+       * Format: date-time
+       * @description Set when the caller confirmed
+       */
+      decidedAt: string | null;
+    };
+    ProposalPageEnvelope: components['schemas']['Envelope'] & {
+      data?: {
+        items: components['schemas']['ProposalSummary'][];
+        page: components['schemas']['PageMetadata'];
+      };
+    };
     MessageEnvelope: components['schemas']['Envelope'] & {
       data?: components['schemas']['Message'];
+    };
+    'schemas-PageMetadata': {
+      page: number;
+      size: number;
+      /** Format: int64 */
+      totalElements: number;
+      totalPages: number;
+    };
+    ApiResponse: {
+      success: boolean;
+      code: string;
+      message: string;
+      data: unknown;
+    };
+    AiRequestConflictEnvelope: components['schemas']['ApiResponse'] & {
+      /** @constant */
+      success?: false;
+      /** @enum {string} */
+      code?:
+        'AI_REQUEST_IN_PROGRESS' | 'AI_REQUEST_EXPIRED' | 'AI_USAGE_LIMIT_EXCEEDED' | 'CONFLICT';
+      data?: {
+        /** Format: uuid */
+        operationId: string;
+        /** Format: date-time */
+        deadline: string;
+      } | null;
     };
   };
   responses: {
@@ -514,12 +762,30 @@ export interface components {
         'application/json': components['schemas']['Envelope'];
       };
     };
+    /** @description AI_REQUEST_IN_PROGRESS has only the caller's operationId/deadline in data and an advisory Retry-After (seconds, exposed by CORS). Keep the original key/input. AI_REQUEST_EXPIRED, AI_USAGE_LIMIT_EXCEEDED and CONFLICT have null data and no pending metadata. Never automatically rekey unresolved work. */
+    AiRequestConflict: {
+      headers: {
+        /** @description Present for pending work only; advisory polling delay, not permission to redispatch. */
+        'Retry-After'?: number;
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['AiRequestConflictEnvelope'];
+      };
+    };
   };
   parameters: {
     FarmContext: string;
     ConversationId: string;
     ActionConversationId: string;
     ProposalId: string;
+    Page: number;
+    Size: number;
+    /**
+     * @description YYYY-MM followed by a colon and UUID. The month must be the server's current UTC month for new work. Preserve key and original input on retries, including across month rollover; an unknown old-month key is CONFLICT, not new inference. Case-insensitive UUIDs are canonicalized. Missing/malformed key is INVALID_INPUT.
+     * @example 2026-10:11111111-1111-4111-8111-111111111111
+     */
+    AiRequestKey: string;
   };
   requestBodies: never;
   headers: never;
@@ -527,6 +793,36 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+  listAgentConversations: {
+    parameters: {
+      query?: {
+        page?: components['parameters']['Page'];
+        size?: components['parameters']['Size'];
+      };
+      header: {
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Paginated own conversation summaries. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ConversationPageEnvelope'];
+        };
+      };
+      400: components['responses']['Error'];
+      401: components['responses']['Error'];
+      403: components['responses']['Error'];
+      429: components['responses']['Error'];
+      503: components['responses']['Error'];
+    };
+  };
   createAgentConversation: {
     parameters: {
       query?: never;
@@ -551,6 +847,7 @@ export interface operations {
       401: components['responses']['Error'];
       403: components['responses']['Error'];
       429: components['responses']['Error'];
+      503: components['responses']['Error'];
     };
   };
   getAgentConversation: {
@@ -587,6 +884,16 @@ export interface operations {
       query?: never;
       header: {
         'X-Farm-Id': components['parameters']['FarmContext'];
+        /**
+         * @description YYYY-MM followed by a colon and UUID. The month must be the server's current UTC month for new work. Preserve key and original input on retries, including across month rollover; an unknown old-month key is CONFLICT, not new inference. Case-insensitive UUIDs are canonicalized. Missing/malformed key is INVALID_INPUT.
+         * @example 2026-10:11111111-1111-4111-8111-111111111111
+         */
+        'Idempotency-Key': components['parameters']['AiRequestKey'];
+        /**
+         * @description Use vi or en explicitly. Unsupported languages normalize to vi; an omitted header uses the application/MVC locale.
+         * @example vi
+         */
+        'Accept-Language'?: string;
       };
       path: {
         id: components['parameters']['ConversationId'];
@@ -612,7 +919,7 @@ export interface operations {
       401: components['responses']['Error'];
       403: components['responses']['Error'];
       404: components['responses']['Error'];
-      409: components['responses']['Error'];
+      409: components['responses']['AiRequestConflict'];
       429: components['responses']['Error'];
       503: components['responses']['Error'];
     };
@@ -622,6 +929,11 @@ export interface operations {
       query?: never;
       header: {
         'X-Farm-Id': components['parameters']['FarmContext'];
+        /**
+         * @description YYYY-MM followed by a colon and UUID. The month must be the server's current UTC month for new work. Preserve key and original input on retries, including across month rollover; an unknown old-month key is CONFLICT, not new inference. Case-insensitive UUIDs are canonicalized. Missing/malformed key is INVALID_INPUT.
+         * @example 2026-10:11111111-1111-4111-8111-111111111111
+         */
+        'Idempotency-Key': components['parameters']['AiRequestKey'];
       };
       path: {
         conversationId: components['parameters']['ActionConversationId'];
@@ -647,7 +959,7 @@ export interface operations {
       401: components['responses']['Error'];
       403: components['responses']['Error'];
       404: components['responses']['Error'];
-      409: components['responses']['Error'];
+      409: components['responses']['AiRequestConflict'];
       429: components['responses']['Error'];
       503: components['responses']['Error'];
     };
@@ -683,6 +995,38 @@ export interface operations {
       403: components['responses']['Error'];
       404: components['responses']['Error'];
       409: components['responses']['Error'];
+      429: components['responses']['Error'];
+      503: components['responses']['Error'];
+    };
+  };
+  listActionProposals: {
+    parameters: {
+      query?: {
+        conversationId?: string;
+        status?: 'PENDING' | 'CONFIRMED_PENDING_EXECUTION' | 'REJECTED' | 'EXPIRED';
+        page?: number;
+        size?: number;
+      };
+      header: {
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description One page of own proposals; each item reuses the single-proposal shape plus createdAt and decidedAt. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProposalPageEnvelope'];
+        };
+      };
+      400: components['responses']['Error'];
+      401: components['responses']['Error'];
+      403: components['responses']['Error'];
       429: components['responses']['Error'];
       503: components['responses']['Error'];
     };

@@ -9,6 +9,33 @@
     'Inter', 'Helvetica Neue', Helvetica, Arial, sans-serif;
   --font-mono: 'SF Mono', 'JetBrains Mono', Menlo, Monaco, Consolas, monospace;
 
+  /* Marketing palette (primitive, fixed in both themes): the landing page and its auth forms run
+     their own light/dark switch, so they must not follow the app's semantic tokens. */
+  --color-mkt-lime: #a3e635;
+  --color-mkt-lime-soft: #bef264;
+  --color-mkt-green: #00875a;
+  --color-mkt-green-hover: #00704a;
+  --color-mkt-green-deep: #064e3b;
+  --color-mkt-ink: #111827;
+  --color-mkt-black: #0a0a0a;
+  --color-mkt-muted: #6e6e73;
+  --color-mkt-mist: #f8faf8;
+  --color-mkt-mist-2: #f1f4f1;
+  --color-mkt-snow: #f2f4f3;
+  --color-night-950: #040805;
+  --color-night-900: #060c08;
+  --color-night-875: #08120c;
+  --color-night-850: #0a1710;
+  --color-night-800: #0d2217;
+  --color-night-750: #0f261a;
+  --color-night-700: #122e1f;
+  --color-night-650: #162e20;
+  --color-night-600: #163322;
+  --color-night-550: #193324;
+  --color-night-500: #234d34;
+  --color-night-450: #235337;
+  --color-night-400: #2e5e43;
+
   /* SmartCattle Design System tokens (light theme) — https://claude.ai/artifact/VJz5MGZmgN33jbLrwEo1np */
   --color-brand: #00875a;
   --color-on-brand: #ffffff;

@@ -1,0 +1,84 @@
+import type { components as WorkerSchemas, operations } from '@/api/generated/farm-workers';
+import type { components as EntitlementSchemas } from '@/api/generated/subscription-entitlements';
+import { apiRequest, type PageResponse } from '@/api/http';
+
+// Contract: docs/api/openapi-farm-workers-v1.yaml (owner only, X-Farm-Id must equal {farmId}). A field worker
+// signs in with their phone number; email is optional. They activate with a 24-hour code / QR the owner hands
+// over, or a 24-hour email link, and set their own password.
+type Schemas = WorkerSchemas['schemas'];
+export type Worker = Schemas['Worker'];
+export type WorkerState = Schemas['WorkerState'];
+export type EmploymentType = Schemas['EmploymentType'];
+export type Gender = Schemas['Gender'];
+export type LeaveReason = Schemas['LeaveReason'];
+export type Activation = Schemas['Activation'];
+export type ActivationCode = Schemas['ActivationCode'];
+export type WorkerSummary = Schemas['WorkerSummary'];
+export type WorkerProfileInput = Schemas['WorkerProfileInput'];
+export type NewWorker = NonNullable<
+  operations['createFarmWorker']['requestBody']
+>['content']['application/json'];
+export type OffboardInput = NonNullable<
+  operations['offboardFarmWorker']['requestBody']
+>['content']['application/json'];
+export type Entitlements = EntitlementSchemas['schemas']['EntitlementView'];
+
+const base = (farmId: string) => `/farms/${farmId}/workers`;
+
+/** The farm's field workers, newest first as the server returns them (at most 50 per page). */
+export const listWorkers = (farmId: string, page = 0, size = 50) =>
+  apiRequest<PageResponse<Worker>>(base(farmId), { farmId, query: { page, size } });
+
+export const getWorker = (farmId: string, id: string) =>
+  apiRequest<Worker>(`${base(farmId)}/${id}`, { farmId });
+
+/** Last 7 days of work, open tasks and phones of one worker. */
+export const getWorkerSummary = (farmId: string, id: string) =>
+  apiRequest<WorkerSummary>(`${base(farmId)}/${id}/summary`, { farmId });
+
+/** Creates a disabled account; with CODE activation the response carries the code once. */
+export const createWorker = (farmId: string, body: NewWorker) =>
+  apiRequest<Worker>(base(farmId), { method: 'POST', farmId, body });
+
+/** Replaces the whole profile and the assigned barns. */
+export const updateWorkerProfile = (farmId: string, id: string, body: WorkerProfileInput) =>
+  apiRequest<Worker>(`${base(farmId)}/${id}/profile`, { method: 'PATCH', farmId, body });
+
+/** New 24-hour code / QR; any older link or code stops working (5 per 15 minutes). */
+export const issueActivationCode = (farmId: string, id: string) =>
+  apiRequest<ActivationCode>(`${base(farmId)}/${id}/activation-code`, { method: 'POST', farmId });
+
+/** Replaces the pending invitation with a new 24-hour email link (3 per 15 minutes). */
+export const resendInvitation = (farmId: string, id: string) =>
+  apiRequest<null>(`${base(farmId)}/${id}/invitation`, { method: 'POST', farmId });
+
+/** Ends every session and unbinds every phone; the worker signs in again with their password. */
+export const signOutWorker = (farmId: string, id: string) =>
+  apiRequest<null>(`${base(farmId)}/${id}/sign-out`, { method: 'POST', farmId });
+
+export const offboardWorker = (farmId: string, id: string, body: OffboardInput) =>
+  apiRequest<Worker>(`${base(farmId)}/${id}/offboard`, { method: 'POST', farmId, body });
+
+export const rehireWorker = (farmId: string, id: string, expectedVersion: number) =>
+  apiRequest<Worker>(`${base(farmId)}/${id}/rehire`, {
+    method: 'POST',
+    farmId,
+    body: { expectedVersion },
+  });
+
+/** Suspends or restores the worker's access to this farm; expectedVersion guards concurrent edits (409). */
+export const setWorkerActive = (
+  farmId: string,
+  id: string,
+  active: boolean,
+  expectedVersion: number,
+) =>
+  apiRequest<Worker>(`${base(farmId)}/${id}/status`, {
+    method: 'PATCH',
+    farmId,
+    body: { active, expectedVersion },
+  });
+
+/** Plan rights and usage; workerSeats counts active workers plus unexpired pending invitations. */
+export const getEntitlements = (farmId: string) =>
+  apiRequest<Entitlements>(`/farms/${farmId}/subscription/entitlements`, { farmId });

@@ -113,10 +113,12 @@ export interface paths {
     /**
      * Send a message to a conversation
      * @description The server derives the sender membership, sequence, timestamp and sent
-     *     status. Content is stripped before persistence and must contain 1 to
-     *     10,000 characters without a NUL character. A retry with the same actor,
-     *     conversation and idempotency key replays the message when content is the
-     *     same; reusing the key with different content returns 409.
+     *     status. Content is stripped, at most 10,000 characters, without NUL.
+     *     Require nonblank content or one to five READY attachment IDs owned by this
+     *     actor and scoped to this conversation. File-only messages store empty content.
+     *     A retry with the same actor, conversation, key, content and ordered IDs replays
+     *     the message; a changed payload returns 409. Binding and persistence are atomic.
+     *     Empty attachmentIds remain compatible with legacy text-only command receipts.
      */
     post: operations['sendFarmChatMessage'];
     delete?: never;
@@ -140,8 +142,13 @@ export interface components {
       initialMessage?: string | null;
     };
     MessageRequest: {
-      /** @description Stripped text content; NUL characters are rejected. */
-      content: string;
+      /** @description Require nonblank text unless attachmentIds is nonempty; NUL is rejected. */
+      content?: string | null;
+      /**
+       * @description Ordered READY files uploaded by this sender for this conversation.
+       * @default []
+       */
+      attachmentIds: string[];
     };
     Conversation: {
       /** Format: uuid */
@@ -189,6 +196,8 @@ export interface components {
       messageStatus: 'SENT';
       /** Format: date-time */
       sentAt: string;
+      /** @description Ordered bound files; always an array, including legacy messages with []. */
+      attachments: components['schemas']['FileSummary'][];
     };
     PageMetadata: {
       page: number;
@@ -240,6 +249,29 @@ export interface components {
     ErrorResponse: components['schemas']['ApiResponseBase'] & {
       /** @constant */
       success?: false;
+    };
+    FileSummary: {
+      /** Format: uuid */
+      id: string;
+      fileName: string;
+      /** @enum {string} */
+      mediaType: 'image/png' | 'image/jpeg' | 'application/pdf';
+      /** Format: int64 */
+      sizeBytes: number;
+      /** @constant */
+      state: 'BOUND';
+      /** @description Authenticated API path; may use the admin alias for support readers. */
+      downloadPath: string;
+    };
+    Envelope: {
+      success: boolean;
+      code: string;
+      message: string;
+    };
+    ErrorEnvelope: components['schemas']['Envelope'] & {
+      /** @constant */
+      success?: false;
+      data?: null;
     };
   };
   responses: {
@@ -349,6 +381,15 @@ export interface components {
       };
       content: {
         'application/json': components['schemas']['ErrorResponse'];
+      };
+    };
+    /** @description Module disabled, dependency unavailable, or bounded processing/read slots exhausted. */
+    Unavailable: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['ErrorEnvelope'];
       };
     };
   };
@@ -511,6 +552,7 @@ export interface operations {
       404: components['responses']['ConversationNotFound'];
       409: components['responses']['Conflict'];
       429: components['responses']['TooManyRequests'];
+      503: components['responses']['Unavailable'];
     };
   };
 }

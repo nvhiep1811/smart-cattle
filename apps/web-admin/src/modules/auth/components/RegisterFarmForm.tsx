@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { ApiError } from '../../../api/http';
+import { resendFarmEmail } from '../../../api/authApi';
 
 /** Onboarding needs a username ([A-Za-z0-9_.-]{3,50}); derive it from the email's local part. */
 const usernameFromEmail = (email: string) => {
@@ -13,7 +13,7 @@ const usernameFromEmail = (email: string) => {
 };
 import { useAuth } from '../../../hooks/useAuth';
 import { useLanguage } from '../../../hooks/useLanguage';
-import { ArrowRight, Eye, EyeOff } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, MailCheck } from 'lucide-react';
 
 interface RegisterFarmFormProps {
   onSwitchToLogin: () => void;
@@ -31,9 +31,11 @@ export const RegisterFarmForm: React.FC<RegisterFarmFormProps> = ({
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Registration waits for the emailed link; this holds the address it was sent to.
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [resend, setResend] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
   const { register } = useAuth();
   const { t } = useLanguage();
-  const navigate = useNavigate();
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -47,7 +49,8 @@ export const RegisterFarmForm: React.FC<RegisterFarmFormProps> = ({
         displayName: ownerName.trim() || undefined,
         farmName: farmName.trim(),
       });
-      navigate('/app', { replace: true });
+      setSentTo(email.trim());
+      setResend('idle');
     } catch (err) {
       setError(
         err instanceof ApiError && err.status === 409
@@ -61,12 +64,75 @@ export const RegisterFarmForm: React.FC<RegisterFarmFormProps> = ({
     }
   };
 
+  const sendAgain = async () => {
+    if (!sentTo) return;
+    setResend('sending');
+    try {
+      await resendFarmEmail(sentTo);
+      setResend('sent');
+    } catch {
+      setResend('error');
+    }
+  };
+
+  if (sentTo) {
+    return (
+      <div className="w-full max-w-sm sm:max-w-md mx-auto flex flex-col items-center justify-center text-center">
+        <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-mkt-green/10 text-mkt-green">
+          <MailCheck className="h-7 w-7" aria-hidden />
+        </div>
+        <h1
+          className={`text-2xl sm:text-3xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-mkt-ink'}`}
+        >
+          {t('registerCheckTitle')}
+        </h1>
+        <p className={`mt-3 text-sm leading-relaxed ${isDark ? 'text-zinc-300' : 'text-zinc-600'}`}>
+          {t('registerCheckBody').replace('{email}', sentTo)}
+        </p>
+        <p className={`mt-2 text-xs ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>
+          {t('registerCheckHint')}
+        </p>
+        <div className="mt-8 flex w-full flex-col gap-2.5">
+          <button
+            type="button"
+            onClick={() => void sendAgain()}
+            disabled={resend === 'sending'}
+            className="w-full py-3.5 px-4 rounded-2xl bg-mkt-green hover:bg-mkt-green-hover text-white font-bold text-xs sm:text-sm cursor-pointer disabled:cursor-wait disabled:opacity-70"
+          >
+            {t('registerResend')}
+          </button>
+          <button
+            type="button"
+            onClick={() => setSentTo(null)}
+            className={`w-full py-3 px-4 rounded-2xl border font-bold text-xs sm:text-sm cursor-pointer ${
+              isDark
+                ? 'border-zinc-700 text-zinc-200 hover:bg-zinc-900'
+                : 'border-zinc-200 text-zinc-700 hover:bg-zinc-50'
+            }`}
+          >
+            {t('registerChangeEmail')}
+          </button>
+        </div>
+        {resend === 'sent' && (
+          <p role="status" className="mt-4 text-xs font-medium text-mkt-green">
+            {t('registerResent')}
+          </p>
+        )}
+        {resend === 'error' && (
+          <p role="alert" className="mt-4 text-xs font-medium text-rose-600">
+            {t('registerFailed')}
+          </p>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="w-full max-w-sm sm:max-w-md mx-auto flex flex-col justify-center">
       {/* Tiêu đề chính (Chuẩn Apple Human Interface Guidelines: font-bold, thanh thoát, dấu tiếng Việt sắc nét) */}
       <div className="text-center mb-8">
         <h1
-          className={`text-2xl sm:text-3xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-[#111827]'}`}
+          className={`text-2xl sm:text-3xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-mkt-ink'}`}
         >
           {t('registerWelcome')}
         </h1>
@@ -91,10 +157,10 @@ export const RegisterFarmForm: React.FC<RegisterFarmFormProps> = ({
             onChange={(e) => setFarmName(e.target.value)}
             required
             placeholder={t('farmNamePlaceholder')}
-            className={`w-full px-4 py-3.5 rounded-2xl text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#00875a] transition-all ${
+            className={`w-full px-4 py-3.5 rounded-2xl text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-mkt-green transition-all ${
               isDark
                 ? 'bg-zinc-900 border border-zinc-700 text-white placeholder-zinc-500'
-                : 'bg-zinc-50 border border-zinc-200 text-[#111827] placeholder-zinc-400 focus:bg-white'
+                : 'bg-zinc-50 border border-zinc-200 text-mkt-ink placeholder-zinc-400 focus:bg-white'
             }`}
           />
         </div>
@@ -111,10 +177,10 @@ export const RegisterFarmForm: React.FC<RegisterFarmFormProps> = ({
             onChange={(e) => setOwnerName(e.target.value)}
             required
             placeholder={t('ownerNamePlaceholder')}
-            className={`w-full px-4 py-3.5 rounded-2xl text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#00875a] transition-all ${
+            className={`w-full px-4 py-3.5 rounded-2xl text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-mkt-green transition-all ${
               isDark
                 ? 'bg-zinc-900 border border-zinc-700 text-white placeholder-zinc-500'
-                : 'bg-zinc-50 border border-zinc-200 text-[#111827] placeholder-zinc-400 focus:bg-white'
+                : 'bg-zinc-50 border border-zinc-200 text-mkt-ink placeholder-zinc-400 focus:bg-white'
             }`}
           />
         </div>
@@ -131,10 +197,10 @@ export const RegisterFarmForm: React.FC<RegisterFarmFormProps> = ({
             onChange={(e) => setEmail(e.target.value)}
             required
             placeholder={t('emailPlaceholder')}
-            className={`w-full px-4 py-3.5 rounded-2xl text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#00875a] transition-all ${
+            className={`w-full px-4 py-3.5 rounded-2xl text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-mkt-green transition-all ${
               isDark
                 ? 'bg-zinc-900 border border-zinc-700 text-white placeholder-zinc-500'
-                : 'bg-zinc-50 border border-zinc-200 text-[#111827] placeholder-zinc-400 focus:bg-white'
+                : 'bg-zinc-50 border border-zinc-200 text-mkt-ink placeholder-zinc-400 focus:bg-white'
             }`}
           />
         </div>
@@ -152,10 +218,10 @@ export const RegisterFarmForm: React.FC<RegisterFarmFormProps> = ({
               onChange={(e) => setPassword(e.target.value)}
               required
               placeholder="••••••••"
-              className={`w-full pl-4 pr-11 py-3.5 rounded-2xl text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#00875a] transition-all ${
+              className={`w-full pl-4 pr-11 py-3.5 rounded-2xl text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-mkt-green transition-all ${
                 isDark
                   ? 'bg-zinc-900 border border-zinc-700 text-white placeholder-zinc-500'
-                  : 'bg-zinc-50 border border-zinc-200 text-[#111827] placeholder-zinc-400 focus:bg-white'
+                  : 'bg-zinc-50 border border-zinc-200 text-mkt-ink placeholder-zinc-400 focus:bg-white'
               }`}
             />
             <button
@@ -168,7 +234,7 @@ export const RegisterFarmForm: React.FC<RegisterFarmFormProps> = ({
           </div>
         </div>
 
-        {/* Nút Đăng Ký bình thường (Màu xanh ngọc #00875a) */}
+        {/* Nút Đăng Ký bình thường (màu mkt-green) */}
         {error && (
           <p role="alert" className="text-xs sm:text-sm font-medium text-rose-600">
             {error}
@@ -179,7 +245,7 @@ export const RegisterFarmForm: React.FC<RegisterFarmFormProps> = ({
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full py-3.5 px-4 rounded-2xl bg-[#00875a] hover:bg-[#00704a] text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer active:scale-[0.98]"
+            className="w-full py-3.5 px-4 rounded-2xl bg-mkt-green hover:bg-mkt-green-hover text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer active:scale-[0.98]"
           >
             <span>{isLoading ? t('creating') : t('registerBtn')}</span>
             <ArrowRight className="w-4 h-4" />
@@ -194,7 +260,7 @@ export const RegisterFarmForm: React.FC<RegisterFarmFormProps> = ({
           <button
             type="button"
             onClick={onSwitchToLogin}
-            className="font-bold text-[#00875a] hover:underline cursor-pointer ml-1"
+            className="font-bold text-mkt-green hover:underline cursor-pointer ml-1"
           >
             {t('loginNow')}
           </button>

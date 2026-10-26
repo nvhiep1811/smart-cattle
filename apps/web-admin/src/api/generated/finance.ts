@@ -43,7 +43,7 @@ export interface paths {
     };
     /**
      * Assess FCR for a production batch
-     * @description Only the farm owner may read this nonfinancial metric. Historical [from,to), maximum 366 days. Only ACTIVE batch feed counts, never barn inference. Exact boundary weights and stable known membership required. Returns 200 with null ratio and reasons when ineligible; does not invent missing samples.
+     * @description Active farm owners and workers may read this nonfinancial metric within their farm. Confirmation and PDF/XLSX exports remain owner-only. Historical [from,to), maximum 366 days. Only ACTIVE batch feed counts, never barn inference. Exact boundary weights and stable known membership required. Returns 200 with null ratio and reasons when ineligible; does not invent missing samples or confirm completeness.
      */
     get: operations['assessBatchFcr'];
     put?: never;
@@ -353,7 +353,7 @@ export interface components {
         'application/json': components['schemas']['ErrorResponse'];
       };
     };
-    /** @description Insufficient role/farm membership, or PASSWORD_CHANGE_REQUIRED for accounts still using a temporary password */
+    /** @description Insufficient role or farm membership */
     Forbidden: {
       headers: {
         [name: string]: unknown;

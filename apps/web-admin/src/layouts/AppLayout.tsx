@@ -8,12 +8,16 @@ import { TenantSidebar } from './tenant/TenantSidebar';
  * Pages rebuilt on the design tokens (light/dark, full-bleed panes). Every other tenant page is still a
  * dark mock and keeps its own dark, padded frame until it is rebuilt.
  */
-const TOKEN_PAGES = ['/app/support', '/app/barns'];
+const TOKEN_PAGES = ['/app/support', '/app/barns', '/app/staff'];
+/** Pages under these prefixes use the tokens too, while the prefix page itself has not moved yet. */
+const TOKEN_CHILD_PAGES = ['/app/cattle/'];
 
 export const AppLayout: React.FC = () => {
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
-  const tokenPage = TOKEN_PAGES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  const tokenPage =
+    TOKEN_PAGES.some((p) => pathname === p || pathname.startsWith(`${p}/`)) ||
+    TOKEN_CHILD_PAGES.some((p) => pathname.startsWith(p));
 
   return (
     <ThemeProvider>

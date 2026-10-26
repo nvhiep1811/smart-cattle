@@ -23,6 +23,10 @@ export interface paths {
      *     For WORK_TASK_* operations, entityId is the task ID. Queue start -> progress
      *     -> complete with monotonically increasing expectedVersion; stop/refetch on
      *     failure. Reassignment revokes an old worker's access even to a replay receipt.
+     *     VACCINATION_RECORD_CREATE optionally carries executionSessionId from the clinical
+     *     request schema. A valid delayed actual remains LATE after cohort freeze; it does
+     *     not reroll samples or alter the frozen cohort. Review/evidence/resolution commands
+     *     are online-only and are not added to the SyncPush type allowlist.
      */
     post: operations['pushOfflineOperations'];
     delete?: never;
@@ -132,6 +136,11 @@ export interface components {
     };
     /** @description scheduleId and targetId are an optional pair and must match the selected farm and cattle. Direct member recording is permitted. Scheduled recording requires owner or assigned worker. Active cattle, intake lower bound and nonfuture actual time are rechecked. Duplicate target records conflict even with a new idempotency key. */
     VaccinationRecordRequest: {
+      /**
+       * Format: uuid
+       * @description Optional same-farm execution session. Omit for legacy/ad-hoc recording; absent/null preserves the old request hash shape. Must match scope/assignee/product context. Delayed actuals after freeze are saved as LATE, not silently added to the cohort.
+       */
+      executionSessionId?: string | null;
       /** Format: uuid */
       cattleId: string;
       scheduleId?: string | null;

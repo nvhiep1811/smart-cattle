@@ -49,7 +49,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSwitchToRegister, isDark
       {/* Tiêu đề chính (Chuẩn Apple Human Interface Guidelines: font-bold, thanh thoát, dấu tiếng Việt sắc nét) */}
       <div className="text-center mb-8">
         <h1
-          className={`text-2xl sm:text-3xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-[#111827]'}`}
+          className={`text-2xl sm:text-3xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-mkt-ink'}`}
         >
           {t('loginWelcome')}
         </h1>
@@ -76,10 +76,10 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSwitchToRegister, isDark
             onChange={(e) => setEmail(e.target.value)}
             required
             placeholder={t('emailPlaceholder')}
-            className={`w-full px-4 py-3.5 rounded-2xl text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#00875a] transition-all ${
+            className={`w-full px-4 py-3.5 rounded-2xl text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-mkt-green transition-all ${
               isDark
                 ? 'bg-zinc-900 border border-zinc-700 text-white placeholder-zinc-500'
-                : 'bg-zinc-50 border border-zinc-200 text-[#111827] placeholder-zinc-400 focus:bg-white'
+                : 'bg-zinc-50 border border-zinc-200 text-mkt-ink placeholder-zinc-400 focus:bg-white'
             }`}
           />
         </div>
@@ -99,10 +99,10 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSwitchToRegister, isDark
               onChange={(e) => setPassword(e.target.value)}
               required
               placeholder="••••••••"
-              className={`w-full pl-4 pr-11 py-3.5 rounded-2xl text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#00875a] transition-all ${
+              className={`w-full pl-4 pr-11 py-3.5 rounded-2xl text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-mkt-green transition-all ${
                 isDark
                   ? 'bg-zinc-900 border border-zinc-700 text-white placeholder-zinc-500'
-                  : 'bg-zinc-50 border border-zinc-200 text-[#111827] placeholder-zinc-400 focus:bg-white'
+                  : 'bg-zinc-50 border border-zinc-200 text-mkt-ink placeholder-zinc-400 focus:bg-white'
               }`}
             />
             <button
@@ -124,14 +124,14 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSwitchToRegister, isDark
               type="checkbox"
               checked={rememberMe}
               onChange={(e) => setRememberMe(e.target.checked)}
-              className="rounded border-zinc-300 text-[#00875a] focus:ring-[#00875a] cursor-pointer"
+              className="rounded border-zinc-300 text-mkt-green focus:ring-mkt-green cursor-pointer"
             />
             <span>{t('rememberMe')}</span>
           </label>
           <a
             href="#forgot"
             onClick={(e) => e.preventDefault()}
-            className="text-[#00875a] font-semibold hover:underline"
+            className="text-mkt-green font-semibold hover:underline"
           >
             {t('forgotPassword')}
           </a>
@@ -143,12 +143,12 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSwitchToRegister, isDark
           </p>
         )}
 
-        {/* Nút Đăng Nhập bình thường (Màu đen #111827) */}
+        {/* Nút Đăng Nhập bình thường (màu mkt-ink) */}
         <div className="pt-2">
           <button
             type="submit"
             disabled={isLoading}
-            className="w-full py-3.5 px-4 rounded-2xl bg-[#111827] hover:bg-black text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer active:scale-[0.98]"
+            className="w-full py-3.5 px-4 rounded-2xl bg-mkt-ink hover:bg-black text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer active:scale-[0.98]"
           >
             <LogIn className="w-4 h-4" />
             <span>{isLoading ? t('loggingIn') : t('loginBtn')}</span>
@@ -163,7 +163,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSwitchToRegister, isDark
           <button
             type="button"
             onClick={onSwitchToRegister}
-            className="font-bold text-[#00875a] hover:underline cursor-pointer ml-1"
+            className="font-bold text-mkt-green hover:underline cursor-pointer ml-1"
           >
             {t('registerNow')}
           </button>

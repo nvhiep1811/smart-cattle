@@ -53,7 +53,7 @@ export interface paths {
     head?: never;
     /**
      * Activate or disable an account (SUPER_ADMIN only)
-     * @description Cannot disable self. Requires the version returned by GET. A stale version or unchanged state returns 409. Every successful change revokes refresh sessions and advances tokenVersion, so reactivation does not revive old access/refresh tokens. Does not change roles or farm memberships.
+     * @description Cannot disable self. Requires the version returned by GET. A stale version or unchanged state returns 409. Every successful change revokes refresh sessions and advances tokenVersion, so reactivation does not revive old access/refresh tokens. Does not change roles or farm memberships. Enabling an account in ENFORCE checks positive worker-seat deltas across its active memberships under ordered farm locks. Exhaustion returns 409 SUBSCRIPTION_LIMIT_EXCEEDED and unresolved policy returns 503 SUBSCRIPTION_POLICY_UNAVAILABLE; the whole activation rolls back. Disabling remains available and does not delete farm data.
      */
     patch: operations['changePlatformAccountStatus'];
     trace?: never;
@@ -111,6 +111,15 @@ export interface components {
     };
     /** @description Authentication required or expired */
     Unauthorized: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['ErrorResponse'];
+      };
+    };
+    /** @description External service unavailable */
+    ExternalUnavailable: {
       headers: {
         [name: string]: unknown;
       };
@@ -240,13 +249,14 @@ export interface operations {
         };
         content?: never;
       };
-      /** @description Self-disable */
+      /** @description Self-disable, stale version, unchanged state or SUBSCRIPTION_LIMIT_EXCEEDED */
       409: {
         headers: {
           [name: string]: unknown;
         };
         content?: never;
       };
+      503: components['responses']['ExternalUnavailable'];
     };
   };
 }

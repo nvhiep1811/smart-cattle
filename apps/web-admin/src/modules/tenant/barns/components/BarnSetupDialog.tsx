@@ -1,5 +1,8 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
-import { Minus, Plus, TriangleAlert, X } from 'lucide-react';
+import React, { useId, useState } from 'react';
+import { Button } from '@/components/ui/Button';
+import { Dialog } from '@/components/ui/Dialog';
+import { closeDialog } from '@/components/ui/dialogActions';
+import { Minus, Plus, TriangleAlert } from 'lucide-react';
 import { ApiError } from '@/api/http';
 import type { BarnLayoutType, BarnPurpose, BarnSummary } from '@/api/tenant/barns';
 import { useAreaNorms, useSaveBarn } from '@/hooks/queries/tenant/useBarns';
@@ -150,7 +153,6 @@ interface BarnSetupDialogProps {
  * capacity, warnings and a preview of the plan. The dialog keeps one size whatever the choices.
  */
 export const BarnSetupDialog: React.FC<BarnSetupDialogProps> = ({ barn, onClose }) => {
-  const dialog = useRef<HTMLDialogElement>(null);
   const norms = useAreaNorms();
   const save = useSaveBarn();
   const layout = barn?.layout;
@@ -167,10 +169,6 @@ export const BarnSetupDialog: React.FC<BarnSetupDialogProps> = ({ barn, onClose 
     layout?.slotsPerRow ?? Math.max(1, Math.ceil((barn?.capacity ?? 20) / 2)),
   );
   const [groupCapacity, setGroupCapacity] = useState<number | null>(barn ? barn.capacity : null);
-
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
 
   const norm = norms.data?.find((n) => n.purpose === purpose)?.areaPerHeadM2 ?? null;
   const area = length != null && width != null ? Math.round(length * width * 100) / 100 : null;
@@ -202,7 +200,7 @@ export const BarnSetupDialog: React.FC<BarnSetupDialogProps> = ({ barn, onClose 
           },
         },
       });
-      dialog.current?.close();
+      onClose();
     } catch {
       // Shown in the footer from save.error; the form keeps its values.
     }
@@ -227,204 +225,181 @@ export const BarnSetupDialog: React.FC<BarnSetupDialogProps> = ({ barn, onClose 
   );
 
   return (
-    <dialog
-      ref={dialog}
+    <Dialog
+      title={<>{barn ? 'Thiết lập chuồng' : 'Thêm chuồng'}</>}
+      description={
+        <>
+          {barn ? (
+            <>
+              {barn.name} · đang có <strong className="text-ink">{occupancy} con</strong>
+            </>
+          ) : (
+            'Chuồng mới chưa có bò.'
+          )}
+        </>
+      }
       onClose={onClose}
-      aria-labelledby="barn-setup-h"
-      className="m-auto h-[min(760px,calc(100dvh-32px))] w-[min(960px,calc(100vw-32px))] overflow-hidden rounded-[20px] border border-line bg-surface p-0 text-ink shadow-[0_32px_64px_-24px_rgba(0,0,0,0.45)] backdrop:bg-black/40"
-    >
-      <form onSubmit={(e) => void submit(e)} className="flex h-full flex-col">
-        <header className="flex shrink-0 items-start justify-between gap-4 border-b border-line px-6 pb-4 pt-5">
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <h2
-              id="barn-setup-h"
-              className="m-0 text-xl font-black leading-[26px] tracking-[-0.02em]"
-            >
-              {barn ? 'Thiết lập chuồng' : 'Thêm chuồng'}
-            </h2>
-            <span className="truncate text-[13px] leading-[18px] text-ink-muted">
-              {barn ? (
-                <>
-                  {barn.name} · đang có <strong className="text-ink">{occupancy} con</strong>
-                </>
-              ) : (
-                'Chuồng mới chưa có bò.'
-              )}
-            </span>
-          </div>
-          <button
-            type="button"
-            aria-label="Đóng"
-            onClick={() => dialog.current?.close()}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] text-ink-muted cursor-pointer hover:bg-surface-sunken hover:text-ink"
-          >
-            <X className="h-[18px] w-[18px]" aria-hidden />
-          </button>
-        </header>
-
-        <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto md:grid-cols-[400px_minmax(0,1fr)] md:overflow-hidden">
-          <div className="flex flex-col gap-[18px] border-line px-6 py-5 md:overflow-y-auto md:border-r">
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="barn-name" className="text-xs font-bold leading-4 text-ink">
-                Tên chuồng
-              </label>
-              <input
-                id="barn-name"
-                required
-                maxLength={150}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Ví dụ: Chuồng A - Bò vỗ béo"
-                className="h-[38px] rounded-[10px] border border-line-strong bg-surface px-3 text-sm font-semibold text-ink placeholder:font-medium placeholder:text-ink-placeholder focus:border-focus focus:outline-none focus:ring-2 focus:ring-focus/25"
-              />
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <Segmented
-                legend="Kiểu chuồng"
-                name="layout"
-                options={LAYOUTS}
-                value={type}
-                onChange={setType}
-                columns={3}
-              />
-              <span className="text-xs leading-4 text-ink-muted">
-                {LAYOUTS.find((l) => l.key === type)?.hint}
-              </span>
-            </div>
-
-            <Segmented
-              legend="Loại bò"
-              name="purpose"
-              options={PURPOSES}
-              value={purpose}
-              onChange={setPurpose}
-              columns={4}
-              detail={(key) => {
-                const n = norms.data?.find((x) => x.purpose === key)?.areaPerHeadM2;
-                return n != null ? `${decimal(n)} m²/con` : null;
-              }}
-            />
-
-            <div className="grid grid-cols-2 gap-3">
-              <NumberField
-                label="Chiều dài"
-                unit="m"
-                value={length}
-                onChange={setLength}
-                step={1}
-                min={1}
-                placeholder="20"
-              />
-              <NumberField
-                label="Chiều rộng"
-                unit="m"
-                value={width}
-                onChange={setWidth}
-                step={1}
-                min={1}
-                placeholder="8"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3" aria-disabled={!slotted}>
-              <NumberField
-                label="Số dãy"
-                unit="dãy"
-                value={rows}
-                onChange={(v) => setRows(v ?? 1)}
-                min={1}
-                max={20}
-                disabled={!slotted}
-              />
-              <NumberField
-                label="Ô mỗi dãy"
-                unit="ô"
-                value={perRow}
-                onChange={(v) => setPerRow(v ?? 1)}
-                min={1}
-                max={200}
-                disabled={!slotted}
-              />
-            </div>
-
-            <NumberField
-              label={slotted ? 'Sức chứa (= dãy × ô)' : 'Sức chứa'}
-              unit="con"
-              value={slotted ? capacity : groupCapacity}
-              onChange={setGroupCapacity}
-              min={0}
-              max={5000}
-              disabled={slotted}
-              placeholder={byArea != null ? String(byArea) : undefined}
-            />
-          </div>
-
-          <div className="flex min-h-0 flex-col gap-4 bg-ground px-6 py-5">
-            <div className="grid grid-cols-3 gap-2.5">
-              {tile('Diện tích', area != null ? decimal(area) : '—', 'm²')}
-              {tile('Theo diện tích', byArea ?? '—', 'con')}
-              {tile('Sức chứa', capacity, 'con', true)}
-            </div>
-            {sizeHalf && (
-              <p
-                role="status"
-                className="m-0 rounded-[10px] bg-surface-sunken px-3 py-2.5 text-xs font-semibold text-ink-muted"
-              >
-                Nhập cả chiều dài và chiều rộng, hoặc để trống cả hai.
-              </p>
-            )}
-            {over && (
-              <p
-                role="status"
-                className="m-0 flex items-center gap-2 rounded-[10px] bg-[color-mix(in_srgb,#f59e0b_14%,var(--color-surface))] px-3 py-2.5 text-xs font-bold text-warning"
-              >
-                <TriangleAlert className="h-4 w-4 shrink-0" aria-hidden />
-                {capacity} chỗ vượt định mức diện tích ({byArea} con). Nên giảm sức chứa hoặc nới
-                chuồng.
-              </p>
-            )}
-            {under && (
-              <p
-                role="alert"
-                className="m-0 flex items-center gap-2 rounded-[10px] bg-[color-mix(in_srgb,var(--color-danger)_10%,var(--color-surface))] px-3 py-2.5 text-xs font-bold text-danger"
-              >
-                <TriangleAlert className="h-4 w-4 shrink-0" aria-hidden />
-                Sức chứa {capacity} thấp hơn {occupancy} con đang ở. Chuyển bớt bò trước khi lưu.
-              </p>
-            )}
-            <div className="relative flex min-h-[200px] flex-1 flex-col justify-center overflow-hidden rounded-[14px] border border-line bg-surface bg-[linear-gradient(color-mix(in_srgb,var(--color-ink)_4.5%,transparent)_1px,transparent_1px),linear-gradient(90deg,color-mix(in_srgb,var(--color-ink)_4.5%,transparent)_1px,transparent_1px)] bg-[size:24px_24px] p-[18px]">
-              <BarnPlan
-                capacity={capacity}
-                occupancy={occupancy}
-                slotsPerRow={slotted ? perRow : null}
-              />
-            </div>
-          </div>
-        </div>
-
-        <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-line px-6 py-3.5">
+      width="960px"
+      height="min(760px, calc(100dvh - 32px))"
+      as="form"
+      onSubmit={(e) => void submit(e)}
+      bodyFlush
+      footer={
+        <div className="flex w-full items-center justify-end gap-2">
           {save.error != null && (
             <p role="alert" className="m-0 mr-auto text-xs font-semibold text-danger">
               {errorText(save.error)}
             </p>
           )}
-          <button
-            type="button"
-            onClick={() => dialog.current?.close()}
-            className="h-9 rounded-[10px] border border-line-strong px-3.5 text-[13px] font-bold text-ink cursor-pointer hover:bg-surface-sunken"
-          >
+          <Button variant="secondary" size="compact" onClick={closeDialog}>
             Huỷ
-          </button>
-          <button
-            type="submit"
-            disabled={!canSave}
-            className="h-9 rounded-[10px] bg-brand px-4 text-[13px] font-bold text-on-brand cursor-pointer hover:enabled:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"
-          >
+          </Button>
+          <Button type="submit" variant="brand" size="compact" disabled={!canSave}>
             {save.isPending ? 'Đang lưu…' : barn ? 'Lưu thiết lập' : 'Thêm chuồng'}
-          </button>
-        </footer>
-      </form>
-    </dialog>
+          </Button>
+        </div>
+      }
+    >
+      <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto md:grid-cols-[400px_minmax(0,1fr)] md:overflow-hidden">
+        <div className="flex flex-col gap-[18px] border-line px-6 py-5 md:overflow-y-auto md:border-r">
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="barn-name" className="text-xs font-bold leading-4 text-ink">
+              Tên chuồng
+            </label>
+            <input
+              id="barn-name"
+              required
+              maxLength={150}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Ví dụ: Chuồng A - Bò vỗ béo"
+              className="h-[38px] rounded-[10px] border border-line-strong bg-surface px-3 text-sm font-semibold text-ink placeholder:font-medium placeholder:text-ink-placeholder focus:border-focus focus:outline-none focus:ring-2 focus:ring-focus/25"
+            />
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <Segmented
+              legend="Kiểu chuồng"
+              name="layout"
+              options={LAYOUTS}
+              value={type}
+              onChange={setType}
+              columns={3}
+            />
+            <span className="text-xs leading-4 text-ink-muted">
+              {LAYOUTS.find((l) => l.key === type)?.hint}
+            </span>
+          </div>
+
+          <Segmented
+            legend="Loại bò"
+            name="purpose"
+            options={PURPOSES}
+            value={purpose}
+            onChange={setPurpose}
+            columns={4}
+            detail={(key) => {
+              const n = norms.data?.find((x) => x.purpose === key)?.areaPerHeadM2;
+              return n != null ? `${decimal(n)} m²/con` : null;
+            }}
+          />
+
+          <div className="grid grid-cols-2 gap-3">
+            <NumberField
+              label="Chiều dài"
+              unit="m"
+              value={length}
+              onChange={setLength}
+              step={1}
+              min={1}
+              placeholder="20"
+            />
+            <NumberField
+              label="Chiều rộng"
+              unit="m"
+              value={width}
+              onChange={setWidth}
+              step={1}
+              min={1}
+              placeholder="8"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3" aria-disabled={!slotted}>
+            <NumberField
+              label="Số dãy"
+              unit="dãy"
+              value={rows}
+              onChange={(v) => setRows(v ?? 1)}
+              min={1}
+              max={20}
+              disabled={!slotted}
+            />
+            <NumberField
+              label="Ô mỗi dãy"
+              unit="ô"
+              value={perRow}
+              onChange={(v) => setPerRow(v ?? 1)}
+              min={1}
+              max={200}
+              disabled={!slotted}
+            />
+          </div>
+
+          <NumberField
+            label={slotted ? 'Sức chứa (= dãy × ô)' : 'Sức chứa'}
+            unit="con"
+            value={slotted ? capacity : groupCapacity}
+            onChange={setGroupCapacity}
+            min={0}
+            max={5000}
+            disabled={slotted}
+            placeholder={byArea != null ? String(byArea) : undefined}
+          />
+        </div>
+
+        <div className="flex min-h-0 flex-col gap-4 bg-ground px-6 py-5">
+          <div className="grid grid-cols-3 gap-2.5">
+            {tile('Diện tích', area != null ? decimal(area) : '—', 'm²')}
+            {tile('Theo diện tích', byArea ?? '—', 'con')}
+            {tile('Sức chứa', capacity, 'con', true)}
+          </div>
+          {sizeHalf && (
+            <p
+              role="status"
+              className="m-0 rounded-[10px] bg-surface-sunken px-3 py-2.5 text-xs font-semibold text-ink-muted"
+            >
+              Nhập cả chiều dài và chiều rộng, hoặc để trống cả hai.
+            </p>
+          )}
+          {over && (
+            <p
+              role="status"
+              className="m-0 flex items-center gap-2 rounded-[10px] bg-[color-mix(in_srgb,#f59e0b_14%,var(--color-surface))] px-3 py-2.5 text-xs font-bold text-warning"
+            >
+              <TriangleAlert className="h-4 w-4 shrink-0" aria-hidden />
+              {capacity} chỗ vượt định mức diện tích ({byArea} con). Nên giảm sức chứa hoặc nới
+              chuồng.
+            </p>
+          )}
+          {under && (
+            <p
+              role="alert"
+              className="m-0 flex items-center gap-2 rounded-[10px] bg-[color-mix(in_srgb,var(--color-danger)_10%,var(--color-surface))] px-3 py-2.5 text-xs font-bold text-danger"
+            >
+              <TriangleAlert className="h-4 w-4 shrink-0" aria-hidden />
+              Sức chứa {capacity} thấp hơn {occupancy} con đang ở. Chuyển bớt bò trước khi lưu.
+            </p>
+          )}
+          <div className="relative flex min-h-[200px] flex-1 flex-col justify-center overflow-hidden rounded-[14px] border border-line bg-surface bg-[linear-gradient(color-mix(in_srgb,var(--color-ink)_4.5%,transparent)_1px,transparent_1px),linear-gradient(90deg,color-mix(in_srgb,var(--color-ink)_4.5%,transparent)_1px,transparent_1px)] bg-[size:24px_24px] p-[18px]">
+            <BarnPlan
+              capacity={capacity}
+              occupancy={occupancy}
+              slotsPerRow={slotted ? perRow : null}
+            />
+          </div>
+        </div>
+      </div>
+    </Dialog>
   );
 };

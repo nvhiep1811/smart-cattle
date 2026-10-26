@@ -236,7 +236,7 @@ export interface paths {
     put?: never;
     /**
      * Create actual care records
-     * @description Owner or worker within tenant and assignment scope.
+     * @description Owner or worker within tenant and assignment scope. For cattle-scoped records, performedAt must not precede the cattle intake date; the same date is valid. Invalid requests return 400 INVALID_INPUT without creating a record or reserving the idempotency key. The same rule applies to CARE_RECORD_CREATE through Sync.
      */
     post: operations['createCareRecord'];
     delete?: never;
@@ -426,6 +426,128 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/work-tasks/availability': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Owner-only advisory team availability
+     * @description Half-open windows; no reservation. Search<=31days; full-width suggestion; display cap50 does not weaken decisions. Unknown legacy/reopened work=>UNVERIFIED and nextFreeStart=null. Editing fields must be paired and owned; excludes only that source, never its round siblings. Released occurrences excluded; daily future rules retained. Commands recheck under farm lock.
+     */
+    get: operations['getWorkAvailability'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-tasks/execution-rounds': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Owner groups2..20 compatible feeding sources
+     * @description Identical explicit rules; target assignee required. Effective date preserves prior history. All expected plan versions required. No allowParallel. Atomic farm transaction and receipt; untouched future tasks only.
+     */
+    post: operations['createFeedingExecutionRound'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-tasks/execution-rounds/{id}': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    /**
+     * Owner refetches round and current child plan versions
+     * @description Needed after reload or409 before group/split. Farm-scoped; split round may have no currently attached plans.
+     */
+    get: operations['getFeedingExecutionRound'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-tasks/execution-rounds/{id}/split': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Owner splits every child as one atomic plan
+     * @description Expected round and child versions required; all current children exactly once, including cancelled children. A cancelled child's placement must keep its original assignee, clock and duration: it is detached only, never resurrected or materialized. Active children receive the requested placements. Effective date preserves prior history. Reject overlapping active placements, performed work and reused terminal historical identity. No partial split.
+     */
+    post: operations['splitFeedingExecutionRound'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-tasks/time-plans/{sourceType}/{sourceId}': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        sourceType: 'STANDALONE' | 'FEEDING' | 'CARE' | 'VACCINATION';
+        sourceId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Owner explicitly repairs legacy or reopened work timing
+     * @description No guessed legacy duration or vaccination midnight. Time plan version0 only when no plan exists, not when task lifecycle version is absent. Terminal snapshots immutable; duplicate receipt does not reserve twice.
+     */
+    patch: operations['repairWorkTimePlan'];
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -451,6 +573,9 @@ export interface components {
         matchedSchedules: number;
         matchedOccurrences: number;
         createdTasks: number;
+        issuesTotal?: number;
+        diagnosticsTruncated?: boolean;
+        diagnostics?: components['schemas']['WorkTimeDiagnostic'][];
       };
     };
     /** @description For unit kg (case-insensitive, trimmed), omitted kgPerUnit defaults to 1; a supplied factor other than 1 is rejected. Other units require a positive factor when supplied, otherwise kilograms remain unknown. */
@@ -501,6 +626,7 @@ export interface components {
       /** @enum {string} */
       frequency: 'ONCE' | 'DAILY';
       assignedMembershipId?: string | null;
+      durationMinutes: number;
     };
     /** @description Owner-only. Completed history cannot be rewritten. Omitted/null fields retain prior values unless explicitly supported; use a replacement schedule for incompatible changes. */
     FeedSchedulePatch: {
@@ -518,6 +644,12 @@ export interface components {
       assignedMembershipId?: string | null;
       /** @enum {string} */
       status?: 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+      durationMinutes?: number;
+      /**
+       * Format: int64
+       * @description Required only for timing/assignment changes. Distinct from task lifecycle version; legacy missing plan starts at0.
+       */
+      expectedTimePlanVersion?: number;
     };
     FeedSchedule: {
       /** Format: uuid */
@@ -544,6 +676,11 @@ export interface components {
       status: 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
       /** Format: date-time */
       updatedAt?: string;
+      durationMinutes?: number | null;
+      /** Format: int64 */
+      timePlanVersion?: number | null;
+      /** Format: uuid */
+      executionRoundId?: string | null;
     };
     /** @description Exactly one non-null barnId or productionBatchId is required. References must belong to the selected farm. scheduleId and occurrenceAt must be provided together for scheduled recordings; scope and feed type must match the schedule. */
     FeedLogRequest: {
@@ -600,6 +737,7 @@ export interface components {
       /** @enum {string} */
       priority: 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT';
       assignedMembershipId?: string | null;
+      durationMinutes: number;
     };
     /** @description Owner-only. Completed history cannot be rewritten. Omitted/null fields retain prior values unless explicitly supported; use a replacement schedule for incompatible changes. */
     CareSchedulePatch: {
@@ -613,6 +751,12 @@ export interface components {
       assignedMembershipId?: string | null;
       /** @enum {string} */
       status?: 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+      durationMinutes?: number;
+      /**
+       * Format: int64
+       * @description Required only for timing/assignment changes. Distinct from task lifecycle version; legacy missing plan starts at0.
+       */
+      expectedTimePlanVersion?: number;
     };
     CareSchedule: {
       /** Format: uuid */
@@ -635,6 +779,9 @@ export interface components {
       status: 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
       /** Format: date-time */
       updatedAt?: string;
+      durationMinutes?: number | null;
+      /** Format: int64 */
+      timePlanVersion?: number | null;
     };
     /** @description Exactly one non-null barnId or cattleId is required. */
     CareRecordRequest: {
@@ -647,7 +794,14 @@ export interface components {
       result: string;
       note?: string | null;
     };
+    /** @description Current projection; voided actuals remain readable as history. Current Owner corrects/voids through explicit clinical commands. */
     CareRecord: {
+      /** @enum {string} */
+      recordStatus: 'ACTIVE' | 'VOIDED';
+      /** Format: int64 */
+      recordVersion: number;
+      /** Format: date-time */
+      updatedAt: string;
       /** Format: uuid */
       id: string;
       /** Format: uuid */
@@ -703,6 +857,24 @@ export interface components {
       /** @description Local business date-time without offset */
       completedAt?: string | null;
       version: number;
+      /** Format: uuid */
+      timeSlotId?: string | null;
+      /** @enum {string} */
+      timingState?: 'UNSCHEDULED' | 'RESERVED' | 'RELEASED' | 'REPLAN_REQUIRED';
+      /** @description Business-local time without offset, microsecond precision, year1..9999. */
+      plannedStartsAt?: string | null;
+      /** @description Business-local time without offset, microsecond precision, year1..9999. */
+      plannedEndsAt?: string | null;
+      /** Format: int64 */
+      timePlanVersion?: number | null;
+      /** Format: uuid */
+      executionRoundId?: string | null;
+      /** @description Computed only on online GET/list for nonterminal tasks; absent in receipts/Sync. */
+      deadlineOverdue?: boolean | null;
+      /** @description IN_PROGRESS past planned end. A warning, not an automatic extension or denial of actual records. */
+      executionOverrun?: boolean | null;
+      /** @description Business-local time without offset, microsecond precision, year1..9999. */
+      evaluatedAt?: string | null;
     };
     FeedTypeEnvelope: components['schemas']['ApiResponse'] & {
       data?: components['schemas']['FeedType'];
@@ -785,6 +957,8 @@ export interface components {
       priority: 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT';
       /** Format: uuid */
       assignedMembershipId: string;
+      /** @description Exclusive planned end, after scheduledAt and at most24h. Independent of dueAt deadline. */
+      busyUntil: string;
     };
     WorkTaskPatchRequest: {
       expectedVersion: number;
@@ -799,6 +973,8 @@ export interface components {
       priority?: 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT';
       /** Format: uuid */
       assignedMembershipId?: string;
+      /** @description Exclusive planned end; omit to retain known end. Explicit window required when changing a legacy unknown assignment. */
+      busyUntil?: string;
     };
     WorkTaskVersionRequest: {
       expectedVersion: number;
@@ -830,6 +1006,171 @@ export interface components {
         };
       };
     };
+    WorkTimeSource: {
+      /** @enum {string} */
+      type: 'STANDALONE' | 'FEEDING' | 'CARE' | 'VACCINATION';
+      /** Format: uuid */
+      id: string;
+    };
+    WorkTimeWindow: {
+      /** @description Business-local time without offset, microsecond precision, year1..9999. */
+      startsAt: string;
+      /** @description Business-local time without offset, microsecond precision, year1..9999. */
+      endsAt: string;
+    };
+    WorkTimeRule: {
+      /** Format: date */
+      firstDate: string;
+      /** Format: date */
+      lastDate?: string | null;
+      /** @description Local time without offset, microsecond precision. */
+      startTime: string;
+      durationMinutes: number;
+      daily: boolean;
+    };
+    WorkTimePlan: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      farmId: string;
+      source: components['schemas']['WorkTimeSource'];
+      /** Format: uuid */
+      assignedMembershipId?: string | null;
+      rule?: components['schemas']['WorkTimeRule'] | null;
+      /** Format: date */
+      effectiveFrom: string;
+      /** Format: int64 */
+      version: number;
+      /** Format: uuid */
+      executionRoundId?: string | null;
+      standaloneWindow?: components['schemas']['WorkTimeWindow'] | null;
+    };
+    ExecutionRound: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      farmId: string;
+      /** Format: uuid */
+      assignedMembershipId: string;
+      rule: components['schemas']['WorkTimeRule'];
+      /** Format: date */
+      effectiveFrom: string;
+      /** Format: int64 */
+      version: number;
+    };
+    RoundView: {
+      round: components['schemas']['ExecutionRound'];
+      plans: components['schemas']['WorkTimePlan'][];
+    };
+    RoundRequest: {
+      feedingScheduleIds: string[];
+      expectedPlanVersions: {
+        [key: string]: number;
+      };
+      /** Format: date */
+      effectiveFrom: string;
+      /** Format: uuid */
+      assignedMembershipId: string;
+    };
+    SplitPlacement: {
+      /** Format: uuid */
+      feedingScheduleId: string;
+      /** Format: int64 */
+      expectedPlanVersion: number;
+      /** Format: uuid */
+      assignedMembershipId: string;
+      /** @description Local time without offset, microsecond precision. */
+      scheduledTime: string;
+      durationMinutes: number;
+    };
+    SplitRequest: {
+      /** Format: int64 */
+      expectedVersion: number;
+      /** Format: date */
+      effectiveFrom: string;
+      placements: components['schemas']['SplitPlacement'][];
+    };
+    /** @description Owner repair: STANDALONE busyUntil; CARE durationMinutes; FEEDING durationMinutes+effectiveFrom; VACCINATION durationMinutes and explicit scheduledTime if legacy date-only. No extra fields. Missing legacy plan version0. Grouped source must split before individual changes. */
+    TimingRequest: {
+      /** Format: int64 */
+      expectedVersion: number;
+      durationMinutes?: number;
+      /** @description Business-local time without offset, microsecond precision, year1..9999. */
+      busyUntil?: string;
+      /** @description Local time without offset, microsecond precision. */
+      scheduledTime?: string;
+      /** Format: date */
+      effectiveFrom?: string;
+    };
+    AvailabilityQuery: {
+      /** @description Business-local time without offset, microsecond precision, year1..9999. */
+      startsAt: string;
+      /** @description Business-local time without offset, microsecond precision, year1..9999. */
+      endsAt: string;
+      /** @description Contains whole requested interval and no later than startsAt+31 days. */
+      searchUntil: string;
+      /** Format: uuid */
+      membershipId?: string;
+      /** @default 0 */
+      page: number;
+      /** @default 20 */
+      size: number;
+      /** @enum {string} */
+      editingSourceType?: 'STANDALONE' | 'FEEDING' | 'CARE' | 'VACCINATION';
+      /** Format: uuid */
+      editingSourceId?: string;
+    };
+    BusyWindow: {
+      source?: components['schemas']['WorkTimeSource'] | null;
+      /** Format: uuid */
+      executionRoundId?: string | null;
+      window: components['schemas']['WorkTimeWindow'];
+    };
+    MemberAvailability: {
+      /** Format: uuid */
+      membershipId: string;
+      fullName?: string;
+      /** @enum {string} */
+      state: 'AVAILABLE' | 'CONFLICT' | 'UNVERIFIED';
+      availabilityVerified: boolean;
+      busy: components['schemas']['BusyWindow'][];
+      busyTotal: number;
+      busyTruncated: boolean;
+      unknownSources: components['schemas']['WorkTimeSource'][];
+      unknownTotal: number;
+      unknownTruncated: boolean;
+      /** @description Business-local time without offset, microsecond precision, year1..9999. */
+      nextFreeStart?: string | null;
+    };
+    AvailabilityPage: {
+      items: components['schemas']['MemberAvailability'][];
+      page: {
+        page: number;
+        size: number;
+        /** Format: int64 */
+        totalElements: number;
+        /** Format: int64 */
+        totalPages: number;
+      };
+    };
+    RoundEnvelope: components['schemas']['ApiResponse'] & {
+      data?: components['schemas']['RoundView'];
+    };
+    TimePlanEnvelope: components['schemas']['ApiResponse'] & {
+      data?: components['schemas']['WorkTimePlan'];
+    };
+    AvailabilityEnvelope: components['schemas']['ApiResponse'] & {
+      data?: components['schemas']['AvailabilityPage'];
+    };
+    WorkTimeDiagnostic: {
+      /** @enum {string} */
+      sourceType: 'FEEDING' | 'CARE' | 'VACCINATION';
+      /** Format: uuid */
+      sourceId: string;
+      /** @description Business-local time without offset, microsecond precision, year1..9999. */
+      occurrenceAt: string;
+      reason: string;
+    };
     ApiResponse: {
       success: boolean;
       code: string;
@@ -860,7 +1201,7 @@ export interface components {
         'application/json': components['schemas']['ErrorResponse'];
       };
     };
-    /** @description Insufficient role/farm membership, or PASSWORD_CHANGE_REQUIRED for accounts still using a temporary password */
+    /** @description Insufficient role or farm membership */
     Forbidden: {
       headers: {
         [name: string]: unknown;
@@ -1586,7 +1927,13 @@ export interface operations {
       401: components['responses']['Unauthorized'];
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
-      409: components['responses']['Conflict'];
+      /** @description WORK_TASK_TIME_CONFLICT (OVERLAP), WORK_TASK_TIME_UNVERIFIED (UNVERIFIED/REPLAN_REQUIRED), or CONFLICT for stale versions/history. Refresh source/task/round; never automatically overwrite. Time conflict data has membershipId, requested (nullable), sources (max50), reason. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
     };
   };
   getWorkTask: {
@@ -1652,7 +1999,13 @@ export interface operations {
       401: components['responses']['Unauthorized'];
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
-      409: components['responses']['Conflict'];
+      /** @description WORK_TASK_TIME_CONFLICT (OVERLAP), WORK_TASK_TIME_UNVERIFIED (UNVERIFIED/REPLAN_REQUIRED), or CONFLICT for stale versions/history. Refresh source/task/round; never automatically overwrite. Time conflict data has membershipId, requested (nullable), sources (max50), reason. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
     };
   };
   startWorkTask: {
@@ -1833,6 +2186,210 @@ export interface operations {
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
       409: components['responses']['Conflict'];
+    };
+  };
+  getWorkAvailability: {
+    parameters: {
+      query: {
+        startsAt: string;
+        endsAt: string;
+        searchUntil: string;
+        membershipId?: string;
+        page?: number;
+        size?: number;
+        editingSourceType?: 'STANDALONE' | 'FEEDING' | 'CARE' | 'VACCINATION';
+        editingSourceId?: string;
+      };
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AvailabilityEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      /** @description WORK_TASK_TIME_CONFLICT (OVERLAP), WORK_TASK_TIME_UNVERIFIED (UNVERIFIED/REPLAN_REQUIRED), or CONFLICT for stale versions/history. Refresh source/task/round; never automatically overwrite. Time conflict data has membershipId, requested (nullable), sources (max50), reason. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  createFeedingExecutionRound: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RoundRequest'];
+      };
+    };
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RoundEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      /** @description WORK_TASK_TIME_CONFLICT (OVERLAP), WORK_TASK_TIME_UNVERIFIED (UNVERIFIED/REPLAN_REQUIRED), or CONFLICT for stale versions/history. Refresh source/task/round; never automatically overwrite. Time conflict data has membershipId, requested (nullable), sources (max50), reason. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  getFeedingExecutionRound: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RoundEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      /** @description WORK_TASK_TIME_CONFLICT (OVERLAP), WORK_TASK_TIME_UNVERIFIED (UNVERIFIED/REPLAN_REQUIRED), or CONFLICT for stale versions/history. Refresh source/task/round; never automatically overwrite. Time conflict data has membershipId, requested (nullable), sources (max50), reason. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  splitFeedingExecutionRound: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SplitRequest'];
+      };
+    };
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['RoundEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      /** @description WORK_TASK_TIME_CONFLICT (OVERLAP), WORK_TASK_TIME_UNVERIFIED (UNVERIFIED/REPLAN_REQUIRED), or CONFLICT for stale versions/history. Refresh source/task/round; never automatically overwrite. Time conflict data has membershipId, requested (nullable), sources (max50), reason. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  repairWorkTimePlan: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        sourceType: 'STANDALONE' | 'FEEDING' | 'CARE' | 'VACCINATION';
+        sourceId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TimingRequest'];
+      };
+    };
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TimePlanEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      /** @description WORK_TASK_TIME_CONFLICT (OVERLAP), WORK_TASK_TIME_UNVERIFIED (UNVERIFIED/REPLAN_REQUIRED), or CONFLICT for stale versions/history. Refresh source/task/round; never automatically overwrite. Time conflict data has membershipId, requested (nullable), sources (max50), reason. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
     };
   };
 }

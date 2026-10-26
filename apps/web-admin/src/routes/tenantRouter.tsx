@@ -14,11 +14,15 @@ import SmartCattleLanding from '../modules/marketing/pages/LandingPage';
 // Auth Pages
 import { LoginPage } from '../modules/auth/pages/LoginPage';
 import { RegisterFarmPage } from '../modules/auth/pages/RegisterFarmPage';
+import { VerifyEmailPage } from '../modules/auth/pages/VerifyEmailPage';
+import { WorkerInvitationPage } from '../modules/auth/pages/WorkerInvitationPage';
 
 // Tenant Farm Admin Pages
 import { TenantDashboardPage } from '../modules/tenant/dashboard/pages/TenantDashboardPage';
 import { ApprovalCenterPage } from '../modules/tenant/approvals/pages/ApprovalCenterPage';
 import { StaffManagementPage } from '../modules/tenant/staff/pages/StaffManagementPage';
+import { StaffProfilePage } from '../modules/tenant/staff/pages/StaffProfilePage';
+import { CowTwinPage } from '../modules/tenant/cattle/pages/CowTwinPage';
 import { SubscriptionPage } from '../modules/tenant/billing/pages/SubscriptionPage';
 import { CattleListPage } from '../modules/tenant/cattle/pages/CattleListPage';
 import { ReportsAnalyticsPage } from '../modules/tenant/reports/pages/ReportsAnalyticsPage';
@@ -57,6 +61,10 @@ export const createTenantRouter = () =>
       ],
     },
 
+    // Pages opened from emailed links (paths fixed by the backend's APP_PUBLIC_WEB_ORIGIN links).
+    { path: '/verify-email', element: <VerifyEmailPage /> },
+    { path: '/worker-invitation', element: <WorkerInvitationPage /> },
+
     // 3. TENANT / FARM WORKSPACE (Chủ trại & Quản lý)
     {
       path: '/app',
@@ -92,6 +100,7 @@ export const createTenantRouter = () =>
           path: 'staff',
           element: <StaffManagementPage />,
         },
+        { path: 'staff/:workerId', element: <StaffProfilePage /> },
         {
           path: 'billing',
           element: <SubscriptionPage />,
@@ -102,6 +111,7 @@ export const createTenantRouter = () =>
         },
         { path: 'barns', element: <BarnsPage /> },
         { path: 'barns/:barnId', element: <BarnDetailPage /> },
+        { path: 'cattle/:cattleId', element: <CowTwinPage /> },
         { path: 'support', element: <SupportPage /> },
         { path: 'support/new', element: <SupportPage /> },
         { path: 'support/:ticketId', element: <SupportPage /> },

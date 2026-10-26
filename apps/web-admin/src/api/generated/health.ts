@@ -382,6 +382,12 @@ export interface components {
       note?: string | null;
     };
     HealthRecord: {
+      /** @enum {string} */
+      recordStatus?: 'ACTIVE' | 'VOIDED';
+      /** Format: int64 */
+      recordVersion?: number;
+      /** Format: date-time */
+      updatedAt?: string;
       /** Format: uuid */
       id?: string;
       /** Format: uuid */
@@ -423,6 +429,12 @@ export interface components {
       unitPrice?: number | null;
     };
     TreatmentRecord: {
+      /** @enum {string} */
+      recordStatus?: 'ACTIVE' | 'VOIDED';
+      /** Format: int64 */
+      recordVersion?: number;
+      /** Format: date-time */
+      updatedAt?: string;
       /** Format: uuid */
       id?: string;
       /** Format: uuid */
@@ -497,6 +509,9 @@ export interface components {
        * @enum {string}
        */
       status: 'PLANNED';
+      /** @description Local time without offset, microsecond precision. */
+      scheduledTime: string;
+      durationMinutes: number;
     };
     /** @description Owner only; omitted/null values retain existing values. Explicit target refresh preserves completed target identities and results; removed unperformed targets are skipped with a reason. Adding pending targets may reopen aggregate progress. Performed vaccine definition cannot change. Reassignment revalidates targets; removing unperformed targets requires removalReason. Cancelled schedules cannot be edited. */
     VaccinationSchedulePatch: {
@@ -512,6 +527,14 @@ export interface components {
       status?: 'CANCELLED' | null;
       refreshTargets?: boolean | null;
       removalReason?: string | null;
+      /** @description Local time without offset, microsecond precision. */
+      scheduledTime?: string;
+      durationMinutes?: number;
+      /**
+       * Format: int64
+       * @description Required only when changing planned time/date/duration/assignee; separate from task lifecycle version.
+       */
+      expectedTimePlanVersion?: number;
     };
     VaccinationSchedule: {
       /** Format: uuid */
@@ -535,6 +558,11 @@ export interface components {
       createdAt?: string;
       /** Format: date-time */
       updatedAt?: string;
+      /** @description Local time without offset, microsecond precision. */
+      scheduledTime?: string | null;
+      durationMinutes?: number | null;
+      /** Format: int64 */
+      timePlanVersion?: number | null;
     };
     /** @description Owner or assigned worker. POSTPONED/SKIPPED require a nonblank reason; COMPLETED is set only by an actual record and cannot be reset. Undo SKIPPED explicitly to PENDING before recording. A removed target must first be reselected by the owner before it can return to PENDING. */
     VaccinationTargetPatch: {
@@ -562,6 +590,11 @@ export interface components {
     };
     /** @description scheduleId and targetId are an optional pair and must match the selected farm and cattle. Direct member recording is permitted. Scheduled recording requires owner or assigned worker. Active cattle, intake lower bound and nonfuture actual time are rechecked. Duplicate target records conflict even with a new idempotency key. */
     VaccinationRecordRequest: {
+      /**
+       * Format: uuid
+       * @description Optional same-farm execution session. Omit for legacy/ad-hoc recording; absent/null preserves the old request hash shape. Must match scope/assignee/product context. Delayed actuals after freeze are saved as LATE, not silently added to the cohort.
+       */
+      executionSessionId?: string | null;
       /** Format: uuid */
       cattleId: string;
       scheduleId?: string | null;
@@ -578,6 +611,17 @@ export interface components {
       note?: string | null;
     };
     VaccinationRecord: {
+      /** @enum {string} */
+      recordStatus?: 'ACTIVE' | 'VOIDED';
+      /** Format: int64 */
+      recordVersion?: number;
+      /** Format: date-time */
+      updatedAt?: string;
+      /**
+       * Format: uuid
+       * @description Additive link only; older stored receipts may lack it. Clinical completion does not imply VERIFIED. Read private verification from /vaccination-records/verification.
+       */
+      executionSessionId?: string | null;
       /** Format: uuid */
       cattleId: string;
       scheduleId?: string | null;
@@ -665,7 +709,7 @@ export interface components {
         'application/json': components['schemas']['ErrorResponse'];
       };
     };
-    /** @description Insufficient role/farm membership, or PASSWORD_CHANGE_REQUIRED for accounts still using a temporary password */
+    /** @description Insufficient role or farm membership */
     Forbidden: {
       headers: {
         [name: string]: unknown;

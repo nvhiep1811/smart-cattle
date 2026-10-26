@@ -7,8 +7,10 @@ export interface AuthContextType extends AuthState {
   /** Raw Core API user, including farm memberships. */
   apiUser: ApiUser | null;
   login: (usernameOrEmail: string, password: string, remember?: boolean) => Promise<void>;
-  /** Creates the owner account and first farm, then signs in. */
+  /** Starts farm registration; the owner signs in only after confirming the emailed link. */
   register: (input: OnboardingInput) => Promise<void>;
+  /** Confirms the registration email and signs the new owner in. */
+  confirmEmail: (token: string) => Promise<void>;
   logout: () => Promise<void>;
 }
 

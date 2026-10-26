@@ -18,6 +18,8 @@ export interface paths {
      *     Disabled, incomplete and fractional-dong offers are omitted. Empty catalog returns [].
      *     Accept-Language does not change currency, price or period. Name is stored fallback text.
      *     Features and limits are descriptive metadata, not proof of enforced entitlements.
+     *     Typed policy is returned separately. Existing unconfigured offers may remain visible with purchasable=false;
+     *     only configured, complete ACTIVE paid offers are purchasable. Default is never a paid checkout offer.
      */
     get: operations['listPublicServicePlans'];
     put?: never;
@@ -48,6 +50,13 @@ export interface components {
       /** @description Calendar months for a paid plan; null for the non-expiring free default. */
       billingPeriodMonths: number | null;
       defaultPlan: boolean;
+      /** @enum {string} */
+      policyState: 'EXPLICIT' | 'UNCONFIGURED';
+      /** Format: int64 */
+      policyRevision: number;
+      policy: components['schemas']['NullablePolicy'];
+      /** @description Computed new-offer eligibility; unrelated to validity of existing purchased history */
+      purchasable: boolean;
       /** @description Configured descriptive metadata; an empty array means no feature metadata was supplied. */
       features: unknown[];
       /** @description Configured descriptive metadata; an empty object does not mean unlimited quotas. */
@@ -55,6 +64,37 @@ export interface components {
         [key: string]: unknown;
       };
     };
+    EntitlementPolicyV1: {
+      /** @constant */
+      schemaVersion: 1;
+      capabilities: ('AI_AGENT' | 'AI_VISION')[];
+      /** @description Both keys must be present. Null is explicit unlimited; zero permits no new capacity. Not monthly quotas. */
+      limits: {
+        /** Format: int64 */
+        activeCattle: number | null;
+        /** Format: int64 */
+        workerSeats: number | null;
+      };
+    };
+    EntitlementPolicyV2: {
+      /** @constant */
+      schemaVersion: 2;
+      capabilities: ('AI_AGENT' | 'AI_VISION')[];
+      /** @description Capacity null means explicit unlimited. Monthly AI limits must be finite nonnegative integers; zero forbids new usage in ENFORCE. A capability not included must have a zero monthly limit. Agent messages and natural-language drafts share one farm meter; Vision uses a separate meter. No per-worker quota. */
+      limits: {
+        /** Format: int64 */
+        activeCattle: number | null;
+        /** Format: int64 */
+        workerSeats: number | null;
+        /** Format: int64 */
+        aiAgentMonthly: number;
+        /** Format: int64 */
+        aiVisionMonthly: number;
+      };
+    };
+    EntitlementPolicy:
+      components['schemas']['EntitlementPolicyV1'] | components['schemas']['EntitlementPolicyV2'];
+    NullablePolicy: components['schemas']['EntitlementPolicy'] | null;
   };
   responses: never;
   parameters: never;

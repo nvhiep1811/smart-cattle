@@ -39,6 +39,9 @@ export interface paths {
      *     purchased scheduled changes and unresolved payments/checkout.
      *     Same key/body replays original response; read lifecycle for current state.
      *     A later applied payment supersedes a pending cancellation.
+     *     A successful schedule queues an owner email with the end-of-term date.
+     *     Applied or superseded transitions queue a final status email. These are
+     *     supplementary notices; payment is never collected automatically.
      */
     post: operations['scheduleSubscriptionCancellation'];
     delete?: never;

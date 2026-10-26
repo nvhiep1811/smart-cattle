@@ -15,13 +15,26 @@ export interface paths {
       };
       cookie?: never;
     };
-    get?: never;
+    /**
+     * Discover subscription orders in the owner's selected farm
+     * @description Active FARM_OWNER membership required. Returns all local order states, including
+     *     pending orders, ordered by createdAt DESC, id DESC. Use a discovered id with the
+     *     existing get, checkout or reconcile routes to resume after losing the id/key.
+     *     Expired PREPARED orders are mapped to EXPIRED without updating the row.
+     *     This GET never calls a provider, creates/cancels checkout, or applies payment.
+     *     No provider request, observation, identity, dispatch token or idempotency key is exposed.
+     *     There is no unresolvedOnly filter; pagination covers all orders in the farm.
+     */
+    get: operations['listSubscriptionOrders'];
     put?: never;
     /**
      * Prepare an immutable paid-offer snapshot
      * @description FARM_OWNER of an active farm required. Same farm/actor/key and identical plan/version/operation
      *     returns the existing order even after catalog changes or expiry. A different payload returns 409.
      *     Only one unexpired local order per farm. Price and terms come from the server catalog.
+     *     Every new preparation requires an explicit typed entitlement policy even in
+     *     OFF/OBSERVE, otherwise 409 CONFLICT. policyState/policySnapshot disclose the
+     *     frozen purchased revision; later catalog changes never replace this snapshot.
      *     PURCHASE requires no effective paid subscription and no purchased plan change awaiting activation;
      *     an elapsed paid term does not block a new purchase. RENEW requires the same finite active paid plan;
      *     CHANGE requires a different paid plan. Neither operation changes subscription rights here.
@@ -106,6 +119,8 @@ export interface paths {
      *     observation under the stored provider identity. PAID becomes settlement evidence only when
      *     the provider reference, amount, currency and local order binding all match; entitlement
      *     application is asynchronous and separate from dispatch status.
+     *     On HTTP 429 (TOO_MANY_REQUESTS), wait for the configured reconciliation cooldown
+     *     before retrying (30 seconds by default); do not poll the reconciliation command continuously.
      */
     post: operations['reconcileSubscriptionPayment'];
     delete?: never;
@@ -118,6 +133,18 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    OrderPage: {
+      items: components['schemas']['Order'][];
+      page: components['schemas']['PageMetadata'];
+    };
+    OrderPageEnvelope: {
+      /** @constant */
+      success: true;
+      /** @constant */
+      code: 'SUCCESS';
+      message: string;
+      data: components['schemas']['OrderPage'];
+    };
     Order: {
       /** Format: uuid */
       id: string;
@@ -125,6 +152,9 @@ export interface components {
       farmId: string;
       /** Format: int64 */
       planVersion: number;
+      policyState: components['schemas']['PolicyState'];
+      /** @description Immutable purchased policy, independent of offer marketing metadata; null for legacy/unconfigured history, never implicit unlimited */
+      policySnapshot: components['schemas']['NullableSnapshot'];
       /** @enum {string} */
       operation: 'PURCHASE' | 'RENEW' | 'CHANGE';
       offer: {
@@ -177,6 +207,63 @@ export interface components {
       providerStatus?:
         'PENDING' | 'PROCESSING' | 'UNDERPAID' | 'PAID' | 'CANCELLED' | 'EXPIRED' | 'FAILED' | null;
     };
+    /** @enum {string} */
+    PolicyState: 'EXPLICIT' | 'LEGACY_COMPAT' | 'UNCONFIGURED';
+    EntitlementPolicyV1: {
+      /** @constant */
+      schemaVersion: 1;
+      capabilities: ('AI_AGENT' | 'AI_VISION')[];
+      /** @description Both keys must be present. Null is explicit unlimited; zero permits no new capacity. Not monthly quotas. */
+      limits: {
+        /** Format: int64 */
+        activeCattle: number | null;
+        /** Format: int64 */
+        workerSeats: number | null;
+      };
+    };
+    EntitlementPolicyV2: {
+      /** @constant */
+      schemaVersion: 2;
+      capabilities: ('AI_AGENT' | 'AI_VISION')[];
+      /** @description Capacity null means explicit unlimited. Monthly AI limits must be finite nonnegative integers; zero forbids new usage in ENFORCE. A capability not included must have a zero monthly limit. Agent messages and natural-language drafts share one farm meter; Vision uses a separate meter. No per-worker quota. */
+      limits: {
+        /** Format: int64 */
+        activeCattle: number | null;
+        /** Format: int64 */
+        workerSeats: number | null;
+        /** Format: int64 */
+        aiAgentMonthly: number;
+        /** Format: int64 */
+        aiVisionMonthly: number;
+      };
+    };
+    EntitlementPolicy:
+      components['schemas']['EntitlementPolicyV1'] | components['schemas']['EntitlementPolicyV2'];
+    PolicySnapshot: {
+      /** Format: uuid */
+      planId: string;
+      /** Format: int64 */
+      policyRevision: number;
+      policy: components['schemas']['EntitlementPolicy'];
+    };
+    NullableSnapshot: components['schemas']['PolicySnapshot'] | null;
+    PageMetadata: {
+      page: number;
+      size: number;
+      /** Format: int64 */
+      totalElements: number;
+      totalPages: number;
+    };
+    ApiResponse: {
+      success: boolean;
+      code: string;
+      message: string;
+      data: unknown;
+    };
+    ErrorResponse: components['schemas']['ApiResponse'] & {
+      /** @constant */
+      success?: false;
+    };
   };
   responses: {
     /** @description Prepared or replayed order snapshot */
@@ -211,10 +298,21 @@ export interface components {
         };
       };
     };
+    /** @description TOO_MANY_REQUESTS; rate limit or reconciliation cooldown reached. Back off before retrying. */
+    TooManyRequests: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['ErrorResponse'];
+      };
+    };
   };
   parameters: {
     Farm: string;
     Selector: string;
+    Page: number;
+    Size: number;
   };
   requestBodies: never;
   headers: never;
@@ -222,6 +320,62 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+  listSubscriptionOrders: {
+    parameters: {
+      query?: {
+        page?: components['parameters']['Page'];
+        size?: components['parameters']['Size'];
+      };
+      header?: {
+        'X-Farm-Id'?: components['parameters']['Selector'];
+      };
+      path: {
+        farmId: components['parameters']['Farm'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Paginated local order snapshots. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OrderPageEnvelope'];
+        };
+      };
+      /** @description Invalid pagination */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Authentication required */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Active farm owner access required */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      429: components['responses']['TooManyRequests'];
+      /** @description Rate-limit service unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
   prepareSubscriptionOrder: {
     parameters: {
       query?: never;
@@ -439,6 +593,7 @@ export interface operations {
         };
         content?: never;
       };
+      429: components['responses']['TooManyRequests'];
       /** @description PayOS reconciliation is disabled or unavailable */
       503: {
         headers: {

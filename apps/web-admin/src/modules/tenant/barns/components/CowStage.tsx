@@ -1,5 +1,6 @@
 import React from 'react';
-import { ArrowRightLeft, Grid3x3, TriangleAlert } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ArrowRightLeft, Box, Grid3x3, TriangleAlert } from 'lucide-react';
 import goodDark from '@/assets/cow-hologram/good-dark.webp';
 import goodLight from '@/assets/cow-hologram/good-light.webp';
 import riskDark from '@/assets/cow-hologram/risk-dark.webp';
@@ -122,22 +123,27 @@ export const CowStage: React.FC<CowStageProps> = ({
             {cow.breed} · {SEX_LABEL[cow.sex]}
           </span>
         </div>
-        {(onMove || onChangeSlot) && (
-          <div className="flex gap-2">
-            {onChangeSlot && (
-              <button type="button" onClick={onChangeSlot} className={actionClass}>
-                <Grid3x3 className="h-3.5 w-3.5" aria-hidden />
-                Đổi ô
-              </button>
-            )}
-            {onMove && (
-              <button type="button" onClick={onMove} className={actionClass}>
-                <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden />
-                Chuyển chuồng
-              </button>
-            )}
-          </div>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {onChangeSlot && (
+            <button type="button" onClick={onChangeSlot} className={actionClass}>
+              <Grid3x3 className="h-3.5 w-3.5" aria-hidden />
+              Đổi ô
+            </button>
+          )}
+          {onMove && (
+            <button type="button" onClick={onMove} className={actionClass}>
+              <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden />
+              Chuyển chuồng
+            </button>
+          )}
+          <Link
+            to={`/app/cattle/${cow.id}`}
+            className={`${HOLO_COLOR[tone]} inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[9px] border border-[var(--c)] bg-[var(--c)] px-3 text-xs font-bold text-white no-underline hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus dark:text-[#04201c]`}
+          >
+            <Box className="h-3.5 w-3.5" aria-hidden />
+            Mở bản sao số
+          </Link>
+        </div>
       </header>
 
       {flagged && cases.worst && (

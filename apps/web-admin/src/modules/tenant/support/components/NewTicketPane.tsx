@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Input, Textarea } from '@/components/ui/Input';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Bell,
@@ -42,9 +43,6 @@ const CATEGORIES: { key: TicketCategory; label: string; hint: string; icon: Luci
 const IMPACTS: TicketPriority[] = ['LOW', 'NORMAL', 'HIGH'];
 const TITLE_MAX = 200;
 const CONTENT_MAX = 10_000;
-
-const inputClass =
-  'w-full rounded-[10px] border border-line-strong bg-field px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-placeholder focus:outline-2 focus:outline-focus';
 
 /** Create a ticket: points to an open ticket first, then category, impact, title and description. */
 export const NewTicketPane: React.FC = () => {
@@ -218,12 +216,11 @@ export const NewTicketPane: React.FC = () => {
                 {title.length}/{TITLE_MAX}
               </span>
             </span>
-            <input
+            <Input
               value={title}
               maxLength={TITLE_MAX}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Ví dụ: Không thêm được tài khoản nhân viên"
-              className={inputClass}
             />
             {touched && !title.trim() && (
               <span className="text-xs font-medium text-danger">Nhập tiêu đề.</span>
@@ -237,13 +234,13 @@ export const NewTicketPane: React.FC = () => {
                 {content.length}/{CONTENT_MAX}
               </span>
             </span>
-            <textarea
+            <Textarea
               rows={5}
               value={content}
               maxLength={CONTENT_MAX}
               onChange={(e) => setContent(e.target.value)}
               placeholder="Bạn đã làm gì, thấy thông báo gì, xảy ra từ lúc nào…"
-              className={`${inputClass} resize-none`}
+              className="resize-none"
             />
             {touched && !content.trim() && (
               <span className="text-xs font-medium text-danger">Nhập mô tả.</span>

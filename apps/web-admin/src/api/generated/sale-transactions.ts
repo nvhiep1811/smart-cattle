@@ -199,7 +199,7 @@ export interface operations {
       };
     };
     responses: {
-      /** @description Immutable preview, expires after 15 minutes; replay does not extend expiry. */
+      /** @description Immutable preview, expires after 15 minutes; replay does not extend expiry. A scrubbed or consumed preview receipt returns 409 IDEMPOTENCY_REPLAY_EXPIRED and never creates a replacement preview. */
       201: {
         headers: {
           [name: string]: unknown;

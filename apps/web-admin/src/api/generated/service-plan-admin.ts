@@ -4,6 +4,35 @@
  */
 
 export interface paths {
+  '/admin/service-plans/{id}/policy': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    /**
+     * Read typed policy independently of marketing metadata
+     * @description SUPER_ADMIN only. Default and subscribed plans can be inspected; absent policy is UNCONFIGURED.
+     */
+    get: operations['getAdminServicePlanPolicy'];
+    /**
+     * Configure a versioned capability/capacity policy
+     * @description SUPER_ADMIN only. Locks the catalog row, validates expectedVersion, increments catalog version and policyRevision,
+     *     and records before/after audit atomically. Default and subscribed plan policies can be edited without changing
+     *     price, status or marketing metadata. Existing paid snapshots do not change. Default policy edits apply to
+     *     default rights immediately. Missing/duplicate/unknown JSON keys and duplicate/unknown capabilities are rejected.
+     */
+    put: operations['updateAdminServicePlanPolicy'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/service-plans': {
     parameters: {
       query?: never;
@@ -67,7 +96,7 @@ export interface paths {
     head?: never;
     /**
      * Publish or disable a service plan
-     * @description Requires SUPER_ADMIN and an expectedVersion. ACTIVE validates a complete paid VND configuration. DISABLED
+     * @description Requires SUPER_ADMIN and an expectedVersion. ACTIVE validates complete paid VND configuration and explicit typed policy. DISABLED
      *     changes catalog availability only and does not cancel or rewrite existing farm subscriptions. The default plan
      *     is protected. A successful status change increments version and writes an audit record; repeating the current
      *     status is an idempotent no-op.
@@ -114,6 +143,13 @@ export interface components {
       status: 'ACTIVE' | 'DISABLED';
       /** Format: int64 */
       version: number;
+      /** @enum {string} */
+      policyState: 'EXPLICIT' | 'UNCONFIGURED';
+      /** Format: int64 */
+      policyRevision: number;
+      policy: components['schemas']['NullablePolicy'];
+      /** @description Computed eligibility for a new paid offer */
+      purchasable: boolean;
       plan: {
         /** Format: uuid */
         id: string;
@@ -132,8 +168,62 @@ export interface components {
         };
       };
     };
+    EntitlementPolicyV1: {
+      /** @constant */
+      schemaVersion: 1;
+      capabilities: ('AI_AGENT' | 'AI_VISION')[];
+      /** @description Both keys must be present. Null is explicit unlimited; zero permits no new capacity. Not monthly quotas. */
+      limits: {
+        /** Format: int64 */
+        activeCattle: number | null;
+        /** Format: int64 */
+        workerSeats: number | null;
+      };
+    };
+    EntitlementPolicyV2: {
+      /** @constant */
+      schemaVersion: 2;
+      capabilities: ('AI_AGENT' | 'AI_VISION')[];
+      /** @description Capacity null means explicit unlimited. Monthly AI limits must be finite nonnegative integers; zero forbids new usage in ENFORCE. A capability not included must have a zero monthly limit. Agent messages and natural-language drafts share one farm meter; Vision uses a separate meter. No per-worker quota. */
+      limits: {
+        /** Format: int64 */
+        activeCattle: number | null;
+        /** Format: int64 */
+        workerSeats: number | null;
+        /** Format: int64 */
+        aiAgentMonthly: number;
+        /** Format: int64 */
+        aiVisionMonthly: number;
+      };
+    };
+    EntitlementPolicy:
+      components['schemas']['EntitlementPolicyV1'] | components['schemas']['EntitlementPolicyV2'];
+    NullablePolicy: components['schemas']['EntitlementPolicy'] | null;
+    PlanPolicyView: {
+      /** Format: uuid */
+      planId: string;
+      /** Format: int64 */
+      planVersion: number;
+      /** Format: int64 */
+      policyRevision: number;
+      /** @enum {string} */
+      state: 'EXPLICIT' | 'UNCONFIGURED';
+      policy: components['schemas']['NullablePolicy'];
+    };
   };
-  responses: never;
+  responses: {
+    /** @description Typed policy state */
+    PlanPolicy: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['Envelope'] & {
+          data: components['schemas']['PlanPolicyView'];
+        };
+      };
+    };
+  };
   parameters: never;
   requestBodies: never;
   headers: never;
@@ -141,6 +231,98 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+  getAdminServicePlanPolicy: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['PlanPolicy'];
+      /** @description UNAUTHORIZED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description SUPER_ADMIN required */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description SERVICE_PLAN_NOT_FOUND */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  updateAdminServicePlanPolicy: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** Format: int64 */
+          expectedVersion: number;
+          policy: components['schemas']['EntitlementPolicy'];
+        };
+      };
+    };
+    responses: {
+      200: components['responses']['PlanPolicy'];
+      /** @description INVALID_INPUT; invalid version */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description UNAUTHORIZED */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description SUPER_ADMIN required */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description SERVICE_PLAN_NOT_FOUND */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description CONFLICT; stale expectedVersion */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
   listAdminServicePlans: {
     parameters: {
       query?: never;
