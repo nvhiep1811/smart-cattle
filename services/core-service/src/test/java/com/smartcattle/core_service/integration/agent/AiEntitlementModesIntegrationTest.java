@@ -97,14 +97,14 @@ abstract class AiEntitlementModeTestSupport {
         String name = "aimode_" + UUID.randomUUID().toString().replace("-", "");
         JsonNode account = call(post("/test/farms").with(r -> { r.setRemoteAddr(name); return r; }),
                 Map.of("username", name, "email", name + "@example.test", "password", "StrongPass!123", "farmName", name));
-        String token = account.path("token").asText(), farm = account.at("/user/memberships/0/farmId").asText();
+        String token = account.path("token").asString(), farm = account.at("/user/memberships/0/farmId").asString();
         double agentBefore = denied("AI_AGENT"), visionBefore = meteredDenied("VISION"), meteredBefore = meteredDenied("AGENT");
-        String conversation = call(as(post("/agent/conversations"), token, farm), null).path("id").asText();
+        String conversation = call(as(post("/agent/conversations"), token, farm), null).path("id").asString();
         call(as(post("/agent/conversations/{id}/messages", conversation), token, farm), Map.of("content", "Chăm sóc"));
         call(as(post("/agent/conversations/{id}/action-drafts", conversation), token, farm), Map.of("content", "Chăm sóc"));
         String cattle = call(as(post("/cattle"), token, farm).header("Idempotency-Key", UUID.randomUUID()),
                 Map.of("code", name, "breed", "Brahman", "sex", "MALE", "birthDate", "2024-01-01", "source", "Purchased",
-                        "entryDate", "2026-01-01", "purchasePrice", 1000, "initialWeightKg", 200, "initialHealthStatus", "HEALTHY")).path("id").asText();
+                        "entryDate", "2026-01-01", "purchasePrice", 1000, "initialWeightKg", 200, "initialHealthStatus", "HEALTHY")).path("id").asString();
         mvc.perform(as(multipart("/diagnoses/preview").file(new MockMultipartFile("image", "skin.png", "image/png",
                         new byte[]{(byte) 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a})).param("cattleId", cattle), token, farm))
                 .andExpect(status().isCreated());

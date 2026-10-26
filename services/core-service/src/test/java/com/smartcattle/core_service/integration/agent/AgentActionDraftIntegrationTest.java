@@ -41,7 +41,6 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {
@@ -852,7 +851,7 @@ class AgentActionDraftIntegrationTest {
                 "sale_plan.create", json.readTree(json.writeValueAsString(Map.of(
                         "name", "Đợt B", "expectedSaleDate", date.toString(), "items", tooManyItems)))));
         String prompt = "Lập kế hoạch xuất bán Đợt B ngày " + date + " cho bò "
-                + String.join(" ", tooMany.stream().map(UUID::toString).toList());
+                + String.join(" ", tooMany.stream().map(id -> id.toString()).toList());
         assertThat(json.readTree(draft(owner, conversation, prompt, 201)).at("/data/kind").asText())
                 .isEqualTo("CLARIFICATION");
         assertThat(count("agent_action_proposals", conversation)).isZero();
@@ -872,7 +871,7 @@ class AgentActionDraftIntegrationTest {
                 "sale_plan.create", json.readTree(json.writeValueAsString(Map.of(
                         "name", "Đợt B", "expectedSaleDate", date.toString(), "items", items)))));
         String largePrompt = "Lập kế hoạch xuất bán Đợt B ngày " + date + " cho bò "
-                + String.join(" ", cattleIds.stream().map(UUID::toString).toList()) + " ghi chú " + note;
+                + String.join(" ", cattleIds.stream().map(id -> id.toString()).toList()) + " ghi chú " + note;
         draft(owner, conversation, largePrompt, 400);
         assertThat(count("agent_action_proposals", conversation)).isZero();
     }

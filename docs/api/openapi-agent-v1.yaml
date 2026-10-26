@@ -256,6 +256,29 @@ paths:
         '409': {$ref: '#/components/responses/Error'}
         '429': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
+  /agent/action-proposals:
+    get:
+      tags: [Agent]
+      operationId: listActionProposals
+      summary: List own agent proposals in the selected farm, newest first
+      description: Disabled with APP_AGENT_ACTIONS_ENABLED=false (503). Lists proposals the caller created from their own conversations; MCP-origin proposals stay on the approval page. FIELD_WORKER callers see only care_record.create, feeding_log.create, vaccination_record.create and growth_record.create rows, matching the single-proposal role rules. status filters the projected lifecycle, so an overdue PENDING proposal matches EXPIRED, not PENDING.
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - {in: query, name: conversationId, schema: {type: string, format: uuid}}
+        - {in: query, name: status, schema: {type: string, enum: [PENDING, CONFIRMED_PENDING_EXECUTION, REJECTED, EXPIRED]}}
+        - {in: query, name: page, schema: {type: integer, minimum: 0, default: 0}}
+        - {in: query, name: size, schema: {type: integer, minimum: 1, maximum: 50, default: 20}}
+      responses:
+        '200':
+          description: One page of own proposals; each item reuses the single-proposal shape plus createdAt and decidedAt.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProposalPageEnvelope'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /agent/action-proposals/{proposalId}:
     get:
       tags: [Agent]
@@ -791,6 +814,32 @@ components:
         - type: object
           properties:
             data: {$ref: '#/components/schemas/Conversation'}
+    PageMetadata:
+      type: object
+      required: [page, size, totalElements, totalPages]
+      properties:
+        page: {type: integer}
+        size: {type: integer}
+        totalElements: {type: integer, format: int64}
+        totalPages: {type: integer, format: int64}
+    ProposalSummary:
+      type: object
+      required: [proposal, createdAt, decidedAt]
+      properties:
+        proposal: {$ref: '#/components/schemas/Proposal'}
+        createdAt: {type: string, format: date-time}
+        decidedAt: {type: [string, 'null'], format: date-time, description: Set when the caller confirmed, rejected or the proposal was marked expired.}
+    ProposalPageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [items, page]
+              properties:
+                items: {type: array, items: {$ref: '#/components/schemas/ProposalSummary'}}
+                page: {$ref: '#/components/schemas/PageMetadata'}
     MessageEnvelope:
       allOf:
         - $ref: '#/components/schemas/Envelope'

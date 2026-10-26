@@ -41,7 +41,7 @@ class AiMeteredAgentConcurrencyTest extends AiMeteredAgentHttpTestDatabase {
             var first = executor.submit(() -> message(key, "Chăm sóc", 201).path("data"));
             try {
                 assertThat(entered.await(10, TimeUnit.SECONDS)).isTrue();
-                assertThat(message(key, "Chăm sóc", 409).path("code").asText()).isEqualTo("AI_REQUEST_IN_PROGRESS");
+                assertThat(message(key, "Chăm sóc", 409).path("code").asString()).isEqualTo("AI_REQUEST_IN_PROGRESS");
                 message(key, "Yêu cầu khác", 409);
                 assertThat(counter("reserved")).isEqualTo(1);
             } finally { release.countDown(); }
@@ -68,7 +68,7 @@ class AiMeteredAgentConcurrencyTest extends AiMeteredAgentHttpTestDatabase {
             var first = executor.submit(() -> draft(key, "Chăm sóc", 201).path("data"));
             try {
                 assertThat(entered.await(10, TimeUnit.SECONDS)).isTrue();
-                assertThat(draft(key, "Chăm sóc", 409).path("code").asText()).isEqualTo("AI_REQUEST_IN_PROGRESS");
+                assertThat(draft(key, "Chăm sóc", 409).path("code").asString()).isEqualTo("AI_REQUEST_IN_PROGRESS");
                 assertThat(counter("reserved")).isEqualTo(1);
             } finally { release.countDown(); }
             var result = first.get(10, TimeUnit.SECONDS);
