@@ -52,8 +52,9 @@ class AttachmentParserProcessTest {
     @Test void actualHelperReadsValidPngInIsolatedJvm() throws Exception {
         Path input=root.resolve("image.bin");
         ImageIO.write(new BufferedImage(3,2,BufferedImage.TYPE_INT_RGB),"png",input.toFile());
-        var parser=new BoundedProcessAttachmentValidation(classpath(),AttachmentValidationMain.class.getName(),root,Duration.ofSeconds(5));
-        assertThat(parser.validate(input,"image/png",Files.size(input)).outcome()).isEqualTo(AttachmentValidation.Outcome.VALID);
+        try (var parser=new BoundedProcessAttachmentValidation(classpath(),AttachmentValidationMain.class.getName(),root,Duration.ofSeconds(5))) {
+            assertThat(parser.validate(input,"image/png",Files.size(input)).outcome()).isEqualTo(AttachmentValidation.Outcome.VALID);
+        }
         assertNoOwnedDirectory();
     }
 
@@ -126,7 +127,7 @@ class AttachmentParserProcessTest {
     private void assertExited(Path marker) throws Exception {
         assertThat(Files.exists(marker)).as("Child must reach fixture behavior, not fail bootstrap").isTrue();
         long pid=Long.parseLong(Files.readString(marker));
-        assertThat(ProcessHandle.of(pid).map(ProcessHandle::isAlive).orElse(false)).isFalse();
+        assertThat(ProcessHandle.of(pid).map(handle -> handle.isAlive()).orElse(false)).isFalse();
     }
     private void assertNoOwnedDirectory() throws Exception {
         try(var files=Files.walk(root)) {

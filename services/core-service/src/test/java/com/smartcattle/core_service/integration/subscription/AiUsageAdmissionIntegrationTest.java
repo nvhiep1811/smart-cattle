@@ -8,7 +8,6 @@ import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementD
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.Accepted;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiCompletion;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiOperationKind;
-import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiResultRef;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.Pending;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.Replay;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.Terminal;

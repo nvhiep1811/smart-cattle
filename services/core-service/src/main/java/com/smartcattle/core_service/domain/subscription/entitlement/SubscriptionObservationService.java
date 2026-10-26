@@ -4,7 +4,6 @@ import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.subscription.entitlement.SubscriptionObservationDto.AiUsageCounter;
 import com.smartcattle.core_service.domain.subscription.entitlement.SubscriptionObservationDto.Scope;
 import com.smartcattle.core_service.domain.subscription.entitlement.SubscriptionObservationDto.SubscriptionCounter;
-import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.lang.management.ManagementFactory;
 import java.time.Instant;
@@ -31,7 +30,7 @@ public class SubscriptionObservationService {
                 var counters = metrics.find("smartcattle.subscription.would_deny")
                         .tags("reason", reason.name(), "target", target).counters();
                 if (!counters.isEmpty()) subscription.add(new SubscriptionCounter(reason, target,
-                        counters.stream().mapToDouble(Counter::count).sum()));
+                        counters.stream().mapToDouble(counter -> counter.count()).sum()));
             }
         }
         var aiUsage = new ArrayList<AiUsageCounter>();
@@ -41,7 +40,7 @@ public class SubscriptionObservationService {
                 var counters = metrics.find("smartcattle.ai.usage.would_deny")
                         .tags("reason", reason.name(), "meter", meter).counters();
                 if (!counters.isEmpty()) aiUsage.add(new AiUsageCounter(reason, meter,
-                        counters.stream().mapToDouble(Counter::count).sum()));
+                        counters.stream().mapToDouble(counter -> counter.count()).sum()));
             }
         }
         return new SubscriptionObservationDto(properties.mode(), processStartedAt, Instant.now(), Scope.PROCESS_LOCAL,

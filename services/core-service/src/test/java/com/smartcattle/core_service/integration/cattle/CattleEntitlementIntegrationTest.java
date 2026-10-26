@@ -94,7 +94,7 @@ class CattleEntitlementIntegrationTest {
     @Test void twoCreatesCannotUseLastSlotTwice() throws Exception {
         Actor a = owner(); policy(a, 1L);
         var results = concurrently(() -> create(a, "ONE", "one"), () -> create(a, "TWO", "two"));
-        assertThat(results.stream().map(MockHttpServletResponse::getStatus).toList()).containsExactlyInAnyOrder(201, 409);
+        assertThat(results.stream().map(response -> response.getStatus()).toList()).containsExactlyInAnyOrder(201, 409);
         assertThat(usage.count(a.farm(), Instant.now()).activeCattle()).isEqualTo(1);
         for (String table : List.of("cattle", "cattle_intake_records", "expense_records",
                 "cattle_batch_memberships", "cattle_audit_logs", "cattle_command_receipts", "sync_change_logs")) {
@@ -118,7 +118,7 @@ class CattleEntitlementIntegrationTest {
     @Test void concurrentMatchingReplayUsesOneCapacitySlot() throws Exception {
         Actor a = owner(); policy(a, 1L);
         var responses = concurrently(() -> create(a, "SAME", "same"), () -> create(a, "SAME", "same"));
-        assertThat(responses.stream().map(MockHttpServletResponse::getStatus).toList()).containsExactly(201, 201);
+        assertThat(responses.stream().map(response -> response.getStatus()).toList()).containsExactly(201, 201);
         assertThat(json.readTree(responses.getFirst().getContentAsString())).isEqualTo(json.readTree(responses.getLast().getContentAsString()));
         assertThat(usage.count(a.farm(), Instant.now()).activeCattle()).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM cattle_command_receipts WHERE farm_id=?", Long.class, a.farm())).isEqualTo(1);

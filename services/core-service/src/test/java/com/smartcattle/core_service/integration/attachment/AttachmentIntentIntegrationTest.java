@@ -257,11 +257,10 @@ class AttachmentIntentIntegrationTest {
 
     @Test void replayAtCapacityDoesNotReserveAgainAndDraftsAreBounded() {
         var request = image(Purpose.FARM_CHAT_MESSAGE, conversation);
-        Metadata first = null;
-        for (int i = 0; i < 20; i++) {
+        Metadata first = as(owner, () -> service.create(tenant(owner), "capacity-0", request));
+        for (int i = 1; i < 20; i++) {
             String key = "capacity-" + i;
-            var created = as(owner, () -> service.create(tenant(owner), key, request));
-            if (i == 0) first = created;
+            as(owner, () -> service.create(tenant(owner), key, request));
         }
         assertThat(as(owner, () -> service.create(tenant(owner), "capacity-0", request)).id()).isEqualTo(first.id());
         assertThat(jdbc.queryForObject("SELECT reserved_bytes FROM attachment_capacity WHERE farm_id=?", Long.class, farm)).isEqualTo(20 * 1024);

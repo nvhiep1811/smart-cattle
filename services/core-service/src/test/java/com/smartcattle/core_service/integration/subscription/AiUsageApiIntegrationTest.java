@@ -107,7 +107,7 @@ class AiUsageApiIntegrationTest extends AiMeteredAgentHttpTestDatabase {
                 AiRequestFingerprint.agent(AiOperationKind.AGENT_MESSAGE, conversation, "pending request"), false);
         jdbc.update("UPDATE farm_memberships SET status='DISABLED' WHERE farm_id=? AND user_id=?", actor.farm(), actor.user());
         JsonNode response = message(key, "pending request", 403);
-        assertThat(response.path("code").asText()).isEqualTo("FORBIDDEN");
+        assertThat(response.path("code").asString()).isEqualTo("FORBIDDEN");
         assertThat(response.path("data").isNull()).isTrue();
     }
 
@@ -134,12 +134,12 @@ class AiUsageApiIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         JsonNode data = entitlements(actor, 200).path("data");
         assertThat(data.has("effective")).isTrue();
         assertThat(data.has("usage")).isTrue();
-        assertThat(data.path("mode").asText()).isEqualTo("ENFORCE");
+        assertThat(data.path("mode").asString()).isEqualTo("ENFORCE");
         JsonNode usage = data.path("aiUsage");
         assertThat(usage.isObject()).isTrue();
         Instant start = YearMonth.now(ZoneOffset.UTC).atDay(1).atStartOfDay().toInstant(ZoneOffset.UTC);
-        assertThat(Instant.parse(usage.at("/period/start").asText())).isEqualTo(start);
-        assertThat(Instant.parse(usage.at("/period/end").asText())).isEqualTo(start.atOffset(ZoneOffset.UTC).plusMonths(1).toInstant());
+        assertThat(Instant.parse(usage.at("/period/start").asString())).isEqualTo(start);
+        assertThat(Instant.parse(usage.at("/period/end").asString())).isEqualTo(start.atOffset(ZoneOffset.UTC).plusMonths(1).toInstant());
         assertThat(usage.path("meters").size()).isEqualTo(2);
         assertMeter(usage.path("meters").get(0), "AGENT", "EXPLICIT", 31, 0, 0, 31);
         assertMeter(usage.path("meters").get(1), "VISION", "EXPLICIT", 7, 0, 0, 7);
@@ -161,7 +161,7 @@ class AiUsageApiIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         JsonNode usage = entitlements(actor, 200).at("/data/aiUsage");
         assertThat(usage.path("meters").size()).isEqualTo(2);
         for (JsonNode meter : usage.path("meters")) {
-            assertThat(meter.path("state").asText()).isEqualTo("UNCONFIGURED");
+            assertThat(meter.path("state").asString()).isEqualTo("UNCONFIGURED");
             assertThat(meter.path("limit").isNull()).isTrue();
             assertThat(meter.path("remaining").isNull()).isTrue();
             assertThat(meter.path("used").asLong()).isZero();
@@ -174,9 +174,9 @@ class AiUsageApiIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         Accepted admission = reserve(AiOperationKind.AGENT_MESSAGE, conversation, key,
                 AiRequestFingerprint.agent(AiOperationKind.AGENT_MESSAGE, conversation, "private prompt"), true);
         JsonNode data = operation(actor, actor.farm(), admission.handle().operationId(), 200).path("data");
-        assertThat(data.path("id").asText()).isEqualTo(admission.handle().operationId().toString());
-        assertThat(data.path("kind").asText()).isEqualTo("AGENT_MESSAGE");
-        assertThat(data.path("state").asText()).isEqualTo("DISPATCHED");
+        assertThat(data.path("id").asString()).isEqualTo(admission.handle().operationId().toString());
+        assertThat(data.path("kind").asString()).isEqualTo("AGENT_MESSAGE");
+        assertThat(data.path("state").asString()).isEqualTo("DISPATCHED");
         assertThat(data.path("result").isNull()).isTrue();
         assertThat(data.toString()).doesNotContain("prompt", "fingerprint", "requestKey", "fence", "actor", "safeDraftMessage");
         assertThat(counter("reserved")).isEqualTo(1);
@@ -189,7 +189,7 @@ class AiUsageApiIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         jdbc.update("INSERT INTO farm_memberships(id,farm_id,user_id,farm_role,status) VALUES (?,?,?,'FIELD_WORKER','ACTIVE')",
                 UUID.randomUUID(), owner.farm(), account.user());
         actor = new Actor(account.user(), owner.farm(), account.bearer());
-        conversation = UUID.fromString(call(as(post("/agent/conversations"), actor), null, 201).at("/data/id").asText());
+        conversation = UUID.fromString(call(as(post("/agent/conversations"), actor), null, 201).at("/data/id").asString());
         String key = key();
         Accepted admission = reserve(AiOperationKind.AGENT_MESSAGE, conversation, key,
                 AiRequestFingerprint.agent(AiOperationKind.AGENT_MESSAGE, conversation, "worker private"), false);
@@ -225,11 +225,11 @@ class AiUsageApiIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         UUID id = jdbc.queryForObject("SELECT id FROM farm_ai_operations WHERE farm_id=? AND actor_id=? AND request_key=?",
                 UUID.class, actor.farm(), actor.user(), key);
         JsonNode data = operation(actor, actor.farm(), id, 200).path("data");
-        assertThat(data.path("state").asText()).isEqualTo("SUCCEEDED");
-        assertThat(data.at("/result/kind").asText()).isEqualTo("AGENT_DRAFT");
-        assertThat(data.at("/result/resourceId").asText()).isEqualTo(jdbc.queryForObject(
+        assertThat(data.path("state").asString()).isEqualTo("SUCCEEDED");
+        assertThat(data.at("/result/kind").asString()).isEqualTo("AGENT_DRAFT");
+        assertThat(data.at("/result/resourceId").asString()).isEqualTo(jdbc.queryForObject(
                 "SELECT result_id FROM farm_ai_operations WHERE id=?", UUID.class, id).toString());
-        assertThat(data.at("/result/draftKind").asText()).isEqualTo("CLARIFICATION");
+        assertThat(data.at("/result/draftKind").asString()).isEqualTo("CLARIFICATION");
         assertThat(data.path("result").has("safeDraftMessage")).isFalse();
         assertThat(data.path("result").size()).isEqualTo(4);
         policy(0, false);
@@ -242,7 +242,7 @@ class AiUsageApiIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         UUID id = jdbc.queryForObject("SELECT id FROM farm_ai_operations WHERE farm_id=? AND actor_id=? AND request_key=?",
                 UUID.class, actor.farm(), actor.user(), key);
         jdbc.update("DELETE FROM agent_messages WHERE conversation_id=?", conversation);
-        assertThat(operation(actor, actor.farm(), id, 409).path("code").asText()).isEqualTo("AI_REQUEST_EXPIRED");
+        assertThat(operation(actor, actor.farm(), id, 409).path("code").asString()).isEqualTo("AI_REQUEST_EXPIRED");
         assertThat(counter("used")).isEqualTo(1);
     }
 
@@ -256,8 +256,8 @@ class AiUsageApiIntegrationTest extends AiMeteredAgentHttpTestDatabase {
             jdbc.update("UPDATE farm_ai_usage_buckets SET reserved=0 WHERE farm_id=? AND meter='AGENT'", actor.farm());
         });
         JsonNode data = operation(actor, actor.farm(), admission.handle().operationId(), 200).path("data");
-        assertThat(data.path("state").asText()).isEqualTo("ABANDONED");
-        assertThat(data.path("errorCode").asText()).isEqualTo("AI_REQUEST_EXPIRED");
+        assertThat(data.path("state").asString()).isEqualTo("ABANDONED");
+        assertThat(data.path("errorCode").asString()).isEqualTo("AI_REQUEST_EXPIRED");
         assertThat(data.path("result").isNull()).isTrue();
         assertThat(counter("reserved")).isZero();
         verifyNoInteractions(planner, drafts);
@@ -299,10 +299,10 @@ class AiUsageApiIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         JsonNode usage = entitlements(actor, 200).at("/data/aiUsage");
         assertThat(usage.path("meters").size()).isEqualTo(2);
         for (JsonNode meter : usage.path("meters")) {
-            assertThat(meter.path("state").asText()).isEqualTo("LEGACY_UNMETERED");
+            assertThat(meter.path("state").asString()).isEqualTo("LEGACY_UNMETERED");
             assertThat(meter.path("limit").isNull()).isTrue();
             assertThat(meter.path("remaining").isNull()).isTrue();
-            assertThat(Instant.parse(meter.path("purchasedCoverageEnd").asText())).isEqualTo(stored.toInstant());
+            assertThat(Instant.parse(meter.path("purchasedCoverageEnd").asString())).isEqualTo(stored.toInstant());
         }
     }
 
@@ -316,8 +316,8 @@ class AiUsageApiIntegrationTest extends AiMeteredAgentHttpTestDatabase {
 
     private void assertMeter(JsonNode actual, String meter, String state, long limit, long used, long reserved, long remaining) {
         assertThat(actual.size()).isEqualTo(7);
-        assertThat(actual.path("meter").asText()).isEqualTo(meter);
-        assertThat(actual.path("state").asText()).isEqualTo(state);
+        assertThat(actual.path("meter").asString()).isEqualTo(meter);
+        assertThat(actual.path("state").asString()).isEqualTo(state);
         assertThat(actual.path("limit").asLong()).isEqualTo(limit);
         assertThat(actual.path("used").asLong()).isEqualTo(used);
         assertThat(actual.path("reserved").asLong()).isEqualTo(reserved);
@@ -354,10 +354,10 @@ class AiUsageApiIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         var response = result.getResponse();
         JsonNode body = json.readTree(response.getContentAsString());
         assertThat(body.path("success").asBoolean()).isFalse();
-        assertThat(body.path("code").asText()).isEqualTo("AI_REQUEST_IN_PROGRESS");
+        assertThat(body.path("code").asString()).isEqualTo("AI_REQUEST_IN_PROGRESS");
         assertThat(body.path("data").size()).isEqualTo(2);
-        assertThat(body.at("/data/operationId").asText()).isEqualTo(admission.handle().operationId().toString());
-        assertThat(Instant.parse(body.at("/data/deadline").asText())).isEqualTo(admission.handle().deadline());
+        assertThat(body.at("/data/operationId").asString()).isEqualTo(admission.handle().operationId().toString());
+        assertThat(Instant.parse(body.at("/data/deadline").asString())).isEqualTo(admission.handle().deadline());
         assertThat(response.getHeader("Retry-After")).isEqualTo("5");
         assertThat(response.getHeader("Access-Control-Expose-Headers")).containsIgnoringCase("Retry-After");
     }

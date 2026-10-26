@@ -1094,6 +1094,39 @@ paths:
                       data: {type: array, items: {$ref: '#/components/schemas/AreaNorm'}}
         '403':
           $ref: '#/components/responses/Forbidden'
+  /cattle/{cattleId}/twin:
+    get:
+      tags: [Cattle]
+      operationId: getCattleTwin
+      summary: Everything the cow's digital-twin page shows, in one read
+      description: >-
+        Owners and field workers. Identity and intake, the barn neighbours (previousId / nextId in the barn's slot
+        order), the same health index as GET /barns/{barnId}/slots, the last 4 temperatures, weigh-ins (intake
+        first), 30-day gain against the 0.80 kg/day target and the barn average, the barn's 7-day feed per head,
+        saved skin scans with their field-app note and body location, lesions (placed scans grouped by side and
+        region, the most recently scanned first), health records with treatments, vaccinations given and due, and
+        planned care / sale plans from now. Times without offset are business-local. Another farm's animal is 404.
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - name: cattleId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Cattle twin
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: {$ref: '#/components/schemas/CattleTwin'}
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /barns/{barnId}/slots:
     get:
       tags: [Barns]
@@ -1647,6 +1680,49 @@ paths:
         '503':
           $ref: '#/components/responses/ExternalUnavailable'
           description: Provider/Redis/ledger unavailable or SUBSCRIPTION_POLICY_UNAVAILABLE; inspect the machine-readable code.
+  /diagnoses/{id}/location:
+    put:
+      tags: [Diagnosis]
+      operationId: setDiagnosisLocation
+      summary: Where on the animal a saved scan was taken
+      description: >-
+        Called by the field app after saving a scan: the worker taps the cow's side view. x, y are 0..1 on that
+        picture from its top-left corner, head to the right. The owner may place any scan; a field worker only the
+        scans they took (403). Replaces an earlier location. Another farm's scan is 404.
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LesionLocation'}
+      responses:
+        '200':
+          description: Location saved
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [id, location, locatedAt]
+                        properties:
+                          id: {type: string, format: uuid}
+                          location: {$ref: '#/components/schemas/LesionLocation'}
+                          locatedAt: {type: string, format: date-time}
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /diagnoses/{id}/save:
     post:
       tags: [Diagnosis]
@@ -2942,6 +3018,177 @@ components:
         createdAt: {type: string, format: date-time}
         expiresAt: {type: string, format: date-time}
         canSave: {type: boolean}
+    LesionLocation:
+      type: object
+      required: [side, region, x, y]
+      properties:
+        side: {type: string, enum: [LEFT, RIGHT]}
+        region: {type: string, enum: [HEAD, NECK, SHOULDER, BACK, FLANK, BELLY, RUMP, LEG, TAIL]}
+        x: {type: number, minimum: 0, maximum: 1}
+        y: {type: number, minimum: 0, maximum: 1}
+    CattleTwin:
+      type: object
+      required: [id, code, breed, sex, status, intake, temperatures, weights, weighIns, gain, scans, lesions,
+        following, cases, vaccinations, upcoming]
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: string}
+        breed: {type: string}
+        sex: {type: string, enum: [MALE, FEMALE]}
+        ageMonths: {type: integer, nullable: true}
+        status: {type: string}
+        barn:
+          type: object
+          nullable: true
+          required: [id, name]
+          properties:
+            id: {type: string, format: uuid}
+            name: {type: string}
+            purpose: {type: string, nullable: true}
+        slotNo: {type: integer, nullable: true}
+        intake:
+          type: object
+          properties:
+            entryDate: {type: string, format: date, nullable: true}
+            weightKg: {type: number, nullable: true}
+            source: {type: string, nullable: true}
+        daysOnFarm: {type: integer, nullable: true}
+        previousId: {type: string, format: uuid, nullable: true}
+        nextId: {type: string, format: uuid, nullable: true}
+        healthIndex:
+          allOf: [{$ref: '#/components/schemas/HealthIndex'}]
+          nullable: true
+          description: Null for an animal outside a barn or no longer active
+        temperatures:
+          type: array
+          items:
+            type: object
+            required: [celsius, observedAt]
+            properties:
+              celsius: {type: number}
+              observedAt: {type: string, format: date-time}
+        weights:
+          type: array
+          items:
+            type: object
+            required: [measuredAt, weightKg]
+            properties:
+              measuredAt: {type: string, format: date-time}
+              weightKg: {type: number}
+        weighIns: {type: integer}
+        gain:
+          type: object
+          required: [targetKgPerDay]
+          properties:
+            kgPerDay: {type: number, nullable: true}
+            targetKgPerDay: {type: number}
+            barnAverageKgPerDay: {type: number, nullable: true}
+        feed:
+          type: object
+          nullable: true
+          required: [headcount, averageKgPerHead, days]
+          properties:
+            headcount: {type: integer}
+            averageKgPerHead: {type: number}
+            days:
+              type: array
+              items:
+                type: object
+                required: [date, kgPerHead]
+                properties:
+                  date: {type: string, format: date}
+                  kgPerHead: {type: number}
+        scans:
+          type: array
+          items:
+            type: object
+            required: [id, label, diseaseName, confidence, analyzedAt, recordedBy]
+            properties:
+              id: {type: string, format: uuid}
+              label: {type: string, enum: [LSD, HEALTHY]}
+              diseaseName: {type: string}
+              confidence: {type: number}
+              analyzedAt: {type: string, format: date-time}
+              note: {type: string, nullable: true}
+              recordedBy: {type: string}
+              location:
+                allOf: [{$ref: '#/components/schemas/LesionLocation'}]
+                nullable: true
+        lesions:
+          type: array
+          items:
+            type: object
+            required: [number, side, region, scanCount, latestScanId, latestAt, label, confidence, recordedBy, x, y]
+            properties:
+              number: {type: integer}
+              side: {type: string, enum: [LEFT, RIGHT]}
+              region: {type: string, enum: [HEAD, NECK, SHOULDER, BACK, FLANK, BELLY, RUMP, LEG, TAIL]}
+              scanCount: {type: integer}
+              latestScanId: {type: string, format: uuid}
+              latestAt: {type: string, format: date-time}
+              label: {type: string, enum: [LSD, HEALTHY]}
+              confidence: {type: number}
+              recordedBy: {type: string}
+              x: {type: number}
+              y: {type: number}
+        following: {type: boolean, description: A health record in the last 14 days}
+        cases:
+          type: array
+          items:
+            type: object
+            required: [id, observedAt, symptoms, severity, recordedBy, treatments]
+            properties:
+              id: {type: string, format: uuid}
+              observedAt: {type: string, format: date-time}
+              symptoms: {type: string}
+              severity: {type: string, enum: [MILD, MODERATE, SEVERE]}
+              temperature: {type: number, nullable: true}
+              followUp: {type: string, nullable: true}
+              note: {type: string, nullable: true}
+              recordedBy: {type: string}
+              treatments:
+                type: array
+                items:
+                  type: object
+                  required: [medicationName, dosage, startedAt]
+                  properties:
+                    medicationName: {type: string}
+                    dosage: {type: string}
+                    startedAt: {type: string, format: date-time}
+                    endedAt: {type: string, format: date-time, nullable: true}
+                    result: {type: string, nullable: true}
+                    costAmount: {type: number, nullable: true}
+        vaccinations:
+          type: object
+          required: [given, due]
+          properties:
+            given:
+              type: array
+              items:
+                type: object
+                required: [vaccineName, vaccinatedAt]
+                properties:
+                  vaccineName: {type: string}
+                  vaccinatedAt: {type: string, format: date-time}
+            due:
+              type: array
+              items:
+                type: object
+                required: [vaccineName, scheduledDate]
+                properties:
+                  vaccineName: {type: string}
+                  scheduledDate: {type: string, format: date}
+        upcoming:
+          type: array
+          items:
+            type: object
+            required: [kind, title, at]
+            properties:
+              kind: {type: string, enum: [CARE, SALE]}
+              title: {type: string}
+              at: {type: string, format: date-time}
+              priority: {type: string, nullable: true, enum: [LOW, NORMAL, HIGH, URGENT, null]}
+              expectedWeightKg: {type: number, nullable: true}
     DiagnosisRecord:
       type: object
       required: [id, cattleId, previewId, result, analyzedAt, createdAt, imagePath]

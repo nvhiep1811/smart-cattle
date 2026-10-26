@@ -10,7 +10,6 @@ import com.smartcattle.core_service.integration.ai.VisionResult;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.sql.Timestamp;
 import java.time.Instant;
-import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -114,9 +113,9 @@ abstract class AiUsageRolloutSupport extends AiMeteredAgentHttpTestDatabase {
                 + "IF NEW.farm_id='" + actor.farm() + "'::uuid THEN RAISE EXCEPTION 'synthetic ledger failure'; END IF; RETURN NEW; END $$");
         jdbc.execute("CREATE TRIGGER owned_rollout_failure BEFORE INSERT ON farm_ai_usage_buckets FOR EACH ROW EXECUTE FUNCTION owned_rollout_failure()");
         try {
-            assertThat(message(key(), "advice", 503).path("code").asText()).isEqualTo("SERVICE_UNAVAILABLE");
-            assertThat(draft(key(), "care", 503).path("code").asText()).isEqualTo("SERVICE_UNAVAILABLE");
-            assertThat(preview(key(), 503).path("code").asText()).isEqualTo("SERVICE_UNAVAILABLE");
+            assertThat(message(key(), "advice", 503).path("code").asString()).isEqualTo("SERVICE_UNAVAILABLE");
+            assertThat(draft(key(), "care", 503).path("code").asString()).isEqualTo("SERVICE_UNAVAILABLE");
+            assertThat(preview(key(), 503).path("code").asString()).isEqualTo("SERVICE_UNAVAILABLE");
         } finally {
             jdbc.execute("DROP TRIGGER owned_rollout_failure ON farm_ai_usage_buckets");
             jdbc.execute("DROP FUNCTION owned_rollout_failure()");
@@ -150,9 +149,9 @@ abstract class AiUsageRolloutSupport extends AiMeteredAgentHttpTestDatabase {
         preview(key(), 201);
         JsonNode usage = call(as(get("/farms/{id}/subscription/entitlements", actor.farm()), actor), null, 200).at("/data/aiUsage");
         for (JsonNode meter : usage.path("meters")) {
-            assertThat(meter.path("state").asText()).isEqualTo("LEGACY_UNMETERED");
+            assertThat(meter.path("state").asString()).isEqualTo("LEGACY_UNMETERED");
             assertThat(meter.path("limit").isNull()).isTrue();
-            assertThat(meter.path("purchasedCoverageEnd").isTextual()).isTrue();
+            assertThat(meter.path("purchasedCoverageEnd").isString()).isTrue();
         }
         assertThat(jdbc.queryForObject("SELECT policy_snapshot->>'schemaVersion' FROM farm_entitlement_terms WHERE farm_id=?", String.class, actor.farm())).isEqualTo("1");
     }

@@ -48,9 +48,16 @@ class EmailDeploymentConfigurationTest {
                 (String) map(invitationResponses.get("413")).get("$ref"));
         Map<?, ?> workerCreate = map(map(map(workers.get("paths")).get("/farms/{farmId}/workers")).get("post"));
         Map<?, ?> workerSchema = map(map(map(workerCreate.get("requestBody")).get("content")).get("application/json"));
-        Map<?, ?> schema = map(workerSchema.get("schema"));
-        assertThat(schema.get("required")).isEqualTo(List.of("username", "email"));
-        assertThat(map(schema.get("properties")).containsKey("password")).isFalse();
+        // V91: email is optional (phone login, code activation); the owner still never sets a password.
+        List<?> parts = (List<?>) map(workerSchema.get("schema")).get("allOf");
+        Map<?, ?> schema = map(parts.get(1));
+        assertThat(schema.containsKey("required")).isFalse();
+        List<Object> fields = List.copyOf(map(schema.get("properties")).keySet());
+        assertThat(fields).contains("username", "email", "activation").doesNotContain("password");
+        for (String activation : List.of("/auth/worker-activations/preview", "/auth/worker-activations/accept")) {
+            Map<?, ?> responses = map(map(map(map(workers.get("paths")).get(activation)).get("post")).get("responses"));
+            assertThat(responses.containsKey("429")).isTrue();
+        }
         Map<?, ?> user = map(map(map(core.get("components")).get("schemas")).get("User"));
         Map<?, ?> userProperties = map(user.get("properties"));
         assertThat(userProperties.containsKey("mustChangePassword")).isFalse();

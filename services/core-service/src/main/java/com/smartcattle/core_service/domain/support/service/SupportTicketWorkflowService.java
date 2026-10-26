@@ -159,7 +159,7 @@ public class SupportTicketWorkflowService {
     private PageResponse<Message> messages(Caller caller,UUID id, int page, int size) {
         PageResponse.validate(page, size);
         var rows=workflow.list(id,size,(long)page*size);
-        var files=bindings.listForResources(caller,Purpose.SUPPORT_TICKET_MESSAGE,rows.stream().map(Message::id).toList());
+        var files=bindings.listForResources(caller,Purpose.SUPPORT_TICKET_MESSAGE,rows.stream().map(message -> message.id()).toList());
         return PageResponse.of(rows.stream().map(row->row.withAttachments(files.get(row.id()))).toList(), page, size, workflow.count(id));
     }
 

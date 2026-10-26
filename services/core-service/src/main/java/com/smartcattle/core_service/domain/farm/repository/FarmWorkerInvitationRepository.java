@@ -19,11 +19,11 @@ public class FarmWorkerInvitationRepository {
     public void insert(Invitation invitation) {
         jdbc.update("""
                 INSERT INTO farm_worker_invitations(id,farm_id,membership_id,user_id,token_hash,
-                    token_expires_at,email_key,status,created_at,updated_at)
-                VALUES (?,?,?,?,?,?,?,'PENDING',?,?)
+                    token_expires_at,email_key,status,created_at,updated_at,channel)
+                VALUES (?,?,?,?,?,?,?,'PENDING',?,?,?)
                 """, invitation.id(), invitation.farmId(), invitation.membershipId(), invitation.userId(),
                 invitation.tokenHash(), Timestamp.from(invitation.tokenExpiresAt()), invitation.emailKey(),
-                Timestamp.from(invitation.createdAt()), Timestamp.from(invitation.createdAt()));
+                Timestamp.from(invitation.createdAt()), Timestamp.from(invitation.createdAt()), invitation.channel());
     }
 
     public Invitation lockPendingByTokenHash(String hash) {
@@ -69,11 +69,17 @@ public class FarmWorkerInvitationRepository {
         return new Invitation(rs.getObject("id", UUID.class), rs.getObject("farm_id", UUID.class),
                 rs.getObject("membership_id", UUID.class), rs.getObject("user_id", UUID.class),
                 rs.getString("token_hash"), rs.getTimestamp("token_expires_at").toInstant(),
-                rs.getString("email_key"), rs.getTimestamp("created_at").toInstant());
+                rs.getString("email_key"), rs.getTimestamp("created_at").toInstant(), rs.getString("channel"));
     }
 
+    /** {@code channel} is EMAIL (link in the outbox) or CODE (shown once to the owner as a code / QR). */
     public record Invitation(UUID id, UUID farmId, UUID membershipId, UUID userId, String tokenHash,
-                             Instant tokenExpiresAt, String emailKey, Instant createdAt) {
+                             Instant tokenExpiresAt, String emailKey, Instant createdAt, String channel) {
         @Override public String toString() { return "FarmWorkerInvitation[id=" + id + ", redacted]"; }
+    }
+
+    public String findEmployeeCode(UUID membershipId) {
+        return jdbc.queryForList("SELECT employee_code FROM farm_worker_profiles WHERE membership_id=?", String.class, membershipId)
+                .stream().findFirst().orElse(null);
     }
 }

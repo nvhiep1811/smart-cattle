@@ -55,7 +55,7 @@ class WorkTaskSyncIntegrationTest extends WorkTaskTestSupport {
         var task=create(f);var snapshot=as(f.worker(),()->bootstrap.start(f.farm(),device));
         var page=as(f.worker(),()->bootstrap.page(f.farm(),device,snapshot.snapshotCursor(),100));
         var payload=page.items().stream().filter(i->i.entityType()==EntityType.WORK_TASK).findFirst().orElseThrow().data();
-        assertThat(payload.path("sourceType").asText()).isEqualTo("STANDALONE");assertThat(payload.path("title").asText()).isEqualTo("Inspect fence");
+        assertThat(payload.path("sourceType").asString()).isEqualTo("STANDALONE");assertThat(payload.path("title").asString()).isEqualTo("Inspect fence");
         assertThat(payload.has("version")).isTrue();assertThat(payload.path("version").asLong()).isZero();
         assertThat(json.readTree(jdbc.queryForObject("select payload::text from sync_change_logs where farm_id=? and entity_type='WORK_TASK'",String.class,f.farm())).has("version")).isTrue();
         var oldScopes=jdbc.queryForObject("select sync_scope_version from farm_memberships where id=?",Long.class,f.workerMember());

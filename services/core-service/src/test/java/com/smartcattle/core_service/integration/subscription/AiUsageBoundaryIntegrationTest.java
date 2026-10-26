@@ -22,7 +22,6 @@ import com.smartcattle.core_service.integration.ai.AiFailureEvidence;
 import com.smartcattle.core_service.integration.ai.AiProviderFailure;
 import java.time.Duration;
 import java.util.Locale;
-import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

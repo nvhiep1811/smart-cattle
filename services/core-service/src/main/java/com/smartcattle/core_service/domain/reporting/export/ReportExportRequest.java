@@ -26,7 +26,7 @@ public record ReportExportRequest(String type, String format, UUID farmId, Local
 
     public static ReportExportRequest parse(String type, UUID farm, MultiValueMap<String, String> query) {
         valid(TYPES.contains(type), "Unsupported report type");
-        valid(query != null, "Export query parameters are required");
+        if (query == null) throw new AppException(ErrorCode.INVALID_INPUT, "Export query parameters are required");
 
         Set<String> allowed = allowedParameters(type);
         valid(allowed.containsAll(query.keySet())

@@ -25,7 +25,8 @@ public class VaccinationVerificationReadService {
     private final VaccinationExecutionRepository sessions;
     @Transactional(readOnly=true) public Map<UUID,RecordVerification> forRecords(UUID farm,List<UUID> records) {
         UUID actor=guard.authorize(farm,false);
-        valid(records!=null&&!records.isEmpty()&&records.size()<=50&&records.stream().noneMatch(Objects::isNull),"Supply 1..50 record IDs");
+        if(records==null)throw new AppException(ErrorCode.INVALID_INPUT,"Supply 1..50 record IDs");
+        valid(!records.isEmpty()&&records.size()<=50&&records.stream().noneMatch(Objects::isNull),"Supply 1..50 record IDs");
         var ids=records.stream().distinct().toList();
         var found=verification.forRecords(farm,ids);
         if(found.size()!=ids.size())throw new OperationsNotFoundException();

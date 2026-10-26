@@ -77,7 +77,7 @@ class WorkTaskLifecycleAuthorizationTest {
         assertThat(jdbc.queryForObject("select count(*) from care_records where farm_id=?",Integer.class,owner.farm())).isZero();
     }
     @Test void listFiltersAreInclusiveValidatedAndCannotExpandWorkerVisibility() throws Exception {
-        var owner=owner();var worker=worker(owner);UUID own=create(owner,owner.member()),assigned=create(owner,worker.member());
+        var owner=owner();var worker=worker(owner);create(owner,owner.member());UUID assigned=create(owner,worker.member());
         send(owner,post("/work-tasks/"+assigned+"/start"),Map.of("expectedVersion",0),200);
         var page=send(owner,get("/work-tasks").param("status","IN_PROGRESS").param("sourceType","STANDALONE")
                 .param("from","2026-01-01T08:00:00").param("to","2026-01-01T08:00:00"),Map.of(),200);

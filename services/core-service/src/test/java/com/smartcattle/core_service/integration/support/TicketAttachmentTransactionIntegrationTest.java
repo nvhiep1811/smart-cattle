@@ -34,7 +34,7 @@ class TicketAttachmentTransactionIntegrationTest extends TicketAttachmentFixture
     @Test void workflowDetailResponsesKeepOpeningFilesAfterClassificationAssignmentAndDecisions() throws Exception {
         UUID draft=draft(Purpose.SUPPORT_TICKET_CREATE),file=ready(Purpose.SUPPORT_TICKET_CREATE,null,draft);
         var created=createTicket("workflow","Help",draft,List.of(file));
-        UUID ticket=UUID.fromString(data(created).path("id").asText());
+        UUID ticket=UUID.fromString(data(created).path("id").asString());
         var expected=data(created).path("attachments");
         var adminExpected=expected.deepCopy();
         ((ObjectNode)adminExpected.get(0)).put("downloadPath","/api/v1/admin/attachments/"+file+"/content");
@@ -75,7 +75,7 @@ class TicketAttachmentTransactionIntegrationTest extends TicketAttachmentFixture
     @Test void crossFarmBatchReadAndForeignCreatorCannotSeeFiles() throws Exception {
         UUID ticket=ticket(),file=ready(Purpose.SUPPORT_TICKET_MESSAGE,ticket,null);
         var sent=reply(actor,ticket,"file","Text",List.of(file));
-        UUID message=UUID.fromString(data(sent).path("id").asText());
+        UUID message=UUID.fromString(data(sent).path("id").asString());
         UUID secondFarm=UUID.randomUUID();
         jdbc.update("INSERT INTO farms(id,name,status) VALUES (?,'Attachment isolated farm','ACTIVE')",secondFarm);
         jdbc.update("INSERT INTO farm_memberships(id,farm_id,user_id,farm_role,status) VALUES (?,?,?,'FARM_OWNER','ACTIVE')",UUID.randomUUID(),secondFarm,other.getId());
@@ -131,8 +131,8 @@ class TicketAttachmentTransactionIntegrationTest extends TicketAttachmentFixture
     @Test void directBindingRetryWorksAfterConsumptionAndClosure() throws Exception {
         UUID draft=draft(Purpose.SUPPORT_TICKET_CREATE),file=ready(Purpose.SUPPORT_TICKET_CREATE,null,draft);
         var created=createTicket("opening","Help",draft,List.of(file));
-        UUID ticket=UUID.fromString(data(created).path("id").asText());
-        UUID message=UUID.fromString(ticketRead(actor,ticket,true).get(0).path("id").asText());
+        UUID ticket=UUID.fromString(data(created).path("id").asString());
+        UUID message=UUID.fromString(ticketRead(actor,ticket,true).get(0).path("id").asString());
         jdbc.update("UPDATE support_tickets SET status='CLOSED' WHERE id=?",ticket);
         var files=asActor(()->transactions.execute(status->bindings.bindDraft(new Caller(actor.getId(),farm,AccessChannel.TENANT),
                 new BindingTarget(farm,Purpose.SUPPORT_TICKET_MESSAGE,ticket,message),draft,List.of(file))));
@@ -149,7 +149,7 @@ class TicketAttachmentTransactionIntegrationTest extends TicketAttachmentFixture
     @Test void databaseRejectsCrossTicketLinkWithoutService() throws Exception {
         UUID a=ticket(),b=ticket(),file=ready(Purpose.SUPPORT_TICKET_MESSAGE,a,null);
         var reply=reply(actor,b,"text","Help",null);
-        UUID message=UUID.fromString(data(reply).path("id").asText());
+        UUID message=UUID.fromString(data(reply).path("id").asString());
         assertThatThrownBy(()->transactions.executeWithoutResult(status->{
             jdbc.update("INSERT INTO attachment_bindings(attachment_id,farm_id,purpose) VALUES (?,?,'SUPPORT_TICKET_MESSAGE')",file,farm);
             jdbc.update("""

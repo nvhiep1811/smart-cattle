@@ -53,7 +53,7 @@ class AiActorThrottleIntegrationTest extends AiMeteredAgentHttpTestDatabase {
     @Test void switchingIpCannotBypassMessageActorWindowAndRetriesDoNotChargeAgain() throws Exception {
         String retry = key();
         for (int i = 0; i < 20; i++) message(retry, "Chăm sóc", 201);
-        assertThat(message(retry, "Chăm sóc", 429).path("code").asText()).isEqualTo("TOO_MANY_REQUESTS");
+        assertThat(message(retry, "Chăm sóc", 429).path("code").asString()).isEqualTo("TOO_MANY_REQUESTS");
         assertThat(counter("used")).isEqualTo(1);
         assertThat(messages()).isEqualTo(2);
         verify(planner, times(1)).plan(anyString(), anyList());
@@ -62,7 +62,7 @@ class AiActorThrottleIntegrationTest extends AiMeteredAgentHttpTestDatabase {
     @Test void draftHasItsOwnTenRequestWindowAndCannotBeResetByIp() throws Exception {
         String retry = key();
         for (int i = 0; i < 10; i++) draft(retry, "Lập lịch", 201);
-        assertThat(draft(retry, "Lập lịch", 429).path("code").asText()).isEqualTo("TOO_MANY_REQUESTS");
+        assertThat(draft(retry, "Lập lịch", 429).path("code").asString()).isEqualTo("TOO_MANY_REQUESTS");
         message(key(), "Chăm sóc", 201);
         assertThat(counter("used")).isEqualTo(2);
         verify(drafts, times(1)).plan(anyString());
@@ -88,7 +88,7 @@ class AiActorThrottleIntegrationTest extends AiMeteredAgentHttpTestDatabase {
             at(actor, conversation, sharedIp, first, 201);
             at(other, otherConversation, sharedIp, second, 201);
         }
-        assertThat(at(other, otherConversation, sharedIp, second, 429).path("code").asText()).isEqualTo("TOO_MANY_REQUESTS");
+        assertThat(at(other, otherConversation, sharedIp, second, 429).path("code").asString()).isEqualTo("TOO_MANY_REQUESTS");
         verify(planner, times(2)).plan(anyString(), anyList());
     }
 
@@ -128,7 +128,7 @@ class AiActorThrottleIntegrationTest extends AiMeteredAgentHttpTestDatabase {
                     .header("X-Farm-Id", actor.farm()).header("Idempotency-Key", key())
                     .with(servlet -> { servlet.setRemoteAddr("vision-" + UUID.randomUUID()); return servlet; });
             var response = mvc.perform(request).andExpect(status().is(i < 2 ? 400 : 429)).andReturn().getResponse();
-            assertThat(json.readTree(response.getContentAsString()).path("code").asText())
+            assertThat(json.readTree(response.getContentAsString()).path("code").asString())
                     .isEqualTo(i < 2 ? "INVALID_INPUT" : "TOO_MANY_REQUESTS");
         }
         verifyNoInteractions(vision, storage);
@@ -142,14 +142,14 @@ class AiActorThrottleIntegrationTest extends AiMeteredAgentHttpTestDatabase {
             return invocation.callRealMethod();
         }).when(redisSpy).execute(any(), anyList(), any(Object[].class));
         JsonNode failure = message(key(), "Chăm sóc", 503);
-        assertThat(failure.path("code").asText()).isEqualTo("SERVICE_UNAVAILABLE");
+        assertThat(failure.path("code").asString()).isEqualTo("SERVICE_UNAVAILABLE");
         assertThat(failure.toString()).doesNotContain("sensitive-endpoint");
         assertThat(counter("reserved")).isZero();
         verifyNoInteractions(planner, drafts);
     }
 
     private UUID create(Actor selected) throws Exception {
-        return UUID.fromString(call(as(post("/agent/conversations"), selected), null, 201).at("/data/id").asText());
+        return UUID.fromString(call(as(post("/agent/conversations"), selected), null, 201).at("/data/id").asString());
     }
     private JsonNode at(Actor selected, UUID target, String ip, String retry, int expected) throws Exception {
         MockHttpServletRequestBuilder request = as(post("/agent/conversations/{id}/messages", target), selected)

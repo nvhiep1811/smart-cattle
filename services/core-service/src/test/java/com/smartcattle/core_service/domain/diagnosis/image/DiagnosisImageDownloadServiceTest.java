@@ -75,7 +75,7 @@ class DiagnosisImageDownloadServiceTest {
         when(storage.openPermanent(eq(farm),eq(id),eq("key"),any())).thenReturn(new DiagnosisImageStorage.OpenedImage(
             new ByteArrayInputStream(PNG){public void close(){closed.set(true);}},"image/png",PNG.length));
         var response=spy(new MockHttpServletResponse());
-        var output=response.getOutputStream();
+        response.getOutputStream();
         response.flushBuffer();
         doThrow(new IOException("Disconnected")).when(response).getOutputStream();
         assertThatThrownBy(() -> service.download(farm,id,false,response)).isInstanceOf(IOException.class)

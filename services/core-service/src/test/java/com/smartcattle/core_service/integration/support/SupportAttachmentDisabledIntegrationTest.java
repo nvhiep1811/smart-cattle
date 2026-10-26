@@ -14,7 +14,7 @@ class SupportAttachmentDisabledIntegrationTest extends SupportAttachmentFixture 
     @Test void textCreateSendAndReadWorkWhileAttachmentsAreDisabled() throws Exception {
         var created=create("text","Help",null,List.of());
         assertThat(created.getResponse().getStatus()).isEqualTo(201);
-        UUID conversation=UUID.fromString(data(created).path("id").asText());
+        UUID conversation=UUID.fromString(data(created).path("id").asString());
         assertThat(send(actor,conversation,"text-reply","reply",List.of()).getResponse().getStatus()).isEqualTo(201);
         assertThat(messages(actor,conversation).size()).isEqualTo(2);
         assertThat(messages(admin,conversation).get(1).path("attachments").size()).isZero();

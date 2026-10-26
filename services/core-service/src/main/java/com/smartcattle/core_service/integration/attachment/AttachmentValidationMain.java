@@ -68,7 +68,7 @@ public final class AttachmentValidationMain {
                 require(type.equals("image/png") ? format.equalsIgnoreCase("png") : format.equalsIgnoreCase("jpeg"));
                 dimensions(reader.getWidth(0),reader.getHeight(0));
                 require(reader.getNumImages(true)==1);
-                var decoded=reader.read(0); require(decoded!=null);
+                var decoded=reader.read(0); if(decoded==null) throw new PolicyViolation();
                 dimensions(decoded.getWidth(),decoded.getHeight()); decoded.flush();
             } finally { reader.dispose(); }
         }

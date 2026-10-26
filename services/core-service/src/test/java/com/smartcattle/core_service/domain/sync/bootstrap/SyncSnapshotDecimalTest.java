@@ -8,6 +8,7 @@ import java.sql.ResultSet;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentMatchers;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -53,6 +54,6 @@ class SyncSnapshotDecimalTest {
         doAnswer(invocation -> {
             RowMapper<Item> mapper = invocation.getArgument(1);
             return List.of(mapper.mapRow(row, 0));
-        }).when(jdbc).query(anyString(), any(RowMapper.class), any(Object[].class));
+        }).when(jdbc).query(anyString(), ArgumentMatchers.<RowMapper<Item>>any(), any(Object[].class));
     }
 }

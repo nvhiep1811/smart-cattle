@@ -1,4 +1,4 @@
-package com.smartcattle.core_service;
+package com.smartcattle.core_service.integration.foundation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

@@ -17,7 +17,6 @@ import com.smartcattle.core_service.domain.subscription.usage.AiUsageProperties;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageRepository;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageService;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
-import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;

@@ -46,12 +46,12 @@ class OwnerNotificationIntegrationTest {
                         "email",name+"@example.test","password","StrongPass!123","farmName",name))))
                 .andExpect(status().isCreated()).andReturn().getResponse();
         var d=json.readTree(response.getContentAsString()).path("data");
-        UUID user=UUID.fromString(d.at("/user/id").asText());
-        UUID farm=UUID.fromString(d.at("/user/memberships/0/farmId").asText());
+        UUID user=UUID.fromString(d.at("/user/id").asString());
+        UUID farm=UUID.fromString(d.at("/user/memberships/0/farmId").asString());
         UUID member=jdbc.queryForObject("select id from farm_memberships where farm_id=? and user_id=?",UUID.class,farm,user);
         UUID barn=UUID.randomUUID();
         jdbc.update("insert into barns(id,farm_id,name,capacity,status) values (?,?,?,20,'ACTIVE')",barn,farm,barn.toString());
-        return new Actor(user,farm,member,d.path("token").asText(),barn);
+        return new Actor(user,farm,member,d.path("token").asString(),barn);
     }
 
     int scan(Actor a,String instant,int minutes) {
@@ -151,7 +151,7 @@ class OwnerNotificationIntegrationTest {
     String cattle(Actor a) throws Exception {
         return write(a,"/cattle",Map.of("code","C"+UUID.randomUUID().toString().substring(0,8),"breed","Brahman",
                 "sex","MALE","birthDate","2024-01-01","source","Purchased","entryDate","2026-01-01",
-                "purchasePrice",1000,"initialWeightKg",200,"initialHealthStatus","HEALTHY"),UUID.randomUUID().toString(),201).path("id").asText();
+                "purchasePrice",1000,"initialWeightKg",200,"initialHealthStatus","HEALTHY"),UUID.randomUUID().toString(),201).path("id").asString();
     }
 
     @Test void vaccinationUsesExistingMidnightOccurrenceAndPendingSelectedTargets() throws Exception {
@@ -159,7 +159,7 @@ class OwnerNotificationIntegrationTest {
         var schedule=write(a,"/vaccination-schedules",Map.of("targetScope","CATTLE","cattleIds",List.of(cattle),
                 "vaccineName","Vaccine","preventedDisease","Disease","plannedDosage","2 ml","scheduledDate","2090-01-03",
                 "scheduledTime","00:00:00","durationMinutes",30),UUID.randomUUID().toString(),201);
-        UUID id=UUID.fromString(schedule.path("id").asText());
+        UUID id=UUID.fromString(schedule.path("id").asString());
         assertThat(scan(a,"2090-01-02T16:40:00Z",30)).isEqualTo(1);
         assertThat(scan(a,"2090-01-02T17:00:00Z",30)).isZero();
         jdbc.update("delete from notifications where farm_id=?",a.farm());
@@ -175,7 +175,7 @@ class OwnerNotificationIntegrationTest {
             var record=write(a,"/health-records",body,key,201);
             write(a,"/health-records",body,key,201);
             assertThat(jdbc.queryForList("select priority from notifications where farm_id=? and related_resource_id=?",
-                    String.class,a.farm(),UUID.fromString(record.path("id").asText())))
+                    String.class,a.farm(),UUID.fromString(record.path("id").asString())))
                     .containsExactly(severity.equals("SEVERE")?"HIGH":"NORMAL");
         }
         assertThat(count(a)).isEqualTo(3);

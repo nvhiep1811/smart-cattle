@@ -164,7 +164,7 @@ class AiFarmWorkloadIntegrationTest {
         });
         try (HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build()) {
             UUID conversation = UUID.fromString(expect(send(client, actor, "conversation", "/agent/conversations", "{}", null), 201)
-                    .at("/data/id").asText());
+                    .at("/data/id").asString());
             String key = YearMonth.now(ZoneOffset.UTC) + ":" + UUID.randomUUID();
             String messagePath = "/agent/conversations/" + conversation + "/messages";
             String payload = "{\"content\":\"list WORKLOAD-0001\"}";
@@ -173,15 +173,15 @@ class AiFarmWorkloadIntegrationTest {
             List<Sample> submissionResults = parallel(submits);
             assertThat(submissionResults.stream().filter(result -> result.status() == 201).count())
                     .as("Completed submission; received HTTP/code pairs: %s", submissionResults.stream()
-                            .map(result -> result.status() + "/" + result.body().path("code").asText()).toList()).isPositive();
+                            .map(result -> result.status() + "/" + result.body().path("code").asString()).toList()).isPositive();
             for (Sample result : submissionResults) {
                 assertThat(result.status()).isIn(201, 409);
                 if (result.status() == 409) {
-                    assertThat(result.body().path("code").asText()).isEqualTo("AI_REQUEST_IN_PROGRESS");
+                    assertThat(result.body().path("code").asString()).isEqualTo("AI_REQUEST_IN_PROGRESS");
                 }
             }
             JsonNode reply = expect(send(client, actor, "replay", messagePath, payload, key), 201).path("data");
-            assertThat(reply.at("/data/items/0/id").asText()).isEqualTo(cattle.toString());
+            assertThat(reply.at("/data/items/0/id").asString()).isEqualTo(cattle.toString());
             for (Sample result : submissionResults) {
                 if (result.status() == 201) assertThat(result.body().path("data").path("id")).isEqualTo(reply.path("id"));
             }
@@ -206,25 +206,25 @@ class AiFarmWorkloadIntegrationTest {
                     case "cattle-page" -> {
                         assertThat(body.at("/page/totalElements").asInt()).isEqualTo(count);
                         assertThat(body.path("items").size()).isEqualTo(20);
-                        for (JsonNode item : body.path("items")) assertThat(item.path("farmId").asText()).isEqualTo(actor.farm().toString());
+                        for (JsonNode item : body.path("items")) assertThat(item.path("farmId").asString()).isEqualTo(actor.farm().toString());
                     }
                     case "cattle-detail" -> {
-                        assertThat(body.path("id").asText()).isEqualTo(cattle.toString());
-                        assertThat(body.path("farmId").asText()).isEqualTo(actor.farm().toString());
+                        assertThat(body.path("id").asString()).isEqualTo(cattle.toString());
+                        assertThat(body.path("farmId").asString()).isEqualTo(actor.farm().toString());
                     }
                     case "entitlements" -> {
                         assertThat(body.at("/usage/activeCattle").asInt()).isEqualTo(count);
                         JsonNode meter = body.at("/aiUsage/meters");
                         assertThat(meter.isArray()).isTrue();
                         assertThat(meter).anySatisfy(value -> {
-                            assertThat(value.path("meter").asText()).isEqualTo("AGENT");
+                            assertThat(value.path("meter").asString()).isEqualTo("AGENT");
                             assertThat(value.path("used").asInt()).isEqualTo(1);
                             assertThat(value.path("reserved").asInt()).isZero();
                         });
                     }
                     case "private-ai-status" -> {
-                        assertThat(body.path("state").asText()).isEqualTo("SUCCEEDED");
-                        assertThat(body.at("/result/resourceId").asText()).isEqualTo(reply.path("id").asText());
+                        assertThat(body.path("state").asString()).isEqualTo("SUCCEEDED");
+                        assertThat(body.at("/result/resourceId").asString()).isEqualTo(reply.path("id").asString());
                         assertThat(body.has("content")).isFalse();
                     }
                     default -> throw new AssertionError("Unknown workload route");
@@ -249,14 +249,14 @@ class AiFarmWorkloadIntegrationTest {
                         "email", name + "@example.test", "password", "StrongPass!123", "farmName", name))))
                 .andExpect(status().isCreated()).andReturn().getResponse();
         JsonNode account = json.readTree(response.getContentAsString()).path("data");
-        UUID user = UUID.fromString(account.at("/user/id").asText());
+        UUID user = UUID.fromString(account.at("/user/id").asString());
         String hex = UUID.randomUUID().toString().replace("-", "");
         String ip = "fd00";
         for (int i = 0; i < 28; i += 4) ip += ":" + hex.substring(i, i + 4);
         OWNED_IDENTITIES.add(ip);
         OWNED_IDENTITIES.add("actor:" + user);
-        return new Actor(user, UUID.fromString(account.at("/user/memberships/0/farmId").asText()),
-                "Bearer " + account.path("token").asText(), ip);
+        return new Actor(user, UUID.fromString(account.at("/user/memberships/0/farmId").asString()),
+                "Bearer " + account.path("token").asString(), ip);
     }
 
     private UUID populate(Actor actor, int count) {
@@ -313,7 +313,7 @@ class AiFarmWorkloadIntegrationTest {
 
     private static Metrics metrics(String route, List<Sample> samples) {
         List<Sample> selected = samples.stream().filter(sample -> sample.route().equals(route)).toList();
-        long[] sorted = selected.stream().mapToLong(Sample::nanos).sorted().toArray();
+        long[] sorted = selected.stream().mapToLong(sample -> sample.nanos()).sorted().toArray();
         return new Metrics(route, sorted.length, sorted[(int) Math.ceil(sorted.length * 0.50) - 1] / 1_000_000.0,
                 sorted[(int) Math.ceil(sorted.length * 0.95) - 1] / 1_000_000.0,
                 (int) selected.stream().filter(sample -> sample.status() >= 500).count());

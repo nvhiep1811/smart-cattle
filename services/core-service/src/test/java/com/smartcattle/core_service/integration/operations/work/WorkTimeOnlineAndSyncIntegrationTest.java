@@ -47,7 +47,7 @@ class WorkTimeOnlineAndSyncIntegrationTest extends WorkTaskTestSupport {
                 .doesNotContain("executionOverrun","deadlineOverdue","evaluatedAt");
     }
     @Test void syncCapturedFactsMatchBootstrapAndChangeLog() {
-        var f=fixture();var task=create(f);
+        var f=fixture();create(f);
         var binding=new Binding(f.farm(),f.worker(),f.workerMember(),UUID.randomUUID(),"FIELD_WORKER",0);
         var snapshot=snapshots.read(SyncSnapshotProjectionReader.Projection.WORK_TASK,binding,0,20).getFirst().data();
         var event=json.readTree(jdbc.queryForObject("select payload::text from sync_change_logs where farm_id=? and entity_type='WORK_TASK'",String.class,f.farm()));

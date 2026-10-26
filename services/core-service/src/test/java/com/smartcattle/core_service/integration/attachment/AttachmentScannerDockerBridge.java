@@ -83,14 +83,14 @@ final class AttachmentScannerDockerBridge implements AutoCloseable {
         closed = true;
         try { server.close(); } catch (IOException ignored) { }
         sockets.forEach(socket -> { try { socket.close(); } catch (IOException ignored) { } });
-        processes.forEach(Process::destroyForcibly);
+        processes.forEach(process -> process.destroyForcibly());
     }
 
     @Override public void close() throws InterruptedException {
         closeQuietly();
         listener.join(5_000);
         for (Thread handler : handlers.toArray(Thread[]::new)) handler.join(5_000);
-        if (listener.isAlive() || !handlers.isEmpty() || processes.stream().anyMatch(Process::isAlive)) {
+        if (listener.isAlive() || !handlers.isEmpty() || processes.stream().anyMatch(process -> process.isAlive())) {
             throw new IllegalStateException("Owned scanner bridge did not terminate");
         }
     }

@@ -145,7 +145,7 @@ public class SupportConversationService {
     }
 
     List<Message> messageFiles(Caller caller, List<Message> rows) {
-        var files = attachments.listForResources(caller, Purpose.SUPPORT_CONVERSATION_MESSAGE, rows.stream().map(Message::id).toList());
+        var files = attachments.listForResources(caller, Purpose.SUPPORT_CONVERSATION_MESSAGE, rows.stream().map(message -> message.id()).toList());
         return rows.stream().map(row -> row.withAttachments(files.get(row.id()))).toList();
     }
 

@@ -90,15 +90,15 @@ public abstract class AiMeteredAgentHttpTestDatabase {
         when(generator.generate(any(AiInvocationContext.class), any(AdviceRequest.class)))
                 .thenAnswer(call -> generator.generate(call.getArgument(1, AdviceRequest.class)));
         actor = owner();
-        conversation = UUID.fromString(call(as(post("/agent/conversations"), actor), null, 201).path("data").path("id").asText());
+        conversation = UUID.fromString(call(as(post("/agent/conversations"), actor), null, 201).path("data").path("id").asString());
     }
 
     protected Actor owner() throws Exception {
         String name = "metered_" + UUID.randomUUID().toString().replace("-", "");
         JsonNode account = call(post("/test/farms").with(request -> { request.setRemoteAddr(name); return request; }),
                 Map.of("username", name, "email", name + "@example.test", "password", "StrongPass!123", "farmName", name), 201).path("data");
-        return new Actor(UUID.fromString(account.at("/user/id").asText()),
-                UUID.fromString(account.at("/user/memberships/0/farmId").asText()), "Bearer " + account.path("token").asText());
+        return new Actor(UUID.fromString(account.at("/user/id").asString()),
+                UUID.fromString(account.at("/user/memberships/0/farmId").asString()), "Bearer " + account.path("token").asString());
     }
 
     protected void policy(long allowance, boolean enabled) {

@@ -18,8 +18,6 @@ import java.util.UUID;
 import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.Caller;
 import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.AccessChannel;
 import com.smartcattle.core_service.domain.auth.entity.User;
-import com.smartcattle.core_service.common.exception.AppException;
-import com.smartcattle.core_service.common.exception.ErrorCode;
 import org.springframework.security.core.context.SecurityContextHolder;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;

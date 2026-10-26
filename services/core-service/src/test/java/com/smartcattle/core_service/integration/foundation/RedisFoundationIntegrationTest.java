@@ -28,7 +28,7 @@ class RedisFoundationIntegrationTest {
             assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue(); start.countDown();
             var results = List.of(a.get(5, TimeUnit.SECONDS), b.get(5, TimeUnit.SECONDS));
             assertThat(results.stream().filter(opt -> opt.isPresent()).count()).isEqualTo(1);
-            assertThat(results.stream().flatMap(Optional::stream).map(ResetToken::userId).toList()).containsExactly(userId);
+            assertThat(results.stream().flatMap(result -> result.stream()).map(reset -> reset.userId()).toList()).containsExactly(userId);
             assertThat(redis.hasKey("auth:reset_token:" + token)).isFalse();
         } finally { redis.delete("auth:reset_token:" + token); }
     }

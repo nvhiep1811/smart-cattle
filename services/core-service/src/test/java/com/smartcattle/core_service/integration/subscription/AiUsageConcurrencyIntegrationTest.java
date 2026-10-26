@@ -4,7 +4,6 @@ import com.smartcattle.core_service.testsupport.ai.AiUsageTestDatabase;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.Accepted;
-import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiCompletion;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiRequest;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.Pending;
 import com.smartcattle.core_service.integration.ai.AiFailureEvidence;

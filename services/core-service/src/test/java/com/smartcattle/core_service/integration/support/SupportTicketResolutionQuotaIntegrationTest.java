@@ -1,4 +1,4 @@
-package com.smartcattle.core_service;
+package com.smartcattle.core_service.integration.support;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;

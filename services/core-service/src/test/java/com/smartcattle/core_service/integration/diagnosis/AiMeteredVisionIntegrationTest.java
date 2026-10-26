@@ -135,7 +135,7 @@ class AiMeteredVisionIntegrationTest {
 
     @Test void changedInputCannotReuseAnOperation() throws Exception {
         String key = key(); preview(actor, cattle, key, PNG, "first", 201);
-        assertThat(preview(actor, cattle, key, PNG, "changed", 409).path("code").asText()).isEqualTo("CONFLICT");
+        assertThat(preview(actor, cattle, key, PNG, "changed", 409).path("code").asString()).isEqualTo("CONFLICT");
         byte[] otherImage = PNG.clone(); otherImage[8] = 2;
         preview(actor, cattle, key, otherImage, "first", 409);
         preview(actor, newCattle(actor), key, PNG, "first", 409);
@@ -146,7 +146,7 @@ class AiMeteredVisionIntegrationTest {
     @Test void exhaustedPoolDeniesNewWorkButReplaysAfterDowngrade() throws Exception {
         policy(1, true);
         String key = key(); JsonNode first = preview(actor, cattle, key, PNG, null, 201).path("data");
-        assertThat(preview(actor, cattle, key(), PNG, null, 409).path("code").asText()).isEqualTo("AI_USAGE_LIMIT_EXCEEDED");
+        assertThat(preview(actor, cattle, key(), PNG, null, 409).path("code").asString()).isEqualTo("AI_USAGE_LIMIT_EXCEEDED");
         policy(0, false);
         assertThat(preview(actor, cattle, key, PNG, null, 201).path("data")).isEqualTo(first);
         preview(actor, cattle, key(), PNG, null, 403);
@@ -157,7 +157,7 @@ class AiMeteredVisionIntegrationTest {
 
     @Test void zeroQuotaNeverCallsVisionOrStorage() throws Exception {
         policy(0, true);
-        assertThat(preview(actor, cattle, key(), PNG, null, 409).path("code").asText()).isEqualTo("AI_USAGE_LIMIT_EXCEEDED");
+        assertThat(preview(actor, cattle, key(), PNG, null, 409).path("code").asString()).isEqualTo("AI_USAGE_LIMIT_EXCEEDED");
         assertThat(rows("farm_ai_operations")).isZero();
         verifyNoInteractions(vision, storage);
     }
@@ -177,7 +177,7 @@ class AiMeteredVisionIntegrationTest {
         when(vision.diagnose(any(), anyString())).thenThrow(new VisionClientException(
                 VisionClientException.Reason.TIMEOUT, AiFailureEvidence.UNKNOWN));
         String key = key(); preview(actor, cattle, key, PNG, null, 503);
-        assertThat(preview(actor, cattle, key, PNG, null, 409).path("code").asText()).isEqualTo("AI_REQUEST_IN_PROGRESS");
+        assertThat(preview(actor, cattle, key, PNG, null, 409).path("code").asString()).isEqualTo("AI_REQUEST_IN_PROGRESS");
         assertThat(operation(key)).isEqualTo("UNCERTAIN");
         assertThat(counter("reserved")).isEqualTo(1); assertThat(counter("used")).isZero();
         verify(vision, times(1)).diagnose(any(), anyString()); verifyNoInteractions(storage);
@@ -244,11 +244,11 @@ class AiMeteredVisionIntegrationTest {
     }
 
     @Test void saveAndHistoryConsumeNoExtraUnit() throws Exception {
-        String key = key(); UUID id = UUID.fromString(preview(actor, cattle, key, PNG, null, 201).at("/data/id").asText());
+        String key = key(); UUID id = UUID.fromString(preview(actor, cattle, key, PNG, null, 201).at("/data/id").asString());
         call(as(post("/diagnoses/{id}/save", id), actor), null, 200);
         call(as(get("/diagnoses"), actor), null, 200);
         JsonNode replay = preview(actor, cattle, key, PNG, null, 201).path("data");
-        assertThat(replay.path("id").asText()).isEqualTo(id.toString());
+        assertThat(replay.path("id").asString()).isEqualTo(id.toString());
         assertThat(replay.path("canSave").asBoolean()).isFalse();
         assertThat(counter("used")).isEqualTo(1); assertThat(counter("reserved")).isZero();
         assertThat(rows("diagnosis_records")).isEqualTo(1);
@@ -274,7 +274,7 @@ class AiMeteredVisionIntegrationTest {
             var first = executor.submit(() -> preview(actor, cattle, key, PNG, null, 201));
             try {
                 assertThat(started.await(20, TimeUnit.SECONDS)).isTrue();
-                assertThat(preview(actor, cattle, key, PNG, null, 409).path("code").asText()).isEqualTo("AI_REQUEST_IN_PROGRESS");
+                assertThat(preview(actor, cattle, key, PNG, null, 409).path("code").asString()).isEqualTo("AI_REQUEST_IN_PROGRESS");
                 assertThat(counter("used")).isZero(); assertThat(counter("reserved")).isEqualTo(1);
             } finally { release.countDown(); }
             JsonNode accepted = first.get(20, TimeUnit.SECONDS).path("data");
@@ -288,18 +288,18 @@ class AiMeteredVisionIntegrationTest {
     @Test void expiredUnsavedResultCannotCauseAnotherInference() throws Exception {
         String key = key(); preview(actor, cattle, key, PNG, null, 201);
         expirePreview();
-        assertThat(preview(actor, cattle, key, PNG, null, 409).path("code").asText()).isEqualTo("AI_REQUEST_EXPIRED");
+        assertThat(preview(actor, cattle, key, PNG, null, 409).path("code").asString()).isEqualTo("AI_REQUEST_EXPIRED");
         assertThat(counter("used")).isEqualTo(1); assertThat(counter("reserved")).isZero();
         verify(vision, times(1)).diagnose(any(), anyString());
         verify(storage, times(1)).putTemporary(anyString(), any(), anyString());
     }
 
     @Test void savedResultRemainsReplayableAfterItsPreviewExpiry() throws Exception {
-        String key = key(); UUID id = UUID.fromString(preview(actor, cattle, key, PNG, null, 201).at("/data/id").asText());
+        String key = key(); UUID id = UUID.fromString(preview(actor, cattle, key, PNG, null, 201).at("/data/id").asString());
         call(as(post("/diagnoses/{id}/save", id), actor), null, 200);
         expirePreview();
         var replay = preview(actor, cattle, key, PNG, null, 201).path("data");
-        assertThat(replay.path("id").asText()).isEqualTo(id.toString());
+        assertThat(replay.path("id").asString()).isEqualTo(id.toString());
         assertThat(replay.path("canSave").asBoolean()).isFalse();
         assertThat(counter("used")).isEqualTo(1);
         verify(vision, times(1)).diagnose(any(), anyString());
@@ -320,7 +320,7 @@ class AiMeteredVisionIntegrationTest {
         jdbc.update("INSERT INTO farm_memberships(id,farm_id,user_id,farm_role,status) VALUES (?,?,?,'FIELD_WORKER','ACTIVE')",
                 UUID.randomUUID(), actor.farm(), account.user());
         Actor worker = new Actor(account.user(), actor.farm(), account.bearer());
-        assertThat(preview(worker, cattle, key, PNG, null, 409).path("code").asText()).isEqualTo("AI_USAGE_LIMIT_EXCEEDED");
+        assertThat(preview(worker, cattle, key, PNG, null, 409).path("code").asString()).isEqualTo("AI_USAGE_LIMIT_EXCEEDED");
         assertThat(counter("used")).isEqualTo(1); assertThat(rows("diagnosis_previews")).isEqualTo(1);
         verify(vision, times(1)).diagnose(any(), anyString());
     }
@@ -349,12 +349,12 @@ class AiMeteredVisionIntegrationTest {
     }
 
     @Test void completedStatusContainsOnlySafeReferencesAndNeverCallsExternalPortsAgain() throws Exception {
-        UUID id = UUID.fromString(preview(actor, cattle, key(), PNG, "private lesion note", 201).at("/data/id").asText());
+        UUID id = UUID.fromString(preview(actor, cattle, key(), PNG, "private lesion note", 201).at("/data/id").asString());
         var result = call(as(get("/farms/{farm}/ai-requests/{id}", actor.farm(), id), actor), null, 200).path("data");
         assertThat(result.size()).isEqualTo(7);
-        assertThat(result.path("state").asText()).isEqualTo("SUCCEEDED");
+        assertThat(result.path("state").asString()).isEqualTo("SUCCEEDED");
         assertThat(result.path("result").size()).isEqualTo(4);
-        assertThat(result.at("/result/resourceId").asText()).isEqualTo(id.toString());
+        assertThat(result.at("/result/resourceId").asString()).isEqualTo(id.toString());
         assertThat(result.toString()).doesNotContain("private lesion note", "87.5", "imageObjectKey", "fingerprint", "attemptFence");
         assertThat(counter("used")).isEqualTo(1);
         verify(vision, times(1)).diagnose(any(), anyString());
@@ -362,21 +362,21 @@ class AiMeteredVisionIntegrationTest {
     }
 
     @Test void expiredUnsavedStatusReturnsExpiredWithoutRefundOrRedispatch() throws Exception {
-        UUID id = UUID.fromString(preview(actor, cattle, key(), PNG, null, 201).at("/data/id").asText());
+        UUID id = UUID.fromString(preview(actor, cattle, key(), PNG, null, 201).at("/data/id").asString());
         expirePreview();
         assertThat(call(as(get("/farms/{farm}/ai-requests/{id}", actor.farm(), id), actor), null, 409)
-                .path("code").asText()).isEqualTo("AI_REQUEST_EXPIRED");
+                .path("code").asString()).isEqualTo("AI_REQUEST_EXPIRED");
         assertThat(counter("used")).isEqualTo(1);
         assertThat(counter("reserved")).isZero();
         verify(vision, times(1)).diagnose(any(), anyString());
     }
 
     @Test void savedPreviewStatusRemainsReadableBeyondItsOriginalPreviewTtl() throws Exception {
-        UUID id = UUID.fromString(preview(actor, cattle, key(), PNG, null, 201).at("/data/id").asText());
+        UUID id = UUID.fromString(preview(actor, cattle, key(), PNG, null, 201).at("/data/id").asString());
         call(as(post("/diagnoses/{id}/save", id), actor), null, 200);
         expirePreview();
         assertThat(call(as(get("/farms/{farm}/ai-requests/{id}", actor.farm(), id), actor), null, 200)
-                .at("/data/result/resourceId").asText()).isEqualTo(id.toString());
+                .at("/data/result/resourceId").asString()).isEqualTo(id.toString());
         assertThat(counter("used")).isEqualTo(1);
         assertThat(rows("diagnosis_records")).isEqualTo(1);
         verify(vision, times(1)).diagnose(any(), anyString());
@@ -398,8 +398,8 @@ class AiMeteredVisionIntegrationTest {
         String name = "vision_" + UUID.randomUUID().toString().replace("-", "");
         JsonNode account = call(post("/test/farms").with(request -> { request.setRemoteAddr(name); return request; }),
                 Map.of("username", name, "email", name + "@example.test", "password", "StrongPass!123", "farmName", name), 201).path("data");
-        return new Actor(UUID.fromString(account.at("/user/id").asText()),
-                UUID.fromString(account.at("/user/memberships/0/farmId").asText()), "Bearer " + account.path("token").asText());
+        return new Actor(UUID.fromString(account.at("/user/id").asString()),
+                UUID.fromString(account.at("/user/memberships/0/farmId").asString()), "Bearer " + account.path("token").asString());
     }
 
     private UUID newCattle(Actor selected) {

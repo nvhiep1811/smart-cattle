@@ -36,7 +36,7 @@ public class PasswordResetRedisService {
      */
     public Optional<UUID> getUserIdByResetToken(String resetToken) {
         String key = RESET_TOKEN_KEY_PREFIX + resetToken;
-        return decode(stringRedisTemplate.opsForValue().get(key)).map(ResetToken::userId);
+        return decode(stringRedisTemplate.opsForValue().get(key)).map(token -> token.userId());
     }
 
     /**

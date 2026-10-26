@@ -40,7 +40,7 @@ class AttachmentCorsIntegrationTest extends TicketAttachmentFixture {
         assertThat(response.getHeader("Access-Control-Allow-Credentials")).isEqualTo("true");
         assertThat(response.getHeader("Content-Disposition")).isNull();
         assertThat(response.getHeader("Content-Length")).isNull();
-        assertThat(json.readTree(response.getContentAsString()).path("code").asText()).isEqualTo("SERVICE_UNAVAILABLE");
+        assertThat(json.readTree(response.getContentAsString()).path("code").asString()).isEqualTo("SERVICE_UNAVAILABLE");
     }
 
     @Test void oversizedMetadataBeforeSecurityStillHasAllowedOriginCors() throws Exception {

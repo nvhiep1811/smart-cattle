@@ -145,7 +145,7 @@ public class SupportTicketWorkflowRepository {
         for (State ticket : due) {
             updateAndAudit(ticket, null, "AUTO_CLOSE", Status.CLOSED, ticket.assignee(), CloseReason.AUTO, null, null);
         }
-        return due.stream().map(State::id).toList();
+        return due.stream().map(state -> state.id()).toList();
     }
 
     public long count(UUID ticket) {

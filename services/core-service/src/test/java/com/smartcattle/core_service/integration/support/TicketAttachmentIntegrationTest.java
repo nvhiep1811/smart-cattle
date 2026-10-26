@@ -18,11 +18,11 @@ class TicketAttachmentIntegrationTest extends TicketAttachmentFixture {
         var first=createTicket("opening"," Help ",draft,List.of(file));
         assertThat(first.getResponse().getStatus()).isEqualTo(201);
         assertThat(data(first).path("attachments").size()).isEqualTo(1);
-        UUID ticket=UUID.fromString(data(first).path("id").asText());
+        UUID ticket=UUID.fromString(data(first).path("id").asString());
         var opening=ticketRead(actor,ticket,true);
         assertThat(opening.size()).isEqualTo(1);
         assertThat(opening.get(0).path("sequence").asLong()).isZero();
-        assertThat(opening.get(0).path("content").asText()).isEqualTo("Help");
+        assertThat(opening.get(0).path("content").asString()).isEqualTo("Help");
         assertThat(opening.get(0).path("attachments")).isEqualTo(data(first).path("attachments"));
         var adminOpening=data(first).path("attachments").deepCopy();
         ((ObjectNode)adminOpening.get(0)).put("downloadPath","/api/v1/admin/attachments/"+file+"/content");
@@ -57,7 +57,7 @@ class TicketAttachmentIntegrationTest extends TicketAttachmentFixture {
         assertThat(first.getResponse().getStatus()).isEqualTo(201);
         assertThat(jdbc.queryForObject("SELECT request_hash FROM cattle_command_receipts WHERE farm_id=? AND command_key='legacy'",String.class,farm)).isEqualTo(hash);
         assertThat(data(createTicket("legacy","Help",null,List.of()))).isEqualTo(data(first));
-        UUID ticket=UUID.fromString(data(first).path("id").asText());
+        UUID ticket=UUID.fromString(data(first).path("id").asString());
         assertThat(ticketRead(actor,ticket,true).size()).isZero();
         assertThat(data(first).path("attachments").isArray()).isTrue();
     }
@@ -65,9 +65,9 @@ class TicketAttachmentIntegrationTest extends TicketAttachmentFixture {
         UUID ticket=ticket(), a=ready(Purpose.SUPPORT_TICKET_MESSAGE,ticket,null), b=ready(Purpose.SUPPORT_TICKET_MESSAGE,ticket,null);
         var first=reply(actor,ticket,"files",null,List.of(b,a));
         assertThat(first.getResponse().getStatus()).isEqualTo(201);
-        assertThat(data(first).path("content").asText()).isEmpty();
+        assertThat(data(first).path("content").asString()).isEmpty();
         assertThat(data(first).path("attachments").size()).isEqualTo(2);
-        assertThat(data(first).path("attachments").get(0).path("id").asText()).isEqualTo(b.toString());
+        assertThat(data(first).path("attachments").get(0).path("id").asString()).isEqualTo(b.toString());
         assertThat(data(reply(actor,ticket,"files",null,List.of(b,a)))).isEqualTo(data(first));
         assertThat(reply(actor,ticket,"files",null,List.of(a,b)).getResponse().getStatus()).isEqualTo(409);
         assertThat(reply(actor,ticket,"empty",null,List.of()).getResponse().getStatus()).isEqualTo(400);
@@ -98,7 +98,7 @@ class TicketAttachmentIntegrationTest extends TicketAttachmentFixture {
     @Test void revokedMembershipCannotReplayOpeningOrReply() throws Exception {
         UUID draft=draft(Purpose.SUPPORT_TICKET_CREATE), file=ready(Purpose.SUPPORT_TICKET_CREATE,null,draft);
         var first=createTicket("opening","Help",draft,List.of(file));
-        UUID ticket=UUID.fromString(data(first).path("id").asText());
+        UUID ticket=UUID.fromString(data(first).path("id").asString());
         UUID replyFile=ready(Purpose.SUPPORT_TICKET_MESSAGE,ticket,null);
         assertThat(reply(actor,ticket,"reply","Text",List.of(replyFile)).getResponse().getStatus()).isEqualTo(201);
         jdbc.update("UPDATE farm_memberships SET status='DISABLED' WHERE farm_id=?",farm);

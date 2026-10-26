@@ -38,10 +38,10 @@ public class VaccinationSubmissionService {
             available(row.policy().mode()==EvidenceMode.BASIC || evidence.photoComplete(farm,session),"Required vial and cattle evidence is incomplete");
             var records=repository.currentRecords(farm,session);
             available(!records.isEmpty(),"A session without actual records cannot be submitted");
-            available(records.stream().allMatch(VaccinationReviewRepository.CurrentRecord::allocated),"Every actual record requires a structured dose allocation");
+            available(records.stream().allMatch(record -> record.allocated()),"Every actual record requires a structured dose allocation");
             var lines=materials.reconcile(farm,session);
             available(!lines.isEmpty()&&lines.stream().allMatch(line->line.difference().signum()==0),"Every lot must reconcile exactly before submission");
-            var selected=sampling.select(records.stream().map(VaccinationReviewRepository.CurrentRecord::id).toList(),row.policy().samplePercent(),random);
+            var selected=sampling.select(records.stream().map(record -> record.id()).toList(),row.policy().samplePercent(),random);
             UUID actor=guard.authorize(farm,true);
             repository.freeze(farm,row,actor,records,new HashSet<>(selected));
             sessions.event(farm,session,actor,row.version()+1,"SUBMIT",null,null);

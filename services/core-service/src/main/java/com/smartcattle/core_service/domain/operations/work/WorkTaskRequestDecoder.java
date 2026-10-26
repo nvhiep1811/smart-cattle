@@ -1,5 +1,7 @@
 package com.smartcattle.core_service.domain.operations.work;
 
+import com.smartcattle.core_service.common.exception.AppException;
+import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.operations.care.CareDtos.Priority;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.CancelRequest;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.CompleteRequest;
@@ -109,19 +111,21 @@ public class WorkTaskRequestDecoder {
         fields(body,"expectedVersion","reason");return new CancelRequest(version(body),text(body,"reason",1000,true));
     }
     private void fields(JsonNode body,String... fields) {
-        valid(body!=null&&body.isObject(),"Object payload required");var allowed=Set.of(fields);
+        if(body==null)throw new AppException(ErrorCode.INVALID_INPUT,"Object payload required");
+        valid(body.isObject(),"Object payload required");var allowed=Set.of(fields);
         body.properties().forEach(e->valid(allowed.contains(e.getKey()),"Unknown work task field: "+e.getKey()));
     }
     private long version(JsonNode body) { return integer(body,"expectedVersion"); }
     private long integer(JsonNode body,String field) {
         var value=body.get(field);
-        valid(value!=null&&value.isIntegralNumber()&&value.canConvertToLong()&&value.longValue()>=0,field+" must be a nonnegative integer");
+        if(value==null)throw new AppException(ErrorCode.INVALID_INPUT,field+" must be a nonnegative integer");
+        valid(value.isIntegralNumber()&&value.canConvertToLong()&&value.longValue()>=0,field+" must be a nonnegative integer");
         return value.longValue();
     }
     private String text(JsonNode body,String field,int max,boolean required) {
         var value=body.get(field);
         if(value==null||value.isNull()) { valid(!required,field+" is required");return null; }
-        valid(value.isTextual(),field+" must be text");String result=value.asText().trim();
+        valid(value.isString(),field+" must be text");String result=value.asString().trim();
         valid(result.length()<=max&&(!required||!result.isBlank()),field+" has invalid length");return result;
     }
     private String scalar(JsonNode body,String field,boolean required) {

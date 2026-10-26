@@ -34,11 +34,11 @@ class SupportAttachmentIntegrationTest extends SupportAttachmentFixture {
         UUID file=ready(Purpose.SUPPORT_CONVERSATION_CREATE,null,draft);
         var result=create("opening"," Help ",draft,List.of(file));
         assertThat(result.getResponse().getStatus()).isEqualTo(201);
-        UUID conversation=UUID.fromString(data(result).path("id").asText());
+        UUID conversation=UUID.fromString(data(result).path("id").asString());
         var rows=messages(actor,conversation);
         assertThat(rows.size()).isEqualTo(1);
         assertThat(rows.get(0).path("attachments").size()).isEqualTo(1);
-        assertThat(rows.get(0).path("attachments").get(0).path("id").asText()).isEqualTo(file.toString());
+        assertThat(rows.get(0).path("attachments").get(0).path("id").asString()).isEqualTo(file.toString());
         assertThat(state(file)).isEqualTo("BOUND");
         assertThat(jdbc.queryForObject("SELECT consumed_at IS NOT NULL FROM attachment_drafts WHERE id=?",Boolean.class,draft)).isTrue();
         var adminRows=rows.deepCopy();
@@ -53,7 +53,7 @@ class SupportAttachmentIntegrationTest extends SupportAttachmentFixture {
         assertThat(replay.getResponse().getStatus()).isEqualTo(201);
         assertThat(data(replay)).isEqualTo(data(first));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM support_messages WHERE conversation_id=?",Long.class,
-                UUID.fromString(data(first).path("id").asText()))).isEqualTo(1);
+                UUID.fromString(data(first).path("id").asString()))).isEqualTo(1);
         assertThat(create("retry","Changed",draft,List.of(file)).getResponse().getStatus()).isEqualTo(409);
     }
     @Test void createStillRequiresText() throws Exception {
@@ -84,9 +84,9 @@ class SupportAttachmentIntegrationTest extends SupportAttachmentFixture {
         UUID b=ready(Purpose.SUPPORT_CONVERSATION_MESSAGE,parent,null);
         var first=send(actor,parent,"files",null,List.of(b,a));
         assertThat(first.getResponse().getStatus()).isEqualTo(201);
-        assertThat(data(first).path("content").asText()).isEmpty();
+        assertThat(data(first).path("content").asString()).isEmpty();
         assertThat(data(first).path("attachments").size()).isEqualTo(2);
-        assertThat(data(first).path("attachments").get(0).path("id").asText()).isEqualTo(b.toString());
+        assertThat(data(first).path("attachments").get(0).path("id").asString()).isEqualTo(b.toString());
         assertThat(data(send(actor,parent,"files",null,List.of(b,a)))).isEqualTo(data(first));
         assertThat(send(actor,parent,"files",null,List.of(a,b)).getResponse().getStatus()).isEqualTo(409);
         assertThat(send(actor,parent,"empty",null,List.of()).getResponse().getStatus()).isEqualTo(400);
@@ -95,7 +95,7 @@ class SupportAttachmentIntegrationTest extends SupportAttachmentFixture {
     @Test void otherConversationCannotBindFile() throws Exception {
         UUID file=ready(Purpose.SUPPORT_CONVERSATION_MESSAGE,parent,null);
         var other=create("other","Help",null,null);
-        UUID conversation=UUID.fromString(data(other).path("id").asText());
+        UUID conversation=UUID.fromString(data(other).path("id").asString());
         assertThat(send(actor,conversation,"foreign","text",List.of(file)).getResponse().getStatus()).isEqualTo(404);
         assertThat(state(file)).isEqualTo("READY");
     }
@@ -111,7 +111,7 @@ class SupportAttachmentIntegrationTest extends SupportAttachmentFixture {
         UUID file=ready(admin,Purpose.SUPPORT_CONVERSATION_MESSAGE,parent,null);
         var sent=send(admin,parent,"admin",null,List.of(file));
         assertThat(sent.getResponse().getStatus()).isEqualTo(201);
-        assertThat(data(sent).path("senderUserId").asText()).isEqualTo(admin.getId().toString());
+        assertThat(data(sent).path("senderUserId").asString()).isEqualTo(admin.getId().toString());
         assertThat(messages(actor,parent).get(0).path("attachments").size()).isEqualTo(1);
         assertThatThrownBy(()->asUser(admin,()->transactions.execute(status->bindings.listForResources(
                 new Caller(admin.getId(),farm,AccessChannel.ADMIN),Purpose.FARM_CHAT_MESSAGE,List.of(UUID.randomUUID())))))
@@ -124,7 +124,7 @@ class SupportAttachmentIntegrationTest extends SupportAttachmentFixture {
         UUID draft=draft(Purpose.SUPPORT_CONVERSATION_CREATE);
         UUID file=ready(Purpose.SUPPORT_CONVERSATION_CREATE,null,draft);
         var created=create("created","Help",draft,List.of(file));
-        UUID conversation=UUID.fromString(data(created).path("id").asText());
+        UUID conversation=UUID.fromString(data(created).path("id").asString());
         UUID reply=ready(Purpose.SUPPORT_CONVERSATION_MESSAGE,conversation,null);
         assertThat(send(actor,conversation,"sent","text",List.of(reply)).getResponse().getStatus()).isEqualTo(201);
         jdbc.update("UPDATE farm_memberships SET status='DISABLED' WHERE farm_id=?",farm);
@@ -152,8 +152,8 @@ class SupportAttachmentIntegrationTest extends SupportAttachmentFixture {
         clearInvocations(observedJdbc);
         var rows=messages(admin,parent);
         assertThat(rows.size()).isEqualTo(2);
-        assertThat(rows.get(0).path("attachments").get(0).path("id").asText()).isEqualTo(a.toString());
-        assertThat(rows.get(1).path("attachments").get(0).path("id").asText()).isEqualTo(b.toString());
+        assertThat(rows.get(0).path("attachments").get(0).path("id").asString()).isEqualTo(a.toString());
+        assertThat(rows.get(1).path("attachments").get(0).path("id").asString()).isEqualTo(b.toString());
         long queries=mockingDetails(observedJdbc).getInvocations().stream().filter(call->
                 call.getMethod().getName().equals("query") && call.getMethod().getParameterTypes().length==3
                         && call.getMethod().getParameterTypes()[1]==RowMapper.class
@@ -165,8 +165,8 @@ class SupportAttachmentIntegrationTest extends SupportAttachmentFixture {
         UUID file=ready(Purpose.SUPPORT_CONVERSATION_CREATE,null,draft);
         var created=create("direct-retry","Help",draft,List.of(file));
         assertThat(created.getResponse().getStatus()).isEqualTo(201);
-        UUID conversation=UUID.fromString(data(created).path("id").asText());
-        UUID message=UUID.fromString(messages(actor,conversation).get(0).path("id").asText());
+        UUID conversation=UUID.fromString(data(created).path("id").asString());
+        UUID message=UUID.fromString(messages(actor,conversation).get(0).path("id").asString());
         var files=asActor(()->transactions.execute(status->bindings.bindDraft(caller(),
                 new BindingTarget(farm,Purpose.SUPPORT_CONVERSATION_MESSAGE,conversation,message),draft,List.of(file))));
         assertThat(files).hasSize(1);
