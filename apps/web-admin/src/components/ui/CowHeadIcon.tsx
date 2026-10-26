@@ -10,14 +10,7 @@ export const CowHeadIcon: React.FC<CowHeadIconProps> = ({
   alt = 'SmartCattle Logo',
   ...props
 }) => {
-  return (
-    <img
-      src={cowLogoImg}
-      alt={alt}
-      className={className}
-      {...props}
-    />
-  );
+  return <img src={cowLogoImg} alt={alt} className={className} {...props} />;
 };
 
 export default CowHeadIcon;

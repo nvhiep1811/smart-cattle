@@ -1,0 +1,76 @@
+{
+  "model_version": "1.0.0",
+  "architecture": "efficientnet_b0",
+  "task": "binary_skin_disease_classification",
+  "classes": [
+    "healthy",
+    "lumpy"
+  ],
+  "class_to_idx": {
+    "healthy": 0,
+    "lumpy": 1
+  },
+  "idx_to_label": {
+    "0": "HEALTHY",
+    "1": "LSD"
+  },
+  "input": {
+    "channels": 3,
+    "size": 224,
+    "resize": 256,
+    "crop": 224,
+    "mean": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "std": [
+      0.229,
+      0.224,
+      0.225
+    ]
+  },
+  "decision": {
+    "positive_class": "LSD",
+    "positive_class_index": 1,
+    "lsd_probability_threshold": 0.4700000000000001,
+    "threshold_selected_on": "validation",
+    "minimum_recall_target": 0.95,
+    "low_confidence_margin": 0.1,
+    "min_predicted_class_confidence": 0.7,
+    "confidence_note": "low_confidence=True nếu P(LSD) nằm sát decision threshold HOẶC softmax score của class được trả về thấp; softmax chưa calibration."
+  },
+  "label_semantics": {
+    "HEALTHY": "Không được mô hình phân loại là LSD theo phạm vi dataset hiện tại; không khẳng định bò hoàn toàn khỏe mạnh.",
+    "LSD": "Ảnh có đặc trưng phù hợp với lớp Lumpy Skin Disease theo dữ liệu huấn luyện."
+  },
+  "warning": "Kết quả chỉ hỗ trợ sàng lọc sơ bộ, không thay thế chẩn đoán của bác sĩ thú y.",
+  "seed": 42,
+  "best_checkpoint": {
+    "stage": "stage1",
+    "epoch": 3
+  },
+  "validation_metrics": {
+    "accuracy": 0.9502762430939227,
+    "balanced_accuracy": 0.9509549274255157,
+    "macro_f1": 0.9502701712611045,
+    "lsd_precision": 0.9289617486338798,
+    "lsd_recall": 0.9714285714285714,
+    "healthy_specificity": 0.93048128342246
+  },
+  "test_metrics": {
+    "accuracy": 0.9387186629526463,
+    "balanced_accuracy": 0.9391736564150357,
+    "macro_f1": 0.9387067734525362,
+    "lsd_precision": 0.9222222222222223,
+    "lsd_recall": 0.9540229885057471,
+    "healthy_specificity": 0.9243243243243243
+  },
+  "framework": {
+    "python": "3.13.15",
+    "torch": "2.11.0+cu128",
+    "onnx": "1.23.0",
+    "onnxruntime": "1.30.0",
+    "protobuf": "7.36.2"
+  }
+}

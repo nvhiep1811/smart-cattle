@@ -1,0 +1,16 @@
+if not isinstance(TRAINING_APPROVAL_REFERENCE, str) or not TRAINING_APPROVAL_REFERENCE.strip():
+    raise ValueError('Record explicit approval for this training run before loading Torch or creating a model')
+approval_path = BUNDLE / 'evidence' / 'training-run-approval-v3.json'
+if not approval_path.is_file():
+    raise ValueError('Missing V3 training approval; historical V2 approval is not sufficient')
+approval = json.loads(approval_path.read_text(encoding='utf-8'))
+if (not isinstance(approval, dict) or approval.get('approval_reference') != TRAINING_APPROVAL_REFERENCE
+        or approval.get('approved_manifest_sha256') != hashlib.sha256(MANIFEST.read_bytes()).hexdigest()
+        or approval.get('colab_private_upload_authorized') is not True
+        or (ALLOW_PRETRAINED_DOWNLOAD and approval.get('pretrained_download_authorized') is not True)):
+    raise ValueError('Training approval does not bind to this manifest/run/private-provider scope')
+missing = [name for name in ('torch', 'torchvision', 'onnx', 'onnxruntime', 'numpy', 'PIL')
+           if importlib.util.find_spec(name) is None]
+if missing:
+    raise ValueError('Prepare training dependencies first: ' + ', '.join(missing))
+print('TRAINING_DEPENDENCIES_PRESENT; data approval is not final model approval')

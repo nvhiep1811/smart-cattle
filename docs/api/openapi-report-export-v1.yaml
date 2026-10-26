@@ -1,0 +1,102 @@
+openapi: 3.1.0
+info:
+  title: SmartCattle report export
+  version: 2A.4e
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+paths:
+  /reports/{reportType}/export:
+    get:
+      operationId: exportReport
+      tags: [Reports]
+      description: >-
+        Farm-owner-only export using the same calculations and tenant checks as JSON reports.
+        Includes all matching rows, at most 1000; exceeding the limit fails without truncation.
+        Content is limited to 32767 characters/value, 1000000 characters overall and 400 PDF pages.
+        Supported types are summary, expenses, sales, growth, herd, health, feeding and fcr.
+        Query parameters are type-specific; unknown, repeated, empty and incompatible parameters are rejected.
+        Herd is a current snapshot with lifecycle counts and barn/batch groups. Health and feeding use
+        inclusive from and exclusive to calendar dates. FCR uses a batchId and inclusive/exclusive local
+        timestamps in yyyy-MM-dd'T'HH:mm:ss form, matching the canonical FCR endpoint. No page/size inputs.
+        All pages and totals share one database snapshot. Rendering occurs after the read transaction.
+        At most two concurrent exports per application instance and ten requests/minute/IP.
+      parameters:
+        - in: path
+          name: reportType
+          required: true
+          schema: {type: string, enum: [summary, expenses, sales, growth, herd, health, feeding, fcr]}
+        - in: header
+          name: X-Farm-Id
+          required: true
+          schema: {type: string, format: uuid}
+        - in: query
+          name: from
+          required: false
+          description: >-
+            Required for summary, expenses, sales, growth, health and feeding as an inclusive calendar date;
+            required for fcr as an inclusive local timestamp in yyyy-MM-dd'T'HH:mm:ss form. Not accepted for herd.
+          schema: {type: string}
+        - in: query
+          name: to
+          required: false
+          description: >-
+            Required for summary, expenses, sales, growth, health and feeding as an exclusive calendar date;
+            required for fcr as an exclusive local timestamp in yyyy-MM-dd'T'HH:mm:ss form. Not accepted for herd.
+            All periods must be positive and at most 366 days.
+          schema: {type: string}
+        - in: query
+          name: format
+          required: true
+          schema: {type: string, enum: [pdf, xlsx]}
+        - in: query
+          name: cattleId
+          description: Optional growth filter only; rejected for other report types.
+          schema: {type: string, format: uuid}
+        - in: query
+          name: batchId
+          description: Required for fcr only; rejected for all other report types.
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: >-
+            Binary attachment, not an ApiResponse JSON envelope. XLSX has Metadata and Data sheets;
+            report totals, counts, and nested bounded arrays are represented in Metadata; record rows and
+            herd lifecycle/barn/batch dimensions are in Data. FCR metadata matches the canonical assessment,
+            including null values and indexed ineligible reasons. High-precision numbers are text to avoid Excel rounding.
+            PDF uses an embedded Vietnamese font, wrapped labeled records and page numbers.
+          headers:
+            Content-Disposition:
+              schema: {type: string}
+              description: Attachment with server-generated ASCII filename.
+            Cache-Control:
+              schema: {type: string, const: no-store}
+            X-Content-Type-Options:
+              schema: {type: string, const: nosniff}
+          content:
+            application/pdf:
+              schema: {type: string, format: binary}
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: {type: string, format: binary}
+        default:
+          description: >-
+            JSON error: 400 invalid or incompatible parameters, over 1000 rows, unsupported PDF glyph (use XLSX),
+            or content/page limits exceeded; 401 unauthenticated; 403 non-owner or tenant denied;
+            404 requested cattle/batch unavailable; 429 rate/capacity limit; 500 unexpected rendering failure.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, code, message, data]
+                properties:
+                  success: {type: boolean, const: false}
+                  code: {type: string}
+                  message: {type: string}
+                  data: {type: 'null'}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

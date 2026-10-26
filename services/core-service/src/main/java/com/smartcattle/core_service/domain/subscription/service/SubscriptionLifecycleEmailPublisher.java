@@ -1,0 +1,79 @@
+package com.smartcattle.core_service.domain.subscription.service;
+
+import com.smartcattle.core_service.integration.email.EmailOutboxService;
+import com.smartcattle.core_service.integration.email.EmailProperties;
+import com.smartcattle.core_service.integration.email.EmailTemplate;
+import com.smartcattle.core_service.integration.email.EmailTemplateRequest;
+import com.smartcattle.core_service.domain.subscription.repository.SubscriptionEmailRepository;
+import java.time.Instant;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+public class SubscriptionLifecycleEmailPublisher {
+    private final SubscriptionEmailRepository repository;
+    private final EmailOutboxService outbox;
+    private final EmailProperties properties;
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void cancellationScheduled(UUID farmId, UUID cancellationId, Instant effectiveAt) {
+        String recipient = owner(farmId);
+        if (recipient == null) return;
+        enqueue("subscription-cancellation:" + farmId + ":scheduled:" + cancellationId,
+                EmailTemplate.SUBSCRIPTION_CANCELLATION_SCHEDULED, recipient,
+                Map.of("planName", repository.cancellationPlan(farmId,cancellationId), "effectiveAt", effectiveAt.toString()), null);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void cancellationResolved(UUID farmId, UUID cancellationId, String status, Instant effectiveAt) {
+        String recipient = owner(farmId);
+        if (recipient == null) return;
+        enqueue("subscription-cancellation:" + farmId + ":resolved:" + cancellationId,
+                EmailTemplate.SUBSCRIPTION_LIFECYCLE_RESOLVED, recipient,
+                Map.of("planName", repository.cancellationPlan(farmId,cancellationId), "status", status,
+                        "changeType", "CANCELLATION", "effectiveAt", effectiveAt.toString()), null);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void changeApplied(UUID farmId, UUID changeId, UUID planId, Instant effectiveAt) {
+        String recipient = owner(farmId);
+        if (recipient == null) return;
+        enqueue("subscription-change:" + changeId + ":applied", EmailTemplate.SUBSCRIPTION_LIFECYCLE_RESOLVED,
+                recipient, Map.of("planName", planName(planId), "status", "APPLIED",
+                        "changeType", "PLAN_CHANGE", "effectiveAt", effectiveAt.toString()), null);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void expiryReminder(UUID farmId, UUID subscriptionId, UUID planId, Instant expiryAt,
+                               int days, boolean cancellationPending) {
+        String recipient = owner(farmId);
+        if (recipient == null) return;
+        Map<String, String> variables = cancellationPending
+                ? Map.of("planName", planName(planId), "expiryAt", expiryAt.toString(),
+                        "days", Integer.toString(days), "downgradeAt", expiryAt.toString())
+                : Map.of("planName", planName(planId), "expiryAt", expiryAt.toString(),
+                        "days", Integer.toString(days));
+        enqueue("subscription-expiry:" + subscriptionId + ":P" + days + "D",
+                EmailTemplate.SUBSCRIPTION_EXPIRY_REMINDER, recipient, variables, expiryAt);
+    }
+
+    private String owner(UUID farmId) {
+        return repository.verifiedOwner(farmId);
+    }
+
+    private String planName(UUID planId) {
+        return repository.planName(planId);
+    }
+
+    private void enqueue(String key, EmailTemplate template, String recipient,
+                         Map<String, String> variables, Instant expiryAt) {
+        outbox.enqueue(key, new EmailTemplateRequest(template, recipient,
+                Locale.forLanguageTag(properties.defaultLocale()), variables, Map.of(), expiryAt));
+    }
+}

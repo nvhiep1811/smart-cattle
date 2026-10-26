@@ -1,0 +1,91 @@
+"""Render Compose without reading .env; assert the gateway deployment contract."""
+
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import unittest
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+def render(name, release=True, overrides=None):
+    path = ROOT / "infrastructure/docker" / name
+    # Pass only OS execution prerequisites, not user/project environment secrets.
+    env = {key: value for key, value in os.environ.items()
+           if key.upper() in {"PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "COMSPEC", "PROGRAMFILES", "PROGRAMDATA", "USERPROFILE"}}
+    for key in re.findall(r"\$\{([A-Z][A-Z0-9_]*)(?::\?[^}]*)?\}", path.read_text(encoding="utf-8")):
+        env[key] = "synthetic-not-a-secret"
+    env["GATEWAY_IMAGE_TAG"] = "architecture-smoke-v1"
+    if not release:
+        env.pop("GATEWAY_IMAGE_TAG", None)
+    env.update(overrides or {})
+    result = subprocess.run(["docker", "compose", "--env-file", os.devnull,
+                             "-f", str(path), "config", "--format", "json"],
+                            env=env, capture_output=True, text=True, timeout=30)
+    return result
+
+
+class GatewayComposeContract(unittest.TestCase):
+    def test_backend_recovery_kill_switch_and_tick_budgets_reach_core_container(self):
+        overrides = {
+            'PAYMENT_RECOVERY_ENABLED': 'false',
+            'PAYMENT_RECOVERY_BATCH_SIZE': '7',
+            'PAYMENT_RECOVERY_MAX_ATTEMPTS': '4',
+            'PAYMENT_RECOVERY_INITIAL_BACKOFF': '45s',
+            'PAYMENT_RECOVERY_MAX_BACKOFF': '3h',
+            'PAYMENT_RECOVERY_LEASE': '3m',
+            'PAYMENT_RECOVERY_DISPATCH_GRACE': '1m',
+            'PAYMENT_RECOVERY_RECONCILIATION_SCAN_DELAY': 'PT2M',
+            'NOTIFICATION_REMINDERS_MAX_FARMS_PER_TICK': '12',
+            'NOTIFICATION_REMINDERS_MAX_TICK_DURATION': 'PT10S',
+        }
+        for name in ('docker-compose.dev.yml', 'docker-compose.prod.yml'):
+            with self.subTest(compose=name):
+                result = render(name, overrides=overrides)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                actual = json.loads(result.stdout)['services']['core-service']['environment']
+                for key, value in overrides.items():
+                    self.assertEqual(actual.get(key), value, key)
+
+    def test_core_is_required_but_optional_ai_cannot_gate_startup(self):
+        for name in ("docker-compose.dev.yml", "docker-compose.prod.yml"):
+            with self.subTest(compose=name):
+                result = render(name)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                gateway = json.loads(result.stdout)["services"]["gateway"]
+                self.assertEqual(gateway["depends_on"]["core-service"]["condition"], "service_healthy")
+                self.assertNotIn("ai-service", gateway["depends_on"])
+                self.assertIn("http://127.0.0.1/ready", gateway["healthcheck"]["test"])
+
+    def test_production_uses_release_artifact_not_mutable_shared_assets(self):
+        result = render("docker-compose.prod.yml")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        config = json.loads(result.stdout)
+        gateway = config["services"]["gateway"]
+        self.assertEqual(gateway["image"], "smartcattle-gateway:architecture-smoke-v1")
+        self.assertEqual(gateway["build"]["target"], "gateway")
+        self.assertNotIn("web-admin-builder", config["services"])
+        self.assertNotIn("web_static_data", config.get("volumes", {}))
+        self.assertEqual(gateway.get("volumes", []), [])
+
+    def test_production_requires_explicit_release_version(self):
+        result = render("docker-compose.prod.yml", release=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("GATEWAY_IMAGE_TAG", result.stderr)
+
+    def test_native_human_approval_has_no_plaintext_catchall_and_uses_native_tls_upstream(self):
+        for filename in ("nginx.conf", "nginx.prod.conf"):
+            with self.subTest(config=filename):
+                config = (ROOT / "infrastructure/nginx" / filename).read_text(encoding="utf-8")
+                self.assertIn("approvals/(login|logout|delegated($|/)|mcp/)", config)
+        tls = (ROOT / "infrastructure/nginx/mcp-tls-server.conf.example").read_text(encoding="utf-8")
+        self.assertIn("approvals/(login|logout|delegated/|mcp/)", tls)
+        self.assertIn("proxy_pass https://mcp_tls_core", tls)
+        self.assertIn("proxy_ssl_verify on", tls)
+        self.assertIn("access_log off", tls)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

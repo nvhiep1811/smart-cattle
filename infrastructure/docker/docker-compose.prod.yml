@@ -1,0 +1,363 @@
+services:
+  postgres:
+    image: postgres:16.15-alpine3.24
+    container_name: smartcattle-db
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 30s
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB must be set in production}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER must be set in production}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in production}
+      POSTGRES_RUNTIME_USER: ${POSTGRES_RUNTIME_USER:?Separate runtime user must be set in production}
+      POSTGRES_RUNTIME_PASSWORD: ${POSTGRES_RUNTIME_PASSWORD:?Separate runtime password must be set in production}
+      POSTGRES_MIGRATION_USER: ${POSTGRES_MIGRATION_USER:?Separate migration user must be set in production}
+      POSTGRES_MIGRATION_PASSWORD: ${POSTGRES_MIGRATION_PASSWORD:?Separate migration password must be set in production}
+      POSTGRES_BACKUP_USER: ${POSTGRES_BACKUP_USER:?Separate backup user must be set in production}
+      POSTGRES_BACKUP_PASSWORD: ${POSTGRES_BACKUP_PASSWORD:?Separate backup password must be set in production}
+    ports:
+      # Bound strictly to localhost in production to prevent public database scanning
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ../postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - ../postgres/initialize-roles.sh:/docker-entrypoint-initdb.d/02-roles.sh:ro
+      - ../postgres/roles.sql:/opt/smartcattle/roles.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:?POSTGRES_USER must be set in production} -d ${POSTGRES_DB:?POSTGRES_DB must be set in production}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 1024M
+        reservations:
+          memory: 256M
+
+  redis:
+    image: redis:7.4.9-alpine
+    container_name: smartcattle-redis
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    command:
+      - sh
+      - -c
+      - exec redis-server --appendonly yes --requirepass "$${REDIS_PASSWORD}"
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD must be set in production}
+    ports:
+      # Bound strictly to localhost in production
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$${REDIS_PASSWORD} redis-cli ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+        reservations:
+          memory: 128M
+
+  core-service:
+    build:
+      context: ../../services/core-service
+      dockerfile: Dockerfile
+    container_name: smartcattle-core
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 30s
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:?POSTGRES_DB must be set in production}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_RUNTIME_USER:?Separate runtime user must be set in production}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_RUNTIME_PASSWORD:?Separate runtime password must be set in production}
+      SPRING_FLYWAY_USER: ${POSTGRES_MIGRATION_USER:?Separate migration user must be set in production}
+      SPRING_FLYWAY_PASSWORD: ${POSTGRES_MIGRATION_PASSWORD:?Separate migration password must be set in production}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD must be set in production}
+      RATE_LIMIT_TRUSTED_PROXY_CIDRS: ${RATE_LIMIT_TRUSTED_PROXY_CIDRS:?RATE_LIMIT_TRUSTED_PROXY_CIDRS must be set in production}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:?CORS_ALLOWED_ORIGINS must be set in production}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in production}
+      APP_AI_ENABLED: ${APP_AI_ENABLED:-false}
+      APP_AGENT_ACTIONS_ENABLED: ${APP_AGENT_ACTIONS_ENABLED:-false}
+      APP_AI_BASE_URL: ${APP_AI_BASE_URL:-http://ai-service:8000}
+      APP_AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:?AI_SERVICE_TOKEN must be set in production}
+      APP_AI_CONNECT_TIMEOUT: ${APP_AI_CONNECT_TIMEOUT:-1s}
+      APP_AI_REQUEST_TIMEOUT: ${APP_AI_REQUEST_TIMEOUT:-4s}
+      APP_AI_MAX_CONCURRENT_CALLS: ${APP_AI_MAX_CONCURRENT_CALLS:-2}
+      APP_AI_MAX_RESPONSE_BYTES: ${APP_AI_MAX_RESPONSE_BYTES:-65536}
+      APP_AI_REQUIRE_INPUT_GATE: ${APP_AI_REQUIRE_INPUT_GATE:-false}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.6-flash}
+      GEMINI_CONNECT_TIMEOUT: ${GEMINI_CONNECT_TIMEOUT:-PT3S}
+      GEMINI_REQUEST_TIMEOUT: ${GEMINI_REQUEST_TIMEOUT:-PT10S}
+      GEMINI_MAX_CONCURRENT_CALLS: ${GEMINI_MAX_CONCURRENT_CALLS:-8}
+      PAYOS_ENABLED: ${PAYOS_ENABLED:-false}
+      FARM_CREATION_ENABLED: ${FARM_CREATION_ENABLED:-false}
+      FARM_CREATION_MAX_OWNED_FARMS: ${FARM_CREATION_MAX_OWNED_FARMS:-5}
+      PAYOS_BASE_URL: ${PAYOS_BASE_URL:-https://api-merchant.payos.vn}
+      PAYOS_CLIENT_ID: ${PAYOS_CLIENT_ID:-}
+      PAYOS_API_KEY: ${PAYOS_API_KEY:-}
+      PAYOS_CHECKSUM_KEY: ${PAYOS_CHECKSUM_KEY:-}
+      PAYOS_TIMEOUT: ${PAYOS_TIMEOUT:-2s}
+      PAYOS_CHANNEL: ${PAYOS_CHANNEL:-payos-default}
+      PAYOS_WEBHOOK_MAX_BODY_BYTES: ${PAYOS_WEBHOOK_MAX_BODY_BYTES:-65536}
+      PAYOS_RECONCILIATION_MIN_INTERVAL: ${PAYOS_RECONCILIATION_MIN_INTERVAL:-30s}
+      PAYMENT_RECOVERY_ENABLED: ${PAYMENT_RECOVERY_ENABLED:-true}
+      PAYMENT_RECOVERY_BATCH_SIZE: ${PAYMENT_RECOVERY_BATCH_SIZE:-25}
+      PAYMENT_RECOVERY_MAX_ATTEMPTS: ${PAYMENT_RECOVERY_MAX_ATTEMPTS:-8}
+      PAYMENT_RECOVERY_INITIAL_BACKOFF: ${PAYMENT_RECOVERY_INITIAL_BACKOFF:-30s}
+      PAYMENT_RECOVERY_MAX_BACKOFF: ${PAYMENT_RECOVERY_MAX_BACKOFF:-6h}
+      PAYMENT_RECOVERY_LEASE: ${PAYMENT_RECOVERY_LEASE:-2m}
+      PAYMENT_RECOVERY_DISPATCH_GRACE: ${PAYMENT_RECOVERY_DISPATCH_GRACE:-30s}
+      PAYMENT_RECOVERY_RECONCILIATION_SCAN_DELAY: ${PAYMENT_RECOVERY_RECONCILIATION_SCAN_DELAY:-PT30S}
+      PAYOS_CANCEL_URL: ${PAYOS_CANCEL_URL:-}
+      PAYOS_RETURN_URL: ${PAYOS_RETURN_URL:-}
+      PAYOS_SETTLEMENT_SCAN_DELAY: ${PAYOS_SETTLEMENT_SCAN_DELAY:-PT10S}
+      SPRING_PROFILES_ACTIVE: prod
+      JWT_EXPIRATION: ${JWT_EXPIRATION:-900000}
+      JWT_REFRESH_EXPIRATION: ${JWT_REFRESH_EXPIRATION:-604800000}
+      PASSWORD_RESET_URL: ${PASSWORD_RESET_URL:?PASSWORD_RESET_URL must be set in production}
+      MAIL_HOST: ${MAIL_HOST:?MAIL_HOST must be set in production}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:?MAIL_USERNAME must be set in production}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:?MAIL_PASSWORD must be set in production}
+      MAIL_FROM: ${MAIL_FROM:?MAIL_FROM must be set in production}
+      MAIL_SMTP_AUTH: ${MAIL_SMTP_AUTH:-true}
+      MAIL_SMTP_STARTTLS_ENABLE: ${MAIL_SMTP_STARTTLS_ENABLE:-true}
+      EMAIL_PROVIDER: ${EMAIL_PROVIDER:-smtp}
+      SUPPORT_EMAIL_TO: ${SUPPORT_EMAIL_TO:?SUPPORT_EMAIL_TO must be set in production}
+      APP_PUBLIC_WEB_ORIGIN: ${APP_PUBLIC_WEB_ORIGIN:?APP_PUBLIC_WEB_ORIGIN must be set in production}
+      EMAIL_DEFAULT_LOCALE: ${EMAIL_DEFAULT_LOCALE:-vi}
+      EMAIL_DEFAULT_TIME_ZONE: ${EMAIL_DEFAULT_TIME_ZONE:-Asia/Ho_Chi_Minh}
+      EMAIL_OUTBOX_DELIVERY_ENABLED: ${EMAIL_OUTBOX_DELIVERY_ENABLED:?EMAIL_OUTBOX_DELIVERY_ENABLED must be set in production}
+      EMAIL_OUTBOX_ENCRYPTION_KEY: ${EMAIL_OUTBOX_ENCRYPTION_KEY:?EMAIL_OUTBOX_ENCRYPTION_KEY must be set in production}
+      EMAIL_OUTBOX_POLL_DELAY: ${EMAIL_OUTBOX_POLL_DELAY:-PT30S}
+      EMAIL_OUTBOX_EXPIRY_SCAN_DELAY: ${EMAIL_OUTBOX_EXPIRY_SCAN_DELAY:-PT5M}
+      EMAIL_OUTBOX_BATCH_SIZE: ${EMAIL_OUTBOX_BATCH_SIZE:-20}
+      EMAIL_OUTBOX_LEASE_DURATION: ${EMAIL_OUTBOX_LEASE_DURATION:-PT1M}
+      EMAIL_OUTBOX_RETRY_BASE_DELAY: ${EMAIL_OUTBOX_RETRY_BASE_DELAY:-PT30S}
+      EMAIL_OUTBOX_MAX_ATTEMPTS: ${EMAIL_OUTBOX_MAX_ATTEMPTS:-5}
+      EMAIL_SUBSCRIPTION_REMINDER_SCAN_DELAY: ${EMAIL_SUBSCRIPTION_REMINDER_SCAN_DELAY:-PT30M}
+      SYNC_RETENTION_ENABLED: ${SYNC_RETENTION_ENABLED:-true}
+      SYNC_RETENTION_SCAN_DELAY: ${SYNC_RETENTION_SCAN_DELAY:-PT5M}
+      NOTIFICATION_REMINDERS_ENABLED: ${NOTIFICATION_REMINDERS_ENABLED:-true}
+      NOTIFICATION_REMINDERS_LEAD_MINUTES: ${NOTIFICATION_REMINDERS_LEAD_MINUTES:-30}
+      NOTIFICATION_REMINDERS_SCAN_DELAY: ${NOTIFICATION_REMINDERS_SCAN_DELAY:-PT5M}
+      NOTIFICATION_REMINDERS_MAX_FARMS_PER_TICK: ${NOTIFICATION_REMINDERS_MAX_FARMS_PER_TICK:-500}
+      NOTIFICATION_REMINDERS_MAX_TICK_DURATION: ${NOTIFICATION_REMINDERS_MAX_TICK_DURATION:-PT15S}
+      DIAGNOSIS_PREVIEW_TTL: ${DIAGNOSIS_PREVIEW_TTL:-15m}
+      DIAGNOSIS_SAVE_LEASE: ${DIAGNOSIS_SAVE_LEASE:-30s}
+      DIAGNOSIS_MAX_IMAGE_BYTES: ${DIAGNOSIS_MAX_IMAGE_BYTES:-5242880}
+      SUBSCRIPTION_CHANGES_SCAN_DELAY: ${SUBSCRIPTION_CHANGES_SCAN_DELAY:-PT1M}
+      SUBSCRIPTION_ENTITLEMENTS_MODE: ${SUBSCRIPTION_ENTITLEMENTS_MODE:-off}
+      SUBSCRIPTION_ENTITLEMENTS_LEGACY_REVIEW: ${SUBSCRIPTION_ENTITLEMENTS_LEGACY_REVIEW:-none}
+      AI_USAGE_DEADLINE: ${AI_USAGE_DEADLINE:-PT15M}
+      AI_USAGE_POLL_DELAY: ${AI_USAGE_POLL_DELAY:-PT1M}
+      AI_USAGE_BATCH_SIZE: ${AI_USAGE_BATCH_SIZE:-100}
+      AI_VISION_REQUESTS_PER_MINUTE: ${AI_VISION_REQUESTS_PER_MINUTE:-10}
+      WEBAUTHN_RP_ORIGIN: ${WEBAUTHN_RP_ORIGIN:?WEBAUTHN_RP_ORIGIN must be set in production}
+      WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID:?WEBAUTHN_RP_ID must be set in production}
+      WEBAUTHN_RP_NAME: ${WEBAUTHN_RP_NAME:-SmartCattle}
+      MAIL_SMTP_STARTTLS_REQUIRED: "true"
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:?R2_ACCESS_KEY_ID must be set in production}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:?R2_SECRET_ACCESS_KEY must be set in production}
+      R2_BUCKET_NAME: ${R2_BUCKET_NAME:-smartcattle-images}
+      R2_ENDPOINT_URL: ${R2_ENDPOINT_URL:?R2_ENDPOINT_URL must be set in production}
+      ATTACHMENTS_ENABLED: ${ATTACHMENTS_ENABLED:-false}
+      ATTACHMENTS_STORAGE_MAX_BYTES: ${ATTACHMENTS_STORAGE_MAX_BYTES:-0}
+      ATTACHMENTS_FARM_STORAGE_MAX_BYTES: ${ATTACHMENTS_FARM_STORAGE_MAX_BYTES:-0}
+      ATTACHMENTS_PRIVATE_BUCKET: ${ATTACHMENTS_PRIVATE_BUCKET:-}
+      ATTACHMENTS_SCANNER_HOST: ${ATTACHMENTS_SCANNER_HOST:-clamav}
+      ATTACHMENTS_SCANNER_PORT: ${ATTACHMENTS_SCANNER_PORT:-3310}
+      ATTACHMENTS_VALIDATOR_CLASSPATH: ${ATTACHMENTS_VALIDATOR_CLASSPATH:-/app/attachment-validator.jar}
+      APP_ATTACHMENTS_VALIDATOR_CLASSPATH: ${ATTACHMENTS_VALIDATOR_CLASSPATH:-/app/attachment-validator.jar}
+      ATTACHMENTS_SPOOL_DIR: ${ATTACHMENTS_SPOOL_DIR:-/tmp}
+      ATTACHMENTS_UPLOAD_DEADLINE: ${ATTACHMENTS_UPLOAD_DEADLINE:-PT120S}
+      ATTACHMENTS_RECOVERY_DEADLINE: ${ATTACHMENTS_RECOVERY_DEADLINE:-PT120S}
+      ATTACHMENTS_DOWNLOAD_DEADLINE: ${ATTACHMENTS_DOWNLOAD_DEADLINE:-PT120S}
+      ATTACHMENTS_WORKER_ENABLED: ${ATTACHMENTS_WORKER_ENABLED:-false}
+      ATTACHMENTS_WORKER_POLL_DELAY: ${ATTACHMENTS_WORKER_POLL_DELAY:-PT30S}
+      JAVA_OPTS: ${CORE_JAVA_OPTS:--XX:+UseG1GC -Xms128m -Xmx768m -XX:MaxDirectMemorySize=128m -XX:MaxMetaspaceSize=256m -XX:+ExitOnOutOfMemoryError}
+      SPRINGDOC_API_DOCS_ENABLED: "false"
+      SPRINGDOC_SWAGGER_UI_ENABLED: "false"
+    mem_limit: ${CORE_MEMORY_LIMIT:-3072M}
+    pids_limit: 256
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=256m,mode=1777
+    networks:
+      - default
+      - attachment_private
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/api/v1/actuator/health/readiness"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: ${CORE_MEMORY_LIMIT:-3072M}
+          pids: 256
+        reservations:
+          memory: 512M
+
+  clamav:
+    image: ${CLAMAV_IMAGE:-clamav/clamav:1.5.4_base-debian@sha256:974ff8d90d274ce85a0b9bb417497a6fd5201ef30f2fc83cb073b916f97727d5}
+    profiles: [attachments]
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 30s
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      TZ: UTC
+      CLAMAV_NO_CLAMD: "false"
+      CLAMAV_NO_FRESHCLAMD: "false"
+      CLAMAV_NO_MILTERD: "true"
+      CLAMD_STARTUP_TIMEOUT: "1800"
+      FRESHCLAM_CHECKS: "12"
+    volumes:
+      - clamav_data:/var/lib/clamav
+      - ../clamav/clamd.conf:/etc/clamav/clamd.conf:ro
+      - ../clamav/freshclam.conf:/etc/clamav/freshclam.conf:ro
+      - ../clamav/healthcheck.sh:/usr/local/bin/smartcattle-clamav-health.sh:ro
+    networks:
+      - attachment_private
+      - attachment_updates
+    expose: ["3310"]
+    mem_limit: 4g
+    pids_limit: 256
+    cpus: 2
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=256m,mode=1777
+    healthcheck:
+      test: ["CMD", "sh", "/usr/local/bin/smartcattle-clamav-health.sh"]
+      interval: 30s
+      timeout: 8s
+      retries: 3
+      start_period: 5m
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "3"
+
+  ai-service:
+    build:
+      context: ../../services/ai-service
+      dockerfile: Dockerfile
+    container_name: smartcattle-ai
+    restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      PORT: 8000
+      AI_SERVICE_TOKEN: ${AI_SERVICE_TOKEN:?AI_SERVICE_TOKEN must be set in production}
+      AI_MODEL_PATH: ${AI_MODEL_PATH:-/app/src/ai_service/models/smartcattle_skin_1.0.0.onnx}
+      AI_MODEL_METADATA_PATH: ${AI_MODEL_METADATA_PATH:-/app/src/ai_service/models/smartcattle_skin_1.0.0.json}
+      AI_INPUT_GATE_MODE: ${AI_INPUT_GATE_MODE:-OFF}
+      AI_SCOPE_GATE_MODEL_PATH: ${AI_SCOPE_GATE_MODEL_PATH:-}
+      AI_SCOPE_GATE_METADATA_PATH: ${AI_SCOPE_GATE_METADATA_PATH:-}
+      AI_SCOPE_GATE_POLICY_PATH: ${AI_SCOPE_GATE_POLICY_PATH:-}
+      AI_SCOPE_GATE_THREADS: ${AI_SCOPE_GATE_THREADS:-1}
+      AI_MAX_FILE_BYTES: ${AI_MAX_FILE_BYTES:-10485760}
+      AI_MAX_REQUEST_BYTES: ${AI_MAX_REQUEST_BYTES:-11534336}
+      AI_MAX_IMAGE_PIXELS: ${AI_MAX_IMAGE_PIXELS:-20000000}
+      AI_MAX_INFLIGHT_REQUESTS: ${AI_MAX_INFLIGHT_REQUESTS:-1}
+    volumes:
+      - ../../services/ai-service/src/ai_service/models:/app/src/ai_service/models:ro
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/ai/ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 2048M
+        reservations:
+          memory: 512M
+
+  gateway:
+    image: smartcattle-gateway:${GATEWAY_IMAGE_TAG:?GATEWAY_IMAGE_TAG must identify a unique release}
+    build:
+      context: ../..
+      dockerfile: apps/web-admin/Dockerfile
+      target: gateway
+    container_name: smartcattle-gateway
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "80:80"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      core-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "-T", "4", "http://127.0.0.1/ready"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "20m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+        reservations:
+          memory: 64M
+
+volumes:
+  postgres_data:
+  redis_data:
+  clamav_data:
+
+networks:
+  default:
+  attachment_private:
+    internal: true
+  attachment_updates:

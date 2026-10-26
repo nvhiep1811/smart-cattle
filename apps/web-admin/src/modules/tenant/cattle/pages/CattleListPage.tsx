@@ -8,7 +8,9 @@ export const CattleListPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 rounded-3xl bg-zinc-900/60 border border-zinc-800">
         <div>
           <h1 className="text-xl sm:text-2xl font-black text-white">Hồ Sơ Quản Lý Đàn Bò</h1>
-          <p className="text-xs text-zinc-400 mt-1">Danh sách cá thể bò, thẻ tai RFID và phân bổ chuồng nuôi</p>
+          <p className="text-xs text-zinc-400 mt-1">
+            Danh sách cá thể bò, thẻ tai RFID và phân bổ chuồng nuôi
+          </p>
         </div>
         <button className="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs flex items-center gap-1.5 self-start sm:self-auto cursor-pointer transition-all">
           <Plus className="w-4 h-4" />
@@ -38,7 +40,8 @@ export const CattleListPage: React.FC = () => {
         <h3 className="text-sm font-bold text-zinc-300">Danh Sách Cá Thể Bò (Cattle Grid)</h3>
         <p className="text-xs text-zinc-500 max-w-md mx-auto mt-1">
           {/* TODO: Gắn bảng dữ liệu cá thể bò, RFID và phân trang API tại đây */}
-          Bạn có thể bắt đầu code bảng hiển thị danh sách bò, popup xem chi tiết cá thể hoặc lịch sử tiêm phòng tại đây.
+          Bạn có thể bắt đầu code bảng hiển thị danh sách bò, popup xem chi tiết cá thể hoặc lịch sử
+          tiêm phòng tại đây.
         </p>
       </div>
     </div>

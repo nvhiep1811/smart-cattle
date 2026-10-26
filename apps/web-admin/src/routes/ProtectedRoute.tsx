@@ -25,10 +25,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowe
   }
 
   if (allowedRoles && !allowedRoles.includes(user.role)) {
-    // Nếu role không khớp, chuyển hướng hợp lý
-    if (user.role === 'SUPER_ADMIN') {
-      return <Navigate to="/platform/tenants" replace />;
-    }
+    // Cổng Super Admin nằm ở subdomain admin.* (platformRouter), không còn trong cổng trang trại
     return <Navigate to="/app" replace />;
   }
 

@@ -1,0 +1,69 @@
+package com.smartcattle.core_service.domain.communication.repository;
+
+import com.smartcattle.core_service.domain.attachment.spi.AttachmentMessageRow;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.AccessChannel;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.BindingTarget;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.Caller;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.Purpose;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+
+@Repository
+@RequiredArgsConstructor
+public class FarmChatAttachmentRepository {
+    private final JdbcTemplate jdbc;
+
+    public List<UUID> findFarm(UUID parent) {
+        return jdbc.query("SELECT farm_id FROM farm_chat_conversations WHERE id=?",
+                (row, number) -> row.getObject(1, UUID.class), parent);
+    }
+
+    public boolean ownsMessage(BindingTarget target, UUID sender) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM farm_chat_messages m JOIN farm_memberships s ON s.id=m.sender_membership_id
+                    WHERE m.id=? AND m.conversation_id=? AND s.farm_id=? AND s.user_id=?)
+                """, Boolean.class, target.resourceId(), target.parentId(), target.farmId(), sender));
+    }
+
+    public List<UUID> boundIds(BindingTarget target) {
+        return jdbc.query("SELECT attachment_id FROM farm_chat_attachment_links WHERE farm_id=? AND message_id=? ORDER BY position",
+                (row, number) -> row.getObject(1, UUID.class), target.farmId(), target.resourceId());
+    }
+
+    public void insertLink(BindingTarget target, UUID attachment, int position) {
+        jdbc.update("""
+                INSERT INTO farm_chat_attachment_links(attachment_id,farm_id,purpose,conversation_id,message_id,position)
+                    VALUES (?,?,?,?,?,?)
+                """, attachment, target.farmId(), target.purpose().name(), target.parentId(), target.resourceId(), position);
+    }
+
+    public List<UUID> messageIds(UUID farm, UUID attachment) {
+        return jdbc.query("SELECT message_id FROM farm_chat_attachment_links WHERE attachment_id=? AND farm_id=?",
+                (row, index) -> row.getObject(1, UUID.class), attachment, farm);
+    }
+
+    public List<AttachmentMessageRow> messageRows(Caller caller, List<UUID> resourceIds) {
+        String placeholders = resourceIds.stream().map(ignored -> "?").collect(Collectors.joining(","));
+        List<Object> parameters = new ArrayList<>(resourceIds);
+        parameters.add(caller.farmId()); parameters.add(caller.userId());
+        return jdbc.query("""
+                SELECT m.id AS resource_id,a.id AS attachment_id,a.file_name,a.verified_media_type,a.actual_bytes,a.state
+                FROM farm_chat_messages m JOIN farm_chat_conversations c ON c.id=m.conversation_id
+                JOIN farms f ON f.id=c.farm_id AND f.status='ACTIVE'
+                JOIN farm_chat_members p ON p.conversation_id=c.id
+                JOIN farm_memberships u ON u.id=p.membership_id AND u.status='ACTIVE' AND u.farm_id=c.farm_id
+                JOIN users actor ON actor.id=u.user_id AND actor.enabled=true AND actor.email_verified=true AND actor.platform_role IS NULL
+                LEFT JOIN farm_chat_attachment_links l ON l.message_id=m.id AND l.farm_id=c.farm_id
+                LEFT JOIN attachments a ON a.id=l.attachment_id AND a.farm_id=l.farm_id
+                WHERE m.id IN (%s) AND c.farm_id=? AND u.user_id=? AND c.status='ACTIVE'
+                ORDER BY m.id,l.position
+                """.formatted(placeholders), (row, index) -> new AttachmentMessageRow(row.getObject("resource_id", UUID.class),
+                        row.getObject("attachment_id", UUID.class), row.getString("file_name"),
+                        row.getString("verified_media_type"), row.getLong("actual_bytes"), row.getString("state")), parameters.toArray());
+    }
+}

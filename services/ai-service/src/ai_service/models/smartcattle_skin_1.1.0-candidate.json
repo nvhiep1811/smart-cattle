@@ -1,0 +1,213 @@
+{
+  "model_version": "1.1.0-candidate",
+  "architecture": "efficientnet_b0",
+  "task": "binary_skin_disease_classification",
+  "classes": [
+    "healthy",
+    "lumpy"
+  ],
+  "class_to_idx": {
+    "healthy": 0,
+    "lumpy": 1
+  },
+  "idx_to_label": {
+    "0": "HEALTHY",
+    "1": "LSD"
+  },
+  "input": {
+    "channels": 3,
+    "size": 224,
+    "resize": 256,
+    "crop": 224,
+    "mean": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "std": [
+      0.229,
+      0.224,
+      0.225
+    ],
+    "interpolation": "PIL_BILINEAR",
+    "exif_transpose": true
+  },
+  "decision": {
+    "positive_class": "LSD",
+    "positive_class_index": 1,
+    "lsd_probability_threshold": 0.5785523056983948,
+    "threshold_selected_on": "validation",
+    "minimum_recall_target": 0.95,
+    "validation_target_met": true,
+    "confidence_note": "Uncalibrated softmax. Not a clinical probability or OOD detector."
+  },
+  "release_status": "CANDIDATE_NOT_APPROVED_FOR_DEPLOYMENT",
+  "provenance": {
+    "dataset_lock": {
+      "manifest_hash": "8134342972d348391f7924113597c75fccafe186b1cf7a9747ccc773e7bbe606",
+      "snapshot": "e5ac7eed350b0c2f8d5067526c7c18a9f1bfc0cc6157e98b09d7deb7cb567a03",
+      "review_hash": "6a876115a2df412fd96ef93e67eda013bd932520cb84be7c7adb646183efe961",
+      "protocol_hash": "5cf72c7cdc236bc04c42c3b63b039a5a0aa9823ac78494e0b539bda7f06dc6ec",
+      "seed": 42,
+      "curation": {
+        "manifest_sha256": "757a2ff0b673c62b3f6123ffc5636fc1c4a1e41a8b72e7521211d5492274af65",
+        "image_count": 1846,
+        "source_groups_hash": "9396a18365e396d0a0042709db473083a8c7f5961cec7a418097024610fee61d"
+      },
+      "label_counts": {
+        "DATASET_SOURCE_WEAK_LABEL": 1846,
+        "EXPERT_CONFIRMED": 0
+      },
+      "label_warning": "Accepted research labels are not automatically clinically verified",
+      "test_status": "previously_exposed_dataset; development evaluation only",
+      "provenance_warning": "No hash/group overlap does not prove cow/source independence when IDs are unknown"
+    },
+    "protocol": {
+      "version": "smartcattle-screening-v4",
+      "label_review": "accepted-label-and-clinical-provenance-v1",
+      "classes": [
+        "healthy",
+        "lumpy"
+      ],
+      "image_size": 224,
+      "resize": 256,
+      "interpolation": "PIL_BILINEAR",
+      "exif_transpose": true,
+      "mean": [
+        0.485,
+        0.456,
+        0.406
+      ],
+      "std": [
+        0.229,
+        0.224,
+        0.225
+      ],
+      "minimum_recall": 0.95,
+      "augmentation": {
+        "crop_scale": [
+          0.9,
+          1.0
+        ],
+        "crop_ratio": [
+          0.9,
+          1.1
+        ],
+        "hflip": 0.5,
+        "rotation": 10,
+        "color_jitter": [
+          0.15,
+          0.15,
+          0.1,
+          0.02
+        ]
+      },
+      "selection": "recall-target,macro-F1,specificity,recall; validation only",
+      "freeze_batchnorm": true,
+      "head_epochs": 3,
+      "fine_epochs": 12,
+      "patience": 4,
+      "head_lr": 0.001,
+      "backbone_lr": 1e-05,
+      "fine_head_lr": 0.0001,
+      "weight_decay": 0.0001
+    },
+    "weights": "EfficientNet_B0_Weights.IMAGENET1K_V1",
+    "framework": {
+      "python": "3.13.15",
+      "torch": "2.11.0+cu130",
+      "torchvision": "0.26.0+cu130",
+      "numpy": "2.1.3",
+      "Pillow": "11.3.0",
+      "onnx": "1.23.1",
+      "onnxruntime": "1.30.0",
+      "scikit-learn": "1.6.1",
+      "ImageHash": "4.3.2"
+    },
+    "onnx_sha256": "1ec52ad60c9b63308e0c9bc17f7a638705e7f173c9749b584ef6d6ab04f3cda3"
+  },
+  "selection": {
+    "threshold": 0.5785523056983948,
+    "metrics": {
+      "accuracy": 0.9783393501805054,
+      "f1_macro": 0.9774503419081733,
+      "recall_lsd": 0.9818181818181818,
+      "specificity": 0.9760479041916168,
+      "precision_lsd": 0.9642857142857143,
+      "balanced_accuracy": 0.9789330430048993,
+      "confusion_matrix": [
+        [
+          163,
+          4
+        ],
+        [
+          2,
+          108
+        ]
+      ]
+    },
+    "target_met": true,
+    "stage": "fine",
+    "epoch": 11,
+    "seed": 42,
+    "architecture": "efficientnet_b0",
+    "weights": "EfficientNet_B0_Weights.IMAGENET1K_V1",
+    "parameters": 4010110,
+    "manifest_hash": "8134342972d348391f7924113597c75fccafe186b1cf7a9747ccc773e7bbe606",
+    "protocol_hash": "5cf72c7cdc236bc04c42c3b63b039a5a0aa9823ac78494e0b539bda7f06dc6ec"
+  },
+  "evaluation": {
+    "metrics": {
+      "accuracy": 0.9891304347826086,
+      "f1_macro": 0.9886809476288773,
+      "recall_lsd": 0.990909090909091,
+      "specificity": 0.9879518072289156,
+      "precision_lsd": 0.9819819819819819,
+      "balanced_accuracy": 0.9894304490690033,
+      "confusion_matrix": [
+        [
+          164,
+          2
+        ],
+        [
+          1,
+          109
+        ]
+      ]
+    },
+    "ranking": {
+      "roc_auc": 0.9995618838992311,
+      "pr_auc_average_precision": 0.9993836671802746,
+      "brier_score": 0.010263741398228728,
+      "ece_10_bins": 0.026004682499582182
+    },
+    "uncertainty": {
+      "method": "group bootstrap; conditional on this dataset and fixed model",
+      "groups": 245,
+      "valid_resamples": 500,
+      "ci95": {
+        "f1_macro": [
+          0.974181131389171,
+          1.0
+        ],
+        "recall_lsd": [
+          0.9695346320346321,
+          1.0
+        ],
+        "specificity": [
+          0.969225744149057,
+          1.0
+        ]
+      }
+    },
+    "threshold": 0.5785523056983948,
+    "threshold_tuned_on_test": false,
+    "interpretation": "HEALTHY means not classified as LSD, not proof of clinical health",
+    "test_status": "previously_exposed_dataset; development evaluation only"
+  },
+  "label_semantics": {
+    "HEALTHY": "Not classified as LSD; other diseases/invalid inputs remain possible.",
+    "LSD": "Image features match the training LSD class."
+  },
+  "warning": "Preliminary screening only. Veterinary review and independent real-world validation required."
+}

@@ -11,7 +11,9 @@ export const HealthAiScanPage: React.FC = () => {
             <Sparkles className="w-4 h-4" />
             <span>Thị giác máy tính AI</span>
           </div>
-          <h1 className="text-xl sm:text-2xl font-black text-white">Chẩn Đoán Bệnh Ngoài Da Đàn Bò</h1>
+          <h1 className="text-xl sm:text-2xl font-black text-white">
+            Chẩn Đoán Bệnh Ngoài Da Đàn Bò
+          </h1>
           <p className="text-xs text-zinc-400 mt-1">
             Giám sát các ca phát hiện viêm da nổi cục, lở mồm long móng từ hình ảnh thực địa
           </p>
@@ -24,7 +26,8 @@ export const HealthAiScanPage: React.FC = () => {
         <h3 className="text-sm font-bold text-zinc-300">Khu vực Giám Sát & Chẩn Đoán Ảnh AI</h3>
         <p className="text-xs text-zinc-500 max-w-md mx-auto mt-1 mb-4">
           {/* TODO: Gắn kết nối tới FastAPI AI Service để tải ảnh lên và nhận diện bệnh ngoài da */}
-          Bạn có thể bắt đầu code luồng tải ảnh, gọi API AI nhận diện và hiển thị hộp phân tích tại đây.
+          Bạn có thể bắt đầu code luồng tải ảnh, gọi API AI nhận diện và hiển thị hộp phân tích tại
+          đây.
         </p>
         <button className="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-semibold inline-flex items-center gap-1.5 border border-zinc-700">
           <Upload className="w-3.5 h-3.5" />

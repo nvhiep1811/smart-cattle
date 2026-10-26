@@ -1,0 +1,388 @@
+openapi: 3.1.0
+info:
+  title: SmartCattle Worker to Owner delegated proposals
+  version: 1.0.0
+  description: |
+    Opt-in OWNER proposals; FIELD_WORKER submits, current FARM_OWNER decides in a
+    separate native HTTPS browser session. No JWT/MCP approval or execution endpoint.
+    All request bodies are bounded to 8192 bytes before JSON/form parsing, including chunked bodies.
+    Original requester, source grant/client and both actors' current authority remain mandatory.
+    Creation and decisions default OFF. List/detail are authorized projections, not authority to execute.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+paths:
+  /agent/conversations/{id}/delegated-action-proposals:
+    parameters:
+      - $ref: '#/components/parameters/id'
+      - $ref: './openapi-agent-v1.yaml#/components/parameters/FarmContext'
+      - $ref: '#/components/parameters/idempotencyKey'
+    post:
+      operationId: createStructuredDelegatedProposal
+      summary: Worker submits one typed proposal from their own conversation
+      description: |
+        20 requests/minute per authenticated actor and trusted IP; separate from pending caps.
+        Does not call an LLM or charge inference quota. The server binds OWNER and the real requester.
+        Same key/input/source replays; changed input/mode/source conflicts. No domain write.
+        Arguments use the existing eight typed tool schemas; unknown fields are rejected.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StructuredDelegatedRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/Proposal' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /agent/conversations/{id}/delegated-action-drafts:
+    parameters:
+      - $ref: '#/components/parameters/id'
+      - $ref: './openapi-agent-v1.yaml#/components/parameters/FarmContext'
+      - $ref: './openapi-core-v1.yaml#/components/parameters/AiRequestKey'
+    post:
+      operationId: draftDelegatedProposal
+      summary: Worker requests a metered natural-language draft, never execution
+      description: |
+        10 requests/minute per actor and trusted IP. Uses the existing AGENT_DRAFT quota,
+        BYOK admission and provider-dispatch lifecycle. Changed input conflicts; replay never
+        dispatches or charges again. The provider call occurs outside the completion transaction.
+        Recheck original requester/source/BYOK after planning and before commit; do not silently
+        switch payer after a key is revoked. NEEDS_INPUT/UNSUPPORTED may have no proposal.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [content]
+              properties:
+                content: { type: string, minLength: 1, maxLength: 2000 }
+      responses:
+        '201':
+          description: Draft outcome in the normal ApiResponse envelope
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          kind: { type: string, enum: [PROPOSAL, CLARIFICATION, UNSUPPORTED] }
+                          message: { type: string }
+                          proposal:
+                            oneOf:
+                              - $ref: '#/components/schemas/DelegatedProposal'
+                              - { type: 'null' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /farms/{farmId}/delegated-proposals:
+    parameters:
+      - $ref: '#/components/parameters/farmId'
+      - $ref: '#/components/parameters/farmHeader'
+    get:
+      operationId: listDelegatedProposalMetadata
+      summary: Owner farm inbox or Worker's own submissions, metadata only
+      description: |
+        60 reads/minute per actor and trusted IP, shared with detail. Original requester/source
+        must still be current. No conversation access, submitted payload or result resource is read
+        from storage. Stable createdAt/id descending; count/page share a repeatable-read snapshot.
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [PENDING, CONFIRMED_PENDING_EXECUTION, REJECTED, EXPIRED, SUCCEEDED] }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+        - name: size
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        '200':
+          description: ApiResponse with metadata items; never a private preview
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          items:
+                            type: array
+                            items: { $ref: '#/components/schemas/DelegatedProposalMetadata' }
+                          page:
+                            type: object
+                            properties:
+                              page: { type: integer }
+                              size: { type: integer }
+                              totalElements: { type: integer, format: int64 }
+                              totalPages: { type: integer }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /farms/{farmId}/delegated-proposals/{id}:
+    parameters:
+      - $ref: '#/components/parameters/farmId'
+      - $ref: '#/components/parameters/id'
+      - $ref: '#/components/parameters/farmHeader'
+    get:
+      operationId: getDelegatedProposal
+      summary: Authorized immutable detail and result, not conversation history
+      responses:
+        '200': { $ref: '#/components/responses/Proposal' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /farms/{farmId}/delegated-proposals/{id}/withdraw:
+    parameters:
+      - $ref: '#/components/parameters/farmId'
+      - $ref: '#/components/parameters/id'
+      - $ref: '#/components/parameters/farmHeader'
+    post:
+      operationId: withdrawOwnDelegatedProposal
+      summary: Original Worker withdraws an undecided pending submission
+      description: |
+        20/minute per actor and trusted IP. Body must be absent or {}. Matching withdrawal
+        replays; an Owner decision conflicts. Available while creation/decisions flags are OFF
+        only if original requester/source authority remains valid. No business rollback.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, maxProperties: 0 }
+      responses:
+        '200': { $ref: '#/components/responses/Proposal' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '410': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+  /approvals/login:
+    get:
+      security: []
+      operationId: delegatedHumanLoginPage
+      summary: Native HTTPS login form with CSRF, not a JWT or MCP token bridge
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        '400': { $ref: '#/components/responses/HtmlError' }
+    post:
+      security: []
+      operationId: delegatedHumanLogin
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [username, password, _csrf]
+              properties:
+                username: { type: string }
+                password: { type: string }
+                _csrf: { type: string }
+      responses:
+        '302': { description: Rotated session; saved canonical GET or login failure page, never saved POST }
+        '403': { $ref: '#/components/responses/HtmlError' }
+        '413': { $ref: '#/components/responses/HtmlError' }
+        '429': { $ref: '#/components/responses/HtmlError' }
+        '503': { $ref: '#/components/responses/HtmlError' }
+  /approvals/logout:
+    post:
+      security: [{ humanBrowser: [] }]
+      operationId: delegatedHumanLogout
+      requestBody: { $ref: '#/components/requestBodies/Csrf' }
+      responses:
+        '302': { description: Session invalidated; no proposal decision }
+        '403': { $ref: '#/components/responses/HtmlError' }
+  /approvals/delegated/{id}:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    get:
+      security: [{ humanBrowser: [] }]
+      operationId: delegatedHumanPreview
+      summary: Current Owner views escaped preview; GET never decides or executes
+      description: |
+        60 reads/minute per actor and trusted IP. Native cookie, canonical HTTPS Host/origin,
+        refreshed account/membership/source and object rights. A UUID is a locator, not a secret.
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        '302': { description: Login required; only canonical internal GET may be saved }
+        '403': { $ref: '#/components/responses/HtmlError' }
+        '404': { $ref: '#/components/responses/HtmlError' }
+        '429': { $ref: '#/components/responses/HtmlError' }
+        '503': { $ref: '#/components/responses/HtmlError' }
+  /approvals/delegated/{id}/approve:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    post:
+      security: [{ humanBrowser: [] }]
+      operationId: delegatedHumanApprove
+      summary: Owner confirms then executes through unchanged domain services
+      description: |
+        20 decisions/minute shared with reject per actor and trusted IP. Sorted farm-first locks,
+        fresh original Worker/current Owner/source rights and before-commit expiry fencing.
+        Failed execution leaves CONFIRMED_PENDING_EXECUTION bound to this Owner for explicit retry
+        before original expiry. Success replay returns the same result; no duplicate business write.
+      requestBody: { $ref: '#/components/requestBodies/Csrf' }
+      responses:
+        '303': { description: Redirect to preview after success or successful replay }
+        '302': { description: Login required; do not replay this POST after logging in }
+        '403': { $ref: '#/components/responses/HtmlError' }
+        '404': { $ref: '#/components/responses/HtmlError' }
+        '409': { $ref: '#/components/responses/HtmlError' }
+        '410': { $ref: '#/components/responses/HtmlError' }
+        '413': { $ref: '#/components/responses/HtmlError' }
+        '429': { $ref: '#/components/responses/HtmlError' }
+        '503': { $ref: '#/components/responses/HtmlError' }
+  /approvals/delegated/{id}/reject:
+    parameters: [{ $ref: '#/components/parameters/id' }]
+    post:
+      security: [{ humanBrowser: [] }]
+      operationId: delegatedHumanReject
+      requestBody: { $ref: '#/components/requestBodies/Csrf' }
+      responses:
+        '303': { description: Decision or matching replay; redirect to preview }
+        '302': { description: Login required; no automatic decision }
+        '403': { $ref: '#/components/responses/HtmlError' }
+        '404': { $ref: '#/components/responses/HtmlError' }
+        '409': { $ref: '#/components/responses/HtmlError' }
+        '410': { $ref: '#/components/responses/HtmlError' }
+        '413': { $ref: '#/components/responses/HtmlError' }
+        '429': { $ref: '#/components/responses/HtmlError' }
+        '503': { $ref: '#/components/responses/HtmlError' }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+    humanBrowser:
+      type: apiKey
+      in: cookie
+      name: SMARTCATTLE_MCP_SESSION
+      description: Native human-only Secure HttpOnly SameSite=Lax session; 15-minute idle and absolute maximum, fresh authority on every request
+  parameters:
+    id: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    farmId: { name: farmId, in: path, required: true, schema: { type: string, format: uuid } }
+    farmHeader:
+      name: X-Farm-Id
+      in: header
+      required: false
+      description: Required for Agent submission; when supplied on farm paths must equal farmId
+      schema: { type: string, format: uuid }
+    idempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, format: uuid }
+  requestBodies:
+    Csrf:
+      required: true
+      content:
+        application/x-www-form-urlencoded:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [_csrf]
+            properties: { _csrf: { type: string } }
+  responses:
+    Proposal:
+      description: Authorized delegated proposal in ApiResponse
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Envelope'
+              - type: object
+                properties:
+                  data: { $ref: '#/components/schemas/DelegatedProposal' }
+    Error:
+      description: |
+        Normal ApiResponse error. 400 invalid closed input/selector; 401 unauthenticated;
+        403 current role/source/object denied; 404 unknown or foreign proposal; 409 state/key conflict;
+        410 expired transition; 413 body over 8192 bytes; 429 rate or pending cap;
+        503 disabled/source unavailable, Redis failure or bounded lock contention. Never retry with a new key automatically.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Envelope' }
+    Html:
+      description: Escaped HTML; Cache-Control no-store, Referrer-Policy no-referrer, framing denied; no credentials in links
+      content: { text/html: { schema: { type: string } } }
+    HtmlError:
+      description: Native HTML/form denial, no business execution; no-store and no-referrer
+  schemas:
+    Envelope:
+      type: object
+      required: [success, code, message, data]
+      properties:
+        success: { type: boolean }
+        code: { type: string }
+        message: { type: string }
+        data: {}
+    StructuredDelegatedRequest:
+      type: object
+      additionalProperties: false
+      required: [toolName, arguments]
+      properties:
+        toolName:
+          type: string
+          enum: [work_task.create, feeding_schedule.create, care_schedule.create, vaccination_schedule.create, sale_plan.create, care_record.create, feeding_log.create, vaccination_record.create]
+        arguments:
+          type: object
+          description: Existing typed tool input, not arbitrary domain properties; see Agent action schemas and MCP catalog
+    DelegatedProposalMetadata:
+      type: object
+      description: No payload/result is loaded; compatibility serialization may include null submittedChanges/resultResourceId slots
+      properties:
+        proposalId: { type: string, format: uuid }
+        farmId: { type: string, format: uuid }
+        toolName: { type: string }
+        approvalMode: { type: string, const: OWNER }
+        confirmationStatus: { type: string, enum: [PENDING, CONFIRMED_PENDING_EXECUTION, REJECTED, EXPIRED] }
+        executionStatus: { type: string, enum: [NOT_EXECUTED, SUCCEEDED, EXPIRED] }
+        decision: { type: [string, 'null'], enum: [APPROVE, REJECT, WITHDRAW, null] }
+        expiresAt: { type: string, format: date-time }
+        approvalUrl: { type: string, format: uri-reference }
+        requesterId: { type: string, format: uuid }
+        recorderId: { type: [string, 'null'], format: uuid }
+        reportedActualNotPhysicallyVerified: { type: boolean }
+    DelegatedProposal:
+      type: object
+      properties:
+        proposalId: { type: string, format: uuid }
+        farmId: { type: string, format: uuid }
+        toolName: { type: string }
+        approvalMode: { type: string, const: OWNER }
+        confirmationStatus: { type: string, enum: [PENDING, CONFIRMED_PENDING_EXECUTION, REJECTED, EXPIRED] }
+        executionStatus: { type: string, enum: [NOT_EXECUTED, SUCCEEDED, EXPIRED] }
+        decision: { type: [string, 'null'], enum: [APPROVE, REJECT, WITHDRAW, null] }
+        expiresAt: { type: string, format: date-time, description: Immutable maximum 24 hours and no later than original source expiry }
+        approvalUrl: { type: string, format: uri-reference, description: Canonical internal HTTPS browser path; not an approval token }
+        submittedChanges: { type: object, description: Immutable typed input after fresh object authorization }
+        requesterId: { type: string, format: uuid }
+        recorderId: { type: [string, 'null'], format: uuid, description: Actual executing Owner after success, not the Worker or a physically verified performer }
+        resultResourceId: { type: [string, 'null'], format: uuid }
+        reportedActualNotPhysicallyVerified: { type: boolean, description: True for care_record, feeding_log and vaccination_record reports; human review is not proof of physical performance }

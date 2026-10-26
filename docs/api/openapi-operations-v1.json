@@ -1,0 +1,4525 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "SmartCattle Operations API",
+    "version": "1.0.0",
+    "description": "Phase1D.1 draft aligned to implementation; not a deployment assertion. Financial expense and FCR endpoints are not included yet."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8080/api/v1"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Operations",
+      "description": "Farm feeding, care and assigned source tasks."
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "paths": {
+    "/feed-types": {
+      "parameters": [
+        {
+          "$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"
+        }
+      ],
+      "get": {
+        "tags": [
+          "Operations"
+        ],
+        "operationId": "listFeedTypes",
+        "summary": "List feed types",
+        "description": "Requires active farm membership.",
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/Page"
+          },
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/Size"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedTypePageEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Operations"
+        ],
+        "operationId": "createFeedType",
+        "summary": "Create feed types",
+        "description": "Farm owner only.",
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedTypeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedTypeEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/feed-types/{id}": {
+      "parameters": [
+        {
+          "$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"
+        },
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Operations"
+        ],
+        "operationId": "getFeedType",
+        "summary": "Get FeedType",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedTypeEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Operations"
+        ],
+        "operationId": "updateFeedType",
+        "summary": "Update FeedType",
+        "description": "Farm owner only; existing actual history is preserved.",
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedTypePatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedTypeEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/feeding-schedules": {
+      "parameters": [
+        {
+          "$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"
+        }
+      ],
+      "get": {
+        "tags": [
+          "Operations"
+        ],
+        "operationId": "listFeedSchedules",
+        "summary": "List feeding schedules",
+        "description": "Owners see farm records; workers see records assigned to their membership.",
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/Page"
+          },
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/Size"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedSchedulePageEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Operations"
+        ],
+        "operationId": "createFeedSchedule",
+        "summary": "Create feeding schedules",
+        "description": "Farm owner only.",
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedScheduleRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedScheduleEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/feeding-schedules/{id}": {
+      "parameters": [
+        {
+          "$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"
+        },
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Operations"
+        ],
+        "operationId": "getFeedSchedule",
+        "summary": "Get FeedSchedule",
+        "description": "Owners may read schedules in their farm. Workers may read only schedules assigned to their membership; unassigned or other-worker schedules return 404.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedScheduleEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Operations"
+        ],
+        "operationId": "updateFeedSchedule",
+        "summary": "Update FeedSchedule",
+        "description": "Farm owner only. Definition edits require a future unused schedule. PATCH reconciles materialized future tasks: retains valid identities, updates assignees, cancels obsolete occurrences and creates missing replacements for represented dates. Past and completed history is preserved. Materialization itself remains insert-only. Reconciliation is limited to 10000 existing future tasks and 10000 replacement occurrences; overflow rejects the transaction.",
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedSchedulePatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedScheduleEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/daily-feed-logs": {
+      "parameters": [
+        {
+          "$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"
+        }
+      ],
+      "get": {
+        "tags": [
+          "Operations"
+        ],
+        "operationId": "listFeedLogs",
+        "summary": "List actual feeding records",
+        "description": "Requires active farm membership.",
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/Page"
+          },
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/Size"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedLogPageEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Operations"
+        ],
+        "operationId": "createFeedLog",
+        "summary": "Create actual feeding records",
+        "description": "Owner or worker within tenant and assignment scope.",
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedLogRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedLogEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/daily-feed-logs/{id}": {
+      "parameters": [
+        {
+          "$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"
+        },
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Operations"
+        ],
+        "operationId": "getFeedLog",
+        "summary": "Get FeedLog",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedLogEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/care-schedules": {
+      "parameters": [
+        {
+          "$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"
+        }
+      ],
+      "get": {
+        "tags": [
+          "Operations"
+        ],
+        "operationId": "listCareSchedules",
+        "summary": "List care schedules",
+        "description": "Owners see farm records; workers see records assigned to their membership.",
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/Page"
+          },
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/Size"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CareSchedulePageEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Operations"
+        ],
+        "operationId": "createCareSchedule",
+        "summary": "Create care schedules",
+        "description": "Farm owner only.",
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CareScheduleRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CareScheduleEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/care-schedules/{id}": {
+      "parameters": [
+        {
+          "$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"
+        },
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Operations"
+        ],
+        "operationId": "getCareSchedule",
+        "summary": "Get CareSchedule",
+        "description": "Owners may read schedules in their farm. Workers may read only schedules assigned to their membership; unassigned or other-worker schedules return 404.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CareScheduleEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Operations"
+        ],
+        "operationId": "updateCareSchedule",
+        "summary": "Update CareSchedule",
+        "description": "Farm owner only; existing actual history is preserved.",
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CareSchedulePatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CareScheduleEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/care-records": {
+      "parameters": [
+        {
+          "$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"
+        }
+      ],
+      "get": {
+        "tags": [
+          "Operations"
+        ],
+        "operationId": "listCareRecords",
+        "summary": "List actual care records",
+        "description": "Requires active farm membership.",
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/Page"
+          },
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/Size"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CareRecordPageEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Operations"
+        ],
+        "operationId": "createCareRecord",
+        "summary": "Create actual care records",
+        "description": "Owner or worker within tenant and assignment scope. For cattle-scoped records, performedAt must not precede the cattle intake date; the same date is valid. Invalid requests return 400 INVALID_INPUT without creating a record or reserving the idempotency key. The same rule applies to CARE_RECORD_CREATE through Sync.",
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CareRecordRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CareRecordEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/care-records/{id}": {
+      "parameters": [
+        {
+          "$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"
+        },
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Operations"
+        ],
+        "operationId": "getCareRecord",
+        "summary": "Get CareRecord",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CareRecordEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/work-tasks/materialize": {
+      "parameters": [
+        {
+          "$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"
+        }
+      ],
+      "post": {
+        "tags": [
+          "Operations"
+        ],
+        "operationId": "materializeWorkTasks",
+        "summary": "Create missing assigned work occurrences",
+        "description": "Call before listing work for a date window; GET never creates tasks. Inclusive window of 1–31 days, at most 1000 matching schedules and 10000 occurrences. Owners include farm schedules; workers include only their assignments. Existing tasks and actual records are not changed. Farm lock, audit and idempotency receipt are atomic.",
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MaterializeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterializeEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/work-tasks": {
+      "parameters": [
+        {
+          "$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"
+        }
+      ],
+      "get": {
+        "tags": [
+          "Operations"
+        ],
+        "operationId": "listWorkTasks",
+        "summary": "List standalone and source work tasks",
+        "description": "Owners see farm records; workers see records assigned to their membership. Filters combine with AND; from/to bound scheduledAt inclusively.",
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/Page"
+          },
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/Size"
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PLANNED",
+                "IN_PROGRESS",
+                "COMPLETED",
+                "CANCELLED"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "sourceType",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "STANDALONE",
+                "FEEDING",
+                "CARE",
+                "VACCINATION"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "assignedMembershipId",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "type": "string",
+              "description": "Local business date-time without offset"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "type": "string",
+              "description": "Local business date-time without offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkTaskPageEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createStandaloneWorkTask",
+        "tags": [
+          "Operations"
+        ],
+        "summary": "Create a standalone work task (owner)",
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkTaskCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkTaskEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "WORK_TASK_TIME_CONFLICT (OVERLAP), WORK_TASK_TIME_UNVERIFIED (UNVERIFIED/REPLAN_REQUIRED), or CONFLICT for stale versions/history. Refresh source/task/round; never automatically overwrite. Time conflict data has membershipId, requested (nullable), sources (max50), reason."
+          }
+        }
+      }
+    },
+    "/work-tasks/{id}": {
+      "parameters": [
+        {
+          "$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"
+        },
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Operations"
+        ],
+        "operationId": "getWorkTask",
+        "summary": "Get WorkTask",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkTaskEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "patchStandaloneWorkTask",
+        "tags": [
+          "Operations"
+        ],
+        "summary": "Edit standalone task (owner)",
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkTaskPatchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkTaskEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "WORK_TASK_TIME_CONFLICT (OVERLAP), WORK_TASK_TIME_UNVERIFIED (UNVERIFIED/REPLAN_REQUIRED), or CONFLICT for stale versions/history. Refresh source/task/round; never automatically overwrite. Time conflict data has membershipId, requested (nullable), sources (max50), reason."
+          }
+        }
+      }
+    },
+    "/work-tasks/{id}/start": {
+      "post": {
+        "operationId": "startWorkTask",
+        "tags": [
+          "Operations"
+        ],
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"
+          },
+          {
+            "$ref": "#/components/parameters/WorkTaskId"
+          },
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkTaskVersionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Started",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkTaskEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/work-tasks/{id}/progress": {
+      "patch": {
+        "operationId": "progressWorkTask",
+        "tags": [
+          "Operations"
+        ],
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"
+          },
+          {
+            "$ref": "#/components/parameters/WorkTaskId"
+          },
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkTaskProgressRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Progress saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkTaskEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/work-tasks/{id}/complete": {
+      "post": {
+        "operationId": "completeStandaloneWorkTask",
+        "tags": [
+          "Operations"
+        ],
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"
+          },
+          {
+            "$ref": "#/components/parameters/WorkTaskId"
+          },
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkTaskCompleteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Completed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkTaskEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/work-tasks/{id}/cancel": {
+      "post": {
+        "operationId": "cancelStandaloneWorkTask",
+        "tags": [
+          "Operations"
+        ],
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"
+          },
+          {
+            "$ref": "#/components/parameters/WorkTaskId"
+          },
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkTaskCancelRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Cancelled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkTaskEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/daily-feed-logs/{id}/void": {
+      "parameters": [
+        {
+          "$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"
+        },
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "Operations"
+        ],
+        "operationId": "voidFeedLog",
+        "summary": "Void an actual feeding record",
+        "description": "Owner-only, retains history and audit trail; permits a corrected recording of the occurrence.",
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoidRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedLogEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/work-tasks/availability": {
+      "parameters": [
+        {
+          "$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"
+        }
+      ],
+      "get": {
+        "tags": [
+          "Operations"
+        ],
+        "operationId": "getWorkAvailability",
+        "summary": "Owner-only advisory team availability",
+        "description": "Half-open windows; no reservation. Search<=31days; full-width suggestion; display cap50 does not weaken decisions. Unknown legacy/reopened work=>UNVERIFIED and nextFreeStart=null. Editing fields must be paired and owned; excludes only that source, never its round siblings. Released occurrences excluded; daily future rules retained. Commands recheck under farm lock.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "startsAt",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Business-local time without offset, microsecond precision, year1..9999."
+            }
+          },
+          {
+            "in": "query",
+            "name": "endsAt",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Business-local time without offset, microsecond precision, year1..9999."
+            }
+          },
+          {
+            "in": "query",
+            "name": "searchUntil",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Contains whole requested interval and no later than startsAt+31 days."
+            }
+          },
+          {
+            "in": "query",
+            "name": "membershipId",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "in": "query",
+            "name": "editingSourceType",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "STANDALONE",
+                "FEEDING",
+                "CARE",
+                "VACCINATION"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "editingSourceId",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvailabilityEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "WORK_TASK_TIME_CONFLICT (OVERLAP), WORK_TASK_TIME_UNVERIFIED (UNVERIFIED/REPLAN_REQUIRED), or CONFLICT for stale versions/history. Refresh source/task/round; never automatically overwrite. Time conflict data has membershipId, requested (nullable), sources (max50), reason."
+          }
+        }
+      }
+    },
+    "/work-tasks/execution-rounds": {
+      "parameters": [
+        {
+          "$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"
+        }
+      ],
+      "post": {
+        "tags": [
+          "Operations"
+        ],
+        "operationId": "createFeedingExecutionRound",
+        "summary": "Owner groups2..20 compatible feeding sources",
+        "description": "Identical explicit rules; target assignee required. Effective date preserves prior history. All expected plan versions required. No allowParallel. Atomic farm transaction and receipt; untouched future tasks only.",
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoundRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoundEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "WORK_TASK_TIME_CONFLICT (OVERLAP), WORK_TASK_TIME_UNVERIFIED (UNVERIFIED/REPLAN_REQUIRED), or CONFLICT for stale versions/history. Refresh source/task/round; never automatically overwrite. Time conflict data has membershipId, requested (nullable), sources (max50), reason."
+          }
+        }
+      }
+    },
+    "/work-tasks/execution-rounds/{id}": {
+      "parameters": [
+        {
+          "$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"
+        },
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Operations"
+        ],
+        "operationId": "getFeedingExecutionRound",
+        "summary": "Owner refetches round and current child plan versions",
+        "description": "Needed after reload or409 before group/split. Farm-scoped; split round may have no currently attached plans.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoundEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "WORK_TASK_TIME_CONFLICT (OVERLAP), WORK_TASK_TIME_UNVERIFIED (UNVERIFIED/REPLAN_REQUIRED), or CONFLICT for stale versions/history. Refresh source/task/round; never automatically overwrite. Time conflict data has membershipId, requested (nullable), sources (max50), reason."
+          }
+        }
+      }
+    },
+    "/work-tasks/execution-rounds/{id}/split": {
+      "parameters": [
+        {
+          "$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"
+        },
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "Operations"
+        ],
+        "operationId": "splitFeedingExecutionRound",
+        "summary": "Owner splits every child as one atomic plan",
+        "description": "Expected round and child versions required; all current children exactly once, including cancelled children. A cancelled child's placement must keep its original assignee, clock and duration: it is detached only, never resurrected or materialized. Active children receive the requested placements. Effective date preserves prior history. Reject overlapping active placements, performed work and reused terminal historical identity. No partial split.",
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SplitRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoundEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "WORK_TASK_TIME_CONFLICT (OVERLAP), WORK_TASK_TIME_UNVERIFIED (UNVERIFIED/REPLAN_REQUIRED), or CONFLICT for stale versions/history. Refresh source/task/round; never automatically overwrite. Time conflict data has membershipId, requested (nullable), sources (max50), reason."
+          }
+        }
+      }
+    },
+    "/work-tasks/time-plans/{sourceType}/{sourceId}": {
+      "parameters": [
+        {
+          "$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"
+        },
+        {
+          "in": "path",
+          "name": "sourceType",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "STANDALONE",
+              "FEEDING",
+              "CARE",
+              "VACCINATION"
+            ]
+          }
+        },
+        {
+          "in": "path",
+          "name": "sourceId",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "patch": {
+        "tags": [
+          "Operations"
+        ],
+        "operationId": "repairWorkTimePlan",
+        "summary": "Owner explicitly repairs legacy or reopened work timing",
+        "description": "No guessed legacy duration or vaccination midnight. Time plan version0 only when no plan exists, not when task lifecycle version is absent. Terminal snapshots immutable; duplicate receipt does not reserve twice.",
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimingRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimePlanEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "WORK_TASK_TIME_CONFLICT (OVERLAP), WORK_TASK_TIME_UNVERIFIED (UNVERIFIED/REPLAN_REQUIRED), or CONFLICT for stale versions/history. Refresh source/task/round; never automatically overwrite. Time conflict data has membershipId, requested (nullable), sources (max50), reason."
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "WorkTaskId": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "MaterializeRequest": {
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "example": {
+          "from": "2026-09-09",
+          "to": "2026-09-15"
+        }
+      },
+      "MaterializeEnvelope": {
+        "allOf": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/schemas/ApiResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "required": [
+                  "from",
+                  "to",
+                  "matchedSchedules",
+                  "matchedOccurrences",
+                  "createdTasks"
+                ],
+                "properties": {
+                  "from": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "to": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "matchedSchedules": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "matchedOccurrences": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "createdTasks": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "issuesTotal": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "diagnosticsTruncated": {
+                    "type": "boolean"
+                  },
+                  "diagnostics": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "items": {
+                      "$ref": "#/components/schemas/WorkTimeDiagnostic"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "FeedTypeRequest": {
+        "type": "object",
+        "description": "For unit kg (case-insensitive, trimmed), omitted kgPerUnit defaults to 1; a supplied factor other than 1 is rejected. Other units require a positive factor when supplied, otherwise kilograms remain unknown.",
+        "required": [
+          "name",
+          "unit",
+          "referencePrice"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 150,
+            "minLength": 1
+          },
+          "unit": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1
+          },
+          "kgPerUnit": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "referencePrice": {
+            "type": "number",
+            "minimum": 0
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE"
+            ]
+          }
+        }
+      },
+      "FeedTypePatch": {
+        "type": "object",
+        "description": "Changing a referenced unit returns 409. An unused type requires explicit new referencePrice when its unit changes; omitted conversion becomes unknown. kg requires conversion 1. Historical log snapshots are immutable.",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 150,
+            "minLength": 1
+          },
+          "unit": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1
+          },
+          "kgPerUnit": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "referencePrice": {
+            "type": "number",
+            "minimum": 0
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE"
+            ]
+          }
+        }
+      },
+      "FeedType": {
+        "type": "object",
+        "required": [
+          "id",
+          "farmId",
+          "name",
+          "unit",
+          "referencePrice",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "farmId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "kgPerUnit": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "referencePrice": {
+            "type": "number",
+            "minimum": 0
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "FeedScheduleRequest": {
+        "type": "object",
+        "required": [
+          "feedTypeId",
+          "plannedQuantity",
+          "scheduledTime",
+          "startDate",
+          "frequency",
+          "durationMinutes"
+        ],
+        "properties": {
+          "barnId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "productionBatchId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "feedTypeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "plannedQuantity": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "scheduledTime": {
+            "type": "string",
+            "pattern": "^\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?$"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "frequency": {
+            "type": "string",
+            "enum": [
+              "ONCE",
+              "DAILY"
+            ]
+          },
+          "assignedMembershipId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "durationMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440
+          }
+        },
+        "description": "Exactly one non-null barnId or productionBatchId is required. References must belong to the selected farm."
+      },
+      "FeedSchedulePatch": {
+        "type": "object",
+        "properties": {
+          "barnId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "productionBatchId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "feedTypeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "plannedQuantity": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "scheduledTime": {
+            "type": "string",
+            "pattern": "^\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?$"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "frequency": {
+            "type": "string",
+            "enum": [
+              "ONCE",
+              "DAILY"
+            ]
+          },
+          "assignedMembershipId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PLANNED",
+              "IN_PROGRESS",
+              "COMPLETED",
+              "CANCELLED"
+            ]
+          },
+          "durationMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440
+          },
+          "expectedTimePlanVersion": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Required only for timing/assignment changes. Distinct from task lifecycle version; legacy missing plan starts at0."
+          }
+        },
+        "description": "Owner-only. Completed history cannot be rewritten. Omitted/null fields retain prior values unless explicitly supported; use a replacement schedule for incompatible changes."
+      },
+      "FeedSchedule": {
+        "type": "object",
+        "required": [
+          "id",
+          "farmId",
+          "feedTypeId",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "farmId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "barnId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "productionBatchId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "feedTypeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "plannedQuantity": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "scheduledTime": {
+            "type": "string",
+            "pattern": "^\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?$"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "frequency": {
+            "type": "string",
+            "enum": [
+              "ONCE",
+              "DAILY"
+            ]
+          },
+          "assignedMembershipId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PLANNED",
+              "IN_PROGRESS",
+              "COMPLETED",
+              "CANCELLED"
+            ]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "durationMinutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 1440
+          },
+          "timePlanVersion": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
+          "executionRoundId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "FeedLogRequest": {
+        "type": "object",
+        "required": [
+          "feedTypeId",
+          "actualQuantity",
+          "fedAt"
+        ],
+        "properties": {
+          "barnId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "productionBatchId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "feedTypeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "scheduleId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "occurrenceAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Local business datetime, without offset (default business zone Asia/Ho_Chi_Minh).",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "actualQuantity": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "fedAt": {
+            "type": "string",
+            "description": "Local business datetime, without offset (default business zone Asia/Ho_Chi_Minh).",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?$"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "description": "Exactly one non-null barnId or productionBatchId is required. References must belong to the selected farm. scheduleId and occurrenceAt must be provided together for scheduled recordings; scope and feed type must match the schedule."
+      },
+      "FeedLog": {
+        "type": "object",
+        "required": [
+          "id",
+          "farmId",
+          "feedTypeId",
+          "fedAt",
+          "quantity",
+          "unit",
+          "unitPrice",
+          "costAmount",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "farmId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "barnId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "productionBatchId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "feedTypeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "scheduleId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "occurrenceAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Local business datetime, without offset (default business zone Asia/Ho_Chi_Minh).",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fedAt": {
+            "type": "string",
+            "description": "Local business datetime, without offset (default business zone Asia/Ho_Chi_Minh).",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?$"
+          },
+          "quantity": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "unit": {
+            "type": "string"
+          },
+          "unitPrice": {
+            "type": "number",
+            "minimum": 0
+          },
+          "quantityKg": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "costAmount": {
+            "type": "number",
+            "minimum": 0
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "VOID"
+            ]
+          },
+          "voidReason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "voidedBy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "voidedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "VoidRequest": {
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1
+          }
+        }
+      },
+      "CareScheduleRequest": {
+        "type": "object",
+        "required": [
+          "taskContent",
+          "scheduledAt",
+          "priority",
+          "durationMinutes"
+        ],
+        "properties": {
+          "barnId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cattleId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "taskContent": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1
+          },
+          "scheduledAt": {
+            "type": "string",
+            "description": "Local business datetime, without offset (default business zone Asia/Ho_Chi_Minh).",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?$"
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "LOW",
+              "NORMAL",
+              "HIGH",
+              "URGENT"
+            ]
+          },
+          "assignedMembershipId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "durationMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440
+          }
+        },
+        "description": "Exactly one non-null barnId or cattleId is required."
+      },
+      "CareSchedulePatch": {
+        "type": "object",
+        "properties": {
+          "barnId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cattleId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "taskContent": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1
+          },
+          "scheduledAt": {
+            "type": "string",
+            "description": "Local business datetime, without offset (default business zone Asia/Ho_Chi_Minh).",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?$"
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "LOW",
+              "NORMAL",
+              "HIGH",
+              "URGENT"
+            ]
+          },
+          "assignedMembershipId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PLANNED",
+              "IN_PROGRESS",
+              "COMPLETED",
+              "CANCELLED"
+            ]
+          },
+          "durationMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440
+          },
+          "expectedTimePlanVersion": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Required only for timing/assignment changes. Distinct from task lifecycle version; legacy missing plan starts at0."
+          }
+        },
+        "description": "Owner-only. Completed history cannot be rewritten. Omitted/null fields retain prior values unless explicitly supported; use a replacement schedule for incompatible changes."
+      },
+      "CareSchedule": {
+        "type": "object",
+        "required": [
+          "id",
+          "farmId",
+          "taskContent",
+          "scheduledAt",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "farmId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "barnId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cattleId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "taskContent": {
+            "type": "string"
+          },
+          "scheduledAt": {
+            "type": "string",
+            "description": "Local business datetime, without offset (default business zone Asia/Ho_Chi_Minh).",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?$"
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "LOW",
+              "NORMAL",
+              "HIGH",
+              "URGENT"
+            ]
+          },
+          "assignedMembershipId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PLANNED",
+              "IN_PROGRESS",
+              "COMPLETED",
+              "CANCELLED"
+            ]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "durationMinutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 1440
+          },
+          "timePlanVersion": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "CareRecordRequest": {
+        "type": "object",
+        "required": [
+          "performedAt",
+          "content",
+          "result"
+        ],
+        "properties": {
+          "barnId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cattleId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scheduleId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "performedAt": {
+            "type": "string",
+            "description": "Local business datetime, without offset (default business zone Asia/Ho_Chi_Minh).",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?$"
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1
+          },
+          "result": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "description": "Exactly one non-null barnId or cattleId is required."
+      },
+      "CareRecord": {
+        "type": "object",
+        "description": "Current projection; voided actuals remain readable as history. Current Owner corrects/voids through explicit clinical commands.",
+        "required": [
+          "id",
+          "farmId",
+          "performedAt",
+          "content",
+          "result", "recordStatus", "recordVersion", "updatedAt"
+        ],
+        "properties": {
+          "recordStatus": {"type": "string", "enum": ["ACTIVE", "VOIDED"]},
+          "recordVersion": {"type": "integer", "format": "int64", "minimum": 0},
+          "updatedAt": {"type": "string", "format": "date-time"},
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "farmId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "barnId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cattleId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scheduleId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "performedAt": {
+            "type": "string",
+            "description": "Local business datetime, without offset (default business zone Asia/Ho_Chi_Minh).",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?$"
+          },
+          "content": {
+            "type": "string"
+          },
+          "result": {
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "WorkTask": {
+        "type": "object",
+        "description": "Standalone tasks have no schedule source; source-derived tasks have exactly one feeding, care or vaccination source. Source completion follows actual business records.",
+        "required": [
+          "id",
+          "farmId",
+          "scheduledAt",
+          "assignedMembershipId",
+          "status",
+          "sourceType",
+          "progressPercent",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "farmId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "feedingScheduleId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "careScheduleId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "vaccinationScheduleId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scheduledAt": {
+            "type": "string",
+            "description": "Local business datetime, without offset (default business zone Asia/Ho_Chi_Minh).",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?$"
+          },
+          "assignedMembershipId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PLANNED",
+              "IN_PROGRESS",
+              "COMPLETED",
+              "CANCELLED"
+            ]
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sourceType": {
+            "type": "string",
+            "enum": [
+              "STANDALONE",
+              "FEEDING",
+              "CARE",
+              "VACCINATION"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dueAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Local business date-time without offset"
+          },
+          "priority": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "LOW",
+              "NORMAL",
+              "HIGH",
+              "URGENT",
+              null
+            ]
+          },
+          "progressPercent": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "progressNote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "result": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cancellationReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "startedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Local business date-time without offset"
+          },
+          "completedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Local business date-time without offset"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "timeSlotId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "timingState": {
+            "type": "string",
+            "enum": [
+              "UNSCHEDULED",
+              "RESERVED",
+              "RELEASED",
+              "REPLAN_REQUIRED"
+            ]
+          },
+          "plannedStartsAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Business-local time without offset, microsecond precision, year1..9999."
+          },
+          "plannedEndsAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Business-local time without offset, microsecond precision, year1..9999."
+          },
+          "timePlanVersion": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
+          "executionRoundId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "deadlineOverdue": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Computed only on online GET/list for nonterminal tasks; absent in receipts/Sync."
+          },
+          "executionOverrun": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "IN_PROGRESS past planned end. A warning, not an automatic extension or denial of actual records."
+          },
+          "evaluatedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Business-local time without offset, microsecond precision, year1..9999."
+          }
+        }
+      },
+      "FeedTypeEnvelope": {
+        "allOf": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/schemas/ApiResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/FeedType"
+              }
+            }
+          }
+        ]
+      },
+      "FeedTypePageEnvelope": {
+        "allOf": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/schemas/ApiResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "required": [
+                  "items",
+                  "page"
+                ],
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/FeedType"
+                    }
+                  },
+                  "page": {
+                    "type": "object",
+                    "required": [
+                      "page",
+                      "size",
+                      "totalElements",
+                      "totalPages"
+                    ],
+                    "properties": {
+                      "page": {
+                        "type": "integer"
+                      },
+                      "size": {
+                        "type": "integer"
+                      },
+                      "totalElements": {
+                        "type": "integer"
+                      },
+                      "totalPages": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "FeedScheduleEnvelope": {
+        "allOf": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/schemas/ApiResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/FeedSchedule"
+              }
+            }
+          }
+        ]
+      },
+      "FeedSchedulePageEnvelope": {
+        "allOf": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/schemas/ApiResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "required": [
+                  "items",
+                  "page"
+                ],
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/FeedSchedule"
+                    }
+                  },
+                  "page": {
+                    "type": "object",
+                    "required": [
+                      "page",
+                      "size",
+                      "totalElements",
+                      "totalPages"
+                    ],
+                    "properties": {
+                      "page": {
+                        "type": "integer"
+                      },
+                      "size": {
+                        "type": "integer"
+                      },
+                      "totalElements": {
+                        "type": "integer"
+                      },
+                      "totalPages": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "FeedLogEnvelope": {
+        "allOf": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/schemas/ApiResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/FeedLog"
+              }
+            }
+          }
+        ]
+      },
+      "FeedLogPageEnvelope": {
+        "allOf": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/schemas/ApiResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "required": [
+                  "items",
+                  "page"
+                ],
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/FeedLog"
+                    }
+                  },
+                  "page": {
+                    "type": "object",
+                    "required": [
+                      "page",
+                      "size",
+                      "totalElements",
+                      "totalPages"
+                    ],
+                    "properties": {
+                      "page": {
+                        "type": "integer"
+                      },
+                      "size": {
+                        "type": "integer"
+                      },
+                      "totalElements": {
+                        "type": "integer"
+                      },
+                      "totalPages": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "CareScheduleEnvelope": {
+        "allOf": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/schemas/ApiResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CareSchedule"
+              }
+            }
+          }
+        ]
+      },
+      "CareSchedulePageEnvelope": {
+        "allOf": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/schemas/ApiResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "required": [
+                  "items",
+                  "page"
+                ],
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/CareSchedule"
+                    }
+                  },
+                  "page": {
+                    "type": "object",
+                    "required": [
+                      "page",
+                      "size",
+                      "totalElements",
+                      "totalPages"
+                    ],
+                    "properties": {
+                      "page": {
+                        "type": "integer"
+                      },
+                      "size": {
+                        "type": "integer"
+                      },
+                      "totalElements": {
+                        "type": "integer"
+                      },
+                      "totalPages": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "CareRecordEnvelope": {
+        "allOf": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/schemas/ApiResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CareRecord"
+              }
+            }
+          }
+        ]
+      },
+      "CareRecordPageEnvelope": {
+        "allOf": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/schemas/ApiResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "required": [
+                  "items",
+                  "page"
+                ],
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/CareRecord"
+                    }
+                  },
+                  "page": {
+                    "type": "object",
+                    "required": [
+                      "page",
+                      "size",
+                      "totalElements",
+                      "totalPages"
+                    ],
+                    "properties": {
+                      "page": {
+                        "type": "integer"
+                      },
+                      "size": {
+                        "type": "integer"
+                      },
+                      "totalElements": {
+                        "type": "integer"
+                      },
+                      "totalPages": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "WorkTaskCreateRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "scheduledAt",
+          "dueAt",
+          "priority",
+          "assignedMembershipId",
+          "busyUntil"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 2000
+          },
+          "scheduledAt": {
+            "type": "string",
+            "description": "Local date-time without offset"
+          },
+          "dueAt": {
+            "type": "string",
+            "description": "Local date-time without offset; not before scheduledAt"
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "LOW",
+              "NORMAL",
+              "HIGH",
+              "URGENT"
+            ]
+          },
+          "assignedMembershipId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "busyUntil": {
+            "type": "string",
+            "description": "Exclusive planned end, after scheduledAt and at most24h. Independent of dueAt deadline."
+          }
+        }
+      },
+      "WorkTaskPatchRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedVersion"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 2000,
+            "description": "Omit to keep; null to clear"
+          },
+          "scheduledAt": {
+            "type": "string",
+            "description": "Local date-time without offset"
+          },
+          "dueAt": {
+            "type": "string",
+            "description": "Local date-time without offset"
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "LOW",
+              "NORMAL",
+              "HIGH",
+              "URGENT"
+            ]
+          },
+          "assignedMembershipId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "busyUntil": {
+            "type": "string",
+            "description": "Exclusive planned end; omit to retain known end. Explicit window required when changing a legacy unknown assignment."
+          }
+        }
+      },
+      "WorkTaskVersionRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedVersion"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "WorkTaskProgressRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedVersion",
+          "progressPercent",
+          "progressNote"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "progressPercent": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 99
+          },
+          "progressNote": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        }
+      },
+      "WorkTaskCompleteRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedVersion",
+          "result"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "result": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        }
+      },
+      "WorkTaskCancelRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedVersion",
+          "reason"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        }
+      },
+      "WorkTaskEnvelope": {
+        "allOf": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/schemas/ApiResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/WorkTask"
+              }
+            }
+          }
+        ]
+      },
+      "WorkTaskPageEnvelope": {
+        "allOf": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/schemas/ApiResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "required": [
+                  "items",
+                  "page"
+                ],
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/WorkTask"
+                    }
+                  },
+                  "page": {
+                    "type": "object",
+                    "required": [
+                      "page",
+                      "size",
+                      "totalElements",
+                      "totalPages"
+                    ],
+                    "properties": {
+                      "page": {
+                        "type": "integer"
+                      },
+                      "size": {
+                        "type": "integer"
+                      },
+                      "totalElements": {
+                        "type": "integer"
+                      },
+                      "totalPages": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "WorkTimeSource": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "type",
+          "id"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "STANDALONE",
+              "FEEDING",
+              "CARE",
+              "VACCINATION"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "WorkTimeWindow": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "startsAt",
+          "endsAt"
+        ],
+        "properties": {
+          "startsAt": {
+            "type": "string",
+            "description": "Business-local time without offset, microsecond precision, year1..9999."
+          },
+          "endsAt": {
+            "type": "string",
+            "description": "Business-local time without offset, microsecond precision, year1..9999."
+          }
+        }
+      },
+      "WorkTimeRule": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "firstDate",
+          "startTime",
+          "durationMinutes",
+          "daily"
+        ],
+        "properties": {
+          "firstDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "lastDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "startTime": {
+            "type": "string",
+            "description": "Local time without offset, microsecond precision."
+          },
+          "durationMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440
+          },
+          "daily": {
+            "type": "boolean"
+          }
+        }
+      },
+      "WorkTimePlan": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "farmId",
+          "source",
+          "effectiveFrom",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "farmId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source": {
+            "$ref": "#/components/schemas/WorkTimeSource"
+          },
+          "assignedMembershipId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "rule": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WorkTimeRule"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "executionRoundId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "standaloneWindow": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WorkTimeWindow"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "ExecutionRound": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "farmId",
+          "assignedMembershipId",
+          "rule",
+          "effectiveFrom",
+          "version"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "farmId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "assignedMembershipId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "rule": {
+            "$ref": "#/components/schemas/WorkTimeRule"
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "RoundView": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "round",
+          "plans"
+        ],
+        "properties": {
+          "round": {
+            "$ref": "#/components/schemas/ExecutionRound"
+          },
+          "plans": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/components/schemas/WorkTimePlan"
+            }
+          }
+        }
+      },
+      "RoundRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "feedingScheduleIds",
+          "expectedPlanVersions",
+          "effectiveFrom",
+          "assignedMembershipId"
+        ],
+        "properties": {
+          "feedingScheduleIds": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 20,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "expectedPlanVersions": {
+            "type": "object",
+            "minProperties": 2,
+            "maxProperties": 20,
+            "propertyNames": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "assignedMembershipId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "SplitPlacement": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "feedingScheduleId",
+          "expectedPlanVersion",
+          "assignedMembershipId",
+          "scheduledTime",
+          "durationMinutes"
+        ],
+        "properties": {
+          "feedingScheduleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expectedPlanVersion": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "assignedMembershipId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "scheduledTime": {
+            "type": "string",
+            "description": "Local time without offset, microsecond precision."
+          },
+          "durationMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440
+          }
+        }
+      },
+      "SplitRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedVersion",
+          "effectiveFrom",
+          "placements"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "placements": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/components/schemas/SplitPlacement"
+            }
+          }
+        }
+      },
+      "TimingRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expectedVersion"
+        ],
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "durationMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440
+          },
+          "busyUntil": {
+            "type": "string",
+            "description": "Business-local time without offset, microsecond precision, year1..9999."
+          },
+          "scheduledTime": {
+            "type": "string",
+            "description": "Local time without offset, microsecond precision."
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "description": "Owner repair: STANDALONE busyUntil; CARE durationMinutes; FEEDING durationMinutes+effectiveFrom; VACCINATION durationMinutes and explicit scheduledTime if legacy date-only. No extra fields. Missing legacy plan version0. Grouped source must split before individual changes."
+      },
+      "AvailabilityQuery": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "startsAt",
+          "endsAt",
+          "searchUntil"
+        ],
+        "properties": {
+          "startsAt": {
+            "type": "string",
+            "description": "Business-local time without offset, microsecond precision, year1..9999."
+          },
+          "endsAt": {
+            "type": "string",
+            "description": "Business-local time without offset, microsecond precision, year1..9999."
+          },
+          "searchUntil": {
+            "type": "string",
+            "description": "Contains whole requested interval and no later than startsAt+31 days."
+          },
+          "membershipId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "editingSourceType": {
+            "type": "string",
+            "enum": [
+              "STANDALONE",
+              "FEEDING",
+              "CARE",
+              "VACCINATION"
+            ]
+          },
+          "editingSourceId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "BusyWindow": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "window"
+        ],
+        "properties": {
+          "source": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/WorkTimeSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "executionRoundId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "window": {
+            "$ref": "#/components/schemas/WorkTimeWindow"
+          }
+        }
+      },
+      "MemberAvailability": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "membershipId",
+          "state",
+          "availabilityVerified",
+          "busy",
+          "busyTotal",
+          "busyTruncated",
+          "unknownSources",
+          "unknownTotal",
+          "unknownTruncated"
+        ],
+        "properties": {
+          "membershipId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "CONFLICT",
+              "UNVERIFIED"
+            ]
+          },
+          "availabilityVerified": {
+            "type": "boolean"
+          },
+          "busy": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/BusyWindow"
+            }
+          },
+          "busyTotal": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "busyTruncated": {
+            "type": "boolean"
+          },
+          "unknownSources": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/WorkTimeSource"
+            }
+          },
+          "unknownTotal": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unknownTruncated": {
+            "type": "boolean"
+          },
+          "nextFreeStart": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Business-local time without offset, microsecond precision, year1..9999."
+          }
+        }
+      },
+      "AvailabilityPage": {
+        "type": "object",
+        "required": [
+          "items",
+          "page"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/MemberAvailability"
+            }
+          },
+          "page": {
+            "type": "object",
+            "required": [
+              "page",
+              "size",
+              "totalElements",
+              "totalPages"
+            ],
+            "properties": {
+              "page": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "size": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "totalElements": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "totalPages": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      },
+      "RoundEnvelope": {
+        "allOf": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/schemas/ApiResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/RoundView"
+              }
+            }
+          }
+        ]
+      },
+      "TimePlanEnvelope": {
+        "allOf": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/schemas/ApiResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/WorkTimePlan"
+              }
+            }
+          }
+        ]
+      },
+      "AvailabilityEnvelope": {
+        "allOf": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/schemas/ApiResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/AvailabilityPage"
+              }
+            }
+          }
+        ]
+      },
+      "WorkTimeDiagnostic": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sourceType",
+          "sourceId",
+          "occurrenceAt",
+          "reason"
+        ],
+        "properties": {
+          "sourceType": {
+            "type": "string",
+            "enum": [
+              "FEEDING",
+              "CARE",
+              "VACCINATION"
+            ]
+          },
+          "sourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "occurrenceAt": {
+            "type": "string",
+            "description": "Business-local time without offset, microsecond precision, year1..9999."
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

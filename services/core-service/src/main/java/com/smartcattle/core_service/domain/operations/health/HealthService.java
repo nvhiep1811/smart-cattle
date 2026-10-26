@@ -1,0 +1,91 @@
+package com.smartcattle.core_service.domain.operations.health;
+
+import com.smartcattle.core_service.common.paging.PageResponse;
+import com.smartcattle.core_service.common.command.FarmCommandGuard;
+import com.smartcattle.core_service.domain.operations.shared.OperationsRepository;
+import com.smartcattle.core_service.domain.operations.health.HealthDtos.*;
+import com.smartcattle.core_service.domain.operations.expense.SourceExpenseService;
+import com.smartcattle.core_service.domain.notifications.api.HealthNotifications;
+import com.smartcattle.core_service.domain.operations.shared.OperationsWrites.*;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import java.math.RoundingMode;
+import java.util.UUID;
+import static com.smartcattle.core_service.domain.operations.shared.OperationsRepository.Table.*;
+import static com.smartcattle.core_service.domain.operations.shared.OperationsPolicy.*;
+
+@Service @RequiredArgsConstructor
+public class HealthService {
+    private final OperationsRepository repo;
+    private final HealthRepository health;
+    private final FarmCommandGuard guard;
+    private final SourceExpenseService expenses;
+    private final HealthNotifications notifications;
+    @Transactional public Medication createMedication(UUID farm,String key,MedicationRequest r) {
+        return guard.execute(farm,true,"POST","/medications",key,r,Medication.class,()->{
+            UUID id=UUID.randomUUID();
+            repo.insertMedication(farm,id,new MedicationWrite(r.name().trim(),r.dosageForm().trim(),r.unit().trim(),r.basicInstructions().trim(),r.withdrawalPeriodDays(),r.referencePrice(),r.status()==null?CatalogStatus.ACTIVE:r.status()));
+            repo.audit(farm,guard.authorize(farm,true),"CREATE",MEDICATION,id,null);
+            return repo.getMedication(farm,id);
+        });
+    }
+    @Transactional public Medication patchMedication(UUID farm,UUID id,String key,MedicationPatch r) {
+        return guard.execute(farm,true,"PATCH","/medications/"+id,key,r,Medication.class,()->{
+            var old=repo.getMedication(farm,id);
+            repo.updateMedication(farm,id,new MedicationWrite(text(r.name(),old.name()),text(r.dosageForm(),old.dosageForm()),text(r.unit(),old.unit()),text(r.basicInstructions(),old.basicInstructions()),r.withdrawalPeriodDays()==null?old.withdrawalPeriodDays():r.withdrawalPeriodDays(),r.referencePrice()==null?old.referencePrice():r.referencePrice(),r.status()==null?old.status():r.status()));
+            repo.audit(farm,guard.authorize(farm,true),"UPDATE",MEDICATION,id,null);return repo.getMedication(farm,id);
+        });
+    }
+    private static String text(String requested,String old) {
+        if(requested==null)return old;valid(!requested.isBlank(),"Catalog text must not be blank");return requested.trim();
+    }
+    @Transactional public HealthRecord createHealth(UUID farm,String key,HealthRequest r) {
+        return guard.execute(farm,false,"POST","/health-records",key,r,HealthRecord.class,()->{
+            health.actualCattle(farm,r.cattleId(),r.observedAt());UUID id=UUID.randomUUID(),actor=guard.authorize(farm,false);
+            repo.insertHealthRecord(farm,id,actor,new HealthRecordWrite(r.cattleId(),r.observedAt(),r.symptoms().trim(),r.temperature(),r.severity(),r.followUp(),r.note()));
+            repo.audit(farm,actor,"CREATE",HEALTH_RECORD,id,null);
+            notifications.recorded(farm,id);
+            return repo.getHealthRecord(farm,id);
+        });
+    }
+    @Transactional public TreatmentRecord createTreatment(UUID farm,String key,TreatmentRequest r) {
+        return guard.execute(farm,false,"POST","/treatment-records",key,r,TreatmentRecord.class,()->{
+            health.actualCattle(farm,r.cattleId(),r.startedAt());
+            if(r.endedAt()!=null) {health.actualCattle(farm,r.cattleId(),r.endedAt());valid(!r.endedAt().isBefore(r.startedAt()),"Treatment end precedes start");}
+            if(r.healthRecordId()!=null) {
+                var observation=repo.getHealthRecord(farm,r.healthRecordId());
+                valid(observation.cattleId().equals(r.cattleId()),"Health record must reference same cattle");
+                available("ACTIVE".equals(observation.recordStatus()),"Voided health observation cannot receive a new treatment");
+            }
+            Medication med=r.medicationId()==null?null:repo.getMedication(farm,r.medicationId());
+            if(med==null)valid(r.quantityUsed()==null&&r.unitPrice()==null,"No medication cost without medication");
+            else {available(med.status()==CatalogStatus.ACTIVE,"Medication is inactive");valid(r.quantityUsed()!=null&&r.quantityUsed().signum()>0,"Medication requires quantityUsed > 0");}
+            var price=med==null?null:r.unitPrice()==null?med.referencePrice():r.unitPrice();
+            var cost=price==null?null:r.quantityUsed().multiply(price).setScale(2,RoundingMode.HALF_UP);
+            UUID id=UUID.randomUUID(),actor=guard.authorize(farm,false);
+            repo.insertTreatment(farm,id,actor,new TreatmentWrite(r.cattleId(),r.healthRecordId(),r.medicationId(),r.conditionDescription().trim(),r.dosage().trim(),r.startedAt(),r.endedAt(),r.result(),r.quantityUsed(),price,cost,med==null?null:med.name(),med==null?null:med.unit(),med==null?null:med.dosageForm(),med==null?null:med.basicInstructions(),med==null?null:med.withdrawalPeriodDays()));
+            repo.audit(farm,actor,"CREATE",TREATMENT_RECORD,id,null);
+            expenses.treatment(farm,id,actor);
+            return repo.getTreatmentRecord(farm,id);
+        });
+    }
+    @Transactional(readOnly=true) public PageResponse<Medication> medications(UUID farm,int page,int size) {
+        guard.authorize(farm,false);return repo.listMedications(farm,page,size);
+    }
+    @Transactional(readOnly=true) public Medication getMedication(UUID farm,UUID id) {
+        guard.authorize(farm,false);return repo.getMedication(farm,id);
+    }
+    @Transactional(readOnly=true) public PageResponse<HealthRecord> healthRecords(UUID farm,int page,int size) {
+        guard.authorize(farm,false);return repo.listHealthRecords(farm,page,size);
+    }
+    @Transactional(readOnly=true) public HealthRecord getHealthRecord(UUID farm,UUID id) {
+        guard.authorize(farm,false);return repo.getHealthRecord(farm,id);
+    }
+    @Transactional(readOnly=true) public PageResponse<TreatmentRecord> treatments(UUID farm,int page,int size) {
+        guard.authorize(farm,false);return repo.listTreatmentRecords(farm,page,size);
+    }
+    @Transactional(readOnly=true) public TreatmentRecord getTreatment(UUID farm,UUID id) {
+        guard.authorize(farm,false);return repo.getTreatmentRecord(farm,id);
+    }
+}
