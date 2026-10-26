@@ -35,6 +35,29 @@ jobs:
       - name: Blackbox deadline and readiness regression (owned loopback server only)
         run: python -m unittest discover -s tools/operations/tests -v
 
+  tooling:
+    name: Offline ML tooling and MCP approval UI regressions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned uv (no training or provider credentials)
+        run: python -m pip install uv==0.12.23
+      - name: Runner regression contracts
+        run: python -m unittest discover -s tools/ci/tests -p test_backend_gates.py -v
+      - name: MCP approval UI regression (Node built-in test runner)
+        run: python tools/ci/backend_gates.py mcp-ui
+      - name: Offline ML tooling regression (no training, GPU or downloads of weights)
+        run: python tools/ci/backend_gates.py ml
+
   backup-boundary:
     name: Windows provider-free backup boundary regressions
     runs-on: windows-2022
@@ -144,7 +167,7 @@ jobs:
 
   docker:
     name: Core, AI and gateway image builds, artifacts and isolated runtime smoke
-    needs: [provider-free, core, ai-contract]
+    needs: [provider-free, tooling, core, ai-contract]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

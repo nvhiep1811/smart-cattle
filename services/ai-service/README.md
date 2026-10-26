@@ -16,13 +16,57 @@ Core sẽ chịu trách nhiệm xác thực người dùng, phạm vi trang tr�
 
 ## Kiểm tra cục bộ
 
-Chạy từ thư mục `services/ai-service`, sử dụng môi trường `.venv` đã chuẩn bị:
+Chạy từ thư mục `services/ai-service`. Runtime dùng FastAPI base, Uvicorn
+(HTTP qua h11) và watchfiles cho `--reload`; không dùng FastAPI CLI/cloud,
+`pydantic-settings`, Torch/TorchVision hay HTTP client cho kiểm thử.
+`Settings` hiện đọc biến môi trường bằng dataclass và `os.environ`.
+Group `test` cài thêm httpx, ImageHash và scikit-learn cho AI tests/smoke và
+offline ML tooling; NumPy/Pillow/ONNX Runtime đã thuộc runtime.
 
 ```powershell
-.venv/Scripts/python.exe -m unittest discover -s tests -v
-.venv/Scripts/python.exe -m compileall -q src/ai_service tests
-.venv/Scripts/python.exe tests/container_smoke.py
+uv sync --locked --no-dev --group test --no-editable
+uv run --locked --no-dev --group test --no-editable python -m unittest discover -s tests -v
+uv run --locked --no-dev --group test --no-editable python -m unittest discover -s ../../tools/ci/ai_tests -v
+uv run --locked --no-dev --group test --no-editable python ../../tools/ml/run_tests.py
+uv run --locked --no-dev --group test --no-editable python ../../tools/ci/ai_smoke.py
+uv run --locked --no-dev --group test --no-editable python -m compileall -q src/ai_service tests ../../tools/ci/ai_tests
+uv build --no-sources
 ```
+
+Giữ `--no-editable` ở cả `sync` và `run` để regression gate kiểm tra wheel
+đã cài, không vô tình chuyển lại sang import source checkout. Offline ML gate
+chỉ audit/kiểm thử dữ liệu và notebook; không chạy training hay tải dataset/model.
+
+Kiểm tra runtime lean (không cài group test):
+
+```powershell
+uv sync --locked --no-dev --no-editable
+uv run --locked --no-dev --no-editable python tests/container_smoke.py
+```
+
+Smoke này dùng HTTP client trong Python stdlib, port loopback tạm và token giả;
+luôn dừng Uvicorn con. Có thể bind-mount riêng file smoke vào image rồi chạy
+`python /ci-tools/container_smoke.py` với network ngoài bị tắt, không cần cài
+httpx vào image. `tools/ci/ai_smoke.py` cũng dùng stdlib và chạy được trực tiếp
+qua bind mount `/ci-tools` trong image lean; Docker gate giữ nguyên smoke này.
+
+## Wheel runtime và Compose
+
+Image production chỉ copy `.venv` từ builder; code và cả hai model ONNX nằm
+trong wheel non-editable, không có bản sao source `/app/src` thứ hai và không
+đặt `PYTHONPATH`. Symlink `/app/src/ai_service/models` trỏ tới model trong
+`/app/.venv/lib/python3.12/site-packages/ai_service/models` để giữ nguyên đường
+dẫn mặc định của Compose và candidate override. Bind mount model-only của prod
+và scope artifact `/app/scope-candidate` giữ nguyên, không đổi model/policy.
+
+`UVICORN_APP_DIR=/app/src` giữ khả năng dùng source mount của Compose dev:
+khi có package source thật ở đó, Uvicorn dùng source và `--reload`/watchfiles;
+khi chỉ có thư mục model compatibility, Python dùng regular package trong wheel.
+Kiểm chứng ngày 25/10/2026: Linux image build thành công; smoke ONNX thực tế
+đạt với đường dẫn model mặc định và candidate mount read-only. Source bind-mount
+dev cũng đã kiểm chứng WatchFiles reload thực tế trên fixture riêng. Đây là
+kiểm chứng image/mount tương ứng, không phải triển khai lại toàn bộ Compose.
+Xem [biên bản cleanup và kiểm chứng](../../docs/architecture/2026-10-25-codebase-cleanup.md).
 
 Checkpoint 2026-09-20: **44/44 tests đạt** trên Windows Python 3.12.10. Container smoke qua Uvicorn thật đạt 100% (health, readiness 200 khi có token, auth 401, live multipart diagnose 200 SUCCESS với nhãn thực tế, OpenAPI không còn demo routes).
 
@@ -33,7 +77,7 @@ Rà soát 2026-09-30: **51 tests đạt** với model ONNX đóng gói, fake-ses
 Xem [hợp đồng API và giới hạn](../../docs/api/phase1e-vision-foundation.md) để tra cứu route, `X-Service-Token`, biến môi trường, giới hạn upload/pixel/concurrency và schema kết quả.
 
 Biến môi trường mô hình:
-- `AI_MODEL_PATH`: Đường dẫn file `.onnx` (mặc định: `src/ai_service/models/smartcattle_skin_1.0.0.onnx`).
-- `AI_MODEL_METADATA_PATH`: Đường dẫn file `.json` (mặc định: `src/ai_service/models/smartcattle_skin_1.0.0.json`).
+- `AI_MODEL_PATH`: Đường dẫn file `.onnx` (mặc định nằm trong package đã cài: `ai_service/models/smartcattle_skin_1.0.0.onnx`; Compose giữ `/app/src/ai_service/models/smartcattle_skin_1.0.0.onnx`).
+- `AI_MODEL_METADATA_PATH`: Đường dẫn file `.json` tương ứng (mặc định nằm trong package đã cài: `ai_service/models/smartcattle_skin_1.0.0.json`; Compose giữ `/app/src/ai_service/models/smartcattle_skin_1.0.0.json`).
 - `AI_DISABLE_MODEL`: Đặt `true` nếu muốn vô hiệu hóa mô hình tạm thời (readiness sẽ trả `503 MODEL_NOT_READY`).
 - `AI_ONNX_THREADS`: Số luồng CPU cho intra-op ONNX (mặc định: 1).

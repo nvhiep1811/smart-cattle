@@ -149,8 +149,11 @@ class GatewaySmoke(unittest.TestCase):
         status, _, body = self.request("/api/v1/cattle?limit=1")
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(body)["uri"], "/api/v1/cattle?limit=1")
-        self.assertIn(self.request("/api/v1/ai/ready")[0], (502, 503))
-        self.assertIn(self.request("/api/v1/vision/predict")[0], (502, 503))
+        self.assertEqual(self.request("/api/v1/ai/ready")[0], 404)
+        self.assertEqual(self.request("/api/v1/vision/predict")[0], 404)
+        status, _, body = self.request("/api/v1/ai/diagnose", "POST", data=b"{}")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["uri"], "/api/v1/ai/diagnose")
 
     def test_03_core_cors_is_not_overwritten(self):
         result = subprocess.run([sys.executable, str(Path(__file__).with_name("cors_smoke.py")), self.base],
@@ -163,8 +166,8 @@ class GatewaySmoke(unittest.TestCase):
                            ("/api/v1/attachment-drafts", 16 * 1024 + 1),
                            ("/api/v1/auth/passkey/register-verify", 1024 * 1024 + 1),
                            ("/api/v1/attachments/id/content", 10 * 1024 * 1024 + 1),
-                           ("/api/v1/ai/predict", 12 * 1024 * 1024 + 1),
-                           ("/api/v1/vision/predict", 12 * 1024 * 1024 + 1)):
+                           ("/api/v1/ai/diagnose", 12 * 1024 * 1024 + 1),
+                           ("/api/v1/diagnoses/preview", 12 * 1024 * 1024 + 1)):
             with self.subTest(path=path):
                 # Only headers are sent: rejection must occur before any body/proxy I/O.
                 self.assertEqual(self.request(path, "POST", **{"Content-Length": str(size)})[0], 413)
@@ -244,6 +247,11 @@ class ProductionGateway(GatewaySmoke):
 
 
 if __name__ == "__main__":
+    if "--offline-security" in sys.argv:
+        # No legacy bridge/network/container setup is executed in this audit mode.
+        sys.path.insert(0, str(ROOT / "tools/ci"))
+        from gateway_security_smoke import main
+        sys.exit(main())
     suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(cls)
                                for cls in (DevelopmentGateway, ProductionGateway))
     result = unittest.TextTestRunner(verbosity=2).run(suite)

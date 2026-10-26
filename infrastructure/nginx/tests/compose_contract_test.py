@@ -28,6 +28,20 @@ def render(name, release=True, overrides=None):
 
 
 class GatewayComposeContract(unittest.TestCase):
+    def test_dev_database_and_redis_bind_only_to_loopback_and_preserve_port_overrides(self):
+        for overrides, postgres, redis in (({}, 5432, 6379),
+                                           ({"POSTGRES_PORT": "15432", "REDIS_PORT": "16379"}, 15432, 16379)):
+            with self.subTest(overrides=overrides):
+                result = render("docker-compose.dev.yml", overrides=overrides)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                services = json.loads(result.stdout)["services"]
+                for name, target, published in (("postgres", 5432, postgres), ("redis", 6379, redis)):
+                    ports = services[name]["ports"]
+                    self.assertEqual(len(ports), 1)
+                    self.assertEqual(ports[0].get("host_ip"), "127.0.0.1")
+                    self.assertEqual(ports[0]["target"], target)
+                    self.assertEqual(int(ports[0]["published"]), published)
+
     def test_backend_recovery_kill_switch_and_tick_budgets_reach_core_container(self):
         overrides = {
             'PAYMENT_RECOVERY_ENABLED': 'false',

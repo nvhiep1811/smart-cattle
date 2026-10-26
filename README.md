@@ -118,12 +118,14 @@ Workflow [Backend gates](.github/workflows/backend-ci.yml) chạy trên PR, push
 python -m unittest discover -s tools/ci/tests -v
 python tools/ci/backend_gates.py all --dry-run  # Chỉ xem lệnh, không chạy DB/Docker
 python tools/ci/backend_gates.py ai             # Python 3.12 + uv, không cần DB/provider
+python tools/ci/backend_gates.py ml             # Test tooling/manifest/notebook offline, không train
+python tools/ci/backend_gates.py mcp-ui         # Node 22+, không cài package JS
 python tools/ci/backend_gates.py contract       # Java 21 + AI .venv; checkout sạch không có .env
 ```
 
 Core full suite ghi fixture/migrate và chỉ được chạy với PostgreSQL **dùng một lần** tại `localhost:55432/smartcattle_test` (user `smartcattle_ci`, password fixture `ci-disposable-only`) cùng Redis riêng tại `localhost:16379`, database 15. CI tự cấp service containers, không dùng devDB/compose project. Sau khi tự chuẩn bị đúng các service test riêng, dùng checkout sạch không có `.env`: `python tools/ci/backend_gates.py core --isolated-services`. Core/contract gate kiểm tra tồn tại `.env` và từ chối trước Maven, không đọc/sửa/xóa file local; CI checkout mới không có file này. Không chạy Maven đồng thời trong cùng checkout; runner không `clean` hoặc sửa POM. Docker gate chỉ cho phép GitHub-hosted runner dùng một lần.
 
-Runner không nạp `.env`, bỏ credential/config override kế thừa và tắt các live opt-in (Gemini, R2/scanner/gateway, vision provider, demo seed, workload/benchmark). Các test đó vẫn cần phê duyệt và môi trường riêng; CI provider-free không chứng minh deployment hay tích hợp provider thật. Branch protection/required checks cần được thiết lập riêng trên GitHub. Các thư viện hệ thống OpenCV cũ trong AI Dockerfile chỉ bỏ sau Linux image build + smoke thành công.
+Runner không nạp `.env`, bỏ credential/config override kế thừa và tắt các live opt-in (Gemini, R2/scanner/gateway, vision provider, demo seed, workload/benchmark). AI/ML test dùng dependency group `test`; image runtime không cài nhóm này hoặc thư viện training. CI có job riêng cho ML tooling và MCP approval UI, không tải pretrained weights hay chạy training. Các test live vẫn cần phê duyệt và môi trường riêng; CI provider-free không chứng minh deployment hay tích hợp provider thật. Branch protection/required checks cần được thiết lập riêng trên GitHub.
 
 ---
 

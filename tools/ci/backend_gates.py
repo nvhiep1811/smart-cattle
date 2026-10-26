@@ -79,22 +79,31 @@ def plan(gate, root):
         add('Nginx Compose contract (synthetic env, config rendering only)',
             [sys.executable, '-m', 'unittest', 'discover', '-s',
              'infrastructure/nginx/tests', '-p', 'compose_contract_test.py', '-v'], root)
+    if gate in ('mcp-ui', 'all'):
+        add('MCP approval UI native Node regressions (no package installation)',
+            ['node', '--test', 'tools/mcp/tests/proposal-view.test.cjs'], root)
+    if gate in ('ml', 'all'):
+        add('ML tooling locked test environment (no training dependencies)',
+            ['uv', 'sync', '--locked', '--no-dev', '--group', 'test', '--no-editable'], ai)
+        add('Offline ML manifests, approvals, split and notebook regressions (no training)',
+            ['uv', 'run', '--locked', '--no-dev', '--group', 'test', '--no-editable',
+             'python', '../../tools/ml/run_tests.py'], ai)
     if gate in ('core', 'all'):
         add('Core full suite (unit, isolated PostgreSQL migrations, Redis, HTTP contracts)',
             maven + ['test'], core)
         add('Core executable and standalone attachment-validator artifacts',
             maven + ['-DskipTests', 'package'], core)
     if gate in ('ai', 'all'):
-        add('AI locked install', ['uv', 'sync', '--locked', '--no-dev', '--no-editable'], ai)
+        add('AI locked test install', ['uv', 'sync', '--locked', '--no-dev', '--group', 'test', '--no-editable'], ai)
         add('AI full test suite including real ONNX and NumPy/Pillow quality checks',
-            ['uv', 'run', '--locked', '--no-dev', 'python', '-m', 'unittest',
+            ['uv', 'run', '--locked', '--no-dev', '--group', 'test', '--no-editable', 'python', '-m', 'unittest',
              'discover', '-s', 'tests', '-v'], ai)
         add('AI installed lean-runtime regression tests',
-            ['uv', 'run', '--locked', '--no-dev', 'python', '-m', 'unittest',
+            ['uv', 'run', '--locked', '--no-dev', '--group', 'test', '--no-editable', 'python', '-m', 'unittest',
              'discover', '-s', '../../tools/ci/ai_tests', '-v'], ai)
         add('AI wheel and source distribution', ['uv', 'build', '--no-sources'], ai)
         add('AI real loopback Uvicorn smoke',
-            ['uv', 'run', '--locked', '--no-dev', 'python', '../../tools/ci/ai_smoke.py'], ai)
+            ['uv', 'run', '--locked', '--no-dev', '--group', 'test', '--no-editable', 'python', '../../tools/ci/ai_smoke.py'], ai)
     if gate in ('contract', 'all'):
         add('Core-to-FastAPI contract (local process, model intentionally unavailable)',
             maven + ['-Dtest=Vision*ContractTest,VisionFastApiSmokeTest',
@@ -161,7 +170,7 @@ def require_no_dotenv(root):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('gate', choices=('provider-free', 'api-contract', 'core', 'ai', 'contract', 'docker', 'all'))
+    parser.add_argument('gate', choices=('provider-free', 'mcp-ui', 'ml', 'api-contract', 'core', 'ai', 'contract', 'docker', 'all'))
     parser.add_argument('--dry-run', action='store_true', help='Print commands; execute nothing')
     parser.add_argument('--isolated-services', action='store_true',
                         help='Confirm dedicated loopback smartcattle_test and Redis :16379 are disposable')
