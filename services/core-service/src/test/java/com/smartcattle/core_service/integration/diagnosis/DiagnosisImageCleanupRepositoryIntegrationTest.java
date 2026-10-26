@@ -56,9 +56,9 @@ class DiagnosisImageCleanupRepositoryIntegrationTest {
         String earliest = temporaryKey("a".repeat(64));
         String later = temporaryKey("b".repeat(64));
         String notDue = temporaryKey("c".repeat(64));
-        repository.enqueue(later, NOW.plusSeconds(20));
-        repository.enqueue(earliest, NOW);
-        repository.enqueue(notDue, NOW.plusSeconds(40));
+        repository.enqueueAfterSuccessfulSave(later, NOW.plusSeconds(20));
+        repository.enqueueAfterSuccessfulSave(earliest, NOW);
+        repository.enqueueAfterSuccessfulSave(notDue, NOW.plusSeconds(40));
 
         assertThat(repository.findDue(NOW.plusSeconds(30), 1))
             .containsExactly(new DiagnosisImageCleanupTask(earliest, 0));
@@ -73,7 +73,7 @@ class DiagnosisImageCleanupRepositoryIntegrationTest {
     void deferAdvancesAttemptCountAndMakesTaskDueAtTheRequestedTime() {
         String key = temporaryKey("d".repeat(64));
         Instant retryAt = NOW.plusSeconds(90);
-        repository.enqueue(key, NOW);
+        repository.enqueueAfterSuccessfulSave(key, NOW);
 
         assertThat(repository.defer(key, retryAt)).isEqualTo(1);
         assertThat(repository.findDue(retryAt.minusSeconds(1), 10)).isEmpty();
@@ -90,21 +90,20 @@ class DiagnosisImageCleanupRepositoryIntegrationTest {
         objectKeys.add(permanent);
         objectKeys.add(malformed);
 
-        assertThatThrownBy(() -> repository.enqueue(permanent, NOW))
+        assertThatThrownBy(() -> repository.enqueueAfterSuccessfulSave(permanent, NOW))
             .isInstanceOf(DataIntegrityViolationException.class);
-        assertThatThrownBy(() -> repository.enqueue(malformed, NOW))
+        assertThatThrownBy(() -> repository.enqueueAfterSuccessfulSave(malformed, NOW))
             .isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test
-    void enqueueCommitsIndependentlyOfAnEnclosingRollback() {
+    void successfulSaveCleanupTaskRollsBackWithTheEnclosingTransaction() {
         String key = temporaryKey("1".repeat(64));
         new TransactionTemplate(transactions).executeWithoutResult(status -> {
-            repository.enqueue(key, NOW);
+            repository.enqueueAfterSuccessfulSave(key, NOW);
             status.setRollbackOnly();
         });
 
-        assertThat(repository.findDue(NOW, 10))
-            .containsExactly(new DiagnosisImageCleanupTask(key, 0));
+        assertThat(repository.findDue(NOW, 10)).isEmpty();
     }
 }

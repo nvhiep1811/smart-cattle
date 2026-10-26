@@ -3,6 +3,8 @@ package com.smartcattle.core_service.integration.mcp;
 import com.smartcattle.core_service.testsupport.ai.AiMeteredAgentHttpTestDatabase;
 import com.smartcattle.core_service.testsupport.ai.AiMeteredAgentHttpTestDatabase.Actor;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
+import com.smartcattle.core_service.testsupport.mcp.NativeBrowserFixture;
+import org.junit.jupiter.api.AutoClose;
 
 import com.smartcattle.core_service.integration.mcp.McpTokenCodec;
 import com.smartcattle.core_service.integration.mcp.McpRequestRateLimiter;
@@ -64,6 +66,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** Real Core password authentication, PostgreSQL consent/code persistence and native AS endpoints. */
 @ExtendWith(OutputCaptureExtension.class)
 class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabase {
+    @AutoClose private final NativeBrowserFixture browserFixture = new NativeBrowserFixture();
     private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
     private static final String ISSUER = "https://core.example.test/api/v1";
     private static final String RESOURCE = ISSUER + "/mcp";
@@ -103,6 +106,7 @@ class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabas
     record Browser(MockHttpSession session, CsrfToken csrf) { }
     private ResultActions perform(MockHttpServletRequestBuilder request) throws Exception {
         return mvc.perform(request.with(servlet -> {
+            servlet.setRemoteAddr(browserFixture.remoteAddress());
             servlet.setServerName("core.example.test"); servlet.setServerPort(443); servlet.setScheme("https"); servlet.setSecure(true);
             return servlet;
         }));

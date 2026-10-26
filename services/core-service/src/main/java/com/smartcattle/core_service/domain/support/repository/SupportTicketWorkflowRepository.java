@@ -53,12 +53,6 @@ public class SupportTicketWorkflowRepository {
                 .stream().findFirst().orElseThrow(SupportTicketNotFoundException::new);
     }
 
-    public boolean activeAdmin(UUID id) {
-        // Share-lock prevents disabling/demoting an assignee during the assignment transaction.
-        return !jdbc.query("SELECT id FROM users WHERE id=? AND enabled=true AND platform_role='SUPER_ADMIN' FOR SHARE",
-                (r,n) -> r.getObject(1, UUID.class), id).isEmpty();
-    }
-
     public Optional<Message> replay(UUID ticket, UUID actor, String key) {
         return jdbc.query("SELECT " + MESSAGE_COLUMNS + " FROM support_ticket_messages WHERE ticket_id=? AND sender_user_id=? AND command_key=? AND command_scope='MESSAGE'",
                 this::message, ticket, actor, key).stream().findFirst();

@@ -29,6 +29,13 @@ class CattleActionProposalBasisMigrationTest extends AiMeteredAgentHttpTestDatab
     @Autowired DataSource source;
     @Autowired ProposalRepository proposals;
 
+    @Override protected UUID createConversationFixture() {
+        // This fixture deliberately remains on V109/V110 while checking its additive upgrade.
+        UUID id=UUID.randomUUID();
+        jdbc.update("INSERT INTO agent_conversations(id,farm_id,created_by) VALUES (?,?,?)",id,actor.farm(),actor.user());
+        return id;
+    }
+
     @Test void upgradePreservesLegacyPayloadsAndHashesButProtectsNewSelfBasis() {
         String schema = jdbc.queryForObject("SELECT current_schema()", String.class);
         assertThat(schema).matches("agent_quota_it_[a-f0-9]{32}");

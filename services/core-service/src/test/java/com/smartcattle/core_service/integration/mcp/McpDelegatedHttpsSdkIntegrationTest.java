@@ -1,6 +1,8 @@
 package com.smartcattle.core_service.integration.mcp;
 
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
+import com.smartcattle.core_service.testsupport.mcp.NativeBrowserFixture;
+import org.junit.jupiter.api.AutoClose;
 import com.smartcattle.core_service.testsupport.proposal.DelegatedProposalTestDatabase;
 import com.smartcattle.core_service.testsupport.proposal.DelegatedProposalTestDatabase.Worker;
 
@@ -73,6 +75,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
         "server.address=127.0.0.1", "app.subscription.entitlements.mode=ENFORCE", "APP_AGENT_ACTIONS_ENABLED=false",
         "app.proposals.delegated.creation-enabled=true", "app.proposals.delegated.decisions-enabled=true"})
 class McpDelegatedHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase {
+    @AutoClose private final NativeBrowserFixture browserFixture = new NativeBrowserFixture();
     private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
     private static final String CLIENT = "delegated-https-sdk", PASSWORD = "fixture-keystore-only";
     private static Path directory;
@@ -143,7 +146,7 @@ class McpDelegatedHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase 
     private HttpClientStreamableHttpTransport transport(String bearer) {
         return HttpClientStreamableHttpTransport.builder("https://127.0.0.1:" + port).endpoint("/api/v1/mcp")
                 .jsonMapper(new JacksonMcpJsonMapper(json)).openConnectionOnStartup(false).resumableStreams(false)
-                .clientBuilder(HttpClient.newBuilder().sslContext(trust).followRedirects(HttpClient.Redirect.NEVER))
+                .clientBuilder(browserFixture.transportBuilder(trust))
                 .requestBuilder(HttpRequest.newBuilder().header("Authorization", "Bearer " + bearer)).connectTimeout(Duration.ofSeconds(5)).build();
     }
     private HttpResponse<String> browser(HttpClient client, String path, Map<String, String> fields) throws Exception {
@@ -172,7 +175,7 @@ class McpDelegatedHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase 
             assertThat(json.valueToTree(client.callTool(call).structuredContent()).path("proposalId").asText()).isEqualTo(id);
             assertThat(jdbc.queryForObject("SELECT count(*) FROM care_schedules WHERE farm_id=?", Integer.class, actor.farm())).isZero();
             var cookies = new CookieManager(null, CookiePolicy.ACCEPT_ORIGINAL_SERVER);
-            var ownerBrowser = HttpClient.newBuilder().sslContext(trust).cookieHandler(cookies).followRedirects(HttpClient.Redirect.NEVER).build();
+            var ownerBrowser = browserFixture.browser(trust, cookies);
             var login = browser(ownerBrowser, "/approvals/login", null); assertThat(login.statusCode()).isEqualTo(200);
             String username = jdbc.queryForObject("SELECT username FROM users WHERE id=?", String.class, actor.user());
             assertThat(browser(ownerBrowser, "/approvals/login", Map.of("_csrf", csrf(login.body()), "username", username, "password", "StrongPass!123")).statusCode()).isEqualTo(302);
@@ -214,8 +217,7 @@ class McpDelegatedHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase 
             var conflict = client.callTool(request); assertThat(conflict.isError()).isTrue();
             assertThat(json.valueToTree(conflict.structuredContent()).path("code").asText()).isEqualTo("CONFLICT");
             assertThat(jdbc.queryForObject("SELECT count(*) FROM sale_plans WHERE farm_id=?", Integer.class, actor.farm())).isZero();
-            var ownerBrowser = HttpClient.newBuilder().sslContext(trust)
-                    .cookieHandler(new CookieManager(null, CookiePolicy.ACCEPT_ORIGINAL_SERVER)).followRedirects(HttpClient.Redirect.NEVER).build();
+            var ownerBrowser = browserFixture.browser(trust, new CookieManager(null, CookiePolicy.ACCEPT_ORIGINAL_SERVER));
             var login = browser(ownerBrowser, "/approvals/login", null);
             String username = jdbc.queryForObject("SELECT username FROM users WHERE id=?", String.class, actor.user());
             assertThat(browser(ownerBrowser, "/approvals/login", Map.of("_csrf", csrf(login.body()), "username", username, "password", "StrongPass!123")).statusCode()).isEqualTo(302);
@@ -245,8 +247,7 @@ class McpDelegatedHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase 
             var request = new CallToolRequest("sale_plan.propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(), "approvalMode", "SELF", "arguments", args));
             var created = client.callTool(request); assertThat(created.isError()).isFalse();
             String id = json.valueToTree(created.structuredContent()).path("proposalId").asText();
-            var ownerBrowser = HttpClient.newBuilder().sslContext(trust)
-                    .cookieHandler(new CookieManager(null, CookiePolicy.ACCEPT_ORIGINAL_SERVER)).followRedirects(HttpClient.Redirect.NEVER).build();
+            var ownerBrowser = browserFixture.browser(trust, new CookieManager(null, CookiePolicy.ACCEPT_ORIGINAL_SERVER));
             var login = browser(ownerBrowser, "/mcp/login", null);
             String username = jdbc.queryForObject("SELECT username FROM users WHERE id=?", String.class, actor.user());
             assertThat(browser(ownerBrowser, "/mcp/login", Map.of("_csrf", csrf(login.body()), "username", username, "password", "StrongPass!123")).statusCode()).isEqualTo(302);
@@ -433,9 +434,7 @@ class McpDelegatedHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase 
             assertThat(json.writeValueAsString(request)).contains("\"weightKg\":234.567").doesNotContain("\"weightKg\":\"234.567\"");
         try (var client = McpClient.sync(transport(token(Instant.now().plusSeconds(240), CLIENT, actor.user())))
                      .requestTimeout(Duration.ofSeconds(10)).build();
-             var ownerBrowser = HttpClient.newBuilder().sslContext(trust)
-                     .cookieHandler(new CookieManager(null, CookiePolicy.ACCEPT_ORIGINAL_SERVER))
-                     .followRedirects(HttpClient.Redirect.NEVER).build()) {
+             var ownerBrowser = browserFixture.browser(trust, new CookieManager(null, CookiePolicy.ACCEPT_ORIGINAL_SERVER))) {
             client.initialize();
             var created = client.callTool(request);
             assertThat(created.isError()).isFalse();
@@ -550,9 +549,7 @@ class McpDelegatedHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase 
                 "idempotencyKey", UUID.randomUUID().toString(), "approvalMode", "SELF", "arguments", arguments));
         try (var original = McpClient.sync(transport(token(Instant.now().plusSeconds(240), CLIENT, actor.user())))
                      .requestTimeout(Duration.ofSeconds(10)).build();
-             var ownerBrowser = HttpClient.newBuilder().sslContext(trust)
-                     .cookieHandler(new CookieManager(null, CookiePolicy.ACCEPT_ORIGINAL_SERVER))
-                     .followRedirects(HttpClient.Redirect.NEVER).build()) {
+             var ownerBrowser = browserFixture.browser(trust, new CookieManager(null, CookiePolicy.ACCEPT_ORIGINAL_SERVER))) {
             original.initialize();
             var created = original.callTool(request);
             assertThat(created.isError()).isFalse();

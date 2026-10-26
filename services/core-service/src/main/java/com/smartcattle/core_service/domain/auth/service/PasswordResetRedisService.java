@@ -25,7 +25,7 @@ public class PasswordResetRedisService {
      * Stores a password reset token in Redis with automatic TTL expiration (e.g. 15 minutes)
      */
     public void saveResetToken(String resetToken, UUID userId, String encodedPassword, long ttlMinutes) {
-        String key = RESET_TOKEN_KEY_PREFIX + resetToken;
+        String key = resetKey(resetToken);
         ResetToken capability = ResetToken.forCredential(userId, encodedPassword);
         stringRedisTemplate.opsForValue().set(key, userId + ":" + capability.credentialFingerprint(), Duration.ofMinutes(ttlMinutes));
         log.info("Stored password reset token in Redis for user ID {}, expires in {}m", userId, ttlMinutes);
@@ -35,7 +35,7 @@ public class PasswordResetRedisService {
      * Retrieves the userId associated with a reset token if valid and not expired
      */
     public Optional<UUID> getUserIdByResetToken(String resetToken) {
-        String key = RESET_TOKEN_KEY_PREFIX + resetToken;
+        String key = resetKey(resetToken);
         return decode(stringRedisTemplate.opsForValue().get(key)).map(ResetToken::userId);
     }
 
@@ -43,8 +43,15 @@ public class PasswordResetRedisService {
      * Consumes and deletes a reset token from Redis to ensure single-use security
      */
     public Optional<ResetToken> consumeResetToken(String resetToken) {
-        String key = RESET_TOKEN_KEY_PREFIX + resetToken;
+        String key = resetKey(resetToken);
         return decode(stringRedisTemplate.opsForValue().getAndDelete(key));
+    }
+
+    private static String resetKey(String resetToken) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(resetToken.getBytes(StandardCharsets.UTF_8));
+            return RESET_TOKEN_KEY_PREFIX + HexFormat.of().formatHex(digest);
+        } catch (NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
     }
 
     private Optional<ResetToken> decode(String value) {

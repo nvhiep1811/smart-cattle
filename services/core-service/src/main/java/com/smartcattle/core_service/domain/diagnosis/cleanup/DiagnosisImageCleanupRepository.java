@@ -5,7 +5,6 @@ import com.smartcattle.core_service.domain.diagnosis.api.DiagnosisImageCleanupTa
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Timestamp;
@@ -16,11 +15,6 @@ import java.util.List;
 @RequiredArgsConstructor
 public class DiagnosisImageCleanupRepository {
     private final JdbcTemplate jdbc;
-
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void enqueue(String objectKey, Instant now) {
-        insert(objectKey, now);
-    }
 
     /** Joins the diagnosis-save transaction so a committed record always has a durable temp-delete task. */
     @Transactional

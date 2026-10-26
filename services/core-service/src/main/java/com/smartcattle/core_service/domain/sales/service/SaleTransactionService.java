@@ -3,6 +3,8 @@ package com.smartcattle.core_service.domain.sales.service;
 import com.smartcattle.core_service.domain.sales.policy.SaleChronologyPolicy;
 import com.smartcattle.core_service.domain.sales.repository.SalePlanRepository;
 import com.smartcattle.core_service.domain.sales.repository.SaleTransactionRepository;
+import com.smartcattle.core_service.domain.sales.repository.SaleTransactionRepository.LinkedPlanItem;
+import com.smartcattle.core_service.domain.operations.shared.OperationsNotFoundException;
 
 import com.smartcattle.core_service.domain.cattle.repository.CattleRepository;
 import com.smartcattle.core_service.domain.cattle.api.CattleChangePublisher;
@@ -39,12 +41,14 @@ public class SaleTransactionService {
             validate(request);var seen=new HashSet<UUID>();
             for(var row:request.items())valid(seen.add(row.cattleId()),"Each cattle can appear only once in a sale");
             var codes=new HashMap<UUID,String>();
-            seen.stream().sorted().forEach(c->codes.put(c,chronology.check(farm,c,request.soldAt())));
+            var checks=chronology.prepareChecks(farm,seen,request.soldAt());
+            seen.stream().sorted().forEach(c->codes.put(c,checks.check(c)));
+            var linked=repo.linkedPlanItems(farm,request.items().stream().map(LineRequest::salePlanItemId).toList());
             var lines=new ArrayList<Line>();BigDecimal weight=BigDecimal.ZERO,total=new BigDecimal("0.00");
             for(var row:request.items()) {
                 var amount=row.actualWeightKg().multiply(row.pricePerKg()).setScale(2,RoundingMode.HALF_UP);
                 lines.add(new Line(row.cattleId(),codes.get(row.cattleId()),row.actualWeightKg(),row.pricePerKg(),amount,row.salePlanItemId(),
-                        repo.planVersion(farm,row.cattleId(),row.salePlanItemId()),trim(row.note())));
+                        planVersion(linked,row.cattleId(),row.salePlanItemId()),trim(row.note())));
                 weight=weight.add(row.actualWeightKg());total=total.add(amount);
             }
             var p=new Preview(UUID.randomUUID(),Instant.now().truncatedTo(ChronoUnit.MICROS).plusSeconds(900),request.soldAt(),trim(request.buyerInfo()),
@@ -59,9 +63,11 @@ public class SaleTransactionService {
             if(stored.saleId()!=null)return repo.get(farm,stored.saleId());
             available(!stored.expired(),"Sale preview expired; create a new preview");
             var p=stored.preview();
+            var checks=chronology.prepareChecks(farm,p.items().stream().map(Line::cattleId).toList(),p.soldAt());
+            var linked=repo.linkedPlanItems(farm,p.items().stream().map(Line::salePlanItemId).toList());
             for(var row:p.items().stream().sorted(Comparator.comparing(line->line.cattleId())).toList()) {
-                chronology.check(farm,row.cattleId(),p.soldAt());
-                available(Objects.equals(repo.planVersion(farm,row.cattleId(),row.salePlanItemId()),row.planVersion()),"Linked plan changed; preview again");
+                checks.check(row.cattleId());
+                available(Objects.equals(planVersion(linked,row.cattleId(),row.salePlanItemId()),row.planVersion()),"Linked plan changed; preview again");
             }
             UUID sale=UUID.randomUUID();repo.insert(farm,actor,sale,p);
             var affected=new TreeSet<UUID>();
@@ -83,6 +89,14 @@ public class SaleTransactionService {
     public Sale get(UUID farm,UUID id) {guard.authorize(farm,true);return repo.get(farm,id);}
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
     public PageResponse<Sale> list(UUID farm,int page,int size) {guard.authorize(farm,true);return repo.list(farm,page,size);}
+    private static Long planVersion(Map<UUID,LinkedPlanItem> linked,UUID cattle,UUID item) {
+        if(item==null)return null;
+        var row=linked.get(item);
+        if(row==null||!row.cattleId().equals(cattle))throw new OperationsNotFoundException();
+        available(List.of("PLANNED","PARTIALLY_SOLD").contains(row.status())
+                &&List.of("PLANNED","READY").contains(row.preparationStatus()),"Linked plan item is not available for sale");
+        return row.version();
+    }
     private void validate(Object request) {valid(request!=null,"Request is required");valid(validator.validate(request).isEmpty(),"Invalid sale transaction request");}
     private static String trim(String value) {return value==null?null:value.trim();}
 }

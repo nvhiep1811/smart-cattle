@@ -7,6 +7,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import javax.sql.DataSource;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
+import java.sql.Connection;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import com.smartcattle.core_service.domain.sales.service.SalePreviewRetentionService;
@@ -18,6 +24,7 @@ import static org.assertj.core.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.mockito.Mockito.doAnswer;
 
 @SpringBootTest(properties={"spring.flyway.default-schema=phase2a2_sales_verify",
         "spring.jpa.properties.hibernate.default_schema=phase2a2_sales_verify",
@@ -28,7 +35,64 @@ class SaleTransactionIntegrationTest {
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
     @Autowired SalePreviewRetentionService previewRetention;
+    @MockitoSpyBean DataSource dataSource;
     record Actor(String token,UUID farm,UUID user) {}
+    @Test void previewReadsDoNotGrowPerAnimalAtOneHundredCattle() throws Exception {
+        Actor actor = owner();
+        var lines = new ArrayList<Map<String,Object>>();
+        for (int index=0; index<100; index++) lines.add(line(cattle(actor)));
+        AtomicInteger reads = countPreparedReadsOnCurrentThread();
+        preview(actor, List.of(lines.getFirst()));
+        int singleReads = reads.getAndSet(0);
+        JsonNode hundred = preview(actor, lines);
+        int hundredReads = reads.get();
+        assertThat(hundred.path("cattleCount").asInt()).isEqualTo(100);
+        assertThat(hundred.path("totalAmount").decimalValue()).isEqualByComparingTo("2551077506.00");
+        System.out.printf("SALE_PREVIEW_READS rows=1 statements=%d rows=100 statements=%d%n", singleReads, hundredReads);
+        assertThat(hundredReads).as("Real JDBC SELECT preparations must not grow per animal")
+                .isLessThanOrEqualTo(singleReads + 4);
+    }
+
+    private AtomicInteger countPreparedReadsOnCurrentThread() throws Exception {
+        AtomicInteger reads = new AtomicInteger();
+        long ownerThread = Thread.currentThread().threadId();
+        doAnswer(call -> {
+            Connection connection = (Connection) call.callRealMethod();
+            return Proxy.newProxyInstance(Connection.class.getClassLoader(), new Class<?>[]{Connection.class},
+                    (proxy, method, args) -> {
+                        if (Thread.currentThread().threadId()==ownerThread && method.getName().equals("prepareStatement")
+                                && args[0] instanceof String sql && sql.stripLeading().toLowerCase(Locale.ROOT).startsWith("select")) reads.incrementAndGet();
+                        try { return method.invoke(connection,args); }
+                        catch (InvocationTargetException failure) { throw failure.getCause(); }
+                    });
+        }).when(dataSource).getConnection();
+        return reads;
+    }
+
+    @Test void linkedPlanPreviewReadsDoNotGrowPerAnimalAtOneHundredCattle() throws Exception {
+        Actor actor = owner();
+        var ids = new ArrayList<String>();
+        for (int index=0; index<100; index++) ids.add(cattle(actor));
+        JsonNode linkedPlan = plan(actor, ids.toArray(String[]::new));
+        var lines = new ArrayList<Map<String,Object>>();
+        for (JsonNode item : linkedPlan.path("items")) {
+            var row = line(item.path("cattleId").asText());
+            row.put("salePlanItemId", item.path("id").asText());
+            lines.add(row);
+        }
+        assertThat(lines).hasSize(100);
+        AtomicInteger reads = countPreparedReadsOnCurrentThread();
+        preview(actor, List.of(lines.getFirst()));
+        int singleReads = reads.getAndSet(0);
+        JsonNode hundred = preview(actor, lines);
+        int hundredReads = reads.get();
+        assertThat(hundred.path("cattleCount").asInt()).isEqualTo(100);
+        assertThat(hundred.path("totalAmount").decimalValue()).isEqualByComparingTo("2551077506.00");
+        for (JsonNode item : hundred.path("items")) assertThat(item.path("planVersion").asLong(-1)).isZero();
+        System.out.printf("SALE_LINKED_PREVIEW_READS rows=1 statements=%d rows=100 statements=%d%n", singleReads, hundredReads);
+        assertThat(hundredReads).as("Linked plan reads must also be batched")
+                .isLessThanOrEqualTo(singleReads + 4);
+    }
     Actor owner() throws Exception {
         assertThat(jdbc.queryForObject("select current_schema()",String.class)).isEqualTo("phase2a2_sales_verify");
         String n="sale_"+UUID.randomUUID().toString().replace("-","");

@@ -14,8 +14,12 @@ import com.smartcattle.core_service.domain.auth.service.PasswordService;
 import com.smartcattle.core_service.domain.auth.service.JwtService;
 import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.CreateCattleRequest;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HexFormat;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
@@ -75,7 +79,7 @@ class BackendSecurityRegressionIntegrationTest {
     }
 
     @AfterEach void cleanup() {
-        issued.forEach(token -> redis.delete("auth:reset_token:" + token));
+        issued.forEach(token -> redis.delete(resetKey(token)));
         if (user != null) users.deleteById(user.getId());
     }
 
@@ -140,8 +144,15 @@ class BackendSecurityRegressionIntegrationTest {
     @Test void legacyUuidOnlyResetLinkFailsClosed() {
         String legacy = "legacy-" + UUID.randomUUID();
         issued.add(legacy);
-        redis.opsForValue().set("auth:reset_token:" + legacy, user.getId().toString());
+        redis.opsForValue().set(resetKey(legacy), user.getId().toString());
         assertInvalid(legacy);
+    }
+
+    private static String resetKey(String token) {
+        try {
+            return "auth:reset_token:" + HexFormat.of().formatHex(
+                    MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
     }
 
     @Test void mvcMapperBoundsNumericStringsAndPreservesLegacyShortNumbersAndTextFields() {

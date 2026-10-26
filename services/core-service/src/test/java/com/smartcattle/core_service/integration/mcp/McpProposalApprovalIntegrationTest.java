@@ -3,6 +3,8 @@ package com.smartcattle.core_service.integration.mcp;
 import com.smartcattle.core_service.testsupport.ai.AiMeteredAgentHttpTestDatabase;
 import com.smartcattle.core_service.testsupport.ai.AiMeteredAgentHttpTestDatabase.Actor;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
+import com.smartcattle.core_service.testsupport.mcp.NativeBrowserFixture;
+import org.junit.jupiter.api.AutoClose;
 
 import com.smartcattle.core_service.integration.mcp.McpToolAdapter;
 import com.smartcattle.core_service.integration.mcp.McpAccessProperties;
@@ -69,6 +71,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** Committed PostgreSQL fixtures in a class-owned disposable schema; no provider ports run. */
 class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase {
+    @AutoClose private final NativeBrowserFixture browserFixture = new NativeBrowserFixture();
     private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
     static final String CLIENT = "approval-fixture-client";
     static final String ISSUER = "https://core.example.test/api/v1";
@@ -146,6 +149,7 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
     }
     private ResultActions perform(MockHttpServletRequestBuilder request) throws Exception {
         return mvc.perform(request.with(servlet -> {
+            servlet.setRemoteAddr(browserFixture.remoteAddress());
             servlet.setServerName("core.example.test"); servlet.setServerPort(443); servlet.setScheme("https"); servlet.setSecure(true); return servlet;
         }));
     }

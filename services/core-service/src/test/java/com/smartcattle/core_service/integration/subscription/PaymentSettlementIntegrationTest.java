@@ -12,7 +12,9 @@ import com.smartcattle.core_service.domain.subscription.dto.PaymentProviderDtos.
 import com.smartcattle.core_service.domain.subscription.dto.PaymentProviderDtos.VerifiedPaymentEvent;
 import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest.Operation;
 import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest;
-import com.smartcattle.core_service.domain.subscription.repository.PaymentSettlementRepository;
+import com.smartcattle.core_service.domain.subscription.dto.PaymentRecoveryDtos.Kind;
+import com.smartcattle.core_service.domain.subscription.repository.PaymentRecoveryRepository;
+import com.smartcattle.core_service.domain.subscription.service.PaymentRecoveryService;
 import com.smartcattle.core_service.domain.subscription.service.PaymentDispatchService;
 import com.smartcattle.core_service.domain.subscription.service.PaymentReconciliationCoordinator;
 import com.smartcattle.core_service.domain.subscription.service.PaymentSettlementService;
@@ -62,7 +64,8 @@ class PaymentSettlementIntegrationTest {
     @Autowired SubscriptionOrderService orders;
     @Autowired PaymentDispatchService ledger;
     @Autowired PaymentSettlementService settlements;
-    @Autowired PaymentSettlementRepository settlementRepository;
+    @Autowired PaymentRecoveryRepository recoveryQueries;
+    @Autowired PaymentRecoveryService recovery;
     @Autowired PlatformStatsRepository regionalStats;
     @Autowired PlatformTransactionManager transactions;
     @Autowired DataSource source;
@@ -116,6 +119,10 @@ class PaymentSettlementIntegrationTest {
                     DELETE FROM email_outbox WHERE idempotency_key IN (
                         SELECT 'payment-settlement:' || id::text FROM subscription_payment_settlements WHERE farm_id=?)
                     """, farm);
+            jdbc.update("DELETE FROM subscription_payment_recovery_audit WHERE subscription_order_id IN "
+                    + "(SELECT id FROM subscription_orders WHERE farm_id=?)", farm);
+            jdbc.update("DELETE FROM subscription_payment_recovery WHERE subscription_order_id IN "
+                    + "(SELECT id FROM subscription_orders WHERE farm_id=?)", farm);
             jdbc.update("DELETE FROM subscription_payment_settlements WHERE farm_id=?", farm);
             jdbc.update("DELETE FROM subscription_payment_events WHERE provider_channel='test-channel' AND "
                     + "(subscription_order_id IN (SELECT id FROM subscription_orders WHERE farm_id=?) "
@@ -345,11 +352,13 @@ class PaymentSettlementIntegrationTest {
                     VALUES (?,?,?,?,'RETRYABLE',10000,10000,'VND',?)
                     """, UUID.randomUUID(), oldOrder, oldEvent, farm, created);
         }
-        List<UUID> first = settlementRepository.pendingEventIds();
-        assertThat(first).hasSize(50).doesNotContain(accepted.eventId());
-        first.forEach(id -> settlements.markRetryable(id, "Synthetic persistent application failure"));
+        var first = recoveryQueries.candidates(Kind.SETTLEMENT, 50, Duration.ZERO, Duration.ZERO);
+        assertThat(first).hasSize(50).noneMatch(candidate -> candidate.eventId().equals(accepted.eventId()));
+        first.forEach(candidate -> recovery.failed(recovery.claim(candidate).orElseThrow(),
+                "Synthetic persistent application failure"));
 
-        assertThat(settlementRepository.pendingEventIds()).contains(accepted.eventId());
+        assertThat(recoveryQueries.candidates(Kind.SETTLEMENT, 50, Duration.ZERO, Duration.ZERO))
+                .anyMatch(candidate -> candidate.eventId().equals(accepted.eventId()));
         assertThat(settlements.apply(accepted.eventId()).state()).isEqualTo("APPLIED");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM subscription_payment_settlements "
                 + "WHERE farm_id=? AND status='RETRYABLE'", Integer.class, farm)).isEqualTo(50);

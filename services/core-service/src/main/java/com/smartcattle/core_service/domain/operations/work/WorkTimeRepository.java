@@ -334,11 +334,6 @@ public class WorkTimeRepository {
         return PageResponse.of(List.copyOf(rows),page,size,total);
     }
 
-    public List<Plan> plansForMember(UUID farm, UUID member) {
-        return jdbc.query("select * from work_time_plans where farm_id=? and assigned_membership_id=? order by id",
-                this::plan, farm, member);
-    }
-
     public List<Plan> activePlansForMember(UUID farm, UUID member) {
         return activePlansForMember(farm,member,null,null);
     }
@@ -435,12 +430,6 @@ public class WorkTimeRepository {
         return jdbc.query("select * from work_time_slots where farm_id=? and assigned_membership_id=? and state='RESERVED' order by starts_at,id",this::slot,farm,member);
     }
 
-    public List<Slot> slotsForPeriod(UUID farm,UUID member,LocalDateTime from,LocalDateTime until) {
-        var rows=jdbc.query("select * from work_time_slots where farm_id=? and assigned_membership_id=? and starts_at<? and ends_at>? order by starts_at,id limit 10001",this::slot,farm,member,until,from);
-        if(rows.size()>10000)throw new WorkTimeConflictException(Reason.UNVERIFIED,member,null,List.of());
-        return rows;
-    }
-
     public Optional<Slot> occurrenceSlot(Plan plan,Window window) {
         return jdbc.query("select * from work_time_slots where farm_id=? and (plan_id=? or round_id=?) and occurrence_at=?",
                 this::slot,plan.farmId(),plan.executionRoundId()==null?plan.id():null,plan.executionRoundId(),window.startsAt()).stream().findFirst();
@@ -516,14 +505,6 @@ public class WorkTimeRepository {
                 select * from work_time_slots where farm_id=? and assigned_membership_id=? and state='RESERVED'
                 and starts_at<? and ends_at>? order by starts_at,id
                 """, this::slot, farm, member, window.endsAt(), window.startsAt());
-    }
-
-    public Set<LocalDate> releasedOccurrences(UUID farm, UUID owner, LocalDate from, LocalDate to) {
-        if (from == null || to == null || to.isBefore(from)) throw new IllegalArgumentException("Invalid occurrence bounds");
-        return new HashSet<>(jdbc.query("""
-                select occurrence_at::date from work_time_slots where farm_id=? and (plan_id=? or round_id=?)
-                and state='RELEASED' and occurrence_at>=? and occurrence_at<?
-                """, (row, index) -> row.getObject(1, LocalDate.class), farm, owner, owner, from.atStartOfDay(), to.plusDays(1).atStartOfDay()));
     }
 
     @Transactional(propagation = Propagation.MANDATORY)

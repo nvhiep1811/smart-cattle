@@ -3,6 +3,8 @@ package com.smartcattle.core_service.config;
 import com.smartcattle.core_service.domain.business_tool.service.HumanApprovalAuthenticationProvider;
 import com.smartcattle.core_service.domain.business_tool.service.HumanApprovalSessionPolicy;
 import com.smartcattle.core_service.integration.approval.HumanApprovalSessionFilter;
+import com.smartcattle.core_service.integration.approval.HumanApprovalRateLimiter;
+import com.smartcattle.core_service.integration.approval.HumanBrowserRequestThrottleFilter;
 import com.smartcattle.core_service.integration.mcp.McpBrowserAuthenticationProvider;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
@@ -31,7 +33,7 @@ import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 public class HumanApprovalSecurityConfiguration {
     @Bean @Order(1) SecurityFilterChain humanApprovalBrowserChain(HttpSecurity http,
             @Qualifier("humanApprovalAuthenticationProvider") HumanApprovalAuthenticationProvider authentication, ObjectProvider<McpBrowserAuthenticationProvider> legacy,
-            HumanApprovalSessionPolicy policy, ObjectProvider<ForwardedHeaderFilter> forwarding,
+            HumanApprovalSessionPolicy policy, HumanApprovalRateLimiter limiter, ObjectProvider<ForwardedHeaderFilter> forwarding,
             @Value("${app.mcp.enabled:false}") boolean mcp) throws Exception {
         if (forwarding.stream().findAny().isPresent()) throw new IllegalArgumentException("Native human approval cannot run behind a ForwardedHeaderFilter");
         var cache = browserRequestCache(mcp);
@@ -67,7 +69,8 @@ public class HumanApprovalSecurityConfiguration {
                                 && (path(request).equals("/approvals/logout") || mcp && path(request).equals("/mcp/logout")))
                         .invalidateHttpSession(true).logoutSuccessHandler((request, response, authenticated) ->
                                 response.sendRedirect(request.getContextPath() + (path(request).equals("/mcp/logout") ? "/mcp/login" : "/approvals/login"))))
-                .addFilterBefore(new HumanApprovalSessionFilter(policy), UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(new HumanBrowserRequestThrottleFilter(policy, limiter), UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(new HumanApprovalSessionFilter(policy), HumanBrowserRequestThrottleFilter.class);
         var chain = http.build();
         for (var filter : chain.getFilters()) if (filter instanceof UsernamePasswordAuthenticationFilter login)
             login.setRequiresAuthenticationRequestMatcher(request -> request.getMethod().equals("POST")

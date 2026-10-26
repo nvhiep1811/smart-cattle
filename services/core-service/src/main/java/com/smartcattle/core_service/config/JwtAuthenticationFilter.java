@@ -3,6 +3,8 @@ package com.smartcattle.core_service.config;
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
 import com.smartcattle.core_service.domain.auth.service.JwtService;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -41,13 +43,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         final String jwt = authHeader.substring(7);
-        if (jwtService.validateToken(jwt) && SecurityContextHolder.getContext().getAuthentication() == null) {
+        if (SecurityContextHolder.getContext().getAuthentication() == null) {
             try {
-                String userIdStr = jwtService.getUserIdFromToken(jwt);
+                // parseSignedClaims verifies signature and expiry; reuse its trusted claims.
+                Claims claims = jwtService.getClaimsFromToken(jwt);
+                String userIdStr = claims.getSubject();
                 UUID userId = UUID.fromString(userIdStr);
                 User user = userRepository.findById(userId).orElse(null);
 
-                Number version = jwtService.getClaimsFromToken(jwt).get("ver", Number.class);
+                Number version = claims.get("ver", Number.class);
                 if (user != null && user.isEnabled() && version != null && version.longValue() == user.getTokenVersion()) {
                     List<SimpleGrantedAuthority> authorities = user.getPlatformRole() == null ? List.of()
                             : List.of(new SimpleGrantedAuthority("ROLE_" + user.getPlatformRole().name()));
@@ -60,6 +64,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                     SecurityContextHolder.getContext().setAuthentication(authToken);
                 }
+            } catch (JwtException | IllegalArgumentException invalidToken) {
+                // Treat invalid bearer credentials as unauthenticated, without logging their contents.
             } catch (Exception e) {
                 log.error("Failed to set user authentication from JWT token", e);
             }

@@ -2,6 +2,8 @@ package com.smartcattle.core_service.integration.mcp;
 
 import com.smartcattle.core_service.testsupport.ai.AiMeteredAgentHttpTestDatabase;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
+import com.smartcattle.core_service.testsupport.mcp.NativeBrowserFixture;
+import org.junit.jupiter.api.AutoClose;
 
 import com.smartcattle.core_service.integration.mcp.McpTokenCodec;
 import io.modelcontextprotocol.client.McpClient;
@@ -51,6 +53,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT,
         properties = {"server.address=127.0.0.1", "app.subscription.entitlements.mode=ENFORCE", "APP_AGENT_ACTIONS_ENABLED=true"})
 class McpHttpsSdkIntegrationTest extends AiMeteredAgentHttpTestDatabase {
+    @AutoClose private final NativeBrowserFixture browserFixture = new NativeBrowserFixture();
     private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
     private static final UUID FARM = UUID.randomUUID();
     private static final String CLIENT = "https-sdk-fixture";
@@ -121,7 +124,7 @@ class McpHttpsSdkIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         return URLDecoder.decode(value, StandardCharsets.UTF_8);
     }
     @Test void realHttpsLoginConsentCookieAndSdkReadAreBoundToCurrentFarm() throws Exception {
-        var ordinaryHttp = HttpClient.newHttpClient();
+        var ordinaryHttp = browserFixture.browser(null, null);
         assertThat(get(ordinaryHttp, "http://127.0.0.1:" + restPort + "/api/v1/actuator/health/liveness").statusCode()).isEqualTo(200);
         assertThat(get(ordinaryHttp, "http://127.0.0.1:" + restPort + "/api/v1/mcp/login").statusCode()).isEqualTo(400);
         jdbc.update("INSERT INTO farms(id,name,status) VALUES (?,?,'ACTIVE')", FARM, "HTTPS granted farm");
@@ -129,7 +132,7 @@ class McpHttpsSdkIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         jdbc.update("INSERT INTO barns(id,farm_id,name,capacity,status) VALUES (?,?,?,30,'ACTIVE')", UUID.randomUUID(), FARM, "HTTPS permitted barn");
         jdbc.update("INSERT INTO barns(id,farm_id,name,capacity,status) VALUES (?,?,?,30,'ACTIVE')", UUID.randomUUID(), actor.farm(), "PRIVATE forbidden barn");
         var cookies = new CookieManager(null, CookiePolicy.ACCEPT_ORIGINAL_SERVER);
-        var browser = HttpClient.newBuilder().sslContext(trust).cookieHandler(cookies).followRedirects(HttpClient.Redirect.NEVER).build();
+        var browser = browserFixture.browser(trust, cookies);
         var page = get(browser, issuer() + "/mcp/login"); assertThat(page.statusCode()).isEqualTo(200);
         String cookie = page.headers().allValues("Set-Cookie").stream().filter(value -> value.startsWith("SMARTCATTLE_MCP_SESSION=")).findFirst().orElseThrow();
         assertThat(cookie).contains("Secure", "HttpOnly", "SameSite=Lax", "Path=/api/v1");
@@ -155,7 +158,7 @@ class McpHttpsSdkIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         String token = json.readTree(exchanged.body()).path("access_token").asText();
         var transport = HttpClientStreamableHttpTransport.builder("https://127.0.0.1:" + port).endpoint("/api/v1/mcp")
                 .jsonMapper(new JacksonMcpJsonMapper(json)).openConnectionOnStartup(false).resumableStreams(false)
-                .clientBuilder(HttpClient.newBuilder().sslContext(trust).followRedirects(HttpClient.Redirect.NEVER))
+                .clientBuilder(browserFixture.transportBuilder(trust))
                 .requestBuilder(HttpRequest.newBuilder().header("Authorization", "Bearer " + token)).connectTimeout(Duration.ofSeconds(5)).build();
         try (var client = McpClient.sync(transport).requestTimeout(Duration.ofSeconds(10)).build()) {
             assertThat(client.initialize().protocolVersion()).isEqualTo("2025-11-25");
