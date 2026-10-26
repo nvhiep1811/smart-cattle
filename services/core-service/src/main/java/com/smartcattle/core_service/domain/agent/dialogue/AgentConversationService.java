@@ -11,6 +11,8 @@ import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.common.tenant.TenantAccessPolicy;
 import com.smartcattle.core_service.common.paging.PageResponse;
+import com.smartcattle.core_service.common.command.FarmCommandGuard;
+import com.smartcattle.core_service.domain.agent.api.AgentDtos.ConversationTitleRequest;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.ConversationSummary;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.Conversation;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.AgentTurn;
@@ -52,6 +54,13 @@ public class AgentConversationService {
     private final AgentAdviceService advice;
     private final AgentAdviceSourcePolicy adviceSources;
     private final AiInvocationCoordinator invocations;
+    private final FarmCommandGuard commandGuard;
+
+    @Transactional
+    public ConversationSummary rename(UUID farmId, UUID id, ConversationTitleRequest request) {
+        UUID actor = commandGuard.lock(farmId, false);
+        return conversations.rename(farmId, actor, id, AgentConversationTitle.manual(request == null ? null : request.title()));
+    }
 
     @Transactional
     public Conversation create(UUID farmId) {

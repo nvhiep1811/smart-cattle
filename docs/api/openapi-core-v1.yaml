@@ -156,6 +156,8 @@ paths:
     $ref: './openapi-agent-v1.yaml#/paths/~1agent~1conversations'
   /agent/conversations/{id}:
     $ref: './openapi-agent-v1.yaml#/paths/~1agent~1conversations~1{id}'
+  /agent/conversations/{id}/title:
+    $ref: './openapi-agent-v1.yaml#/paths/~1agent~1conversations~1{id}~1title'
   /agent/conversations/{id}/messages:
     $ref: './openapi-agent-v1.yaml#/paths/~1agent~1conversations~1{id}~1messages'
   /agent/conversations/{conversationId}/action-drafts:

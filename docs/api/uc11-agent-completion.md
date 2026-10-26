@@ -1,5 +1,23 @@
 # UC11 — Backend handoff for confirmed AI Agent actions
 
+## Tên hội thoại AI (26/10/2026)
+
+- Create/detail/list trả thêm `title` (plain text, tối đa 120 Unicode code point).
+  Hội thoại mới chưa gửi tin và dữ liệu cũ chưa có tên trả `Cuộc trò chuyện`.
+- Lần đầu lưu tin USER sẽ tạo tên từ prompt đã chuẩn hóa; không gọi LLM, không
+  sinh tên từ tool result hay câu trả lời AI và không backfill nội dung cũ.
+- Đổi tên: `PATCH /api/v1/agent/conversations/{id}/title`, Bearer + `X-Farm-Id`,
+  JSON `{"title":"Theo dõi đàn bò"}`. Trả `ApiResponse<ConversationSummary>`.
+  Chỉ creator đúng trại còn quyền được đổi, kể cả Owner cũng không đổi hộ người khác.
+  Không tiêu quota AI hoặc đòi capability khi đổi tên; các lần gửi tin sau giữ tên đã đổi.
+- Tên trống/quá dài/chứa credential hoặc thông tin thanh toán nhận 400; không phải
+  hội thoại của mình nhận 404; mất quyền nhận 403. Body tối đa 8 KiB, rate limit 20/phút.
+- FE render tên như text, không HTML. Sau gửi tin, tải lại summary/detail để lấy
+  tên tự sinh (`POST messages` vẫn trả Message như cũ). Sau đổi tên, dùng summary
+  trả về và cập nhật thứ tự theo `updatedAt`.
+- V118 chỉ thêm cột nullable/constraint; chưa áp dụng lên DB dev/prod trong lượt này.
+  Khi rollback app cũ, giữ cột/dữ liệu tên; không sửa checksum migration đã chạy.
+
 Tư vấn mới và tra cứu trực tiếp chuồng/đợt nuôi được mô tả riêng tại
 [bàn giao grounded advice](uc11-grounded-advice-handoff.md). Lát cắt này không thêm action
 và không biến lời giải thích của Gemini thành xác nhận thực thi nghiệp vụ.

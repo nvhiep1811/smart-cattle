@@ -41,8 +41,11 @@ paths:
         Requires current active membership in the selected active farm. Only conversations
         created by the authenticated actor in that farm are visible, including for owners;
         another creator's conversations are never included. Ordered by updatedAt DESC,
-        id DESC. Summaries contain only id, farmId, createdAt and updatedAt, never messages,
-        prompt/content, title, tool results, sources or previews. This read performs no
+        id DESC. Summaries contain id, farmId, createdAt, updatedAt and a plain-text title,
+        never messages, tool results, sources or previews. A new title is derived locally
+        from the first persisted USER prompt, clipped to 120 Unicode code points; no LLM.
+        Empty/legacy conversations display "Cuộc trò chuyện" without mining old messages.
+        A manually renamed title is never overwritten by later messages. This read performs no
         inference, quota admission, commercial capability check or mutation and remains
         available after downgrade. GET by id retains current history/source authorization.
       parameters:
@@ -97,6 +100,51 @@ paths:
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '429': {$ref: '#/components/responses/Error'}
+  /agent/conversations/{id}/title:
+    patch:
+      tags: [Agent]
+      operationId: renameAgentConversation
+      summary: Rename own AI conversation in the selected farm
+      description: |
+        Requires active membership and creator ownership, including for owners.
+        Updates only title/updatedAt; returns metadata without loading protected messages.
+        No inference, quota admission or commercial capability check, including after downgrade.
+        Normalizes whitespace and removes control/format characters. Rejects blank titles,
+        over 120 Unicode code points or recognized credentials/payment details.
+        Last successful rename wins. Subsequent messages never replace the manual title.
+        Plain text only: clients must escape/render as text, never HTML.
+        Body limit 8192 bytes. Technical throttling 20/minute by IP and authenticated actor.
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/ConversationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title: {type: string, minLength: 1, maxLength: 120}
+            example: {title: 'Theo dõi đàn bò'}
+      responses:
+        '200':
+          description: Own conversation metadata with the saved title.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: {$ref: '#/components/schemas/ConversationSummary'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '413': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /agent/conversations/{id}/messages:
     post:
       tags: [Agent]
@@ -752,12 +800,13 @@ components:
     ConversationSummary:
       type: object
       additionalProperties: false
-      required: [id, farmId, createdAt, updatedAt]
+      required: [id, farmId, createdAt, updatedAt, title]
       properties:
         id: {type: string, format: uuid}
         farmId: {type: string, format: uuid}
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
+        title: {type: string, minLength: 1, maxLength: 120}
     ConversationPage:
       type: object
       required: [items, page]
@@ -775,12 +824,13 @@ components:
             data: {$ref: '#/components/schemas/ConversationPage'}
     Conversation:
       type: object
-      required: [id, farmId, createdAt, updatedAt, messages]
+      required: [id, farmId, createdAt, updatedAt, messages, title]
       properties:
         id: {type: string, format: uuid}
         farmId: {type: string, format: uuid}
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
+        title: {type: string, minLength: 1, maxLength: 120}
         messages:
           type: array
           maxItems: 20

@@ -11,10 +11,12 @@ import java.util.UUID;
 public final class AgentDtos {
     private AgentDtos() { }
 
-    public record ConversationSummary(UUID id, UUID farmId, Instant createdAt, Instant updatedAt) { }
+    public record ConversationSummary(UUID id, UUID farmId, Instant createdAt, Instant updatedAt, String title) { }
 
     public record Conversation(UUID id, UUID farmId, Instant createdAt, Instant updatedAt,
-                               List<Message> messages) { }
+                               List<Message> messages, String title) { }
+
+    public record ConversationTitleRequest(@NotBlank String title) { }
 
     public enum ReplyKind { READ, ADVICE, CLARIFICATION, UNSUPPORTED, FAILURE }
 
