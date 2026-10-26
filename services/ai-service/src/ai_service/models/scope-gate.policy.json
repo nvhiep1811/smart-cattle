@@ -1,0 +1,170 @@
+{
+  "schema_version": 1,
+  "version": "scope-policy-v1",
+  "low": 0.12670019087287127,
+  "high": 0.4849488910869768,
+  "selection_cohort": "val",
+  "selection_report": {
+    "cohort": "val",
+    "low": 0.12670019087287127,
+    "high": 0.4849488910869768,
+    "in_scope": {
+      "total": 59,
+      "ACCEPTED": 58,
+      "OUT_OF_SCOPE": 0,
+      "UNCERTAIN": 1,
+      "accepted_rate": 0.9830508474576272,
+      "accepted_ci95": [
+        0.9100427403585771,
+        0.9970017660816444
+      ]
+    },
+    "out_of_scope": {
+      "total": 50,
+      "ACCEPTED": 1,
+      "OUT_OF_SCOPE": 44,
+      "UNCERTAIN": 5,
+      "accepted_rate": 0.02,
+      "accepted_ci95": [
+        0.003539259271646236,
+        0.10495443589637815
+      ]
+    },
+    "skin_closeup": {
+      "total": 3,
+      "ACCEPTED": 3,
+      "OUT_OF_SCOPE": 0,
+      "UNCERTAIN": 0,
+      "accepted_rate": 1.0,
+      "accepted_ci95": [
+        0.4385029682449546,
+        1.0
+      ]
+    },
+    "subtypes": {
+      "CATTLE_CONTEXT": {
+        "total": 51,
+        "ACCEPTED": 50,
+        "OUT_OF_SCOPE": 0,
+        "UNCERTAIN": 1,
+        "accepted_rate": 0.9803921568627451,
+        "accepted_ci95": [
+          0.8969543127385502,
+          0.9965303073589391
+        ]
+      },
+      "CATTLE_SKIN_CLOSEUP": {
+        "total": 3,
+        "ACCEPTED": 3,
+        "OUT_OF_SCOPE": 0,
+        "UNCERTAIN": 0,
+        "accepted_rate": 1.0,
+        "accepted_ci95": [
+          0.4385029682449546,
+          1.0
+        ]
+      },
+      "CATTLE_UDDER_CLOSEUP": {
+        "total": 1,
+        "ACCEPTED": 1,
+        "OUT_OF_SCOPE": 0,
+        "UNCERTAIN": 0,
+        "accepted_rate": 1.0,
+        "accepted_ci95": [
+          0.20654931437723745,
+          1.0
+        ]
+      },
+      "CATTLE_UDDER_REGION": {
+        "total": 4,
+        "ACCEPTED": 4,
+        "OUT_OF_SCOPE": 0,
+        "UNCERTAIN": 0,
+        "accepted_rate": 1.0,
+        "accepted_ci95": [
+          0.5101091635454027,
+          1.0
+        ]
+      },
+      "ILLUSTRATION_OR_TOY": {
+        "total": 5,
+        "ACCEPTED": 0,
+        "OUT_OF_SCOPE": 4,
+        "UNCERTAIN": 1,
+        "accepted_rate": 0.0,
+        "accepted_ci95": [
+          0.0,
+          0.43448246478317476
+        ]
+      },
+      "OTHER_ANIMAL": {
+        "total": 30,
+        "ACCEPTED": 0,
+        "OUT_OF_SCOPE": 27,
+        "UNCERTAIN": 3,
+        "accepted_rate": 0.0,
+        "accepted_ci95": [
+          0.0,
+          0.11351339317396876
+        ]
+      },
+      "OTHER_ANIMAL_UDDER_CONTEXT": {
+        "total": 2,
+        "ACCEPTED": 1,
+        "OUT_OF_SCOPE": 0,
+        "UNCERTAIN": 1,
+        "accepted_rate": 0.5,
+        "accepted_ci95": [
+          0.09453120573423074,
+          0.9054687942657693
+        ]
+      },
+      "SCENERY_OR_OBJECT": {
+        "total": 11,
+        "ACCEPTED": 0,
+        "OUT_OF_SCOPE": 11,
+        "UNCERTAIN": 0,
+        "accepted_rate": 0.0,
+        "accepted_ci95": [
+          0.0,
+          0.2588329669680317
+        ]
+      },
+      "TEXT_OR_CHART": {
+        "total": 1,
+        "ACCEPTED": 0,
+        "OUT_OF_SCOPE": 1,
+        "UNCERTAIN": 0,
+        "accepted_rate": 0.0,
+        "accepted_ci95": [
+          0.0,
+          0.7934506856227626
+        ]
+      },
+      "WILD_BOVINE_CONTEXT": {
+        "total": 1,
+        "ACCEPTED": 0,
+        "OUT_OF_SCOPE": 1,
+        "UNCERTAIN": 0,
+        "accepted_rate": 0.0,
+        "accepted_ci95": [
+          0.0,
+          0.7934506856227626
+        ]
+      }
+    },
+    "blocked_in_scope_ids": [
+      "commons-14700546"
+    ],
+    "false_accepted_out_of_scope_ids": [
+      "commons-4437527"
+    ],
+    "meets_rate_criteria": true,
+    "meets_sample_criteria": false,
+    "meets_release_criteria": false,
+    "interval_method": "Wilson 95%, image-level descriptive intervals; source dependence is not removed",
+    "warning": "Declared human review/freshness; report does not prove clinical validity or authorize deployment."
+  },
+  "model_sha256": "6ab6177d2cece3c21806f04cc31f0e983a446f8a638807dd5467e1e86d52cdb3",
+  "metadata_sha256": "a6437ff7d404a4b638c0cc941829416f2ea20cfd77d02a37e6920e2ae559646f"
+}
