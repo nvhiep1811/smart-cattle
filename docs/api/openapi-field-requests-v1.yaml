@@ -1,0 +1,236 @@
+openapi: 3.1.0
+info:
+  title: SmartCattle Field Requests API
+  version: 1.0.0
+  description: |
+    Worker → owner typed requests (cattle move, isolation, supply). Any active member creates a request;
+    only the farm owner decides. Decisions reuse existing owner-only commands in the same transaction:
+    `assign` creates a standalone work task (same timing/conflict rules as POST /work-tasks) and
+    `record` writes one cattle movement per cow (same rules as POST /cattle/{id}/movements).
+    Workers see only their own requests (others return 404). Every POST needs an Idempotency-Key
+    (1..128 chars); replaying the same key and body returns the stored result. Decisions need
+    `expectedVersion`; a stale version returns 409.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+tags:
+  - name: FieldRequests
+paths:
+  /field-requests:
+    post:
+      tags: [FieldRequests]
+      operationId: createFieldRequest
+      summary: Send a request to the farm owner
+      parameters: [{$ref: '#/components/parameters/FarmContext'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/CreateRequest'}}}
+      responses:
+        '201': {$ref: '#/components/responses/One'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    get:
+      tags: [FieldRequests]
+      operationId: listFieldRequests
+      summary: Owner lists every request of the farm; a worker lists only their own
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - {in: query, name: status, schema: {$ref: '#/components/schemas/Status'}}
+        - {in: query, name: type, schema: {$ref: '#/components/schemas/Type'}}
+        - {in: query, name: mine, description: Owner only narrows to requests they sent themselves., schema: {type: boolean, default: false}}
+        - {in: query, name: page, schema: {type: integer, minimum: 0, default: 0}}
+        - {in: query, name: size, schema: {type: integer, minimum: 1, maximum: 50, default: 20}}
+      responses:
+        '200':
+          description: Newest first.
+          content: {application/json: {schema: {$ref: '#/components/schemas/PageEnvelope'}}}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+  /field-requests/{id}:
+    get:
+      tags: [FieldRequests]
+      operationId: getFieldRequest
+      parameters: [{$ref: '#/components/parameters/FarmContext'}, {$ref: '#/components/parameters/Id'}]
+      responses:
+        '200': {$ref: '#/components/responses/One'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+  /field-requests/{id}/assign:
+    post:
+      tags: [FieldRequests]
+      operationId: assignFieldRequest
+      summary: Owner approves a PENDING move and creates a work task for the chosen member
+      description: Not allowed when the worker already moved the cattle (record instead). The owner picks the member; nothing is auto-assigned.
+      parameters: [{$ref: '#/components/parameters/FarmContext'}, {$ref: '#/components/parameters/Id'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/AssignRequest'}}}
+      responses: {'200': {$ref: '#/components/responses/One'}, '400': {$ref: '#/components/responses/Error'}, '403': {$ref: '#/components/responses/Error'}, '404': {$ref: '#/components/responses/Error'}, '409': {$ref: '#/components/responses/Error'}}
+  /field-requests/{id}/record:
+    post:
+      tags: [FieldRequests]
+      operationId: recordFieldRequest
+      summary: Owner writes the movement log and closes the request
+      description: |
+        Time used: body `movedAt`, else the worker's `alreadyMovedAt`, else the linked task's `completedAt`
+        (ASSIGNED requests whose task is not COMPLETED return 409), else now.
+      parameters: [{$ref: '#/components/parameters/FarmContext'}, {$ref: '#/components/parameters/Id'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/RecordRequest'}}}
+      responses: {'200': {$ref: '#/components/responses/One'}, '400': {$ref: '#/components/responses/Error'}, '403': {$ref: '#/components/responses/Error'}, '404': {$ref: '#/components/responses/Error'}, '409': {$ref: '#/components/responses/Error'}}
+  /field-requests/{id}/order:
+    post:
+      tags: [FieldRequests]
+      operationId: orderFieldRequest
+      summary: Owner acknowledges a PENDING supply request (purchasing happens outside this API)
+      parameters: [{$ref: '#/components/parameters/FarmContext'}, {$ref: '#/components/parameters/Id'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/NoteRequest'}}}
+      responses: {'200': {$ref: '#/components/responses/One'}, '400': {$ref: '#/components/responses/Error'}, '403': {$ref: '#/components/responses/Error'}, '404': {$ref: '#/components/responses/Error'}, '409': {$ref: '#/components/responses/Error'}}
+  /field-requests/{id}/reject:
+    post:
+      tags: [FieldRequests]
+      operationId: rejectFieldRequest
+      parameters: [{$ref: '#/components/parameters/FarmContext'}, {$ref: '#/components/parameters/Id'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/RejectRequest'}}}
+      responses: {'200': {$ref: '#/components/responses/One'}, '400': {$ref: '#/components/responses/Error'}, '403': {$ref: '#/components/responses/Error'}, '404': {$ref: '#/components/responses/Error'}, '409': {$ref: '#/components/responses/Error'}}
+  /field-requests/{id}/cancel:
+    post:
+      tags: [FieldRequests]
+      operationId: cancelFieldRequest
+      summary: The requester withdraws a PENDING request
+      parameters: [{$ref: '#/components/parameters/FarmContext'}, {$ref: '#/components/parameters/Id'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/VersionRequest'}}}
+      responses: {'200': {$ref: '#/components/responses/One'}, '400': {$ref: '#/components/responses/Error'}, '404': {$ref: '#/components/responses/Error'}, '409': {$ref: '#/components/responses/Error'}}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  parameters:
+    FarmContext: {name: X-Farm-Id, in: header, required: true, schema: {type: string, format: uuid}}
+    IdempotencyKey: {name: Idempotency-Key, in: header, required: true, schema: {type: string, minLength: 1, maxLength: 128}}
+    Id: {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+  responses:
+    Error:
+      description: Unified API error; inspect code and message.
+      content: {application/json: {schema: {$ref: '#/components/schemas/Envelope'}}}
+    One:
+      description: The request after the call.
+      content: {application/json: {schema: {$ref: '#/components/schemas/OneEnvelope'}}}
+  schemas:
+    Envelope:
+      type: object
+      required: [success, code, message, data]
+      properties: {success: {type: boolean}, code: {type: string}, message: {type: string}, data: {}}
+    Type: {type: string, enum: [CATTLE_MOVE, ISOLATION, SUPPLY]}
+    Status: {type: string, enum: [PENDING, ASSIGNED, COMPLETED, REJECTED, CANCELLED]}
+    Urgency: {type: string, enum: [NORMAL, HIGH, URGENT]}
+    Decision: {type: string, enum: [ASSIGN_TASK, RECORD, ORDER, REJECT, CANCEL]}
+    CreateRequest:
+      type: object
+      required: [type, reason, urgency]
+      description: CATTLE_MOVE/ISOLATION need cattleIds + toBarnId and no supply fields; SUPPLY needs supplyName/Quantity/Unit and no cattle, barn or alreadyMovedAt.
+      properties:
+        type: {$ref: '#/components/schemas/Type'}
+        cattleIds: {type: array, minItems: 1, maxItems: 20, uniqueItems: true, items: {type: string, format: uuid}}
+        toBarnId: {type: string, format: uuid}
+        reason: {type: string, minLength: 1, maxLength: 500}
+        urgency: {$ref: '#/components/schemas/Urgency'}
+        alreadyMovedAt: {type: string, format: date-time, description: 'Local farm time; set only when the worker already moved the cattle (at most 7 days back).'}
+        supplyName: {type: string, minLength: 1, maxLength: 120}
+        supplyQuantity: {type: number, exclusiveMinimum: 0, maximum: 100000}
+        supplyUnit: {type: string, minLength: 1, maxLength: 20}
+    AssignRequest:
+      type: object
+      required: [expectedVersion, assignedMembershipId, scheduledAt, busyUntil]
+      properties:
+        expectedVersion: {type: integer, format: int64}
+        assignedMembershipId: {type: string, format: uuid}
+        scheduledAt: {type: string, format: date-time}
+        busyUntil: {type: string, format: date-time}
+        dueAt: {type: string, format: date-time, description: Defaults to busyUntil.}
+        priority: {type: string, enum: [LOW, NORMAL, HIGH, URGENT], description: Defaults from urgency.}
+        note: {type: string, maxLength: 500}
+    RecordRequest:
+      type: object
+      required: [expectedVersion]
+      properties: {expectedVersion: {type: integer, format: int64}, movedAt: {type: string, format: date-time}}
+    NoteRequest:
+      type: object
+      required: [expectedVersion]
+      properties: {expectedVersion: {type: integer, format: int64}, note: {type: string, maxLength: 500}}
+    RejectRequest:
+      type: object
+      required: [expectedVersion, reason]
+      properties: {expectedVersion: {type: integer, format: int64}, reason: {type: string, minLength: 1, maxLength: 500}}
+    VersionRequest:
+      type: object
+      required: [expectedVersion]
+      properties: {expectedVersion: {type: integer, format: int64}}
+    CattleRef:
+      type: object
+      required: [cattleId, code]
+      properties:
+        cattleId: {type: string, format: uuid}
+        code: {type: string}
+        fromBarnId: {type: [string, 'null'], format: uuid}
+        fromBarnName: {type: [string, 'null']}
+    FieldRequest:
+      type: object
+      required: [id, farmId, type, status, urgency, reason, requestedBy, requesterMembershipId, requesterName, cattle, createdAt, updatedAt, version]
+      properties:
+        id: {type: string, format: uuid}
+        farmId: {type: string, format: uuid}
+        type: {$ref: '#/components/schemas/Type'}
+        status: {$ref: '#/components/schemas/Status'}
+        urgency: {$ref: '#/components/schemas/Urgency'}
+        reason: {type: string}
+        requestedBy: {type: string, format: uuid}
+        requesterMembershipId: {type: string, format: uuid}
+        requesterName: {type: string}
+        cattle: {type: array, items: {$ref: '#/components/schemas/CattleRef'}}
+        toBarnId: {type: [string, 'null'], format: uuid}
+        toBarnName: {type: [string, 'null']}
+        alreadyMovedAt: {type: [string, 'null'], format: date-time}
+        supplyName: {type: [string, 'null']}
+        supplyQuantity: {type: [number, 'null']}
+        supplyUnit: {type: [string, 'null']}
+        decision: {oneOf: [{type: 'null'}, {$ref: '#/components/schemas/Decision'}], description: An assigned request keeps ASSIGN_TASK after it is recorded.}
+        decisionNote: {type: [string, 'null']}
+        decidedBy: {type: [string, 'null'], format: uuid}
+        decidedAt: {type: [string, 'null'], format: date-time}
+        workTaskId: {type: [string, 'null'], format: uuid}
+        recordedMovedAt: {type: [string, 'null'], format: date-time}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+        version: {type: integer, format: int64}
+    OneEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties: {data: {$ref: '#/components/schemas/FieldRequest'}}
+    PageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [items, page]
+              properties:
+                items: {type: array, items: {$ref: '#/components/schemas/FieldRequest'}}
+                page:
+                  type: object
+                  required: [page, size, totalElements, totalPages]
+                  properties: {page: {type: integer}, size: {type: integer}, totalElements: {type: integer, format: int64}, totalPages: {type: integer, format: int64}}
