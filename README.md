@@ -86,6 +86,8 @@ smart-cattle/
 
 Dự án sử dụng **PNPM Monorepo** với bộ lệnh điều khiển tập trung:
 
+> Hướng dẫn chạy đầy đủ từ máy trống (Docker backend, dữ liệu mẫu, web, app trên điện thoại, test): xem [HUONG-DAN-CHAY.md](HUONG-DAN-CHAY.md).
+
 ### 1. Khởi chạy Ứng dụng Web Admin
 ```bash
 pnpm dev:web
