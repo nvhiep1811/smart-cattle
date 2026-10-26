@@ -5,9 +5,13 @@ import com.smartcattle.core_service.common.annotation.RateLimit;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.common.paging.PageResponse;
+import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.ActivationCode;
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.CreateRequest;
+import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.OffboardRequest;
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.ProfileRequest;
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.StatusRequest;
+import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.Summary;
+import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.VersionRequest;
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.WorkerView;
 import com.smartcattle.core_service.domain.farm.service.FarmWorkerService;
 import com.smartcattle.core_service.domain.farm.service.FarmWorkerInvitationService;
@@ -74,6 +78,13 @@ public class FarmWorkerController {
                 workers.changeStatus(farmId, membershipId, request));
     }
 
+    @GetMapping("/{membershipId}/summary")
+    public ApiResponse<Summary> summary(@PathVariable UUID farmId, @PathVariable UUID membershipId,
+            @RequestHeader("X-Farm-Id") UUID selectedFarm) {
+        checkSelector(farmId, selectedFarm);
+        return ApiResponse.success("SUCCESS", "Worker summary retrieved", workers.summary(farmId, membershipId));
+    }
+
     @PatchMapping("/{membershipId}/profile")
     @RateLimit(limit = 30, durationSeconds = 60, actorScoped = true, keyPrefix = "worker_profile:")
     public ApiResponse<WorkerView> updateProfile(@PathVariable UUID farmId, @PathVariable UUID membershipId,
@@ -81,6 +92,38 @@ public class FarmWorkerController {
         checkSelector(farmId, selectedFarm);
         return ApiResponse.success("SUCCESS", "Worker profile updated",
                 workers.updateProfile(farmId, membershipId, request));
+    }
+
+    /** Replaces any pending link or code; the code is returned once and only its hash is kept. */
+    @PostMapping("/{membershipId}/activation-code")
+    @RateLimit(limit = 5, durationSeconds = 900)
+    public ApiResponse<ActivationCode> activationCode(@PathVariable UUID farmId, @PathVariable UUID membershipId,
+            @RequestHeader("X-Farm-Id") UUID selectedFarm) {
+        checkSelector(farmId, selectedFarm);
+        return ApiResponse.success("WORKER_ACTIVATION_CODE_ISSUED", "Activation code issued",
+                workers.activationCode(farmId, membershipId));
+    }
+
+    @PostMapping("/{membershipId}/sign-out")
+    public ApiResponse<Void> signOut(@PathVariable UUID farmId, @PathVariable UUID membershipId,
+            @RequestHeader("X-Farm-Id") UUID selectedFarm) {
+        checkSelector(farmId, selectedFarm);
+        workers.signOut(farmId, membershipId);
+        return ApiResponse.success("WORKER_SIGNED_OUT", "Worker signed out of all devices", null);
+    }
+
+    @PostMapping("/{membershipId}/offboard")
+    public ApiResponse<WorkerView> offboard(@PathVariable UUID farmId, @PathVariable UUID membershipId,
+            @RequestHeader("X-Farm-Id") UUID selectedFarm, @Valid @RequestBody OffboardRequest request) {
+        checkSelector(farmId, selectedFarm);
+        return ApiResponse.success("SUCCESS", "Worker offboarded", workers.offboard(farmId, membershipId, request));
+    }
+
+    @PostMapping("/{membershipId}/rehire")
+    public ApiResponse<WorkerView> rehire(@PathVariable UUID farmId, @PathVariable UUID membershipId,
+            @RequestHeader("X-Farm-Id") UUID selectedFarm, @Valid @RequestBody VersionRequest request) {
+        checkSelector(farmId, selectedFarm);
+        return ApiResponse.success("SUCCESS", "Worker rehired", workers.rehire(farmId, membershipId, request));
     }
 
     private void checkSelector(UUID farmId, UUID selectedFarm) {

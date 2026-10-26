@@ -7,6 +7,8 @@ import com.smartcattle.core_service.common.paging.PageResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.*;
 import org.springframework.stereotype.Repository;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.Instant;
 import java.sql.ResultSet;
@@ -23,7 +25,14 @@ public class CatalogRepository {
             """;
     private final RowMapper<BarnResponse> barnMapper=(r,n)->new BarnResponse(r.getObject("id",UUID.class),r.getObject("farm_id",UUID.class),
             r.getString("name"),r.getInt("capacity"),BarnStatus.valueOf(r.getString("status")),r.getString("description"),
-            r.getLong("occupancy"),instant(r,"created_at"),instant(r,"updated_at"));
+            r.getLong("occupancy"),instant(r,"created_at"),instant(r,"updated_at"),layout(r));
+    /** Reads the V118 setup columns of a barns row. */
+    public static BarnLayout layout(ResultSet r) throws SQLException {
+        String purpose=r.getString("purpose");
+        return new BarnLayout(purpose==null?null:BarnPurpose.valueOf(purpose),BarnLayoutType.valueOf(r.getString("layout_type")),
+                r.getBigDecimal("length_m"),r.getBigDecimal("width_m"),
+                r.getObject("row_count",Integer.class),r.getObject("slots_per_row",Integer.class));
+    }
     private final RowMapper<BatchResponse> batchMapper=(r,n)->new BatchResponse(r.getObject("id",UUID.class),r.getObject("farm_id",UUID.class),
             r.getString("name"),r.getObject("start_date",LocalDate.class),r.getObject("expected_end_date",LocalDate.class),
             BatchStatus.valueOf(r.getString("status")),r.getString("note"),instant(r,"created_at"),instant(r,"updated_at"));
@@ -43,13 +52,21 @@ public class CatalogRepository {
         return PageResponse.of(jdbc.query("SELECT * FROM production_batches WHERE farm_id=? ORDER BY created_at,id LIMIT ? OFFSET ?",batchMapper,farm,size,(long)page*size),
                 page,size,jdbc.queryForObject("SELECT count(*) FROM production_batches WHERE farm_id=?",Long.class,farm));
     }
-    public BarnResponse createBarn(UUID farm,CreateBarnRequest r) {
+    public BarnResponse createBarn(UUID farm,String name,int capacity,BarnStatus status,String description,BarnLayout l) {
         UUID id=UUID.randomUUID();
-        jdbc.update("INSERT INTO barns(id,farm_id,name,capacity,status,description) VALUES (?,?,?,?,?,?)",id,farm,r.name().trim(),r.capacity(),r.status().name(),r.description());
+        jdbc.update("""
+                INSERT INTO barns(id,farm_id,name,capacity,status,description,purpose,layout_type,length_m,width_m,row_count,slots_per_row)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+                """,id,farm,name.trim(),capacity,status.name(),description,
+                l.purpose()==null?null:l.purpose().name(),l.layoutType().name(),l.lengthM(),l.widthM(),l.rowCount(),l.slotsPerRow());
         return barn(farm,id);
     }
-    public BarnResponse updateBarn(UUID farm,UUID id,String name,int capacity,BarnStatus status,String description) {
-        jdbc.update("UPDATE barns SET name=?,capacity=?,status=?,description=?,updated_at=now() WHERE farm_id=? AND id=?",name,capacity,status.name(),description,farm,id);
+    public BarnResponse updateBarn(UUID farm,UUID id,String name,int capacity,BarnStatus status,String description,BarnLayout l) {
+        jdbc.update("""
+                UPDATE barns SET name=?,capacity=?,status=?,description=?,purpose=?,layout_type=?,length_m=?,width_m=?,
+                    row_count=?,slots_per_row=?,updated_at=now() WHERE farm_id=? AND id=?
+                """,name,capacity,status.name(),description,l.purpose()==null?null:l.purpose().name(),l.layoutType().name(),
+                l.lengthM(),l.widthM(),l.rowCount(),l.slotsPerRow(),farm,id);
         return barn(farm,id);
     }
     public BatchResponse createBatch(UUID farm,CreateBatchRequest r) {

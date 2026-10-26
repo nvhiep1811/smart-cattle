@@ -49,6 +49,8 @@ public class AuthRequestBodySizeLimitFilter extends OncePerRequestFilter {
             "/auth/email/verification/confirm",
             "/auth/email/verification/resend",
             "/auth/worker-invitations/accept",
+            "/auth/worker-activations/preview",
+            "/auth/worker-activations/accept",
             "/auth/passkey/reauthenticate",
             "/auth/passkey/register-options",
             "/auth/passkey/login-options");

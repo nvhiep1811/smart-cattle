@@ -61,7 +61,7 @@ class EmailOutboxJustInTimeIntegrationTest {
                         throw new IllegalStateException(interrupted);
                     }
                 }
-                sends.merge(message.body(), 1, Integer::sum);
+                sends.merge(message.body(), 1, (a, b) -> a + b);
             }
         };
         EmailProperties settings = new EmailProperties("smtp", "noreply@example.test", null, null, "vi",

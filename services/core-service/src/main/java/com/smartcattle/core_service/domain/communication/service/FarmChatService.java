@@ -125,7 +125,7 @@ public class FarmChatService {
                 .orElseThrow(() -> new AppException(ErrorCode.FARM_CHAT_CONVERSATION_NOT_FOUND));
         List<Message> rows = conversations.listMessages(id, size, (long) page * size);
         var files = attachments.listForResources(new Caller(actor, farm, AccessChannel.TENANT), Purpose.FARM_CHAT_MESSAGE,
-                rows.stream().map(Message::id).toList());
+                rows.stream().map(message -> message.id()).toList());
         return PageResponse.of(rows.stream().map(row -> row.withAttachments(files.get(row.id()))).toList(), page, size,
                 conversations.countMessages(id));
     }

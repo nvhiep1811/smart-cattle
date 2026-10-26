@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.domain.farm.service;
 
+import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.Activation;
 import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
@@ -77,7 +78,7 @@ class FarmEmailOriginTest {
             "https://app.example.test:8443/,https://app.example.test:8443",
             "http://localhost:3000/,http://localhost:3000"})
     void invitationQueuesSingleSlashAcceptanceLink(String configured, String expected) {
-        invitation(configured).issue(membership());
+        invitation(configured).issue(membership(), Activation.EMAIL);
         assertActionUrl(expected + "/worker-invitation#token=");
     }
 
@@ -93,7 +94,7 @@ class FarmEmailOriginTest {
         assertUnavailable(() -> verification(origin).register(new OnboardingRequest("origin_owner",
                 "owner@example.test", "StrongPassword123!", "Owner", "Farm", null)));
         assertUnavailable(() -> verification(origin).resend("owner@example.test"));
-        assertUnavailable(() -> invitation(origin).issue(membership()));
+        assertUnavailable(() -> invitation(origin).issue(membership(), Activation.EMAIL));
         verify(outbox, never()).enqueue(anyString(), any(EmailTemplateRequest.class));
         verifyNoInteractions(invitations);
     }

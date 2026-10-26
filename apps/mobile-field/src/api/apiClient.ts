@@ -29,26 +29,35 @@ const processQueue = (error: Error | null) => {
   failedQueue = [];
 };
 
+const memoryStorageFallback = new Map<string, string>();
+
 export const getStorageItem = async (key: string): Promise<string | null> => {
   if (Platform.OS !== 'web') {
     return await SecureStore.getItemAsync(key);
   }
-  return localStorage.getItem(key);
+  if (typeof localStorage !== 'undefined') {
+    return localStorage.getItem(key);
+  }
+  return memoryStorageFallback.get(key) ?? null;
 };
 
 export const setStorageItem = async (key: string, value: string): Promise<void> => {
   if (Platform.OS !== 'web') {
     await SecureStore.setItemAsync(key, value);
-  } else {
+  } else if (typeof localStorage !== 'undefined') {
     localStorage.setItem(key, value);
+  } else {
+    memoryStorageFallback.set(key, value);
   }
 };
 
 export const removeStorageItem = async (key: string): Promise<void> => {
   if (Platform.OS !== 'web') {
     await SecureStore.deleteItemAsync(key);
-  } else {
+  } else if (typeof localStorage !== 'undefined') {
     localStorage.removeItem(key);
+  } else {
+    memoryStorageFallback.delete(key);
   }
 };
 

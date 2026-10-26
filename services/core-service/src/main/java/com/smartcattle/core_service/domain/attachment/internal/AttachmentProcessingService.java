@@ -113,7 +113,7 @@ public class AttachmentProcessingService {
         try { return MessageDigest.getInstance("SHA-256"); }
         catch(NoSuchAlgorithmException failure) { throw new IllegalStateException(failure); }
     }
-    @PreDestroy public void close() { closed.set(true); active.forEach(ReadScope::abort); }
+    @PreDestroy public void close() { closed.set(true); active.forEach(scope -> scope.abort()); }
     private static final class ReadScope {
         private final long deadline;
         private final AtomicBoolean aborted=new AtomicBoolean();

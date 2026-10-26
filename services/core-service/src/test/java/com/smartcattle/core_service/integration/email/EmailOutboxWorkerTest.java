@@ -27,7 +27,7 @@ class EmailOutboxWorkerTest {
         when(claims.claimBatch(any())).thenReturn(List.of(new EmailOutboxClaimService.ClaimedEmail(
                 id, lease, "owner@example.test", EmailTemplate.SUPPORT_TICKET_RECEIPT,
                 Locale.ENGLISH, "{\"ticketId\":\"T1\",\"ticketUrl\":\"https://smartcattle.test/support/T1\"}",
-                null, null, 1)), List.of());
+                null, null, 1))).thenReturn(List.of());
         AtomicBoolean transactionDuringSend = new AtomicBoolean(true);
         AtomicBoolean mailSent = new AtomicBoolean(false);
         EmailSender sender = new EmailSender() {

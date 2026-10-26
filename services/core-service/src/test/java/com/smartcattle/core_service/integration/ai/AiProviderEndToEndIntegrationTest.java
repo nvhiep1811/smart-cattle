@@ -243,14 +243,14 @@ class AiProviderEndToEndIntegrationTest {
         Actor owner = owner();
         UUID cattle = cattle(owner);
         UUID conversation = UUID.fromString(call(as(post("/agent/conversations"), owner), null, 201)
-                .at("/data/id").asText());
+                .at("/data/id").asString());
         String key = key();
         String prompt = "Tìm cá thể bò có mã PROVIDER-E2E-01.";
         var first = call(as(post("/agent/conversations/{id}/messages", conversation), owner)
                 .header("Idempotency-Key", key), Map.of("content", prompt), 201).path("data");
-        assertThat(first.path("kind").asText()).isEqualTo("READ");
-        assertThat(first.path("toolName").asText()).isEqualTo("cattle.list");
-        assertThat(first.at("/data/items/0/id").asText()).isEqualTo(cattle.toString());
+        assertThat(first.path("kind").asString()).isEqualTo("READ");
+        assertThat(first.path("toolName").asString()).isEqualTo("cattle.list");
+        assertThat(first.at("/data/items/0/id").asString()).isEqualTo(cattle.toString());
         var replay = call(as(post("/agent/conversations/{id}/messages", conversation), owner)
                 .header("Idempotency-Key", key), Map.of("content", prompt), 201).path("data");
         assertThat(replay).isEqualTo(first);
@@ -278,17 +278,17 @@ class AiProviderEndToEndIntegrationTest {
         String key = key();
         byte[] png = syntheticPng();
         var first = preview(owner, cattle, key, png, 201).path("data");
-        UUID preview = UUID.fromString(first.path("id").asText());
-        assertThat(first.at("/result/predictedLabel").asText()).isIn("LSD", "HEALTHY");
+        UUID preview = UUID.fromString(first.path("id").asString());
+        assertThat(first.at("/result/predictedLabel").asString()).isIn("LSD", "HEALTHY");
         assertThat(first.at("/result/confidence").asDouble()).isBetween(0.0, 100.0);
-        assertThat(first.at("/result/modelVersion").asText()).isNotBlank();
+        assertThat(first.at("/result/modelVersion").asString()).isNotBlank();
         if (System.getProperty("vision.live.fixture") != null) {
-            assertThat(first.at("/result/inputAssessment/status").asText()).isEqualTo("ACCEPTED");
+            assertThat(first.at("/result/inputAssessment/status").asString()).isEqualTo("ACCEPTED");
         }
         assertThat(preview(owner, cattle, key, png, 201).path("data")).isEqualTo(first);
         var status = call(as(get("/farms/{farm}/ai-requests/{id}", owner.farm(), preview), owner), null, 200).path("data");
-        assertThat(status.path("state").asText()).isEqualTo("SUCCEEDED");
-        assertThat(status.at("/result/resourceId").asText()).isEqualTo(preview.toString());
+        assertThat(status.path("state").asString()).isEqualTo("SUCCEEDED");
+        assertThat(status.at("/result/resourceId").asString()).isEqualTo(preview.toString());
         assertThat(status.toString()).doesNotContain("imageObjectKey", "modelVersion", "confidence");
         String temporary = jdbc.queryForObject("SELECT image_object_key FROM diagnosis_previews WHERE id=?", String.class, preview);
         R2Properties properties = new R2Properties(System.getenv("R2_ENDPOINT_URL"), System.getenv("R2_ACCESS_KEY_ID"),
@@ -302,12 +302,12 @@ class AiProviderEndToEndIntegrationTest {
                 assertThat(savedReplay.path(field)).as("Idempotent save field: " + field).isEqualTo(saved.path(field));
             }
             // PostgreSQL rounds Instant nanoseconds to microseconds; this is still the same committed resource.
-            assertThat(Duration.between(Instant.parse(saved.path("createdAt").asText()),
-                    Instant.parse(savedReplay.path("createdAt").asText())).abs()).isLessThan(Duration.ofNanos(1000));
+            assertThat(Duration.between(Instant.parse(saved.path("createdAt").asString()),
+                    Instant.parse(savedReplay.path("createdAt").asString())).abs()).isLessThan(Duration.ofNanos(1000));
             var history = call(as(get("/diagnoses").param("cattleId", cattle.toString()), owner), null, 200).path("data");
             assertThat(history.path("items").size()).isEqualTo(1);
-            assertThat(history.at("/items/0/id").asText()).isEqualTo(saved.path("id").asText());
-            assertThat(history.at("/items/0/previewId").asText()).isEqualTo(preview.toString());
+            assertThat(history.at("/items/0/id").asString()).isEqualTo(saved.path("id").asString());
+            assertThat(history.at("/items/0/previewId").asString()).isEqualTo(preview.toString());
             String permanent = jdbc.queryForObject("SELECT image_object_key FROM diagnosis_records WHERE preview_id=?",
                     String.class, preview);
             assertThat(client.headObject(HeadObjectRequest.builder().bucket(properties.bucket()).key(permanent).build())
@@ -386,9 +386,9 @@ class AiProviderEndToEndIntegrationTest {
             request.setRemoteAddr(name); return request;
         }), Map.of("username", name, "email", name + "@example.test", "password", "StrongPass!123",
                 "farmName", name), 201).path("data");
-        return new Actor(UUID.fromString(account.at("/user/id").asText()),
-                UUID.fromString(account.at("/user/memberships/0/farmId").asText()),
-                "Bearer " + account.path("token").asText());
+        return new Actor(UUID.fromString(account.at("/user/id").asString()),
+                UUID.fromString(account.at("/user/memberships/0/farmId").asString()),
+                "Bearer " + account.path("token").asString());
     }
 
     private UUID cattle(Actor actor) {

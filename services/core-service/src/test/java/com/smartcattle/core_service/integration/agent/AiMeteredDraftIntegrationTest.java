@@ -35,12 +35,12 @@ class AiMeteredDraftIntegrationTest extends AiMeteredAgentHttpTestDatabase {
     @Test void draftClarificationAndUnsupportedCountOnce() throws Exception {
         String key = key();
         var clarification = draft(key, "Tạo lịch chăm sóc", 201).path("data");
-        assertThat(clarification.path("kind").asText()).isEqualTo("CLARIFICATION");
+        assertThat(clarification.path("kind").asString()).isEqualTo("CLARIFICATION");
         assertThat(draft(key, "Tạo lịch chăm sóc", 201).path("data")).isEqualTo(clarification);
         when(drafts.plan(anyString())).thenReturn(new AgentActionDraftChoice.NoAction(AgentActionDraftChoice.Reason.UNSUPPORTED, null));
         String unsupportedKey = key();
         var unsupported = draft(unsupportedKey, "Yêu cầu khác", 201).path("data");
-        assertThat(unsupported.path("kind").asText()).isEqualTo("UNSUPPORTED");
+        assertThat(unsupported.path("kind").asString()).isEqualTo("UNSUPPORTED");
         assertThat(draft(unsupportedKey, "Yêu cầu khác", 201).path("data")).isEqualTo(unsupported);
         assertThat(counter("used")).isEqualTo(2);
         assertThat(counter("reserved")).isZero();
@@ -52,8 +52,8 @@ class AiMeteredDraftIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         String prompt = proposalPrompt(false);
         String key = key();
         var proposed = draft(key, prompt, 201).path("data");
-        assertThat(proposed.path("kind").asText()).isEqualTo("PROPOSAL");
-        String id = proposed.at("/proposal/proposalId").asText();
+        assertThat(proposed.path("kind").asString()).isEqualTo("PROPOSAL");
+        String id = proposed.at("/proposal/proposalId").asString();
         assertThat(draft(key, prompt, 201).path("data")).isEqualTo(proposed);
         call(as(post("/agent/action-proposals/{id}/confirm", id), actor), null, 200);
         assertThat(counter("used")).isEqualTo(1);
@@ -67,7 +67,7 @@ class AiMeteredDraftIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         String prompt = proposalPrompt(true);
         String key = key();
         var proposed = draft(key, prompt, 201).path("data");
-        assertThat(proposed.path("kind").asText()).isEqualTo("PROPOSAL");
+        assertThat(proposed.path("kind").asString()).isEqualTo("PROPOSAL");
         assertThat(draft(key, prompt, 201).path("data")).isEqualTo(proposed);
         draft(key(), prompt, 403);
         assertThat(counter("used")).isEqualTo(1);
@@ -80,7 +80,7 @@ class AiMeteredDraftIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         String key = key();
         message(key, "Chăm sóc", 201);
         draft(key, "Chăm sóc", 409);
-        assertThat(draft(key(), "Chăm sóc", 409).path("code").asText()).isEqualTo("AI_USAGE_LIMIT_EXCEEDED");
+        assertThat(draft(key(), "Chăm sóc", 409).path("code").asString()).isEqualTo("AI_USAGE_LIMIT_EXCEEDED");
         assertThat(counter("used")).isEqualTo(1);
         assertThat(messages()).isEqualTo(2);
         verify(drafts, times(0)).plan(anyString());
@@ -111,7 +111,7 @@ class AiMeteredDraftIntegrationTest extends AiMeteredAgentHttpTestDatabase {
                 ErrorCode.SERVICE_UNAVAILABLE, AiFailureEvidence.UNKNOWN));
         String key = key();
         draft(key, "Chăm sóc", 503);
-        assertThat(draft(key, "Chăm sóc", 409).path("code").asText()).isEqualTo("AI_REQUEST_IN_PROGRESS");
+        assertThat(draft(key, "Chăm sóc", 409).path("code").asString()).isEqualTo("AI_REQUEST_IN_PROGRESS");
         assertThat(counter("used")).isZero();
         assertThat(counter("reserved")).isEqualTo(1);
         assertThat(messages()).isEqualTo(2);

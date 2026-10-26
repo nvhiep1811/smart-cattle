@@ -20,6 +20,7 @@ public class AuthEmailNotices {
     private final EmailProperties properties;
 
     public void passwordReset(User user) {
+        if (user.getEmail() == null) return;
         EmailTemplateRequest request = new EmailTemplateRequest(EmailTemplate.PASSWORD_RESET_NOTICE,
                 user.getEmail(), Locale.forLanguageTag(properties.defaultLocale()),
                 Map.of("supportUrl", supportUrl()), Map.of(), null);
@@ -27,7 +28,7 @@ public class AuthEmailNotices {
     }
 
     public void securityEvent(User user, String eventKind) {
-        if (!user.isEmailVerified()) return;
+        if (!user.isEmailVerified() || user.getEmail() == null) return;
         if (!Set.of("PASSWORD_CHANGED", "PASSKEY_ADDED", "PASSKEY_REMOVED").contains(eventKind))
             throw new IllegalArgumentException("Unsupported security email event");
         boolean english = "en".equals(properties.defaultLocale());

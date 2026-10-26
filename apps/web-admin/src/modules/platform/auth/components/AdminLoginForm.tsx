@@ -1,0 +1,155 @@
+import React, { useState } from 'react';
+import { AlertTriangle, Eye, EyeOff, LogIn, ShieldCheck } from 'lucide-react';
+import { ApiError } from '@/api/http';
+import { Button } from '../../../../components/ui/Button';
+import { Checkbox } from '../../../../components/ui/Checkbox';
+import { TextField } from '../../../../components/ui/TextField';
+import { NotPlatformAdminError } from '../../../../contexts/platform-session-context';
+import { usePlatformSession } from '../../../../hooks/usePlatformSession';
+
+type LoginFailure = { title: string; detail: string };
+
+const describeFailure = (error: unknown): LoginFailure => {
+  if (error instanceof NotPlatformAdminError) {
+    return {
+      title: 'Tài khoản không có quyền quản trị',
+      detail:
+        'Tài khoản này không phải Super Admin. Chủ trại và nhân viên đăng nhập tại cổng trang trại.',
+    };
+  }
+  if (error instanceof ApiError) {
+    if (error.status === 400 || error.status === 401) {
+      return {
+        title: 'Không đăng nhập được',
+        detail: 'Email, tên đăng nhập hoặc mật khẩu không đúng. Kiểm tra lại rồi thử lần nữa.',
+      };
+    }
+    if (error.status === 403) {
+      return {
+        title: 'Máy chủ từ chối yêu cầu',
+        detail: 'Tài khoản có thể đã bị khóa, hoặc địa chỉ trang này chưa được Core API cho phép.',
+      };
+    }
+    if (error.status === 429) {
+      return {
+        title: 'Thử quá nhiều lần',
+        detail: 'Hệ thống tạm khóa đăng nhập từ máy này. Đợi một phút rồi thử lại.',
+      };
+    }
+  }
+  return {
+    title: 'Không kết nối được máy chủ',
+    detail: 'Kiểm tra kết nối mạng hoặc trạng thái Core API rồi thử lại.',
+  };
+};
+
+interface AdminLoginFormProps {
+  onSuccess: () => void;
+}
+
+export const AdminLoginForm: React.FC<AdminLoginFormProps> = ({ onSuccess }) => {
+  const { signIn } = usePlatformSession();
+  const [identity, setIdentity] = useState('');
+  const [password, setPassword] = useState('');
+  const [remember, setRemember] = useState(true);
+  const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [failure, setFailure] = useState<LoginFailure | null>(null);
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setSubmitting(true);
+    setFailure(null);
+    try {
+      await signIn(identity.trim(), password, remember);
+      onSuccess();
+    } catch (error) {
+      setFailure(describeFailure(error));
+      setPassword('');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-7">
+      <div className="flex flex-col gap-2">
+        <h1 className="m-0 font-display text-3xl leading-9 font-bold text-ink">
+          Đăng nhập cổng quản trị
+        </h1>
+        <p className="m-0 text-sm leading-5 text-ink-muted">
+          Quản lý trang trại khách hàng, gói dịch vụ và hỗ trợ trên toàn nền tảng.
+        </p>
+      </div>
+
+      {failure && (
+        <div
+          role="alert"
+          className="flex gap-3 items-start py-3.5 px-4 rounded-2xl border border-danger/35 bg-danger/10 text-danger"
+        >
+          <AlertTriangle className="w-[18px] h-[18px] mt-px shrink-0" aria-hidden="true" />
+          <div className="flex flex-col gap-0.5">
+            <strong className="text-sm leading-5">{failure.title}</strong>
+            <span className="text-xs leading-4 font-medium text-ink">{failure.detail}</span>
+          </div>
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4 m-0">
+        <TextField
+          id="admin-identity"
+          label="Email hoặc tên đăng nhập"
+          autoComplete="username"
+          placeholder="admin@smartcattle.vn"
+          value={identity}
+          onChange={(e) => setIdentity(e.target.value)}
+          required
+          autoFocus
+        />
+        <TextField
+          id="admin-password"
+          label="Mật khẩu"
+          type={showPassword ? 'text' : 'password'}
+          autoComplete="current-password"
+          placeholder="Nhập mật khẩu"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          required
+          trailing={
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+              aria-pressed={showPassword}
+              className="flex p-1 rounded-lg text-ink-muted hover:text-ink cursor-pointer focus-visible:outline-2 focus-visible:outline-focus"
+            >
+              {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
+          }
+        />
+        <Checkbox
+          label="Ghi nhớ trên thiết bị này"
+          checked={remember}
+          onChange={(e) => setRemember(e.target.checked)}
+        />
+        <Button
+          type="submit"
+          variant="action"
+          block
+          disabled={submitting}
+          icon={<LogIn className="w-4 h-4" aria-hidden="true" />}
+          className="mt-2"
+        >
+          {submitting ? 'Đang đăng nhập…' : 'Đăng nhập'}
+        </Button>
+      </form>
+
+      <div className="flex items-center gap-2 pt-4 border-t border-line text-ink-muted text-xs leading-4 font-medium">
+        <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+        <span>
+          Chỉ dành cho tài khoản Quản trị nền tảng. Mọi lần đăng nhập đều được ghi nhật ký.
+        </span>
+      </div>
+    </div>
+  );
+};

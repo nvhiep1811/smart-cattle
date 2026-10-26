@@ -9,6 +9,8 @@ import com.smartcattle.core_service.domain.support.dto.SupportTicketDtos.Detail;
 import com.smartcattle.core_service.domain.support.dto.SupportTicketDtos.Category;
 import com.smartcattle.core_service.domain.support.dto.SupportTicketDtos.Priority;
 import com.smartcattle.core_service.domain.support.dto.SupportTicketWorkflowDtos.Message;
+import com.smartcattle.core_service.domain.support.dto.SupportTicketDtos.CloseReason;
+import com.smartcattle.core_service.domain.support.dto.SupportTicketWorkflowDtos.MessageKind;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
@@ -22,7 +24,9 @@ import org.springframework.stereotype.Repository;
 @RequiredArgsConstructor
 public class SupportTicketWorkflowRepository {
     private final JdbcTemplate jdbc;
-    private static final String MESSAGE_COLUMNS = "id,ticket_id,sender_user_id,content,sequence,created_at";
+    private static final String MESSAGE_COLUMNS = "id,ticket_id,sender_user_id,content,sequence,created_at,command_key";
+    /** Command-key prefix of the message a member's "Chưa ổn" writes; replies may not use it. */
+    public static final String REOPEN_KEY_PREFIX = "reopen:";
     public record State(UUID id, UUID farmId, UUID creator, Status status, UUID assignee, long version) { }
 
     public List<UUID> findOpeningMessageIds(UUID ticketId) {
@@ -59,22 +63,41 @@ public class SupportTicketWorkflowRepository {
     }
 
     public Message insertOpening(Detail ticket, String key) {
-        return jdbc.queryForObject("""
-                INSERT INTO support_ticket_messages(id,ticket_id,sender_user_id,command_key,content,sequence,command_scope)
-                VALUES (?,?,?,?,?,0,'OPENING') RETURNING id,ticket_id,sender_user_id,content,sequence,created_at
-                """, this::message,UUID.randomUUID(),ticket.id(),ticket.createdBy(),key,ticket.content());
+        return jdbc.queryForObject("INSERT INTO support_ticket_messages(id,ticket_id,sender_user_id,command_key,content,sequence,command_scope)"
+                + " VALUES (?,?,?,?,?,0,'OPENING') RETURNING " + MESSAGE_COLUMNS,
+                this::message,UUID.randomUUID(),ticket.id(),ticket.createdBy(),key,ticket.content());
     }
 
     public Message insertMessage(State before, UUID actor, String key, String content) {
         return jdbc.queryForObject("""
                 INSERT INTO support_ticket_messages(id,ticket_id,sender_user_id,command_key,content,sequence)
-                VALUES (?,?,?,?,?,?) RETURNING id,ticket_id,sender_user_id,content,sequence,created_at
+                VALUES (?,?,?,?,?,?) RETURNING id,ticket_id,sender_user_id,content,sequence,created_at,command_key
                 """, this::message, UUID.randomUUID(), before.id(), actor, key, content, before.version()+1);
     }
 
     public void updateAndAudit(State before, UUID actor, String action, Status status, UUID assignee) {
-        int changed = jdbc.update("UPDATE support_tickets SET status=?,assigned_admin_id=?,version=version+1,updated_at=CURRENT_TIMESTAMP WHERE id=? AND version=?",
-                status.name(), assignee, before.id(), before.version());
+        // Admin is the only other path that can close a ticket through a plain status change.
+        updateAndAudit(before, actor, action, status, assignee, status == Status.CLOSED ? CloseReason.ADMIN : null, null, null);
+    }
+
+    /** Status change with resolution bookkeeping; rating only applies to a member acceptance. */
+    public void updateAndAudit(State before, UUID actor, String action, Status status, UUID assignee,
+            CloseReason closeReason, Integer rating, String ratingComment) {
+        boolean closing = status == Status.CLOSED && before.status() != Status.CLOSED;
+        // resolved_at survives replies while RESOLVED and is kept on close (only RESOLVED can close), so the
+        // history still shows when it was solved; reopening clears it.
+        int changed = jdbc.update("""
+                UPDATE support_tickets SET status=?,assigned_admin_id=?,version=version+1,updated_at=CURRENT_TIMESTAMP,
+                    resolved_at=CASE WHEN ?='RESOLVED' THEN COALESCE(CASE WHEN status='RESOLVED' THEN resolved_at END, CURRENT_TIMESTAMP)
+                        WHEN ?='CLOSED' THEN resolved_at END,
+                    closed_at=CASE WHEN ? THEN CURRENT_TIMESTAMP ELSE closed_at END,
+                    close_reason=CASE WHEN ? THEN ? ELSE close_reason END,
+                    rating=CASE WHEN ? THEN ? ELSE rating END,
+                    rating_comment=CASE WHEN ? THEN ? ELSE rating_comment END
+                WHERE id=? AND version=?
+                """, status.name(), assignee, status.name(), status.name(),
+                closing, closing, closeReason == null ? null : closeReason.name(),
+                closing, rating, closing, ratingComment, before.id(), before.version());
         if (changed != 1) throw new AppException(ErrorCode.CONFLICT, "Ticket was changed by another request");
         jdbc.update("""
                 INSERT INTO support_ticket_audit_logs(id,ticket_id,farm_id,actor_id,action,from_version,to_version,detail)
@@ -103,13 +126,31 @@ public class SupportTicketWorkflowRepository {
                 before.category().name(), category.name(), before.priority().name(), priority.name());
     }
 
+    /** Locks due RESOLVED tickets (skipping ones a member is deciding on) and closes them as AUTO. */
+    public List<UUID> autoCloseDue(java.time.Duration window, int limit) {
+        List<State> due = jdbc.query("""
+                SELECT id,farm_id,created_by,status,assigned_admin_id,version FROM support_tickets
+                WHERE status='RESOLVED' AND resolved_at <= CURRENT_TIMESTAMP - make_interval(secs => ?)
+                ORDER BY resolved_at, id LIMIT ? FOR UPDATE SKIP LOCKED
+                """, (r,n) -> new State(r.getObject("id", UUID.class), r.getObject("farm_id", UUID.class),
+                        r.getObject("created_by", UUID.class), Status.valueOf(r.getString("status")),
+                        r.getObject("assigned_admin_id", UUID.class), r.getLong("version")),
+                (double) window.toSeconds(), limit);
+        for (State ticket : due) {
+            updateAndAudit(ticket, null, "AUTO_CLOSE", Status.CLOSED, ticket.assignee(), CloseReason.AUTO, null, null);
+        }
+        return due.stream().map(state -> state.id()).toList();
+    }
+
     public long count(UUID ticket) {
         return jdbc.queryForObject("SELECT count(*) FROM support_ticket_messages WHERE ticket_id=?", Long.class, ticket);
     }
 
     private Message message(ResultSet row, int number) throws SQLException {
+        MessageKind kind = row.getString("command_key").startsWith(REOPEN_KEY_PREFIX) ? MessageKind.REOPEN_REASON : MessageKind.REPLY;
+        // Files are attached by SupportTicketWorkflowService from the attachment bindings.
         return new Message(row.getObject("id", UUID.class), row.getObject("ticket_id", UUID.class),
                 row.getObject("sender_user_id", UUID.class), row.getString("content"), row.getLong("sequence"),
-                row.getTimestamp("created_at").toInstant());
+                row.getTimestamp("created_at").toInstant(), kind, List.of());
     }
 }

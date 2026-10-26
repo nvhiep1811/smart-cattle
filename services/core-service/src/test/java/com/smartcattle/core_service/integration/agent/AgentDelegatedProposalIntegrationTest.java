@@ -76,7 +76,7 @@ class AgentDelegatedProposalIntegrationTest extends DelegatedProposalTestDatabas
                 .header("Idempotency-Key", key).contentType("application/json").content(body)).andReturn().getResponse();
         assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(status);
         return json.reader().with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
-                .<JsonNode>readTree(response.getContentAsString()).path("data");
+                .readTree(response.getContentAsString()).path("data");
     }
     @Test void realStructuredEntryCreatesAndReplaysWithoutInferenceOrDomainMutation() throws Exception {
         var worker = worker(); UUID cattle = cattle(), key = UUID.randomUUID(); var args = arguments(cattle);

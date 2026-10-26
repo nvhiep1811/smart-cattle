@@ -40,7 +40,7 @@ class AiMeteredAgentIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         assertThat(counter("used")).isEqualTo(1);
         assertThat(counter("reserved")).isZero();
         assertThat(messages()).isEqualTo(2);
-        assertThat(message(key(), "Tư vấn chăm sóc", 403).path("code").asText()).isEqualTo("FEATURE_NOT_INCLUDED");
+        assertThat(message(key(), "Tư vấn chăm sóc", 403).path("code").asString()).isEqualTo("FEATURE_NOT_INCLUDED");
         verify(planner, times(1)).plan(anyString(), anyList());
     }
 
@@ -77,7 +77,7 @@ class AiMeteredAgentIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         policy(1, true);
         String key = key();
         var first = message(key, "Chăm sóc", 201).path("data");
-        assertThat(message(key(), "Việc khác", 409).path("code").asText()).isEqualTo("AI_USAGE_LIMIT_EXCEEDED");
+        assertThat(message(key(), "Việc khác", 409).path("code").asString()).isEqualTo("AI_USAGE_LIMIT_EXCEEDED");
         assertThat(message(key, "Chăm sóc", 201).path("data")).isEqualTo(first);
         assertThat(counter("used")).isEqualTo(1);
         verify(planner, times(1)).plan(anyString(), anyList());
@@ -98,7 +98,7 @@ class AiMeteredAgentIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         when(planner.plan(anyString(), anyList())).thenThrow(new AiProviderFailure(ErrorCode.SERVICE_UNAVAILABLE, AiFailureEvidence.UNKNOWN));
         String key = key();
         message(key, "Chăm sóc", 503);
-        assertThat(message(key, "Chăm sóc", 409).path("code").asText()).isEqualTo("AI_REQUEST_IN_PROGRESS");
+        assertThat(message(key, "Chăm sóc", 409).path("code").asString()).isEqualTo("AI_REQUEST_IN_PROGRESS");
         assertThat(counter("used")).isZero();
         assertThat(counter("reserved")).isEqualTo(1);
         assertThat(messages()).isEqualTo(2);
@@ -135,11 +135,11 @@ class AiMeteredAgentIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         jdbc.update("INSERT INTO farm_memberships(id,farm_id,user_id,farm_role,status) VALUES (?,?,?,'FIELD_WORKER','ACTIVE')",
                 UUID.randomUUID(), actor.farm(), account.user());
         Actor worker = new Actor(account.user(), actor.farm(), account.bearer());
-        String workerConversation = call(as(post("/agent/conversations"), worker), null, 201).at("/data/id").asText();
+        String workerConversation = call(as(post("/agent/conversations"), worker), null, 201).at("/data/id").asString();
         message(key(), "Chăm sóc", 201);
         var response = call(as(post("/agent/conversations/{id}/messages", workerConversation), worker)
                 .header("Idempotency-Key", key()), Map.of("content", "Chăm sóc"), 409);
-        assertThat(response.path("code").asText()).isEqualTo("AI_USAGE_LIMIT_EXCEEDED");
+        assertThat(response.path("code").asString()).isEqualTo("AI_USAGE_LIMIT_EXCEEDED");
         assertThat(counter("used")).isEqualTo(1);
         assertThat(counter("reserved")).isZero();
         verify(planner, times(1)).plan(anyString(), anyList());
@@ -149,7 +149,7 @@ class AiMeteredAgentIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         String key = key();
         var first = message(key, "  Chăm sóc  ", 201).path("data");
         assertThat(message(key, "Chăm sóc", 201).path("data")).isEqualTo(first);
-        String other = call(as(post("/agent/conversations"), actor), null, 201).at("/data/id").asText();
+        String other = call(as(post("/agent/conversations"), actor), null, 201).at("/data/id").asString();
         call(as(post("/agent/conversations/{id}/messages", other), actor).header("Idempotency-Key", key),
                 Map.of("content", "Chăm sóc"), 409);
         assertThat(counter("used")).isEqualTo(1);
@@ -160,8 +160,8 @@ class AiMeteredAgentIntegrationTest extends AiMeteredAgentHttpTestDatabase {
     @Test void missingReadResourceRemains404AndRetriesDoNotInvokePlannerAgain() throws Exception {
         when(planner.plan(anyString(), anyList())).thenReturn(new AgentIntent("cattle.get", UUID.randomUUID().toString(), null));
         String key = key();
-        assertThat(message(key, "Tra cứu bò", 404).path("code").asText()).isEqualTo("RESOURCE_NOT_FOUND");
-        assertThat(message(key, "Tra cứu bò", 404).path("code").asText()).isEqualTo("RESOURCE_NOT_FOUND");
+        assertThat(message(key, "Tra cứu bò", 404).path("code").asString()).isEqualTo("RESOURCE_NOT_FOUND");
+        assertThat(message(key, "Tra cứu bò", 404).path("code").asString()).isEqualTo("RESOURCE_NOT_FOUND");
         assertThat(counter("used")).isZero();
         assertThat(counter("reserved")).isZero();
         assertThat(messages()).isZero();

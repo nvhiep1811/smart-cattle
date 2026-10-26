@@ -46,6 +46,14 @@ Gửi JWT và `X-Farm-Id` của membership đang hoạt động cho mọi reques
 
 Các bản ghi thực tế đòi thời điểm và kết quả/số lượng/liều đã xảy ra, do người dùng cung cấp; không tự đánh dấu lịch hoàn tất. Kế hoạch xuất bán chỉ ước tính doanh thu khi có đủ cân nặng và đơn giá; không tự giả định. Core kiểm tra lại farm, quyền, phân công, trạng thái đối tượng ở các chặng; proposal chỉ thuộc người tạo và hết hạn sau 10 phút.
 
+## Danh sách cho sidebar và nhật ký (22/10/2026, cập nhật 25/10/2026)
+
+Route chỉ đọc, cùng JWT + `X-Farm-Id`, phân trang `page` (từ 0) và `size` (1–50, mặc định 20), trả `data={items,page{page,size,totalElements,totalPages}}`. Thiết kế: [spec](../superpowers/specs/2026-10-22-agent-history-lists-design.md).
+
+- Sidebar hội thoại dùng `GET /api/v1/agent/conversations` sẵn có của backend: chỉ `{id,farmId,createdAt,updatedAt}`, không có tiêu đề hay nội dung.
+- `GET /api/v1/agent/action-proposals?conversationId=&status=`: proposal của người gọi tạo từ hội thoại của chính họ (không gồm proposal MCP), `createdAt` mới nhất trước, mỗi dòng `{proposal,createdAt,decidedAt}` với `proposal` đúng shape của GET một proposal. Tắt cùng action route (`503` khi `APP_AGENT_ACTIONS_ENABLED=false`). `FIELD_WORKER` chỉ thấy `care_record.create`, `feeding_log.create`, `vaccination_record.create`, `growth_record.create`. `status` lọc theo trạng thái đã chiếu: proposal PENDING quá `expiresAt` thuộc `EXPIRED`, không thuộc `PENDING`; giá trị khác bốn trạng thái trả `400`.
+- Gợi ý FE: chấm "chờ duyệt" trên sidebar = `GET /agent/action-proposals?status=PENDING` rồi nhóm theo `proposal.conversationId`. Nhật ký hoạt động ghép tin nhắn (`kind`, `toolName`, `createdAt`) với `createdAt` / `decidedAt` / `executionResult.executedAt` của proposal. Lượt AI tháng đọc ở `GET /farms/{farmId}/subscription/entitlements` (`aiUsage.meters`), không có route riêng.
+
 ## Retry và lỗi
 
 - `POST /messages` và `POST /action-drafts` bắt buộc `Idempotency-Key`; khi mất response, chỉ retry cùng key và nội dung gốc. Replay thành công trả cùng kết quả/ID và không suy luận hoặc trừ lượt lần nữa. Route tạo proposal có cấu trúc không thuộc cơ chế inference key này: không tự retry khi mất response.

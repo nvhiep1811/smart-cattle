@@ -11,7 +11,10 @@ import com.smartcattle.core_service.common.paging.PageResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.smartcattle.core_service.config.properties.BarnAreaProperties;
 import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -21,6 +24,8 @@ public class CatalogService implements CatalogLookup {
     private final CatalogChangePublisher changes;
     private final FarmCommandGuard guard;
     private final CatalogRepository repo;
+    private final BarnAreaProperties areaProperties;
+    private final BarnSlotService slots;
     public BarnResponse barn(UUID farm,UUID id) { guard.authorize(farm,false); return repo.barn(farm,id); }
     public BatchResponse batch(UUID farm,UUID id) { guard.authorize(farm,false); return repo.batch(farm,id); }
     @Override public BarnResponse requireBarn(UUID farm,UUID id) { return barn(farm,id); }
@@ -34,18 +39,45 @@ public class CatalogService implements CatalogLookup {
     @Transactional
     public BarnResponse createBarn(UUID farm,CreateBarnRequest r) {
         UUID actor=guard.lock(farm,true);
-        var result=repo.createBarn(farm,new CreateBarnRequest(r.name(),r.capacity(),r.status()==null?BarnStatus.ACTIVE:r.status(),r.description()));
+        var setup=setup(r.capacity(),r.layout()==null?BarnLayout.GROUP_DEFAULT:r.layout());
+        var result=repo.createBarn(farm,r.name(),setup.capacity(),r.status()==null?BarnStatus.ACTIVE:r.status(),r.description(),setup.layout());
         changes.barn(actor,result); return result;
     }
     @Transactional
     public BarnResponse updateBarn(UUID farm,UUID id,UpdateBarnRequest r) {
         UUID actor=guard.lock(farm,true); var old=repo.barn(farm,id);
-        int capacity=r.capacity()==null?old.capacity():r.capacity();
+        BarnLayout layout=r.layout()==null?old.layout():r.layout();
+        // A new slotted layout derives its capacity; otherwise an omitted capacity keeps the current one.
+        Integer requested=r.capacity()!=null?r.capacity()
+                :r.layout()!=null&&r.layout().layoutType()!=BarnLayoutType.GROUP?null:Integer.valueOf(old.capacity());
+        var setup=setup(requested,layout);
         BarnStatus status=r.status()==null?old.status():r.status();
-        if(capacity<old.occupancy() || (status==BarnStatus.INACTIVE && old.occupancy()>0))
+        if(setup.capacity()<old.occupancy() || (status==BarnStatus.INACTIVE && old.occupancy()>0))
             throw new AppException(ErrorCode.CONFLICT,"Active occupancy prevents this barn change");
-        var result=repo.updateBarn(farm,id,name(r.name(),old.name()),capacity,status,r.description()==null?old.description():r.description());
+        slots.checkLayout(farm,id,setup.layout(),setup.capacity());
+        var result=repo.updateBarn(farm,id,name(r.name(),old.name()),setup.capacity(),status,
+                r.description()==null?old.description():r.description(),setup.layout());
+        slots.settle(farm,result);
         changes.barn(actor,result); return result;
+    }
+    /** Owners and field workers read the suggested area per head, in purpose order. */
+    public List<AreaNorm> areaNorms(UUID farm) {
+        guard.authorize(farm,false);
+        return Arrays.stream(BarnPurpose.values()).map(p->new AreaNorm(p,areaProperties.areaPerHead().get(p))).toList();
+    }
+    private record Setup(int capacity,BarnLayout layout) { }
+    /** Group housing keeps the entered capacity; tie-stall and pen barns hold rowCount × slotsPerRow. */
+    private static Setup setup(Integer capacity,BarnLayout l) {
+        if((l.lengthM()==null)!=(l.widthM()==null)) throw new AppException(ErrorCode.INVALID_INPUT,"lengthM and widthM go together");
+        if(l.layoutType()==BarnLayoutType.GROUP) {
+            if(l.rowCount()!=null||l.slotsPerRow()!=null) throw new AppException(ErrorCode.INVALID_INPUT,"Group housing has no rows or slots");
+            if(capacity==null) throw new AppException(ErrorCode.INVALID_INPUT,"capacity is required for group housing");
+            return new Setup(capacity,l);
+        }
+        if(l.rowCount()==null||l.slotsPerRow()==null) throw new AppException(ErrorCode.INVALID_INPUT,"rowCount and slotsPerRow are required");
+        int slots=l.rowCount()*l.slotsPerRow();
+        if(capacity!=null&&capacity!=slots) throw new AppException(ErrorCode.INVALID_INPUT,"capacity must equal rowCount × slotsPerRow");
+        return new Setup(slots,l);
     }
     @Transactional
     public BatchResponse createBatch(UUID farm,CreateBatchRequest r) {

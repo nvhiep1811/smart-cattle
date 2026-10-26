@@ -278,7 +278,7 @@ components:
         id: {type: string, format: uuid}
         source: {type: string, enum: [FARM_STATUS, SERVICE_PLAN, SUPPORT_TICKET, USER_STATUS, SUBSCRIPTION_ORDER, PAYMENT_EVENT, PAYMENT_APPLIED, SUBSCRIPTION_CHANGE, SUBSCRIPTION_CHANGE_APPLIED, SUBSCRIPTION_CANCELLATION, SUBSCRIPTION_CANCELLATION_RESOLVED, AGENT_ACTION]}
         targetId: {type: string, format: uuid}
-        actorId: {type: [string, 'null'], format: uuid, description: Null for provider-origin and automated milestones.}
+        actorId: {type: [string, 'null'], format: uuid, description: Null for provider-origin and automated milestones, such as SUPPORT_TICKET AUTO_CLOSE.}
         action: {type: string}
         createdAt: {type: string, format: date-time}
     ChangeFarmStatusRequest:

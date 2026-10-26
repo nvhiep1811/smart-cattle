@@ -1,6 +1,7 @@
 package com.smartcattle.core_service.domain.support.dto;
 
 import com.smartcattle.core_service.domain.attachment.api.AttachmentDtos.FileSummary;
+import com.smartcattle.core_service.domain.support.dto.SupportTicketDtos.MemberRole;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -25,8 +26,10 @@ public final class SupportConversationDtos {
     /** Exact pre-attachment canonical payload, including its field order. */
     public record LegacyContent(String content) { }
 
+    /** openedByName: display name, else username. openedByRole: null once the opener leaves the farm. */
     public record Conversation(UUID id, UUID farmId, UUID openedBy,
-            Instant createdAt, Instant updatedAt, long messageCount) { }
+            Instant createdAt, Instant updatedAt, long messageCount,
+            String openedByName, MemberRole openedByRole) { }
 
     public record Message(UUID id, UUID conversationId, UUID senderUserId,
             String content, long sequence, Instant createdAt, List<FileSummary> attachments) {

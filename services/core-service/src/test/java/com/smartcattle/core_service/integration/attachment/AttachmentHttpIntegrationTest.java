@@ -39,9 +39,9 @@ class AttachmentHttpIntegrationTest extends TicketAttachmentFixture {
         var intent=http(actor,post("/attachments/uploads").header("Idempotency-Key","intent")
                 .contentType(MediaType.APPLICATION_JSON).content(body));
         assertThat(intent.getResponse().getStatus()).isEqualTo(201);
-        UUID id=UUID.fromString(data(intent).path("id").asText());
-        assertThat(data(intent).path("uploadPath").asText()).isEqualTo("/api/v1/attachments/"+id+"/content");
-        assertThat(data(intent).path("statusPath").asText()).isEqualTo("/api/v1/attachments/"+id);
+        UUID id=UUID.fromString(data(intent).path("id").asString());
+        assertThat(data(intent).path("uploadPath").asString()).isEqualTo("/api/v1/attachments/"+id+"/content");
+        assertThat(data(intent).path("statusPath").asString()).isEqualTo("/api/v1/attachments/"+id);
         assertThat(data(intent).path("downloadPath").isNull()).isTrue();
         assertThat(http(actor,put("/attachments/{id}/content",id).contentType("image/png").content(bytes))
                 .getResponse().getStatus()).isEqualTo(202);
@@ -70,7 +70,7 @@ class AttachmentHttpIntegrationTest extends TicketAttachmentFixture {
         assertThat(response.getHeader("Content-Disposition")).startsWith("attachment;");
         var metadata=http(actor,get("/attachments/{id}",id));
         assertThat(metadata.getResponse().getStatus()).isEqualTo(200);
-        assertThat(data(metadata).path("downloadPath").asText()).isEqualTo("/api/v1/attachments/"+id+"/content");
+        assertThat(data(metadata).path("downloadPath").asString()).isEqualTo("/api/v1/attachments/"+id+"/content");
         assertThat(metadata.getResponse().getContentAsString()).doesNotContain("sha256","bucket","objectKey","https://");
     }
     @Test void adminReadsBoundCreateViaActualMessageButCannotPollUnboundDraft() throws Exception {
@@ -89,7 +89,7 @@ class AttachmentHttpIntegrationTest extends TicketAttachmentFixture {
         assertThat(http(other,get("/attachments/{id}",pending)).getResponse().getStatus()).isIn(403,404);
         var cancelled=http(actor,delete("/attachments/{id}",pending));
         assertThat(cancelled.getResponse().getStatus()).isEqualTo(200);
-        assertThat(data(cancelled).path("state").asText()).isEqualTo("DELETED");
+        assertThat(data(cancelled).path("state").asString()).isEqualTo("DELETED");
         UUID bound=boundOpening();
         assertThat(http(actor,delete("/attachments/{id}",bound)).getResponse().getStatus()).isIn(403,409);
     }
@@ -134,7 +134,7 @@ class AttachmentHttpIntegrationTest extends TicketAttachmentFixture {
         var result=http(actor,post("/attachment-drafts").header("Idempotency-Key","draft")
                 .contentType(MediaType.APPLICATION_JSON).content("{\"purpose\":\"SUPPORT_TICKET_CREATE\"}"));
         assertThat(result.getResponse().getStatus()).isEqualTo(201);
-        assertThat(data(result).path("id").asText()).isNotBlank();
+        assertThat(data(result).path("id").asString()).isNotBlank();
     }
     @Test void interruptedDownloadClosesStorageAndLeavesNoActorPermit() throws Exception {
         UUID id=boundOpening();
@@ -190,7 +190,7 @@ class AttachmentHttpIntegrationTest extends TicketAttachmentFixture {
         UUID pending=null;
         for(int i=0;i<10;i++) {
             var result=http(actor,post("/attachments/uploads").header("Idempotency-Key","intent-"+i).contentType(MediaType.APPLICATION_JSON).content(intent));
-            assertThat(result.getResponse().getStatus()).isEqualTo(201);pending=UUID.fromString(data(result).path("id").asText());
+            assertThat(result.getResponse().getStatus()).isEqualTo(201);pending=UUID.fromString(data(result).path("id").asString());
             assertThat(http(actor,post("/attachment-drafts").header("Idempotency-Key","draft-"+i).contentType(MediaType.APPLICATION_JSON)
                     .content("{\"purpose\":\"SUPPORT_TICKET_CREATE\"}")).getResponse().getStatus()).isEqualTo(201);
         }

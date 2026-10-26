@@ -59,7 +59,7 @@ class AttachmentNativeCorsIntegrationTest extends TicketAttachmentFixture {
             assertThat(failed.statusCode()).isEqualTo(503);
             assertThat(failed.headers().firstValue("Access-Control-Allow-Origin").orElse(null)).isEqualTo(ORIGIN);
             assertThat(failed.headers().firstValue("Content-Disposition")).isEmpty();
-            assertThat(json.readTree(failed.body()).path("code").asText()).isEqualTo("SERVICE_UNAVAILABLE");
+            assertThat(json.readTree(failed.body()).path("code").asString()).isEqualTo("SERVICE_UNAVAILABLE");
         }
         assertThat(redis.opsForZSet().size("attachment:download:"+actor.getId())).isIn(null,0L);
     }

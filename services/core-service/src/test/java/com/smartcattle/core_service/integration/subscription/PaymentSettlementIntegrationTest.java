@@ -562,12 +562,12 @@ class PaymentSettlementIntegrationTest {
 
     private long amountFor(List<RegionalStatsResponse.Item> items, String code) {
         return items.stream().filter(item -> code.equals(item.code()))
-                .mapToLong(RegionalStatsResponse.Item::subscriptionRevenueVnd).findFirst().orElse(0);
+                .mapToLong(item -> item.subscriptionRevenueVnd()).findFirst().orElse(0);
     }
 
     private long farmCountFor(List<RegionalStatsResponse.Item> items, String code) {
         return items.stream().filter(item -> code.equals(item.code()))
-                .mapToLong(RegionalStatsResponse.Item::totalFarms).findFirst().orElse(0);
+                .mapToLong(item -> item.totalFarms()).findFirst().orElse(0);
     }
 
     @Test void appliedSettlementDoesNotBlockTheNextSubscriptionOrder() {

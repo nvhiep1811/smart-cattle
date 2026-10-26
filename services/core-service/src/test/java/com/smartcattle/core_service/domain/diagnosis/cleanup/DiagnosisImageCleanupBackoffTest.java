@@ -14,7 +14,7 @@ class DiagnosisImageCleanupBackoffTest {
     @Test
     void usesExponentialRetryDelaysAndCapsAtOneHour() {
         assertThat(List.of(0, 1, 2, 3, 4, 5, 6, 7, 8).stream()
-            .map(backoff::delayAfterFailure))
+            .map(failures -> backoff.delayAfterFailure(failures)))
             .containsExactly(Duration.ofSeconds(30), Duration.ofMinutes(1), Duration.ofMinutes(2),
                 Duration.ofMinutes(4), Duration.ofMinutes(8), Duration.ofMinutes(16),
                 Duration.ofMinutes(32), Duration.ofHours(1), Duration.ofHours(1));

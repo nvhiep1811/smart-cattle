@@ -31,10 +31,10 @@ public class AgentActionDraftController {
                                             @PathVariable UUID conversationId, @RequestBody JsonNode body,
                                             @RequestHeader("Idempotency-Key") String requestKey) {
         if (body == null || !body.isObject() || body.size() != 1
-                || !body.has("content") || !body.path("content").isTextual()) {
+                || !body.has("content") || !body.path("content").isString()) {
             throw new AppException(ErrorCode.INVALID_INPUT, "Invalid action draft request");
         }
         return ApiResponse.success("SUCCESS", "Agent action draft", service.draft(
-                farmId, conversationId, body.path("content").asText(), requestKey));
+                farmId, conversationId, body.path("content").asString(), requestKey));
     }
 }

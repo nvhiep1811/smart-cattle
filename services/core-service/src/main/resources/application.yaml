@@ -58,6 +58,9 @@ spring:
   flyway:
     enabled: true
     baseline-on-migrate: false
+    # Branches merge migrations with interleaved versions (Phase 2's V52–V54 before Phase 3A's V48–V51).
+    # Apply a lower pending version instead of refusing to start; V55 stays a no-op on such databases.
+    out-of-order: true
 
 app:
   farm-creation:
@@ -143,6 +146,25 @@ app:
       enabled: ${NOTIFICATION_REMINDERS_ENABLED:true}
       lead-minutes: ${NOTIFICATION_REMINDERS_LEAD_MINUTES:30}
       scan-delay: ${NOTIFICATION_REMINDERS_SCAN_DELAY:PT5M}
+  barns:
+    # Suggested floor area per head (m²) by barn purpose for the barn setup screen. Placeholder values
+    # until a livestock adviser confirms them; purposes left out keep the defaults in BarnAreaProperties.
+    area-per-head:
+      FATTENING: 4.5
+      YOUNG_STOCK: 3.5
+      WEANED_CALF: 2.5
+      BREEDING: 5
+      PRE_SALE: 4
+      ISOLATION: 6
+      OTHER: 4.5
+  support:
+    active-limit: ${SUPPORT_ACTIVE_LIMIT:3}
+    daily-limit: ${SUPPORT_DAILY_LIMIT:5}
+    auto-close-after: ${SUPPORT_AUTO_CLOSE_AFTER:PT72H}
+    zone: ${SUPPORT_ZONE:Asia/Ho_Chi_Minh}
+    auto-close:
+      enabled: ${SUPPORT_AUTO_CLOSE_ENABLED:true}
+      scan-delay: ${SUPPORT_AUTO_CLOSE_SCAN_DELAY:PT5M}
   password-reset:
     url: ${PASSWORD_RESET_URL:http://localhost:5173/reset-password}
   r2:

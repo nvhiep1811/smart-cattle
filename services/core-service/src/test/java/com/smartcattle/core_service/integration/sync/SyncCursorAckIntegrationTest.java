@@ -116,7 +116,7 @@ class SyncCursorAckIntegrationTest {
         untouched(device);
         ack(user, device, issued.cursor()).andExpect(status().isOk()).andExpect(jsonPath("$.data.acknowledgedSequence").value(0));
         assertThat(jdbc.queryForList("SELECT expires_at FROM sync_cursors WHERE device_id=?", Timestamp.class, device))
-                .extracting(Timestamp::toInstant).contains(issued.expiresAt(), second.expiresAt());
+                .extracting(timestamp -> timestamp.toInstant()).contains(issued.expiresAt(), second.expiresAt());
     }
 
     @Test void ackAdvancesMonotonicallyAndAcceptsReplayOrLowerDeliveredCursor() throws Exception {

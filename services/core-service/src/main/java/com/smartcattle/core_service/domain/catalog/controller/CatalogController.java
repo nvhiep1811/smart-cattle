@@ -8,6 +8,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.http.HttpStatus;
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -21,6 +22,10 @@ public class CatalogController {
     @GetMapping("/barns")
     public ApiResponse<PageResponse<BarnResponse>> barns(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,
             @RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size) { return ok(service.barns(farm,page,size)); }
+    @GetMapping("/barns/area-norms")
+    public ApiResponse<List<AreaNorm>> areaNorms(@RequestHeader(value="X-Farm-Id",required=false) UUID farm) {
+        return ok(service.areaNorms(farm));
+    }
     @GetMapping("/barns/{id}")
     public ApiResponse<BarnResponse> barn(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id) { return ok(service.barn(farm,id)); }
     @PatchMapping("/barns/{id}")

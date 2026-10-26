@@ -62,9 +62,9 @@ class SupportAttachmentTransactionIntegrationTest extends SupportAttachmentFixtu
     @Test void databaseRejectsCrossConversationLinkEvenWithoutService() throws Exception {
         UUID file=ready(Purpose.SUPPORT_CONVERSATION_MESSAGE,parent,null);
         var other=create("other-parent","Help",null,List.of());
-        UUID conversation=UUID.fromString(data(other).path("id").asText());
+        UUID conversation=UUID.fromString(data(other).path("id").asString());
         var message=send(actor,conversation,"other-message","text",List.of());
-        UUID resource=UUID.fromString(data(message).path("id").asText());
+        UUID resource=UUID.fromString(data(message).path("id").asString());
         assertThatThrownBy(()->transactions.executeWithoutResult(status->{
             jdbc.update("INSERT INTO attachment_bindings(attachment_id,farm_id,purpose) VALUES (?,?,'SUPPORT_CONVERSATION_MESSAGE')",file,farm);
             jdbc.update("""

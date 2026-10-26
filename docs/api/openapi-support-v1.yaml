@@ -54,7 +54,27 @@ paths:
         '400': {$ref: '#/components/responses/InvalidInput'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
-        '409': {$ref: '#/components/responses/Conflict'}
+        '409':
+          description: Idempotency key reused with a different payload, or `code=SUPPORT_TICKET_QUOTA_EXCEEDED` when the member already has the maximum number of active tickets (OPEN, IN_PROGRESS, RESOLVED) in this farm or reached today's creation limit (local day, Asia/Ho_Chi_Minh). A replay of an accepted Idempotency-Key still returns its original 201.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /support-tickets/quota:
+    parameters:
+      - $ref: '#/components/parameters/FarmContext'
+    get:
+      tags: [Support]
+      operationId: getMySupportTicketQuota
+      summary: My ticket creation limits in the selected farm
+      responses:
+        '200':
+          description: Current usage and limits for the calling member.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TicketQuotaEnvelope'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '429': {$ref: '#/components/responses/RateLimited'}
         '503': {$ref: './openapi-attachments-v1.yaml#/components/responses/Unavailable'}
   /support-tickets/{id}:
@@ -131,7 +151,7 @@ paths:
       tags: [Support]
       operationId: acceptMySupportTicketResolution
       summary: Confirm the resolution and close my ticket
-      description: Only the creator may accept a RESOLVED ticket; CLOSED is terminal.
+      description: Only the creator may accept a RESOLVED ticket; CLOSED is terminal. An optional 1-5 rating and comment are stored with the closure and cannot be changed later. Tickets not confirmed within the auto-close window (72h by default) are closed by the server with closeReason AUTO and no rating.
       requestBody:
         required: true
         content:
@@ -187,6 +207,17 @@ paths:
         - name: status
           in: query
           schema: {$ref: '#/components/schemas/TicketStatus'}
+        - name: closeReason
+          in: query
+          schema: {$ref: '#/components/schemas/TicketCloseReason'}
+        - $ref: '#/components/parameters/ClosedFrom'
+        - $ref: '#/components/parameters/ClosedTo'
+        - name: q
+          in: query
+          description: >-
+            Case-insensitive text matched against the ticket title, the farm name and the ticket code
+            (the id without dashes; a leading `#` is ignored). `%` and `_` match literally. Max 100 characters.
+          schema: {type: string, maxLength: 100}
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Size'
       responses:
@@ -198,6 +229,46 @@ paths:
         '400': {$ref: '#/components/responses/InvalidInput'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /admin/support-tickets/stats:
+    get:
+      tags: [Support]
+      operationId: getSupportTicketStatsForAdmin
+      summary: Summarise closed tickets for platform administration
+      description: Counts tickets whose closedAt falls in [closedFrom, closedTo). Both bounds are optional.
+      parameters:
+        - name: farmId
+          in: query
+          schema: {type: string, format: uuid}
+        - $ref: '#/components/parameters/ClosedFrom'
+        - $ref: '#/components/parameters/ClosedTo'
+      responses:
+        '200':
+          description: Closed-ticket statistics.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TicketStatsEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /admin/support-tickets/{id}/events:
+    parameters:
+      - $ref: '#/components/parameters/TicketId'
+    get:
+      tags: [Support]
+      operationId: listSupportTicketEventsForAdmin
+      summary: List a support ticket's lifecycle steps
+      description: Status steps read from the audit log in order. Creation, replies and classification are not events.
+      responses:
+        '200':
+          description: Lifecycle events, oldest first.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TicketEventListEnvelope'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/TicketNotFound'}
         '429': {$ref: '#/components/responses/RateLimited'}
   /admin/support-tickets/{id}:
     parameters:
@@ -545,7 +616,7 @@ components:
       name: Idempotency-Key
       in: header
       required: true
-      description: 1–128 characters and not whitespace-only. Reuse the same key and payload when retrying an uncertain command response. Message commands also reject NUL characters in this header.
+      description: 1–128 characters and not whitespace-only. Reuse the same key and payload when retrying an uncertain command response. Message commands also reject NUL characters in this header. Ticket replies reject keys starting with `reopen:`, which the server reserves for "Chưa ổn".
       schema: {type: string, minLength: 1, maxLength: 128}
     TicketId:
       name: id
@@ -557,6 +628,16 @@ components:
       in: path
       required: true
       schema: {type: string, format: uuid}
+    ClosedFrom:
+      name: closedFrom
+      in: query
+      description: Inclusive lower bound on closedAt (ISO-8601 instant, e.g. 2026-09-01T00:00:00Z).
+      schema: {type: string, format: date-time}
+    ClosedTo:
+      name: closedTo
+      in: query
+      description: Exclusive upper bound on closedAt. Must be after closedFrom when both are given.
+      schema: {type: string, format: date-time}
     Page:
       name: page
       in: query
@@ -624,6 +705,13 @@ components:
     TicketPriority:
       type: string
       enum: [LOW, NORMAL, HIGH]
+    TicketCloseReason:
+      type: string
+      enum: [MEMBER_ACCEPTED, AUTO, ADMIN]
+    MemberRole:
+      type: string
+      enum: [FARM_OWNER, FIELD_WORKER]
+      description: The user's role in the farm (farm_memberships.farm_role).
     TicketStatus:
       type: string
       enum: [OPEN, IN_PROGRESS, RESOLVED, CLOSED]
@@ -661,6 +749,8 @@ components:
       required: [expectedVersion]
       properties:
         expectedVersion: {type: integer, format: int64, minimum: 0}
+        rating: {type: [integer, 'null'], minimum: 1, maximum: 5, description: Optional satisfaction score.}
+        comment: {type: [string, 'null'], maxLength: 1000, description: Optional; requires rating. Trimmed; blank becomes null.}
     ReopenTicketRequest:
       type: object
       required: [reason, expectedVersion]
@@ -713,7 +803,7 @@ components:
         expectedVersion: {type: integer, format: int64, minimum: 0}
     TicketSummary:
       type: object
-      required: [id, farmId, createdBy, title, category, priority, status, assignedAdminId, createdAt, updatedAt, version, lastMessageBy, lastMessageAt]
+      required: [id, farmId, createdBy, title, category, priority, status, assignedAdminId, createdAt, updatedAt, version, lastMessageBy, lastMessageAt, resolvedAt, autoCloseAt, closedAt, closeReason, createdByName, createdByRole, rating, acceptedAt, reopenCount, lastReopenedAt]
       properties:
         id: {type: string, format: uuid}
         farmId: {type: string, format: uuid}
@@ -728,20 +818,72 @@ components:
         version: {type: integer, format: int64}
         lastMessageBy: {type: [string, 'null'], enum: [MEMBER, ADMIN, null]}
         lastMessageAt: {type: [string, 'null'], format: date-time}
+        resolvedAt: {type: [string, 'null'], format: date-time, description: When the ticket was last resolved. Kept after it closes; cleared if the member or support reopens it.}
+        autoCloseAt: {type: [string, 'null'], format: date-time, description: When the server will close a RESOLVED ticket the member has not confirmed; null in other states.}
+        closedAt: {type: [string, 'null'], format: date-time}
+        closeReason: {type: [string, 'null'], enum: [MEMBER_ACCEPTED, AUTO, ADMIN, null]}
+        createdByName: {type: string, description: The creator's display name, else their username.}
+        createdByRole:
+          description: The creator's role in this farm; null once they no longer belong to it.
+          oneOf:
+            - $ref: '#/components/schemas/MemberRole'
+            - type: 'null'
+        rating: {type: [integer, 'null'], minimum: 1, maximum: 5, description: Only with closeReason MEMBER_ACCEPTED.}
+        acceptedAt: {type: [string, 'null'], format: date-time, description: When support first moved the ticket from OPEN to IN_PROGRESS.}
+        reopenCount: {type: integer, minimum: 0, description: How many times the creator sent the ticket back with "Chưa ổn".}
+        lastReopenedAt: {type: [string, 'null'], format: date-time}
     TicketDetail:
       allOf:
         - $ref: '#/components/schemas/TicketSummary'
         - type: object
-          required: [content, attachments]
+          required: [content, ratingComment, attachments]
           properties:
             content: {type: string}
+            ratingComment: {type: [string, 'null']}
             attachments:
               type: array
               items: {$ref: './openapi-attachments-v1.yaml#/components/schemas/FileSummary'}
               description: Opening files only, in submitted order. Legacy/text-only tickets return [].
+    TicketStats:
+      type: object
+      required: [closedCount, avgRating, avgHandleMinutes, byCloseReason]
+      properties:
+        closedCount: {type: integer, format: int64}
+        avgRating: {type: [number, 'null'], description: Mean of rated tickets, one decimal; null when none are rated.}
+        avgHandleMinutes: {type: [integer, 'null'], format: int64, description: Mean minutes from createdAt to closedAt, rounded; null with no closed tickets.}
+        byCloseReason:
+          type: object
+          required: [MEMBER_ACCEPTED, AUTO, ADMIN]
+          properties:
+            MEMBER_ACCEPTED: {type: integer, format: int64}
+            AUTO: {type: integer, format: int64}
+            ADMIN: {type: integer, format: int64}
+    TicketEvent:
+      type: object
+      required: [type, at, actorId, actorRole, reason, closeReason]
+      properties:
+        type: {type: string, enum: [ACCEPTED, RESOLVED, REOPENED, CLOSED, AUTO_CLOSED]}
+        at: {type: string, format: date-time}
+        actorId: {type: [string, 'null'], format: uuid, description: Null for SYSTEM.}
+        actorRole: {type: string, enum: [MEMBER, ADMIN, SYSTEM]}
+        reason: {type: [string, 'null'], description: The text the member sent with "Chưa ổn"; REOPENED only.}
+        closeReason:
+          description: CLOSED and AUTO_CLOSED only.
+          oneOf:
+            - $ref: '#/components/schemas/TicketCloseReason'
+            - type: 'null'
+    TicketQuota:
+      type: object
+      required: [activeCount, activeLimit, createdToday, dailyLimit, dailyResetsAt]
+      properties:
+        activeCount: {type: integer, format: int64, description: My OPEN, IN_PROGRESS and RESOLVED tickets in this farm.}
+        activeLimit: {type: integer}
+        createdToday: {type: integer, format: int64, description: Tickets I created in this farm since local midnight (Asia/Ho_Chi_Minh).}
+        dailyLimit: {type: integer}
+        dailyResetsAt: {type: string, format: date-time, description: Next local midnight as a UTC instant.}
     TicketMessage:
       type: object
-      required: [id, ticketId, senderUserId, content, sequence, createdAt, attachments]
+      required: [id, ticketId, senderUserId, content, sequence, createdAt, kind, attachments]
       properties:
         id: {type: string, format: uuid}
         ticketId: {type: string, format: uuid}
@@ -749,12 +891,13 @@ components:
         content: {type: string}
         sequence: {type: integer, format: int64, minimum: 0, description: Attached opening message uses sequence 0 without advancing ticket version; replies keep existing version-based sequence.}
         createdAt: {type: string, format: date-time}
+        kind: {type: string, enum: [REPLY, REOPEN_REASON], description: REOPEN_REASON is the text the member sent with "Chưa ổn".}
         attachments:
           type: array
           items: {$ref: './openapi-attachments-v1.yaml#/components/schemas/FileSummary'}
     Conversation:
       type: object
-      required: [id, farmId, openedBy, createdAt, updatedAt, messageCount]
+      required: [id, farmId, openedBy, createdAt, updatedAt, messageCount, openedByName, openedByRole]
       properties:
         id: {type: string, format: uuid}
         farmId: {type: string, format: uuid}
@@ -762,6 +905,12 @@ components:
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
         messageCount: {type: integer, format: int64}
+        openedByName: {type: string, description: The opener's display name, else their username.}
+        openedByRole:
+          description: The opener's role in this farm; null once they no longer belong to it.
+          oneOf:
+            - $ref: '#/components/schemas/MemberRole'
+            - type: 'null'
     ConversationMessage:
       type: object
       required: [id, conversationId, senderUserId, content, sequence, createdAt, attachments]
@@ -794,12 +943,30 @@ components:
               properties:
                 items: {type: array, items: {$ref: '#/components/schemas/TicketSummary'}}
                 page: {$ref: '#/components/schemas/PageMetadata'}
+    TicketQuotaEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/TicketQuota'}
     TicketDetailEnvelope:
       allOf:
         - $ref: '#/components/schemas/ApiResponse'
         - type: object
           properties:
             data: {$ref: '#/components/schemas/TicketDetail'}
+    TicketStatsEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/TicketStats'}
+    TicketEventListEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data: {type: array, items: {$ref: '#/components/schemas/TicketEvent'}}
     TicketMessageEnvelope:
       allOf:
         - $ref: '#/components/schemas/ApiResponse'

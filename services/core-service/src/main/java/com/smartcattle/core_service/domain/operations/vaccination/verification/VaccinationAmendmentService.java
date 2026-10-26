@@ -37,9 +37,10 @@ public class VaccinationAmendmentService {
             var row=sessions.get(farm,session,true);UUID actor=access.require(row);if(!access.owner())throw new AppException(ErrorCode.FORBIDDEN);
             available(row.version()==request.expectedVersion(),"Session version changed");
             Long previous=decisions.cohort(farm,session);
-            available(previous!=null&&row.status()!=SessionStatus.CANCELLED,"Amendment requires a non-cancelled frozen cohort");
+            if(previous==null)throw new AppException(ErrorCode.CONFLICT,"Amendment requires a non-cancelled frozen cohort");
+            available(row.status()!=SessionStatus.CANCELLED,"Amendment requires a non-cancelled frozen cohort");
             var added=unique(request.lateRecordIds());var extended=unique(request.extendedReviewRecordIds());
-            var prior=new HashSet<>(decisions.records(farm,session).stream().map(VaccinationDecisionRepository.ReviewRecord::id).toList());
+            var prior=new HashSet<>(decisions.records(farm,session).stream().map(record -> record.id()).toList());
             for(UUID id:added){valid(!prior.contains(id),"Late record is already in the cohort");repository.requireLate(farm,session,id);}
             var allowed=new HashSet<>(prior);allowed.addAll(added);
             valid(allowed.containsAll(extended),"Extended review must belong to the amended cohort");
@@ -56,7 +57,8 @@ public class VaccinationAmendmentService {
         });
     }
     private static Set<UUID> unique(List<UUID> ids) {
-        valid(ids!=null&&ids.size()<=50&&ids.stream().noneMatch(Objects::isNull),"Supply a bounded list of record IDs");
+        if(ids==null)throw new AppException(ErrorCode.INVALID_INPUT,"Supply a bounded list of record IDs");
+        valid(ids.size()<=50&&ids.stream().noneMatch(Objects::isNull),"Supply a bounded list of record IDs");
         var values=new HashSet<>(ids);valid(values.size()==ids.size(),"Duplicate record IDs are not allowed");return values;
     }
 }

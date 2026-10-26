@@ -15,7 +15,6 @@ import com.smartcattle.core_service.domain.auth.repository.UserRepository;
 import com.smartcattle.core_service.integration.attachment.AttachmentObjectStorage;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
-import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;

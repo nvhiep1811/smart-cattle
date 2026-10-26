@@ -12,6 +12,7 @@ import com.smartcattle.core_service.domain.support.dto.SupportTicketDtos.Status;
 import com.smartcattle.core_service.domain.support.dto.SupportTicketDtos.Summary;
 import com.smartcattle.core_service.domain.support.dto.SupportTicketWorkflowDtos.Accept;
 import com.smartcattle.core_service.domain.support.dto.SupportTicketWorkflowDtos.Reopen;
+import com.smartcattle.core_service.domain.support.dto.SupportTicketDtos.Quota;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -48,6 +49,12 @@ public class SupportTicketController {
             @RequestParam(required = false) Status status,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
         return ApiResponse.success("SUCCESS", "Support tickets", service.list(farm, status, page, size));
+    }
+
+    @GetMapping("/quota")
+    @RateLimit(limit = 120, keyPrefix = "support_read:")
+    public ApiResponse<Quota> quota(@RequestHeader(value = "X-Farm-Id", required = false) UUID farm) {
+        return ApiResponse.success("SUCCESS", "Support ticket quota", service.quota(farm));
     }
 
     @GetMapping("/{id}")

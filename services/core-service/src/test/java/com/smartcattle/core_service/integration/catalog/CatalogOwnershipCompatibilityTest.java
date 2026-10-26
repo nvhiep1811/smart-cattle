@@ -11,6 +11,8 @@ import com.smartcattle.core_service.domain.catalog.dto.CatalogDtos.BarnResponse;
 import com.smartcattle.core_service.domain.catalog.dto.CatalogDtos.BarnStatus;
 import com.smartcattle.core_service.domain.catalog.repository.CatalogRepository;
 import com.smartcattle.core_service.domain.catalog.service.CatalogService;
+import com.smartcattle.core_service.domain.catalog.service.BarnSlotService;
+import com.smartcattle.core_service.config.properties.BarnAreaProperties;
 import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
 import java.sql.ResultSet;
 import java.sql.Timestamp;
@@ -51,7 +53,7 @@ class CatalogOwnershipCompatibilityTest {
         var guard=mock(FarmCommandGuard.class);var repo=mock(CatalogRepository.class);
         var row=new BarnResponse(id,farm,"Barn",10,BarnStatus.ACTIVE,null,3,Instant.EPOCH,null);
         when(repo.barn(farm,id)).thenReturn(row);
-        CatalogLookup lookup=new CatalogService(mock(CatalogChangePublisher.class),guard,repo);
+        CatalogLookup lookup=new CatalogService(mock(CatalogChangePublisher.class),guard,repo,new BarnAreaProperties(null),mock(BarnSlotService.class));
         assertThat(lookup.requireBarn(farm,id)).isEqualTo(row);
         var ordered=inOrder(guard,repo);ordered.verify(guard).authorize(farm,false);ordered.verify(repo).barn(farm,id);
     }
@@ -63,6 +65,7 @@ class CatalogOwnershipCompatibilityTest {
             when(row.getObject("id",UUID.class)).thenReturn(id);
             when(row.getObject("farm_id",UUID.class)).thenReturn(farm);
             when(row.getString("status")).thenReturn("ACTIVE");
+            when(row.getString("layout_type")).thenReturn("GROUP");
             when(row.getTimestamp("created_at")).thenReturn(Timestamp.from(at));
             RowMapper<BarnResponse> mapper=call.getArgument(1);
             return List.of(mapper.mapRow(row,0));

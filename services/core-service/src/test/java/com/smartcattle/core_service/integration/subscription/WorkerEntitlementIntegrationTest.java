@@ -102,7 +102,7 @@ class WorkerEntitlementIntegrationTest {
         Actor a = owner(); policy(a, 1L);
         String first = username(), second = username();
         var results = concurrently(() -> create(a, first), () -> create(a, second));
-        assertThat(results.stream().map(MockHttpServletResponse::getStatus).toList()).containsExactlyInAnyOrder(201, 409);
+        assertThat(results.stream().map(response -> response.getStatus()).toList()).containsExactlyInAnyOrder(201, 409);
         assertThat(usage.count(a.farm(), Instant.now()).workerSeats()).isEqualTo(1);
         assertThat(countWorkers(a)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE username IN (?,?)", Long.class, first, second)).isEqualTo(1);
@@ -288,7 +288,7 @@ class WorkerEntitlementIntegrationTest {
         assertThat(status(a, second, false).getStatus()).isEqualTo(200);
         policy(a, 1L);
         var results = concurrently(() -> status(a, first, true), () -> status(a, second, true));
-        assertThat(results.stream().map(MockHttpServletResponse::getStatus).toList()).containsExactlyInAnyOrder(200, 409);
+        assertThat(results.stream().map(response -> response.getStatus()).toList()).containsExactlyInAnyOrder(200, 409);
         assertThat(usage.count(a.farm(), Instant.now()).workerSeats()).isEqualTo(1);
     }
 
@@ -407,8 +407,8 @@ class WorkerEntitlementIntegrationTest {
                 "password", "StrongPass!123", "farmName", name));
         assertThat(response.getStatus()).isEqualTo(201);
         JsonNode data = json.readTree(response.getContentAsString()).path("data");
-        Actor actor = new Actor(data.path("token").asText(), UUID.fromString(data.at("/user/memberships/0/farmId").asText()),
-                UUID.fromString(data.at("/user/id").asText()));
+        Actor actor = new Actor(data.path("token").asString(), UUID.fromString(data.at("/user/memberships/0/farmId").asString()),
+                UUID.fromString(data.at("/user/id").asString()));
         actors.add(actor); return actor;
     }
 
@@ -452,7 +452,7 @@ class WorkerEntitlementIntegrationTest {
     private Worker createWorker(Actor a) throws Exception {
         var response = create(a, username()); assertThat(response.getStatus()).isEqualTo(201);
         assertThat(response.getContentAsString()).doesNotContain("password", "temporaryPassword", "mustChangePassword", "token");
-        return pending(UUID.fromString(json.readTree(response.getContentAsString()).at("/data/id").asText()));
+        return pending(UUID.fromString(json.readTree(response.getContentAsString()).at("/data/id").asString()));
     }
     private Worker pending(UUID membership) {
         return jdbc.queryForObject("""

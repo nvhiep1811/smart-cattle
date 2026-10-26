@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.domain.support.service;
 
+import com.smartcattle.core_service.domain.support.SupportTicketPolicy;
 import com.smartcattle.core_service.domain.support.exception.SupportTicketNotFoundException;
 import com.smartcattle.core_service.domain.support.repository.SupportTicketRepository;
 import com.smartcattle.core_service.domain.support.repository.SupportTicketWorkflowRepository;
@@ -12,6 +13,7 @@ import com.smartcattle.core_service.domain.support.dto.SupportTicketDtos.CreateR
 import com.smartcattle.core_service.domain.support.dto.SupportTicketDtos.Detail;
 import com.smartcattle.core_service.domain.support.dto.SupportTicketDtos.Status;
 import com.smartcattle.core_service.domain.support.dto.SupportTicketDtos.Summary;
+import com.smartcattle.core_service.domain.support.dto.SupportTicketDtos.Quota;
 import jakarta.validation.Validator;
 import java.util.UUID;
 import java.util.HashSet;
@@ -33,6 +35,7 @@ public class SupportTicketService {
     private final SupportTicketRepository tickets;
     private final SupportTicketEmailPublisher emails;
     private final Validator validator;
+    private final SupportTicketPolicy policy;
     private final SupportTicketWorkflowRepository workflow;
     private final AttachmentBindings bindings;
     private final SupportTicketAttachmentService attachmentDetails;
@@ -49,8 +52,18 @@ public class SupportTicketService {
         CreateRequest normalized = new CreateRequest(request.title().strip(), request.content().strip(), request.category(), request.priority(),request.attachmentDraftId(),request.attachmentIds());
         Object canonical=hasFiles?normalized:new LegacyCreate(normalized.title(),normalized.content(),normalized.category(),normalized.priority());
         Caller caller=new Caller(creator,farm,AccessChannel.TENANT);
+        // execute() holds the farm row lock, so the quota check and insert are serialized per farm;
+        // an idempotent replay returns before the supplier and is never counted twice.
         Detail result=guard.execute(farm, false, "POST", "/support-tickets", key, canonical, Detail.class,
                 () -> {
+                    if (tickets.countActive(farm, creator) >= policy.activeLimit()) {
+                        throw new AppException(ErrorCode.SUPPORT_TICKET_QUOTA_EXCEEDED,
+                                "You already have " + policy.activeLimit() + " open support tickets");
+                    }
+                    if (tickets.countCreatedToday(farm, creator) >= policy.dailyLimit()) {
+                        throw new AppException(ErrorCode.SUPPORT_TICKET_QUOTA_EXCEEDED,
+                                "Daily limit of " + policy.dailyLimit() + " support tickets reached");
+                    }
                     Detail created = tickets.create(farm, creator, normalized);
                     if(hasFiles) {
                         var opening=workflow.insertOpening(created,key);
@@ -62,6 +75,13 @@ public class SupportTicketService {
                     return created;
                 });
         return attachmentDetails.detail(result,caller);
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public Quota quota(UUID farm) {
+        UUID creator = guard.authorize(farm, false);
+        return new Quota(tickets.countActive(farm, creator), policy.activeLimit(),
+                tickets.countCreatedToday(farm, creator), policy.dailyLimit(), tickets.nextLocalMidnight());
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)

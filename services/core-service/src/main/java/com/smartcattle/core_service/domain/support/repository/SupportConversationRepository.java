@@ -7,6 +7,7 @@ import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.support.dto.SupportConversationDtos.Content;
 import com.smartcattle.core_service.domain.support.dto.SupportConversationDtos.Conversation;
 import com.smartcattle.core_service.domain.support.dto.SupportConversationDtos.Message;
+import com.smartcattle.core_service.domain.support.dto.SupportTicketDtos.MemberRole;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
@@ -20,7 +21,11 @@ import org.springframework.stereotype.Repository;
 @RequiredArgsConstructor
 public class SupportConversationRepository {
     private static final String CONVERSATION_COLUMNS =
-            "id,farm_id,opened_by,created_at,updated_at,last_sequence";
+            "id,farm_id,opened_by,created_at,updated_at,last_sequence,"
+            + "(SELECT COALESCE(NULLIF(btrim(u.display_name),''),u.username) FROM users u"
+            + " WHERE u.id=support_conversations.opened_by) AS opened_by_name,"
+            + "(SELECT m.farm_role FROM farm_memberships m WHERE m.farm_id=support_conversations.farm_id"
+            + " AND m.user_id=support_conversations.opened_by) AS opened_by_role";
     private static final String MESSAGE_COLUMNS =
             "id,conversation_id,sender_user_id,content,sequence,created_at";
 
@@ -142,7 +147,12 @@ public class SupportConversationRepository {
     private Conversation conversation(ResultSet row, int number) throws SQLException {
         return new Conversation(row.getObject("id", UUID.class), row.getObject("farm_id", UUID.class),
                 row.getObject("opened_by", UUID.class), row.getTimestamp("created_at").toInstant(),
-                row.getTimestamp("updated_at").toInstant(), row.getLong("last_sequence"));
+                row.getTimestamp("updated_at").toInstant(), row.getLong("last_sequence"),
+                row.getString("opened_by_name"), role(row.getString("opened_by_role")));
+    }
+
+    private static MemberRole role(String value) {
+        return value == null ? null : MemberRole.valueOf(value);
     }
 
     private Message message(ResultSet row, int number) throws SQLException {

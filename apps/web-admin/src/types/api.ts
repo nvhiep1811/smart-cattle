@@ -1,0 +1,34 @@
+// Core API contracts — docs/api/openapi-core-v1.yaml (ApiResponse, AuthResponse, User).
+
+export interface ApiResponse<T> {
+  success: boolean;
+  code: string;
+  message: string;
+  data: T;
+}
+
+export type PlatformRole = 'SUPER_ADMIN';
+export type FarmRole = 'FARM_OWNER' | 'FIELD_WORKER';
+
+export interface FarmMembershipSummary {
+  farmId: string;
+  role: FarmRole;
+  status: 'ACTIVE' | 'DISABLED';
+}
+
+export interface ApiUser {
+  id: string;
+  username: string;
+  email: string;
+  displayName?: string;
+  platformRole: PlatformRole | null;
+  hasPasskey: boolean;
+  memberships?: FarmMembershipSummary[];
+}
+
+export interface AuthResponse {
+  token: string;
+  refreshToken: string;
+  tokenType: string;
+  user: ApiUser;
+}

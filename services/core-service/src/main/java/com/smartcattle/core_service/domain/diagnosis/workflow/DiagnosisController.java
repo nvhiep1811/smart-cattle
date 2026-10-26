@@ -1,11 +1,13 @@
 package com.smartcattle.core_service.domain.diagnosis.workflow;
 
 import com.smartcattle.core_service.domain.diagnosis.image.DiagnosisImageDownloadService;
+import com.smartcattle.core_service.domain.diagnosis.api.DiagnosisLesionDtos;
 
 import com.smartcattle.core_service.common.ApiResponse;
 import com.smartcattle.core_service.common.annotation.RateLimit;
 import com.smartcattle.core_service.common.paging.PageResponse;
 import lombok.RequiredArgsConstructor;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
@@ -23,6 +25,7 @@ import static com.smartcattle.core_service.domain.diagnosis.api.DiagnosisDtos.*;
 public class DiagnosisController {
     private final DiagnosisService service;
     private final DiagnosisImageDownloadService images;
+    private final DiagnosisMediaService media;
 
     @GetMapping("/{id}/image")
     @RateLimit(limit=30,keyPrefix="diagnosis_image:",actorScoped=true)
@@ -58,6 +61,15 @@ public class DiagnosisController {
         @RequestParam(defaultValue = "0") int page,
         @RequestParam(defaultValue = "20") int size) {
         return ok(service.history(farm, cattleId, page, size));
+    }
+
+    /** Where on the animal the scan was taken: tapped on the cow's side view in the field app. */
+    @PutMapping("/{id}/location")
+    public ApiResponse<DiagnosisLesionDtos.LocatedScan> locate(
+        @RequestHeader(value = "X-Farm-Id", required = false) UUID farm,
+        @PathVariable UUID id,
+        @Valid @RequestBody DiagnosisLesionDtos.LocationRequest request) {
+        return ok(media.locate(farm, id, request));
     }
 
     private static <T> ApiResponse<T> ok(T data) {

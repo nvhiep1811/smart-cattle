@@ -68,7 +68,7 @@ public class AiResultEvidenceReader {
                     || root.get("processingTimeMs") == null || !root.get("processingTimeMs").isNumber()
                     || root.get("isHealthy") == null || !root.get("isHealthy").isBoolean()) return false;
             for (String field : new String[]{"predictedLabel", "modelVersion", "diseaseName", "description", "disclaimer"}) {
-                if (root.get(field) == null || !root.get(field).isTextual()) return false;
+                if (root.get(field) == null || !root.get(field).isString()) return false;
             }
             var result = json.readValue(body, VisionResult.class);
             return result != null && result.predictedLabel() != null && Double.isFinite(result.confidence())

@@ -126,7 +126,7 @@ class FarmWorkerManagementIntegrationTest {
                 .andExpect(jsonPath("$.data.password").doesNotExist())
                 .andExpect(jsonPath("$.data.token").doesNotExist())
                 .andReturn().getResponse().getContentAsString();
-        UUID membershipId = UUID.fromString(json.readTree(body).path("data").path("id").asText());
+        UUID membershipId = UUID.fromString(json.readTree(body).path("data").path("id").asString());
         em.flush();
         em.clear();
         assertThat(users.findByEmail(email)).isPresent();
@@ -173,7 +173,7 @@ class FarmWorkerManagementIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.user.mustChangePassword").doesNotExist())
                 .andReturn().getResponse().getContentAsString();
-        String bearer = "Bearer " + json.readTree(login).path("data").path("token").asText();
+        String bearer = "Bearer " + json.readTree(login).path("data").path("token").asString();
         mvc.perform(get("/farms/{farmId}", farm.getId()).header("Authorization", bearer))
                 .andExpect(status().isOk());
     }
@@ -231,7 +231,7 @@ class FarmWorkerManagementIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.user.mustChangePassword").doesNotExist())
                 .andReturn().getResponse().getContentAsString();
-        String token = "Bearer " + json.readTree(login).path("data").path("token").asText();
+        String token = "Bearer " + json.readTree(login).path("data").path("token").asString();
         mvc.perform(get("/farms/{farmId}", farm.getId()).header("Authorization", token))
                 .andExpect(status().isOk());
     }
@@ -248,7 +248,7 @@ class FarmWorkerManagementIntegrationTest {
                         .header("Authorization", bearer(owner)).header("X-Farm-Id", farm.getId())
                         .contentType(APPLICATION_JSON).content(newWorker(username, email)))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
-        UUID membershipId = UUID.fromString(json.readTree(response).path("data").path("id").asText());
+        UUID membershipId = UUID.fromString(json.readTree(response).path("data").path("id").asString());
         String oldToken = invitationToken(email);
         String oldKey = jdbc.queryForObject("""
                 SELECT email_key FROM farm_worker_invitations WHERE membership_id=? AND status='PENDING'

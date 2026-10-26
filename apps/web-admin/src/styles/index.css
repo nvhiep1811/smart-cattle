@@ -1,0 +1,222 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Be Vietnam Pro', 'Plus Jakarta Sans',
+    'Inter', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --font-display:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Be Vietnam Pro', 'Plus Jakarta Sans',
+    'Inter', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --font-mono: 'SF Mono', 'JetBrains Mono', Menlo, Monaco, Consolas, monospace;
+
+  /* Marketing palette (primitive, fixed in both themes): the landing page and its auth forms run
+     their own light/dark switch, so they must not follow the app's semantic tokens. */
+  --color-mkt-lime: #a3e635;
+  --color-mkt-lime-soft: #bef264;
+  --color-mkt-green: #00875a;
+  --color-mkt-green-hover: #00704a;
+  --color-mkt-green-deep: #064e3b;
+  --color-mkt-ink: #111827;
+  --color-mkt-black: #0a0a0a;
+  --color-mkt-muted: #6e6e73;
+  --color-mkt-mist: #f8faf8;
+  --color-mkt-mist-2: #f1f4f1;
+  --color-mkt-snow: #f2f4f3;
+  --color-night-950: #040805;
+  --color-night-900: #060c08;
+  --color-night-875: #08120c;
+  --color-night-850: #0a1710;
+  --color-night-800: #0d2217;
+  --color-night-750: #0f261a;
+  --color-night-700: #122e1f;
+  --color-night-650: #162e20;
+  --color-night-600: #163322;
+  --color-night-550: #193324;
+  --color-night-500: #234d34;
+  --color-night-450: #235337;
+  --color-night-400: #2e5e43;
+
+  /* SmartCattle Design System tokens (light theme) — https://claude.ai/artifact/VJz5MGZmgN33jbLrwEo1np */
+  --color-brand: #00875a;
+  --color-on-brand: #ffffff;
+  --color-brand-hover: #00704a;
+  --color-brand-soft: #d8f1e3;
+  --color-brand-ink: #00704a;
+  --color-ground: #f8faf8;
+  --color-surface: #ffffff;
+  --color-surface-sunken: #f1f4f1;
+  --color-field: #fafafa;
+  --color-ink: #111827;
+  --color-ink-muted: #6e6e73;
+  --color-ink-placeholder: #a1a1aa;
+  --color-line: #e4e4e7;
+  --color-line-strong: #d4d4d8;
+  --color-action: #111827;
+  --color-action-hover: #000000;
+  --color-on-action: #ffffff;
+  --color-focus: #00875a;
+  --color-night-950: #060c08;
+  --color-success: #065f46;
+  --color-warning: #92400e;
+  --color-danger: #be123c;
+  --color-info: #115e59;
+  /* Farm portal navigation column. */
+  --color-nav: #006644;
+  --color-nav-active-ink: #00664a;
+  --radius-shell: 36px;
+  --shadow-shell: 0 25px 50px -12px rgba(2, 44, 34, 0.1);
+}
+
+/* Dark theme (farm portal, "moss"): the same tokens redefined, so components need no dark: variants. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+.dark {
+  color-scheme: dark;
+  --color-brand: #10b981;
+  --color-on-brand: #03170f;
+  --color-brand-hover: #34d399;
+  --color-brand-soft: #0f2a1f;
+  --color-brand-ink: #34d399;
+  --color-ground: #090d0b;
+  --color-surface: #111714;
+  --color-surface-sunken: #1a211d;
+  --color-field: #0d1310;
+  --color-ink: #f4f4f5;
+  --color-ink-muted: #a1a1aa;
+  --color-ink-placeholder: #71717a;
+  --color-line: #27272a;
+  --color-line-strong: #3f3f46;
+  --color-action: #f4f4f5;
+  --color-action-hover: #ffffff;
+  --color-on-action: #111827;
+  --color-focus: #34d399;
+  --color-success: #34d399;
+  --color-warning: #fbbf24;
+  --color-danger: #fb7185;
+  --color-info: #38bdf8;
+  --color-nav: #0b2a1f;
+  --color-nav-active-ink: #065f46;
+}
+
+@layer base {
+  html {
+    @apply min-h-full;
+  }
+
+  body {
+    @apply m-0 min-h-screen w-full font-sans antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  #root {
+    @apply min-h-screen w-full;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-apple-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.028em;
+  }
+}
+
+@keyframes laserScan {
+  0% {
+    top: 0%;
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    top: 100%;
+    opacity: 0;
+  }
+}
+
+@keyframes pulseGlow {
+  0%,
+  100% {
+    opacity: 0.4;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.05);
+  }
+}
+
+@keyframes floatSlow {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes shimmerSweep {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes radarRotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-laser-scan {
+  animation: laserScan 3.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+.animate-pulse-glow {
+  animation: pulseGlow 4s ease-in-out infinite;
+}
+.animate-float-slow {
+  animation: floatSlow 6s ease-in-out infinite;
+}
+.animate-shimmer-sweep {
+  background-size: 200% auto;
+  animation: shimmerSweep 3s linear infinite;
+}
+.animate-radar {
+  animation: radarRotate 4s linear infinite;
+}
+
+.glass-cyber-dark {
+  background: rgba(8, 18, 12, 0.75);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid rgba(163, 230, 53, 0.2);
+}
+
+.glass-cyber-light {
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid rgba(0, 135, 90, 0.2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

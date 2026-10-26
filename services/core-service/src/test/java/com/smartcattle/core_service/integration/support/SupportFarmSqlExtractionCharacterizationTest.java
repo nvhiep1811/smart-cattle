@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.integration.support;
 
+import com.smartcattle.core_service.domain.support.SupportTicketPolicy;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.common.tenant.TenantAccessPolicy;
@@ -124,7 +125,7 @@ class SupportFarmSqlExtractionCharacterizationTest {
     @Test void creationAndUpdatesPreserveEmailDedupeKeysRecipientsAndPayloads() {
         jdbc.rows = List.of("creator@example.test");
         EmailOutboxService outbox = mock(EmailOutboxService.class);
-        SupportTicketEmailPublisher service = new SupportTicketEmailPublisher(new SupportTicketRepository(jdbc), outbox, emailProperties("support@example.test"));
+        SupportTicketEmailPublisher service = new SupportTicketEmailPublisher(new SupportTicketRepository(jdbc, new SupportTicketPolicy(3, 5, java.time.Duration.ofHours(72), "Asia/Ho_Chi_Minh")), outbox, emailProperties("support@example.test"));
         service.created(TICKET);
         service.adminUpdated(TICKET, "reply:message-id", "ADMIN_REPLY");
         service.adminUpdated(TICKET, "status:9", "RESOLVED");
@@ -149,7 +150,7 @@ class SupportFarmSqlExtractionCharacterizationTest {
 
     @Test void missingEligibleCreatorStillNotifiesPlatformButNeverSendsUpdate() {
         EmailOutboxService outbox = mock(EmailOutboxService.class);
-        SupportTicketEmailPublisher service = new SupportTicketEmailPublisher(new SupportTicketRepository(jdbc), outbox, emailProperties("support@example.test"));
+        SupportTicketEmailPublisher service = new SupportTicketEmailPublisher(new SupportTicketRepository(jdbc, new SupportTicketPolicy(3, 5, java.time.Duration.ofHours(72), "Asia/Ho_Chi_Minh")), outbox, emailProperties("support@example.test"));
         service.created(TICKET);
         service.adminUpdated(TICKET, "status:1", "IN_PROGRESS");
         ArgumentCaptor<EmailTemplateRequest> request = ArgumentCaptor.forClass(EmailTemplateRequest.class);
@@ -161,7 +162,7 @@ class SupportFarmSqlExtractionCharacterizationTest {
 
     @Test void blankPlatformAddressAndMissingCreatorEnqueueNothing() {
         EmailOutboxService outbox = mock(EmailOutboxService.class);
-        new SupportTicketEmailPublisher(new SupportTicketRepository(jdbc), outbox, emailProperties(" ")).created(TICKET);
+        new SupportTicketEmailPublisher(new SupportTicketRepository(jdbc, new SupportTicketPolicy(3, 5, java.time.Duration.ofHours(72), "Asia/Ho_Chi_Minh")), outbox, emailProperties(" ")).created(TICKET);
         verifyNoInteractions(outbox);
         assertThat(jdbc.calls).containsExactly(new QueryCall(EMAIL_SQL, List.of(TICKET)));
     }
@@ -230,7 +231,8 @@ class SupportFarmSqlExtractionCharacterizationTest {
 
     private static Detail ticket() {
         return new Detail(TICKET, FARM, USER, "Title", "Content", Category.TECHNICAL, Priority.NORMAL, Status.OPEN,
-                null, Instant.parse("2026-01-01T00:00:00Z"), Instant.parse("2026-01-02T00:00:00Z"), 3, null, null);
+                null, Instant.parse("2026-01-01T00:00:00Z"), Instant.parse("2026-01-02T00:00:00Z"), 3, null, null,
+                null, null, null, null, null, null, null, null, null, 0, null, List.of());
     }
 
     private static EmailProperties emailProperties(String supportTo) {

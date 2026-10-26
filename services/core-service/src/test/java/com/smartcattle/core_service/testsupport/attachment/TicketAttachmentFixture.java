@@ -24,7 +24,7 @@ public abstract class TicketAttachmentFixture extends SupportAttachmentFixture {
     protected UUID ticket() throws Exception {
         var result=createTicket(UUID.randomUUID().toString(),"Help",null,null);
         assertThat(result.getResponse().getStatus()).isEqualTo(201);
-        return UUID.fromString(data(result).path("id").asText());
+        return UUID.fromString(data(result).path("id").asString());
     }
     protected MvcResult reply(User user,UUID ticket,String key,String content,List<UUID> ids) throws Exception {
         return postAs(user,(user==admin?"/admin":"")+"/support-tickets/"+ticket+"/messages",key,content,null,ids);

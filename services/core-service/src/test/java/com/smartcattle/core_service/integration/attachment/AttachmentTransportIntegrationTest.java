@@ -51,7 +51,7 @@ class AttachmentTransportIntegrationTest extends TicketAttachmentFixture {
                 assertThat(blocked.closing.await(3,TimeUnit.SECONDS)).as("deadline must actually close the source").isTrue();
                 var failed=response.get(3,TimeUnit.SECONDS);
                 assertThat(failed.statusCode()).isEqualTo(503);
-                assertThat(json.readTree(failed.body()).path("code").asText()).isEqualTo("SERVICE_UNAVAILABLE");
+                assertThat(json.readTree(failed.body()).path("code").asString()).isEqualTo("SERVICE_UNAVAILABLE");
                 assertThat(failed.headers().firstValue("Content-Disposition")).isEmpty();
                 assertThat(blocked.closed.get()).isEqualTo(1);
                 assertReleased();

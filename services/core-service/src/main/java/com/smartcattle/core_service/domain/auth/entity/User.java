@@ -24,7 +24,8 @@ public class User {
     @Column(nullable = false, unique = true)
     private String username;
 
-    @Column(nullable = false, unique = true)
+    /** Optional for field workers, who sign in with their phone number (V91). */
+    @Column(unique = true)
     private String email;
 
     @Column(nullable = false)

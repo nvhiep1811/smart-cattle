@@ -163,8 +163,8 @@ public class ActionPayloadCodec {
     private String string(JsonNode body, String name) {
         JsonNode value = body.get(name);
         if (value == null || value.isNull()) return null;
-        if (!value.isTextual()) throw invalid();
-        return value.asText();
+        if (!value.isString()) throw invalid();
+        return value.asString();
     }
 
     private AppException invalid() {

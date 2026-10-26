@@ -27,7 +27,7 @@ class AttachmentDownloadSlotsIntegrationTest {
             for(int i=0;i<8;i++) { UUID id=UUID.randomUUID();owners.add(id);held.add(slots.acquire(id)); }
             assertThatThrownBy(()->slots.acquire(UUID.randomUUID())).isInstanceOfSatisfying(AppException.class,
                     error->assertThat(error.getErrorCode()).isEqualTo(ErrorCode.TOO_MANY_REQUESTS));
-        } finally { held.forEach(AttachmentDownloadSlots.Permit::close); }
+        } finally { held.forEach(permit -> permit.close()); }
         for(UUID id:owners) assertThat(redis.opsForZSet().size("attachment:download:"+id)).isIn(null,0L);
     }
     @Test void closedPermitCannotContinueStreaming() {

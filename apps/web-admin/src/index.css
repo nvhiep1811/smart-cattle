@@ -1,123 +1,129 @@
-@import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Fira+Sans:wght@300;400;500;600;700&display=swap');
+@import 'tailwindcss';
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@theme {
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro', 'Inter', 'Helvetica Neue',
+    Helvetica, Arial, sans-serif;
+  --font-display:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro', 'Inter', 'Helvetica Neue',
+    Helvetica, Arial, sans-serif;
+  --font-mono: 'SF Mono', 'JetBrains Mono', Menlo, Monaco, Consolas, monospace;
+}
 
-:root {
-  /* UI/UX Pro Max - Organic Biophilic Color Palette */
-  --color-primary: #15803d;
-  --color-on-primary: #ffffff;
-  --color-secondary: #22c55e;
-  --color-accent: #a16207;
-  --color-background: #f0fdf4;
-  --color-foreground: #14532d;
-  --color-muted: #e8f0f1;
-  --color-border: #bbf7d0;
-  --color-destructive: #dc2626;
-  --color-ring: #15803d;
-
-  --text: #14532d;
-  --text-h: #052e16;
-  --bg: #f0fdf4;
-  --card-bg: #ffffff;
-  --border: #bbf7d0;
-  --code-bg: #dcfce7;
-  --accent: #a16207;
-  --accent-bg: rgba(161, 98, 7, 0.1);
-  --accent-border: rgba(161, 98, 7, 0.4);
-  --shadow: 0 4px 6px -1px rgba(21, 128, 61, 0.08), 0 2px 4px -2px rgba(21, 128, 61, 0.05);
-  --shadow-hover: 0 10px 15px -3px rgba(21, 128, 61, 0.12), 0 4px 6px -4px rgba(21, 128, 61, 0.08);
-
-  --sans: 'Fira Sans', system-ui, -apple-system, sans-serif;
-  --heading: 'Fira Sans', system-ui, -apple-system, sans-serif;
-  --mono: 'Fira Code', ui-monospace, Consolas, monospace;
-
-  font: 16px/150% var(--sans);
-  letter-spacing: 0.15px;
-  color-scheme: light dark;
-  color: var(--text);
-  background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  width: 100%;
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-background: #052e16;
-    --color-foreground: #f0fdf4;
-    --text: #dcfce7;
-    --text-h: #ffffff;
-    --bg: #052e16;
-    --card-bg: #14532d;
-    --border: #15803d;
-    --code-bg: #166534;
-    --accent: #eab308;
-    --accent-bg: rgba(234, 179, 8, 0.15);
-    --accent-border: rgba(234, 179, 8, 0.5);
-    --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.4), 0 2px 4px -2px rgba(0, 0, 0, 0.3);
-    --shadow-hover: 0 10px 15px -3px rgba(0, 0, 0, 0.5), 0 4px 6px -4px rgba(0, 0, 0, 0.4);
-  }
-}
-
-#root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-}
-
+/* Apple typography signature styles */
 h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
+h2,
+h3,
+h4,
+.font-apple-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.028em;
 }
 
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
+/* ================= FUTURISTIC & APPLE KEYNOTE ANIMATIONS ================= */
+
+@keyframes laserScan {
+  0% {
+    top: 0%;
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    top: 100%;
+    opacity: 0;
   }
 }
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
+
+@keyframes pulseGlow {
+  0%,
+  100% {
+    opacity: 0.4;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.05);
   }
 }
-p {
-  margin: 0;
+
+@keyframes floatSlow {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
 }
 
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
+@keyframes shimmerSweep {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
 }
 
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
+@keyframes radarRotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-laser-scan {
+  animation: laserScan 3.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.animate-pulse-glow {
+  animation: pulseGlow 4s ease-in-out infinite;
+}
+
+.animate-float-slow {
+  animation: floatSlow 6s ease-in-out infinite;
+}
+
+.animate-shimmer-sweep {
+  background-size: 200% auto;
+  animation: shimmerSweep 3s linear infinite;
+}
+
+.animate-radar {
+  animation: radarRotate 4s linear infinite;
+}
+
+/* Glassmorphism helpers */
+.glass-cyber-dark {
+  background: rgba(8, 18, 12, 0.75);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid rgba(163, 230, 53, 0.2);
+}
+
+.glass-cyber-light {
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid rgba(0, 135, 90, 0.2);
 }

@@ -25,6 +25,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import java.util.Optional;
@@ -253,6 +254,57 @@ public class ProposalRepository implements ProposalDrafts {
     /** JSONB payloads may contain prices. Never round them through a binary double before typed validation. */
     private JsonNode payloadTree(String payload) {
         return json.reader().with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).readTree(payload);
+    }
+
+    /** Agent-origin rows of the actor's own conversations; the caller passes the tools its role may see. */
+    public record ProposalListRow(ProposalSnapshot proposal, Instant createdAt, Instant decidedAt) { }
+
+    private static final String LIST_FILTER = """
+            FROM agent_action_proposals p
+            JOIN agent_conversations c ON c.id=p.conversation_id AND c.farm_id=p.farm_id
+            WHERE p.farm_id=? AND p.created_by=? AND c.created_by=?
+              AND p.tool_name=ANY(?::text[])
+              AND (?::uuid IS NULL OR p.conversation_id=?::uuid)
+              AND (?::text IS NULL
+                OR (?::text='PENDING' AND p.confirmation_status='PENDING' AND p.expires_at>clock_timestamp())
+                OR (?::text='EXPIRED' AND (p.confirmation_status='EXPIRED'
+                    OR (p.confirmation_status='PENDING' AND p.expires_at<=clock_timestamp())))
+                OR (?::text IN ('CONFIRMED_PENDING_EXECUTION','REJECTED') AND p.confirmation_status=?::text))
+            """;
+
+    @Transactional(readOnly = true)
+    public List<ProposalListRow> listOwned(UUID farmId, UUID actorId, Set<String> tools, UUID conversationId,
+                                           String status, int page, int size) {
+        return jdbc.query("""
+                SELECT p.id,p.conversation_id,p.farm_id,p.created_by,p.tool_name,p.target_kind,p.target_id,
+                       p.proposed_changes::text AS proposed_changes,p.execution_basis::text AS execution_basis,
+                       p.confirmation_status,p.execution_status,p.expires_at,p.expires_at<=clock_timestamp() AS expired,
+                       p.result_resource_id,p.executed_at,p.created_at,p.decided_at,
+                       (SELECT e.id FROM agent_action_proposal_events e WHERE e.proposal_id=p.id
+                        ORDER BY e.event_seq DESC LIMIT 1) AS audit_reference
+                """ + LIST_FILTER + """
+                ORDER BY p.created_at DESC,p.id DESC
+                LIMIT ? OFFSET ?
+                """, (result, number) -> new ProposalListRow(mapProposal(result),
+                        result.getTimestamp("created_at").toInstant(),
+                        result.getTimestamp("decided_at") == null ? null : result.getTimestamp("decided_at").toInstant()),
+                listArgs(farmId, actorId, tools, conversationId, status, size, (long) page * size));
+    }
+
+    @Transactional(readOnly = true)
+    public long countOwned(UUID farmId, UUID actorId, Set<String> tools, UUID conversationId, String status) {
+        Long total = jdbc.queryForObject("SELECT count(*) " + LIST_FILTER, Long.class,
+                listArgs(farmId, actorId, tools, conversationId, status));
+        return total == null ? 0 : total;
+    }
+
+    private static Object[] listArgs(UUID farmId, UUID actorId, Set<String> tools, UUID conversationId,
+                                     String status, Object... paging) {
+        Object[] filter = {farmId, actorId, actorId, tools.toArray(String[]::new), conversationId, conversationId,
+                status, status, status, status, status};
+        Object[] args = Arrays.copyOf(filter, filter.length + paging.length);
+        System.arraycopy(paging, 0, args, filter.length, paging.length);
+        return args;
     }
 
     public UUID appendEvent(UUID proposalId, UUID actorId, String type) {

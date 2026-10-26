@@ -1,0 +1,405 @@
+import React, { useId, useState } from 'react';
+import { Button } from '@/components/ui/Button';
+import { Dialog } from '@/components/ui/Dialog';
+import { closeDialog } from '@/components/ui/dialogActions';
+import { Minus, Plus, TriangleAlert } from 'lucide-react';
+import { ApiError } from '@/api/http';
+import type { BarnLayoutType, BarnPurpose, BarnSummary } from '@/api/tenant/barns';
+import { useAreaNorms, useSaveBarn } from '@/hooks/queries/tenant/useBarns';
+import { PURPOSES } from '../barnLabels';
+import { BarnPlan } from './BarnPlan';
+
+const LAYOUTS: { key: BarnLayoutType; label: string; hint: string }[] = [
+  { key: 'GROUP', label: 'Nhốt chung', hint: 'Bò đi lại tự do trong chuồng, chỉ cần sức chứa.' },
+  { key: 'TIE_STALL', label: 'Buộc cố định', hint: 'Mỗi con buộc ở một chỗ cố định theo dãy.' },
+  { key: 'PEN', label: 'Chia ô riêng', hint: 'Mỗi con một ô có vách ngăn.' },
+];
+
+const decimal = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
+
+const errorText = (error: unknown) =>
+  error instanceof ApiError && error.status < 500
+    ? error.message
+    : 'Không lưu được. Kiểm tra kết nối rồi thử lại.';
+
+/** Number with − / + buttons; empty means "not set". */
+const NumberField: React.FC<{
+  label: string;
+  unit: string;
+  value: number | null;
+  onChange: (value: number | null) => void;
+  step?: number;
+  min?: number;
+  max?: number;
+  disabled?: boolean;
+  placeholder?: string;
+}> = ({ label, unit, value, onChange, step = 1, min = 0, max = 9999, disabled, placeholder }) => {
+  const id = useId();
+  const clamp = (n: number) => Math.min(max, Math.max(min, Math.round(n * 100) / 100));
+  const bump = (delta: number) =>
+    onChange(clamp((value ?? (placeholder ? Number(placeholder) : min)) + delta));
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <label htmlFor={id} className="text-xs font-bold leading-4 text-ink">
+        {label}
+      </label>
+      <div
+        className={`flex h-[38px] items-center overflow-hidden rounded-[10px] border border-line-strong bg-surface focus-within:border-focus focus-within:ring-2 focus-within:ring-focus/25 ${
+          disabled ? 'opacity-40' : ''
+        }`}
+      >
+        <button
+          type="button"
+          tabIndex={-1}
+          disabled={disabled}
+          aria-label={`Giảm ${label.toLowerCase()}`}
+          onClick={() => bump(-step)}
+          className="flex h-full w-9 shrink-0 items-center justify-center text-ink-muted cursor-pointer hover:enabled:bg-surface-sunken disabled:cursor-not-allowed"
+        >
+          <Minus className="h-3.5 w-3.5" aria-hidden />
+        </button>
+        <input
+          id={id}
+          type="number"
+          inputMode="decimal"
+          disabled={disabled}
+          min={min}
+          max={max}
+          step={step}
+          value={value ?? ''}
+          placeholder={placeholder}
+          onChange={(e) => onChange(e.target.value === '' ? null : clamp(Number(e.target.value)))}
+          className="min-w-0 flex-1 border-0 bg-transparent text-center text-sm font-extrabold text-ink tabular-nums placeholder:font-semibold placeholder:text-ink-placeholder focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+        />
+        <span className="pr-1 text-xs font-semibold text-ink-muted">{unit}</span>
+        <button
+          type="button"
+          tabIndex={-1}
+          disabled={disabled}
+          aria-label={`Tăng ${label.toLowerCase()}`}
+          onClick={() => bump(step)}
+          className="flex h-full w-9 shrink-0 items-center justify-center text-ink-muted cursor-pointer hover:enabled:bg-surface-sunken disabled:cursor-not-allowed"
+        >
+          <Plus className="h-3.5 w-3.5" aria-hidden />
+        </button>
+      </div>
+    </div>
+  );
+};
+
+/** Radio group drawn as a segmented control. */
+function Segmented<T extends string>({
+  legend,
+  name,
+  options,
+  value,
+  onChange,
+  columns,
+  detail,
+}: {
+  legend: string;
+  name: string;
+  options: { key: T; label: string }[];
+  value: T | null;
+  onChange: (value: T) => void;
+  columns: number;
+  detail?: (key: T) => string | null;
+}) {
+  return (
+    <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
+      <legend className="mb-2 p-0 text-xs font-bold leading-4 text-ink">{legend}</legend>
+      <div
+        className="grid gap-1 rounded-xl bg-surface-sunken p-1"
+        style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+      >
+        {options.map((o) => {
+          const on = o.key === value;
+          const extra = detail?.(o.key);
+          return (
+            <label
+              key={o.key}
+              className={`flex min-h-9 cursor-pointer flex-col items-center justify-center gap-px rounded-[9px] px-2 py-1.5 text-center text-[13px] leading-4 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-focus ${
+                on
+                  ? 'bg-surface font-extrabold text-ink shadow-[0_1px_2px_rgba(0,0,0,0.12),0_0_0_1px_var(--color-line)]'
+                  : 'font-semibold text-ink-muted hover:text-ink'
+              }`}
+            >
+              <input
+                type="radio"
+                name={name}
+                value={o.key}
+                checked={on}
+                onChange={() => onChange(o.key)}
+                className="sr-only"
+              />
+              <span>{o.label}</span>
+              {extra && <span className="text-[11px] font-semibold opacity-75">{extra}</span>}
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
+interface BarnSetupDialogProps {
+  /** The barn to edit; leave out to add a new barn. */
+  barn?: BarnSummary;
+  onClose: () => void;
+}
+
+/**
+ * Barn setup for owners: name, purpose (m² per head), layout type, size and rows × slots, with the suggested
+ * capacity, warnings and a preview of the plan. The dialog keeps one size whatever the choices.
+ */
+export const BarnSetupDialog: React.FC<BarnSetupDialogProps> = ({ barn, onClose }) => {
+  const norms = useAreaNorms();
+  const save = useSaveBarn();
+  const layout = barn?.layout;
+  const [name, setName] = useState(barn?.name ?? '');
+  // An existing barn without a purpose stays unset until the owner picks one.
+  const [purpose, setPurpose] = useState<BarnPurpose | null>(
+    layout ? (layout.purpose ?? null) : 'FATTENING',
+  );
+  const [type, setType] = useState<BarnLayoutType>(layout?.layoutType ?? 'GROUP');
+  const [length, setLength] = useState<number | null>(layout ? (layout.lengthM ?? null) : 20);
+  const [width, setWidth] = useState<number | null>(layout ? (layout.widthM ?? null) : 8);
+  const [rows, setRows] = useState(layout?.rowCount ?? 2);
+  const [perRow, setPerRow] = useState(
+    layout?.slotsPerRow ?? Math.max(1, Math.ceil((barn?.capacity ?? 20) / 2)),
+  );
+  const [groupCapacity, setGroupCapacity] = useState<number | null>(barn ? barn.capacity : null);
+
+  const norm = norms.data?.find((n) => n.purpose === purpose)?.areaPerHeadM2 ?? null;
+  const area = length != null && width != null ? Math.round(length * width * 100) / 100 : null;
+  const byArea = area != null && norm ? Math.floor(area / norm) : null;
+  const slotted = type !== 'GROUP';
+  const capacity = slotted ? rows * perRow : (groupCapacity ?? byArea ?? 0);
+  const occupancy = barn?.occupancy ?? 0;
+  const sizeHalf = (length == null) !== (width == null);
+  const over = byArea != null && capacity > byArea;
+  const under = capacity < occupancy;
+  const canSave = name.trim() !== '' && !sizeHalf && !under && !save.isPending;
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canSave) return;
+    try {
+      await save.mutateAsync({
+        id: barn?.id,
+        body: {
+          name: name.trim(),
+          ...(slotted ? {} : { capacity }),
+          layout: {
+            purpose,
+            layoutType: type,
+            lengthM: length,
+            widthM: width,
+            rowCount: slotted ? rows : null,
+            slotsPerRow: slotted ? perRow : null,
+          },
+        },
+      });
+      onClose();
+    } catch {
+      // Shown in the footer from save.error; the form keeps its values.
+    }
+  };
+
+  const tile = (label: string, value: React.ReactNode, unit: string, brand = false) => (
+    <div
+      className={`flex min-w-0 flex-col gap-0.5 rounded-xl border px-3.5 py-3 ${
+        brand
+          ? 'border-[color-mix(in_srgb,var(--color-brand)_35%,transparent)] bg-[color-mix(in_srgb,var(--color-brand)_10%,var(--color-surface))] text-brand-ink'
+          : 'border-line bg-surface text-ink'
+      }`}
+    >
+      <span className={`text-xs font-semibold leading-4 ${brand ? '' : 'text-ink-muted'}`}>
+        {label}
+      </span>
+      <strong className="text-xl font-extrabold leading-[26px] tabular-nums">
+        {value}
+        <span className="text-xs font-bold text-ink-muted"> {unit}</span>
+      </strong>
+    </div>
+  );
+
+  return (
+    <Dialog
+      title={<>{barn ? 'Thiết lập chuồng' : 'Thêm chuồng'}</>}
+      description={
+        <>
+          {barn ? (
+            <>
+              {barn.name} · đang có <strong className="text-ink">{occupancy} con</strong>
+            </>
+          ) : (
+            'Chuồng mới chưa có bò.'
+          )}
+        </>
+      }
+      onClose={onClose}
+      width="960px"
+      height="min(760px, calc(100dvh - 32px))"
+      as="form"
+      onSubmit={(e) => void submit(e)}
+      bodyFlush
+      footer={
+        <div className="flex w-full items-center justify-end gap-2">
+          {save.error != null && (
+            <p role="alert" className="m-0 mr-auto text-xs font-semibold text-danger">
+              {errorText(save.error)}
+            </p>
+          )}
+          <Button variant="secondary" size="compact" onClick={closeDialog}>
+            Huỷ
+          </Button>
+          <Button type="submit" variant="brand" size="compact" disabled={!canSave}>
+            {save.isPending ? 'Đang lưu…' : barn ? 'Lưu thiết lập' : 'Thêm chuồng'}
+          </Button>
+        </div>
+      }
+    >
+      <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto md:grid-cols-[400px_minmax(0,1fr)] md:overflow-hidden">
+        <div className="flex flex-col gap-[18px] border-line px-6 py-5 md:overflow-y-auto md:border-r">
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="barn-name" className="text-xs font-bold leading-4 text-ink">
+              Tên chuồng
+            </label>
+            <input
+              id="barn-name"
+              required
+              maxLength={150}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Ví dụ: Chuồng A - Bò vỗ béo"
+              className="h-[38px] rounded-[10px] border border-line-strong bg-surface px-3 text-sm font-semibold text-ink placeholder:font-medium placeholder:text-ink-placeholder focus:border-focus focus:outline-none focus:ring-2 focus:ring-focus/25"
+            />
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <Segmented
+              legend="Kiểu chuồng"
+              name="layout"
+              options={LAYOUTS}
+              value={type}
+              onChange={setType}
+              columns={3}
+            />
+            <span className="text-xs leading-4 text-ink-muted">
+              {LAYOUTS.find((l) => l.key === type)?.hint}
+            </span>
+          </div>
+
+          <Segmented
+            legend="Loại bò"
+            name="purpose"
+            options={PURPOSES}
+            value={purpose}
+            onChange={setPurpose}
+            columns={4}
+            detail={(key) => {
+              const n = norms.data?.find((x) => x.purpose === key)?.areaPerHeadM2;
+              return n != null ? `${decimal(n)} m²/con` : null;
+            }}
+          />
+
+          <div className="grid grid-cols-2 gap-3">
+            <NumberField
+              label="Chiều dài"
+              unit="m"
+              value={length}
+              onChange={setLength}
+              step={1}
+              min={1}
+              placeholder="20"
+            />
+            <NumberField
+              label="Chiều rộng"
+              unit="m"
+              value={width}
+              onChange={setWidth}
+              step={1}
+              min={1}
+              placeholder="8"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3" aria-disabled={!slotted}>
+            <NumberField
+              label="Số dãy"
+              unit="dãy"
+              value={rows}
+              onChange={(v) => setRows(v ?? 1)}
+              min={1}
+              max={20}
+              disabled={!slotted}
+            />
+            <NumberField
+              label="Ô mỗi dãy"
+              unit="ô"
+              value={perRow}
+              onChange={(v) => setPerRow(v ?? 1)}
+              min={1}
+              max={200}
+              disabled={!slotted}
+            />
+          </div>
+
+          <NumberField
+            label={slotted ? 'Sức chứa (= dãy × ô)' : 'Sức chứa'}
+            unit="con"
+            value={slotted ? capacity : groupCapacity}
+            onChange={setGroupCapacity}
+            min={0}
+            max={5000}
+            disabled={slotted}
+            placeholder={byArea != null ? String(byArea) : undefined}
+          />
+        </div>
+
+        <div className="flex min-h-0 flex-col gap-4 bg-ground px-6 py-5">
+          <div className="grid grid-cols-3 gap-2.5">
+            {tile('Diện tích', area != null ? decimal(area) : '—', 'm²')}
+            {tile('Theo diện tích', byArea ?? '—', 'con')}
+            {tile('Sức chứa', capacity, 'con', true)}
+          </div>
+          {sizeHalf && (
+            <p
+              role="status"
+              className="m-0 rounded-[10px] bg-surface-sunken px-3 py-2.5 text-xs font-semibold text-ink-muted"
+            >
+              Nhập cả chiều dài và chiều rộng, hoặc để trống cả hai.
+            </p>
+          )}
+          {over && (
+            <p
+              role="status"
+              className="m-0 flex items-center gap-2 rounded-[10px] bg-[color-mix(in_srgb,#f59e0b_14%,var(--color-surface))] px-3 py-2.5 text-xs font-bold text-warning"
+            >
+              <TriangleAlert className="h-4 w-4 shrink-0" aria-hidden />
+              {capacity} chỗ vượt định mức diện tích ({byArea} con). Nên giảm sức chứa hoặc nới
+              chuồng.
+            </p>
+          )}
+          {under && (
+            <p
+              role="alert"
+              className="m-0 flex items-center gap-2 rounded-[10px] bg-[color-mix(in_srgb,var(--color-danger)_10%,var(--color-surface))] px-3 py-2.5 text-xs font-bold text-danger"
+            >
+              <TriangleAlert className="h-4 w-4 shrink-0" aria-hidden />
+              Sức chứa {capacity} thấp hơn {occupancy} con đang ở. Chuyển bớt bò trước khi lưu.
+            </p>
+          )}
+          <div className="relative flex min-h-[200px] flex-1 flex-col justify-center overflow-hidden rounded-[14px] border border-line bg-surface bg-[linear-gradient(color-mix(in_srgb,var(--color-ink)_4.5%,transparent)_1px,transparent_1px),linear-gradient(90deg,color-mix(in_srgb,var(--color-ink)_4.5%,transparent)_1px,transparent_1px)] bg-[size:24px_24px] p-[18px]">
+            <BarnPlan
+              capacity={capacity}
+              occupancy={occupancy}
+              slotsPerRow={slotted ? perRow : null}
+            />
+          </div>
+        </div>
+      </div>
+    </Dialog>
+  );
+};

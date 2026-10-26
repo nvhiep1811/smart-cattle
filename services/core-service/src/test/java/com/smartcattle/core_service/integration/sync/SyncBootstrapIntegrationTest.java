@@ -144,7 +144,7 @@ class SyncBootstrapIntegrationTest {
             if (!current.path("hasMore").asBoolean()) break;
             current = page(current.path("nextPageCursor").asText(), 1);
         }
-        assertThat(ids).containsExactlyInAnyOrderElementsOf(original.stream().map(UUID::toString).toList()).doesNotContain(newer.toString());
+        assertThat(ids).containsExactlyInAnyOrderElementsOf(original.stream().map(id -> id.toString()).toList()).doesNotContain(newer.toString());
         assertThat(names).containsExactlyInAnyOrder("Original A", "Original B", "Original C");
         mvc.perform(post("/sync/ack").header("Authorization", bearer).header("X-Farm-Id", farm)
                 .contentType("application/json").content(json.writeValueAsString(Map.of("deviceId", device, "cursor", current.path("changesCursor").asText()))))

@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.domain.support.service;
 
+import com.smartcattle.core_service.domain.support.SupportTicketPolicy;
 import com.smartcattle.core_service.domain.support.exception.SupportTicketNotFoundException;
 import com.smartcattle.core_service.domain.support.repository.SupportTicketRepository;
 import com.smartcattle.core_service.domain.support.repository.SupportTicketWorkflowRepository;
@@ -22,6 +23,7 @@ import com.smartcattle.core_service.domain.support.dto.SupportTicketWorkflowDtos
 import com.smartcattle.core_service.domain.support.dto.SupportTicketWorkflowDtos.Reopen;
 import com.smartcattle.core_service.domain.support.repository.SupportTicketWorkflowRepository.State;
 import com.smartcattle.core_service.domain.support.repository.SupportTicketNotificationRepository.Event;
+import com.smartcattle.core_service.domain.support.dto.SupportTicketDtos.CloseReason;
 import jakarta.validation.Validator;
 import java.util.UUID;
 import java.util.List;
@@ -48,6 +50,7 @@ public class SupportTicketWorkflowService {
     private final SupportTicketNotificationRepository notifications;
     private final SupportTicketEmailPublisher emails;
     private final Validator validator;
+    private final SupportTicketPolicy policy;
     private final AttachmentBindings bindings;
     private final SupportTicketAttachmentService attachmentDetails;
 
@@ -71,11 +74,24 @@ public class SupportTicketWorkflowService {
     public Detail acceptMember(UUID farm, UUID id, Accept request) {
         UUID actor = guard.lock(farm, false);
         validate(request);
+        String comment = request.comment() == null || request.comment().isBlank() ? null : request.comment().strip();
+        if (comment != null && (request.rating() == null || comment.indexOf('\0') >= 0)) {
+            throw new AppException(ErrorCode.INVALID_INPUT, "A comment needs a rating from 1 to 5");
+        }
         State before = workflow.lockMine(id, farm, actor);
         requireVersion(before, request.expectedVersion());
         requireResolved(before);
-        workflow.updateAndAudit(before, actor, "CHANGE_STATUS", Status.CLOSED, before.assignee());
+        workflow.updateAndAudit(before, actor, "CHANGE_STATUS", Status.CLOSED, before.assignee(),
+                CloseReason.MEMBER_ACCEPTED, request.rating(), comment);
         return attachmentDetails.detail(tickets.findMine(farm, actor, id).orElseThrow(SupportTicketNotFoundException::new),new Caller(actor,farm,AccessChannel.TENANT));
+    }
+
+    /** One batch of the auto-close job; the scheduler repeats until a batch comes back short. */
+    @Transactional
+    public int autoCloseBatch(int limit) {
+        var closed = workflow.autoCloseDue(policy.autoCloseAfter(), limit);
+        for (UUID ticket : closed) notifications.changed(ticket, null, Event.AUTO_CLOSED);
+        return closed.size();
     }
 
     @Transactional
@@ -87,7 +103,7 @@ public class SupportTicketWorkflowService {
         requireResolved(before);
         String reason = request.reason().strip();
         if (reason.indexOf('\0') >= 0) throw new AppException(ErrorCode.INVALID_INPUT);
-        workflow.insertMessage(before, actor, "reopen:" + UUID.randomUUID(), reason);
+        workflow.insertMessage(before, actor, SupportTicketWorkflowRepository.REOPEN_KEY_PREFIX + UUID.randomUUID(), reason);
         workflow.updateAndAudit(before, actor, "CHANGE_STATUS", Status.IN_PROGRESS, before.assignee());
         return attachmentDetails.detail(tickets.findMine(farm, actor, id).orElseThrow(SupportTicketNotFoundException::new),new Caller(actor,farm,AccessChannel.TENANT));
     }
@@ -99,6 +115,10 @@ public class SupportTicketWorkflowService {
         if (key == null || key.isBlank() || key.length()>128 || key.indexOf('\0')>=0 || content.indexOf('\0')>=0
                 || (content.isEmpty() && ids.isEmpty()) || new HashSet<>(ids).size()!=ids.size()) {
             throw new AppException(ErrorCode.INVALID_INPUT);
+        }
+        // The reopen prefix marks a "Chưa ổn" reason; a reply using it would pass as one.
+        if (key.startsWith(SupportTicketWorkflowRepository.REOPEN_KEY_PREFIX)) {
+            throw new AppException(ErrorCode.INVALID_INPUT, "Idempotency-Key uses a reserved prefix");
         }
         Caller caller=new Caller(actor,before.farmId(),adminReply?AccessChannel.ADMIN:AccessChannel.TENANT);
         var replay = workflow.replay(before.id(), actor, key);
@@ -139,7 +159,7 @@ public class SupportTicketWorkflowService {
     private PageResponse<Message> messages(Caller caller,UUID id, int page, int size) {
         PageResponse.validate(page, size);
         var rows=workflow.list(id,size,(long)page*size);
-        var files=bindings.listForResources(caller,Purpose.SUPPORT_TICKET_MESSAGE,rows.stream().map(Message::id).toList());
+        var files=bindings.listForResources(caller,Purpose.SUPPORT_TICKET_MESSAGE,rows.stream().map(message -> message.id()).toList());
         return PageResponse.of(rows.stream().map(row->row.withAttachments(files.get(row.id()))).toList(), page, size, workflow.count(id));
     }
 

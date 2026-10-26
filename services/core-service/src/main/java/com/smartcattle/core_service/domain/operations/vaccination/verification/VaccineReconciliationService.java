@@ -92,7 +92,8 @@ public class VaccineReconciliationService {
             UUID session=row.id();
             var ids=new HashSet<UUID>();Unit unit=null;
             for(var allocation:request.allocations()){
-                valid(allocation!=null&&allocation.lotId()!=null&&ids.add(allocation.lotId()),"Allocation lots must be non-null and unique");
+                if(allocation==null)throw new AppException(ErrorCode.INVALID_INPUT,"Allocation lots must be non-null and unique");
+                valid(allocation.lotId()!=null&&ids.add(allocation.lotId()),"Allocation lots must be non-null and unique");
                 quantity(allocation.quantity());
                 LotView lot=repository.snapshot(farm,session,allocation.lotId()).orElseThrow(OperationsNotFoundException::new);
                 valid(lot.productCode().equals(row.productCode()),"Allocation product must match session");
@@ -110,7 +111,8 @@ public class VaccineReconciliationService {
         }
         var ids=new HashSet<UUID>();
         for(var allocation:request.allocationChanges()){
-            valid(allocation!=null&&allocation.recordId()!=null&&ids.add(allocation.recordId())&&allocation.expectedVersion()==row.version(),"Allocation changes must have unique record IDs and the amendment version");
+            if(allocation==null)throw new AppException(ErrorCode.INVALID_INPUT,"Allocation changes must have unique record IDs and the amendment version");
+            valid(allocation.recordId()!=null&&ids.add(allocation.recordId())&&allocation.expectedVersion()==row.version(),"Allocation changes must have unique record IDs and the amendment version");
             valid(allocation.allocations()!=null&&!allocation.allocations().isEmpty()&&allocation.allocations().size()<=50,"Every amended record requires allocations");
             reason(allocation.reason(),true);declareAllocation(farm,row,allocation);
         }

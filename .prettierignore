@@ -13,3 +13,5 @@ pnpm-lock.yaml
 services/
 infrastructure/
 docs/thesis/
+# Generated from docs/api OpenAPI contracts (pnpm --filter web-admin gen:api)
+apps/web-admin/src/api/generated/

@@ -76,7 +76,7 @@ class SmtpEmailSenderTest {
     @Test
     void sendsPlainTextUsingConfiguredFromAddress() {
         JavaMailSender mailSender = mock(JavaMailSender.class);
-        ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
+        @SuppressWarnings("unchecked") ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
         when(provider.getIfAvailable()).thenReturn(mailSender);
         SmtpEmailSender sender = new SmtpEmailSender(provider,
                 new EmailProperties("smtp", "noreply@smartcattle.test", null, null, null, null));
@@ -90,7 +90,7 @@ class SmtpEmailSenderTest {
     @Test
     void transportFailureDoesNotExposeProviderDetails() {
         JavaMailSender mailSender = mock(JavaMailSender.class);
-        ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
+        @SuppressWarnings("unchecked") ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
         when(provider.getIfAvailable()).thenReturn(mailSender);
         doThrow(new IllegalStateException("secret smtp detail"))
                 .when(mailSender).send(any(SimpleMailMessage.class));

@@ -66,6 +66,8 @@ public class WebSecurityConfig {
                                 "/auth/email/verification/confirm",
                                 "/auth/email/verification/resend",
                                 "/auth/worker-invitations/accept",
+                                "/auth/worker-activations/preview",
+                                "/auth/worker-activations/accept",
                                 "/auth/passkey/login-options",
                                 "/auth/passkey/login-verify",
                                 "/webhooks/payos",

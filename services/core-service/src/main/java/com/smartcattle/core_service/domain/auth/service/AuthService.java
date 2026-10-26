@@ -11,6 +11,7 @@ import com.smartcattle.core_service.domain.auth.repository.WebAuthnCredentialRep
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
 import com.smartcattle.core_service.domain.auth.api.AccountMemberships;
 import com.smartcattle.core_service.domain.auth.api.VerifiedAccountSessions;
+import com.smartcattle.core_service.domain.auth.api.AccountSessionRevocation;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
@@ -30,7 +31,7 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class AuthService implements VerifiedAccountSessions {
+public class AuthService implements VerifiedAccountSessions, AccountSessionRevocation {
 
     private static final long RESET_TOKEN_TTL_MINUTES = 15;
 
@@ -194,6 +195,12 @@ public class AuthService implements VerifiedAccountSessions {
         }
     }
 
+    @Override
+    @Transactional
+    public void revokeAll(User user) {
+        logoutAll(user);
+    }
+
     @Transactional
     public void logoutAll(User user) {
         User currentUser = lockUserForUpdate(user.getId());
@@ -233,7 +240,8 @@ public class AuthService implements VerifiedAccountSessions {
         User user = userRepository.findByUsernameOrEmail(identifier, identifier.toLowerCase(Locale.ROOT))
                 .orElse(null);
         if (user != null) user = lockResetUser(user.getId());
-        if (user != null && user.isEnabled()) {
+        // A worker without email resets through the farm owner (new activation code), never by link.
+        if (user != null && user.isEnabled() && user.getEmail() != null) {
             String token = UUID.randomUUID() + "-" + UUID.randomUUID();
             Instant expiresAt = Instant.now().plusSeconds(RESET_TOKEN_TTL_MINUTES * 60);
             passwordResetRedisService.saveResetToken(token, user.getId(), user.getPassword(), RESET_TOKEN_TTL_MINUTES);

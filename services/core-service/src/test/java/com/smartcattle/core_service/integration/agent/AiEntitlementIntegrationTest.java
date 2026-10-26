@@ -217,8 +217,8 @@ class AiEntitlementIntegrationTest {
         long audits = count("operations_audit_logs", a), receipts = count("cattle_command_receipts", a);
         policy(a, List.of());
         JsonNode replay = call(action(a, proposal, "execute"), null, 200);
-        assertThat(replay.at("/executionResult/resourceId").asText()).isEqualTo(first.at("/executionResult/resourceId").asText());
-        assertThat(replay.path("auditReference").asText()).isEqualTo(first.path("auditReference").asText());
+        assertThat(replay.at("/executionResult/resourceId").asString()).isEqualTo(first.at("/executionResult/resourceId").asString());
+        assertThat(replay.path("auditReference").asString()).isEqualTo(first.path("auditReference").asString());
         assertThat(count("care_schedules", a)).isEqualTo(1);
         assertThat(count("operations_audit_logs", a)).isEqualTo(audits);
         assertThat(count("cattle_command_receipts", a)).isEqualTo(receipts);
@@ -231,7 +231,7 @@ class AiEntitlementIntegrationTest {
         policy(a, List.of());
         call(as(get("/agent/conversations/{id}", conversation), a), null, 200);
         call(as(get("/agent/action-proposals/{id}", proposal), a), null, 200);
-        assertThat(call(action(a, proposal, "reject"), null, 200).path("confirmationStatus").asText()).isEqualTo("REJECTED");
+        assertThat(call(action(a, proposal, "reject"), null, 200).path("confirmationStatus").asString()).isEqualTo("REJECTED");
         assertThat(count("agent_messages", a)).isEqualTo(2);
     }
 
@@ -247,7 +247,7 @@ class AiEntitlementIntegrationTest {
         UUID preview = id(data(preview(a, cattle, png()).andExpect(status().isCreated())), "id");
         policy(a, List.of()); clearInvocations(vision, storage);
         JsonNode saved = call(as(post("/diagnoses/{id}/save", preview), a), null, 200);
-        assertThat(saved.path("previewId").asText()).isEqualTo(preview.toString());
+        assertThat(saved.path("previewId").asString()).isEqualTo(preview.toString());
         call(as(get("/diagnoses"), a).param("cattleId", cattle.toString()), null, 200);
         call(as(post("/diagnoses/{id}/save", preview), a), null, 200);
         verifyNoInteractions(vision);
@@ -426,7 +426,7 @@ class AiEntitlementIntegrationTest {
         });
         JsonNode draft = call(as(post("/agent/conversations/{id}/action-drafts", conversation), a),
                 Map.of("content", prompt), 201);
-        assertThat(draft.path("kind").asText()).isEqualTo("PROPOSAL");
+        assertThat(draft.path("kind").asString()).isEqualTo("PROPOSAL");
         UUID proposal = id(draft.path("proposal"), "proposalId");
         request(action(a, proposal, "confirm"), null).andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FEATURE_NOT_INCLUDED"));
@@ -443,7 +443,7 @@ class AiEntitlementIntegrationTest {
         String name = "aiquota_" + UUID.randomUUID().toString().replace("-", "");
         JsonNode account = call(post("/test/farms").with(r -> { r.setRemoteAddr(name); return r; }),
                 Map.of("username", name, "email", name + "@example.test", "password", "StrongPass!123", "farmName", name), 201);
-        Actor a = new Actor(account.path("token").asText(), id(account.at("/user/memberships/0"), "farmId"), id(account.path("user"), "id"));
+        Actor a = new Actor(account.path("token").asString(), id(account.at("/user/memberships/0"), "farmId"), id(account.path("user"), "id"));
         actors.add(a); return a;
     }
 
@@ -509,7 +509,7 @@ class AiEntitlementIntegrationTest {
     private JsonNode data(ResultActions result) throws Exception {
         return json.readTree(result.andReturn().getResponse().getContentAsString()).path("data");
     }
-    private UUID id(JsonNode value, String name) { return UUID.fromString(value.path(name).asText()); }
+    private UUID id(JsonNode value, String name) { return UUID.fromString(value.path(name).asString()); }
     private long count(String table, Actor a) { return jdbc.queryForObject("SELECT count(*) FROM " + table + " WHERE farm_id=?", Long.class, a.farm()); }
     private long eventCount(UUID proposal, String event) {
         return jdbc.queryForObject("SELECT count(*) FROM agent_action_proposal_events WHERE proposal_id=? AND event_type=?", Long.class, proposal, event);

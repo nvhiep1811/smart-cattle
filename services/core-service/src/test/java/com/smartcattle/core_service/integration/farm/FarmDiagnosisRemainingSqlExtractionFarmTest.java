@@ -2,6 +2,11 @@ package com.smartcattle.core_service.integration.farm;
 
 import com.smartcattle.core_service.domain.auth.service.UserAccountProvisioning;
 import com.smartcattle.core_service.domain.subscription.entitlement.SubscriptionWorkerCapacity;
+import jakarta.persistence.EntityManager;
+import com.smartcattle.core_service.common.time.BusinessClock;
+import com.smartcattle.core_service.domain.auth.api.AccountSessionRevocation;
+import com.smartcattle.core_service.domain.farm.spi.WorkerTaskHandover;
+import com.smartcattle.core_service.domain.farm.repository.FarmWorkerProfileRepository;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.common.tenant.TenantAccessPolicy;
@@ -10,6 +15,7 @@ import com.smartcattle.core_service.domain.auth.repository.UserRepository;
 import com.smartcattle.core_service.domain.auth.service.PasswordService;
 import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.ProfileRequest;
+import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.WorkerView;
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.StatusRequest;
 import com.smartcattle.core_service.domain.farm.entity.Farm;
 import com.smartcattle.core_service.domain.farm.entity.FarmMembership;
@@ -46,6 +52,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
@@ -80,6 +87,12 @@ class FarmDiagnosisRemainingSqlExtractionFarmTest {
     private final FarmWorkerInvitationRepository invitations = mock(FarmWorkerInvitationRepository.class);
     private final SubscriptionFeatureGuard features = mock(SubscriptionFeatureGuard.class);
     private final EntitlementUsageRepository usage = mock(EntitlementUsageRepository.class);
+    private final FarmWorkerProfileRepository profiles = mock(FarmWorkerProfileRepository.class);
+    private final WorkerTaskHandover handover = mock(WorkerTaskHandover.class);
+    private final AccountSessionRevocation sessions = mock(AccountSessionRevocation.class);
+    private final BusinessClock clock = mock(BusinessClock.class);
+    private final EntityManager entities = mock(EntityManager.class);
+    private FarmMembership current;
     private final EmailOutboxService outbox = mock(EmailOutboxService.class);
 
     @Test void auditQueriesPreserveLiteralActionsNullDetailAndArgumentOrder() {
@@ -226,8 +239,15 @@ class FarmDiagnosisRemainingSqlExtractionFarmTest {
     }
 
     private FarmWorkerService workers() {
+        // The returned view is read from worker profiles; project the membership the test set up.
+        lenient().when(profiles.find(any(), any(), any())).thenAnswer(call -> Optional.ofNullable(current).map(m ->
+                new WorkerView(m.getId(), FARM, m.getUser().getId(), m.getUser().getUsername(), m.getUser().getEmail(),
+                        m.getUser().getDisplayName(), m.getFarmRole(), m.getStatus(), false, m.getVersion(), null,
+                        m.getFarmDisplayName(), null, null, null, null, null, null, null, null, List.of(), null, null,
+                        null, null, null, null, null)));
         return new FarmWorkerService(access, guard, new UserAccountProvisioning(users, passwords), memberships, scopes,
-                new FarmWorkerAuditRepository(jdbc), invitationService(), new SubscriptionWorkerCapacity(usage, features));
+                new FarmWorkerAuditRepository(jdbc), invitationService(), new SubscriptionWorkerCapacity(usage, features),
+                profiles, handover, sessions, clock, entities);
     }
 
     private FarmWorkerInvitationService invitationService() {
@@ -243,12 +263,13 @@ class FarmDiagnosisRemainingSqlExtractionFarmTest {
         FarmMembership membership = new FarmMembership();
         membership.setId(MEMBER); membership.setFarm(farm); membership.setUser(worker);
         membership.setFarmRole(FarmRole.FIELD_WORKER);
+        current = membership;
         return membership;
     }
 
     private Invitation invitation(String hash) {
         Instant now = Instant.now();
-        return new Invitation(UUID.randomUUID(), FARM, MEMBER, WORKER, hash, now.plusSeconds(3600), "invite-key", now);
+        return new Invitation(UUID.randomUUID(), FARM, MEMBER, WORKER, hash, now.plusSeconds(3600), "invite-key", now, "EMAIL");
     }
 
     private record SqlCall(String sql, List<Object> args) { }

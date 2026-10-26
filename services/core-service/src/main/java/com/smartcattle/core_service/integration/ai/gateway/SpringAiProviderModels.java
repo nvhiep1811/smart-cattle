@@ -121,6 +121,10 @@ public final class SpringAiProviderModels implements ProviderCall, AutoCloseable
         catch (RuntimeException error) { throw classify(error); }
     }
 
+    // Spring AI 2.0 deprecates ChatModel.Builder#toolCallingManager for removal but offers no builder
+    // replacement yet. DECLARATIONS_ONLY must stay: it is what forbids the model from executing tools.
+    // Revisit when Spring AI ships the replacement; do not swap it for a per-request option flag.
+    @SuppressWarnings("removal")
     private Entry create(Route route) {
         String key = credentials.apply(route.provider()), endpoint = endpoints.get(route.provider());
         if (endpoint == null) throw new IllegalArgumentException("Missing provider endpoint");

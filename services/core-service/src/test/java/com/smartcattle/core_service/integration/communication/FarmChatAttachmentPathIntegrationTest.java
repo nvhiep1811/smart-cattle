@@ -10,7 +10,7 @@ class FarmChatAttachmentPathIntegrationTest extends FarmChatAttachmentFixture {
         UUID id=ready();
         var first=send("file",null,List.of(id));
         assertThat(first.getResponse().getStatus()).isEqualTo(201);
-        assertThat(data(first).path("attachments").get(0).path("downloadPath").asText()).isEqualTo("/api/v1/attachments/"+id+"/content");
+        assertThat(data(first).path("attachments").get(0).path("downloadPath").asString()).isEqualTo("/api/v1/attachments/"+id+"/content");
         assertThat(data(send("file",null,List.of(id)))).isEqualTo(data(first));
         var page=asActor(()->chat.messages(farm,conversation,0,20));
         assertThat(page.items().get(0).attachments().get(0).downloadPath()).isEqualTo("/api/v1/attachments/"+id+"/content");

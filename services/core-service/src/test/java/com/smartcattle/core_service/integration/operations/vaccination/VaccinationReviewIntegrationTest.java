@@ -3,7 +3,6 @@ package com.smartcattle.core_service.integration.operations.vaccination;
 import com.smartcattle.core_service.integration.operations.vaccination.VaccinationReviewFixture.Prepared;
 import com.smartcattle.core_service.integration.operations.vaccination.VaccinationVerificationFixture.Actor;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import java.util.Map;
 import java.util.List;
 import java.util.ArrayList;
