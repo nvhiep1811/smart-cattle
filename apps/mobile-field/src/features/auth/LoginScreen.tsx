@@ -11,6 +11,7 @@ import {
   ScrollView,
   Text,
   TextInput,
+  type TextInputInstance,
   View,
 } from 'react-native';
 import Animated, { SlideInDown } from 'react-native-reanimated';
@@ -54,7 +55,7 @@ export function LoginScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [bio, setBio] = useState<{ label: string; enabled: boolean } | null>(null);
-  const passwordRef = useRef<TextInput>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
   const endedRemotely = state.status === 'signedOut' && state.endedRemotely;
 
   useEffect(() => {

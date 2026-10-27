@@ -10,6 +10,7 @@ import {
   ScrollView,
   Text,
   TextInput,
+  type TextInputInstance,
   View,
 } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -87,7 +88,7 @@ export function SetPasswordScreen() {
   const [shown, setShown] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const confirmRef = useRef<TextInput>(null);
+  const confirmRef = useRef<TextInputInstance>(null);
 
   const longEnough = password.length >= MIN && password.length <= MAX;
   const matches = password.length > 0 && password === confirm;

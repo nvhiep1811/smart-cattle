@@ -36,7 +36,7 @@ export const DashboardPage: React.FC = () => {
               size="sm"
               align="end"
               value={period}
-              onChange={setPeriod}
+              onChange={(val) => setPeriod(val as PeriodKey)}
               options={PERIODS.map((p) => ({ value: p.key, label: p.label }))}
             />
             <Button

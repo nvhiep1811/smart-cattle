@@ -283,7 +283,7 @@ export const BarnSetupDialog: React.FC<BarnSetupDialogProps> = ({ barn, onClose 
               name="layout"
               options={LAYOUTS}
               value={type}
-              onChange={setType}
+              onChange={(val) => setType(val)}
               columns={3}
             />
             <span className="text-xs leading-4 text-ink-muted">
@@ -296,7 +296,7 @@ export const BarnSetupDialog: React.FC<BarnSetupDialogProps> = ({ barn, onClose 
             name="purpose"
             options={PURPOSES}
             value={purpose}
-            onChange={setPurpose}
+            onChange={(val) => setPurpose(val)}
             columns={4}
             detail={(key) => {
               const n = norms.data?.find((x) => x.purpose === key)?.areaPerHeadM2;

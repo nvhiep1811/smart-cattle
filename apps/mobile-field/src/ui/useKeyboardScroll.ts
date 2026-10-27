@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Keyboard, Platform, type ScrollView } from 'react-native';
+import { Keyboard, Platform, type ScrollViewInstance } from 'react-native';
 
 /**
  * Forms keep the canvas layout, so on short phones (iPhone 8 / SE, small Androids) the keyboard
@@ -7,7 +7,7 @@ import { Keyboard, Platform, type ScrollView } from 'react-native';
  * typed in and the main button sit just above the keyboard.
  */
 export function useKeyboardScroll() {
-  const ref = useRef<ScrollView>(null);
+  const ref = useRef<ScrollViewInstance>(null);
   useEffect(() => {
     const event = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     const sub = Keyboard.addListener(event, () => {
