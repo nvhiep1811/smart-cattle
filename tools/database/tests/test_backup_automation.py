@@ -57,8 +57,8 @@ class BackupAutomationTests(unittest.TestCase):
 
     @unittest.skipUnless(os.name == 'nt' and CSC.is_file(), 'Windows external Docker/age executable doubles')
     def test_native_nested_context_failure_without_completion_preserves_uncertain_run(self):
-        # New-BackupContext creates staging, then fails; no context reaches the
-        # entrypoint finally and no operation-result.json exists to scan for.
+        # A context that never reaches the entrypoint still owns remote staging;
+        # its exact recovery targets must survive the outer cleanup.
         with native_failure_run(PWSH, HARNESS, ROOT, 'context-failed') as run:
             self.assertEqual(run['exit'], 0, run['stderr'])
             r = run['result']
@@ -70,7 +70,14 @@ class BackupAutomationTests(unittest.TestCase):
             self.assertEqual(r['calls'], [])
             nested = run['root'] / 'output' / run['nested']
             self.assertTrue(nested.is_dir(), 'Uncertain run must not be recursively removed')
-            self.assertFalse((nested / 'operation-result.json').exists())
+            self.assertTrue((nested / 'operation-result.json').exists())
+            completion = json.loads((nested / 'operation-result.json').read_text(encoding='utf-8'))
+            self.assertEqual(completion, run['completion'][0])
+            self.assertEqual(completion['InitializationStatus'], 'FAILED')
+            self.assertEqual(completion['ContainerId'], 'fixture-container-id')
+            self.assertEqual(completion['CleanupStatus'], 'PENDING')
+            self.assertEqual(completion['RemainingTargets'], ['/tmp/smartcattle-backup-' + run['nested']])
+            self.assertIn(completion['RemainingTargets'][0], r['nativeFixture']['RemainingTargets'])
             self.assertEqual((nested / 'unknown-staging.txt').read_text(), 'KEEP_UNKNOWN')
             self.assertIn('uncertain-nested-backup-run:' + run['nested'], r['nativeFixture']['RemainingTargets'])
             report = json.loads(Path(r['nativeFixture']['ReportPath']).read_text(encoding='utf-8'))
