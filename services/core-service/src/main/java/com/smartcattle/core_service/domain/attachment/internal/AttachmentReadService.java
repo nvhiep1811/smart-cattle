@@ -10,9 +10,11 @@ import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.Call
 import com.smartcattle.core_service.domain.attachment.internal.AttachmentModels.Manifest;
 import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.Purpose;
 import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.State;
+import com.smartcattle.core_service.domain.auth.entity.User;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,7 +41,7 @@ public class AttachmentReadService {
     }
     @Transactional
     public Content content(Caller caller,UUID id) {
-        requireEnabled(); Manifest file=find(id);
+        requireEnabled(); requireCurrentToken(caller); Manifest file=find(id);
         if(file.state()!=State.BOUND) {
             intents.get(caller,id); // Live ownership first; never expose a foreign state.
             throw new AppException(ErrorCode.CONFLICT,"Attachment is not bound to a readable message");
@@ -52,6 +54,21 @@ public class AttachmentReadService {
             throw new AppException(ErrorCode.SERVICE_UNAVAILABLE);
         }
         return new Content(file.scope().farmId(),id,attempts.getFirst(),file.fileName(),file.verifiedMediaType(),file.actualBytes());
+    }
+    /** A new short transaction after storage I/O; neither a cached grant nor a changed object may be streamed. */
+    @Transactional
+    public void recheck(Caller caller,Content before) {
+        Content current=content(caller,before.attachment());
+        if(!current.equals(before)) throw new AppException(ErrorCode.FORBIDDEN);
+    }
+    private void requireCurrentToken(Caller caller) {
+        var authentication=SecurityContextHolder.getContext().getAuthentication();
+        if(authentication==null || !authentication.isAuthenticated() || !(authentication.getPrincipal() instanceof User actor)) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
+        if(caller==null || !actor.getId().equals(caller.userId()) || !manifests.hasCurrentToken(actor.getId(),actor.getTokenVersion())) {
+            throw new AppException(ErrorCode.FORBIDDEN);
+        }
     }
     private void authorizeBound(Caller caller,Manifest file) {
         if(purposes.handles(file.scope().purpose())) {

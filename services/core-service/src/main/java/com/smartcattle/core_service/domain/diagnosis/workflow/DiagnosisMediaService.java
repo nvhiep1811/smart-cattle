@@ -2,16 +2,16 @@ package com.smartcattle.core_service.domain.diagnosis.workflow;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
-import com.smartcattle.core_service.common.tenant.TenantAccessPolicy;
+import com.smartcattle.core_service.common.command.FarmCommandGuard;
+import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.diagnosis.api.DiagnosisLesionDtos.LocatedScan;
 import com.smartcattle.core_service.domain.diagnosis.api.DiagnosisLesionDtos.Location;
 import com.smartcattle.core_service.domain.diagnosis.api.DiagnosisLesionDtos.LocationRequest;
-import com.smartcattle.core_service.domain.farm.entity.FarmMembership;
-import com.smartcattle.core_service.domain.farm.entity.FarmRole;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,26 +22,25 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class DiagnosisMediaService {
-    private final TenantAccessPolicy access;
+    private final FarmCommandGuard guard;
     private final DiagnosisLesionRepository lesions;
 
     /** The owner places any scan; a field worker places the scans they took. */
     @Transactional
     public LocatedScan locate(UUID farm, UUID id, LocationRequest request) {
-        var membership = member(farm);
-        var scan = lesions.lockScan(farm, id);
-        UUID actor = membership.getUser().getId();
-        if (membership.getFarmRole() != FarmRole.FARM_OWNER && !scan.createdBy().equals(actor))
-            throw new AppException(ErrorCode.FORBIDDEN, "Only the person who took the scan can place it");
+        // Same farm-before-domain order as offboarding and other tenant commands.
+        UUID actor = guard.lock(farm, false);
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !(authentication.getPrincipal() instanceof User principal)
+                || !actor.equals(principal.getId())) throw new AppException(ErrorCode.FORBIDDEN);
+        long tokenVersion = principal.getTokenVersion();
+        lesions.lockScan(farm, id);
         Instant now = Instant.now();
         var location = new Location(request.side(), request.region(), request.x().setScale(3, RoundingMode.HALF_UP),
                 request.y().setScale(3, RoundingMode.HALF_UP));
-        lesions.locate(farm, id, location, actor, now);
+        // Fresh authority is part of the UPDATE after the scan lock wait, never the JPA membership cache.
+        if (!lesions.locate(farm, id, location, actor, tokenVersion, now))
+            throw new AppException(ErrorCode.FORBIDDEN);
         return new LocatedScan(id, location, now);
-    }
-
-    private FarmMembership member(UUID farm) {
-        if (farm == null) throw new AppException(ErrorCode.INVALID_INPUT, "X-Farm-Id is required");
-        return access.require(farm, false);
     }
 }

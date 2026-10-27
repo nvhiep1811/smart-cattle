@@ -34,8 +34,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+// Exercise authority/fallback, not cold SDK or SQL callback latency under a full-suite load.
+// Dedicated gateway tests retain strict deadline and hidden-retry assertions.
 @SpringBootTest(properties = {"app.subscription.entitlements.mode=ENFORCE", "APP_AGENT_ACTIONS_ENABLED=true",
-        "app.ai.gateway.enabled=true", "app.ai.gateway.failover-enabled=true", "app.ai.gateway.overall-timeout=PT5S",
+        "app.ai.gateway.enabled=true", "app.ai.gateway.failover-enabled=true", "app.ai.gateway.overall-timeout=PT30S",
         "app.ai.credentials.enabled=true", "app.ai.credentials.hybrid-enabled=true", "OPENAI_API_KEY=platform-fixture-key"})
 @AutoConfigureMockMvc
 @Import({AiMeteredAgentHttpTestDatabase.Readiness.class, ByokLoopbackProviderFixture.class})
@@ -54,7 +56,7 @@ class AiByokHybridIntegrationTest {
         for (String capability : new String[]{"INTENT", "ACTION_DRAFT", "ADVICE"}) {
             String prefix = "app.ai.gateway.routes." + capability + "[0].";
             registry.add(prefix + "provider", () -> "OPENAI"); registry.add(prefix + "model", () -> "fixture-model");
-            registry.add(prefix + "timeout", () -> "PT2S"); registry.add(prefix + "max-concurrent-calls", () -> "4");
+            registry.add(prefix + "timeout", () -> "PT10S"); registry.add(prefix + "max-concurrent-calls", () -> "4");
         }
     }
     @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) throws Exception {
