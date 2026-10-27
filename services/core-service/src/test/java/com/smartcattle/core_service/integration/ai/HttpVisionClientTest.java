@@ -66,14 +66,16 @@ class HttpVisionClientTest {
         server.stop(0); serverThreads.shutdownNow();
     }
 
+    // Response-mapping tests must not impose a 100 ms connection SLA on a loaded CI host.
+    // The explicit request deadline still governs the controlled timeout tests.
     VisionProperties settings(boolean enabled, long millis, int limit) {
         return new VisionProperties(enabled, URI.create("http://127.0.0.1:" + server.getAddress().getPort()),
-            "test-only-token", Duration.ofMillis(Math.min(100, millis)), Duration.ofMillis(millis), 1, limit);
+            "test-only-token", Duration.ofMillis(Math.min(1_000, millis)), Duration.ofMillis(millis), 1, limit);
     }
 
     VisionProperties settings(boolean enabled, long millis, int limit, int maxConcurrentCalls) {
         return new VisionProperties(enabled, URI.create("http://127.0.0.1:" + server.getAddress().getPort()),
-            "test-only-token", Duration.ofMillis(Math.min(100, millis)), Duration.ofMillis(millis), maxConcurrentCalls, limit);
+            "test-only-token", Duration.ofMillis(Math.min(1_000, millis)), Duration.ofMillis(millis), maxConcurrentCalls, limit);
     }
 
     @Test void realMultipartSuccessUsesOnlyConfiguredTokenAndSingleFile() {
@@ -127,8 +129,11 @@ class HttpVisionClientTest {
     @Test void timeoutCoversHeadersAndBodyAndCapacityRecovers() {
         for (boolean delayedBody : new boolean[]{false,true}) {
             holdBody = delayedBody; release = new CountDownLatch(1);
+            int before = calls.get();
             try (var client = new HttpVisionClient(settings(true, 250, 65536))) {
                 failure(() -> client.diagnose(new byte[]{1}, "image/png"), TIMEOUT);
+                assertThat(calls.get()).as("timeout must exercise the held HTTP response, not fail during connect")
+                    .isEqualTo(before + 1);
                 release.countDown(); release = null;
                 assertThat(client.diagnose(new byte[]{1}, "image/png").modelVersion()).isEqualTo("v1");
             }
