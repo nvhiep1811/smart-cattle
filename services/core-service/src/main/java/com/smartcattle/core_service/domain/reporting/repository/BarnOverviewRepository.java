@@ -47,7 +47,8 @@ public class BarnOverviewRepository {
         return jdbc.query("""
                 SELECT c.id,c.code,c.barn_id,c.slot_no,bool_or(h.severity='SEVERE') severe
                 FROM health_records h JOIN cattle c ON c.farm_id=h.farm_id AND c.id=h.cattle_id
-                WHERE h.farm_id=? AND h.observed_at>=? AND h.observed_at<? AND h.severity IN ('MODERATE','SEVERE') AND %s
+                WHERE h.farm_id=? AND h.record_status='ACTIVE' AND h.observed_at>=? AND h.observed_at<?
+                  AND h.severity IN ('MODERATE','SEVERE') AND %s
                 GROUP BY c.id,c.code,c.barn_id,c.slot_no ORDER BY bool_or(h.severity='SEVERE') DESC,c.code
                 """.formatted(ACTIVE_CATTLE), (r, n) -> new AttentionRow(r.getObject("barn_id", UUID.class),
                 new AttentionCattle(r.getObject("id", UUID.class), r.getString("code"),
@@ -59,7 +60,8 @@ public class BarnOverviewRepository {
         jdbc.query("""
                 SELECT c.barn_id,count(*) total,count(*) FILTER (WHERE h.severity='SEVERE') severe
                 FROM health_records h JOIN cattle c ON c.farm_id=h.farm_id AND c.id=h.cattle_id
-                WHERE h.farm_id=? AND h.observed_at>=? AND h.observed_at<? AND c.barn_id IS NOT NULL AND %s
+                WHERE h.farm_id=? AND h.record_status='ACTIVE' AND h.observed_at>=? AND h.observed_at<?
+                  AND c.barn_id IS NOT NULL AND %s
                 GROUP BY c.barn_id
                 """.formatted(ACTIVE_CATTLE), r -> {
             out.put(r.getObject("barn_id", UUID.class), new Cases(r.getLong("total"), r.getLong("severe")));

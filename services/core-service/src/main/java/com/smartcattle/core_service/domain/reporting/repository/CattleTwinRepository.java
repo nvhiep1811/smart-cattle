@@ -60,7 +60,7 @@ public class CattleTwinRepository {
     public List<Reading> temperatures(UUID farm, UUID cattle, int limit) {
         return jdbc.query("""
                 SELECT temperature,observed_at FROM health_records
-                WHERE farm_id=? AND cattle_id=? AND temperature IS NOT NULL
+                WHERE farm_id=? AND cattle_id=? AND record_status='ACTIVE' AND temperature IS NOT NULL
                 ORDER BY observed_at DESC,created_at DESC LIMIT ?
                 """, (r, n) -> new Reading(r.getBigDecimal(1), r.getObject(2, LocalDateTime.class)), farm, cattle, limit);
     }
@@ -128,7 +128,8 @@ public class CattleTwinRepository {
                 SELECT h.id,h.observed_at,h.symptoms,h.severity,h.temperature,h.follow_up,h.note,
                   coalesce(u.display_name,u.username) recorded_by
                 FROM health_records h JOIN users u ON u.id=h.created_by
-                WHERE h.farm_id=? AND h.cattle_id=? ORDER BY h.observed_at DESC,h.created_at DESC LIMIT ?
+                WHERE h.farm_id=? AND h.cattle_id=? AND h.record_status='ACTIVE'
+                ORDER BY h.observed_at DESC,h.created_at DESC LIMIT ?
                 """, (r, n) -> new Row(r.getObject("id", UUID.class), r.getObject("observed_at", LocalDateTime.class),
                 r.getString("symptoms"), Severity.valueOf(r.getString("severity")), r.getBigDecimal("temperature"),
                 r.getString("follow_up"), r.getString("note"), r.getString("recorded_by")), farm, cattle, limit);
@@ -137,7 +138,8 @@ public class CattleTwinRepository {
         jdbc.query("""
                 SELECT health_record_id,coalesce(medication_name,condition_description) medication,dosage,started_at,
                   ended_at,result,cost_amount
-                FROM treatment_records WHERE farm_id=? AND health_record_id = ANY(?::uuid[]) ORDER BY started_at
+                FROM treatment_records WHERE farm_id=? AND record_status='ACTIVE'
+                  AND health_record_id = ANY(?::uuid[]) ORDER BY started_at
                 """, r -> {
             treatments.computeIfAbsent(r.getObject("health_record_id", UUID.class), k -> new ArrayList<>())
                     .add(new Treatment(r.getString("medication"), r.getString("dosage"),
@@ -150,7 +152,7 @@ public class CattleTwinRepository {
 
     public List<Given> given(UUID farm, UUID cattle, int limit) {
         return jdbc.query("""
-                SELECT vaccine_name,vaccinated_at FROM vaccination_records WHERE farm_id=? AND cattle_id=?
+                SELECT vaccine_name,vaccinated_at FROM vaccination_records WHERE farm_id=? AND cattle_id=? AND record_status='ACTIVE'
                 ORDER BY vaccinated_at DESC LIMIT ?
                 """, (r, n) -> new Given(r.getString(1), r.getObject(2, LocalDateTime.class)), farm, cattle, limit);
     }
