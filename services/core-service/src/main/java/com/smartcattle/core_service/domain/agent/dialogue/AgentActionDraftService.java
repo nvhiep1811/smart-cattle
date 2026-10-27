@@ -44,10 +44,13 @@ import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.UUID;
+import com.smartcattle.core_service.common.i18n.UiLocale;
+import org.springframework.context.MessageSource;
 
 @Service
 @RequiredArgsConstructor
 public class AgentActionDraftService {
+    private final MessageSource messages;
     private final AgentActionProposalService proposals;
     private final AgentConversationRepository conversations;
     private final AgentActionDraftPlanner planner;
@@ -176,7 +179,7 @@ public class AgentActionDraftService {
     private DraftDecision decide(UUID farmId, UUID actorId, String prompt, AgentActionDraftChoice choice, RequesterSnapshot requester) {
         if (choice instanceof AgentActionDraftChoice.NoAction noAction) {
             if (noAction.reason() == AgentActionDraftChoice.Reason.UNSUPPORTED) {
-                return new DraftDecision(Kind.UNSUPPORTED, "Yêu cầu này chưa được hỗ trợ.", null);
+                return new DraftDecision(Kind.UNSUPPORTED, text("agent.draft.unsupported"), null);
             }
             return new DraftDecision(Kind.CLARIFICATION, missingMessage(noAction.missingField()), null);
         }
@@ -194,14 +197,14 @@ public class AgentActionDraftService {
                         null, proposedTyped.toolName(), action);
             } catch (AgentDraftSourcePolicy.Rejected rejected) {
                 return rejected.kind() == AgentDraftSourcePolicy.Kind.UNSUPPORTED
-                        ? new DraftDecision(Kind.UNSUPPORTED, "Yêu cầu này chưa được hỗ trợ.", null)
+                        ? new DraftDecision(Kind.UNSUPPORTED, text("agent.draft.unsupported"), null)
                         : new DraftDecision(Kind.CLARIFICATION,
                                 typedClarification(proposedTyped.toolName()), null);
             } catch (OperationsNotFoundException notFound) {
                 return new DraftDecision(Kind.CLARIFICATION,
                         "sale_plan.create".equals(proposedTyped.toolName())
-                                ? "Vui lòng chọn bò còn hoạt động thuộc trang trại này."
-                                : "Vui lòng chọn thành viên đang hoạt động trong trang trại.", null);
+                                ? text("agent.draft.active-cattle")
+                                : text("agent.draft.active-member"), null);
             }
         }
         if (!(choice instanceof AgentActionDraftChoice.Propose proposed)) {
@@ -212,19 +215,19 @@ public class AgentActionDraftService {
             validated = sourcePolicy.validate(prompt, proposed);
         } catch (AgentDraftSourcePolicy.Rejected rejected) {
             return rejected.kind() == AgentDraftSourcePolicy.Kind.UNSUPPORTED
-                    ? new DraftDecision(Kind.UNSUPPORTED, "Yêu cầu này chưa được hỗ trợ.", null)
-                    : new DraftDecision(Kind.CLARIFICATION, "Vui lòng xác nhận mã bò, ngày giờ và thời lượng chăm sóc (số phút).", null);
+                    ? new DraftDecision(Kind.UNSUPPORTED, text("agent.draft.unsupported"), null)
+                    : new DraftDecision(Kind.CLARIFICATION, text("agent.draft.confirm-care"), null);
         }
         UUID cattleId;
         try {
             cattleId = cattleResolver.resolve(farmId, validated.cattleCode(), prompt);
         } catch (AppException error) {
             if (error.getErrorCode() != ErrorCode.INVALID_INPUT) throw error;
-            return new DraftDecision(Kind.CLARIFICATION, "Vui lòng xác nhận lại mã bò trong trang trại.", null);
+            return new DraftDecision(Kind.CLARIFICATION, text("agent.draft.confirm-cattle"), null);
         }
         CreateRequest request = new CreateRequest(null, cattleId, validated.taskContent(),
                 validated.scheduledAt(), validated.priority(), null, validated.durationMinutes());
-        return new DraftDecision(Kind.PROPOSAL, "Đã tạo đề xuất lịch chăm sóc; vui lòng kiểm tra và xác nhận.", request);
+        return new DraftDecision(Kind.PROPOSAL, text("agent.draft.proposed-care"), request);
     }
 
     private String previewMessage(ValidatedAction action) {
@@ -233,46 +236,40 @@ public class AgentActionDraftService {
             boolean missingEstimate = request.items().isEmpty() || request.items().stream().anyMatch(
                     item -> item.expectedWeightKg() == null || item.expectedPricePerKg() == null);
             return missingEstimate
-                    ? "Đã tạo đề xuất kế hoạch xuất bán; chưa thể ước tính doanh thu vì thiếu khối lượng hoặc đơn giá."
-                    : "Đã tạo đề xuất kế hoạch xuất bán; vui lòng kiểm tra và xác nhận.";
+                    ? text("agent.draft.proposed-sale-incomplete")
+                    : text("agent.draft.proposed-sale");
         }
         if (action.command() instanceof BusinessActionCommand.CareRecord
                 || action.command() instanceof BusinessActionCommand.FeedingLog
                 || action.command() instanceof BusinessActionCommand.VaccinationRecord
                 || action.command() instanceof BusinessActionCommand.GrowthRecord) {
-            return "Đã tạo đề xuất bản ghi thực tế; vui lòng kiểm tra và xác nhận.";
+            return text("agent.draft.proposed-record");
         }
         if (action.command() instanceof BusinessActionCommand.CattleMovement) {
-            return "Đã tạo đề xuất điều chuyển bò; vui lòng kiểm tra chuồng hiện tại, chuồng đích và xác nhận.";
+            return text("agent.draft.proposed-movement");
         }
-        return "Đã tạo đề xuất công việc; vui lòng kiểm tra và xác nhận.";
+        return text("agent.draft.proposed-work");
     }
 
     private String typedClarification(String toolName) {
         if ("growth_record.create".equals(toolName))
-            return "Vui lòng xác nhận bò, ngày giờ cân cụ thể và khối lượng đã đo bằng kg.";
+            return text("agent.draft.confirm-growth");
         if ("cattle_movement.create".equals(toolName))
-            return "Vui lòng xác nhận bò, chuồng đích, ngày giờ điều chuyển cụ thể và lý do.";
+            return text("agent.draft.confirm-movement");
         return "sale_plan.create".equals(toolName)
-                ? "Vui lòng xác nhận tên kế hoạch, ngày dự kiến và danh sách bò; giá, khối lượng nếu có."
+                ? text("agent.draft.confirm-sale")
                 : "care_record.create".equals(toolName) || "feeding_log.create".equals(toolName)
                 || "vaccination_record.create".equals(toolName)
-                ? "Vui lòng xác nhận đối tượng, thời điểm và kết quả thực tế đã quan sát."
+                ? text("agent.draft.confirm-record")
                 : "work_task.create".equals(toolName)
-                ? "Vui lòng xác nhận nội dung, người nhận, giờ bắt đầu, giờ kết thúc dự kiến (busyUntil) và hạn hoàn thành (dueAt)."
-                : "Vui lòng xác nhận nội dung, người nhận, ngày giờ bắt đầu và thời lượng thực hiện (số phút).";
+                ? text("agent.draft.confirm-work")
+                : text("agent.draft.confirm-schedule");
     }
 
     private String missingMessage(AgentActionDraftChoice.MissingField field) {
         if (field == null) throw new AppException(ErrorCode.SERVICE_UNAVAILABLE, "Agent planner returned invalid output");
-        return switch (field) {
-            case CATTLE_CODE -> "Vui lòng cho biết mã bò cần chăm sóc.";
-            case SCHEDULED_AT -> "Vui lòng cho biết ngày, năm và giờ chăm sóc cụ thể.";
-            case TASK_CONTENT -> "Vui lòng mô tả việc chăm sóc cần thực hiện.";
-            case MULTIPLE -> "Vui lòng chọn một bò và một lịch chăm sóc cụ thể.";
-            case DURATION_MINUTES -> "Vui lòng cho biết thời lượng thực hiện, từ 1 đến 1440 phút.";
-            case BUSY_UNTIL -> "Vui lòng cho biết ngày giờ kết thúc dự kiến; khác với hạn hoàn thành.";
-            case SCHEDULED_TIME -> "Vui lòng cho biết giờ bắt đầu tiêm phòng cụ thể.";
-        };
+        return text("agent.draft.missing." + field.name());
     }
+
+    private String text(String key) { return messages.getMessage(key, null, UiLocale.current()); }
 }

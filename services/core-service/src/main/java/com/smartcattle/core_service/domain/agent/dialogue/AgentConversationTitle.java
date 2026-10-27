@@ -5,19 +5,14 @@ import com.smartcattle.core_service.common.exception.ErrorCode;
 
 /** Plain-text metadata only; never summarize provider replies or protected tool results. */
 final class AgentConversationTitle {
-    private static final String DEFAULT_TITLE = "Cuộc trò chuyện";
     private static final int MAX_LENGTH = 120;
 
     private AgentConversationTitle() { }
 
-    static String display(String title) {
-        return title == null ? DEFAULT_TITLE : title;
-    }
-
     static String fromPrompt(String prompt) {
-        if (AgentPromptPrivacyPolicy.containsSensitiveData(prompt)) return DEFAULT_TITLE;
+        if (AgentPromptPrivacyPolicy.containsSensitiveData(prompt)) return null;
         String normalized = normalize(prompt);
-        if (normalized.isEmpty() || AgentPromptPrivacyPolicy.containsSensitiveData(normalized)) return DEFAULT_TITLE;
+        if (normalized.isEmpty() || AgentPromptPrivacyPolicy.containsSensitiveData(normalized)) return null;
         return normalized.codePointCount(0, normalized.length()) <= MAX_LENGTH ? normalized
                 : normalized.substring(0, normalized.offsetByCodePoints(0, MAX_LENGTH));
     }

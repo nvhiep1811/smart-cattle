@@ -3,9 +3,30 @@
 ## Tên hội thoại AI (26/10/2026)
 
 - Create/detail/list trả thêm `title` (plain text, tối đa 120 Unicode code point).
-  Hội thoại mới chưa gửi tin và dữ liệu cũ chưa có tên trả `Cuộc trò chuyện`.
+  Hội thoại chưa có tên trả nhãn theo `Accept-Language`: `vi` → `Cuộc trò chuyện`,
+  `en` → `Conversation`; hỗ trợ mã vùng và thứ tự ưu tiên (ví dụ `en-US, vi;q=0.8`).
+  Thiếu/sai header, chỉ có wildcard hoặc không có ngôn ngữ được hỗ trợ thì dùng tiếng Anh.
+  FE gửi header khi tạo, xem chi tiết và lấy danh sách; đổi locale không ghi lại tên/`updatedAt`.
+  Tên thật do người dùng đặt hoặc lấy từ prompt không bị dịch. Tên đã lưu trùng nhãn
+  mặc định vẫn giữ nguyên vì không thể phân biệt an toàn với tên do người dùng đặt.
+- Ranh giới i18n: tên class/field, enum và mã lỗi dùng tiếng Anh ổn định. FE dịch nhãn
+  giao diện và thông báo theo `code`; FE gửi ngôn ngữ đang chọn trong app qua header,
+  không dựa ngầm vào ngôn ngữ trình duyệt/OS. Với nhãn tiêu đề mặc định, BE trả bản
+  hiển thị theo header; FE không tự dịch `title` hay so sánh với `Conversation`/
+  `Cuộc trò chuyện` để đoán tên thật. Đây là lựa chọn giữ contract `title` không rỗng,
+  không chuyển field sang nullable hoặc thêm field bắt FE đổi cách tích hợp.
+  Email và nội dung do BE render vẫn có thể dịch theo locale người nhận/cấu hình riêng;
+  thay đổi này không sửa locale mặc định toàn ứng dụng hay nội dung tư vấn AI.
+  Bản bổ sung [Backend i18n](backend-i18n-handoff.md) áp dụng VI/EN cho phản hồi
+  hệ thống mới của Agent/draft, thông báo và trang phê duyệt; lịch sử/replay giữ nguyên.
+- Ghi nhận khi rà nguồn FE ngày 27/10: client HTTP chung của web/mobile chưa chủ động
+  gắn `Accept-Language` theo lựa chọn trong app. FE cần bổ sung ở client dùng chung,
+  giữ header khi retry/refresh và nạp lại danh sách/chi tiết khi đổi ngôn ngữ; đồng thời
+  sinh lại type client từ OpenAPI mới. Lượt BE này không sửa file FE/generated.
 - Lần đầu lưu tin USER sẽ tạo tên từ prompt đã chuẩn hóa; không gọi LLM, không
   sinh tên từ tool result hay câu trả lời AI và không backfill nội dung cũ.
+  Prompt trống/không dùng được hoặc chứa dữ liệu nhạy cảm không tạo tên;
+  DB giữ `NULL`, API vẫn trả nhãn hiển thị không rỗng theo locale.
 - Đổi tên: `PATCH /api/v1/agent/conversations/{id}/title`, Bearer + `X-Farm-Id`,
   JSON `{"title":"Theo dõi đàn bò"}`. Trả `ApiResponse<ConversationSummary>`.
   Chỉ creator đúng trại còn quyền được đổi, kể cả Owner cũng không đổi hộ người khác.
@@ -15,7 +36,7 @@
 - FE render tên như text, không HTML. Sau gửi tin, tải lại summary/detail để lấy
   tên tự sinh (`POST messages` vẫn trả Message như cũ). Sau đổi tên, dùng summary
   trả về và cập nhật thứ tự theo `updatedAt`.
-- V118 chỉ thêm cột nullable/constraint; chưa áp dụng lên DB dev/prod trong lượt này.
+- V124 thêm cột nullable/constraint. Bản sửa i18n không thêm migration hoặc sửa dữ liệu cũ.
   Khi rollback app cũ, giữ cột/dữ liệu tên; không sửa checksum migration đã chạy.
 
 Tư vấn mới và tra cứu trực tiếp chuồng/đợt nuôi được mô tả riêng tại
@@ -50,7 +71,7 @@ Các bản ghi thực tế đòi thời điểm và kết quả/số lượng/li
 
 Route chỉ đọc, cùng JWT + `X-Farm-Id`, phân trang `page` (từ 0) và `size` (1–50, mặc định 20), trả `data={items,page{page,size,totalElements,totalPages}}`. Thiết kế: [spec](../superpowers/specs/2026-10-22-agent-history-lists-design.md).
 
-- Sidebar hội thoại dùng `GET /api/v1/agent/conversations` sẵn có của backend: chỉ `{id,farmId,createdAt,updatedAt}`, không có tiêu đề hay nội dung.
+- Sidebar hội thoại dùng `GET /api/v1/agent/conversations` sẵn có của backend: `{id,farmId,createdAt,updatedAt,title}`, không có nội dung tin nhắn. Cách hiển thị tên theo locale được mô tả ở đầu tài liệu.
 - `GET /api/v1/agent/action-proposals?conversationId=&status=`: proposal của người gọi tạo từ hội thoại của chính họ (không gồm proposal MCP), `createdAt` mới nhất trước, mỗi dòng `{proposal,createdAt,decidedAt}` với `proposal` đúng shape của GET một proposal. Tắt cùng action route (`503` khi `APP_AGENT_ACTIONS_ENABLED=false`). `FIELD_WORKER` chỉ thấy `care_record.create`, `feeding_log.create`, `vaccination_record.create`, `growth_record.create`. `status` lọc theo trạng thái đã chiếu: proposal PENDING quá `expiresAt` thuộc `EXPIRED`, không thuộc `PENDING`; giá trị khác bốn trạng thái trả `400`.
 - Gợi ý FE: chấm "chờ duyệt" trên sidebar = `GET /agent/action-proposals?status=PENDING` rồi nhóm theo `proposal.conversationId`. Nhật ký hoạt động ghép tin nhắn (`kind`, `toolName`, `createdAt`) với `createdAt` / `decidedAt` / `executionResult.executedAt` của proposal. Lượt AI tháng đọc ở `GET /farms/{farmId}/subscription/entitlements` (`aiUsage.meters`), không có route riêng.
 

@@ -1,5 +1,8 @@
 # Phase 2C.1b — Inbox và trạng thái đã đọc
 
+VI/EN và metadata sự kiện được bổ sung tại [Backend i18n](backend-i18n-handoff.md):
+gửi `Accept-Language`, giữ thông báo cũ và fallback cho `eventCode` chưa nhận biết.
+
 Producer lịch chưa phân công và sức khỏe: [UC29](uc29-owner-notifications.md).
 
 Producer support được bổ sung tại [Phase 2C.4e](phase2c4e-ticket-notifications.md), dùng inbox và cơ chế phân quyền dưới đây mà không đổi API. Kết quả kiểm thử và giới hạn của slice 2C.1b bên dưới được giữ làm lịch sử.

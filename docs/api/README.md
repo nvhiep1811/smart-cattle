@@ -1,5 +1,8 @@
 # Hướng dẫn bàn giao API cho Web/Mobile
 
+[VI/EN phía BE](backend-i18n-handoff.md): chọn `Accept-Language`, phản hồi hệ thống
+Agent/draft, metadata thông báo mới và các trang MCP/phê duyệt; giữ nguyên lịch sử/replay.
+
 Tài liệu này là điểm bắt đầu khi tích hợp FE với Core API. [OpenAPI tổng hợp](openapi-core-v1.yaml) là mục lục máy đọc được cho các route ứng dụng đã triển khai trong Core Service; các Path Item theo miền được lưu ở những tệp OpenAPI lân cận và được tham chiếu bằng đường dẫn tương đối. Các endpoint framework như Swagger UI/OpenAPI và Actuator không thuộc contract ứng dụng này; API admin có kiểm soát quyền như attachment readiness vẫn được ghi trong contract. Nếu ghi chú nghiệp vụ và schema khác nhau, dùng request/response trong OpenAPI cùng ghi chú của miền tương ứng để xác định hành vi.
 
 [Checklist nghiệm thu Backend ↔ Web/Mobile](frontend-integration-acceptance.md)

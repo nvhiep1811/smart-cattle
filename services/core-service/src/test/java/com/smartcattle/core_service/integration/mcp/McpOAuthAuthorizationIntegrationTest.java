@@ -488,10 +488,15 @@ class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabas
         } finally { registeredClients.save(original); }
     }
     @Test void loginStatusComesFromTheVerifiedSessionNotAQueryFlag() throws Exception {
-        var anonymous = perform(get("/mcp/login").queryParam("authenticated", "true")).andExpect(status().isOk()).andReturn().getResponse();
-        assertThat(anonymous.getContentAsString(StandardCharsets.UTF_8)).doesNotContain("Bạn đã đăng nhập");
         var browser = login();
-        var authenticated = perform(get("/mcp/login").session(browser.session())).andExpect(status().isOk()).andReturn().getResponse();
-        assertThat(authenticated.getContentAsString(StandardCharsets.UTF_8)).contains("Bạn đã đăng nhập");
+        for (String language : List.of("vi", "en")) {
+            String expected = language.equals("vi") ? "Bạn đã đăng nhập" : "You are signed in";
+            var anonymous = perform(get("/mcp/login").header("Accept-Language", language).queryParam("authenticated", "true"))
+                    .andExpect(status().isOk()).andReturn().getResponse();
+            assertThat(anonymous.getContentAsString(StandardCharsets.UTF_8)).doesNotContain(expected);
+            var authenticated = perform(get("/mcp/login").header("Accept-Language", language).session(browser.session()))
+                    .andExpect(status().isOk()).andReturn().getResponse();
+            assertThat(authenticated.getContentAsString(StandardCharsets.UTF_8)).contains(expected);
+        }
     }
 }

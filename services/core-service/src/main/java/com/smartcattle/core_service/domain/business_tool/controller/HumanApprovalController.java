@@ -2,7 +2,7 @@ package com.smartcattle.core_service.domain.business_tool.controller;
 
 import com.smartcattle.core_service.domain.business_tool.service.HumanApprovalAuthenticationProvider;
 import jakarta.servlet.http.HttpServletRequest;
-import java.util.Locale;
+import com.smartcattle.core_service.common.i18n.UiLocale;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.http.MediaType;
@@ -20,7 +20,7 @@ public class HumanApprovalController {
     private final TemplateEngine pages;
     public HumanApprovalController(@Qualifier("approvalPageTemplates") TemplateEngine pages) { this.pages = pages; }
     @GetMapping("/approvals/login") public ResponseEntity<String> login(Authentication authentication, HttpServletRequest request) {
-        var context = new Context(Locale.forLanguageTag("vi"));
+        var context = new Context(UiLocale.from(request));
         CsrfToken csrf = (CsrfToken) request.getAttribute(CsrfToken.class.getName()); csrf.getToken();
         context.setVariable("csrf", csrf); context.setVariable("base", request.getContextPath());
         context.setVariable("failed", request.getParameter("error") != null);

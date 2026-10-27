@@ -134,6 +134,27 @@ class AgentConversationModesIntegrationTest {
     }
 
     @Test
+    void englishSystemExchangeReplaysUnchangedWhenTheClientSwitchesLanguage() throws Exception {
+        Actor owner = owner();
+        UUID conversation = conversation(owner);
+        String key = AgentRetryTestFixtures.key();
+        String saved = null;
+        for (String language : List.of("en", "vi")) {
+            String response = mvc.perform(post("/agent/conversations/" + conversation + "/messages")
+                    .header("Idempotency-Key", key).header("Accept-Language", language)
+                    .with(request -> { request.setRemoteAddr(owner.user().toString()); return request; })
+                    .header("Authorization", owner.bearer()).header("X-Farm-Id", owner.farm())
+                    .contentType("application/json").content(json.writeValueAsString(Map.of("content", "need cow"))))
+                    .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+            var data = json.readTree(response).path("data");
+            assertThat(data.path("content").asText()).isEqualTo("Please specify the subject (cattle, schedule or record) so I can help accurately.");
+            if (saved == null) saved = data.path("id").asText();
+            else assertThat(data.path("id").asText()).isEqualTo(saved);
+        }
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_messages WHERE conversation_id=?", Integer.class, conversation)).isEqualTo(2);
+    }
+
+    @Test
     void adviceAndClarificationAreSafeDistinctKinds() throws Exception {
         Actor owner = owner();
         UUID id = conversation(owner);

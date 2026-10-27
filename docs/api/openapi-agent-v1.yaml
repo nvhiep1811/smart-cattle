@@ -25,6 +25,10 @@ info:
     Redis unavailable returns 503 rather than allowing inference. Already admitted
     provider work may finish. Inference retries require the
     original Idempotency-Key and unchanged input and never dispatch a second call.
+    New server-authored read/clarification/unsupported/failure replies and action-draft
+    messages use the supported Accept-Language (vi/en, regional or weighted; fallback en).
+    Stored history and idempotent replay preserve the original generated language.
+    This does not translate user input, real titles, tool identifiers or saved advice.
 servers:
   - url: /api/v1
 security:
@@ -44,12 +48,17 @@ paths:
         id DESC. Summaries contain id, farmId, createdAt, updatedAt and a plain-text title,
         never messages, tool results, sources or previews. A new title is derived locally
         from the first persisted USER prompt, clipped to 120 Unicode code points; no LLM.
-        Empty/legacy conversations display "Cuộc trò chuyện" without mining old messages.
+        Untitled conversations display "Cuộc trò chuyện" (vi) or "Conversation" (en)
+        according to Accept-Language, without mining old messages or persisting the label.
+        Missing/invalid/unsupported languages default to en. FE selects its UI language by
+        explicitly sending Accept-Language; real stored titles are never translated,
+        including older titles that happen to equal either default label.
         A manually renamed title is never overwritten by later messages. This read performs no
         inference, quota admission, commercial capability check or mutation and remains
         available after downgrade. GET by id retains current history/source authorization.
       parameters:
         - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/ConversationLanguage'
         - $ref: './openapi-core-v1.yaml#/components/parameters/Page'
         - $ref: './openapi-core-v1.yaml#/components/parameters/Size'
       responses:
@@ -67,8 +76,10 @@ paths:
       tags: [Agent]
       operationId: createAgentConversation
       summary: Create a private conversation in the selected farm
+      description: The untitled conversation uses a localized display title; the stored title remains unset until a usable first prompt or manual rename.
       parameters:
         - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/ConversationLanguage'
       responses:
         '201':
           description: Conversation created.
@@ -88,6 +99,7 @@ paths:
       description: Messages are returned oldest-first within the latest 20. Requires active farm membership and conversation ownership. Structured ADVICE snapshots share one current-source authorization transaction; if any protected source is no longer visible, the whole request returns 403 rather than returning or silently removing that snapshot. Legacy null-data advice keeps its existing behavior.
       parameters:
         - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/ConversationLanguage'
         - $ref: '#/components/parameters/ConversationId'
       responses:
         '200':
@@ -201,7 +213,7 @@ paths:
         - in: header
           name: Accept-Language
           required: false
-          description: Use vi or en explicitly. Unsupported languages normalize to vi; an omitted header uses the application/MVC locale.
+          description: 'Send vi or en explicitly. New system replies use weighted supported preferences with fallback en; ADVICE retains its existing policy (unsupported languages normalize to vi; omission uses the application/MVC locale). Saved replay/history is not translated.'
           schema: {type: string}
           example: vi
       requestBody:
@@ -249,6 +261,7 @@ paths:
         - $ref: '#/components/parameters/FarmContext'
         - $ref: '#/components/parameters/ActionConversationId'
         - $ref: './openapi-core-v1.yaml#/components/parameters/AiRequestKey'
+        - $ref: '#/components/parameters/SystemReplyLanguage'
       requestBody:
         required: true
         content:
@@ -427,6 +440,27 @@ components:
       scheme: bearer
       bearerFormat: JWT
   parameters:
+    SystemReplyLanguage:
+      name: Accept-Language
+      in: header
+      required: false
+      description: New server-authored system/draft copy supports vi/en, regional and weighted preferences, with fallback en. Stored history and replay retain their original text. This does not change the existing ADVICE language policy.
+      schema: {type: string}
+      example: vi
+    ConversationLanguage:
+      name: Accept-Language
+      in: header
+      required: false
+      description: |
+        Localizes only the display fallback for an unset conversation title, never real titles
+        or message content. Supports vi and en, including regional tags such as vi-VN/en-US
+        and weighted language preferences. Missing/invalid/unsupported or wildcard-only
+        preferences default to en. FE should send its selected application language explicitly;
+        the browser/OS language may differ. Do not translate real titles or infer fallback status
+        by comparing a title with either display label.
+        Reading with a different language never changes stored title or updatedAt.
+      schema: {type: string}
+      example: en-US, en;q=0.9
     FarmContext:
       name: X-Farm-Id
       in: header

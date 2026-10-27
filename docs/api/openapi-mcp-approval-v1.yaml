@@ -9,6 +9,9 @@ info:
     The opaque UUID link is a locator, never a credential. Default write/approval flags are OFF.
     These /approvals/mcp routes remain SELF-only. OWNER proposals use the native
     /approvals/delegated workflow in openapi-delegated-proposals-v1.yaml instead.
+    Human HTML copy supports Accept-Language vi/en with English fallback; machine
+    identifiers and submitted data are not translated. HTTPS, canonical link/query
+    restrictions, session and CSRF contracts are unchanged. See backend-i18n-handoff.md.
 servers:
   - url: /api/v1
 security:

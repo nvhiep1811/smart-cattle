@@ -1,6 +1,8 @@
 package com.smartcattle.core_service.config;
 
 import com.smartcattle.core_service.domain.business_tool.service.HumanApprovalAuthenticationProvider;
+import com.smartcattle.core_service.common.i18n.SpringMessageResolver;
+import org.springframework.context.MessageSource;
 import com.smartcattle.core_service.domain.business_tool.service.HumanApprovalSessionPolicy;
 import com.smartcattle.core_service.integration.approval.HumanApprovalSessionFilter;
 import com.smartcattle.core_service.integration.approval.HumanApprovalRateLimiter;
@@ -77,10 +79,11 @@ public class HumanApprovalSecurityConfiguration {
                     && (path(request).equals("/approvals/login") || mcp && path(request).equals("/mcp/login")));
         return chain;
     }
-    @Bean("approvalPageTemplates") TemplateEngine approvalPageTemplates() {
+    @Bean("approvalPageTemplates") TemplateEngine approvalPageTemplates(MessageSource messages) {
         var resolver = new ClassLoaderTemplateResolver(); resolver.setPrefix("templates/approvals/"); resolver.setSuffix(".html");
         resolver.setCharacterEncoding("UTF-8"); resolver.setTemplateMode("HTML");
-        var engine = new TemplateEngine(); engine.setTemplateResolver(resolver); return engine;
+        var engine = new TemplateEngine(); engine.setTemplateResolver(resolver);
+        engine.addMessageResolver(new SpringMessageResolver(messages)); return engine;
     }
     @Bean public ServletContextInitializer mcpSessionCookie() {
         return context -> {

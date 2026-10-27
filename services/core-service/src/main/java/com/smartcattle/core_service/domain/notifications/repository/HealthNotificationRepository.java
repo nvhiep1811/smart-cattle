@@ -18,11 +18,12 @@ public class HealthNotificationRepository implements HealthNotifications {
     public void recorded(UUID farm,UUID record) {
         jdbc.update("""
                 INSERT INTO notifications(id,recipient_user_id,farm_id,type,title,content,priority,
-                    related_resource_type,related_resource_id)
+                    related_resource_type,related_resource_id,event_code,event_params)
                 SELECT gen_random_uuid(),m.user_id,h.farm_id,'HEALTH','Ghi nhận sức khỏe mới',
                     'Mức độ đã ghi nhận: ' || CASE h.severity
                         WHEN 'SEVERE' THEN 'Nặng' WHEN 'MODERATE' THEN 'Trung bình' ELSE 'Nhẹ' END || '.',
-                    CASE WHEN h.severity='SEVERE' THEN 'HIGH' ELSE 'NORMAL' END,'HEALTH_RECORD',h.id
+                    CASE WHEN h.severity='SEVERE' THEN 'HIGH' ELSE 'NORMAL' END,'HEALTH_RECORD',h.id,
+                    'HEALTH_RECORDED',jsonb_build_object('severity',h.severity)
                 FROM health_records h
                 JOIN farms f ON f.id=h.farm_id AND f.status='ACTIVE'
                 JOIN farm_memberships m ON m.farm_id=h.farm_id AND m.farm_role='FARM_OWNER' AND m.status='ACTIVE'

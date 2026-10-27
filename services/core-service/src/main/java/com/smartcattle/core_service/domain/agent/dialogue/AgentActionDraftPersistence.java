@@ -35,11 +35,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
 import java.util.Objects;
+import com.smartcattle.core_service.common.i18n.UiLocale;
+import org.springframework.context.MessageSource;
 
 @Service
 @RequiredArgsConstructor
 public class AgentActionDraftPersistence {
-    private static final String UNAVAILABLE_MESSAGE = "Tạm thời chưa thể tạo đề xuất. Vui lòng thử lại.";
+    private final MessageSource messages;
 
     private final AgentActionProposalService proposals;
     private final AgentConversationRepository conversations;
@@ -148,6 +150,7 @@ public class AgentActionDraftPersistence {
     @Transactional
     public void persistFailureExchange(UUID farmId, UUID actorId, UUID conversationId, String content) {
         if (!actorId.equals(proposals.actor(farmId))) throw new AgentConversationNotFoundException();
-        conversations.saveDraftExchange(farmId, actorId, conversationId, content, UNAVAILABLE_MESSAGE);
+        conversations.saveDraftExchange(farmId, actorId, conversationId, content,
+                messages.getMessage("agent.draft.failure", null, UiLocale.current()));
     }
 }

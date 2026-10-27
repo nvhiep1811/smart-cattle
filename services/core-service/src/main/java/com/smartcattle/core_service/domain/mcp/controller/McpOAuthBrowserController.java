@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
 import java.net.URI;
-import java.util.Locale;
+import com.smartcattle.core_service.common.i18n.UiLocale;
 import java.util.UUID;
 
 /** HTML human interaction only, not an MCP tool or JSON domain API. */
@@ -63,7 +63,7 @@ public class McpOAuthBrowserController {
                 .header(HttpHeaders.CACHE_CONTROL, "no-store").build();
     }
     private Context context(HttpServletRequest request) {
-        var context = new Context(Locale.forLanguageTag("vi"));
+        var context = new Context(UiLocale.from(request));
         CsrfToken csrf = (CsrfToken) request.getAttribute(CsrfToken.class.getName()); csrf.getToken(); // Resolve the deferred token before rendering.
         context.setVariable("csrf", csrf); context.setVariable("base", request.getContextPath()); return context;
     }

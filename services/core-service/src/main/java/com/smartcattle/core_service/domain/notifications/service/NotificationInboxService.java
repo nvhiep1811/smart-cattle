@@ -21,17 +21,19 @@ import java.util.UUID;
 public class NotificationInboxService {
     private final TenantAccessPolicy access;
     private final NotificationInboxRepository repository;
+    private final NotificationPresentation presentation;
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PageResponse<NotificationView> list(UUID farm, boolean unreadOnly, int page, int size) {
         UUID user = authorize(farm);
         PageResponse.validate(page, size);
-        return repository.list(user, farm, unreadOnly, page, size);
+        var result = repository.list(user, farm, unreadOnly, page, size);
+        return new PageResponse<>(result.items().stream().map(presentation::present).toList(), result.page());
     }
 
     @Transactional
     public NotificationView read(UUID farm, UUID id) {
-        return repository.read(authorize(farm), farm, id)
+        return repository.read(authorize(farm), farm, id).map(presentation::present)
                 .orElseThrow(() -> new AppException(ErrorCode.NOTIFICATION_NOT_FOUND));
     }
 

@@ -72,7 +72,7 @@ class AgentConversationDiscoveryIntegrationTest extends MultiFarmTestFixture {
         assertThat(first.at("/page/totalPages").asLong()).isEqualTo(3);
         assertThat(second.at("/page/page").asInt()).isEqualTo(1);
         assertThat(second.at("/items/0").propertyNames()).containsExactlyInAnyOrder("id", "farmId", "createdAt", "updatedAt", "title");
-        assertThat(second.at("/items/0/title").asText()).isEqualTo("Cuộc trò chuyện");
+        assertThat(second.at("/items/0/title").asText()).isEqualTo("Conversation");
         assertThat(second.toString()).doesNotContain("private-", "content", "messages", "sources", "preview", "createdBy");
         assertThat(data(list(owner, "?page=3&size=1").andExpect(status().isOk())).path("items").size()).isZero();
         JsonNode colleaguePage = data(mvc.perform(get("/agent/conversations").header("Authorization", colleague.bearer())

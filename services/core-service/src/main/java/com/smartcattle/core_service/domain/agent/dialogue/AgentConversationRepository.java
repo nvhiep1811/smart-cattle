@@ -46,7 +46,7 @@ public class AgentConversationRepository {
                 """, (row, number) -> new ConversationSummary(
                 row.getObject("id", UUID.class), row.getObject("farm_id", UUID.class),
                 row.getTimestamp("created_at").toInstant(), row.getTimestamp("updated_at").toInstant(),
-                AgentConversationTitle.display(row.getString("title"))),
+                row.getString("title")),
                 farmId, userId, size, offset);
     }
 
@@ -63,7 +63,7 @@ public class AgentConversationRepository {
                         result.getObject("id", UUID.class), result.getObject("farm_id", UUID.class),
                         result.getObject("created_at", Timestamp.class).toInstant(),
                         result.getObject("updated_at", Timestamp.class).toInstant(), List.of(),
-                        AgentConversationTitle.display(result.getString("title"))),
+                        result.getString("title")),
                 id, farmId, userId);
         Conversation conversation = rows.stream().findFirst().orElseThrow(AgentConversationNotFoundException::new);
         // Finish the header query before loading messages; a nested row-mapper query can exhaust the pool.

@@ -14,6 +14,8 @@ import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -22,10 +24,12 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import tools.jackson.databind.JsonNode;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -37,6 +41,54 @@ class AgentConversationTitleIntegrationTest extends MultiFarmTestFixture {
     @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
     @Autowired AgentConversationRepository conversations;
     @Autowired DataSource dataSource;
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "en|Conversation", "en-US|Conversation", "vi|Cuộc trò chuyện", "vi-VN|Cuộc trò chuyện",
+            "fr|Conversation", "fr-FR, en;q=0.8|Conversation",
+            "fr, vi;q=0.9, en;q=0.5|Cuộc trò chuyện", "|Conversation", "*|Conversation",
+            "*;q=0.8|Conversation", "en;q=0, vi;q=1|Cuộc trò chuyện",
+            "vi;q=0, en;q=0.7|Conversation", "fr-FR, *;q=0.5|Conversation",
+            "not_a_language|Conversation", "en;q=oops|Conversation", "''|Conversation"
+    })
+    void untitledTitleNegotiatesLocaleAcrossCreateDetailAndList(String language, String expected) throws Exception {
+        Actor actor = actor("FARM_OWNER");
+        var created = data(mvc.perform(localized(post("/agent/conversations"), actor, language))
+                .andExpect(status().isCreated()));
+        UUID id = UUID.fromString(created.path("id").asText());
+        assertThat(created.path("title").asText()).isEqualTo(expected);
+        var before = jdbc.queryForMap("SELECT title,updated_at FROM agent_conversations WHERE id=?", id);
+        assertThat(before.get("title")).isNull();
+        var detail = data(mvc.perform(localized(get("/agent/conversations/{id}", id), actor, language))
+                .andExpect(status().isOk()));
+        assertThat(detail.path("title").asText()).isEqualTo(expected);
+        assertThat(detail.path("messages").isEmpty()).isTrue();
+        var page = data(mvc.perform(localized(get("/agent/conversations"), actor, language))
+                .andExpect(status().isOk()));
+        assertThat(page.at("/items/0/title").asText()).isEqualTo(expected);
+        assertThat(page.at("/items/0/id").asText()).isEqualTo(id.toString());
+        assertThat(page.at("/page/totalElements").asLong()).isEqualTo(1);
+        assertThat(jdbc.queryForMap("SELECT title,updated_at FROM agent_conversations WHERE id=?", id)).isEqualTo(before);
+    }
+
+    @Test void localeChangesNeverTranslateOrRewriteRealTitles() throws Exception {
+        Actor actor = actor("FARM_OWNER");
+        for (String title : List.of("Cuộc trò chuyện", "Conversation", "Theo dõi đàn bò", "Track cattle growth")) {
+            var conversation = conversations.create(actor.farm(), actor.user());
+            rename(actor, conversation.id(), title, 200);
+            var before = jdbc.queryForMap("SELECT title,updated_at FROM agent_conversations WHERE id=?", conversation.id());
+            for (String language : List.of("en", "vi")) {
+                var detail = data(mvc.perform(localized(get("/agent/conversations/{id}", conversation.id()), actor, language))
+                        .andExpect(status().isOk()));
+                assertThat(detail.path("title").asText()).isEqualTo(title);
+            }
+            assertThat(jdbc.queryForMap("SELECT title,updated_at FROM agent_conversations WHERE id=?", conversation.id()))
+                    .isEqualTo(before);
+        }
+        var prompted = conversations.create(actor.farm(), actor.user());
+        conversations.saveDraftExchange(actor.farm(), actor.user(), prompted.id(), "Track cattle growth", "safe draft");
+        assertThat(detail(actor, prompted.id()).path("title").asText()).isEqualTo("Track cattle growth");
+    }
 
     @Test void upgradesExistingRowsWithoutChangingMessagesOrMiningPrompts() throws Exception {
         String schema="agent_title_upgrade_"+UUID.randomUUID().toString().replace("-","");
@@ -88,15 +140,19 @@ class AgentConversationTitleIntegrationTest extends MultiFarmTestFixture {
     @Test void newAndLegacyConversationsHaveDisplayTitlesWithoutReadingOldMessages() throws Exception {
         Actor actor=actor("FARM_OWNER");
         var created=conversations.create(actor.farm(),actor.user());
-        assertThat(detail(actor,created.id()).path("title").asText()).isEqualTo("Cuộc trò chuyện");
+        assertThat(detail(actor,created.id()).path("title").asText()).isEqualTo("Conversation");
         jdbc.update("INSERT INTO agent_messages(id,conversation_id,farm_id,role,content) VALUES (?,?,?,'USER','old private prompt')",
                 UUID.randomUUID(),created.id(),actor.farm());
         var page=data(mvc.perform(get("/agent/conversations").header("Authorization",actor.bearer())
                 .header("X-Farm-Id",actor.farm())).andExpect(status().isOk()));
-        assertThat(page.at("/items/0/title").asText()).isEqualTo("Cuộc trò chuyện");
+        assertThat(page.at("/items/0/title").asText()).isEqualTo("Conversation");
         assertThat(page.toString()).doesNotContain("old private prompt");
         conversations.saveDraftExchange(actor.farm(),actor.user(),created.id(),"later prompt","draft");
-        assertThat(detail(actor,created.id()).path("title").asText()).isEqualTo("Cuộc trò chuyện");
+        assertThat(detail(actor,created.id()).path("title").asText()).isEqualTo("Conversation");
+        var english = data(mvc.perform(localized(get("/agent/conversations/{id}", created.id()), actor, "en"))
+                .andExpect(status().isOk()));
+        assertThat(english.path("title").asText()).isEqualTo("Conversation");
+        assertThat(jdbc.queryForMap("SELECT title FROM agent_conversations WHERE id=?", created.id()).get("title")).isNull();
     }
 
     @Test void firstRegularAndDraftExchangeSeedTitleOnlyOnce() throws Exception {
@@ -153,8 +209,20 @@ class AgentConversationTitleIntegrationTest extends MultiFarmTestFixture {
         for(String prompt:List.of("api_key=do-not-copy","api_\u200Bkey=do-not-copy")) {
             var conversation=conversations.create(worker.farm(),worker.user());
             conversations.saveDraftExchange(worker.farm(),worker.user(),conversation.id(),prompt,"safe draft");
-            assertThat(detail(worker,conversation.id()).path("title").asText()).isEqualTo("Cuộc trò chuyện");
+            assertThat(detail(worker,conversation.id()).path("title").asText()).isEqualTo("Conversation");
+            conversations.saveDraftExchange(worker.farm(),worker.user(),conversation.id(),"later harmless question","safe draft");
+            assertThat(jdbc.queryForMap("SELECT title FROM agent_conversations WHERE id=?", conversation.id()).get("title")).isNull();
+            var english = data(mvc.perform(localized(get("/agent/conversations/{id}", conversation.id()), worker, "en"))
+                    .andExpect(status().isOk()));
+            assertThat(english.path("title").asText()).isEqualTo("Conversation");
         }
+    }
+
+    private MockHttpServletRequestBuilder localized(MockHttpServletRequestBuilder request, Actor actor, String language) {
+        request.header("Authorization", actor.bearer()).header("X-Farm-Id", actor.farm())
+                .with(value -> { value.setRemoteAddr(actor.user().toString()); return value; });
+        if (language != null) request.header("Accept-Language", language);
+        return request;
     }
 
     private JsonNode rename(Actor actor,UUID id,String title,int expected) throws Exception {

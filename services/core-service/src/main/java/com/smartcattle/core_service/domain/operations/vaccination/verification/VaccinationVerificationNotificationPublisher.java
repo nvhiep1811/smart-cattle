@@ -33,10 +33,10 @@ public class VaccinationVerificationNotificationPublisher {
                 """,(r,n)->new Recipient(r.getObject("user_id",UUID.class),r.getString("email"),r.getBoolean("in_app"),r.getBoolean("mail")),farm);
         for(var recipient:recipients){
             if(recipient.inApp())jdbc.update("""
-                    INSERT INTO notifications(id,recipient_user_id,farm_id,type,title,content,priority,related_resource_type,related_resource_id,verification_event_key)
-                    VALUES (?,?,?,'HEALTH','Đợt tiêm cần kiểm tra','Mở đợt tiêm để kiểm tra vật tư và kết quả xác nhận.','NORMAL','VACCINATION_SESSION',?,?)
+                    INSERT INTO notifications(id,recipient_user_id,farm_id,type,title,content,priority,related_resource_type,related_resource_id,verification_event_key,event_code,event_params)
+                    VALUES (?,?,?,'HEALTH','Đợt tiêm cần kiểm tra','Mở đợt tiêm để kiểm tra vật tư và kết quả xác nhận.','NORMAL','VACCINATION_SESSION',?,?,'VACCINATION_REVIEW',jsonb_build_object('eventType',CAST(? AS text)))
                     ON CONFLICT(farm_id,recipient_user_id,verification_event_key) WHERE related_resource_type='VACCINATION_SESSION' DO NOTHING
-                    """,UUID.randomUUID(),recipient.user(),farm,session,key);
+                    """,UUID.randomUUID(),recipient.user(),farm,session,key,eventType);
             if(recipient.mail())outbox.enqueue("vaccination:"+farm+":"+key+":"+recipient.user(),new EmailTemplateRequest(
                     EmailTemplate.VACCINATION_REVIEW_NOTICE,recipient.email(),Locale.forLanguageTag(properties.defaultLocale()),
                     Map.of("sessionId",session.toString()),Map.of(),null));
