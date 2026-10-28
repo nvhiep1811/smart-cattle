@@ -45,7 +45,7 @@ class DiagnosisImageRevocationIntegrationTest extends DiagnosisAssessmentTestFix
 
     @ParameterizedTest @ValueSource(strings={"membership","user","farm"})
     void revocationCommittedWhileStorageOpensDeniesBeforeFirstByte(String kind) throws Exception {
-        UUID id=UUID.fromString(preview(key()).path("id").asText());save(id);clearInvocations(storage,vision);
+        UUID id=UUID.fromString(preview(key()).path("id").asString());save(id);clearInvocations(storage,vision);
         CountDownLatch opened=new CountDownLatch(1),release=new CountDownLatch(1);AtomicBoolean closed=new AtomicBoolean();
         when(storage.openPermanent(any(),any(),anyString(),any())).thenAnswer(i -> {
             assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
@@ -68,7 +68,7 @@ class DiagnosisImageRevocationIntegrationTest extends DiagnosisAssessmentTestFix
         } finally {release.countDown();}
     }
     @Test void workerMayReadTerminalCattleHistoryWithoutNewAiUsage() throws Exception {
-        UUID id=UUID.fromString(preview(key()).path("id").asText());save(id);
+        UUID id=UUID.fromString(preview(key()).path("id").asString());save(id);
         Actor worker=owner();jdbc.update("INSERT INTO farm_memberships(id,farm_id,user_id,farm_role,status) VALUES (?,?,?,'FIELD_WORKER','ACTIVE')",UUID.randomUUID(),actor.farm(),worker.user());
         Actor reader=new Actor(worker.user(),actor.farm(),worker.bearer());
         jdbc.update("UPDATE cattle SET status='EXITED' WHERE id=?",cow);
@@ -83,7 +83,7 @@ class DiagnosisImageRevocationIntegrationTest extends DiagnosisAssessmentTestFix
         verifyNoInteractions(vision);
     }
     @Test void revocationAfterFinalGrantMayFinishButNextRequestIsDenied() throws Exception {
-        UUID id=UUID.fromString(preview(key()).path("id").asText());save(id);clearInvocations(storage,vision);
+        UUID id=UUID.fromString(preview(key()).path("id").asString());save(id);clearInvocations(storage,vision);
         AtomicInteger reads=new AtomicInteger();
         when(storage.openPermanent(any(),any(),anyString(),any())).thenAnswer(i -> new DiagnosisImageStorage.OpenedImage(
             new ByteArrayInputStream(PNG) {
@@ -98,7 +98,7 @@ class DiagnosisImageRevocationIntegrationTest extends DiagnosisAssessmentTestFix
         verify(storage,times(1)).openPermanent(any(),any(),anyString(),any());verifyNoInteractions(vision);
     }
     @Test void thirdActorTransferDeniedWhileTwoStreamsAreStillOwned() throws Exception {
-        UUID id=UUID.fromString(preview(key()).path("id").asText());save(id);
+        UUID id=UUID.fromString(preview(key()).path("id").asString());save(id);
         CountDownLatch entered=new CountDownLatch(2),release=new CountDownLatch(1);
         when(storage.openPermanent(any(),any(),anyString(),any())).thenAnswer(i -> {
             entered.countDown();assertThat(release.await(8,TimeUnit.SECONDS)).isTrue();

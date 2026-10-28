@@ -21,7 +21,7 @@ class McpSdkExtensionNegotiationTest {
     @Test void clientCapabilityRoundTripPreservesStandardAppsNegotiation() throws Exception {
         var capabilities = mapper.readValue(WIRE, new TypeRef<ClientCapabilities>() { });
         var result = json.readTree(mapper.writeValueAsString(capabilities));
-        assertThat(result.at("/extensions/io.modelcontextprotocol~1ui/mimeTypes/0").asText())
+        assertThat(result.at("/extensions/io.modelcontextprotocol~1ui/mimeTypes/0").asString())
                 .isEqualTo("text/html;profile=mcp-app");
         assertThat(result.at("/experimental/smartcattle-fixture").isObject()).isTrue();
     }
@@ -29,7 +29,7 @@ class McpSdkExtensionNegotiationTest {
     @Test void serverCapabilityRoundTripPreservesStandardAppsNegotiation() throws Exception {
         var capabilities = mapper.readValue(WIRE, new TypeRef<ServerCapabilities>() { });
         var result = json.readTree(mapper.writeValueAsString(capabilities));
-        assertThat(result.at("/extensions/io.modelcontextprotocol~1ui/mimeTypes/0").asText())
+        assertThat(result.at("/extensions/io.modelcontextprotocol~1ui/mimeTypes/0").asString())
                 .isEqualTo("text/html;profile=mcp-app");
         assertThat(result.at("/experimental/smartcattle-fixture").isObject()).isTrue();
     }

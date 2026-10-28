@@ -1,5 +1,8 @@
 # Hướng dẫn bàn giao API cho Web/Mobile
 
+[Đo độ trễ preview chẩn đoán](diagnosis-performance-observability.md): timer từng chặng
+Core/AI/R2/DB, phân biệt request mới và replay; không đổi contract nghiệp vụ.
+
 [VI/EN phía BE](backend-i18n-handoff.md): chọn `Accept-Language`, phản hồi hệ thống
 Agent/draft, metadata thông báo mới và các trang MCP/phê duyệt; giữ nguyên lịch sử/replay.
 

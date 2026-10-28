@@ -52,7 +52,7 @@ class DelegatedProposalPolicyIntegrationTest extends AiMeteredAgentHttpTestDatab
                 Map.of("code", "DS-" + UUID.randomUUID().toString().substring(0,8), "breed", "Brahman", "sex", "FEMALE",
                         "source", "Synthetic delegated fixture",
                         "birthDate", LocalDate.now().minusYears(2).toString(), "entryDate", LocalDate.now().minusDays(7).toString(),
-                        "purchasePrice", 9000000, "initialWeightKg", 200, "initialHealthStatus", "Normal"), 201).at("/data/id").asText());
+                        "purchasePrice", 9000000, "initialWeightKg", 200, "initialHealthStatus", "Normal"), 201).at("/data/id").asString());
         feedType = UUID.randomUUID();
         jdbc.update("INSERT INTO feed_types(id,farm_id,name,unit,reference_price,status) VALUES (?,?,?,'kg',12000,'ACTIVE')", feedType, actor.farm(), "Scope feed " + feedType);
     }

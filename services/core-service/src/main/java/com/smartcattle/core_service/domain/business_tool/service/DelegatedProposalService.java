@@ -45,7 +45,7 @@ public class DelegatedProposalService {
         if (farm == null || body == null || !body.isObject() || !body.propertyNames().equals(Set.of("toolName", "arguments"))
                 || !body.path("toolName").isString() || !body.path("arguments").isObject()) throw new AppException(ErrorCode.INVALID_INPUT);
         var requester = authorization.requireAgentRequester(farm, conversation);
-        String tool = body.path("toolName").asText();
+        String tool = body.path("toolName").asString();
         var definition = catalog.writeDefinitions().stream().filter(d -> catalog.internalWrite(d.name()).equals(tool)).findFirst()
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_INPUT));
         var envelope = json.createObjectNode().put("idempotencyKey", key.toString()).put("approvalMode", "OWNER");

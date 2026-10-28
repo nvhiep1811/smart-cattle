@@ -65,14 +65,14 @@ class AgentConversationDiscoveryIntegrationTest extends MultiFarmTestFixture {
         JsonNode first = data(list(owner, "?size=1").andExpect(status().isOk()));
         JsonNode second = data(list(owner, "?page=1&size=1").andExpect(status().isOk()));
         JsonNode third = data(list(owner, "?page=2&size=1").andExpect(status().isOk()));
-        assertThat(first.at("/items/0/id").asText()).isEqualTo(newest.toString());
-        assertThat(second.at("/items/0/id").asText()).isEqualTo(high.toString());
-        assertThat(third.at("/items/0/id").asText()).isEqualTo(low.toString());
+        assertThat(first.at("/items/0/id").asString()).isEqualTo(newest.toString());
+        assertThat(second.at("/items/0/id").asString()).isEqualTo(high.toString());
+        assertThat(third.at("/items/0/id").asString()).isEqualTo(low.toString());
         assertThat(first.at("/page/totalElements").asLong()).isEqualTo(3);
         assertThat(first.at("/page/totalPages").asLong()).isEqualTo(3);
         assertThat(second.at("/page/page").asInt()).isEqualTo(1);
         assertThat(second.at("/items/0").propertyNames()).containsExactlyInAnyOrder("id", "farmId", "createdAt", "updatedAt", "title");
-        assertThat(second.at("/items/0/title").asText()).isEqualTo("Conversation");
+        assertThat(second.at("/items/0/title").asString()).isEqualTo("Conversation");
         assertThat(second.toString()).doesNotContain("private-", "content", "messages", "sources", "preview", "createdBy");
         assertThat(data(list(owner, "?page=3&size=1").andExpect(status().isOk())).path("items").size()).isZero();
         JsonNode colleaguePage = data(mvc.perform(get("/agent/conversations").header("Authorization", colleague.bearer())
@@ -89,7 +89,7 @@ class AgentConversationDiscoveryIntegrationTest extends MultiFarmTestFixture {
         doThrow(new AssertionError("Read must not reserve AI quota")).when(usage).admit(any());
         doThrow(new AssertionError("Read must not invoke planner")).when(planner).plan(any(String.class));
         var before = jdbc.queryForMap("SELECT * FROM agent_conversations WHERE id=?", id);
-        assertThat(data(list(worker, "").andExpect(status().isOk())).at("/items/0/id").asText()).isEqualTo(id.toString());
+        assertThat(data(list(worker, "").andExpect(status().isOk())).at("/items/0/id").asString()).isEqualTo(id.toString());
         mvc.perform(get("/agent/conversations/" + id).header("Authorization", worker.bearer())
                 .header("X-Farm-Id", worker.farm())).andExpect(status().isOk());
         mvc.perform(post("/agent/conversations").header("Authorization", worker.bearer())

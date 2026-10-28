@@ -35,7 +35,7 @@ public abstract class DelegatedProposalTestDatabase extends AiMeteredAgentHttpTe
         Actor account = owner(); UUID member = UUID.randomUUID();
         jdbc.update("INSERT INTO farm_memberships(id,farm_id,user_id,farm_role,status) VALUES (?,?,?,'FIELD_WORKER','ACTIVE')", member, actor.farm(), account.user());
         Actor selected = new Actor(account.user(), actor.farm(), account.bearer());
-        UUID conversation = UUID.fromString(call(as(post("/agent/conversations"), selected), null, 201).at("/data/id").asText());
+        UUID conversation = UUID.fromString(call(as(post("/agent/conversations"), selected), null, 201).at("/data/id").asString());
         return new Worker(selected, member, conversation);
     }
     protected UUID cattle() throws Exception {
@@ -43,7 +43,7 @@ public abstract class DelegatedProposalTestDatabase extends AiMeteredAgentHttpTe
                 Map.of("code", "DP-" + UUID.randomUUID().toString().substring(0, 8), "breed", "Brahman", "sex", "FEMALE",
                         "source", "Synthetic fixture", "birthDate", LocalDate.now().minusYears(2).toString(),
                         "entryDate", LocalDate.now().minusDays(7).toString(), "purchasePrice", 9000000,
-                        "initialWeightKg", 200, "initialHealthStatus", "Normal"), 201).at("/data/id").asText());
+                        "initialWeightKg", 200, "initialHealthStatus", "Normal"), 201).at("/data/id").asString());
     }
     @TestConfiguration(proxyBeanMethods = false)
     static class Endpoints {
@@ -60,8 +60,8 @@ public abstract class DelegatedProposalTestDatabase extends AiMeteredAgentHttpTe
         }
         @PostMapping("/test/delegated/create") ApiResponse<View> create(@RequestHeader("X-Farm-Id") UUID farm,
                 @RequestHeader("Idempotency-Key") UUID key, @RequestBody JsonNode body) {
-            var requester = authorization.requireAgentRequester(farm, UUID.fromString(body.path("conversationId").asText()));
-            String tool = body.path("toolName").asText();
+            var requester = authorization.requireAgentRequester(farm, UUID.fromString(body.path("conversationId").asString()));
+            String tool = body.path("toolName").asString();
             var definition = catalog.writeDefinitions().stream().filter(d -> d.name().equals(tool.replace(".create", ".propose_create"))).findFirst().orElseThrow();
             var envelope = json.createObjectNode().put("idempotencyKey", key.toString()).put("approvalMode", "OWNER");
             envelope.set("arguments", body.path("arguments"));

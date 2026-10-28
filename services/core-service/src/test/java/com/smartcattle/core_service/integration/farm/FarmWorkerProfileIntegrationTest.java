@@ -37,8 +37,8 @@ class FarmWorkerProfileIntegrationTest extends FarmWorkerProfileTestFixture {
         var accountBefore = accountRow(worker.user());
         var elsewhereBefore = memberRow(elsewhere.membership());
         var row = profile(a, worker.membership(), body("  Nguyễn Văn A  ", 0), 200);
-        assertThat(row.path("farmDisplayName").asText()).isEqualTo("Nguyễn Văn A");
-        assertThat(row.path("displayName").asText()).isEqualTo("Account name");
+        assertThat(row.path("farmDisplayName").asString()).isEqualTo("Nguyễn Văn A");
+        assertThat(row.path("displayName").asString()).isEqualTo("Account name");
         assertThat(row.path("version").asLong()).isEqualTo(1);
         assertThat(accountRow(worker.user())).isEqualTo(accountBefore);
         assertThat(memberRow(elsewhere.membership())).isEqualTo(elsewhereBefore);
@@ -46,7 +46,7 @@ class FarmWorkerProfileIntegrationTest extends FarmWorkerProfileTestFixture {
         var roster = json.readTree(mvc.perform(get("/farms/" + a.farm() + "/workers")
                         .header("Authorization", a.bearer()).header("X-Farm-Id", a.farm()))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
-        assertThat(roster.at("/data/items/0/farmDisplayName").asText()).isEqualTo("Nguyễn Văn A");
+        assertThat(roster.at("/data/items/0/farmDisplayName").asString()).isEqualTo("Nguyễn Văn A");
     }
 
     @Test void resetAndNoOpPreserveAccountAndSyncScope() throws Exception {
@@ -98,8 +98,8 @@ class FarmWorkerProfileIntegrationTest extends FarmWorkerProfileTestFixture {
                         .contentType("application/json").content(json.writeValueAsString(Map.of(
                                 "username", username, "email", username + "@example.test", "displayName", "Pending"))))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).path("data");
-        UUID membership = UUID.fromString(response.path("id").asText());
-        UUID user = UUID.fromString(response.path("userId").asText());
+        UUID membership = UUID.fromString(response.path("id").asString());
+        UUID user = UUID.fromString(response.path("userId").asString());
         var account = accountRow(user);
         String invitation = jdbc.queryForObject("select row_to_json(i)::text from farm_worker_invitations i where membership_id=?",
                 String.class, membership);
@@ -123,8 +123,8 @@ class FarmWorkerProfileIntegrationTest extends FarmWorkerProfileTestFixture {
         mvc.perform(patch("/auth/me").header("Authorization", w.bearer()).contentType("application/json")
                 .content("{\"displayName\":\"New account name\"}")).andExpect(status().isOk());
         var row = profile(a, w.membership(), body("Farm name", 1), 200);
-        assertThat(row.path("displayName").asText()).isEqualTo("New account name");
-        assertThat(row.path("farmDisplayName").asText()).isEqualTo("Farm name");
+        assertThat(row.path("displayName").asString()).isEqualTo("New account name");
+        assertThat(row.path("farmDisplayName").asString()).isEqualTo("Farm name");
     }
 
     @Test void malformedJsonCannotSilentlyClearAliasOrChangeSecurityFields() throws Exception {

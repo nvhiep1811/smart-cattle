@@ -161,7 +161,7 @@ class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabas
                 .param("grant_type", "authorization_code").param("client_id", CLIENT).param("redirect_uri", REDIRECT)
                 .param("code", code).param("code_verifier", VERIFIER).param("resource", resource))
                 .andExpect(status().is(expected)).andReturn().getResponse();
-        return json.readTree(response.getContentAsString()).path("access_token").asText();
+        return json.readTree(response.getContentAsString()).path("access_token").asString();
     }
     @Test void codeRequiresHumanFarmConsentThenIssuesOnlyAnMcpBoundTokenAndCannotReplay() throws Exception {
         membershipInAllowedFarm(); var browser = login();
@@ -317,9 +317,9 @@ class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabas
     @Test void nativeMcpNegotiatesAndDiscoveryDoesNotExposeOwnerOrExecutionToolsToAWorker() throws Exception {
         String token = mcpToken();
         assertThat(rpc(token, "initialize", Map.of("protocolVersion", "2026-07-28", "capabilities", Map.of(),
-                "clientInfo", Map.of("name", "fixture", "version", "1"))).at("/result/protocolVersion").asText()).isEqualTo("2025-11-25");
+                "clientInfo", Map.of("name", "fixture", "version", "1"))).at("/result/protocolVersion").asString()).isEqualTo("2025-11-25");
         var result = rpc(token, "tools/list", Map.of());
-        assertThat(result.at("/result/tools").valueStream().map(tool -> tool.path("name").asText()).toList())
+        assertThat(result.at("/result/tools").valueStream().map(tool -> tool.path("name").asString()).toList())
                 .containsExactlyInAnyOrder("cattle.get", "cattle.list", "cattle.growth", "cattle.history",
                         "barn.list", "barn.get", "production_batch.list", "production_batch.get",
                         "feeding.schedule.list", "feeding.schedule.get", "care.schedule.list", "care.schedule.get",
@@ -352,7 +352,7 @@ class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabas
         perform(rpcRequest(actor.bearer().substring(7), "tools/list", Map.of())).andExpect(status().isUnauthorized());
         var browser = login(); perform(rpcRequest(null, "tools/list", Map.of()).session(browser.session())).andExpect(status().isUnauthorized());
         var metadata = perform(get("/.well-known/oauth-protected-resource")).andExpect(status().isOk()).andReturn().getResponse();
-        assertThat(json.readTree(metadata.getContentAsString()).path("resource").asText()).isEqualTo(RESOURCE);
+        assertThat(json.readTree(metadata.getContentAsString()).path("resource").asString()).isEqualTo(RESOURCE);
     }
     @Test void mcpAndTokenPreflightOnlyAllowExplicitRegisteredOriginsWithoutCookies() throws Exception {
         for (String route : List.of("/mcp", "/oauth2/token", "/.well-known/oauth-protected-resource")) {
@@ -373,7 +373,7 @@ class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabas
                 .andExpect(status().isBadRequest());
         perform(rpcRequest(token, "tools/list", Map.of()).content("x".repeat(65537)).with(servlet -> {
             servlet.removeHeader("Content-Length"); return servlet;
-        })).andExpect(status().isPayloadTooLarge());
+        })).andExpect(status().is(413));
     }
     @Test void humanCanRevokeOnlyTheirOwnConnectionWithCsrfAndReplayIsSafe() throws Exception {
         membershipInAllowedFarm(); var browser = login();

@@ -58,16 +58,16 @@ class VaccinationClinicalChangeIntegrationTest extends MultiFarmTestFixture {
         write(p.reviewer(), route + "/corrections", request, 403);
         JsonNode corrected = write(p.owner(), route + "/corrections", request, 200);
         assertThat(corrected.path("recordVersion").asLong()).isEqualTo(1);
-        assertThat(corrected.path("executionSessionId").asText()).isEqualTo(p.session().toString());
+        assertThat(corrected.path("executionSessionId").asString()).isEqualTo(p.session().toString());
         assertThat(sessionStatus(p)).isEqualTo("DISPUTED");
         assertThat(version(p)).isEqualTo(originalSessionVersion + 1);
         assertThat(verification(p.owner(), record)).isEqualTo("PENDING_REVIEW");
         JsonNode history = read(p.owner(), route + "/corrections").path("items");
         assertThat(history).hasSize(1);
-        assertThat(history.get(0).at("/before/dosage").asText()).isEqualTo("1 dose");
-        assertThat(history.get(0).at("/after/dosage").asText()).isEqualTo("Corrected dosage");
+        assertThat(history.get(0).at("/before/dosage").asString()).isEqualTo("1 dose");
+        assertThat(history.get(0).at("/after/dosage").asString()).isEqualTo("Corrected dosage");
         write(p.owner(), route + "/void", Map.of("expectedVersion", 1, "reason", "Actual entered by mistake"), 200);
-        assertThat(read(p.owner(), route).path("recordStatus").asText()).isEqualTo("VOIDED");
+        assertThat(read(p.owner(), route).path("recordStatus").asString()).isEqualTo("VOIDED");
         assertThat(verification(p.owner(), record)).isEqualTo("DISPUTED");
         assertThat(currentIds(p)).isEmpty();
         assertThat(read(p.owner(), route + "/corrections").path("items")).hasSize(2);
@@ -242,10 +242,10 @@ class VaccinationClinicalChangeIntegrationTest extends MultiFarmTestFixture {
         jdbc.update("INSERT INTO farm_memberships(id,farm_id,user_id,farm_role) VALUES (?,?,?,'FIELD_WORKER')", membership, owner.farm(), reviewer.user());
         reviewer = new Actor(reviewer.user(), owner.farm(), membership, reviewer.bearer());
         UUID session = UUID.fromString(write(owner, "/vaccination-execution-sessions", Map.of("productCode", "VACCINE-A",
-                "vaccineName", "Vaccine A", "doseDefinition", "1 dose", "policy", Map.of("mode", "BASIC", "samplePercent", percent)), 201).path("id").asText());
+                "vaccineName", "Vaccine A", "doseDefinition", "1 dose", "policy", Map.of("mode", "BASIC", "samplePercent", percent)), 201).path("id").asString());
         write(owner, "/vaccination-execution-sessions/" + session + "/open", Map.of("expectedVersion", 1), 200);
         UUID lot = UUID.fromString(write(owner, "/vaccine-lots", Map.of("productCode", "VACCINE-A", "lotNumber", UUID.randomUUID().toString(),
-                "expiryDate", "2027-01-01", "unit", "DOSE", "labelDoseReference", "1 dose"), 201).path("id").asText());
+                "expiryDate", "2027-01-01", "unit", "DOSE", "labelDoseReference", "1 dose"), 201).path("id").asString());
         Prepared p = new Prepared(owner, reviewer, session, lot, new ArrayList<>());
         write(owner, path(p, "movements"), movement(p, "ISSUE", count), 200);
         for (int index = 0; index < count; index++) {
@@ -269,10 +269,10 @@ class VaccinationClinicalChangeIntegrationTest extends MultiFarmTestFixture {
     private UUID actual(Actor actor, UUID session) throws Exception {
         UUID cattle = UUID.fromString(write(actor, "/cattle", Map.of("code", "CC" + UUID.randomUUID().toString().substring(0, 8),
                 "breed", "Brahman", "sex", "MALE", "birthDate", "2024-01-01", "source", "Purchased", "entryDate", "2026-01-01",
-                "purchasePrice", 1000, "initialWeightKg", 200, "initialHealthStatus", "HEALTHY"), 201).path("id").asText());
+                "purchasePrice", 1000, "initialWeightKg", 200, "initialHealthStatus", "HEALTHY"), 201).path("id").asString());
         var body = new HashMap<String,Object>(Map.of("cattleId", cattle, "vaccineName", "Vaccine A", "dosage", "1 dose", "vaccinatedAt", "2026-01-02T10:00:00"));
         if (session != null) body.put("executionSessionId", session);
-        return UUID.fromString(write(actor, "/vaccination-records", body, 201).path("id").asText());
+        return UUID.fromString(write(actor, "/vaccination-records", body, 201).path("id").asString());
     }
     private void designate(Prepared p) throws Exception {
         write(p.owner(), path(p, "reviewers"), Map.of("membershipId", p.reviewer().membership(), "expectedVersion", version(p), "reason", "Independent visit"), 200);
@@ -310,7 +310,7 @@ class VaccinationClinicalChangeIntegrationTest extends MultiFarmTestFixture {
     private String verification(Actor actor, UUID record) throws Exception {
         return data(mvc.perform(get("/vaccination-records/verification").param("recordIds", record.toString())
                 .with(request -> { request.setRemoteAddr("clinical_" + actor.user()); return request; })
-                .header("Authorization", actor.bearer()).header("X-Farm-Id", actor.farm())).andExpect(status().isOk())).path(record.toString()).path("status").asText();
+                .header("Authorization", actor.bearer()).header("X-Farm-Id", actor.farm())).andExpect(status().isOk())).path(record.toString()).path("status").asString();
     }
     private JsonNode read(Actor actor, String path) throws Exception {
         return data(mvc.perform(get(path).with(request -> { request.setRemoteAddr("clinical_" + actor.user()); return request; })

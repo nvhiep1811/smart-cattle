@@ -168,11 +168,11 @@ class McpDelegatedHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase 
                     .doesNotContain("herd.report", "feeding.report", "proposal.confirm", "proposal.execute");
             var args = Map.<String, Object>of("cattleId", target.toString(), "taskContent", "SDK native approval", "priority", "NORMAL",
                     "scheduledAt", LocalDateTime.now().plusDays(5).withNano(0).toString(), "durationMinutes", 30);
-            var call = new CallToolRequest("care_schedule.propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(), "approvalMode", "OWNER", "arguments", args));
+            var call = toolRequest("care_schedule.propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(), "approvalMode", "OWNER", "arguments", args));
             var created = client.callTool(call); assertThat(created.isError()).isFalse();
-            JsonNode proposal = json.valueToTree(created.structuredContent()); String id = proposal.path("proposalId").asText();
-            assertThat(proposal.path("approvalUrl").asText()).isEqualTo(issuer() + "/approvals/delegated/" + id);
-            assertThat(json.valueToTree(client.callTool(call).structuredContent()).path("proposalId").asText()).isEqualTo(id);
+            JsonNode proposal = json.valueToTree(created.structuredContent()); String id = proposal.path("proposalId").asString();
+            assertThat(proposal.path("approvalUrl").asString()).isEqualTo(issuer() + "/approvals/delegated/" + id);
+            assertThat(json.valueToTree(client.callTool(call).structuredContent()).path("proposalId").asString()).isEqualTo(id);
             assertThat(jdbc.queryForObject("SELECT count(*) FROM care_schedules WHERE farm_id=?", Integer.class, actor.farm())).isZero();
             var cookies = new CookieManager(null, CookiePolicy.ACCEPT_ORIGINAL_SERVER);
             var ownerBrowser = browserFixture.browser(trust, cookies);
@@ -182,12 +182,12 @@ class McpDelegatedHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase 
             var page = browser(ownerBrowser, "/approvals/delegated/" + id, null); assertThat(page.statusCode()).isEqualTo(200);
             assertThat(page.body()).doesNotContain("9000000", worker.conversation().toString());
             assertThat(browser(ownerBrowser, "/approvals/delegated/" + id + "/approve", Map.of("_csrf", csrf(page.body()))).statusCode()).isEqualTo(303);
-            var status = client.callTool(new CallToolRequest("proposal.get_status", Map.of("proposalId", id))); assertThat(status.isError()).isFalse();
+            var status = client.callTool(toolRequest("proposal.get_status", Map.of("proposalId", id))); assertThat(status.isError()).isFalse();
             assertThat(json.valueToTree(status.structuredContent()).path("executed").asBoolean()).isTrue();
             assertThat(jdbc.queryForObject("SELECT created_by FROM care_schedules WHERE farm_id=?", UUID.class, actor.farm())).isEqualTo(actor.user());
-            assertThat(client.callTool(new CallToolRequest("care_schedule.propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(), "approvalMode", "owner", "arguments", args))).isError()).isTrue();
+            assertThat(client.callTool(toolRequest("care_schedule.propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(), "approvalMode", "owner", "arguments", args))).isError()).isTrue();
             var oversized = Map.of("cattleId", target.toString(), "taskContent", "x".repeat(9000), "priority", "NORMAL", "scheduledAt", LocalDateTime.now().plusDays(6).toString(), "durationMinutes", 30);
-            assertThat(client.callTool(new CallToolRequest("care_schedule.propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(), "approvalMode", "OWNER", "arguments", oversized))).isError()).isTrue();
+            assertThat(client.callTool(toolRequest("care_schedule.propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(), "approvalMode", "OWNER", "arguments", oversized))).isError()).isTrue();
             jdbc.update("UPDATE mcp_grants SET revoked_at=now() WHERE id=?", grant);
             assertThatThrownBy(client::listTools).isInstanceOf(RuntimeException.class);
         }
@@ -206,16 +206,16 @@ class McpDelegatedHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase 
                     "expectedPricePerKg", new BigDecimal("100000000000000.01")));
             var args = Map.<String, Object>of("name", "SDK exact cents", "expectedSaleDate", LocalDate.now().plusDays(5).toString(), "items", List.of(item));
             String key = UUID.randomUUID().toString();
-            var request = new CallToolRequest("sale_plan.propose_create", Map.of("idempotencyKey", key, "approvalMode", "OWNER", "arguments", args));
+            var request = toolRequest("sale_plan.propose_create", Map.of("idempotencyKey", key, "approvalMode", "OWNER", "arguments", args));
             var created = client.callTool(request); assertThat(created.isError()).isFalse();
-            String id = json.valueToTree(created.structuredContent()).path("proposalId").asText();
+            String id = json.valueToTree(created.structuredContent()).path("proposalId").asString();
             assertThat(jdbc.queryForObject("SELECT (proposed_changes#>>'{items,0,expectedPricePerKg}')::numeric FROM agent_action_proposals WHERE id=?",
                     BigDecimal.class, UUID.fromString(id))).isEqualByComparingTo("100000000000000.01");
             item.put("expectedPricePerKg", new BigDecimal("100000000000000.0100"));
-            assertThat(json.valueToTree(client.callTool(request).structuredContent()).path("proposalId").asText()).isEqualTo(id);
+            assertThat(json.valueToTree(client.callTool(request).structuredContent()).path("proposalId").asString()).isEqualTo(id);
             item.put("expectedPricePerKg", new BigDecimal("100000000000000.02"));
             var conflict = client.callTool(request); assertThat(conflict.isError()).isTrue();
-            assertThat(json.valueToTree(conflict.structuredContent()).path("code").asText()).isEqualTo("CONFLICT");
+            assertThat(json.valueToTree(conflict.structuredContent()).path("code").asString()).isEqualTo("CONFLICT");
             assertThat(jdbc.queryForObject("SELECT count(*) FROM sale_plans WHERE farm_id=?", Integer.class, actor.farm())).isZero();
             var ownerBrowser = browserFixture.browser(trust, new CookieManager(null, CookiePolicy.ACCEPT_ORIGINAL_SERVER));
             var login = browser(ownerBrowser, "/approvals/login", null);
@@ -244,9 +244,9 @@ class McpDelegatedHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase 
             var args = Map.<String, Object>of("name", "SELF exact cents", "expectedSaleDate", LocalDate.now().plusDays(5).toString(),
                     "items", List.of(Map.of("cattleId", target.toString(), "preparationStatus", "PLANNED",
                             "expectedPricePerKg", new BigDecimal("100000000000000.01"))));
-            var request = new CallToolRequest("sale_plan.propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(), "approvalMode", "SELF", "arguments", args));
+            var request = toolRequest("sale_plan.propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(), "approvalMode", "SELF", "arguments", args));
             var created = client.callTool(request); assertThat(created.isError()).isFalse();
-            String id = json.valueToTree(created.structuredContent()).path("proposalId").asText();
+            String id = json.valueToTree(created.structuredContent()).path("proposalId").asString();
             var ownerBrowser = browserFixture.browser(trust, new CookieManager(null, CookiePolicy.ACCEPT_ORIGINAL_SERVER));
             var login = browser(ownerBrowser, "/mcp/login", null);
             String username = jdbc.queryForObject("SELECT username FROM users WHERE id=?", String.class, actor.user());
@@ -270,17 +270,17 @@ class McpDelegatedHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase 
                 .requestTimeout(Duration.ofSeconds(10)).build()) {
             client.initialize();
             assertThat(client.listTools().tools()).extracting(Tool::name).contains(name + ".get", name + ".list");
-            var result = client.callTool(new CallToolRequest(name + ".get", Map.of("resourceId", id.toString())));
+            var result = client.callTool(toolRequest(name + ".get", Map.of("resourceId", id.toString())));
             assertThat(result.isError()).isFalse();
             var detail = json.valueToTree(result.structuredContent());
-            assertThat(detail.at("/data/id").asText()).isEqualTo(id.toString());
-            var listed = client.callTool(new CallToolRequest(name + ".list", Map.of()));
+            assertThat(detail.at("/data/id").asString()).isEqualTo(id.toString());
+            var listed = client.callTool(toolRequest(name + ".list", Map.of()));
             assertThat(listed.isError()).isFalse();
             var page = json.valueToTree(listed.structuredContent());
-            assertThat(page.at("/data/items/0/id").asText()).isEqualTo(id.toString());
+            assertThat(page.at("/data/items/0/id").asString()).isEqualTo(id.toString());
             for (JsonNode view : List.of(detail, page)) assertThat(view.toString())
                     .doesNotContain("PRIVATE_", "unitPrice", "costAmount", "createdBy", "executionSessionId", "reaction", "\"note\"");
-            assertThat(client.callTool(new CallToolRequest(name + ".get", Map.of("resourceId", UUID.randomUUID().toString()))).isError()).isTrue();
+            assertThat(client.callTool(toolRequest(name + ".get", Map.of("resourceId", UUID.randomUUID().toString()))).isError()).isTrue();
             jdbc.update("UPDATE mcp_grants SET revoked_at=now() WHERE id=?", grant);
             assertThatThrownBy(client::listTools).isInstanceOf(RuntimeException.class);
         }
@@ -312,7 +312,7 @@ class McpDelegatedHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase 
             assertThat(ownerClient.listTools().tools()).extracting(Tool::name)
                     .contains("cattle.history", "growth.report", "fcr.summary", "work.availability");
 
-            var request = new CallToolRequest(name, arguments);
+            var request = toolRequest(name, arguments);
             var ownerCall = ownerClient.callTool(request);
             assertThat(ownerCall.isError()).isFalse();
             JsonNode ownerResult = json.valueToTree(ownerCall.structuredContent());
@@ -326,7 +326,7 @@ class McpDelegatedHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase 
             }
             if ("growth.report".equals(name)) {
                 // Optional target is exercised above; omission must still return the farm-wide report.
-                var unfiltered = ownerClient.callTool(new CallToolRequest(name,
+                var unfiltered = ownerClient.callTool(toolRequest(name,
                         Map.of("from", arguments.get("from"), "to", arguments.get("to"))));
                 assertThat(unfiltered.isError()).isFalse();
                 JsonNode farmReport = json.valueToTree(unfiltered.structuredContent());
@@ -335,7 +335,7 @@ class McpDelegatedHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase 
                 assertReportingPrivacy(farmReport);
             }
 
-            var memberRead = new CallToolRequest("cattle.history", Map.of("resourceId", target.toString()));
+            var memberRead = toolRequest("cattle.history", Map.of("resourceId", target.toString()));
             jdbc.update("UPDATE mcp_grants SET revoked_at=now() WHERE id=?", workerGrant);
             assertThatThrownBy(workerClient::listTools).isInstanceOf(RuntimeException.class);
             assertThatThrownBy(() -> workerClient.callTool(memberRead)).isInstanceOf(RuntimeException.class);
@@ -381,29 +381,29 @@ class McpDelegatedHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase 
                     .doesNotContain("executionBasis", "execution_basis", "fromBarnId", "movementCount", "farmId", "actorId");
 
             // An accidental OWNER route or permissive extra-field parser must fail at the real SDK boundary.
-            var ownerMode = ownerClient.callTool(new CallToolRequest(name + ".propose_create", Map.of(
+            var ownerMode = ownerClient.callTool(toolRequest(name + ".propose_create", Map.of(
                     "idempotencyKey", UUID.randomUUID().toString(), "approvalMode", "OWNER", "arguments", arguments)));
             assertThat(ownerMode.isError()).isTrue();
             // Native SDK schema rejection can happen before our adapter's structured error mapping.
             var injected = new LinkedHashMap<>(arguments);
             injected.put("executionBasis", Map.of("fromBarnId", UUID.randomUUID().toString()));
-            assertThat(ownerClient.callTool(new CallToolRequest(name + ".propose_create", Map.of(
+            assertThat(ownerClient.callTool(toolRequest(name + ".propose_create", Map.of(
                     "idempotencyKey", UUID.randomUUID().toString(), "approvalMode", "SELF", "arguments", injected))).isError()).isTrue();
-            assertThat(ownerClient.callTool(new CallToolRequest(name + ".propose_create", Map.of(
+            assertThat(ownerClient.callTool(toolRequest(name + ".propose_create", Map.of(
                     "idempotencyKey", UUID.randomUUID().toString(), "approvalMode", "SELF", "arguments", arguments,
                     "farmId", actor.farm().toString()))).isError()).isTrue();
             assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_action_proposals WHERE farm_id=? AND origin='MCP'",
                     Long.class, actor.farm())).isZero();
 
-            var workerCall = workerClient.callTool(new CallToolRequest(name + ".propose_create", Map.of(
+            var workerCall = workerClient.callTool(toolRequest(name + ".propose_create", Map.of(
                     "idempotencyKey", UUID.randomUUID().toString(), "approvalMode", "SELF", "arguments", arguments)));
             JsonNode workerResult = json.valueToTree(workerCall.structuredContent());
             if ("growth_record".equals(name)) {
                 assertThat(workerCall.isError()).isFalse();
-                assertThat(workerResult.path("approvalMode").asText()).isEqualTo("SELF");
+                assertThat(workerResult.path("approvalMode").asString()).isEqualTo("SELF");
                 assertThat(workerResult.path("executed").asBoolean()).isFalse();
                 assertThat(jdbc.queryForObject("SELECT created_by FROM agent_action_proposals WHERE id=?::uuid",
-                        UUID.class, workerResult.path("proposalId").asText())).isEqualTo(worker.actor().user());
+                        UUID.class, workerResult.path("proposalId").asString())).isEqualTo(worker.actor().user());
             } else {
                 assertThat(workerCall.isError()).isTrue();
                 // A non-visible tool is rejected by native visibility before adapter dispatch.
@@ -428,7 +428,7 @@ class McpDelegatedHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase 
         UUID changedDestination = "cattle_movement".equals(name) ? cattleSdkBarn("Changed destination") : null;
         UUID source = jdbc.queryForObject("SELECT barn_id FROM cattle WHERE farm_id=? AND id=?", UUID.class, actor.farm(), target);
         CattleSdkEffects before = cattleSdkEffects();
-        var request = new CallToolRequest(name + ".propose_create", Map.of(
+        var request = toolRequest(name + ".propose_create", Map.of(
                 "idempotencyKey", UUID.randomUUID().toString(), "approvalMode", "SELF", "arguments", arguments));
         if ("growth_record".equals(name))
             assertThat(json.writeValueAsString(request)).contains("\"weightKg\":234.567").doesNotContain("\"weightKg\":\"234.567\"");
@@ -439,12 +439,12 @@ class McpDelegatedHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase 
             var created = client.callTool(request);
             assertThat(created.isError()).isFalse();
             JsonNode proposed = json.valueToTree(created.structuredContent());
-            String id = proposed.path("proposalId").asText();
-            assertThat(proposed.path("toolName").asText()).isEqualTo(name + ".create");
-            assertThat(proposed.path("approvalMode").asText()).isEqualTo("SELF");
-            assertThat(proposed.path("approvalUrl").asText()).isEqualTo(issuer() + "/approvals/mcp/" + id);
+            String id = proposed.path("proposalId").asString();
+            assertThat(proposed.path("toolName").asString()).isEqualTo(name + ".create");
+            assertThat(proposed.path("approvalMode").asString()).isEqualTo("SELF");
+            assertThat(proposed.path("approvalUrl").asString()).isEqualTo(issuer() + "/approvals/mcp/" + id);
             assertThat(proposed.path("executed").asBoolean()).isFalse();
-            assertThat(proposed.path("expiresAt").asText()).isNotBlank();
+            assertThat(proposed.path("expiresAt").asString()).isNotBlank();
             Map<String, Object> immutable = jdbc.queryForMap("""
                     SELECT expires_at,proposed_changes::text,execution_basis::text,mcp_grant_id
                     FROM agent_action_proposals WHERE id=?::uuid
@@ -455,7 +455,7 @@ class McpDelegatedHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase 
                         BigDecimal.class, id)).isEqualByComparingTo("234.567");
             } else {
                 JsonNode basis = json.readTree((String) immutable.get("execution_basis"));
-                assertThat(basis.path("fromBarnId").asText()).isEqualTo(source.toString());
+                assertThat(basis.path("fromBarnId").asString()).isEqualTo(source.toString());
                 assertThat(basis.path("movementCount").asLong()).isEqualTo(1);
             }
             var identical = client.callTool(request);
@@ -464,10 +464,10 @@ class McpDelegatedHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase 
             var changed = new LinkedHashMap<>(arguments);
             if ("growth_record".equals(name)) changed.put("weightKg", new BigDecimal("234.568"));
             else changed.put("toBarnId", changedDestination.toString());
-            var conflict = client.callTool(new CallToolRequest(name + ".propose_create", Map.of(
+            var conflict = client.callTool(toolRequest(name + ".propose_create", Map.of(
                     "idempotencyKey", request.arguments().get("idempotencyKey"), "approvalMode", "SELF", "arguments", changed)));
             assertThat(conflict.isError()).isTrue();
-            assertThat(json.valueToTree(conflict.structuredContent()).path("code").asText()).isEqualTo("CONFLICT");
+            assertThat(json.valueToTree(conflict.structuredContent()).path("code").asString()).isEqualTo("CONFLICT");
             assertThat(cattleSdkEffects()).isEqualTo(before);
             loginCattleOwnerBrowser(ownerBrowser);
             var preview = browser(ownerBrowser, "/approvals/mcp/" + id, null);
@@ -481,13 +481,13 @@ class McpDelegatedHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase 
             var recoveredCall = client.callTool(request);
             assertThat(recoveredCall.isError()).isFalse();
             JsonNode recovered = json.valueToTree(recoveredCall.structuredContent());
-            assertThat(recovered.path("proposalId").asText()).isEqualTo(id);
+            assertThat(recovered.path("proposalId").asString()).isEqualTo(id);
             assertThat(recovered.path("expiresAt")).isEqualTo(proposed.path("expiresAt"));
             assertThat(recovered.path("executed").asBoolean()).isTrue();
-            assertThat(recovered.path("executionStatus").asText()).isEqualTo("SUCCEEDED");
+            assertThat(recovered.path("executionStatus").asString()).isEqualTo("SUCCEEDED");
             assertThat(browser(ownerBrowser, "/approvals/mcp/" + id + "/approve",
                     Map.of("_csrf", csrf(preview.body()))).statusCode()).isEqualTo(303);
-            var status = client.callTool(new CallToolRequest("proposal.get_status", Map.of("proposalId", id)));
+            var status = client.callTool(toolRequest("proposal.get_status", Map.of("proposalId", id)));
             assertThat(status.isError()).isFalse();
             assertThat(json.<JsonNode>valueToTree(status.structuredContent())).isEqualTo(recovered);
             var replay = client.callTool(request);
@@ -498,7 +498,7 @@ class McpDelegatedHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase 
             assertThat(cattleSdkEffects()).isEqualTo(new CattleSdkEffects(
                     before.growth() + (growth ? 1 : 0), before.movements() + (growth ? 0 : 1),
                     before.receipts() + 1, before.audit() + 1, before.sync() + 1));
-            UUID resultId = UUID.fromString(recovered.at("/result/resourceId").asText());
+            UUID resultId = UUID.fromString(recovered.at("/result/resourceId").asString());
             String route = "/cattle/" + target + (growth ? "/growth-records" : "/movements");
             assertThat(jdbc.queryForObject("""
                     SELECT count(*) FROM cattle_command_receipts
@@ -545,7 +545,7 @@ class McpDelegatedHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase 
         UUID originalGrant = grant;
         Map<String, Object> arguments = cattleSelfArguments(name);
         CattleSdkEffects before = cattleSdkEffects();
-        var request = new CallToolRequest(name + ".propose_create", Map.of(
+        var request = toolRequest(name + ".propose_create", Map.of(
                 "idempotencyKey", UUID.randomUUID().toString(), "approvalMode", "SELF", "arguments", arguments));
         try (var original = McpClient.sync(transport(token(Instant.now().plusSeconds(240), CLIENT, actor.user())))
                      .requestTimeout(Duration.ofSeconds(10)).build();
@@ -554,8 +554,8 @@ class McpDelegatedHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase 
             var created = original.callTool(request);
             assertThat(created.isError()).isFalse();
             JsonNode proposal = json.valueToTree(created.structuredContent());
-            String id = proposal.path("proposalId").asText();
-            var statusRequest = new CallToolRequest("proposal.get_status", Map.of("proposalId", id));
+            String id = proposal.path("proposalId").asString();
+            var statusRequest = toolRequest("proposal.get_status", Map.of("proposalId", id));
             loginCattleOwnerBrowser(ownerBrowser);
             var preview = browser(ownerBrowser, "/approvals/mcp/" + id, null);
             assertThat(preview.statusCode()).isEqualTo(200);
@@ -574,7 +574,7 @@ class McpDelegatedHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase 
                 for (CallToolRequest denied : List.of(statusRequest, request)) {
                     var result = replacement.callTool(denied);
                     assertThat(result.isError()).isTrue();
-                    assertThat(json.valueToTree(result.structuredContent()).path("code").asText()).isEqualTo("FORBIDDEN");
+                    assertThat(json.valueToTree(result.structuredContent()).path("code").asString()).isEqualTo("FORBIDDEN");
                 }
                 assertThat(browser(ownerBrowser, "/approvals/mcp/" + id, null).statusCode()).isEqualTo(403);
                 assertThat(browser(ownerBrowser, "/approvals/mcp/" + id + "/approve",
@@ -620,7 +620,7 @@ class McpDelegatedHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase 
 
     private UUID cattleSdkBarn(String label) throws Exception {
         return UUID.fromString(call(as(post("/barns"), actor).header("Idempotency-Key", UUID.randomUUID()),
-                Map.of("name", "SDK " + label + " " + UUID.randomUUID(), "capacity", 30), 201).at("/data/id").asText());
+                Map.of("name", "SDK " + label + " " + UUID.randomUUID(), "capacity", 30), 201).at("/data/id").asString());
     }
 
     private void loginCattleOwnerBrowser(HttpClient ownerBrowser) throws Exception {
@@ -666,7 +666,7 @@ class McpDelegatedHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase 
                 UUID other = UUID.fromString(call(as(post("/cattle"), actor).header("Idempotency-Key", UUID.randomUUID()),
                         Map.of("code", "SDK-GR-" + UUID.randomUUID().toString().substring(0, 8), "breed", "Brahman", "sex", "FEMALE",
                                 "source", "PRIVATE_OTHER_SUPPLIER", "birthDate", entry.minusYears(2), "entryDate", entry,
-                                "purchasePrice", 9000000, "initialWeightKg", 200, "initialHealthStatus", "Normal"), 201).at("/data/id").asText());
+                                "purchasePrice", 9000000, "initialWeightKg", 200, "initialHealthStatus", "Normal"), 201).at("/data/id").asString());
                 call(as(post("/cattle/" + other + "/growth-records"), actor).header("Idempotency-Key", UUID.randomUUID()),
                         Map.of("measuredAt", entry.atTime(9, 0), "weightKg", 999, "note", "PRIVATE_OTHER_NOTE"), 201);
                 yield Map.of("from", entry.toString(), "to", entry.plusDays(1).toString(), "resourceId", target.toString());
@@ -693,7 +693,7 @@ class McpDelegatedHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase 
     }
 
     private void assertReportingProjection(String name, JsonNode result, Map<String, Object> arguments) {
-        assertThat(result.path("toolName").asText()).isEqualTo(name);
+        assertThat(result.path("toolName").asString()).isEqualTo(name);
         assertReportingPrivacy(result);
         JsonNode data = result.path("data");
         switch (name) {
@@ -701,22 +701,22 @@ class McpDelegatedHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase 
                 assertThat(data.path("items").size()).isEqualTo(10);
                 assertThat(data.at("/page/size").asInt()).isEqualTo(10);
                 assertThat(data.at("/page/totalElements").asLong()).isEqualTo(14);
-                assertThat(data.at("/items/0/type").asText()).isEqualTo("INTAKE");
+                assertThat(data.at("/items/0/type").asString()).isEqualTo("INTAKE");
                 assertThat(data.at("/items/0/details/initialWeightKg").decimalValue()).isEqualByComparingTo("200");
-                assertThat(data.at("/items/1/type").asText()).isEqualTo("MOVEMENT");
-                assertThat(data.at("/items/2/type").asText()).isEqualTo("GROWTH");
+                assertThat(data.at("/items/1/type").asString()).isEqualTo("MOVEMENT");
+                assertThat(data.at("/items/2/type").asString()).isEqualTo("GROWTH");
                 assertThat(data.at("/items/2/details").has("adgKgPerDay")).isTrue();
                 assertThat(data.at("/items/2/details/adgKgPerDay").isNull()).isTrue();
-                assertThat(result.at("/sources/0/resourceId").asText()).isEqualTo(target.toString());
+                assertThat(result.at("/sources/0/resourceId").asString()).isEqualTo(target.toString());
             }
             case "growth.report" -> {
-                assertThat(data.path("from").asText()).isEqualTo(arguments.get("from"));
-                assertThat(data.path("to").asText()).isEqualTo(arguments.get("to"));
+                assertThat(data.path("from").asString()).isEqualTo(arguments.get("from"));
+                assertThat(data.path("to").asString()).isEqualTo(arguments.get("to"));
                 assertThat(data.at("/measurements/page/totalElements").asLong()).isEqualTo(12);
                 assertThat(data.at("/measurements/page/size").asInt()).isEqualTo(10);
                 assertThat(data.at("/measurements/items").size()).isEqualTo(10);
                 for (JsonNode measurement : data.at("/measurements/items")) {
-                    assertThat(measurement.path("cattleId").asText()).isEqualTo(target.toString());
+                    assertThat(measurement.path("cattleId").asString()).isEqualTo(target.toString());
                     assertThat(measurement.has("adgKgPerDay")).isTrue();
                     assertThat(measurement.path("adgKgPerDay").isNull()).isTrue();
                 }
@@ -738,9 +738,9 @@ class McpDelegatedHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase 
                 assertThat(data.at("/page/totalElements").asLong()).isEqualTo(2);
                 boolean found = false;
                 for (JsonNode member : data.path("items")) {
-                    if (!worker.membership().toString().equals(member.path("membershipId").asText())) continue;
+                    if (!worker.membership().toString().equals(member.path("membershipId").asString())) continue;
                     found = true;
-                    assertThat(member.path("state").asText()).isEqualTo("UNVERIFIED");
+                    assertThat(member.path("state").asString()).isEqualTo("UNVERIFIED");
                     assertThat(member.path("availabilityVerified").asBoolean()).isFalse();
                     assertThat(member.path("unknownTotal").asInt()).isEqualTo(1);
                     assertThat(member.path("unknownTruncated").asBoolean()).isFalse();
@@ -797,6 +797,9 @@ class McpDelegatedHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase 
             }
             default -> throw new IllegalArgumentException("Unsupported record fixture");
         }
-        return UUID.fromString(call(as(post(route), actor).header("Idempotency-Key", UUID.randomUUID()), body, 201).at("/data/id").asText());
+        return UUID.fromString(call(as(post(route), actor).header("Idempotency-Key", UUID.randomUUID()), body, 201).at("/data/id").asString());
     }
-}
+
+    private static CallToolRequest toolRequest(String name, Map<String, Object> arguments) {
+        return CallToolRequest.builder(name).arguments(arguments).build();
+    }}

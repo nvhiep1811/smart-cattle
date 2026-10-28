@@ -71,13 +71,13 @@ class AiByokHybridIntegrationTest {
     private UUID conversation;
     @BeforeEach void fixture() throws Exception {
         server.reset(); actor = owner();
-        conversation = UUID.fromString(call(as(post("/agent/conversations"), actor), null, 201).at("/data/id").asText());
+        conversation = UUID.fromString(call(as(post("/agent/conversations"), actor), null, 201).at("/data/id").asString());
     }
     private Actor owner() throws Exception {
         String name = "byok_" + UUID.randomUUID().toString().replace("-", "");
         var account = call(post("/test/farms").with(req -> { req.setRemoteAddr(name); return req; }),
                 Map.of("username", name, "email", name + "@example.test", "password", "StrongPass!123", "farmName", name), 201).path("data");
-        return new Actor(UUID.fromString(account.at("/user/id").asText()), UUID.fromString(account.at("/user/memberships/0/farmId").asText()), "Bearer " + account.path("token").asText());
+        return new Actor(UUID.fromString(account.at("/user/id").asString()), UUID.fromString(account.at("/user/memberships/0/farmId").asString()), "Bearer " + account.path("token").asString());
     }
     private MockHttpServletRequestBuilder as(MockHttpServletRequestBuilder request, Actor selected) {
         return request.secure(true).header("Authorization", selected.bearer()).header("X-Farm-Id", selected.farm())
@@ -113,7 +113,7 @@ class AiByokHybridIntegrationTest {
         configure(actor, "BYOK", "farm-a-fixture-key"); var firstActor = actor;
         message(key(), 201);
         actor = owner(); configure(actor, "BYOK", "farm-b-fixture-key");
-        conversation = UUID.fromString(call(as(post("/agent/conversations"), actor), null, 201).at("/data/id").asText());
+        conversation = UUID.fromString(call(as(post("/agent/conversations"), actor), null, 201).at("/data/id").asString());
         message(key(), 201);
         assertThat(server.keys).containsExactly("Bearer farm-a-fixture-key", "Bearer farm-b-fixture-key");
         call(get("/farms/{id}/ai-settings", firstActor.farm()).secure(true).header("Authorization", actor.bearer()).header("X-Farm-Id", firstActor.farm()), null, 403);

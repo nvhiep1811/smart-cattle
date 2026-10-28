@@ -37,8 +37,8 @@ class MultiFarmCreationIntegrationTest extends MultiFarmTestFixture {
         JsonNode result = data(create(actor, UUID.randomUUID().toString(),
                 "{\"name\":\"  Second farm  \",\"address\":\" Road 2 \",\"provinceCode\":\"01\"}")
                 .andExpect(status().isCreated()));
-        UUID created = UUID.fromString(result.path("farmId").asText());
-        UUID membership = UUID.fromString(result.path("membershipId").asText());
+        UUID created = UUID.fromString(result.path("farmId").asString());
+        UUID membership = UUID.fromString(result.path("membershipId").asString());
         assertThat(created).isNotEqualTo(actor.farm());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_memberships WHERE user_id=? AND farm_role='FARM_OWNER'",
                 Integer.class, actor.user())).isEqualTo(2);
@@ -149,7 +149,7 @@ class MultiFarmCreationIntegrationTest extends MultiFarmTestFixture {
                 .andExpect(status().isCreated()));
         assertThat(data(create(actor, key, "{\"name\":\"New farm\",\"countryCode\":\"TH\"}")
                 .andExpect(status().isCreated()))).isEqualTo(first);
-        mvc.perform(get("/farms/{id}", first.path("farmId").asText()).header("Authorization", actor.bearer()))
+        mvc.perform(get("/farms/{id}", first.path("farmId").asString()).header("Authorization", actor.bearer()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.countryCode").value("TH"))
                 .andExpect(jsonPath("$.data.provinceCode").doesNotExist());
     }
@@ -158,7 +158,7 @@ class MultiFarmCreationIntegrationTest extends MultiFarmTestFixture {
         Actor actor = actor("FARM_OWNER");
         String key = UUID.randomUUID().toString(), body = "{\"name\":\"Second\"}";
         var result = data(create(actor, key, body).andExpect(status().isCreated()));
-        UUID resultFarm = UUID.fromString(result.path("farmId").asText());
+        UUID resultFarm = UUID.fromString(result.path("farmId").asString());
         jdbc.update("UPDATE farms SET status='SUSPENDED' WHERE id=?", resultFarm);
         create(actor, key, body).andExpect(status().isForbidden());
         UUID expired = UUID.randomUUID();

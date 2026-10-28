@@ -5,6 +5,7 @@ import com.smartcattle.core_service.domain.diagnosis.api.DiagnosisImageStorage;
 import com.smartcattle.core_service.domain.diagnosis.api.DiagnosisPreview;
 import com.smartcattle.core_service.domain.diagnosis.api.DiagnosisPreviewException;
 import com.smartcattle.core_service.domain.diagnosis.api.DiagnosisStorageException;
+import com.smartcattle.core_service.domain.diagnosis.workflow.DiagnosisPreviewMetrics.Stage;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
@@ -65,39 +66,55 @@ public class DiagnosisService {
     private final DiagnosisProperties properties;
     private final AiUsageService usage;
     private final Clock aiUsageClock;
+    private final DiagnosisPreviewMetrics metrics;
 
     public DiagnosisDtos.PreviewResponse preview(UUID farm, UUID cattleId, MultipartFile image, String note, String requestKey) {
+        try (var timing = metrics.start()) {
+            return timing.success(measuredPreview(farm, cattleId, image, note, requestKey, timing));
+        }
+    }
+
+    private DiagnosisDtos.PreviewResponse measuredPreview(UUID farm, UUID cattleId, MultipartFile image, String note,
+                                                         String requestKey, DiagnosisPreviewMetrics.Timing timing) {
         UUID actor = authorize(farm);
         requireActiveCattle(farm, cattleId);
         String mediaType = validateImagePart(image);
         byte[] bytes = readImage(image);
         String digest = sha256(bytes);
         String normalizedNote = normalizeNote(note);
-        var admission = usage.admit(new AiRequest(farm, actor, AiOperationKind.VISION_PREVIEW, cattleId,
-                requestKey, AiRequestFingerprint.vision(cattleId, digest, mediaType, normalizedNote)));
-        if (admission instanceof Replay replay) return replay(farm, actor, cattleId, replay.result());
+        var admission = timing.measure(Stage.ADMISSION, () -> usage.admit(new AiRequest(farm, actor,
+                AiOperationKind.VISION_PREVIEW, cattleId, requestKey,
+                AiRequestFingerprint.vision(cattleId, digest, mediaType, normalizedNote))));
+        if (admission instanceof Replay replay) {
+            timing.path(DiagnosisPreviewMetrics.Path.REPLAY);
+            return timing.measure(Stage.REPLAY, () -> replay(farm, actor, cattleId, replay.result()));
+        }
         AiAdmissionHandle handle = accepted(admission);
+        timing.path(DiagnosisPreviewMetrics.Path.FRESH);
         AiFailureEvidence evidence = AiFailureEvidence.NO_DISPATCH;
         DiagnosisPreview upload = null;
         boolean finalizing = false;
         try {
-            if (!usage.dispatch(handle)) throw new AppException(ErrorCode.AI_REQUEST_EXPIRED);
+            if (!timing.measure(Stage.DISPATCH, () -> usage.dispatch(handle))) throw new AppException(ErrorCode.AI_REQUEST_EXPIRED);
             evidence = AiFailureEvidence.UNKNOWN;
-            VisionResult result = vision.diagnose(bytes, mediaType).assessedFresh();
+            VisionResult result = timing.measure(Stage.AI, () -> vision.diagnose(bytes, mediaType).assessedFresh());
             evidence = AiFailureEvidence.COMPLETE_NO_RESULT;
             UUID previewId = handle.operationId();
             String objectKey = DiagnosisImageObjectKeys.preview(farm, previewId, digest, mediaType);
             upload = DiagnosisPreview.createUploadingWithKey(previewId, farm, cattleId, actor, result,
                     digest, mediaType, objectKey, normalizedNote, aiUsageClock.instant(), properties.previewTtl(), UPLOAD_INTENT_LEASE);
             // This intent commits before PUT; no transaction spans Vision or storage I/O.
-            previews.insert(upload);
+            DiagnosisPreview intent = upload;
+            timing.run(Stage.DB_INSERT, () -> previews.insert(intent));
             evidence = AiFailureEvidence.UNKNOWN;
-            DiagnosisImageStorage.StoredImage stored = storage.putTemporary(objectKey, bytes, mediaType);
+            DiagnosisImageStorage.StoredImage stored = timing.measure(Stage.R2_PUT,
+                    () -> storage.putTemporary(objectKey, bytes, mediaType));
             if (stored == null || !objectKey.equals(stored.objectKey())) {
                 throw new DiagnosisStorageException(DiagnosisStorageException.Reason.UNKNOWN);
             }
             finalizing = true;
-            return persistence.finalizeMeteredPreview(handle, previewId, aiUsageClock.instant());
+            return timing.measure(Stage.DB_FINALIZE,
+                    () -> persistence.finalizeMeteredPreview(handle, previewId, aiUsageClock.instant()));
         } catch (RuntimeException error) {
             throw settlePreview(handle, upload, error, evidence, finalizing);
         }

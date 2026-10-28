@@ -56,8 +56,9 @@ class McpAuthenticationManagerTest {
         var token = new VerifiedToken(UUID.randomUUID(), UUID.randomUUID(), "fixture-client", Set.of("mcp.read"), 0);
         when(tokens.decode("fixture-bearer")).thenReturn(token);
         when(grants.authorize(token)).thenThrow(new AppException(ErrorCode.FORBIDDEN, "PRIVATE_DENIAL"));
-        OAuth2AuthenticationException failure = catchThrowableOfType(OAuth2AuthenticationException.class,
-                () -> manager.authenticate(new BearerTokenAuthenticationToken("fixture-bearer")));
+        Throwable thrown = catchThrowable(() -> manager.authenticate(new BearerTokenAuthenticationToken("fixture-bearer")));
+        assertThat(thrown).isInstanceOf(OAuth2AuthenticationException.class);
+        OAuth2AuthenticationException failure = (OAuth2AuthenticationException) thrown;
         assertThat(failure).isNotNull().hasMessageNotContaining("PRIVATE_DENIAL").hasNoCause();
         assertThat(((BearerTokenError) failure.getError()).getHttpStatus()).isEqualTo(HttpStatus.FORBIDDEN);
     }

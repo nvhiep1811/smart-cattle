@@ -50,7 +50,7 @@ class FcrOperationalAccessIntegrationTest extends FarmWorkerProfileTestFixture {
     }
     private UUID batch(Actor a) throws Exception {
         return UUID.fromString(write(a, "/production-batches", Map.of("name", "FCR fixture", "startDate", "2026-01-01"), 201)
-                .path("id").asText());
+                .path("id").asString());
     }
 
     @Test void workerReadsSameOperationalFcrAsOwnerButCannotExportOrConfirm() throws Exception {
@@ -60,11 +60,11 @@ class FcrOperationalAccessIntegrationTest extends FarmWorkerProfileTestFixture {
                 "sex", "MALE", "birthDate", "2024-01-01", "source", "Purchased", "entryDate", "2026-01-01",
                 "purchasePrice", 1000, "initialWeightKg", 200, "initialHealthStatus", "HEALTHY"));
         body.put("productionBatchId", batch);
-        String cattle = write(a, "/cattle", body, 201).path("id").asText();
+        String cattle = write(a, "/cattle", body, 201).path("id").asString();
         write(a, "/cattle/" + cattle + "/growth-records", Map.of("measuredAt", FROM, "weightKg", 200), 201);
         write(a, "/cattle/" + cattle + "/growth-records", Map.of("measuredAt", TO, "weightKg", 220), 201);
         String feed = write(a, "/feed-types", Map.of("name", "Feed fixture", "unit", "kg", "referencePrice", 2), 201)
-                .path("id").asText();
+                .path("id").asString();
         write(a, "/daily-feed-logs", Map.of("productionBatchId", batch, "feedTypeId", feed,
                 "actualQuantity", 100, "fedAt", "2026-09-01T08:00:00"), 201);
         Map<String, Object> period = Map.of("from", FROM, "to", TO, "confirmed", true);

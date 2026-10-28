@@ -38,7 +38,7 @@ class DiagnosisScreeningGuidanceRollingUpgradeIntegrationTest extends DiagnosisA
 
     @Test void oldWriterPreservesNewProofDespiteShadowSearchPath() throws Exception {
         when(vision.diagnose(any(),anyString())).thenReturn(DiagnosisScreeningGuidanceIntegrationTest.guidanceResult());
-        UUID id=UUID.fromString(preview(key()).path("id").asText());
+        UUID id=UUID.fromString(preview(key()).path("id").asString());
         String own=jdbc.queryForObject("SELECT current_schema()",String.class);
         assertThat(own).matches("agent_quota_it_[a-f0-9]{32}");
         String shadow="guidance_shadow_"+UUID.randomUUID().toString().replace("-","");
@@ -53,7 +53,7 @@ class DiagnosisScreeningGuidanceRollingUpgradeIntegrationTest extends DiagnosisA
             });
             clearInvocations(vision,storage);
             var result=json.valueToTree(records.find(actor.farm(),id).orElseThrow().result());
-            assertThat(result.at("/screeningGuidance/policyVersion").asText()).isEqualTo("screening-guidance-v1");
+            assertThat(result.at("/screeningGuidance/policyVersion").asString()).isEqualTo("screening-guidance-v1");
             assertThatThrownBy(() -> jdbc.update("UPDATE diagnosis_records SET screening_guidance='[]'::jsonb WHERE id=?",id))
                 .hasMessageContaining("ck_diagnosis_screening_guidance_object");
             verifyNoInteractions(vision,storage);
@@ -61,14 +61,14 @@ class DiagnosisScreeningGuidanceRollingUpgradeIntegrationTest extends DiagnosisA
     }
 
     @Test void genuinelyOldRecordStaysNullAndReadsLegacy() throws Exception {
-        UUID id=UUID.fromString(preview(key()).path("id").asText());
+        UUID id=UUID.fromString(preview(key()).path("id").asString());
         jdbc.update("UPDATE diagnosis_previews SET result=result-'screeningGuidance' WHERE id=?",id);
         String own=jdbc.queryForObject("SELECT current_schema()",String.class);
         assertThat(own).matches("agent_quota_it_[a-f0-9]{32}");
         oldInsert(own,id);
         assertThat(jdbc.queryForObject("SELECT screening_guidance FROM diagnosis_records WHERE id=?",String.class,id)).isNull();
         var result=json.valueToTree(records.find(actor.farm(),id).orElseThrow().result());
-        assertThat(result.at("/screeningGuidance/reasonCodes/0").asText()).isEqualTo("LEGACY_NOT_ASSESSED");
+        assertThat(result.at("/screeningGuidance/reasonCodes/0").asString()).isEqualTo("LEGACY_NOT_ASSESSED");
     }
 
     private void oldInsert(String own,UUID id) {

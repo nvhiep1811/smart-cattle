@@ -44,7 +44,7 @@ class AiByokAgentContextIntegrationTest extends AiMeteredAgentHttpTestDatabase {
             jdbc.update("INSERT INTO farm_ai_policies(farm_id,mode,revision,updated_by) VALUES (?,'PLATFORM',1,?)", actor.farm(), actor.user());
             return advice();
         });
-        assertThat(message(key(), "Tư vấn chăm sóc", 409).path("code").asText()).isEqualTo("CONFLICT");
+        assertThat(message(key(), "Tư vấn chăm sóc", 409).path("code").asString()).isEqualTo("CONFLICT");
         verifyNoInteractions(generator);
     }
     @Test void maintenanceBlocksEvenLegacyPlatformInference() throws Exception {

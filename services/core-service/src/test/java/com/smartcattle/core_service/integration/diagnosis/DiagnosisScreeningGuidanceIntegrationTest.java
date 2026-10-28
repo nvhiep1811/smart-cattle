@@ -57,8 +57,8 @@ class DiagnosisScreeningGuidanceIntegrationTest extends DiagnosisAssessmentTestF
         String key=key(); var first=preview(key);
         assertThat(first.path("canSave").asBoolean()).isTrue();
         var guidance=first.at("/result/screeningGuidance");
-        assertThat(guidance.path("policyVersion").asText()).isEqualTo("screening-guidance-v1");
-        UUID id=UUID.fromString(first.path("id").asText());
+        assertThat(guidance.path("policyVersion").asString()).isEqualTo("screening-guidance-v1");
+        UUID id=UUID.fromString(first.path("id").asString());
         assertThat(save(id).at("/result/screeningGuidance")).isEqualTo(guidance);
         assertThat(preview(key).at("/result/screeningGuidance")).isEqualTo(guidance);
         assertThat(save(id).at("/result/screeningGuidance")).isEqualTo(guidance);
@@ -75,11 +75,11 @@ class DiagnosisScreeningGuidanceIntegrationTest extends DiagnosisAssessmentTestF
     }
 
     @Test void legacyAndCrossFarmReadNeverInventGuidanceOrDispatch() throws Exception {
-        var first=preview(key()); UUID id=UUID.fromString(first.path("id").asText());
+        var first=preview(key()); UUID id=UUID.fromString(first.path("id").asString());
         jdbc.update("UPDATE diagnosis_previews SET result=result-'screeningGuidance' WHERE id=?",id);
         clearInvocations(vision,storage);
         var saved=save(id);
-        assertThat(saved.at("/result/screeningGuidance/reasonCodes/0").asText()).isEqualTo("LEGACY_NOT_ASSESSED");
+        assertThat(saved.at("/result/screeningGuidance/reasonCodes/0").asString()).isEqualTo("LEGACY_NOT_ASSESSED");
         assertThat(saved.at("/result/screeningGuidance/policyVersion").isNull()).isTrue();
         verifyNoInteractions(vision);
         verify(storage,times(1)).promoteTemporary(anyString(),anyString());

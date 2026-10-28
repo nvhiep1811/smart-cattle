@@ -105,12 +105,12 @@ public class AgentAdviceSourcePolicy {
             var tree = JSON.valueToTree(data);
             List<SourceRef> derived = new ArrayList<>();
             if ("cattle.get".equals(tool)) {
-                derived.add(new SourceRef("CATTLE", UUID.fromString(tree.path("id").asText())));
+                derived.add(new SourceRef("CATTLE", UUID.fromString(tree.path("id").asString())));
             } else {
                 var items = tree.path("items");
                 if (!items.isArray() || items.size() > 10) throw forbidden();
                 String type = "cattle.growth".equals(tool) ? "GROWTH_RECORD" : "CATTLE";
-                for (var item : items) derived.add(new SourceRef(type, UUID.fromString(item.path("id").asText())));
+                for (var item : items) derived.add(new SourceRef(type, UUID.fromString(item.path("id").asString())));
             }
             if (sources != null && !sources.isEmpty() && !new HashSet<>(sources).equals(new HashSet<>(derived)))
                 throw forbidden();

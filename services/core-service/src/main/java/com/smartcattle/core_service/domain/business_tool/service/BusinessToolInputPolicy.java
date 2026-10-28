@@ -28,7 +28,7 @@ public final class BusinessToolInputPolicy {
         JsonNode schema = json.readTree(definition.inputSchema());
         JsonNode properties = schema.path("properties");
         if (!properties.propertyNames().containsAll(arguments.propertyNames())) throw invalid();
-        for (JsonNode required : schema.path("required")) if (!arguments.has(required.asText())) throw invalid();
+        for (JsonNode required : schema.path("required")) if (!arguments.has(required.asString())) throw invalid();
         try {
             String resource = value(arguments, "resourceId"), search = value(arguments, "search");
             String from = value(arguments, "from"), to = value(arguments, "to");
@@ -58,8 +58,8 @@ public final class BusinessToolInputPolicy {
     private String value(JsonNode arguments, String key) {
         JsonNode value = arguments.get(key);
         if (value == null) return null;
-        if (!value.isString() || value.asText().isBlank() || value.asText().length() > 200) throw invalid();
-        return value.asText();
+        if (!value.isString() || value.asString().isBlank() || value.asString().length() > 200) throw invalid();
+        return value.asString();
     }
     private AppException invalid() { return new AppException(ErrorCode.INVALID_INPUT, "Invalid business tool arguments"); }
 }

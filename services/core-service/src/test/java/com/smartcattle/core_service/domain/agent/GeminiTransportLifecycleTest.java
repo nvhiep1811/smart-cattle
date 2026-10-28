@@ -4,6 +4,7 @@ import com.smartcattle.core_service.integration.ai.AiFailureEvidence;
 import com.smartcattle.core_service.integration.ai.AiProviderFailure;
 import com.smartcattle.core_service.integration.ai.gemini.GeminiTransport;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentMatchers;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -32,13 +33,13 @@ class GeminiTransportLifecycleTest {
         HttpClient http = mock(HttpClient.class);
         CompletableFuture<HttpResponse<byte[]>> pending = new CompletableFuture<>();
         CompletableFuture<HttpResponse<byte[]>> completed = completedResponse();
-        when(http.sendAsync(any(HttpRequest.class), any(HttpResponse.BodyHandler.class)))
+        when(http.sendAsync(any(HttpRequest.class), ArgumentMatchers.<HttpResponse.BodyHandler<byte[]>>any()))
                 .thenReturn(pending, completed);
         try (GeminiTransport transport = transport(http, Duration.ofMillis(50), false)) {
             assertUnknown(catchThrowable(() -> transport.generate("{}", 32, body -> body)));
             assertThat(pending.isCancelled()).isTrue();
             assertThat(transport.<String>generate("{}", 32, body -> body)).isEqualTo("{}");
-            verify(http, times(2)).sendAsync(any(HttpRequest.class), any(HttpResponse.BodyHandler.class));
+            verify(http, times(2)).sendAsync(any(HttpRequest.class), ArgumentMatchers.<HttpResponse.BodyHandler<byte[]>>any());
         }
         verify(http, never()).shutdownNow();
     }
@@ -48,7 +49,7 @@ class GeminiTransportLifecycleTest {
         HttpClient http = mock(HttpClient.class);
         CompletableFuture<HttpResponse<byte[]>> pending = new CompletableFuture<>();
         CountDownLatch dispatched = new CountDownLatch(1);
-        when(http.sendAsync(any(HttpRequest.class), any(HttpResponse.BodyHandler.class))).thenAnswer(invocation -> {
+        when(http.sendAsync(any(HttpRequest.class), ArgumentMatchers.<HttpResponse.BodyHandler<byte[]>>any())).thenAnswer(invocation -> {
             dispatched.countDown(); return pending;
         });
         try (GeminiTransport transport = transport(http, Duration.ofSeconds(3), false)) {
@@ -66,7 +67,7 @@ class GeminiTransportLifecycleTest {
                 assertThat(interrupted.get()).isTrue();
                 assertThat(pending.isCancelled()).isTrue();
                 CompletableFuture<HttpResponse<byte[]>> completed = completedResponse();
-                when(http.sendAsync(any(HttpRequest.class), any(HttpResponse.BodyHandler.class))).thenReturn(completed);
+                when(http.sendAsync(any(HttpRequest.class), ArgumentMatchers.<HttpResponse.BodyHandler<byte[]>>any())).thenReturn(completed);
                 assertThat(transport.<String>generate("{}", 32, body -> body)).isEqualTo("{}");
             } finally { worker.interrupt(); worker.join(2000); }
         }
@@ -77,7 +78,7 @@ class GeminiTransportLifecycleTest {
         HttpClient http = mock(HttpClient.class);
         CompletableFuture<HttpResponse<byte[]>> pending = new CompletableFuture<>();
         CountDownLatch dispatched = new CountDownLatch(1);
-        when(http.sendAsync(any(HttpRequest.class), any(HttpResponse.BodyHandler.class))).thenAnswer(invocation -> {
+        when(http.sendAsync(any(HttpRequest.class), ArgumentMatchers.<HttpResponse.BodyHandler<byte[]>>any())).thenAnswer(invocation -> {
             dispatched.countDown(); return pending;
         });
         GeminiTransport transport = transport(http, Duration.ofSeconds(3), true);
@@ -95,7 +96,7 @@ class GeminiTransportLifecycleTest {
                     .isInstanceOfSatisfying(AiProviderFailure.class,
                             error -> assertThat(error.evidence()).isEqualTo(AiFailureEvidence.NO_DISPATCH));
             verify(http).shutdownNow();
-            verify(http).sendAsync(any(HttpRequest.class), any(HttpResponse.BodyHandler.class));
+            verify(http).sendAsync(any(HttpRequest.class), ArgumentMatchers.<HttpResponse.BodyHandler<byte[]>>any());
         } finally { transport.close(); worker.interrupt(); worker.join(2000); }
     }
 
@@ -111,7 +112,7 @@ class GeminiTransportLifecycleTest {
     @Test
     void synchronousClientExceptionCannotProveNoDispatch() {
         HttpClient http = mock(HttpClient.class);
-        when(http.sendAsync(any(HttpRequest.class), any(HttpResponse.BodyHandler.class)))
+        when(http.sendAsync(any(HttpRequest.class), ArgumentMatchers.<HttpResponse.BodyHandler<byte[]>>any()))
                 .thenThrow(new IllegalStateException("PRIVATE_REQUEST_DETAIL"));
         try (GeminiTransport transport = transport(http, Duration.ofSeconds(1), false)) {
             assertUnknown(catchThrowable(() -> transport.generate("{}", 32, body -> body)));

@@ -30,7 +30,7 @@ public class AgentDelegatedActionController {
             @RequestHeader("Idempotency-Key") String key, @RequestBody JsonNode body) {
         if (body == null || !body.isObject() || body.size() != 1 || !body.path("content").isString())
             throw new AppException(ErrorCode.INVALID_INPUT);
-        return ApiResponse.success("SUCCESS", "Delegated action draft", drafts.draftDelegated(farm, id, body.path("content").asText(), key));
+        return ApiResponse.success("SUCCESS", "Delegated action draft", drafts.draftDelegated(farm, id, body.path("content").asString(), key));
     }
     @PostMapping("/{id}/delegated-action-proposals") @ResponseStatus(HttpStatus.CREATED)
     @RateLimit(limit = 20, actorScoped = true, keyPrefix = "agent-delegated-structured:")

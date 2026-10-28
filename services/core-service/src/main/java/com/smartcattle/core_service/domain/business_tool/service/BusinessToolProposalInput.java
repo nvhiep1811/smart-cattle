@@ -30,7 +30,7 @@ public class BusinessToolProposalInput {
         ApprovalMode mode = ApprovalMode.SELF;
         if (body.has("approvalMode")) {
             if (!body.path("approvalMode").isString()) throw invalid();
-            try { mode = ApprovalMode.valueOf(body.path("approvalMode").asText()); }
+            try { mode = ApprovalMode.valueOf(body.path("approvalMode").asString()); }
             catch (IllegalArgumentException unknownMode) { throw invalid(); }
         }
         UUID key = uuid(body.path("idempotencyKey"));
@@ -58,8 +58,8 @@ public class BusinessToolProposalInput {
     private UUID uuid(JsonNode value) {
         if (!value.isString()) throw invalid();
         try {
-            var id = UUID.fromString(value.asText());
-            if (!id.toString().equalsIgnoreCase(value.asText())) throw invalid();
+            var id = UUID.fromString(value.asString());
+            if (!id.toString().equalsIgnoreCase(value.asString())) throw invalid();
             return id;
         } catch (IllegalArgumentException invalidUuid) { throw invalid(); }
     }
@@ -67,32 +67,32 @@ public class BusinessToolProposalInput {
         if (depth > 12 || schema.isMissingNode()) throw invalid();
         if (value.isNull() && optional) return;
         if (schema.has("$ref")) {
-            String ref = schema.path("$ref").asText();
+            String ref = schema.path("$ref").asString();
             if (!ref.startsWith("#/")) throw invalid();
             validate(value, root.at(ref.substring(1)), root, depth + 1, optional); return;
         }
         var type = schema.path("type");
-        boolean validType = type.isArray() ? type.valueStream().anyMatch(item -> matches(value, item.asText()))
-                : type.isString() ? matches(value, type.asText()) : true;
-        if (!validType || value.isNull() && !"null".equals(type.asText()) && !type.isArray()) throw invalid();
+        boolean validType = type.isArray() ? type.valueStream().anyMatch(item -> matches(value, item.asString()))
+                : type.isString() ? matches(value, type.asString()) : true;
+        if (!validType || value.isNull() && !"null".equals(type.asString()) && !type.isArray()) throw invalid();
         if (schema.has("const") && !schema.get("const").equals(value)) throw invalid();
         if (schema.path("enum").isArray() && schema.path("enum").valueStream().noneMatch(value::equals)) throw invalid();
         if (value.isObject()) {
             var properties = schema.path("properties");
             if (!properties.isObject() || value.propertyNames().stream().anyMatch(name -> !properties.has(name))) throw invalid();
             var required = schema.path("required");
-            for (var name : required) if (!value.has(name.asText()) || value.path(name.asText()).isNull()) throw invalid();
+            for (var name : required) if (!value.has(name.asString()) || value.path(name.asString()).isNull()) throw invalid();
             for (var entry : value.properties()) {
-                boolean needed = required.valueStream().anyMatch(name -> name.asText().equals(entry.getKey()));
+                boolean needed = required.valueStream().anyMatch(name -> name.asString().equals(entry.getKey()));
                 validate(entry.getValue(), properties.path(entry.getKey()), root, depth + 1, !needed);
             }
         } else if (value.isArray()) {
             if (value.size() > 20 || value.size() < schema.path("minItems").asInt(0)) throw invalid();
             for (var item : value) validate(item, schema.path("items"), root, depth + 1, false);
         } else if (value.isString()) {
-            String text = value.asText();
+            String text = value.asString();
             if (text.indexOf('\0') >= 0 || text.length() > 2000) throw invalid();
-            if ("uuid".equals(schema.path("format").asText())) uuid(value);
+            if ("uuid".equals(schema.path("format").asString())) uuid(value);
         }
     }
     private boolean matches(JsonNode value, String type) {
@@ -108,7 +108,7 @@ public class BusinessToolProposalInput {
             value.propertyNames().stream().sorted().forEach(name -> result.set(name, normalized(value.get(name)))); return result;
         }
         if (value.isArray()) { var result = json.createArrayNode(); value.forEach(item -> result.add(normalized(item))); return result; }
-        if (value.isString()) return json.valueToTree(value.asText().trim());
+        if (value.isString()) return json.valueToTree(value.asString().trim());
         if (value.isIntegralNumber()) return value;
         if (value.isNumber()) return json.valueToTree(value.decimalValue().stripTrailingZeros());
         return value;

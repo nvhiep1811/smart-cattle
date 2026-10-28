@@ -55,18 +55,18 @@ class AgentConversationTitleIntegrationTest extends MultiFarmTestFixture {
         Actor actor = actor("FARM_OWNER");
         var created = data(mvc.perform(localized(post("/agent/conversations"), actor, language))
                 .andExpect(status().isCreated()));
-        UUID id = UUID.fromString(created.path("id").asText());
-        assertThat(created.path("title").asText()).isEqualTo(expected);
+        UUID id = UUID.fromString(created.path("id").asString());
+        assertThat(created.path("title").asString()).isEqualTo(expected);
         var before = jdbc.queryForMap("SELECT title,updated_at FROM agent_conversations WHERE id=?", id);
         assertThat(before.get("title")).isNull();
         var detail = data(mvc.perform(localized(get("/agent/conversations/{id}", id), actor, language))
                 .andExpect(status().isOk()));
-        assertThat(detail.path("title").asText()).isEqualTo(expected);
+        assertThat(detail.path("title").asString()).isEqualTo(expected);
         assertThat(detail.path("messages").isEmpty()).isTrue();
         var page = data(mvc.perform(localized(get("/agent/conversations"), actor, language))
                 .andExpect(status().isOk()));
-        assertThat(page.at("/items/0/title").asText()).isEqualTo(expected);
-        assertThat(page.at("/items/0/id").asText()).isEqualTo(id.toString());
+        assertThat(page.at("/items/0/title").asString()).isEqualTo(expected);
+        assertThat(page.at("/items/0/id").asString()).isEqualTo(id.toString());
         assertThat(page.at("/page/totalElements").asLong()).isEqualTo(1);
         assertThat(jdbc.queryForMap("SELECT title,updated_at FROM agent_conversations WHERE id=?", id)).isEqualTo(before);
     }
@@ -80,14 +80,14 @@ class AgentConversationTitleIntegrationTest extends MultiFarmTestFixture {
             for (String language : List.of("en", "vi")) {
                 var detail = data(mvc.perform(localized(get("/agent/conversations/{id}", conversation.id()), actor, language))
                         .andExpect(status().isOk()));
-                assertThat(detail.path("title").asText()).isEqualTo(title);
+                assertThat(detail.path("title").asString()).isEqualTo(title);
             }
             assertThat(jdbc.queryForMap("SELECT title,updated_at FROM agent_conversations WHERE id=?", conversation.id()))
                     .isEqualTo(before);
         }
         var prompted = conversations.create(actor.farm(), actor.user());
         conversations.saveDraftExchange(actor.farm(), actor.user(), prompted.id(), "Track cattle growth", "safe draft");
-        assertThat(detail(actor, prompted.id()).path("title").asText()).isEqualTo("Track cattle growth");
+        assertThat(detail(actor, prompted.id()).path("title").asString()).isEqualTo("Track cattle growth");
     }
 
     @Test void upgradesExistingRowsWithoutChangingMessagesOrMiningPrompts() throws Exception {
@@ -140,18 +140,18 @@ class AgentConversationTitleIntegrationTest extends MultiFarmTestFixture {
     @Test void newAndLegacyConversationsHaveDisplayTitlesWithoutReadingOldMessages() throws Exception {
         Actor actor=actor("FARM_OWNER");
         var created=conversations.create(actor.farm(),actor.user());
-        assertThat(detail(actor,created.id()).path("title").asText()).isEqualTo("Conversation");
+        assertThat(detail(actor,created.id()).path("title").asString()).isEqualTo("Conversation");
         jdbc.update("INSERT INTO agent_messages(id,conversation_id,farm_id,role,content) VALUES (?,?,?,'USER','old private prompt')",
                 UUID.randomUUID(),created.id(),actor.farm());
         var page=data(mvc.perform(get("/agent/conversations").header("Authorization",actor.bearer())
                 .header("X-Farm-Id",actor.farm())).andExpect(status().isOk()));
-        assertThat(page.at("/items/0/title").asText()).isEqualTo("Conversation");
+        assertThat(page.at("/items/0/title").asString()).isEqualTo("Conversation");
         assertThat(page.toString()).doesNotContain("old private prompt");
         conversations.saveDraftExchange(actor.farm(),actor.user(),created.id(),"later prompt","draft");
-        assertThat(detail(actor,created.id()).path("title").asText()).isEqualTo("Conversation");
+        assertThat(detail(actor,created.id()).path("title").asString()).isEqualTo("Conversation");
         var english = data(mvc.perform(localized(get("/agent/conversations/{id}", created.id()), actor, "en"))
                 .andExpect(status().isOk()));
-        assertThat(english.path("title").asText()).isEqualTo("Conversation");
+        assertThat(english.path("title").asString()).isEqualTo("Conversation");
         assertThat(jdbc.queryForMap("SELECT title FROM agent_conversations WHERE id=?", created.id()).get("title")).isNull();
     }
 
@@ -160,15 +160,15 @@ class AgentConversationTitleIntegrationTest extends MultiFarmTestFixture {
         var regular=conversations.create(actor.farm(),actor.user());
         var turn=new AgentTurn(ReplyKind.UNSUPPORTED,null,"safe reply",null,List.of());
         conversations.saveExchange(actor.farm(),actor.user(),regular.id(),"  Tra cứu\n đàn   bò  ",turn);
-        assertThat(detail(actor,regular.id()).path("title").asText()).isEqualTo("Tra cứu đàn bò");
+        assertThat(detail(actor,regular.id()).path("title").asString()).isEqualTo("Tra cứu đàn bò");
         conversations.saveExchange(actor.farm(),actor.user(),regular.id(),"another question",turn);
-        assertThat(detail(actor,regular.id()).path("title").asText()).isEqualTo("Tra cứu đàn bò");
+        assertThat(detail(actor,regular.id()).path("title").asString()).isEqualTo("Tra cứu đàn bò");
         var draft=conversations.create(actor.farm(),actor.user());
         conversations.saveDraftExchange(actor.farm(),actor.user(),draft.id(),"B".repeat(130),"safe draft");
-        assertThat(detail(actor,draft.id()).path("title").asText()).isEqualTo("B".repeat(120));
+        assertThat(detail(actor,draft.id()).path("title").asString()).isEqualTo("B".repeat(120));
         var unicode=conversations.create(actor.farm(),actor.user());
         conversations.saveDraftExchange(actor.farm(),actor.user(),unicode.id(),"🐄".repeat(130),"safe draft");
-        assertThat(detail(actor,unicode.id()).path("title").asText()).isEqualTo("🐄".repeat(120));
+        assertThat(detail(actor,unicode.id()).path("title").asString()).isEqualTo("🐄".repeat(120));
     }
 
     @Test void renameIsPrivateAndSurvivesLaterMessages() throws Exception {
@@ -178,9 +178,9 @@ class AgentConversationTitleIntegrationTest extends MultiFarmTestFixture {
                 colleagueMembership,actor.farm(),other.user());
         var conversation=conversations.create(actor.farm(),actor.user());
         rename(new Actor(other.user(),actor.farm(),colleagueMembership,other.bearer()),conversation.id(),"not mine",404);
-        assertThat(rename(actor,conversation.id(),"  Theo dõi đàn bò  ",200).path("title").asText()).isEqualTo("Theo dõi đàn bò");
+        assertThat(rename(actor,conversation.id(),"  Theo dõi đàn bò  ",200).path("title").asString()).isEqualTo("Theo dõi đàn bò");
         conversations.saveDraftExchange(actor.farm(),actor.user(),conversation.id(),"New prompt","draft");
-        assertThat(detail(actor,conversation.id()).path("title").asText()).isEqualTo("Theo dõi đàn bò");
+        assertThat(detail(actor,conversation.id()).path("title").asString()).isEqualTo("Theo dõi đàn bò");
         for(String invalid:List.of(" ","X".repeat(121),"api_key=do-not-store")) rename(actor,conversation.id(),invalid,400);
         jdbc.update("UPDATE farm_memberships SET status='DISABLED' WHERE id=?",actor.membership());
         rename(actor,conversation.id(),"revoked",403);
@@ -195,7 +195,7 @@ class AgentConversationTitleIntegrationTest extends MultiFarmTestFixture {
                 """,UUID.randomUUID(),conversation.id(),worker.farm());
         rename(otherFarm,conversation.id(),"wrong farm",404);
         var result=rename(worker,conversation.id(),"Ghi chú công việc",200);
-        assertThat(result.path("title").asText()).isEqualTo("Ghi chú công việc");
+        assertThat(result.path("title").asString()).isEqualTo("Ghi chú công việc");
         assertThat(result.toString()).doesNotContain("messages","protected snapshot","private-source-data");
         mvc.perform(get("/agent/conversations/{id}",conversation.id()).header("Authorization",worker.bearer())
                 .header("X-Farm-Id",worker.farm())).andExpect(status().isForbidden());
@@ -209,12 +209,12 @@ class AgentConversationTitleIntegrationTest extends MultiFarmTestFixture {
         for(String prompt:List.of("api_key=do-not-copy","api_\u200Bkey=do-not-copy")) {
             var conversation=conversations.create(worker.farm(),worker.user());
             conversations.saveDraftExchange(worker.farm(),worker.user(),conversation.id(),prompt,"safe draft");
-            assertThat(detail(worker,conversation.id()).path("title").asText()).isEqualTo("Conversation");
+            assertThat(detail(worker,conversation.id()).path("title").asString()).isEqualTo("Conversation");
             conversations.saveDraftExchange(worker.farm(),worker.user(),conversation.id(),"later harmless question","safe draft");
             assertThat(jdbc.queryForMap("SELECT title FROM agent_conversations WHERE id=?", conversation.id()).get("title")).isNull();
             var english = data(mvc.perform(localized(get("/agent/conversations/{id}", conversation.id()), worker, "en"))
                     .andExpect(status().isOk()));
-            assertThat(english.path("title").asText()).isEqualTo("Conversation");
+            assertThat(english.path("title").asString()).isEqualTo("Conversation");
         }
     }
 

@@ -34,8 +34,8 @@ class NotificationEventMappingTest {
                 .thenAnswer(call -> List.of(((RowMapper<?>) call.getArgument(1)).mapRow(row, 0)));
         var page = new NotificationInboxRepository(jdbc, JsonMapper.builder().build()).list(user, farm, false, 0, 20);
         var value = JsonMapper.builder().build().valueToTree(page.items().getFirst());
-        assertThat(value.path("eventCode").asText()).isEqualTo("WORK_ASSIGNED");
+        assertThat(value.path("eventCode").asString()).isEqualTo("WORK_ASSIGNED");
         assertThat(value.path("eventParams").isObject()).isTrue();
-        assertThat(value.path("title").asText()).isEqualTo("Original title");
+        assertThat(value.path("title").asString()).isEqualTo("Original title");
     }
 }

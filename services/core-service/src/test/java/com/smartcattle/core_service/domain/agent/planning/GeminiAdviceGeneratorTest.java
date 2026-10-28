@@ -44,8 +44,8 @@ class GeminiAdviceGeneratorTest {
             assertThatCode(() -> generator.generate(request)).doesNotThrowAnyException();
             assertThat(calls.get()).isEqualTo(1);
             var captured = JsonMapper.builder().build().readTree(body.get());
-            assertThat(captured.at("/generationConfig/responseFormat/text/mimeType").asText()).isEqualTo("APPLICATION_JSON");
-            assertThat(captured.at("/contents/0/parts/0/text").asText()).contains("GENERAL", "Explain care limits").doesNotContain("source", "test-key");
+            assertThat(captured.at("/generationConfig/responseFormat/text/mimeType").asString()).isEqualTo("APPLICATION_JSON");
+            assertThat(captured.at("/contents/0/parts/0/text").asString()).contains("GENERAL", "Explain care limits").doesNotContain("source", "test-key");
         } finally { server.stop(0); }
     }
 

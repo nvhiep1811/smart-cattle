@@ -27,7 +27,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.catchThrowableOfType;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.inOrder;
@@ -40,7 +40,9 @@ class CatalogOwnershipCompatibilityTest {
     @Test void missingCatalogResourceRetains404CodeAndMessageWithoutCattleExceptionOwnership() {
         var repo=new CatalogRepository(mock(JdbcTemplate.class));
         for (Runnable query : List.<Runnable>of(()->repo.barn(farm,id),()->repo.batch(farm,id))) {
-            var error=catchThrowableOfType(query::run,AppException.class);
+            var thrown=catchThrowable(query::run);
+            assertThat(thrown).isInstanceOf(AppException.class);
+            var error=(AppException) thrown;
             assertThat(error.getErrorCode()).isEqualTo(ErrorCode.RESOURCE_NOT_FOUND);
             var response=new GlobalExceptionHandler().handleAppException(error);
             assertThat(response.getStatusCode().value()).isEqualTo(404);

@@ -70,12 +70,12 @@ class BusinessToolCatalogTest {
                 assertThat(properties.at("/durationMinutes/maximum").asInt()).isEqualTo(1440);
             }
             if (definition.name().equals("vaccination_schedule.propose_create")) {
-                assertThat(properties.at("/targetScope/const").asText()).isEqualTo("CATTLE");
+                assertThat(properties.at("/targetScope/const").asString()).isEqualTo("CATTLE");
                 assertThat(properties.at("/cattleIds/minItems").asInt()).isEqualTo(1);
                 assertThat(properties.at("/cattleIds/maxItems").asInt()).isEqualTo(20);
                 assertThat(properties.at("/cattleIds/uniqueItems").asBoolean()).isTrue();
-                assertThat(properties.at("/barnId/type").asText()).isEqualTo("null");
-                assertThat(properties.at("/status/type").asText()).isEqualTo("null");
+                assertThat(properties.at("/barnId/type").asString()).isEqualTo("null");
+                assertThat(properties.at("/status/type").asString()).isEqualTo("null");
                 assertThat(arguments.path("required").toString()).contains("cattleIds");
             }
             if (definition.name().equals("sale_plan.propose_create")) {
@@ -89,7 +89,7 @@ class BusinessToolCatalogTest {
         var result = output.project(new BusinessReadOperations.Result("cattle.get", "retrieved", Map.of(
                 "id", "fixture", "code", "C001", "purchasePrice", 9000000, "note", "private", "source", "private supplier")));
         var data = json.valueToTree(result.data());
-        assertThat(data.path("code").asText()).isEqualTo("C001");
+        assertThat(data.path("code").asString()).isEqualTo("C001");
         assertThat(data.toString()).doesNotContain("purchasePrice", "private", "supplier");
     }
 }

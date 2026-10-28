@@ -218,7 +218,24 @@ class SaleTransactionIntegrationTest {
                 + "and route='/sale-transactions/preview' and response->>'id'=?",Integer.class,a.farm(),previewId.toString())).isZero();
         jdbc.update("update sale_previews set tombstone_expires_at=now()-interval '1 second' where id=?",previewId);
         previewRetention.reconcileNow();
-        assertThat(jdbc.queryForObject("select count(*) from sale_previews where id=?",Integer.class,previewId)).isZero();
+        try {
+            assertThat(jdbc.queryForObject("select count(*) from sale_previews where id=?",Integer.class,previewId)).isZero();
+        } catch (AssertionError failure) {
+            // Metadata only: never include preview payloads, receipts, credentials or SQL text.
+            try {
+                failure.addSuppressed(new IllegalStateException("Purge diagnostics: preview="
+                        + jdbc.queryForList("select payload is null as scrubbed,sale_transaction_id is null as unlinked,"
+                        + "tombstone_expires_at,clock_timestamp() as db_now from sale_previews where id=?",previewId)
+                        + "; pending=" + jdbc.queryForObject("select count(*) from sale_previews where payload is null "
+                        + "and sale_transaction_id is null and tombstone_expires_at<=clock_timestamp()",Long.class)
+                        + "; relationLocks=" + jdbc.queryForList("select mode,granted,count(*) as total from pg_locks "
+                        + "where relation='sale_previews'::regclass group by mode,granted")));
+            } catch (RuntimeException diagnosticsFailure) {
+                failure.addSuppressed(new IllegalStateException("Purge diagnostics unavailable: "
+                        + diagnosticsFailure.getClass().getSimpleName()));
+            }
+            throw failure;
+        }
     }
     @Test void tenantRoleAndCreatorBindingsAreEnforced() throws Exception {
         Actor a=owner(),b=owner();String c=cattle(a);var p=preview(a,List.of(line(c)));

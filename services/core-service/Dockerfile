@@ -1,7 +1,8 @@
 # ==================================================
 # Stage 1: Build Java Spring Boot Application
 # ==================================================
-FROM maven:3.9.13-eclipse-temurin-21-alpine AS builder
+# Match the Maven version used by .mvn/wrapper/maven-wrapper.properties.
+FROM maven:3.9.16-eclipse-temurin-25-alpine AS builder
 
 WORKDIR /app
 
@@ -14,9 +15,9 @@ RUN --mount=type=cache,target=/root/.m2,sharing=locked \
     mvn package -DskipTests -B
 
 # ==================================================
-# Stage 2: Ultra-lightweight JRE 21 Production Runtime
+# Stage 2: Ultra-lightweight JRE 25 Production Runtime
 # ==================================================
-FROM eclipse-temurin:21.0.12_8-jre-alpine-3.24 AS runner
+FROM eclipse-temurin:25-jre-alpine AS runner
 
 WORKDIR /app
 

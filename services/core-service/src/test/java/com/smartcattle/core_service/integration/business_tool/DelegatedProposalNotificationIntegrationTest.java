@@ -36,7 +36,7 @@ class DelegatedProposalNotificationIntegrationTest extends DelegatedProposalTest
     }
     @Test void creationReplayNotifiesCurrentOwnerOnceWithoutPayloadAndWithoutInference() throws Exception {
         var worker = worker(); UUID cattle = cattle(), key = UUID.randomUUID();
-        String id = submit(worker, key, cattle, 200).at("/data/proposalId").asText();
+        String id = submit(worker, key, cattle, 200).at("/data/proposalId").asString();
         submit(worker, key, cattle, 200);
         var notices = jdbc.queryForList("SELECT * FROM notifications WHERE farm_id=? AND related_resource_type='DELEGATED_PROPOSAL'", actor.farm());
         assertThat(notices).hasSize(1);

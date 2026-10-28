@@ -41,7 +41,7 @@ class DiagnosisMediaRevocationIntegrationTest extends DiagnosisAssessmentTestFix
     @ParameterizedTest
     @ValueSource(strings = {"membership", "user", "farm", "role", "token"})
     void authorityRevokedWhileWaitingForDiagnosisLockCannotLocate(String kind) throws Exception {
-        UUID id = UUID.fromString(preview(key()).path("id").asText());
+        UUID id = UUID.fromString(preview(key()).path("id").asString());
         save(id);
         if (kind.equals("role")) {
             // The old owner privilege, not authorship, initially allows editing this scan.
@@ -92,7 +92,7 @@ class DiagnosisMediaRevocationIntegrationTest extends DiagnosisAssessmentTestFix
     }
 
     @Test void currentOwnerAndScanAuthorCanLocateButAnotherWorkerCannot() throws Exception {
-        UUID id = UUID.fromString(preview(key()).path("id").asText());
+        UUID id = UUID.fromString(preview(key()).path("id").asString());
         save(id);
         Actor another = owner();
         jdbc.update("INSERT INTO farm_memberships(id,farm_id,user_id,farm_role,status) VALUES (?,?,?,'FIELD_WORKER','ACTIVE')",

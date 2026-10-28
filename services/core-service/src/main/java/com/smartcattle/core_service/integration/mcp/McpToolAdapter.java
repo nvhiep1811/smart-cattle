@@ -54,20 +54,20 @@ public class McpToolAdapter {
 
     public List<SyncToolSpecification> specifications(McpJsonMapper mapper) {
         var tools = new ArrayList<>(catalog.readDefinitions().stream().map(definition -> {
-            Tool tool = Tool.builder().name(definition.name()).description(definition.description())
-                    .inputSchema(mapper, definition.inputSchema()).annotations(ToolAnnotations.builder()
+            Tool tool = Tool.builder(definition.name(), mapper, definition.inputSchema()).description(definition.description())
+                    .annotations(ToolAnnotations.builder()
                             .readOnlyHint(true).destructiveHint(false).idempotentHint(true).openWorldHint(false).build()).build();
             return new SyncToolSpecification(tool, (context, call) -> read(context, call.name(), call.arguments()));
         }).toList());
         if (properties.available()) {
             for (var definition : catalog.writeDefinitions()) {
-                Tool tool = Tool.builder().name(definition.name()).description(definition.description())
-                        .inputSchema(mapper, definition.inputSchema()).annotations(ToolAnnotations.builder()
+                Tool tool = Tool.builder(definition.name(), mapper, definition.inputSchema()).description(definition.description())
+                        .annotations(ToolAnnotations.builder()
                                 .readOnlyHint(false).destructiveHint(false).idempotentHint(true).openWorldHint(false).build()).build();
                 tools.add(new SyncToolSpecification(tool, (context, call) -> proposal(context, call.name(), call.arguments())));
             }
-            Tool status = Tool.builder().name("proposal.get_status").description("Read your client-scoped proposal status; never approves or executes")
-                    .inputSchema(mapper, "{\"type\":\"object\",\"additionalProperties\":false,\"properties\":{\"proposalId\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"proposalId\"]}")
+            Tool status = Tool.builder("proposal.get_status", mapper, "{\"type\":\"object\",\"additionalProperties\":false,\"properties\":{\"proposalId\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"proposalId\"]}")
+                    .description("Read your client-scoped proposal status; never approves or executes")
                     .annotations(ToolAnnotations.builder().readOnlyHint(true).destructiveHint(false).idempotentHint(true).openWorldHint(false).build()).build();
             tools.add(new SyncToolSpecification(status, (context, call) -> proposal(context, call.name(), call.arguments())));
         }

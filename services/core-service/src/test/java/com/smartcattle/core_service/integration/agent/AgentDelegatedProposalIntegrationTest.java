@@ -45,14 +45,14 @@ class AgentDelegatedProposalIntegrationTest extends DelegatedProposalTestDatabas
     }
     private UUID seed(Worker worker, UUID target) throws Exception {
         return UUID.fromString(call(as(post("/test/delegated/create"), worker.actor()).header("Idempotency-Key", UUID.randomUUID()),
-                Map.of("conversationId", worker.conversation(), "toolName", "care_schedule.create", "arguments", arguments(target)), 200).at("/data/proposalId").asText());
+                Map.of("conversationId", worker.conversation(), "toolName", "care_schedule.create", "arguments", arguments(target)), 200).at("/data/proposalId").asString());
     }
     @Test void rawStructuredDecimalsRetainCentsAndCanonicalReplay() throws Exception {
         var worker = worker(); UUID target = cattle(), key = UUID.randomUUID();
         var first = rawSale(worker, target, key, "100000000000000.01", 201);
         assertThat(first.at("/submittedChanges/items/0/expectedPricePerKg").decimalValue())
                 .isEqualByComparingTo("100000000000000.01");
-        UUID id = UUID.fromString(first.path("proposalId").asText());
+        UUID id = UUID.fromString(first.path("proposalId").asString());
         assertThat(jdbc.queryForObject("SELECT (proposed_changes#>>'{items,0,expectedPricePerKg}')::numeric "
                 + "FROM agent_action_proposals WHERE id=?", BigDecimal.class, id)).isEqualByComparingTo("100000000000000.01");
         for (String equivalent : new String[]{"100000000000000.0100", "1.0000000000000001e14"})
@@ -82,8 +82,8 @@ class AgentDelegatedProposalIntegrationTest extends DelegatedProposalTestDatabas
         var worker = worker(); UUID cattle = cattle(), key = UUID.randomUUID(); var args = arguments(cattle);
         var first = create(worker, key, args, 201); var replay = create(worker, key, args, 201);
         assertThat(replay.path("proposalId")).isEqualTo(first.path("proposalId"));
-        assertThat(first.path("approvalMode").asText()).isEqualTo("OWNER");
-        assertThat(first.path("requesterId").asText()).isEqualTo(worker.actor().user().toString());
+        assertThat(first.path("approvalMode").asString()).isEqualTo("OWNER");
+        assertThat(first.path("requesterId").asString()).isEqualTo(worker.actor().user().toString());
         assertThat(first.path("submittedChanges").toString()).doesNotContain("purchasePrice", "9000000");
         var changed = new LinkedHashMap<>(args); changed.put("taskContent", "Another request");
         create(worker, key, changed, 409);
@@ -94,7 +94,7 @@ class AgentDelegatedProposalIntegrationTest extends DelegatedProposalTestDatabas
     @Test void listsAreStableMetadataOnlyAndWorkerCannotSeeAnotherRequestersProposal() throws Exception {
         var first = worker(); var second = worker(); UUID cattle = cattle(); UUID one = seed(first, cattle), two = seed(second, cattle);
         var mine = call(as(get("/farms/{farm}/delegated-proposals", actor.farm()), first.actor()), null, 200).path("data");
-        assertThat(mine.path("items").size()).isEqualTo(1); assertThat(mine.at("/items/0/proposalId").asText()).isEqualTo(one.toString());
+        assertThat(mine.path("items").size()).isEqualTo(1); assertThat(mine.at("/items/0/proposalId").asString()).isEqualTo(one.toString());
         assertThat(mine.at("/page/totalElements").asInt()).isEqualTo(1);
         assertThat(mine.toString()).doesNotContain("PRIVATE_REQUEST_INPUT", "9000000", first.conversation().toString());
         var queue = call(as(get("/farms/{farm}/delegated-proposals", actor.farm()).param("status", "PENDING"), actor), null, 200).path("data");
@@ -102,7 +102,7 @@ class AgentDelegatedProposalIntegrationTest extends DelegatedProposalTestDatabas
         assertThat(queue.toString()).doesNotContain("PRIVATE_REQUEST_INPUT", "9000000", second.conversation().toString());
         call(as(get("/farms/{farm}/delegated-proposals/{id}", actor.farm(), two), first.actor()), null, 403);
         var detail = call(as(get("/farms/{farm}/delegated-proposals/{id}", actor.farm(), one), first.actor()), null, 200).path("data");
-        assertThat(detail.at("/submittedChanges/taskContent").asText()).isEqualTo("PRIVATE_REQUEST_INPUT");
+        assertThat(detail.at("/submittedChanges/taskContent").asString()).isEqualTo("PRIVATE_REQUEST_INPUT");
         assertThat(detail.toString()).doesNotContain(first.conversation().toString(), "tokenVersion", "9000000");
         call(as(post("/farms/{farm}/delegated-proposals/{id}/withdraw", actor.farm(), one), first.actor()), null, 200);
         call(as(post("/farms/{farm}/delegated-proposals/{id}/withdraw", actor.farm(), one), first.actor()), null, 200);
@@ -132,7 +132,7 @@ class AgentDelegatedProposalIntegrationTest extends DelegatedProposalTestDatabas
         jdbc.update("UPDATE farm_memberships SET version=version+1 WHERE id=?", second.membership());
         var queue = call(as(get("/farms/{farm}/delegated-proposals", actor.farm()).param("size", "1"), actor), null, 200).path("data");
         assertThat(queue.at("/page/totalElements").asInt()).isEqualTo(1);
-        assertThat(queue.path("items")).hasSize(1); assertThat(queue.at("/items/0/proposalId").asText()).isEqualTo(valid.toString());
+        assertThat(queue.path("items")).hasSize(1); assertThat(queue.at("/items/0/proposalId").asString()).isEqualTo(valid.toString());
     }
     @Test void structuredCreationThrottleAlsoAppliesToCheapReplay() throws Exception {
         var worker = worker(); UUID key = UUID.randomUUID(); var args = arguments(cattle());

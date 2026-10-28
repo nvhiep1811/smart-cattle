@@ -43,29 +43,29 @@ class WorkTimeAvailabilityIntegrationTest extends WorkTaskTestSupport {
     @Test void previousDaySlotBlocksMorningAvailability() {
         var f=fixture();var at=LocalDateTime.of(2090,1,1,23,30);task(f,at,at.plusHours(2));
         var item=availability(f,f.owner(),at.plusMinutes(60),at.plusMinutes(90),at.plusHours(4)).path("items").get(0);
-        assertThat(item.path("state").asText()).isEqualTo("CONFLICT");
-        assertThat(item.path("nextFreeStart").asText()).isEqualTo("2090-01-02T01:30:00");
+        assertThat(item.path("state").asString()).isEqualTo("CONFLICT");
+        assertThat(item.path("nextFreeStart").asString()).isEqualTo("2090-01-02T01:30:00");
     }
     @Test void suggestedStartContainsFullDuration() {
         var f=fixture();var at=LocalDateTime.of(2090,1,2,8,0);task(f,at,at.plusHours(1));task(f,at.plusMinutes(90),at.plusMinutes(150));
         var item=availability(f,f.owner(),at,at.plusHours(1),at.plusHours(4)).path("items").get(0);
-        assertThat(item.path("nextFreeStart").asText()).isEqualTo("2090-01-02T10:30:00");
+        assertThat(item.path("nextFreeStart").asString()).isEqualTo("2090-01-02T10:30:00");
     }
     @Test void busyBeyondResponseCapStillBlocks() {
         var f=fixture();var at=LocalDateTime.of(2090,1,2,8,0);
         for(int i=0;i<60;i++)task(f,at.plusMinutes(i),at.plusMinutes(i+1));
         var item=availability(f,f.owner(),at,at.plusMinutes(1),at.plusHours(2)).path("items").get(0);
-        assertThat(item.path("state").asText()).isEqualTo("CONFLICT");
+        assertThat(item.path("state").asString()).isEqualTo("CONFLICT");
         assertThat(item.path("busy").size()).isEqualTo(50);
         assertThat(item.path("busyTotal").asInt()).isEqualTo(60);
         assertThat(item.path("busyTruncated").asBoolean()).isTrue();
-        assertThat(item.path("nextFreeStart").asText()).isEqualTo("2090-01-02T09:00:00");
+        assertThat(item.path("nextFreeStart").asString()).isEqualTo("2090-01-02T09:00:00");
     }
     @Test void unknownDoesNotSuggestFalseFreeStart() {
         var f=fixture();var at=LocalDateTime.of(2090,1,2,8,0);
         jdbc.update("insert into work_tasks(id,farm_id,title,priority,status,scheduled_at,due_at,assigned_membership_id,created_by) values (?,?,'Legacy','NORMAL','PLANNED',?,?,?,?)",UUID.randomUUID(),f.farm(),at,at.plusHours(1),f.workerMember(),f.owner());
         var item=availability(f,f.owner(),at,at.plusHours(1),at.plusHours(4)).path("items").get(0);
-        assertThat(item.path("state").asText()).isEqualTo("UNVERIFIED");
+        assertThat(item.path("state").asString()).isEqualTo("UNVERIFIED");
         assertThat(item.path("availabilityVerified").asBoolean()).isFalse();
         assertThat(item.path("nextFreeStart").isNull()).isTrue();
     }

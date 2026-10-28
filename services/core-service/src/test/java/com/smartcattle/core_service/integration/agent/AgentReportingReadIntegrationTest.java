@@ -125,14 +125,14 @@ class AgentReportingReadIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         assertThat(workerResult.path("data")).isEqualTo(ownerResult.path("data"));
         JsonNode page = ownerResult.path("data");
         assertPage(page, 10, 12);
-        assertThat(page.at("/items/0/id").asText()).isEqualTo(intake.toString());
-        assertThat(page.at("/items/0/type").asText()).isEqualTo("INTAKE");
+        assertThat(page.at("/items/0/id").asString()).isEqualTo(intake.toString());
+        assertThat(page.at("/items/0/type").asString()).isEqualTo("INTAKE");
         assertThat(page.at("/items/0/details/initialWeightKg").decimalValue()).isEqualByComparingTo("200");
-        assertThat(page.at("/items/1/id").asText()).isEqualTo(movement.toString());
-        assertThat(page.at("/items/1/type").asText()).isEqualTo("MOVEMENT");
-        assertThat(page.at("/items/2/id").asText()).isEqualTo(weights.get(0).toString());
-        assertThat(page.at("/items/2/type").asText()).isEqualTo("GROWTH");
-        assertThat(page.at("/items/9/id").asText()).isEqualTo(weights.get(7).toString());
+        assertThat(page.at("/items/1/id").asString()).isEqualTo(movement.toString());
+        assertThat(page.at("/items/1/type").asString()).isEqualTo("MOVEMENT");
+        assertThat(page.at("/items/2/id").asString()).isEqualTo(weights.get(0).toString());
+        assertThat(page.at("/items/2/type").asString()).isEqualTo("GROWTH");
+        assertThat(page.at("/items/9/id").asString()).isEqualTo(weights.get(7).toString());
         assertNoPrivateFields(page, "source", "reason");
         assertThat(ownerResult.toString()).doesNotContain("PRIVATE_SUPPLIER", "PRIVATE_NOTE",
                 "PRIVATE_MOVEMENT_REASON", "9876543.21", actor.user().toString());
@@ -176,14 +176,14 @@ class AgentReportingReadIntegrationTest extends AiMeteredAgentHttpTestDatabase {
 
         JsonNode reply = read(actor, "growth.report", window("2026-02-01", "2026-03-01"), 200);
         JsonNode data = reply.path("data");
-        assertThat(data.path("from").asText()).isEqualTo("2026-02-01");
-        assertThat(data.path("to").asText()).isEqualTo("2026-03-01");
+        assertThat(data.path("from").asString()).isEqualTo("2026-02-01");
+        assertThat(data.path("to").asString()).isEqualTo("2026-03-01");
         assertPage(data.path("measurements"), 3, 3);
-        assertThat(data.at("/measurements/items/0/id").asText()).isEqualTo(atFrom.toString());
+        assertThat(data.at("/measurements/items/0/id").asString()).isEqualTo(atFrom.toString());
         assertThat(data.at("/measurements/items/0/adgKgPerDay").decimalValue()).isEqualByComparingTo("2");
-        assertThat(data.at("/measurements/items/1/id").asText()).isEqualTo(sameDay.toString());
+        assertThat(data.at("/measurements/items/1/id").asString()).isEqualTo(sameDay.toString());
         assertExplicitNull(data.at("/measurements/items/1"), "adgKgPerDay");
-        assertThat(data.at("/measurements/items/2/id").asText()).isEqualTo(beforeTo.toString());
+        assertThat(data.at("/measurements/items/2/id").asString()).isEqualTo(beforeTo.toString());
         assertThat(data.at("/measurements/items/2/adgKgPerDay").decimalValue()).isEqualByComparingTo("1");
         assertThat(data.toString()).doesNotContain(atTo.toString(), "PRIVATE_NOTE");
         assertNoPrivateFields(data);
@@ -200,8 +200,8 @@ class AgentReportingReadIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         JsonNode reply = read(actor, "growth.report", window("2026-02-01", "2026-03-01"), 200);
         JsonNode measurements = reply.at("/data/measurements");
         assertPage(measurements, 10, 12);
-        assertThat(measurements.at("/items/0/id").asText()).isEqualTo(ids.get(0).toString());
-        assertThat(measurements.at("/items/9/id").asText()).isEqualTo(ids.get(9).toString());
+        assertThat(measurements.at("/items/0/id").asString()).isEqualTo(ids.get(0).toString());
+        assertThat(measurements.at("/items/9/id").asString()).isEqualTo(ids.get(9).toString());
         assertNoPrivateFields(reply.path("data"));
         assertBounded(reply);
     }
@@ -220,8 +220,8 @@ class AgentReportingReadIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         input.put("resourceId", selected.toString());
         JsonNode filtered = read(actor, "growth.report", input, 200).at("/data/measurements");
         assertPage(filtered, 1, 1);
-        assertThat(filtered.at("/items/0/id").asText()).isEqualTo(firstLocal.toString());
-        assertThat(filtered.at("/items/0/cattleId").asText()).isEqualTo(selected.toString());
+        assertThat(filtered.at("/items/0/id").asString()).isEqualTo(firstLocal.toString());
+        assertThat(filtered.at("/items/0/cattleId").asString()).isEqualTo(selected.toString());
         input.put("resourceId", foreignCattle.toString());
         read(actor, "growth.report", input, 404);
         input.put("resourceId", UUID.randomUUID().toString());
@@ -232,10 +232,10 @@ class AgentReportingReadIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         JsonNode reply = read(actor, "growth.report", window("2026-02-01", "2026-03-01"), 200);
         JsonNode result = reply.at("/data/measurements");
         assertPage(result, 2, 2);
-        assertThat(result.at("/items/0/id").asText()).isEqualTo(firstLocal.toString());
-        assertThat(result.at("/items/0/cattleId").asText()).isEqualTo(selected.toString());
-        assertThat(result.at("/items/1/id").asText()).isEqualTo(secondLocal.toString());
-        assertThat(result.at("/items/1/cattleId").asText()).isEqualTo(other.toString());
+        assertThat(result.at("/items/0/id").asString()).isEqualTo(firstLocal.toString());
+        assertThat(result.at("/items/0/cattleId").asString()).isEqualTo(selected.toString());
+        assertThat(result.at("/items/1/id").asString()).isEqualTo(secondLocal.toString());
+        assertThat(result.at("/items/1/cattleId").asString()).isEqualTo(other.toString());
         assertThat(reply.toString()).doesNotContain(foreignCattle.toString(), foreignGrowth.toString());
         assertNoPrivateFields(reply.path("data"));
         assertBounded(reply);
@@ -379,9 +379,9 @@ class AgentReportingReadIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         UUID member = membership(worker);
         JsonNode initially = read(actor, "work.availability", window(WORK_FROM, WORK_TO), 200).path("data");
         JsonNode free = memberRow(initially, member);
-        assertThat(free.path("state").asText()).isEqualTo("AVAILABLE");
+        assertThat(free.path("state").asString()).isEqualTo("AVAILABLE");
         assertThat(free.path("availabilityVerified").asBoolean()).isTrue();
-        assertThat(LocalDateTime.parse(free.path("nextFreeStart").asText()))
+        assertThat(LocalDateTime.parse(free.path("nextFreeStart").asString()))
                 .isEqualTo(LocalDateTime.parse(WORK_FROM));
         assertThat(free.path("busyTotal").asInt()).isZero();
         assertThat(free.path("unknownTotal").asInt()).isZero();
@@ -392,7 +392,7 @@ class AgentReportingReadIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         int plans = count("work_time_plans"), slots = count("work_time_slots");
         JsonNode reply = read(actor, "work.availability", window(WORK_FROM, WORK_TO), 200);
         JsonNode conflict = memberRow(reply.path("data"), member);
-        assertThat(conflict.path("state").asText()).isEqualTo("CONFLICT");
+        assertThat(conflict.path("state").asString()).isEqualTo("CONFLICT");
         assertThat(conflict.path("availabilityVerified").asBoolean()).isTrue();
         assertThat(conflict.path("busyTotal").asInt()).isEqualTo(1);
         assertExplicitNull(conflict, "nextFreeStart"); // searchUntil=to cannot propose a later slot
@@ -416,7 +416,7 @@ class AgentReportingReadIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         }
         JsonNode reply = read(actor, "work.availability", window(WORK_FROM, WORK_TO), 200);
         JsonNode unverified = memberRow(reply.path("data"), member);
-        assertThat(unverified.path("state").asText()).isEqualTo("UNVERIFIED");
+        assertThat(unverified.path("state").asString()).isEqualTo("UNVERIFIED");
         assertThat(unverified.path("availabilityVerified").asBoolean()).isFalse();
         assertThat(unverified.path("unknownTotal").asInt()).isEqualTo(53);
         assertThat(unverified.path("unknownTruncated").asBoolean()).isTrue();
@@ -437,8 +437,8 @@ class AgentReportingReadIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         assertPage(reply.path("data"), 10, 13); // owner plus twelve workers
         assertThat(reply.toString()).doesNotContain(foreignMembership.toString(), "PRIVATE_MEMBER_NAME");
         for (JsonNode item : reply.at("/data/items")) {
-            assertThat(item.path("membershipId").asText()).isNotBlank();
-            assertThat(item.path("state").asText()).isEqualTo("AVAILABLE");
+            assertThat(item.path("membershipId").asString()).isNotBlank();
+            assertThat(item.path("state").asString()).isEqualTo("AVAILABLE");
             assertThat(item.path("availabilityVerified").asBoolean()).isTrue();
         }
         assertNoPrivateFields(reply.path("data"));
@@ -536,20 +536,20 @@ class AgentReportingReadIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         assertThat(counter("reserved")).isZero();
         if (kind == ReplyKind.READ) {
             if (cattle != null) assertPage(saved.path("data"), 3, 3);
-            else assertThat(memberRow(saved.path("data"), membership(actor)).path("state").asText()).isEqualTo("AVAILABLE");
+            else assertThat(memberRow(saved.path("data"), membership(actor)).path("state").asString()).isEqualTo("AVAILABLE");
         } else {
             boolean hasRecordedValue = false;
             for (JsonNode fact : saved.at("/data/facts")) {
                 JsonNode value = fact.path("value");
                 if (cattle != null && value.isNumber() && value.decimalValue().compareTo(new BigDecimal("200")) == 0
-                        || cattle == null && "AVAILABLE".equals(value.asText())) hasRecordedValue = true;
+                        || cattle == null && "AVAILABLE".equals(value.asString())) hasRecordedValue = true;
             }
             assertThat(hasRecordedValue).as("Advice must ground the recorded weight or availability state").isTrue();
         }
 
         JsonNode history = agentHistory(200);
         assertThat(history.at("/data/messages").size()).isEqualTo(2);
-        assertThat(history.at("/data/messages/0/role").asText()).isEqualTo("USER");
+        assertThat(history.at("/data/messages/0/role").asString()).isEqualTo("USER");
         assertThat(history.at("/data/messages/1")).isEqualTo(saved);
         assertThat(message(requestKey, prompt, 201).path("data")).isEqualTo(saved);
         assertThat(messages()).isEqualTo(2); // replay must not write a second exchange
@@ -653,9 +653,9 @@ class AgentReportingReadIntegrationTest extends AiMeteredAgentHttpTestDatabase {
     }
 
     private void assertPersistedSnapshot(JsonNode message) {
-        UUID id = UUID.fromString(message.path("id").asText());
+        UUID id = UUID.fromString(message.path("id").asString());
         assertThat(jdbc.queryForObject("SELECT reply_kind FROM agent_messages WHERE id=? AND conversation_id=?",
-                String.class, id, conversation)).isEqualTo(message.path("kind").asText());
+                String.class, id, conversation)).isEqualTo(message.path("kind").asString());
         String data = jdbc.queryForObject("SELECT tool_result::text FROM agent_messages WHERE id=? AND conversation_id=?",
                 String.class, id, conversation);
         String sources = jdbc.queryForObject("SELECT source_refs::text FROM agent_messages WHERE id=? AND conversation_id=?",
@@ -666,27 +666,27 @@ class AgentReportingReadIntegrationTest extends AiMeteredAgentHttpTestDatabase {
     }
 
     private void assertAgentSnapshot(JsonNode message, ReplyKind kind, String tool) {
-        assertThat(message.path("kind").asText()).isEqualTo(kind.name());
-        assertThat(message.path("role").asText()).isEqualTo("ASSISTANT");
+        assertThat(message.path("kind").asString()).isEqualTo(kind.name());
+        assertThat(message.path("role").asString()).isEqualTo("ASSISTANT");
         assertThat(message.path("sources").isArray()).isTrue();
         assertThat(message.path("sources").size()).isBetween(1, 10);
         Set<JsonNode> sources = new HashSet<>();
         for (JsonNode source : message.path("sources")) {
-            assertThat(source.path("resourceType").asText()).isNotBlank();
-            UUID.fromString(source.path("resourceId").asText());
+            assertThat(source.path("resourceType").asString()).isNotBlank();
+            UUID.fromString(source.path("resourceId").asString());
             sources.add(source);
         }
         assertThat(sources.size()).isEqualTo(message.path("sources").size());
         if (kind == ReplyKind.READ) {
-            assertThat(message.path("toolName").asText()).isEqualTo(tool);
+            assertThat(message.path("toolName").asString()).isEqualTo(tool);
             if ("cattle.history".equals(tool)) assertNoPrivateFields(message.path("data"), "source", "reason");
             else assertNoPrivateFields(message.path("data"));
         } else {
             JsonNode data = message.path("data");
-            assertThat(data.path("contextTool").asText()).isEqualTo(tool);
-            assertThat(data.path("contextStatus").asText()).isEqualTo("RECORDED");
-            assertThat(data.path("generation").asText()).isEqualTo("FALLBACK");
-            assertThat(data.path("groundedAt").asText()).isNotBlank();
+            assertThat(data.path("contextTool").asString()).isEqualTo(tool);
+            assertThat(data.path("contextStatus").asString()).isEqualTo("RECORDED");
+            assertThat(data.path("generation").asString()).isEqualTo("FALLBACK");
+            assertThat(data.path("groundedAt").asString()).isNotBlank();
             assertThat(textValues(data.path("limitations"))).contains("REFERENCE_ONLY", "GENERATION_UNAVAILABLE");
             assertThat(data.path("facts").isArray()).isTrue();
             assertThat(data.path("facts").size()).isBetween(1, 30);
@@ -825,20 +825,20 @@ class AgentReportingReadIntegrationTest extends AiMeteredAgentHttpTestDatabase {
     private static List<String> toolNames(JsonNode definitions) {
         assertThat(definitions.isArray()).isTrue();
         List<String> names = new ArrayList<>();
-        for (JsonNode definition : definitions) names.add(definition.path("name").asText());
+        for (JsonNode definition : definitions) names.add(definition.path("name").asString());
         return names;
     }
 
     private static List<String> textValues(JsonNode values) {
         assertThat(values.isArray()).isTrue();
         List<String> result = new ArrayList<>();
-        for (JsonNode value : values) result.add(value.asText());
+        for (JsonNode value : values) result.add(value.asString());
         return result;
     }
 
     private static JsonNode memberRow(JsonNode page, UUID member) {
         for (JsonNode row : page.path("items")) {
-            if (member.toString().equals(row.path("membershipId").asText())) return row;
+            if (member.toString().equals(row.path("membershipId").asString())) return row;
         }
         throw new AssertionError("Expected same-farm availability member " + member);
     }

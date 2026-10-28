@@ -155,7 +155,7 @@ class McpHttpsSdkIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         var exchanged = form(browser, "/oauth2/token", Map.of("grant_type", "authorization_code", "client_id", CLIENT,
                 "code", code, "redirect_uri", "https://client.example.test/callback", "code_verifier", VERIFIER, "resource", issuer() + "/mcp"));
         assertThat(exchanged.statusCode()).isEqualTo(200);
-        String token = json.readTree(exchanged.body()).path("access_token").asText();
+        String token = json.readTree(exchanged.body()).path("access_token").asString();
         var transport = HttpClientStreamableHttpTransport.builder("https://127.0.0.1:" + port).endpoint("/api/v1/mcp")
                 .jsonMapper(new JacksonMcpJsonMapper(json)).openConnectionOnStartup(false).resumableStreams(false)
                 .clientBuilder(browserFixture.transportBuilder(trust))
@@ -163,11 +163,14 @@ class McpHttpsSdkIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         try (var client = McpClient.sync(transport).requestTimeout(Duration.ofSeconds(10)).build()) {
             assertThat(client.initialize().protocolVersion()).isEqualTo("2025-11-25");
             assertThat(client.listTools().tools()).extracting(Tool::name).contains("barn.list").doesNotContain("herd.report", "proposal.execute");
-            var result = client.callTool(new CallToolRequest("barn.list", Map.of())); assertThat(result.isError()).isFalse();
+            var result = client.callTool(toolRequest("barn.list", Map.of())); assertThat(result.isError()).isFalse();
             assertThat(json.writeValueAsString(result.structuredContent())).contains("HTTPS permitted barn").doesNotContain("PRIVATE forbidden barn");
             jdbc.update("UPDATE mcp_grants SET revoked_at=now() WHERE id=?", tokens.decode(token).grantId());
             assertThatThrownBy(client::listTools).isInstanceOf(RuntimeException.class);
         }
         assertThat(counter("used")).isZero(); verifyNoInteractions(planner, drafts, generator);
     }
-}
+
+    private static CallToolRequest toolRequest(String name, Map<String, Object> arguments) {
+        return CallToolRequest.builder(name).arguments(arguments).build();
+    }}
