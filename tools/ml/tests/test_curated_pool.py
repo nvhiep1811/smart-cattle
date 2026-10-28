@@ -170,7 +170,7 @@ class CuratedPoolTest(unittest.TestCase):
 
     def test_both_embedded_notebooks_enforce_same_curated_boundary(self):
         for name in ('SkinDiseaseDiagnosis_FINAL.ipynb', 'SmartCattle_ModelBenchmark_5Models.ipynb'):
-            nb = json.loads((ROOT/name).read_text(encoding='utf-8'))
+            nb = json.loads((ROOT/'tools/ml/notebooks'/name).read_text(encoding='utf-8'))
             cell = next(c for c in nb['cells'] if 'shared-protocol' in c['metadata'].get('tags', []))
             namespace = {}
             exec(compile(''.join(cell['source']), name, 'exec'), namespace)
