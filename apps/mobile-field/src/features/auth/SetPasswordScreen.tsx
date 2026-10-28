@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { Redirect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Check, Eye, EyeOff, Lock } from 'lucide-react-native';
-import { useRef, useState } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -87,7 +87,7 @@ export function SetPasswordScreen() {
   const [shown, setShown] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const confirmRef = useRef<TextInput>(null);
+  const confirmRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   const longEnough = password.length >= MIN && password.length <= MAX;
   const matches = password.length > 0 && password === confirm;

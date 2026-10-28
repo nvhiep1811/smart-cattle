@@ -31,7 +31,7 @@ export const DashboardPage: React.FC = () => {
             <label htmlFor="dashboard-period" className="text-xs leading-4 font-bold text-ink">
               Kỳ
             </label>
-            <Select
+            <Select<PeriodKey>
               id="dashboard-period"
               size="sm"
               align="end"

@@ -16,7 +16,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Install a fixed uv version for reproducible builds
-COPY --from=ghcr.io/astral-sh/uv:0.12.23 /uv /uv
+COPY --from=ghcr.io/astral-sh/uv:0.13.6 /uv /uv
 
 # Cache the locked FastAPI / ONNX Runtime / NumPy / Pillow dependencies.
 COPY pyproject.toml uv.lock README.md ./

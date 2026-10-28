@@ -278,7 +278,7 @@ export const BarnSetupDialog: React.FC<BarnSetupDialogProps> = ({ barn, onClose 
           </div>
 
           <div className="flex flex-col gap-2">
-            <Segmented
+            <Segmented<BarnLayoutType>
               legend="Kiểu chuồng"
               name="layout"
               options={LAYOUTS}
@@ -291,7 +291,7 @@ export const BarnSetupDialog: React.FC<BarnSetupDialogProps> = ({ barn, onClose 
             </span>
           </div>
 
-          <Segmented
+          <Segmented<BarnPurpose>
             legend="Loại bò"
             name="purpose"
             options={PURPOSES}

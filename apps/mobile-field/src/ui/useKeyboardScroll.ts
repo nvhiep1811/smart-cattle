@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ComponentRef } from 'react';
 import { Keyboard, Platform, type ScrollView } from 'react-native';
 
 /**
@@ -7,7 +7,7 @@ import { Keyboard, Platform, type ScrollView } from 'react-native';
  * typed in and the main button sit just above the keyboard.
  */
 export function useKeyboardScroll() {
-  const ref = useRef<ScrollView>(null);
+  const ref = useRef<ComponentRef<typeof ScrollView>>(null);
   useEffect(() => {
     const event = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     const sub = Keyboard.addListener(event, () => {

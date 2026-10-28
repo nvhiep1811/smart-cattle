@@ -27,7 +27,7 @@ const ITEMS: { key: string; label: string; icon: LucideIcon; route?: string }[] 
  * The canvas's bottom nav: each item is a 52×30 pill icon (brand-soft when active) over an
  * 11px label, on a white bar with a hairline top border.
  */
-export function TabBar({ state, navigation, insets }: BottomTabBarProps) {
+export function TabBar({ state, emitter, navigateToTab, insets }: BottomTabBarProps) {
   const { u } = useDesign();
   const current = state.routes[state.index]?.name;
   // Tickets waiting for this member to confirm, as a badge on the Hỗ trợ tab.
@@ -61,12 +61,12 @@ export function TabBar({ state, navigation, insets }: BottomTabBarProps) {
               }
               const target = state.routes.find((r) => r.name === route);
               if (!target) return;
-              const event = navigation.emit({
+              const event = emitter.emit({
                 type: 'tabPress',
                 target: target.key,
                 canPreventDefault: true,
               });
-              if (!active && !event.defaultPrevented) navigation.navigate(route);
+              if (!active && !event.defaultPrevented) navigateToTab(target.key);
             }}
             style={{ flex: 1, alignItems: 'center', gap: u(4), minHeight: 48 }}
           >

@@ -1,4 +1,4 @@
-import { forwardRef } from 'react';
+import { forwardRef, type ComponentRef } from 'react';
 import { Text, TextInput, View, type TextInputProps } from 'react-native';
 import { colors } from '@/theme/colors';
 import { MAX_SCALE, type, useDesign } from '@/theme/responsive';
@@ -16,7 +16,7 @@ type Props = Omit<TextInputProps, 'style'> & {
  * The canvas's labelled field: small muted label (with a live counter when maxLength is set) above
  * large ink text. `multiline` turns it into the description area. Every form in the app uses this.
  */
-export const TextField = forwardRef<TextInput, Props>(function TextField(
+export const TextField = forwardRef<ComponentRef<typeof TextInput>, Props>(function TextField(
   { label, maxLength, error, bare, multiline, value, ...rest },
   ref,
 ) {
