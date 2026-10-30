@@ -25,6 +25,7 @@ Core là bên gọi route nội bộ này; browser/mobile không gọi trực ti
 | AI_MAX_REQUEST_BYTES | 11534336 | 11 MiB/toàn multipart request, inclusive |
 | AI_MAX_IMAGE_PIXELS | 20000000 | Giới hạn width × height trước full decode |
 | AI_MAX_INFLIGHT_REQUESTS | 1 | Số POST đang xử lý tối đa trong mỗi process; hợp lệ từ 1 đến 16 |
+| AI_BODY_RECEIVE_TIMEOUT_SECONDS | 10 | Deadline tổng nhận body POST; hữu hạn, lớn hơn 0 và không quá 120 giây; không tính suy luận/gửi response |
 | AI_MODEL_PATH | `src/ai_service/models/smartcattle_skin_1.0.0.onnx` | Đường dẫn artifact ONNX; có thể ghi đè theo môi trường |
 | AI_MODEL_METADATA_PATH | `src/ai_service/models/smartcattle_skin_1.0.0.json` | Metadata lớp, tiền xử lý và ngưỡng quyết định |
 | AI_DISABLE_MODEL | `false` | Đặt `true` để tắt backend; readiness khi đó trả 503 |
@@ -35,6 +36,8 @@ Token là chuỗi ASCII không có whitespace đầu/cuối, so sánh constant-t
 Body cap đếm từng ASGI chunk, không tin riêng Content-Length. Content-Length sai cú pháp trả400, khai vượt giới hạn trả413 ngay; khai thấp hoặc bỏ header vẫn không vượt được bộ đếm byte. Sau xác thực, admission guard giới hạn số POST đang xử lý từ lúc đọc body đến khi trả kết quả; hết slot trả503 SERVICE_BUSY, không tạo hàng đợi chờ. Giới hạn áp dụng riêng từng process, không phải quota phân tán hoặc bằng chứng về mức RAM tối đa. Chưa kiểm thử tải hoặc triển khai hard timeout cho inference. Giữ mặc định một request cho đến khi adapter mô hình được kiểm chứng về thread safety và tài nguyên.
 
 ## Ảnh và lỗi
+
+Body POST đã xác thực không hoàn tất trong deadline trả `408 REQUEST_TIMEOUT` với `data: null`, không chạy model và giải phóng admission slot. Deadline không reset theo từng chunk. Core gửi body hoàn chỉnh và giữ timeout riêng; `408` là phản hồi của service nội bộ, không thêm yêu cầu mobile/browser gọi trực tiếp Vision.
 
 Chỉ một field file tên `file`; trường thừa hoặc file thứ hai bị từ chối422. Chấp nhận JPEG/PNG một frame, nội dung giải mã khớp MIME. Reject ảnh rỗng/hỏng400, loại không hỗ trợ hoặc MIME mismatch415, quá byte/pixel413, alpha/transparency hoặc nhiều frame400. EXIF orientation được áp dụng, chuyển RGB và bỏ metadata. ONNX backend hiện resize cạnh ngắn lên 256, center-crop 224×224 và chuẩn hóa ImageNet theo metadata model.
 

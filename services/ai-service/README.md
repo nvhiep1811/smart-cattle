@@ -14,6 +14,12 @@ Entrypoint `ai_service.main:app` của Docker và `ai_service.main:start` của 
 
 Core sẽ chịu trách nhiệm xác thực người dùng, phạm vi trang trại và lưu dữ liệu. Factory AI nhận trực tiếp file, không tải URL hoặc truy cập R2, database, LLM.
 
+### Deadline nhận ảnh nội bộ
+
+`AI_BODY_RECEIVE_TIMEOUT_SECONDS` giới hạn tổng thời gian nhận body POST sau khi xác thực service token và cấp slot (mặc định 10 giây; phải hữu hạn, lớn hơn 0 và không quá 120 giây). Deadline không được gia hạn theo từng chunk và không bao gồm phân tích ảnh, suy luận hoặc gửi response. Body không hoàn tất đúng hạn trả `408 REQUEST_TIMEOUT`, không gọi model và giải phóng slot. Disconnect/cancellation cũng giải phóng slot; GET health/readiness không dùng slot này. Core vẫn áp dụng timeout riêng cho toàn lời gọi Vision; không tăng timeout Core hoặc thay đổi model để xử lý upload dang dở.
+
+Đây là tăng cường giới hạn tài nguyên cho caller nội bộ đã có token, không phải bằng chứng có lỗ hổng từ Internet. Không công khai cổng Vision trong production và không chia sẻ service token cho mobile/browser. Xem [Python asyncio timeout](https://docs.python.org/3.12/library/asyncio-task.html#timeouts) về phạm vi hủy tác vụ.
+
 ## Kiểm tra cục bộ
 
 Chạy từ thư mục `services/ai-service`. Runtime dùng FastAPI base, Uvicorn

@@ -75,7 +75,8 @@ def create_app(settings: Settings | None = None, *,
 
     @app.post('/api/v1/ai/diagnose', dependencies=[Depends(service_token)], response_model=DiagnosisResponse,
               responses={status: {'description': description, 'model': ErrorResponse} for status, description in {
-                  400: 'Invalid image', 401: 'Invalid service authentication', 413: 'Byte or pixel limit exceeded',
+                  400: 'Invalid image', 401: 'Invalid service authentication', 408: 'Request body receive timeout',
+                  413: 'Byte or pixel limit exceeded',
                   415: 'Unsupported image format', 422: 'Invalid multipart request, image outside scope or uncertain scope',
                   500: 'Inference failed', 503: 'Not configured, model unavailable or service busy',
               }.items()})
