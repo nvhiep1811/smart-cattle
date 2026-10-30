@@ -45,3 +45,4 @@ CMD ["nginx", "-g", "daemon off;"]
 # ==================================================
 FROM runner AS gateway
 COPY infrastructure/nginx/nginx.prod.conf /etc/nginx/nginx.conf
+EXPOSE 443

@@ -1,5 +1,61 @@
 # Gateway regression checks
 
+## Production HTTPS-only verification — 2026-10-30
+
+Production now serves ordinary REST on native HTTPS/443. HTTP/80 permits only exact
+Gateway liveness and loopback-private readiness; other paths return426 before Core
+forwarding, including requests with forged forwarding headers. Dev/LAN remains HTTP.
+The release requires operator-supplied `fullchain.pem` and `privkey.pem` through the
+read-only `GATEWAY_TLS_CERT_DIR` mount; no test key is packaged. Missing TLS material
+fails startup instead of exposing an HTTP API fallback. See
+[operator setup and rollback](../../../docs/operations/production-transport-readiness.md).
+
+Fresh results for this change:
+
+- TDD RED: existing244 assertions passed;3new assertions failed because production
+  HTTP login/me still reached Core and increased its dummy request count.
+- `python -B infrastructure/nginx/tests/gateway_smoke.py --offline-security`:
+  **269 assertions passed,0failed**; both real `nginx -t` checks passed. Dev sent24
+  dummy Core requests and production25; neither sent any to the AI sentinel.
+- `python -B infrastructure/nginx/tests/compose_contract_test.py`: **7tests passed**.
+- `python -B infrastructure/nginx/tests/gateway_smoke.py`: **23tests passed** using
+  HTTP for dev and verified dummy-certificate HTTPS for production. This includes
+  DNS churn, internal readiness, CORS and upload limits, not Spring authentication.
+- `python -B -m unittest infrastructure.nginx.tests.mcp_tls_smoke.McpTlsGateway -v`:
+  **14tests passed**, including native upstream CA/hostname and approval boundaries.
+- `python -B -m unittest infrastructure.nginx.tests.test_tls_fixture -v`:
+  **1test passed** using a simulated clean checkout and real dummy certificate.
+  Independent review found that ignored `tmp/` might not exist on a fresh checkout;
+  this regression first failed, then passed after fixture entrypoints were made to
+  create their parent directory. Cleanup still removes only owned random children.
+
+The offline fixture runs both TLS vhosts together on one port with separate names.
+With a default production REST vhost, an unknown Host is refused early with426
+instead of reaching the native upstream and failing502. Tests assert that refusal
+and separately force a wrong native upstream SNI with the correct public Host,
+requiring502; wrong-CA checks remain separate. TLS verification was not disabled
+to obtain a green result. The isolated native-MCP bridge fixture uses the dev base
+config so that its existing protocol checks remain independent of REST certificates.
+
+The offline shell fixture is LF-pinned in `.gitattributes` for Windows checkouts.
+Owned fixture containers, networks and dummy certificate directories were removed.
+These are component regressions; no current app containers, real certificates,
+Cloudflare settings, external providers or production accounts were used. The complete
+frontend/Gateway image was initially not rebuilt in this scoped change.
+Follow-up packaging verification built the complete production `gateway` target
+from339tracked source inputs (all matched the working tree), with no env files or
+real keys in the minimal context. TypeScript/Vite and the final image export passed;
+the packaged NGINX config hash matched source and ports80/443 were declared.
+The exact image's default entrypoint served verified dummy-certificate HTTPS/static
+assets, refused plaintext API requests, returned HSTS and failed closed without
+certificates. The269assertion offline suite also passed against that built image.
+Normal build networking was required for uncached pinned Corepack/pnpm packages;
+lockfile/manifests were not changed. Build diagnostics included an optional workerd
+local-development binary warning on Alpine and a Vite bundle-size warning; neither
+blocked the static build or was hidden by changing dependencies or thresholds.
+This unsigned local verification image is not an approved production release;
+real certificate/Cloudflare/staging acceptance and release promotion remain gates.
+
 ## Offline security regression (preferred for local audit)
 
 ```powershell

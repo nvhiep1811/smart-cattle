@@ -42,6 +42,7 @@ def main():
         raise RuntimeError("Local OpenSSL is required for dummy TLS certificates; no download attempted")
 
     prefix = "sc-gateway-offline-" + uuid.uuid4().hex
+    (ROOT / 'tmp').mkdir(exist_ok=True)
     # TemporaryDirectory removes only this uniquely owned dummy certificate directory.
     with tempfile.TemporaryDirectory(prefix=prefix + "-", dir=ROOT / "tmp") as directory:
         material = Path(directory)

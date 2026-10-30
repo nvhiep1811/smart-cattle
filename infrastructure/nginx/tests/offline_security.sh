@@ -36,6 +36,9 @@ prepare() {
         -e 's@host.docker.internal:[0-9]*@127.0.0.1:9@g' \
         -e 's@resolver 127.0.0.11 @resolver 127.0.0.1:9 @' \
         -e 's@listen 80;@listen 127.0.0.1:18080;@' \
+        -e 's@listen 443 ssl default_server;@listen 127.0.0.1:18443 ssl default_server;@' \
+        -e 's@/run/gateway-certs/fullchain.pem@/dummy-tls/cert.pem@g' \
+        -e 's@/run/gateway-certs/privkey.pem@/dummy-tls/cert-key.pem@g' \
         -e 's@/etc/nginx/mcp-enabled/@/tmp/mcp-enabled/@g' \
         -e 's@/var/log/nginx/access.log@/tmp/gateway-access.log@g' \
         -e 's@/var/log/nginx/error.log@/tmp/gateway-error.log@g' \
@@ -88,6 +91,36 @@ for variant in nginx.conf nginx.prod.conf; do
     check_status 200 /health
     contains '"status":"UP"' /tmp/response liveness
     check_status 200 /ready
+    if [ "$variant" = nginx.prod.conf ]; then
+        before_http=$(wc -l < /tmp/core-access.log)
+        check_status 426 /api/v1/auth/login -X POST -d '{"usernameOrEmail":"dummy","password":"dummy"}'
+        check_status 426 /api/v1/auth/me -H 'Authorization: Bearer dummy' -H 'X-Forwarded-Proto: https'
+        equal "$(wc -l < /tmp/core-access.log)" "$before_http" 'production HTTP must never contact Core'
+        for path in / /api/v1/auth/refresh /api/v1/auth/%6cogin /api/v1/cattle /api/v1/diagnoses/preview \
+            /api/v1/attachments/id/content /api/v1/webhooks/payos /health-extra /ready-extra; do
+            check_status 426 "$path" -H 'Forwarded: proto=https'
+        done
+        check_status 426 /api/v1/auth/login -X OPTIONS -H 'X-Forwarded-Proto: https'
+        equal "$(wc -l < /tmp/core-access.log)" "$before_http" 'all plaintext paths rejected before upstream'
+        base=https://127.0.0.1:18443
+        check_status 200 /health
+        contains 'Strict-Transport-Security: max-age=31536000' /tmp/headers 'HTTPS HSTS'
+        check_status 200 /api/v1/auth/login -X POST -d '{}' -H 'X-Forwarded-Proto: http'
+        core 'HTTPS auth forwarding'
+        contains '|http|' /tmp/response 'REST private HTTP upstream remains separate from native MCP TLS'
+        contains '|https|' /tmp/response 'REST forwards actual external HTTPS scheme'
+        # The sample native-TLS vhost coexists with the ordinary REST listener;
+        # it retains its separate origin and verified native Core connection.
+        check_status 426 /api/v1/mcp
+        check_status 426 /api/v1/farms/fixture/ai-settings -X PUT -d '{}'
+        sed 's@ssl_certificate /dummy-tls/cert.pem@ssl_certificate /dummy-tls/missing.pem@g' \
+            /tmp/nginx.conf > /tmp/missing-cert.conf
+        if nginx -t -e /tmp/missing-cert.log -c /tmp/missing-cert.conf -g 'pid /tmp/missing.pid; worker_processes 1;' > /tmp/missing-cert-result 2>&1; then
+            bad 'missing production certificate must fail startup'
+        else
+            ok
+        fi
+    fi
     check_status 404 /api/v1/actuator/health/readiness
     check_status 404 /api/v1/actuator/health/readiness/
     check_status 200 '/api/v1/cattle?limit=1'
@@ -153,6 +186,7 @@ for variant in nginx.conf nginx.prod.conf; do
         contains '400 Bad Request' /tmp/framing 'request framing'
     done
 
+    base=http://127.0.0.1:18080
     for path in /api/v1/mcp /api/v1/mcp/login /api/v1/oauth2/authorize \
         /api/v1/approvals/login /api/v1/approvals/logout /api/v1/approvals/delegated \
         /api/v1/approvals/delegated/fixture/approve /api/v1/approvals/mcp/fixture \
@@ -162,9 +196,13 @@ for variant in nginx.conf nginx.prod.conf; do
     done
     check_status 426 /api/v1/farms/fixture/ai-settings -X PUT -d '{}' -H 'Forwarded: proto=https'
 
-    base=https://127.0.0.1:18443
+    # SNI/Host localhost selects the native TLS vhost; production REST uses
+    # the default vhost via 127.0.0.1 on that same port. Test both together.
+    base=https://localhost:18443
     request /api/v1/mcp -H 'Host: wrong-host.invalid'
-    equal "$status" 502 'cold upstream hostname mismatch'
+    wrong_host_status=502
+    if [ "$variant" = nginx.prod.conf ]; then wrong_host_status=426; fi
+    equal "$status" "$wrong_host_status" 'cold wrong-host refusal'
     for path in /api/v1/mcp /api/v1/mcp/login /api/v1/oauth2/authorize \
         /api/v1/approvals/login /api/v1/approvals/delegated/fixture/approve \
         /.well-known/oauth-authorization-server/api/v1 /.well-known/oauth-protected-resource/api/v1/mcp \
@@ -178,19 +216,34 @@ for variant in nginx.conf nginx.prod.conf; do
     contains 'Cache-Control: no-store' /tmp/headers 'BYOK no-store'
     check_put /api/v1/farms/fixture/ai-settings --data-binary @/tmp/8k -H 'Expect:'
     check_status 413 /api/v1/farms/fixture/ai-settings -X PUT --data-binary @/tmp/8k-plus -H 'Expect:'
-    check_status 200 /api/v1/approvals/login -H 'Origin: https://127.0.0.1:18443' \
+    check_status 200 /api/v1/approvals/login -H "Origin: $base" \
         -H 'Forwarded: proto=http' -H 'X-Forwarded-Proto: https' -H 'X-Forwarded-For: 198.51.100.17'
-    contains '|https|127.0.0.1:18443|https://127.0.0.1:18443|||127.0.0.1' /tmp/response 'trusted Host/Origin/IP'
+    contains "|https|${base#https://}|$base|||127.0.0.1" /tmp/response 'trusted Host/Origin/IP'
     check_status 413 /api/v1/approvals/login -X POST --data-binary @/tmp/16k-plus -H 'Expect:'
     check_status 413 /api/v1/mcp -X POST --data-binary @/tmp/64k-plus -H 'Expect:'
     check_status 413 /api/v1/oauth2/token -X POST --data-binary @/tmp/64k-plus -H 'Expect:'
     check_status 404 /api/v1/cattle
     request /api/v1/mcp -H 'Host: wrong-host.invalid'
-    equal "$status" 502 'warm upstream hostname mismatch'
+    equal "$status" "$wrong_host_status" 'warm wrong-host refusal'
+
+    # With two TLS vhosts, an unknown Host can be refused by the REST fallback
+    # before reaching native Core. Independently prove the native upstream's
+    # hostname verification using the correct public Host and a wrong SNI name.
+    sed 's@proxy_ssl_name $host;@proxy_ssl_name wrong-host.invalid;@' \
+        /tmp/mcp-enabled/server.conf > /tmp/wrong-sni.conf
+    cp /tmp/wrong-sni.conf /tmp/mcp-enabled/server.conf
+    stop_gateway
+    nginx -e /tmp/bootstrap-error.log -c /tmp/nginx.conf -g 'pid /tmp/nginx.pid; worker_processes 1; daemon off;' > /tmp/process.log 2>&1 &
+    pid=$!
+    sleep 0.3
+    request /api/v1/mcp
+    equal "$status" 502 'native upstream hostname verification'
+    sed 's@proxy_ssl_name wrong-host.invalid;@proxy_ssl_name $host;@' \
+        /tmp/mcp-enabled/server.conf > /tmp/restored-sni.conf
 
     # Change fixture trust only, reload real config: native TLS must fail closed.
     sed 's@proxy_ssl_trusted_certificate /dummy-tls/cert.pem@proxy_ssl_trusted_certificate /dummy-tls/untrusted.pem@' \
-        /tmp/mcp-enabled/server.conf > /tmp/untrusted.conf
+        /tmp/restored-sni.conf > /tmp/untrusted.conf
     cp /tmp/untrusted.conf /tmp/mcp-enabled/server.conf
     # Restart clears cached upstream TLS sessions; do not mistake session reuse for CA validation.
     stop_gateway
