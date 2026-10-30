@@ -32,6 +32,8 @@ Owner/worker đang hoạt động đúng trại được đọc, không chỉ cr
 
 Backend kiểm quyền SQL trước mở R2 và kiểm lại trước byte đầu. Revocation commit trước final grant từ chối và abort stream; sau final grant transfer đang chạy có thể finish, request sau bị từ chối. Không có DB lock/transaction giữ qua I/O.
 
+Final grant giữ nguyên `tokenVersion` của phiên đã xác thực và đối chiếu với `users.token_version` trong cùng query kiểm user/farm/membership. Logout-all, đổi hoặc reset mật khẩu commit trước final grant làm lượt tải đang chờ bị từ chối trước byte ảnh đầu tiên; stream và slot được đóng/giải phóng. Nếu thu hồi phiên xảy ra sau final grant, lượt tải đã được cấp quyền vẫn có thể hoàn tất trong deadline hiện có; request tiếp theo với token cũ bị từ chối. Không có field công khai hoặc migration mới.
+
 FE cần authenticated fetch → blob URL, không dùng plain img với URL protected, không đặt JWT trong query:
 
 ```javascript
