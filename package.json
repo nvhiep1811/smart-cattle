@@ -16,7 +16,8 @@
     "deploy:web": "pnpm --filter web-admin run deploy",
     "lint": "pnpm lint:web && pnpm lint:mobile",
     "typecheck": "pnpm typecheck:web && pnpm typecheck:mobile",
-    "check:all": "pnpm lint && pnpm typecheck && pnpm format:check && pnpm build"
+    "check:all": "pnpm lint && pnpm typecheck && pnpm i18n:check && pnpm format:check && pnpm build",
+    "i18n:check": "pnpm --filter @smartcattle/i18n --filter web-admin --filter mobile-field run i18n:check"
   },
   "devDependencies": {
     "eslint-config-prettier": "latest",

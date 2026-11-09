@@ -1,0 +1,31 @@
+{
+  "name": "@smartcattle/i18n",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared i18n core for web-admin and mobile-field: Lingui setup, locale detection, Intl formatters, error and enum text.",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "extract": "lingui extract --clean",
+    "compile": "lingui compile --typescript",
+    "test": "node --test src/*.test.ts",
+    "typecheck": "tsc --noEmit -p .",
+    "i18n:check": "lingui check sync && lingui check missing --mode catalog",
+    "i18n": "lingui extract --clean && lingui compile --typescript"
+  },
+  "dependencies": {
+    "@lingui/core": "6.10.0"
+  },
+  "devDependencies": {
+    "@babel/core": "7.29.7",
+    "@lingui/babel-plugin-lingui-macro": "6.10.0",
+    "@lingui/cli": "6.10.0",
+    "@lingui/conf": "6.10.0",
+    "@types/node": "^24.13.6",
+    "typescript": "^6.0.3"
+  }
+}
