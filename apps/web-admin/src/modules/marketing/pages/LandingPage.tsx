@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { useLingui } from '@lingui/react/macro';
 import {
   ArrowRight,
   Menu,
@@ -17,6 +18,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { CowHeadIcon } from '../../../components/ui/CowHeadIcon';
+import { LanguageSwitcher } from '../../../components/ui/LanguageSwitcher';
 
 import heroLightImg from '../../../assets/hero-light-cattle-farmer.jpg';
 import heroDarkImg from '../../../assets/hero-farmer-cattle.jpg';
@@ -80,6 +82,7 @@ function Reveal({
 }
 
 export default function SmartCattleLanding() {
+  const { t } = useLingui();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [isDark, setIsDark] = useState(false);
@@ -96,9 +99,9 @@ export default function SmartCattleLanding() {
 
   // Economic simulator specs
   const breeds = {
-    angus: { name: 'Bò Black Angus (F1)', base: 330, adg: 1.6, fcr: 6.3, price: 89000 },
-    bbb: { name: 'Bò 3B (Blanc-Bleu-Belge)', base: 340, adg: 1.65, fcr: 6.2, price: 88000 },
-    brahman: { name: 'Brahman lai Sind', base: 290, adg: 1.25, fcr: 6.9, price: 84000 },
+    angus: { name: t`Bò Black Angus (F1)`, base: 330, adg: 1.6, fcr: 6.3, price: 89000 },
+    bbb: { name: t`Bò 3B (Blanc-Bleu-Belge)`, base: 340, adg: 1.65, fcr: 6.2, price: 88000 },
+    brahman: { name: t`Brahman lai Sind`, base: 290, adg: 1.25, fcr: 6.9, price: 84000 },
   };
 
   const curBreed = breeds[activeBreed];
@@ -282,42 +285,44 @@ export default function SmartCattleLanding() {
                   : 'text-mkt-green bg-emerald-500/10 font-bold'
               }`}
             >
-              Trang chủ
+              {t`Trang chủ`}
             </a>
             <a
               href="#solutions"
               className={`whitespace-nowrap px-2 py-1 transition-colors ${isDark ? 'hover:text-mkt-lime' : 'hover:text-mkt-green'}`}
             >
-              Giải pháp
+              {t`Giải pháp`}
             </a>
             <a
               href="#technology"
               className={`whitespace-nowrap px-2 py-1 transition-colors ${isDark ? 'hover:text-mkt-lime' : 'hover:text-mkt-green'}`}
             >
-              Công nghệ AI
+              {t`Công nghệ AI`}
             </a>
             <a
               href="#simulator"
               className={`whitespace-nowrap px-2 py-1 transition-colors ${isDark ? 'hover:text-mkt-lime' : 'hover:text-mkt-green'}`}
             >
-              Dự toán tăng trọng
+              {t`Dự toán tăng trọng`}
             </a>
             <a
               href="#field-app"
               className={`whitespace-nowrap px-2 py-1 transition-colors ${isDark ? 'hover:text-mkt-lime' : 'hover:text-mkt-green'}`}
             >
-              App thực địa
+              {t`App thực địa`}
             </a>
             <a
               href="#pricing"
               className={`whitespace-nowrap px-2 py-1 transition-colors ${isDark ? 'hover:text-mkt-lime' : 'hover:text-mkt-green'}`}
             >
-              Bảng giá
+              {t`Bảng giá`}
             </a>
           </nav>
 
           {/* Right Actions: Theme Toggle + Login + CTA */}
           <div className="hidden shrink-0 items-center gap-2 xl:flex 2xl:gap-3">
+            <LanguageSwitcher variant="landing" isDark={isDark} />
+
             {/* Theme Toggle Button */}
             <button
               onClick={() => setIsDark(!isDark)}
@@ -326,11 +331,8 @@ export default function SmartCattleLanding() {
                   ? 'bg-white/10 border-white/20 text-yellow-300 hover:bg-white/20'
                   : 'bg-white border-neutral-300 text-neutral-800 hover:bg-neutral-100 shadow-sm'
               }`}
-              title={
-                isDark
-                  ? 'Chuyển sang Chế độ Sáng (Light Mode)'
-                  : 'Chuyển sang Chế độ Tối (Dark Mode)'
-              }
+              aria-label={isDark ? t`Chuyển sang giao diện sáng` : t`Chuyển sang giao diện tối`}
+              title={isDark ? t`Chuyển sang giao diện sáng` : t`Chuyển sang giao diện tối`}
             >
               {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
@@ -341,7 +343,7 @@ export default function SmartCattleLanding() {
                 isDark ? 'text-zinc-300 hover:text-white' : 'text-zinc-700 hover:text-black'
               }`}
             >
-              Đăng nhập
+              {t`Đăng nhập`}
             </Link>
 
             <a
@@ -352,14 +354,16 @@ export default function SmartCattleLanding() {
                   : 'bg-black hover:bg-neutral-800 text-white shadow-black/20'
               }`}
             >
-              Dùng thử ngay <ArrowRight className="w-3.5 h-3.5" />
+              {t`Dùng thử ngay`} <ArrowRight className="w-3.5 h-3.5" />
             </a>
           </div>
 
           {/* Mobile Menu Button */}
           <div className="flex items-center gap-2 xl:hidden">
+            <LanguageSwitcher variant="landing" isDark={isDark} />
             <button
               onClick={() => setIsDark(!isDark)}
+              aria-label={isDark ? t`Chuyển sang giao diện sáng` : t`Chuyển sang giao diện tối`}
               className="p-1.5 rounded-full border border-neutral-300 text-neutral-800 bg-white"
             >
               {isDark ? (
@@ -370,6 +374,8 @@ export default function SmartCattleLanding() {
             </button>
             <button
               onClick={() => setMobileOpen(!mobileOpen)}
+              aria-label={mobileOpen ? t`Đóng menu` : t`Mở menu`}
+              aria-expanded={mobileOpen}
               className={`p-2 ${isDark ? 'text-white' : 'text-black'}`}
             >
               {mobileOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
@@ -388,7 +394,7 @@ export default function SmartCattleLanding() {
             <div
               className={`px-3 pb-2 pt-1 text-[10px] font-bold uppercase tracking-[0.18em] ${isDark ? 'text-emerald-300/70' : 'text-emerald-700/70'}`}
             >
-              Điều hướng
+              {t`Điều hướng`}
             </div>
             <div className="space-y-1">
               <a
@@ -396,42 +402,42 @@ export default function SmartCattleLanding() {
                 onClick={() => setMobileOpen(false)}
                 className={`block rounded-2xl px-3.5 py-3 font-semibold transition-colors ${isDark ? 'bg-white/10 text-white' : 'bg-emerald-500/10 text-emerald-800'}`}
               >
-                Trang chủ
+                {t`Trang chủ`}
               </a>
               <a
                 href="#solutions"
                 onClick={() => setMobileOpen(false)}
                 className="block rounded-2xl px-3.5 py-3 transition-colors hover:bg-black/5 dark:hover:bg-white/10"
               >
-                Giải pháp
+                {t`Giải pháp`}
               </a>
               <a
                 href="#technology"
                 onClick={() => setMobileOpen(false)}
                 className="block rounded-2xl px-3.5 py-3 transition-colors hover:bg-black/5 dark:hover:bg-white/10"
               >
-                Công nghệ AI
+                {t`Công nghệ AI`}
               </a>
               <a
                 href="#simulator"
                 onClick={() => setMobileOpen(false)}
                 className="block rounded-2xl px-3.5 py-3 transition-colors hover:bg-black/5 dark:hover:bg-white/10"
               >
-                Dự toán tăng trọng
+                {t`Dự toán tăng trọng`}
               </a>
               <a
                 href="#field-app"
                 onClick={() => setMobileOpen(false)}
                 className="block rounded-2xl px-3.5 py-3 transition-colors hover:bg-black/5 dark:hover:bg-white/10"
               >
-                App thực địa
+                {t`App thực địa`}
               </a>
               <a
                 href="#pricing"
                 onClick={() => setMobileOpen(false)}
                 className="block rounded-2xl px-3.5 py-3 transition-colors hover:bg-black/5 dark:hover:bg-white/10"
               >
-                Bảng giá
+                {t`Bảng giá`}
               </a>
             </div>
             <div
@@ -442,14 +448,14 @@ export default function SmartCattleLanding() {
                 onClick={() => setMobileOpen(false)}
                 className={`rounded-2xl px-3.5 py-3 font-semibold transition-colors ${isDark ? 'text-emerald-300 hover:bg-white/10' : 'text-emerald-700 hover:bg-emerald-500/10'}`}
               >
-                Đăng nhập
+                {t`Đăng nhập`}
               </Link>
               <Link
                 to="/register"
                 onClick={() => setMobileOpen(false)}
                 className={`flex items-center justify-center gap-2 rounded-2xl px-4 py-3 font-bold shadow-lg transition-transform active:scale-[0.98] ${isDark ? 'bg-mkt-lime text-night-900 shadow-mkt-lime/20' : 'bg-black text-white shadow-black/15'}`}
               >
-                Tạo trang trại <ArrowRight className="h-4 w-4" />
+                {t`Tạo trang trại`} <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
           </div>
@@ -466,7 +472,7 @@ export default function SmartCattleLanding() {
           {/* Light Mode Photo (Daylight Morning Ranch, Crisp, Engineer on Right) */}
           <img
             src={heroLightImg}
-            alt="Kỹ sư nông nghiệp quản lý trang trại bò thịt ban ngày"
+            alt={t`Kỹ sư nông nghiệp quản lý trang trại bò thịt ban ngày`}
             className={`absolute inset-0 hidden w-full h-full object-cover object-center animate-hero-bg will-change-transform transition-opacity duration-700 md:block ${
               isDark ? 'opacity-0' : 'opacity-100'
             }`}
@@ -475,7 +481,7 @@ export default function SmartCattleLanding() {
           {/* Dark Mode Photo (Sunset Ranch, Deep Forest Shadows) */}
           <img
             src={heroDarkImg}
-            alt="Kỹ sư nông nghiệp quản lý trang trại bò thịt hoàng hôn"
+            alt={t`Kỹ sư nông nghiệp quản lý trang trại bò thịt hoàng hôn`}
             className={`absolute inset-0 hidden w-full h-full object-cover object-center animate-hero-bg will-change-transform transition-opacity duration-700 md:block ${
               isDark ? 'opacity-100' : 'opacity-0'
             }`}
@@ -483,7 +489,7 @@ export default function SmartCattleLanding() {
 
           <img
             src={heroDarkImg}
-            alt="Toàn cảnh trang trại bò thịt lúc hoàng hôn"
+            alt={t`Toàn cảnh trang trại bò thịt lúc hoàng hôn`}
             className="absolute inset-0 block h-full w-full object-cover object-[68%_center] md:hidden"
           />
 
@@ -516,7 +522,7 @@ export default function SmartCattleLanding() {
                 className={`h-3.5 w-3.5 shrink-0 animate-pulse ${isDark ? 'text-mkt-lime' : 'text-mkt-green'}`}
               />
               <span className="truncate sm:whitespace-normal">
-                GIẢI PHÁP SỐ HÓA TRANG TRẠI BÒ THỊT TOÀN DIỆN
+                {t`GIẢI PHÁP SỐ HÓA TRANG TRẠI BÒ THỊT TOÀN DIỆN`}
               </span>
             </div>
 
@@ -525,7 +531,7 @@ export default function SmartCattleLanding() {
               <span
                 className={`block ${isDark ? 'text-white drop-shadow-2xl' : 'text-white drop-shadow-2xl md:text-mkt-black md:drop-shadow-sm'}`}
               >
-                Nuôi bò thịt.
+                {t`Nuôi bò thịt.`}
               </span>
               <span
                 className={`block ${
@@ -534,7 +540,7 @@ export default function SmartCattleLanding() {
                     : 'text-mkt-green font-extrabold drop-shadow-sm'
                 }`}
               >
-                Nghĩ ít hơn.
+                {t`Nghĩ ít hơn.`}
               </span>
             </h1>
 
@@ -546,8 +552,7 @@ export default function SmartCattleLanding() {
                   : 'text-white font-semibold drop-shadow-2xl md:text-neutral-900 md:drop-shadow-sm'
               }`}
             >
-              Quản lý toàn bộ đàn, từng khu chuồng, từng con bò — với AI phát hiện bệnh da chính xác
-              98.2%, ngay trên điện thoại của bạn.
+              {t`Quản lý toàn bộ đàn, từng khu chuồng, từng con bò — với AI phát hiện bệnh da chính xác 98.2%, ngay trên điện thoại của bạn.`}
             </p>
 
             {/* Action Buttons */}
@@ -560,7 +565,7 @@ export default function SmartCattleLanding() {
                     : 'btn-black-glow bg-black hover:bg-neutral-800 text-white shadow-black/30'
                 }`}
               >
-                Khám phá giải pháp <ArrowRight className="w-4 h-4" />
+                {t`Khám phá giải pháp`} <ArrowRight className="w-4 h-4" />
               </a>
               <a
                 href="#technology"
@@ -573,7 +578,7 @@ export default function SmartCattleLanding() {
                 <Play
                   className={`w-4 h-4 ${isDark ? 'fill-white text-white' : 'fill-neutral-900 text-neutral-900'}`}
                 />{' '}
-                Xem video giới thiệu
+                {t`Xem video giới thiệu`}
               </a>
             </div>
 
@@ -595,7 +600,7 @@ export default function SmartCattleLanding() {
                   <div
                     className={`text-[11px] mt-0.5 ${isDark ? 'text-neutral-300' : 'text-neutral-600 font-semibold'}`}
                   >
-                    Đầu bò quản lý
+                    {t`Đầu bò quản lý`}
                   </div>
                 </div>
                 <div className="transition-transform hover:scale-105">
@@ -607,7 +612,7 @@ export default function SmartCattleLanding() {
                   <div
                     className={`text-[11px] mt-0.5 ${isDark ? 'text-neutral-300' : 'text-neutral-600 font-semibold'}`}
                   >
-                    Kg thịt xuất bán
+                    {t`Kg thịt xuất bán`}
                   </div>
                 </div>
                 <div className="transition-transform hover:scale-105">
@@ -621,7 +626,7 @@ export default function SmartCattleLanding() {
                   <div
                     className={`text-[11px] mt-0.5 ${isDark ? 'text-neutral-300' : 'text-neutral-600 font-semibold'}`}
                   >
-                    ADG Tăng trọng/ngày
+                    {t`ADG Tăng trọng/ngày`}
                   </div>
                 </div>
                 <div className="transition-transform hover:scale-105">
@@ -635,7 +640,7 @@ export default function SmartCattleLanding() {
                   <div
                     className={`text-[11px] mt-0.5 ${isDark ? 'text-neutral-300' : 'text-neutral-600 font-semibold'}`}
                   >
-                    Độ chính xác AI
+                    {t`Độ chính xác AI`}
                   </div>
                 </div>
               </div>
@@ -658,7 +663,7 @@ export default function SmartCattleLanding() {
             <span
               className={`text-[11px] tracking-wider font-semibold ${isDark ? 'text-neutral-400' : 'text-neutral-800'}`}
             >
-              Cuộn để khám phá
+              {t`Cuộn để khám phá`}
             </span>
           </div>
         </div>
@@ -690,10 +695,10 @@ export default function SmartCattleLanding() {
                   : 'text-mkt-green bg-emerald-50 border border-emerald-200 shadow-sm'
               }`}
             >
-              <Sparkles className="w-3.5 h-3.5" /> HỆ SINH THÁI AGRITECH 4.0
+              <Sparkles className="w-3.5 h-3.5" /> {t`HỆ SINH THÁI AGRITECH 4.0`}
             </div>
             <h2 className="apple-headline text-3xl sm:text-5xl md:text-6xl tracking-tight mb-4">
-              Quản lý Thông minh.
+              {t`Quản lý Thông minh.`}
               <br />
               <span
                 className={
@@ -702,15 +707,13 @@ export default function SmartCattleLanding() {
                     : 'text-mkt-green'
                 }
               >
-                Chuẩn hóa từng cá thể.
+                {t`Chuẩn hóa từng cá thể.`}
               </span>
             </h2>
             <p
               className={`apple-subhead text-sm sm:text-base max-w-2xl mx-auto ${isDark ? 'text-neutral-300' : 'text-mkt-muted'}`}
             >
-              Nền tảng số hóa quản trị trang trại bò thịt toàn diện: Kết hợp Web Admin dành cho Chủ
-              trại (Quản lý đàn bò, phân quyền trại viên, báo cáo tăng trọng) và Ứng dụng thực địa
-              Offline-first.
+              {t`Nền tảng số hóa quản trị trang trại bò thịt toàn diện: Kết hợp Web Admin dành cho Chủ trại (Quản lý đàn bò, phân quyền trại viên, báo cáo tăng trọng) và Ứng dụng thực địa Offline-first.`}
             </p>
           </div>
 
@@ -732,11 +735,11 @@ export default function SmartCattleLanding() {
                 >
                   <img
                     src={bentoCowScanImg}
-                    alt="AI Chẩn đoán sức khỏe bò thịt qua camera"
+                    alt={t`AI Chẩn đoán sức khỏe bò thịt qua camera`}
                     className="w-full h-[280px] sm:h-[380px] object-cover object-center group-hover:scale-105 transition-transform duration-700 block"
                   />
                   <div className="absolute top-4 left-4 bg-black/75 backdrop-blur-md px-3.5 py-1.5 rounded-xl border border-white/20 text-xs font-mono text-mkt-lime flex items-center gap-2 shadow-lg">
-                    <Camera className="w-3.5 h-3.5" /> Camera Lô A1 · Live Stream 60 FPS
+                    <Camera className="w-3.5 h-3.5" /> {t`Camera Lô A1 · Live Stream 60 FPS`}
                   </div>
                 </div>
               </Reveal>
@@ -757,13 +760,12 @@ export default function SmartCattleLanding() {
                   <h3
                     className={`apple-headline text-2xl sm:text-4xl mb-4 ${isDark ? 'text-white' : 'text-mkt-black'}`}
                   >
-                    Thị giác AI Tầm soát Bệnh da Liễu
+                    {t`Thị giác AI Tầm soát Bệnh da Liễu`}
                   </h3>
                   <p
                     className={`apple-subhead text-sm mb-8 leading-relaxed ${isDark ? 'text-neutral-300' : 'text-mkt-muted'}`}
                   >
-                    Chẩn đoán tự động không chạm trong 142ms: Phát hiện sớm 98.2% dấu hiệu bệnh viêm
-                    da nổi cục (LSD), lở mồm long móng ngay trên đồng cỏ và trong chuồng.
+                    {t`Chẩn đoán tự động không chạm trong 142ms: Phát hiện sớm 98.2% dấu hiệu bệnh viêm da nổi cục (LSD), lở mồm long móng ngay trên đồng cỏ và trong chuồng.`}
                   </p>
 
                   {/* 3 Metric Pills */}
@@ -783,7 +785,7 @@ export default function SmartCattleLanding() {
                       <div
                         className={`text-[11px] mt-0.5 ${isDark ? 'text-neutral-400' : 'text-neutral-500 font-semibold'}`}
                       >
-                        Độ tin cậy
+                        {t`Độ tin cậy`}
                       </div>
                     </div>
                     <div
@@ -799,7 +801,7 @@ export default function SmartCattleLanding() {
                       <div
                         className={`text-[11px] mt-0.5 ${isDark ? 'text-neutral-400' : 'text-neutral-500 font-semibold'}`}
                       >
-                        Tốc độ xử lý
+                        {t`Tốc độ xử lý`}
                       </div>
                     </div>
                     <div
@@ -815,7 +817,7 @@ export default function SmartCattleLanding() {
                       <div
                         className={`text-[11px] mt-0.5 ${isDark ? 'text-neutral-400' : 'text-neutral-500 font-semibold'}`}
                       >
-                        Không chạm
+                        {t`Không chạm`}
                       </div>
                     </div>
                   </div>
@@ -843,12 +845,12 @@ export default function SmartCattleLanding() {
                   >
                     <img
                       src={bentoRfidTagImg}
-                      alt="Thẻ tai điện tử thông minh RFID cho bò thịt"
+                      alt={t`Thẻ tai điện tử thông minh RFID cho bò thịt`}
                       className="w-full h-[200px] object-cover object-center group-hover:scale-105 transition-transform duration-700 block"
                     />
                     <div className="absolute bottom-3 left-3 right-3 bg-black/75 backdrop-blur-md px-3 py-1.5 rounded-xl border border-white/15 flex items-center justify-between text-[11px] font-mono text-white shadow-lg">
                       <span className="font-bold text-amber-300">#TRAC-34810</span>
-                      <span className="text-emerald-400">Đã Tiêm LMLM</span>
+                      <span className="text-emerald-400">{t`Đã Tiêm LMLM`}</span>
                     </div>
                   </div>
 
@@ -865,12 +867,12 @@ export default function SmartCattleLanding() {
                   <h4
                     className={`apple-headline text-xl mb-2 ${isDark ? 'text-white' : 'text-mkt-black'}`}
                   >
-                    Thẻ tai RFID & Gia phả
+                    {t`Thẻ tai RFID & Gia phả`}
                   </h4>
                   <p
                     className={`apple-subhead text-xs ${isDark ? 'text-neutral-300' : 'text-mkt-muted'}`}
                   >
-                    Quét NFC / RFID 1 chạm để tra cứu phả hệ 3 đời, cân nặng và nhật ký tiêm phòng.
+                    {t`Quét NFC / RFID 1 chạm để tra cứu phả hệ 3 đời, cân nặng và nhật ký tiêm phòng.`}
                   </p>
                 </div>
               </div>
@@ -893,15 +895,15 @@ export default function SmartCattleLanding() {
                   >
                     <img
                       src={bentoStaffManagementImg}
-                      alt="Giao diện Web Admin quản lý trại viên và phân công chuồng nuôi"
+                      alt={t`Giao diện Web Admin quản lý trại viên và phân công chuồng nuôi`}
                       className="w-full h-[200px] object-cover object-center group-hover:scale-105 transition-transform duration-700 block"
                     />
                     <div className="absolute bottom-3 left-3 right-3 bg-black/75 backdrop-blur-md px-3 py-1.5 rounded-xl border border-white/15 flex items-center justify-between text-[11px] font-mono text-white shadow-lg">
-                      <span className="font-bold text-emerald-300">5 Trại viên</span>
+                      <span className="font-bold text-emerald-300">{t`5 Trại viên`}</span>
                       <span
                         className={`font-bold ${isDark ? 'text-mkt-lime' : 'text-emerald-400'}`}
                       >
-                        Đang trực 100%
+                        {t`Đang trực 100%`}
                       </span>
                     </div>
                   </div>
@@ -914,18 +916,17 @@ export default function SmartCattleLanding() {
                     <span
                       className={`w-1.5 h-1.5 rounded-full ${isDark ? 'bg-mkt-lime' : 'bg-mkt-green'}`}
                     />
-                    Quản trị Nhân sự Trang trại
+                    {t`Quản trị Nhân sự Trang trại`}
                   </div>
                   <h4
                     className={`apple-headline text-xl mb-2 ${isDark ? 'text-white' : 'text-mkt-black'}`}
                   >
-                    Quản lý Trại viên & Phân quyền
+                    {t`Quản lý Trại viên & Phân quyền`}
                   </h4>
                   <p
                     className={`apple-subhead text-xs ${isDark ? 'text-neutral-300' : 'text-mkt-muted'}`}
                   >
-                    Cấp tài khoản, phân chia ô chuồng và giám sát tiến độ ca trực của từng công nhân
-                    theo thời gian thực.
+                    {t`Cấp tài khoản, phân chia ô chuồng và giám sát tiến độ ca trực của từng công nhân theo thời gian thực.`}
                   </p>
                 </div>
               </div>
@@ -948,11 +949,11 @@ export default function SmartCattleLanding() {
                   >
                     <img
                       src={bentoProfitCurveImg}
-                      alt="Dashboard iPad dự báo tăng trọng và lợi nhuận trang trại bò"
+                      alt={t`Dashboard iPad dự báo tăng trọng và lợi nhuận trang trại bò`}
                       className="w-full h-[200px] object-cover object-center group-hover:scale-105 transition-transform duration-700 block"
                     />
                     <div className="absolute bottom-3 left-3 right-3 bg-black/75 backdrop-blur-md px-3 py-1.5 rounded-xl border border-white/15 flex items-center justify-between text-[11px] font-mono text-white shadow-lg">
-                      <span className="font-bold text-mkt-lime">+34.8% LỢI NHUẬN</span>
+                      <span className="font-bold text-mkt-lime">{t`+34.8% LỢI NHUẬN`}</span>
                       <span className="text-neutral-300">585kg</span>
                     </div>
                   </div>
@@ -970,13 +971,12 @@ export default function SmartCattleLanding() {
                   <h4
                     className={`apple-headline text-xl mb-2 ${isDark ? 'text-white' : 'text-mkt-black'}`}
                   >
-                    Dự báo Điểm rơi Xuất chuồng
+                    {t`Dự báo Điểm rơi Xuất chuồng`}
                   </h4>
                   <p
                     className={`apple-subhead text-xs ${isDark ? 'text-neutral-300' : 'text-mkt-muted'}`}
                   >
-                    Thuật toán máy học phân tích điểm rơi chi phí thức ăn và giá thịt để đạt lợi
-                    nhuận ròng tối đa.
+                    {t`Thuật toán máy học phân tích điểm rơi chi phí thức ăn và giá thịt để đạt lợi nhuận ròng tối đa.`}
                   </p>
                 </div>
               </div>
@@ -1002,28 +1002,27 @@ export default function SmartCattleLanding() {
                     isDark ? 'text-mkt-lime' : 'text-mkt-green'
                   }`}
                 >
-                  NỀN TẢNG CÔNG NGHỆ THỊ GIÁC AI
+                  {t`NỀN TẢNG CÔNG NGHỆ THỊ GIÁC AI`}
                 </span>
                 <h2
                   className={`apple-headline text-3xl sm:text-4xl md:text-5xl mb-6 ${isDark ? 'text-white' : 'text-mkt-ink'}`}
                 >
-                  Nhận diện từng cá thể.
+                  {t`Nhận diện từng cá thể.`}
                   <br />
-                  Chẩn đoán từng pixel.
+                  {t`Chẩn đoán từng pixel.`}
                 </h2>
                 <p
                   className={`apple-subhead text-sm sm:text-base mb-8 ${isDark ? 'text-neutral-300' : 'text-neutral-600'}`}
                 >
-                  Mô hình học sâu (Deep Learning) bóc tách chính xác tổn thương da, giám sát sức
-                  khỏe toàn đàn và tự động ước tính trọng lượng xuất chuồng trực tiếp trên đồng cỏ.
+                  {t`Mô hình học sâu (Deep Learning) bóc tách chính xác tổn thương da, giám sát sức khỏe toàn đàn và tự động ước tính trọng lượng xuất chuồng trực tiếp trên đồng cỏ.`}
                 </p>
 
                 <div className="space-y-4 mb-8">
                   {[
-                    'Giám sát đàn bò trên đồng cỏ tự nhiên qua camera AI',
-                    'Phát hiện sớm 98.1% bệnh da liễu và tổn thương biểu bì',
-                    'Dự báo chính xác trọng lượng xuất chuồng và ADG tăng trọng',
-                    'Đồng bộ liên tục về hệ thống quản lý trung tâm',
+                    t`Giám sát đàn bò trên đồng cỏ tự nhiên qua camera AI`,
+                    t`Phát hiện sớm 98.1% bệnh da liễu và tổn thương biểu bì`,
+                    t`Dự báo chính xác trọng lượng xuất chuồng và ADG tăng trọng`,
+                    t`Đồng bộ liên tục về hệ thống quản lý trung tâm`,
                   ].map((item, i) => (
                     <div key={i} className="flex items-center gap-3">
                       <div
@@ -1050,7 +1049,7 @@ export default function SmartCattleLanding() {
                       : 'bg-black hover:bg-neutral-800 text-white shadow-black/20'
                   }`}
                 >
-                  Trải nghiệm mô phỏng tăng trọng <ArrowRight className="w-3.5 h-3.5" />
+                  {t`Trải nghiệm mô phỏng tăng trọng`} <ArrowRight className="w-3.5 h-3.5" />
                 </a>
               </div>
             </Reveal>
@@ -1077,7 +1076,7 @@ export default function SmartCattleLanding() {
                 >
                   <img
                     src={pastureAiScanImg}
-                    alt="AI Quét phát hiện bệnh da Lumpy Skin và sức khỏe đàn bò trên đồng cỏ"
+                    alt={t`AI Quét phát hiện bệnh da Lumpy Skin và sức khỏe đàn bò trên đồng cỏ`}
                     className="w-full h-auto object-cover rounded-[32px] block"
                   />
 
@@ -1145,18 +1144,17 @@ export default function SmartCattleLanding() {
                   isDark ? 'text-mkt-lime' : 'text-mkt-green'
                 }`}
               >
-                CÔNG CỤ DỰ TOÁN KINH TẾ
+                {t`CÔNG CỤ DỰ TOÁN KINH TẾ`}
               </span>
               <h2
                 className={`apple-headline text-3xl sm:text-4xl md:text-5xl mb-4 ${isDark ? 'text-white' : 'text-mkt-ink'}`}
               >
-                Mô phỏng Tăng trọng & Lợi nhuận Ròng
+                {t`Mô phỏng Tăng trọng & Lợi nhuận Ròng`}
               </h2>
               <p
                 className={`apple-subhead text-sm sm:text-base ${isDark ? 'text-neutral-400' : 'text-neutral-600'}`}
               >
-                Kéo thanh trượt để tính toán trọng lượng xuất chuồng, chi phí thức ăn TMR và doanh
-                thu tối ưu theo từng giống bò.
+                {t`Kéo thanh trượt để tính toán trọng lượng xuất chuồng, chi phí thức ăn TMR và doanh thu tối ưu theo từng giống bò.`}
               </p>
             </div>
           </Reveal>
@@ -1170,13 +1168,13 @@ export default function SmartCattleLanding() {
               {/* Breed Picker */}
               <div className="flex flex-wrap items-center justify-between gap-4 mb-8 pb-6 border-b border-neutral-200/50">
                 <div className={`text-sm font-bold ${isDark ? 'text-white' : 'text-mkt-ink'}`}>
-                  Chọn giống bò vỗ béo:
+                  {t`Chọn giống bò vỗ béo:`}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {[
-                    { id: 'angus', label: 'Bò Black Angus (F1)' },
-                    { id: 'bbb', label: 'Bò 3B (Blanc-Bleu-Belge)' },
-                    { id: 'brahman', label: 'Brahman lai Sind' },
+                    { id: 'angus', label: t`Bò Black Angus (F1)` },
+                    { id: 'bbb', label: t`Bò 3B (Blanc-Bleu-Belge)` },
+                    { id: 'brahman', label: t`Brahman lai Sind` },
                   ].map((b) => (
                     <button
                       key={b.id}
@@ -1203,12 +1201,12 @@ export default function SmartCattleLanding() {
                   <span
                     className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}
                   >
-                    Thời gian vỗ béo:
+                    {t`Thời gian vỗ béo:`}
                   </span>
                   <span
                     className={`text-2xl font-bold font-mono ${isDark ? 'text-mkt-lime' : 'text-mkt-green'}`}
                   >
-                    {growthDays} Ngày
+                    {t`${growthDays} Ngày`}
                   </span>
                 </div>
                 <input
@@ -1225,9 +1223,9 @@ export default function SmartCattleLanding() {
                 <div
                   className={`flex justify-between text-[11px] font-mono mt-2 ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}
                 >
-                  <span>30 ngày (Nhập chuồng)</span>
-                  <span>90 ngày (Tăng tốc cơ thăn)</span>
-                  <span>180 ngày (Xuất chuồng tối ưu)</span>
+                  <span>{t`30 ngày (Nhập chuồng)`}</span>
+                  <span>{t`90 ngày (Tăng tốc cơ thăn)`}</span>
+                  <span>{t`180 ngày (Xuất chuồng tối ưu)`}</span>
                 </div>
               </div>
 
@@ -1237,7 +1235,7 @@ export default function SmartCattleLanding() {
                   className={`p-5 rounded-2xl border ${isDark ? 'bg-black/40 border-white/10' : 'bg-neutral-50 border-neutral-200'}`}
                 >
                   <div className={`text-xs ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}>
-                    Trọng lượng xuất chuồng
+                    {t`Trọng lượng xuất chuồng`}
                   </div>
                   <div
                     className={`text-3xl font-bold font-display mt-1 ${isDark ? 'text-mkt-lime' : 'text-mkt-green'}`}
@@ -1247,7 +1245,7 @@ export default function SmartCattleLanding() {
                   <div
                     className={`text-[11px] mt-1 font-mono ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}
                   >
-                    Tăng trọng: +{totalGain} kg
+                    {t`Tăng trọng: +${totalGain} kg`}
                   </div>
                 </div>
 
@@ -1255,7 +1253,7 @@ export default function SmartCattleLanding() {
                   className={`p-5 rounded-2xl border ${isDark ? 'bg-black/40 border-white/10' : 'bg-neutral-50 border-neutral-200'}`}
                 >
                   <div className={`text-xs ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}>
-                    Chi phí thức ăn TMR
+                    {t`Chi phí thức ăn TMR`}
                   </div>
                   <div
                     className={`text-2xl sm:text-3xl font-bold font-display mt-1 ${isDark ? 'text-white' : 'text-mkt-ink'}`}
@@ -1273,7 +1271,7 @@ export default function SmartCattleLanding() {
                   className={`p-5 rounded-2xl border ${isDark ? 'bg-black/40 border-white/10' : 'bg-neutral-50 border-neutral-200'}`}
                 >
                   <div className={`text-xs ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}>
-                    Lợi nhuận ròng dự kiến
+                    {t`Lợi nhuận ròng dự kiến`}
                   </div>
                   <div
                     className={`text-2xl sm:text-3xl font-bold font-display mt-1 ${isDark ? 'text-mkt-lime' : 'text-mkt-green'}`}
@@ -1283,7 +1281,7 @@ export default function SmartCattleLanding() {
                   <div
                     className={`text-[11px] mt-1 ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}
                   >
-                    Doanh thu xuất: {totalRev}
+                    {t`Doanh thu xuất: ${totalRev}`}
                   </div>
                 </div>
               </div>
@@ -1309,44 +1307,42 @@ export default function SmartCattleLanding() {
                     isDark ? 'text-mkt-lime' : 'text-mkt-green'
                   }`}
                 >
-                  ỨNG DỤNG DI ĐỘNG THỰC ĐỊA (OFFLINE FIRST)
+                  {t`ỨNG DỤNG DI ĐỘNG THỰC ĐỊA (OFFLINE FIRST)`}
                 </span>
                 <h2
                   className={`apple-headline text-3xl sm:text-4xl md:text-5xl mb-6 ${isDark ? 'text-white' : 'text-mkt-ink'}`}
                 >
-                  Chụp ảnh quét bệnh ngay tại chuồng.
+                  {t`Chụp ảnh quét bệnh ngay tại chuồng.`}
                   <br />
-                  Hoạt động offline 100%.
+                  {t`Hoạt động offline 100%.`}
                 </h2>
                 <p
                   className={`apple-subhead text-sm sm:text-base mb-8 ${isDark ? 'text-neutral-300' : 'text-neutral-600'}`}
                 >
-                  Thiết kế chuyên biệt cho người trực tiếp chăm sóc: Cầm điện thoại rà soát từng con
-                  bò, phát hiện sớm dấu hiệu bệnh da liễu trong 0.1 giây và ghi nhật ký chăm sóc tự
-                  động không lo mất mạng.
+                  {t`Thiết kế chuyên biệt cho người trực tiếp chăm sóc: Cầm điện thoại rà soát từng con bò, phát hiện sớm dấu hiệu bệnh da liễu trong 0.1 giây và ghi nhật ký chăm sóc tự động không lo mất mạng.`}
                 </p>
 
                 <div className="space-y-4 mb-8">
                   {[
                     {
                       icon: Camera,
-                      title: 'Chụp ảnh AI Chẩn đoán Bệnh da Liễu',
-                      desc: 'Chụp nhanh vết da nghi ngờ, AI phát hiện viêm da nổi cục (LSD) trong 0.1 giây và gửi cảnh báo khẩn cấp đến chủ trại.',
+                      title: t`Chụp ảnh AI Chẩn đoán Bệnh da Liễu`,
+                      desc: t`Chụp nhanh vết da nghi ngờ, AI phát hiện viêm da nổi cục (LSD) trong 0.1 giây và gửi cảnh báo khẩn cấp đến chủ trại.`,
                     },
                     {
                       icon: FileCheck,
-                      title: 'Ghi nhận Cân nặng & Lịch Tiêm phòng',
-                      desc: 'Cập nhật nhanh lượt cân đối trọng, lượng cám ăn và lịch vaccine cho từng cá thể bò chỉ với vài chạm.',
+                      title: t`Ghi nhận Cân nặng & Lịch Tiêm phòng`,
+                      desc: t`Cập nhật nhanh lượt cân đối trọng, lượng cám ăn và lịch vaccine cho từng cá thể bò chỉ với vài chạm.`,
                     },
                     {
                       icon: Users,
-                      title: 'Quản lý Đàn bò theo từng Ô chuồng',
-                      desc: 'Dễ dàng tra cứu danh sách bò được phân công, lọc theo từng khu chuồng và xem hồ sơ sức khỏe chi tiết.',
+                      title: t`Quản lý Đàn bò theo từng Ô chuồng`,
+                      desc: t`Dễ dàng tra cứu danh sách bò được phân công, lọc theo từng khu chuồng và xem hồ sơ sức khỏe chi tiết.`,
                     },
                     {
                       icon: WifiOff,
-                      title: 'Không lo mất sóng — Tự động Đồng bộ',
-                      desc: 'Hoạt động mượt mà 100% trong khu chuồng sâu không có 4G/WiFi, tự động đồng bộ dữ liệu ngay khi có mạng.',
+                      title: t`Không lo mất sóng — Tự động Đồng bộ`,
+                      desc: t`Hoạt động mượt mà 100% trong khu chuồng sâu không có 4G/WiFi, tự động đồng bộ dữ liệu ngay khi có mạng.`,
                     },
                   ].map((item, idx) => (
                     <div key={idx} className="flex items-start gap-3.5">
@@ -1397,7 +1393,7 @@ export default function SmartCattleLanding() {
                 >
                   <img
                     src={farmerIphoneScanImg}
-                    alt="Trại viên cầm iPhone chụp ảnh AI chẩn đoán bệnh bò thực tế trong chuồng"
+                    alt={t`Trại viên cầm iPhone chụp ảnh AI chẩn đoán bệnh bò thực tế trong chuồng`}
                     className="w-full h-auto object-cover rounded-[32px] block"
                   />
 
@@ -1416,19 +1412,19 @@ export default function SmartCattleLanding() {
                       </div>
                       <div>
                         <div className="text-xs font-bold font-mono text-white flex items-center gap-2">
-                          <span>CAMERA AI CHẨN ĐOÁN</span>
+                          <span>{t`CAMERA AI CHẨN ĐOÁN`}</span>
                           <span className="text-[10px] px-2 py-0.5 rounded-full bg-mkt-lime text-black font-bold">
-                            Bình thường · 98.6%
+                            {t`Bình thường · 98.6%`}
                           </span>
                         </div>
                         <div className="text-[11px] text-neutral-300 mt-0.5">
-                          Tự động lưu nhật ký & gửi thông báo về máy chủ
+                          {t`Tự động lưu nhật ký & gửi thông báo về máy chủ`}
                         </div>
                       </div>
                     </div>
 
                     <div className="flex items-center gap-2 text-xs font-mono text-emerald-400 shrink-0 self-end sm:self-center bg-white/10 px-3 py-1.5 rounded-xl border border-white/10">
-                      <Check className="w-3.5 h-3.5" /> Sẵn sàng đồng bộ
+                      <Check className="w-3.5 h-3.5" /> {t`Sẵn sàng đồng bộ`}
                     </div>
                   </div>
                 </div>
@@ -1441,12 +1437,12 @@ export default function SmartCattleLanding() {
                     <span
                       className={`w-2 h-2 rounded-full animate-ping ${isDark ? 'bg-mkt-lime' : 'bg-mkt-green'}`}
                     />{' '}
-                    Giao diện Trại viên thực địa
+                    {t`Giao diện Trại viên thực địa`}
                   </span>
                   <span
                     className={`font-semibold ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}
                   >
-                    Hỗ trợ iOS & Android
+                    {t`Hỗ trợ iOS & Android`}
                   </span>
                 </div>
               </div>
@@ -1470,18 +1466,17 @@ export default function SmartCattleLanding() {
                   isDark ? 'text-mkt-lime' : 'text-mkt-green'
                 }`}
               >
-                BẢNG GIÁ ĐẦU TƯ
+                {t`BẢNG GIÁ ĐẦU TƯ`}
               </span>
               <h2
                 className={`apple-headline text-3xl sm:text-4xl md:text-5xl mb-4 ${isDark ? 'text-white' : 'text-mkt-ink'}`}
               >
-                Linh hoạt cho Mọi Quy mô Trang trại
+                {t`Linh hoạt cho Mọi Quy mô Trang trại`}
               </h2>
               <p
                 className={`apple-subhead text-sm sm:text-base ${isDark ? 'text-neutral-400' : 'text-neutral-600'}`}
               >
-                Phù hợp cho hộ chăn nuôi cá thể đến doanh nghiệp chuỗi trang trại bò thịt quy mô
-                lớn.
+                {t`Phù hợp cho hộ chăn nuôi cá thể đến doanh nghiệp chuỗi trang trại bò thịt quy mô lớn.`}
               </p>
             </div>
           </Reveal>
@@ -1496,10 +1491,10 @@ export default function SmartCattleLanding() {
                   <h3
                     className={`text-base font-bold mb-1 ${isDark ? 'text-white' : 'text-mkt-ink'}`}
                   >
-                    Khởi Đầu
+                    {t`Khởi Đầu`}
                   </h3>
                   <p className={`text-xs mb-6 ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}>
-                    Trang trại hộ cá thể dưới 50 con
+                    {t`Trang trại hộ cá thể dưới 50 con`}
                   </p>
                   <div
                     className={`text-3xl font-bold font-display mb-6 ${isDark ? 'text-white' : 'text-mkt-ink'}`}
@@ -1508,16 +1503,16 @@ export default function SmartCattleLanding() {
                     <span
                       className={`text-xs font-normal ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}
                     >
-                      /tháng
+                      {t`/tháng`}
                     </span>
                   </div>
                   <ul className="space-y-3 mb-8 text-xs">
                     {[
-                      'Tối đa 50 đầu bò',
-                      '2 tài khoản nhân viên',
-                      '100 lượt quét AI / tháng',
-                      'Theo dõi tăng trọng cơ bản',
-                      'Hỗ trợ qua email',
+                      t`Tối đa 50 đầu bò`,
+                      t`2 tài khoản nhân viên`,
+                      t`100 lượt quét AI / tháng`,
+                      t`Theo dõi tăng trọng cơ bản`,
+                      t`Hỗ trợ qua email`,
                     ].map((f) => (
                       <li
                         key={f}
@@ -1539,7 +1534,7 @@ export default function SmartCattleLanding() {
                       : 'border-neutral-300 hover:bg-neutral-100 text-neutral-800'
                   }`}
                 >
-                  Bắt đầu miễn phí
+                  {t`Bắt đầu miễn phí`}
                 </a>
               </div>
             </Reveal>
@@ -1556,16 +1551,16 @@ export default function SmartCattleLanding() {
                     isDark ? 'bg-mkt-lime text-black' : 'bg-mkt-green text-white'
                   }`}
                 >
-                  Phổ biến nhất
+                  {t`Phổ biến nhất`}
                 </span>
                 <div>
                   <h3
                     className={`text-base font-bold mb-1 ${isDark ? 'text-white' : 'text-mkt-ink'}`}
                   >
-                    Chuyên Nghiệp
+                    {t`Chuyên Nghiệp`}
                   </h3>
                   <p className={`text-xs mb-6 ${isDark ? 'text-neutral-300' : 'text-neutral-600'}`}>
-                    Trang trại vỗ béo 50 - 300 con
+                    {t`Trang trại vỗ béo 50 - 300 con`}
                   </p>
                   <div
                     className={`text-3xl font-bold font-display mb-6 ${isDark ? 'text-mkt-lime' : 'text-mkt-green'}`}
@@ -1574,17 +1569,17 @@ export default function SmartCattleLanding() {
                     <span
                       className={`text-xs font-normal ${isDark ? 'text-neutral-300' : 'text-neutral-500'}`}
                     >
-                      /tháng
+                      {t`/tháng`}
                     </span>
                   </div>
                   <ul className="space-y-3 mb-8 text-xs">
                     {[
-                      'Không giới hạn đầu bò',
-                      '15 tài khoản nhân viên',
-                      'AI Vision quét không giới hạn',
-                      'Quản lý khẩu phần TMR & FCR',
-                      'Cảnh báo Telegram / SMS tức thì',
-                      'Hỗ trợ ưu tiên Hotline 24/7',
+                      t`Không giới hạn đầu bò`,
+                      t`15 tài khoản nhân viên`,
+                      t`AI Vision quét không giới hạn`,
+                      t`Quản lý khẩu phần TMR & FCR`,
+                      t`Cảnh báo Telegram / SMS tức thì`,
+                      t`Hỗ trợ ưu tiên Hotline 24/7`,
                     ].map((f) => (
                       <li
                         key={f}
@@ -1606,7 +1601,7 @@ export default function SmartCattleLanding() {
                       : 'bg-black hover:bg-neutral-800 text-white shadow-black/25'
                   }`}
                 >
-                  Dùng thử 14 ngày
+                  {t`Dùng thử 14 ngày`}
                 </a>
               </div>
             </Reveal>
@@ -1620,23 +1615,23 @@ export default function SmartCattleLanding() {
                   <h3
                     className={`text-base font-bold mb-1 ${isDark ? 'text-white' : 'text-mkt-ink'}`}
                   >
-                    Doanh Nghiệp
+                    {t`Doanh Nghiệp`}
                   </h3>
                   <p className={`text-xs mb-6 ${isDark ? 'text-neutral-400' : 'text-neutral-500'}`}>
-                    Chuỗi trại lớn & công ty chăn nuôi
+                    {t`Chuỗi trại lớn & công ty chăn nuôi`}
                   </p>
                   <div
                     className={`text-3xl font-bold font-display mb-6 ${isDark ? 'text-white' : 'text-mkt-ink'}`}
                   >
-                    Liên hệ
+                    {t`Liên hệ`}
                   </div>
                   <ul className="space-y-3 mb-8 text-xs">
                     {[
-                      'Mọi tính năng gói Chuyên Nghiệp',
-                      'Quản lý đa chi nhánh / chuỗi trại',
-                      'Huấn luyện AI theo giống riêng',
-                      'Tích hợp ERP doanh nghiệp',
-                      'Đội ngũ kỹ thuật hỗ trợ tận nơi',
+                      t`Mọi tính năng gói Chuyên Nghiệp`,
+                      t`Quản lý đa chi nhánh / chuỗi trại`,
+                      t`Huấn luyện AI theo giống riêng`,
+                      t`Tích hợp ERP doanh nghiệp`,
+                      t`Đội ngũ kỹ thuật hỗ trợ tận nơi`,
                     ].map((f) => (
                       <li
                         key={f}
@@ -1658,7 +1653,7 @@ export default function SmartCattleLanding() {
                       : 'border-neutral-300 hover:bg-neutral-100 text-neutral-800'
                   }`}
                 >
-                  Liên hệ tư vấn
+                  {t`Liên hệ tư vấn`}
                 </a>
               </div>
             </Reveal>
@@ -1677,11 +1672,10 @@ export default function SmartCattleLanding() {
         >
           <div>
             <h2 className="apple-headline text-2xl sm:text-3xl md:text-4xl text-white mb-2">
-              Cùng nhau xây dựng trang trại bò thịt bền vững & sinh lời cao.
+              {t`Cùng nhau xây dựng trang trại bò thịt bền vững & sinh lời cao.`}
             </h2>
             <p className="apple-subhead text-xs sm:text-sm text-emerald-100">
-              Gia nhập hệ sinh thái SmartCattle cùng hơn 500+ chủ trang trại trên cả nước ngay hôm
-              nay.
+              {t`Gia nhập hệ sinh thái SmartCattle cùng hơn 500+ chủ trang trại trên cả nước ngay hôm nay.`}
             </p>
           </div>
 
@@ -1693,7 +1687,7 @@ export default function SmartCattleLanding() {
                 : 'bg-white hover:bg-emerald-50 text-mkt-green-deep shadow-white/20'
             }`}
           >
-            Bắt đầu với SmartCattle <ArrowRight className="w-4 h-4" />
+            {t`Bắt đầu với SmartCattle`} <ArrowRight className="w-4 h-4" />
           </a>
         </div>
       </section>
@@ -1718,29 +1712,29 @@ export default function SmartCattleLanding() {
                 </span>
               </div>
               <p className="text-xs leading-relaxed max-w-xs">
-                Hệ điều hành quản lý trang trại bò thịt ứng dụng AI Thị giác và IoT thời gian thực.
+                {t`Hệ điều hành quản lý trang trại bò thịt ứng dụng AI Thị giác và IoT thời gian thực.`}
               </p>
             </div>
             <div>
               <h4
                 className={`font-semibold uppercase tracking-wider text-[11px] mb-3 ${isDark ? 'text-white' : 'text-mkt-ink'}`}
               >
-                Sản phẩm
+                {t`Sản phẩm`}
               </h4>
               <ul className="space-y-2">
                 <li>
                   <a href="#overview" className="hover:underline">
-                    Trang chủ
+                    {t`Trang chủ`}
                   </a>
                 </li>
                 <li>
                   <a href="#solutions" className="hover:underline">
-                    Giải pháp TMR
+                    {t`Giải pháp TMR`}
                   </a>
                 </li>
                 <li>
                   <a href="#technology" className="hover:underline">
-                    Thị giác AI
+                    {t`Thị giác AI`}
                   </a>
                 </li>
               </ul>
@@ -1749,7 +1743,7 @@ export default function SmartCattleLanding() {
               <h4
                 className={`font-semibold uppercase tracking-wider text-[11px] mb-3 ${isDark ? 'text-white' : 'text-mkt-ink'}`}
               >
-                Công nghệ
+                {t`Công nghệ`}
               </h4>
               <ul className="space-y-2">
                 <li>
@@ -1773,7 +1767,7 @@ export default function SmartCattleLanding() {
               <h4
                 className={`font-semibold uppercase tracking-wider text-[11px] mb-3 ${isDark ? 'text-white' : 'text-mkt-ink'}`}
               >
-                Liên hệ
+                {t`Liên hệ`}
               </h4>
               <ul className="space-y-2">
                 <li className="flex items-center gap-1.5">
@@ -1787,8 +1781,8 @@ export default function SmartCattleLanding() {
           </div>
 
           <div className="border-t border-neutral-200/50 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-neutral-500">
-            <span>© 2026 SmartCattle. Đồ án Tốt nghiệp KLTN Đại học Bách Khoa TP.HCM.</span>
-            <span>Phát triển vì ngành chăn nuôi bò thịt Việt Nam</span>
+            <span>{t`© 2026 SmartCattle. Đồ án Tốt nghiệp KLTN Đại học Bách Khoa TP.HCM.`}</span>
+            <span>{t`Phát triển vì ngành chăn nuôi bò thịt Việt Nam`}</span>
           </div>
         </div>
       </footer>

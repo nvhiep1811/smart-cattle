@@ -1,3 +1,5 @@
+import { useLingui, Trans } from '@lingui/react/macro';
+import { t as tr } from '@lingui/core/macro';
 import React, { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -35,32 +37,46 @@ import { TWIN_TONE_LABEL, fullDay, num, scanLabel, twinTone } from '../twin/twin
 
 type Tab = 'overview' | 'photos' | 'lesions';
 
-const SEVERITY = { MILD: 'nhẹ', MODERATE: 'vừa', SEVERE: 'nặng' } as const;
+const SEVERITY = {
+  get MILD() {
+    return tr`nhẹ`;
+  },
+  get MODERATE() {
+    return tr`vừa`;
+  },
+  get SEVERE() {
+    return tr`nặng`;
+  },
+} as const;
 
 const ghost =
   'inline-flex h-8 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[9px] border border-line bg-surface px-3 text-xs font-bold text-ink hover:bg-surface-sunken focus-visible:outline-2 focus-visible:outline-focus';
 
-const subtitle = (t: CattleTwin) =>
-  [
-    t.breed,
-    SEX_LABEL[t.sex],
-    t.ageMonths != null ? `${t.ageMonths} tháng` : null,
-    t.barn
-      ? `${t.slotNo != null ? `Ô ${String(t.slotNo).padStart(2, '0')} ` : ''}${t.barn.name}`
-      : null,
-    t.intake.entryDate
-      ? `nhập trại ${fullDay(t.intake.entryDate)}${t.intake.weightKg != null ? ` (${num(t.intake.weightKg, 0)} kg${t.intake.source ? `, ${t.intake.source}` : ''})` : ''}`
-      : null,
-    t.daysOnFarm != null ? `${t.daysOnFarm} ngày nuôi` : null,
+const subtitle = (cow: CattleTwin) => {
+  const slot = cow.slotNo != null ? String(cow.slotNo).padStart(2, '0') : null;
+  const entered = cow.intake.entryDate ? fullDay(cow.intake.entryDate) : '';
+  const intake =
+    cow.intake.weightKg != null
+      ? ` (${num(cow.intake.weightKg, 0)} kg${cow.intake.source ? `, ${cow.intake.source}` : ''})`
+      : '';
+  return [
+    cow.breed,
+    SEX_LABEL[cow.sex],
+    cow.ageMonths != null ? tr`${cow.ageMonths} tháng` : null,
+    cow.barn ? `${slot ? tr`Ô ${slot}` + ' ' : ''}${cow.barn.name}` : null,
+    cow.intake.entryDate ? tr`nhập trại ${entered}` + intake : null,
+    cow.daysOnFarm != null ? tr`${cow.daysOnFarm} ngày nuôi` : null,
   ]
     .filter(Boolean)
     .join(' · ');
+};
 
 const Overview: React.FC<{ twin: CattleTwin; tone: Tone; onPhotos: () => void }> = ({
   twin,
   tone,
   onPhotos,
 }) => {
+  const { t: tr } = useLingui();
   const lastWeight = twin.weights[twin.weights.length - 1];
   const temp = twin.temperatures[0];
   const scan = twin.scans[0];
@@ -92,30 +108,30 @@ const Overview: React.FC<{ twin: CattleTwin; tone: Tone; onPhotos: () => void }>
         <div className="min-h-0 flex-1">
           <TwinStage
             tone={tone}
-            label={`Mô hình hologram của bò ${twin.code}, ${TWIN_TONE_LABEL[tone].toLowerCase()}`}
+            label={tr`Mô hình hologram của bò ${twin.code}, ${TWIN_TONE_LABEL[tone].toLowerCase()}`}
           >
             <StageTag
               x={0.42}
               y={0.36}
-              label="Nặng"
+              label={tr`Nặng`}
               value={lastWeight ? `${num(lastWeight.weightKg, 0)} kg` : '—'}
             />
             <StageTag
               x={0.68}
               y={0.27}
-              label="Nhiệt"
+              label={tr`Nhiệt`}
               value={temp ? `${num(temp.celsius)}°C` : '—'}
             />
             <StageTag
               x={0.55}
               y={0.6}
               label="Da"
-              value={scan ? scanLabel(scan.label) : 'Chưa quét'}
+              value={scan ? scanLabel(scan.label) : tr`Chưa quét`}
             />
           </TwinStage>
         </div>
         <span className="text-center font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-ink-muted">
-          Dữ liệu từ hồ sơ trang trại · tự cập nhật mỗi phút
+          <Trans>Dữ liệu từ hồ sơ trang trại · tự cập nhật mỗi phút</Trans>
         </span>
       </div>
       <div className="flex min-w-0 flex-col gap-3">
@@ -129,6 +145,7 @@ const Overview: React.FC<{ twin: CattleTwin; tone: Tone; onPhotos: () => void }>
 };
 
 export const CowTwinPage: React.FC = () => {
+  const { t: tr } = useLingui();
   const { cattleId = '' } = useParams();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -154,15 +171,15 @@ export const CowTwinPage: React.FC = () => {
 
   const tabs: { key: Tab; label: string; icon?: React.ElementType; count?: number }[] = t
     ? [
-        { key: 'overview', label: 'Tổng quan' },
-        { key: 'photos', label: 'Ảnh hiện trường', icon: Camera, count: t.scans.length },
-        { key: 'lesions', label: 'Vị trí bệnh', icon: Crosshair, count: t.lesions.length },
+        { key: 'overview', label: tr`Tổng quan` },
+        { key: 'photos', label: tr`Ảnh hiện trường`, icon: Camera, count: t.scans.length },
+        { key: 'lesions', label: tr`Vị trí bệnh`, icon: Crosshair, count: t.lesions.length },
       ]
     : [];
 
   return (
     <section
-      aria-label="Bản sao số"
+      aria-label={tr`Bản sao số`}
       className={`${HOLO_COLOR[tone]} flex h-full min-h-0 flex-col gap-3 overflow-y-auto bg-ground bg-[linear-gradient(color-mix(in_srgb,var(--color-line)_55%,transparent)_1px,transparent_1px),linear-gradient(90deg,color-mix(in_srgb,var(--color-line)_55%,transparent)_1px,transparent_1px)] bg-[size:32px_32px] px-4 pb-5 pt-4 sm:px-6`}
     >
       <QueryState isLoading={twin.isLoading} error={twin.error} onRetry={() => void twin.refetch()}>
@@ -184,12 +201,13 @@ export const CowTwinPage: React.FC = () => {
                     className="inline-flex w-fit items-center gap-1 text-xs font-semibold text-ink-muted no-underline hover:text-ink"
                   >
                     <ChevronLeft className="h-3.5 w-3.5" aria-hidden />
-                    Hồ sơ đàn bò
+
+                    <Trans>Hồ sơ đàn bò</Trans>
                   </Link>
                 )}
                 <div className="flex items-center gap-3">
                   <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-ink-muted">
-                    Bản sao số
+                    <Trans>Bản sao số</Trans>
                   </span>
                   <h1 className="m-0 font-mono text-[26px] font-extrabold leading-8 tracking-[0.04em] text-ink">
                     {t.code}
@@ -209,7 +227,7 @@ export const CowTwinPage: React.FC = () => {
               <div className="flex shrink-0 flex-wrap items-center gap-2">
                 <div
                   role="tablist"
-                  aria-label="Chế độ xem"
+                  aria-label={tr`Chế độ xem`}
                   className="mr-2 flex gap-0.5 rounded-[9px] bg-surface-sunken p-[3px]"
                 >
                   {tabs.map((x) => {
@@ -235,7 +253,7 @@ export const CowTwinPage: React.FC = () => {
                 </div>
                 <button
                   type="button"
-                  aria-label="Con trước"
+                  aria-label={tr`Con trước`}
                   disabled={!t.previousId}
                   onClick={() =>
                     t.previousId &&
@@ -249,7 +267,7 @@ export const CowTwinPage: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  aria-label="Con tiếp theo"
+                  aria-label={tr`Con tiếp theo`}
                   disabled={!t.nextId}
                   onClick={() =>
                     t.nextId &&
@@ -263,11 +281,13 @@ export const CowTwinPage: React.FC = () => {
                   <>
                     <button type="button" onClick={() => setDialog('weight')} className={ghost}>
                       <Scale className="h-3.5 w-3.5" aria-hidden />
-                      Ghi cân nặng
+
+                      <Trans>Ghi cân nặng</Trans>
                     </button>
                     <button type="button" onClick={() => setDialog('health')} className={ghost}>
                       <Activity className="h-3.5 w-3.5" aria-hidden />
-                      Ghi sức khoẻ
+
+                      <Trans>Ghi sức khoẻ</Trans>
                     </button>
                   </>
                 )}

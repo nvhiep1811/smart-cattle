@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro';
+import { Trans } from '@lingui/react/macro';
 import React from 'react';
 import type { BarnAttention, BarnSlots, SlotCattle } from '@/api/tenant/barns';
 import { TONE_COLOR, cowTone } from '../barnLabels';
@@ -22,7 +24,7 @@ const CowCell: React.FC<{
       type="button"
       onClick={onSelect}
       aria-pressed={selected}
-      aria-label={`Bò ${cow.code}${cow.slotNo != null ? `, ô ${cow.slotNo}` : ''}, sức khoẻ ${score ?? '—'}%`}
+      aria-label={`${t`Bò ${cow.code}`}${cow.slotNo != null ? t`, ô ${cow.slotNo}` : ''}${t`, sức khoẻ ${score ?? '—'}%`}`}
       className={`${TONE_COLOR[tone]} flex h-10 w-full min-w-0 shrink-0 cursor-pointer items-center gap-2 rounded-[10px] border pl-2 pr-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus ${
         selected
           ? 'border-[var(--c)] bg-[color-mix(in_srgb,var(--c)_16%,var(--color-surface))] shadow-[0_0_0_1px_var(--c)]'
@@ -60,7 +62,8 @@ const EmptyCell: React.FC<{ slot: number }> = ({ slot }) => (
     <span className="font-mono text-[10px] font-bold tabular-nums">
       {String(slot).padStart(2, '0')}
     </span>
-    Trống
+
+    <Trans>Trống</Trans>
   </span>
 );
 
@@ -68,7 +71,7 @@ const Alley: React.FC = () => (
   <div aria-hidden className="relative flex w-[22px] shrink-0 items-center justify-center">
     <span className="absolute inset-y-0 left-1/2 border-l border-dashed border-line-strong" />
     <span className="relative rotate-180 bg-surface py-2 font-mono text-[9px] font-bold uppercase tracking-[0.18em] text-ink-muted [writing-mode:vertical-rl]">
-      Lối cho ăn
+      <Trans>Lối cho ăn</Trans>
     </span>
   </div>
 );
@@ -97,7 +100,9 @@ export const BarnSlotMap: React.FC<BarnSlotMapProps> = ({
 
   if (barn.layout.layoutType === 'GROUP' || !rowCount || !slotsPerRow) {
     return barn.cattle.length === 0 ? (
-      <p className="m-0 py-6 text-center text-[13px] text-ink-muted">Chuồng chưa có bò.</p>
+      <p className="m-0 py-6 text-center text-[13px] text-ink-muted">
+        <Trans>Chuồng chưa có bò.</Trans>
+      </p>
     ) : (
       <div className="grid grid-cols-[repeat(auto-fill,minmax(136px,1fr))] content-start gap-1.5">
         {barn.cattle.map(cell)}
@@ -109,7 +114,9 @@ export const BarnSlotMap: React.FC<BarnSlotMapProps> = ({
   const unplaced = barn.cattle.filter((c) => c.slotNo == null);
   const rows = Array.from({ length: rowCount }, (_, r) => (
     <div key={r} className="flex min-w-[150px] flex-1 flex-col gap-1.5">
-      <span className="text-[11px] font-bold leading-4 text-ink-muted">Dãy {r + 1}</span>
+      <span className="text-[11px] font-bold leading-4 text-ink-muted">
+        <Trans>Dãy</Trans> {r + 1}
+      </span>
       {Array.from({ length: slotsPerRow }, (_, i) => {
         const slot = r * slotsPerRow + i + 1;
         const cow = bySlot.get(slot);
@@ -131,7 +138,9 @@ export const BarnSlotMap: React.FC<BarnSlotMapProps> = ({
       </div>
       {unplaced.length > 0 && (
         <div className="flex flex-col gap-1.5">
-          <span className="text-[11px] font-bold leading-4 text-ink-muted">Chưa xếp ô</span>
+          <span className="text-[11px] font-bold leading-4 text-ink-muted">
+            <Trans>Chưa xếp ô</Trans>
+          </span>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(136px,1fr))] gap-1.5">
             {unplaced.map(cell)}
           </div>

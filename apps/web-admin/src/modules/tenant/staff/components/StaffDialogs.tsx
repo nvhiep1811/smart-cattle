@@ -1,3 +1,4 @@
+import { useLingui, Trans } from '@lingui/react/macro';
 import React, { useRef, useState } from 'react';
 import { Dialog } from '@/components/ui/Dialog';
 import { closeDialog } from '@/components/ui/dialogActions';
@@ -19,6 +20,7 @@ export const ConfirmDialog: React.FC<{
   onConfirm: () => Promise<unknown>;
   onClose: () => void;
 }> = ({ title, body, confirm, icon: Icon, danger, onConfirm, onClose }) => {
+  const { t } = useLingui();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const run = async (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -31,10 +33,10 @@ export const ConfirmDialog: React.FC<{
     } catch (err) {
       setError(
         err instanceof ApiError && err.code === 'SUBSCRIPTION_LIMIT_EXCEEDED'
-          ? 'Gói đã hết chỗ nhân viên.'
+          ? t`Gói đã hết chỗ nhân viên.`
           : err instanceof ApiError && err.status === 409
-            ? 'Thông tin vừa thay đổi, đã tải lại. Thử lại.'
-            : 'Không thực hiện được. Thử lại sau.',
+            ? t`Thông tin vừa thay đổi, đã tải lại. Thử lại.`
+            : t`Không thực hiện được. Thử lại sau.`,
       );
     } finally {
       setBusy(false);
@@ -54,7 +56,7 @@ export const ConfirmDialog: React.FC<{
           )}
           <span className="flex-1" />
           <Button type="button" onClick={closeDialog} variant="secondary" size="compact">
-            Huỷ
+            <Trans>Huỷ</Trans>
           </Button>
           <Button
             variant={danger ? 'danger' : 'brand'}
@@ -81,6 +83,7 @@ export const ActivationDialog: React.FC<{ worker: Worker; onClose: () => void }>
   worker,
   onClose,
 }) => {
+  const { t } = useLingui();
   const issue = useIssueActivationCode();
   const resend = useResendInvitation();
   const panel = useRef<ActivationPanelHandle>(null);
@@ -91,12 +94,12 @@ export const ActivationDialog: React.FC<{ worker: Worker; onClose: () => void }>
 
   const failure = (err: unknown) =>
     err instanceof ApiError && err.status === 429
-      ? 'Đã tạo nhiều lần, thử lại sau 15 phút.'
+      ? t`Đã tạo nhiều lần, thử lại sau 15 phút.`
       : err instanceof ApiError && err.code === 'SUBSCRIPTION_LIMIT_EXCEEDED'
-        ? 'Gói đã hết chỗ nhân viên.'
+        ? t`Gói đã hết chỗ nhân viên.`
         : err instanceof ApiError && err.status === 503
-          ? 'Máy chủ chưa cấu hình gửi email.'
-          : 'Không thực hiện được. Thử lại sau.';
+          ? t`Máy chủ chưa cấu hình gửi email.`
+          : t`Không thực hiện được. Thử lại sau.`;
 
   const makeCode = async () => {
     setError(null);
@@ -121,7 +124,7 @@ export const ActivationDialog: React.FC<{ worker: Worker; onClose: () => void }>
 
   return (
     <Dialog
-      title="Kích hoạt tài khoản"
+      title={t`Kích hoạt tài khoản`}
       onClose={onClose}
       width="900px"
       footer={
@@ -134,7 +137,8 @@ export const ActivationDialog: React.FC<{ worker: Worker; onClose: () => void }>
               size="compact"
             >
               <Printer className="h-[18px] w-[18px]" aria-hidden />
-              In phiếu
+
+              <Trans>In phiếu</Trans>
             </Button>
           )}
           {error && (
@@ -152,7 +156,8 @@ export const ActivationDialog: React.FC<{ worker: Worker; onClose: () => void }>
               size="compact"
             >
               <Mail className="h-[18px] w-[18px]" aria-hidden />
-              Gửi email
+
+              <Trans>Gửi email</Trans>
             </Button>
           )}
           {code || mailed ? (
@@ -166,7 +171,8 @@ export const ActivationDialog: React.FC<{ worker: Worker; onClose: () => void }>
                   size="compact"
                 >
                   <RotateCw className="h-[18px] w-[18px]" aria-hidden />
-                  Mã mới
+
+                  <Trans>Mã mới</Trans>
                 </Button>
               )}
               <Button type="button" onClick={closeDialog} variant="brand" size="compact">
@@ -183,7 +189,8 @@ export const ActivationDialog: React.FC<{ worker: Worker; onClose: () => void }>
               size="compact"
             >
               <QrCode className="h-[18px] w-[18px]" aria-hidden />
-              Tạo mã QR
+
+              <Trans>Tạo mã QR</Trans>
             </Button>
           )}
         </>
@@ -197,9 +204,11 @@ export const ActivationDialog: React.FC<{ worker: Worker; onClose: () => void }>
             <MailCheck className="h-7 w-7" aria-hidden />
           </span>
           <span className="flex min-w-0 flex-col gap-1">
-            <span className="text-lg font-bold text-ink">Đã gửi email</span>
+            <span className="text-lg font-bold text-ink">
+              <Trans>Đã gửi email</Trans>
+            </span>
             <span className="truncate text-sm text-ink-muted">
-              {worker.email} · dùng được trong 24 giờ
+              {worker.email} <Trans>· dùng được trong 24 giờ</Trans>
             </span>
           </span>
         </div>
@@ -209,8 +218,12 @@ export const ActivationDialog: React.FC<{ worker: Worker; onClose: () => void }>
             <QrCode className="h-7 w-7" aria-hidden />
           </span>
           <span className="flex min-w-0 flex-col gap-1">
-            <span className="text-lg font-bold text-ink">{nameOf(worker)} chưa đặt mật khẩu</span>
-            <span className="text-sm text-ink-muted">Mã hoặc email cũ sẽ ngừng dùng được.</span>
+            <span className="text-lg font-bold text-ink">
+              {nameOf(worker)} <Trans>chưa đặt mật khẩu</Trans>
+            </span>
+            <span className="text-sm text-ink-muted">
+              <Trans>Mã hoặc email cũ sẽ ngừng dùng được.</Trans>
+            </span>
           </span>
         </div>
       )}

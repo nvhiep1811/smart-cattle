@@ -84,10 +84,56 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/sale-plans/{id}/weigh-task': {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id': components['parameters']['Farm'];
+      };
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    /** The plan's weighing task (phiếu xuất bán), owner only; 404 when none was handed out */
+    get: operations['getSalePlanWeighTask'];
+    put?: never;
+    /**
+     * Owner hands the plan's weighing to a worker
+     * @description One work task (type sell) naming the plan's cows still to sell: the worker checks each ear tag and weighs it on the field app (one weight a cow, kept as a weigh-in too; a weigh-slip photo is optional). The owner then sells at those weights through /sale-transactions. One weighing at a time per plan (409); a cancelled one can be handed out again.
+     */
+    post: operations['giveSalePlanWeighTask'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    WeighRequest: {
+      /** Format: uuid */
+      membershipId: string;
+      /**
+       * Format: date-time
+       * @example 2026-11-11T06:00:00
+       */
+      at: string;
+    };
+    WeighTask: {
+      /** Format: uuid */
+      salePlanId: string;
+      /** Format: uuid */
+      workTaskId: string;
+      /** @enum {string} */
+      status: 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+      /** Format: uuid */
+      assignedMembershipId?: string | null;
+      /** Format: date-time */
+      scheduledAt?: string | null;
+    };
     Envelope: {
       success: boolean;
       code: string;
@@ -382,6 +428,72 @@ export interface operations {
     };
     responses: {
       200: components['responses']['Plan'];
+      default: components['responses']['Error'];
+    };
+  };
+  getSalePlanWeighTask: {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id': components['parameters']['Farm'];
+      };
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The weighing task */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            success?: boolean;
+            code?: string;
+            message?: string;
+            data?: components['schemas']['WeighTask'];
+          };
+        };
+      };
+      default: components['responses']['Error'];
+    };
+  };
+  giveSalePlanWeighTask: {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id': components['parameters']['Farm'];
+        /** @description Same user/farm/method/path/key and body replays original snapshot after authorization; different body is 409. */
+        'Idempotency-Key': components['parameters']['Key'];
+      };
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WeighRequest'];
+      };
+    };
+    responses: {
+      /** @description The weighing task */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            success?: boolean;
+            code?: string;
+            message?: string;
+            data?: components['schemas']['WeighTask'];
+          };
+        };
+      };
       default: components['responses']['Error'];
     };
   };

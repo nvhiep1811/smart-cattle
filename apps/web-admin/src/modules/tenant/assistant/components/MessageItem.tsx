@@ -1,0 +1,243 @@
+import { useLingui, Trans } from '@lingui/react/macro';
+import React, { useRef } from 'react';
+import {
+  Ban,
+  CalendarDays,
+  CircleHelp,
+  Eye,
+  Lightbulb,
+  ShieldCheck,
+  TriangleAlert,
+  WandSparkles,
+  type LucideIcon,
+} from 'lucide-react';
+import type { AgentMessage, Proposal } from '@/api/tenant/agent';
+import mascot from '@/assets/assistant-mascot.jpg';
+import {
+  adviceFacts,
+  dateAnswer,
+  missingOf,
+  nextDays,
+  readView,
+  turnLabel,
+  type Names,
+} from '../agentLabels';
+import { ProposalCard } from './ProposalCard';
+
+/** The cow mascot as the assistant's round avatar. */
+export const Mascot: React.FC<{ size?: number; className?: string }> = ({
+  size = 32,
+  className = '',
+}) => (
+  <img
+    src={mascot}
+    alt=""
+    width={size}
+    height={size}
+    style={{ width: size, height: size }}
+    className={`shrink-0 self-start rounded-full object-cover shadow-[0_0_0_1px_var(--color-line)] ${className}`}
+  />
+);
+
+const ICON: Record<string, LucideIcon> = {
+  READ: Eye,
+  ADVICE: Lightbulb,
+  UNSUPPORTED: Ban,
+  FAILURE: TriangleAlert,
+  CLARIFICATION: CircleHelp,
+};
+
+/** The question, right-aligned on a soft green bubble. */
+export const UserBubble: React.FC<{ text: string; faded?: boolean }> = ({ text, faded }) => (
+  <div className={`flex justify-end pl-16 ${faded ? 'opacity-70' : ''}`}>
+    <p className="m-0 max-w-[560px] whitespace-pre-wrap break-words rounded-[18px] rounded-br-[6px] bg-[color-mix(in_srgb,var(--color-brand)_14%,var(--color-surface))] px-4 py-2.5 text-[15px] leading-6 text-ink">
+      {text}
+    </p>
+  </div>
+);
+
+/** An assistant turn: mascot, what it did, then the answer (records, a proposal, or a question back). */
+export const AssistantTurn: React.FC<{
+  label: string;
+  icon: LucideIcon;
+  children: React.ReactNode;
+}> = ({ label, icon: Icon, children }) => (
+  <div className="flex gap-3 pr-10">
+    <Mascot className="mt-0.5" />
+    <div className="flex min-w-0 flex-1 flex-col gap-2">
+      <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink-muted">
+        <Icon className="h-3.5 w-3.5" aria-hidden />
+        {label}
+      </span>
+      {children}
+    </div>
+  </div>
+);
+
+const bubble =
+  'm-0 max-w-[620px] whitespace-pre-wrap break-words rounded-[18px] rounded-tl-[6px] bg-surface px-4 py-3 text-[15px] leading-6 text-ink shadow-[0_0_0_1px_var(--color-line)]';
+
+export const AssistantMessage: React.FC<{
+  message: AgentMessage;
+  proposal: Proposal | null;
+  names: Names;
+  /** The last turn only: quick answers under a question back. */
+  onAnswer?: (addition: string) => void;
+  /** Opens "Làm được gì" in the side panel. */
+  onAbilities?: () => void;
+}> = ({ message, proposal, names, onAnswer, onAbilities }) => {
+  const label = turnLabel(message, proposal);
+  if (proposal)
+    return (
+      <AssistantTurn label={label} icon={WandSparkles}>
+        <div className="max-w-[620px]">
+          <ProposalCard proposal={proposal} names={names} />
+        </div>
+      </AssistantTurn>
+    );
+  if (message.kind === 'READ') return <ReadAnswer message={message} names={names} label={label} />;
+  const facts = message.kind === 'ADVICE' ? adviceFacts(message) : [];
+  const question = !message.kind || message.kind === 'CLARIFICATION';
+  return (
+    <AssistantTurn label={label} icon={ICON[message.kind ?? 'CLARIFICATION'] ?? CircleHelp}>
+      <p className={bubble}>{message.content}</p>
+      {facts.length > 0 && (
+        <dl className="m-0 grid max-w-[620px] grid-cols-[auto_1fr] gap-x-4 gap-y-1 px-1 text-[13.5px]">
+          {facts.map((f) => (
+            <React.Fragment key={f.label}>
+              <dt className="text-ink-muted">{f.label}</dt>
+              <dd className="m-0 font-semibold text-ink">{f.value}</dd>
+            </React.Fragment>
+          ))}
+        </dl>
+      )}
+      {question && onAnswer && <QuickAnswers text={message.content} onAnswer={onAnswer} />}
+      {message.kind === 'UNSUPPORTED' && onAbilities && (
+        <button
+          type="button"
+          onClick={onAbilities}
+          className="inline-flex h-9 w-fit cursor-pointer items-center gap-1.5 rounded-[10px] border-0 bg-surface px-3 text-[13.5px] font-semibold text-brand-ink shadow-[0_0_0_1px_var(--color-line)] hover:bg-[color-mix(in_srgb,var(--color-brand)_8%,var(--color-surface))]"
+        >
+          <ShieldCheck className="h-4 w-4" aria-hidden />
+
+          <Trans>Xem trợ lý hỏi được gì</Trans>
+        </button>
+      )}
+    </AssistantTurn>
+  );
+};
+
+/** Records the assistant looked up: a short list (title, a few facts, occupancy) or one record's facts. */
+const ReadAnswer: React.FC<{ message: AgentMessage; names: Names; label: string }> = ({
+  message,
+  names,
+  label,
+}) => {
+  const view = readView(message, names);
+  const empty = view.items.length === 0 && view.rows.length === 0;
+  return (
+    <AssistantTurn label={view.count ? `${label} · ${view.count}` : label} icon={Eye}>
+      {empty ? (
+        <p className={bubble}>
+          <Trans>Không có dữ liệu nào khớp.</Trans>
+        </p>
+      ) : (
+        <div className="max-w-[620px] overflow-hidden rounded-2xl bg-surface shadow-[0_0_0_1px_var(--color-line)]">
+          {view.items.length > 0 ? (
+            <ul className="m-0 list-none p-0">
+              {view.items.map((item) => (
+                <li
+                  key={item.key}
+                  className="flex items-center gap-3 border-b border-line px-4 py-2.5 last:border-b-0"
+                >
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <strong className="truncate text-[14.5px] text-ink">{item.title}</strong>
+                    {item.sub && (
+                      <span className="truncate text-[13px] text-ink-muted">{item.sub}</span>
+                    )}
+                  </span>
+                  {item.extra && (
+                    <strong className="shrink-0 text-[14px] text-ink tabular-nums">
+                      {item.extra}
+                    </strong>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <dl className="m-0">
+              {view.rows.map((r) => (
+                <div
+                  key={r.label}
+                  className="grid grid-cols-[minmax(110px,34%)_1fr] gap-3 border-b border-line px-4 py-2.5 last:border-b-0"
+                >
+                  <dt className="text-[13.5px] text-ink-muted">{r.label}</dt>
+                  <dd className="m-0 break-words text-[14px] font-semibold text-ink">{r.value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </div>
+      )}
+    </AssistantTurn>
+  );
+};
+
+const chip =
+  'inline-flex h-14 min-w-[72px] cursor-pointer flex-col items-center justify-center rounded-xl border-0 bg-surface px-3 text-ink shadow-[0_0_0_1px_var(--color-line)] hover:bg-[color-mix(in_srgb,var(--color-brand)_8%,var(--color-surface))] hover:shadow-[0_0_0_1.5px_var(--color-brand)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
+
+/** Under a question back: the next days, a calendar, common clock times or durations. */
+const QuickAnswers: React.FC<{ text: string; onAnswer: (addition: string) => void }> = ({
+  text,
+  onAnswer,
+}) => {
+  const { t } = useLingui();
+  const picker = useRef<HTMLInputElement>(null);
+  const missing = missingOf(text);
+  if (!missing) return null;
+  if (missing === 'date')
+    return (
+      <div className="flex flex-wrap gap-2" role="group" aria-label={t`Chọn nhanh ngày`}>
+        {nextDays(3).map((d) => (
+          <button key={d.day} type="button" className={chip} onClick={() => onAnswer(d.text)}>
+            <span className="text-[11.5px] font-bold text-ink-muted">{d.label}</span>
+            <strong className="text-[16px] tabular-nums">{d.day}</strong>
+          </button>
+        ))}
+        <label className={`${chip} relative`} title={t`Chọn ngày khác`}>
+          <CalendarDays className="h-5 w-5 text-ink-muted" aria-hidden />
+          <span className="sr-only">
+            <Trans>Chọn ngày khác</Trans>
+          </span>
+          <input
+            ref={picker}
+            type="date"
+            className="absolute inset-0 cursor-pointer opacity-0"
+            onClick={() => picker.current?.showPicker?.()}
+            onChange={(e) => e.target.value && onAnswer(dateAnswer(e.target.value))}
+          />
+        </label>
+      </div>
+    );
+  const options =
+    missing === 'time'
+      ? // The answer text joins the request the server reads, so it stays in the server's phrasing.
+        // eslint-disable-next-line lingui/no-unlocalized-strings
+        ['06:30', '08:30', '14:00', '16:30'].map((hm) => ({ label: hm, text: `lúc ${hm}` }))
+      : // eslint-disable-next-line lingui/no-unlocalized-strings
+        [15, 30, 45, 60].map((m) => ({ label: t`${m} phút`, text: `trong ${m} phút` }));
+  return (
+    <div className="flex flex-wrap gap-2" role="group" aria-label={t`Chọn nhanh`}>
+      {options.map((o) => (
+        <button
+          key={o.label}
+          type="button"
+          className={`${chip} h-11!`}
+          onClick={() => onAnswer(o.text)}
+        >
+          <strong className="text-[15px] tabular-nums">{o.label}</strong>
+        </button>
+      ))}
+    </div>
+  );
+};

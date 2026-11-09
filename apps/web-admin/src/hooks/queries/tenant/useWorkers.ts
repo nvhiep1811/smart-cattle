@@ -14,7 +14,7 @@ import {
   updateWorkerProfile,
   type NewWorker,
   type OffboardInput,
-  type WorkerProfileInput,
+  type WorkerProfileRequest,
 } from '@/api/tenant/workers';
 import { listAssignedTasks } from '@/api/tenant/workTasks';
 import { useFarmSession } from '@/hooks/useFarmSession';
@@ -89,7 +89,7 @@ export const useUpdateWorkerProfile = () => {
   const farmId = useFarmId();
   const refresh = useRefresh();
   return useMutation({
-    mutationFn: ({ id, body }: { id: string; body: WorkerProfileInput }) =>
+    mutationFn: ({ id, body }: { id: string; body: WorkerProfileRequest }) =>
       updateWorkerProfile(farmId, id, body),
     onSuccess: refresh,
   });

@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro';
 import {
   Briefcase,
   CircleCheck,
@@ -20,20 +21,48 @@ export type StateFilter = WorkerState | 'ALL';
 
 /** --sc is the state hue; pills and tabs mix it for fills and borders. */
 export const STATE_META: Record<StateFilter, { label: string; icon: LucideIcon; color: string }> = {
-  ALL: { label: 'Tất cả', icon: Users, color: '[--sc:#111827] dark:[--sc:#f4f4f5]' },
+  ALL: {
+    get label() {
+      return t`Tất cả`;
+    },
+    icon: Users,
+    color: '[--sc:#111827] dark:[--sc:#f4f4f5]',
+  },
   ACTIVE: {
-    label: 'Đang làm việc',
+    get label() {
+      return t`Đang làm việc`;
+    },
     icon: CircleCheck,
     color: '[--sc:#047857] dark:[--sc:#34d399]',
   },
-  INVITED: { label: 'Chờ kích hoạt', icon: Mail, color: '[--sc:#b45309] dark:[--sc:#fbbf24]' },
+  INVITED: {
+    get label() {
+      return t`Chờ kích hoạt`;
+    },
+    icon: Mail,
+    color: '[--sc:#b45309] dark:[--sc:#fbbf24]',
+  },
   INVITE_EXPIRED: {
-    label: 'Lời mời hết hạn',
+    get label() {
+      return t`Lời mời hết hạn`;
+    },
     icon: Hourglass,
     color: '[--sc:#be123c] dark:[--sc:#fb7185]',
   },
-  SUSPENDED: { label: 'Tạm khoá', icon: Lock, color: '[--sc:#475569] dark:[--sc:#cbd5e1]' },
-  LEFT: { label: 'Đã nghỉ việc', icon: LogOut, color: '[--sc:#71717a] dark:[--sc:#a1a1aa]' },
+  SUSPENDED: {
+    get label() {
+      return t`Tạm khoá`;
+    },
+    icon: Lock,
+    color: '[--sc:#475569] dark:[--sc:#cbd5e1]',
+  },
+  LEFT: {
+    get label() {
+      return t`Đã nghỉ việc`;
+    },
+    icon: LogOut,
+    color: '[--sc:#71717a] dark:[--sc:#a1a1aa]',
+  },
 };
 
 export const STATE_ORDER: StateFilter[] = [
@@ -46,18 +75,53 @@ export const STATE_ORDER: StateFilter[] = [
 ];
 
 export const EMPLOYMENT_META: Record<EmploymentType, { label: string; icon: LucideIcon }> = {
-  PERMANENT: { label: 'Chính thức', icon: Briefcase },
-  SEASONAL: { label: 'Thời vụ', icon: Leaf },
-  PROBATION: { label: 'Thử việc', icon: CupSoda },
+  PERMANENT: {
+    get label() {
+      return t`Chính thức`;
+    },
+    icon: Briefcase,
+  },
+  SEASONAL: {
+    get label() {
+      return t`Thời vụ`;
+    },
+    icon: Leaf,
+  },
+  PROBATION: {
+    get label() {
+      return t`Thử việc`;
+    },
+    icon: CupSoda,
+  },
 };
 
 export const EMPLOYMENT_ORDER: EmploymentType[] = ['PERMANENT', 'SEASONAL', 'PROBATION'];
 
 export const LEAVE_META: Record<LeaveReason, { label: string; icon: LucideIcon }> = {
-  SEASON_ENDED: { label: 'Hết thời vụ', icon: Leaf },
-  CONTRACT_ENDED: { label: 'Hết hợp đồng', icon: FileText },
-  RESIGNED: { label: 'Tự nghỉ', icon: LogOut },
-  OTHER: { label: 'Lý do khác', icon: CircleEllipsis },
+  SEASON_ENDED: {
+    get label() {
+      return t`Hết thời vụ`;
+    },
+    icon: Leaf,
+  },
+  CONTRACT_ENDED: {
+    get label() {
+      return t`Hết hợp đồng`;
+    },
+    icon: FileText,
+  },
+  RESIGNED: {
+    get label() {
+      return t`Tự nghỉ`;
+    },
+    icon: LogOut,
+  },
+  OTHER: {
+    get label() {
+      return t`Lý do khác`;
+    },
+    icon: CircleEllipsis,
+  },
 };
 
 export const LEAVE_ORDER: LeaveReason[] = ['SEASON_ENDED', 'CONTRACT_ENDED', 'RESIGNED', 'OTHER'];

@@ -1,3 +1,4 @@
+import { useLingui, Trans } from '@lingui/react/macro';
 import React, { useEffect, useRef, useState } from 'react';
 import { Copy, EllipsisVertical } from 'lucide-react';
 import type { TicketDetail } from '@/api/tickets';
@@ -13,6 +14,7 @@ const Row = ({ label, children }: { label: string; children: React.ReactNode }) 
 
 /** "⋮" in the exchange header: general ticket info. Attachments join here once the API supports them. */
 export const TicketInfoMenu: React.FC<{ ticket: TicketDetail }> = ({ ticket }) => {
+  const { t } = useLingui();
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -35,7 +37,7 @@ export const TicketInfoMenu: React.FC<{ ticket: TicketDetail }> = ({ ticket }) =
     <div ref={root} className="relative">
       <button
         type="button"
-        aria-label="Thông tin yêu cầu"
+        aria-label={t`Thông tin yêu cầu`}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-surface text-ink hover:bg-surface-sunken"
@@ -45,14 +47,14 @@ export const TicketInfoMenu: React.FC<{ ticket: TicketDetail }> = ({ ticket }) =
       {open && (
         <div className="absolute right-0 top-[calc(100%+6px)] z-20 w-[300px] rounded-xl border border-line bg-surface p-4 shadow-[0_12px_32px_-8px_rgba(17,24,39,0.22)]">
           <span className="text-[11px] font-bold uppercase tracking-[0.06em] text-ink-muted">
-            Thông tin chung
+            <Trans>Thông tin chung</Trans>
           </span>
           <dl className="m-0 mt-2">
-            <Row label="Mã yêu cầu">
+            <Row label={t`Mã yêu cầu`}>
               <span className="font-mono font-bold">{code}</span>
               <button
                 type="button"
-                aria-label="Sao chép mã yêu cầu"
+                aria-label={t`Sao chép mã yêu cầu`}
                 onClick={() =>
                   void navigator.clipboard?.writeText(code).then(() => setCopied(true))
                 }
@@ -60,19 +62,23 @@ export const TicketInfoMenu: React.FC<{ ticket: TicketDetail }> = ({ ticket }) =
               >
                 <Copy className="h-3.5 w-3.5" aria-hidden />
               </button>
-              {copied && <span className="sr-only">Đã sao chép</span>}
+              {copied && (
+                <span className="sr-only">
+                  <Trans>Đã sao chép</Trans>
+                </span>
+              )}
             </Row>
-            <Row label="Loại vấn đề">{TICKET_CATEGORY[ticket.category]}</Row>
-            <Row label="Mức ảnh hưởng">
+            <Row label={t`Loại vấn đề`}>{TICKET_CATEGORY[ticket.category]}</Row>
+            <Row label={t`Mức ảnh hưởng`}>
               <span className={ticket.priority === 'HIGH' ? 'font-semibold text-danger' : ''}>
                 {TICKET_IMPACT[ticket.priority].label}
               </span>
             </Row>
-            <Row label="Gửi lúc">
+            <Row label={t`Gửi lúc`}>
               <span className="tabular-nums">{formatDateTime(ticket.createdAt)}</span>
             </Row>
-            <Row label="Phụ trách">
-              {ticket.assignedAdminId ? 'Hỗ trợ SmartCattle' : 'Chưa phân công'}
+            <Row label={t`Phụ trách`}>
+              {ticket.assignedAdminId ? t`Hỗ trợ SmartCattle` : t`Chưa phân công`}
             </Row>
           </dl>
         </div>

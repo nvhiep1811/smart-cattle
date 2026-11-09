@@ -1,12 +1,14 @@
+import { useLingui } from '@lingui/react/macro';
 import { useTenant } from './useTenant';
 
 export const useTenantQuota = () => {
+  const { t } = useLingui();
   const { subscription, currentFarm, updateUsage } = useTenant();
 
   if (!subscription) {
     return {
       hasSubscription: false,
-      planName: 'Chưa có gói cước',
+      planName: t`Chưa có gói cước`,
       maxUsers: 0,
       usedUsers: 0,
       remainingUsers: 0,

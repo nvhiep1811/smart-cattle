@@ -1,62 +1,118 @@
-import React, { useState } from 'react';
-import { ChevronLeft, MousePointerClick, Settings } from 'lucide-react';
-import { Link, useParams } from 'react-router-dom';
+import { useLingui, Trans } from '@lingui/react/macro';
+import React, { useMemo, useState } from 'react';
+import { Layers, MousePointerClick, Pencil, Plus, TriangleAlert, Wrench } from 'lucide-react';
+import { useParams } from 'react-router-dom';
+import { ActionMenu } from '@/components/ui/ActionMenu';
+import { FilterMenu, type FilterOption } from '@/components/ui/FilterMenu';
+import { GlassToolbar, glassRoundClass } from '@/components/ui/GlassToolbar';
 import { QueryState } from '@/components/ui/QueryState';
-import { useBarnOverview, useBarnSlots } from '@/hooks/queries/tenant/useBarns';
+import { useBarnHerd, useBarnOverview, useBarnSlots } from '@/hooks/queries/tenant/useBarns';
 import { useFarmSession } from '@/hooks/useFarmSession';
-import { TONE_COLOR, TONE_LABEL, kg, purposeLabel, type Tone } from '../barnLabels';
+import { lotOf, lotPalette, sheetCows, type LotInfo } from '../barnLabels';
+import { BarnCattleSheet } from '../components/BarnCattleSheet';
+import { AddCattleDialog } from '../components/AddCattleDialog';
+import { AssignTaskDialog } from '../components/AssignTaskDialog';
 import { BarnSetupDialog } from '../components/BarnSetupDialog';
-import { BarnSlotMap } from '../components/BarnSlotMap';
+import { BarnTabs } from '../components/BarnTabs';
 import { ChangeSlotDialog } from '../components/ChangeSlotDialog';
-import { CowStage } from '../components/CowStage';
+import { CowHistorySheet } from '../components/CowHistorySheet';
+import { CowPanel } from '../components/CowPanel';
 import { MoveCattleDialog } from '../components/MoveCattleDialog';
 
-// Design: "SmartCattle Cổng trang trại" · Chi tiết chuồng / Chuyển chuồng — https://claude.ai/artifact/JChZ4szwARiAswdmpKQmQN
-// The plan on the left places every animal in its slot; the right side shows the selected one, with the stage
-// reserved for its 3D hologram model. Owners move cattle between barns or to another slot.
+// Design: "SmartCattle Cổng trang trại" · BarnDetail board — https://claude.ai/artifact/JChZ4szwARiAswdmpKQmQN
+// The barn's cattle as a sheet on the left (green head band, capacity by lot, filters, rows) and the selected
+// animal on the right as an iOS grouped list. Owners move cattle between barns or to another slot.
 
-type Dialog = { kind: 'move'; targetId?: string } | { kind: 'slot' } | { kind: 'setup' } | null;
-
-const LEGEND: { tone: Tone; note: string }[] = [
-  { tone: 'ok', note: ' · từ 80' },
-  { tone: 'moderate', note: ' · 60–79 hoặc ca vừa' },
-  { tone: 'severe', note: ' · dưới 60 hoặc ca nặng' },
-];
+type Dialog =
+  | { kind: 'move'; targetId?: string }
+  | { kind: 'slot' }
+  | { kind: 'setup' }
+  | { kind: 'add' }
+  | { kind: 'assign' }
+  | { kind: 'history' }
+  | null;
 
 const BarnDetailPage: React.FC = () => {
+  const { t } = useLingui();
   const { barnId = '' } = useParams();
   const { role } = useFarmSession();
   const owner = role === 'FARM_OWNER';
   const overview = useBarnOverview();
   const slots = useBarnSlots(barnId);
+  const herd = useBarnHerd();
   const [picked, setPicked] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('all');
 
-  const summary = overview.data?.barns.find((b) => b.id === barnId);
+  const barns = overview.data?.barns ?? [];
+  const at = barns.findIndex((b) => b.id === barnId);
+  const summary = barns[at];
   const barn = slots.data;
-  const attention = summary?.attention ?? [];
-  const cattle = barn?.cattle ?? [];
-  // Keep the pick while the animal is still here; otherwise start from the most urgent one.
-  const selected =
-    cattle.find((c) => c.id === picked) ??
-    cattle.find((c) => c.id === attention[0]?.cattleId) ??
-    cattle[0] ??
-    null;
+
+  // Lot, age and intake come from the herd list; until it loads every animal reads "Chưa vào lô".
+  const herdById = useMemo(
+    () => new Map((herd.data?.cattle ?? []).map((c) => [c.id, c])),
+    [herd.data],
+  );
+  const cows = useMemo(() => {
+    if (!barn || !summary) return [];
+    const palette = lotPalette(herd.data?.lots ?? []);
+    return sheetCows(barn, summary, (id) => lotOf(palette, herdById.get(id)?.productionBatchId));
+  }, [barn, summary, herd.data, herdById]);
+
+  const attentionCount = cows.filter((c) => c.tone !== 'ok').length;
+  const free = barn ? Math.max(0, barn.capacity - barn.occupancy) : 0;
+
+  const lots = useMemo(() => {
+    const byName = new Map<string, { lot: LotInfo; count: number }>();
+    for (const c of cows) {
+      const entry = byName.get(c.lot.name) ?? { lot: c.lot, count: 0 };
+      entry.count += 1;
+      byName.set(c.lot.name, entry);
+    }
+    return [...byName.values()].sort((a, b) => b.count - a.count);
+  }, [cows]);
+
+  const filterOptions = useMemo<FilterOption<string>[]>(
+    () => [
+      { key: 'all', label: t`Tất cả bò`, icon: Layers, count: cows.length },
+      {
+        key: 'attention',
+        label: t`Cần chú ý`,
+        icon: TriangleAlert,
+        count: attentionCount,
+        countClassName: attentionCount > 0 ? 'text-[#b45309]' : undefined,
+      },
+      ...lots.map(({ lot, count }) => ({
+        key: `lot:${lot.name}`,
+        label: lot.name,
+        swatch: lot.color[0],
+        count,
+      })),
+    ],
+    [cows.length, attentionCount, lots, t],
+  );
+
+  // Keep the pick while the animal is still here; otherwise start from the most urgent one (rows sort worst first).
+  const selected = cows.find((c) => c.cow.id === picked) ?? cows[0] ?? null;
   const slotted = barn != null && barn.layout.layoutType !== 'GROUP';
-  const isolation = overview.data?.barns.find(
+  const isolation = barns.find(
     (b) =>
       b.layout.purpose === 'ISOLATION' &&
       b.status === 'ACTIVE' &&
       b.occupancy < b.capacity &&
       b.id !== barnId,
   );
-  const selectedAttention = attention.find((a) => a.cattleId === selected?.id);
+  const flagged = summary?.attention.some((a) => a.cattleId === selected?.cow.id) ?? false;
+  const detail = selected ? herdById.get(selected.cow.id) : undefined;
 
   return (
     <section
-      aria-label={summary?.name ?? 'Chuồng'}
-      className="flex h-full min-h-0 flex-col gap-4 bg-ground px-4 pb-6 pt-5 sm:px-7"
+      aria-label={summary?.name ?? t`Chuồng`}
+      className="flex h-full min-h-0 flex-col bg-ground"
     >
+      <BarnTabs current={false} />
       <QueryState
         isLoading={slots.isLoading || overview.isLoading}
         error={slots.error ?? overview.error}
@@ -66,121 +122,135 @@ const BarnDetailPage: React.FC = () => {
         }}
       >
         {barn && summary && (
-          <>
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <div className="flex min-w-0 flex-col gap-1">
-                <Link
-                  to="/app/barns"
-                  className="inline-flex w-fit items-center gap-1 text-xs font-bold leading-4 text-ink-muted no-underline hover:text-ink focus-visible:outline-2 focus-visible:outline-focus"
-                >
-                  <ChevronLeft className="h-3.5 w-3.5" aria-hidden />
-                  Chuồng trại
-                </Link>
-                <div className="flex items-baseline gap-2.5">
-                  <h1 className="m-0 truncate text-[22px] font-black leading-7 tracking-[-0.02em] text-ink">
-                    {barn.name}
-                  </h1>
-                  {purposeLabel(barn.layout.purpose) && (
-                    <span className="text-sm leading-5 text-ink-muted">
-                      {purposeLabel(barn.layout.purpose)}
+          <div className="flex min-h-0 flex-1 flex-col">
+            <GlassToolbar
+              label={t`Công cụ chuồng`}
+              query={query}
+              onQuery={setQuery}
+              searchLabel={t`Tìm mã bò`}
+              hidden={false}
+              stuck={false}
+              onReveal={() => undefined}
+              filter={
+                <FilterMenu
+                  variant="glass"
+                  label={t`Lọc bò`}
+                  align="left"
+                  value={filter}
+                  allKey="all"
+                  onChange={setFilter}
+                  options={filterOptions}
+                />
+              }
+              actions={
+                <>
+                  <span className="hidden text-[13px] font-semibold text-ink-muted sm:inline">
+                    <strong className="text-ink">{barn.occupancy}</strong>/{barn.capacity} {t`con`}{' '}
+                    ·{' '}
+                    <span className={free ? 'text-ink-muted' : 'text-[#b45309]'}>
+                      {free ? t`còn ${free} chỗ` : t`đã đầy`}
                     </span>
+                  </span>
+                  {owner && (
+                    <ActionMenu
+                      label={t`Thao tác chuồng`}
+                      icon={Wrench}
+                      triggerClassName={glassRoundClass}
+                      items={[
+                        {
+                          key: 'add',
+                          label: t`Thêm bò`,
+                          icon: Plus,
+                          onSelect: () => setDialog({ kind: 'add' }),
+                          primary: true,
+                        },
+                        {
+                          key: 'edit',
+                          label: t`Sửa chuồng`,
+                          icon: Pencil,
+                          onSelect: () => setDialog({ kind: 'setup' }),
+                        },
+                      ]}
+                    />
                   )}
+                </>
+              }
+            />
+            <div className="grid min-h-0 flex-1 gap-4 px-4 pb-4 lg:grid-cols-[minmax(0,1fr)_400px]">
+              <BarnCattleSheet
+                barn={barn}
+                cows={cows}
+                query={query}
+                filter={filter}
+                onFilterChange={setFilter}
+                selectedId={selected?.cow.id ?? null}
+                onSelect={setPicked}
+                position={{
+                  index: at,
+                  total: barns.length,
+                  prevId: barns[at - 1]?.id,
+                  nextId: barns[at + 1]?.id,
+                }}
+                onEdit={owner ? () => setDialog({ kind: 'setup' }) : undefined}
+                onAdd={owner ? () => setDialog({ kind: 'add' }) : undefined}
+              />
+              {selected ? (
+                <CowPanel
+                  sheet={selected}
+                  ageMonths={detail?.estimatedAgeMonths}
+                  entryDate={detail?.entryDate}
+                  onAssign={owner ? () => setDialog({ kind: 'assign' }) : undefined}
+                  onHistory={() => setDialog({ kind: 'history' })}
+                  onMove={owner ? () => setDialog({ kind: 'move' }) : undefined}
+                  onChangeSlot={owner && slotted ? () => setDialog({ kind: 'slot' }) : undefined}
+                  onIsolate={
+                    owner && flagged && isolation
+                      ? () => setDialog({ kind: 'move', targetId: isolation.id })
+                      : undefined
+                  }
+                />
+              ) : (
+                <div className="flex min-h-[240px] flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-line-strong text-center">
+                  <MousePointerClick className="h-6 w-6 text-ink-muted" aria-hidden />
+                  <p className="m-0 text-[13px] text-ink-muted">
+                    <Trans>Chuồng chưa có bò.</Trans>
+                  </p>
                 </div>
-                <span className="text-xs leading-4 text-ink-muted tabular-nums">
-                  {barn.occupancy}/{barn.capacity} con ·{' '}
-                  {slotted
-                    ? `${barn.layout.rowCount} dãy × ${barn.layout.slotsPerRow} ô`
-                    : 'Nhốt chung'}{' '}
-                  · cân TB {kg(summary.averageWeightKg)} · {attention.length} con cần chú ý ·{' '}
-                  {summary.careDueToday} việc hôm nay
-                </span>
-              </div>
-              {owner && (
-                <button
-                  type="button"
-                  onClick={() => setDialog({ kind: 'setup' })}
-                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[10px] border border-line-strong bg-surface px-3 text-[13px] font-bold text-ink hover:bg-surface-sunken focus-visible:outline-2 focus-visible:outline-focus"
-                >
-                  <Settings className="h-4 w-4" aria-hidden />
-                  Thiết lập chuồng
-                </button>
               )}
             </div>
-
-            <div className="grid min-h-0 flex-1 gap-5 lg:grid-cols-[minmax(340px,auto)_minmax(0,1fr)]">
-              <section
-                aria-label={`Sơ đồ ${barn.name}`}
-                className="flex min-h-0 max-w-full flex-col gap-3 rounded-[18px] border border-line bg-surface p-4 lg:max-w-[min(760px,52vw)]"
-              >
-                <div className="flex items-baseline justify-between gap-3">
-                  <h2 className="m-0 text-sm font-extrabold leading-5 text-ink">Sơ đồ chuồng</h2>
-                  <span className="text-xs leading-4 text-ink-muted">
-                    Bấm một con để xem chi tiết
-                  </span>
-                </div>
-                <div
-                  tabIndex={0}
-                  aria-label="Các ô trong chuồng"
-                  className="-mr-2 min-h-0 flex-1 overflow-auto pr-2 focus-visible:outline-2 focus-visible:outline-focus"
-                >
-                  <BarnSlotMap
-                    barn={barn}
-                    attention={attention}
-                    selectedId={selected?.id ?? null}
-                    onSelect={setPicked}
-                  />
-                </div>
-                <div className="flex flex-wrap gap-x-3.5 gap-y-1.5 text-[11px] leading-[14px] text-ink-muted">
-                  {LEGEND.map(({ tone, note }) => (
-                    <span
-                      key={tone}
-                      className={`${TONE_COLOR[tone]} inline-flex items-center gap-1.5`}
-                    >
-                      <span aria-hidden className="h-2 w-2 rounded-full bg-[var(--c)]" />
-                      {TONE_LABEL[tone]}
-                      {note}
-                    </span>
-                  ))}
-                </div>
-              </section>
-
-              <div className="min-h-0 overflow-y-auto">
-                {selected ? (
-                  <CowStage
-                    cow={selected}
-                    barnName={barn.name}
-                    attention={selectedAttention}
-                    onMove={owner ? () => setDialog({ kind: 'move' }) : undefined}
-                    onChangeSlot={owner && slotted ? () => setDialog({ kind: 'slot' }) : undefined}
-                    onIsolate={
-                      owner && selectedAttention && isolation
-                        ? () => setDialog({ kind: 'move', targetId: isolation.id })
-                        : undefined
-                    }
-                  />
-                ) : (
-                  <div className="flex h-full min-h-[240px] flex-col items-center justify-center gap-2 rounded-[18px] border border-dashed border-line-strong text-center">
-                    <MousePointerClick className="h-6 w-6 text-ink-muted" aria-hidden />
-                    <p className="m-0 text-[13px] text-ink-muted">Chuồng chưa có bò.</p>
-                  </div>
-                )}
-              </div>
-            </div>
-          </>
+          </div>
         )}
       </QueryState>
 
-      {dialog?.kind === 'move' && selected && summary && overview.data && (
+      {dialog?.kind === 'move' && selected && summary && (
         <MoveCattleDialog
-          cow={selected}
+          cow={selected.cow}
           from={summary}
-          barns={overview.data.barns}
+          barns={barns}
           initialTargetId={dialog.targetId}
           onClose={() => setDialog(null)}
         />
       )}
       {dialog?.kind === 'slot' && selected && barn && (
-        <ChangeSlotDialog cow={selected} barn={barn} onClose={() => setDialog(null)} />
+        <ChangeSlotDialog cow={selected.cow} barn={barn} onClose={() => setDialog(null)} />
+      )}
+      {dialog?.kind === 'add' && barn && (
+        <AddCattleDialog barn={barn} lots={herd.data?.lots ?? []} onClose={() => setDialog(null)} />
+      )}
+      {dialog?.kind === 'assign' && selected && barn && (
+        <AssignTaskDialog
+          cowCode={selected.cow.code}
+          barnName={barn.name}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === 'history' && selected && (
+        <CowHistorySheet
+          cattleId={selected.cow.id}
+          code={selected.cow.code}
+          barns={barns}
+          onClose={() => setDialog(null)}
+        />
       )}
       {dialog?.kind === 'setup' && summary && (
         <BarnSetupDialog barn={summary} onClose={() => setDialog(null)} />

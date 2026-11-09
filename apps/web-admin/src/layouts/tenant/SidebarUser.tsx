@@ -1,14 +1,17 @@
+import { msg } from '@lingui/core/macro';
+import { useLingui } from '@lingui/react/macro';
 import { LogOut } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useFarmSession } from '@/hooks/useFarmSession';
 
-const ROLE_LABEL = { FARM_OWNER: 'Chủ trại', FIELD_WORKER: 'Nhân viên' } as const;
+const ROLE_LABEL = { FARM_OWNER: msg`Chủ trại`, FIELD_WORKER: msg`Nhân viên` } as const;
 
 export const SidebarUser = () => {
   const { user, logout } = useAuth();
   const { role } = useFarmSession();
   const navigate = useNavigate();
+  const { t } = useLingui();
   if (!user) return null;
   const initials = user.fullName
     .split(/\s+/)
@@ -31,13 +34,13 @@ export const SidebarUser = () => {
           {user.fullName}
         </span>
         <span className="text-[11px] leading-[14px] text-white/78">
-          {role ? ROLE_LABEL[role] : ''}
+          {role ? t(ROLE_LABEL[role]) : ''}
         </span>
       </span>
       <button
         type="button"
-        aria-label="Đăng xuất"
-        title="Đăng xuất"
+        aria-label={t`Đăng xuất`}
+        title={t`Đăng xuất`}
         onClick={async () => {
           await logout();
           navigate('/login', { replace: true });

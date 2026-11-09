@@ -1,11 +1,13 @@
+import { useLingui, Trans } from '@lingui/react/macro';
+import { t } from '@lingui/core/macro';
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { closeDialog } from '@/components/ui/dialogActions';
-import { History } from 'lucide-react';
+import { History, Layers } from 'lucide-react';
 import { ApiError } from '@/api/http';
 import type { BarnSummary, SlotCattle } from '@/api/tenant/barns';
-import { useMoveCattle } from '@/hooks/queries/tenant/useBarns';
+import { useBarnHerd, useMoveCattle } from '@/hooks/queries/tenant/useBarns';
 import { purposeLabel } from '../barnLabels';
 import { SlotPicker } from './SlotPicker';
 
@@ -27,13 +29,13 @@ const localNow = () => {
 };
 
 const errorText = (error: unknown) => {
-  if (!(error instanceof ApiError)) return 'Không chuyển được. Kiểm tra kết nối rồi thử lại.';
-  if (error.status === 403) return 'Chỉ chủ trại được chuyển bò.';
+  if (!(error instanceof ApiError)) return t`Không chuyển được. Kiểm tra kết nối rồi thử lại.`;
+  if (error.status === 403) return t`Chỉ chủ trại được chuyển bò.`;
   if (error.status === 409)
-    return 'Chuồng đích vừa đầy hoặc ô vừa có bò khác. Chọn lại rồi thử lần nữa.';
+    return t`Chuồng đích vừa đầy hoặc ô vừa có bò khác. Chọn lại rồi thử lần nữa.`;
   if (error.status === 400)
-    return 'Thời điểm phải sau lần nhập trại hoặc lần chuyển gần nhất, không ở tương lai; ô phải nằm trong chuồng.';
-  return 'Không chuyển được. Thử lại sau.';
+    return t`Thời điểm phải sau lần nhập trại hoặc lần chuyển gần nhất, không ở tương lai; ô phải nằm trong chuồng.`;
+  return t`Không chuyển được. Thử lại sau.`;
 };
 
 /** Moves one animal to another barn, with the time, an optional slot and a required reason. */
@@ -44,7 +46,9 @@ export const MoveCattleDialog: React.FC<MoveCattleDialogProps> = ({
   initialTargetId,
   onClose,
 }) => {
+  const { t } = useLingui();
   const move = useMoveCattle();
+  const herd = useBarnHerd();
   const [targetId, setTargetId] = useState<string | null>(initialTargetId ?? null);
   const [movedAt, setMovedAt] = useState(localNow);
   const [pickSlot, setPickSlot] = useState(false);
@@ -52,6 +56,24 @@ export const MoveCattleDialog: React.FC<MoveCattleDialogProps> = ({
   const [reason, setReason] = useState('');
 
   const target = barns.find((b) => b.id === targetId) ?? null;
+  // One lot, one barn: the target barn's lot takes the animal; isolation keeps it in its own lot.
+  const lots = herd.data?.lots ?? [];
+  const lotIn = (barnId: string) => lots.find((l) => l.status === 'ACTIVE' && l.barnId === barnId);
+  const currentId = herd.data?.cattle.find((c) => c.id === cow.id)?.productionBatchId ?? null;
+  const current = lots.find((l) => l.id === currentId);
+  const isolation = (b: BarnSummary) => b.layout.purpose === 'ISOLATION';
+  const nextLot = target && !isolation(target) ? lotIn(target.id) : undefined;
+  const lotLine = !target
+    ? null
+    : isolation(target)
+      ? current && t`Vẫn thuộc ${current.name} trong lúc cách ly`
+      : nextLot
+        ? nextLot.id === currentId
+          ? null
+          : t`Vào ${nextLot.name}`
+        : current?.barnId
+          ? t`Rời ${current.name}`
+          : null;
   const slotted = target != null && target.layout.layoutType !== 'GROUP';
   const canSave =
     target != null &&
@@ -86,11 +108,15 @@ export const MoveCattleDialog: React.FC<MoveCattleDialogProps> = ({
 
   return (
     <Dialog
-      title={<>Chuyển bò {cow.code} sang chuồng khác</>}
+      title={
+        <>
+          <Trans>Chuyển bò</Trans> {cow.code} <Trans>sang chuồng khác</Trans>
+        </>
+      }
       description={
         <>
-          Đang ở {from.name}
-          {cow.slotNo != null && ` · ô ${cow.slotNo}`}
+          <Trans>Đang ở</Trans> {from.name}
+          {cow.slotNo != null && t` · ô ${cow.slotNo}`}
         </>
       }
       onClose={onClose}
@@ -107,21 +133,23 @@ export const MoveCattleDialog: React.FC<MoveCattleDialogProps> = ({
             </p>
           )}
           <Button variant="secondary" size="compact" onClick={closeDialog}>
-            Huỷ
+            <Trans>Huỷ</Trans>
           </Button>
           <Button type="submit" variant="brand" size="compact" disabled={!canSave}>
             {move.isPending
-              ? 'Đang chuyển…'
+              ? t`Đang chuyển…`
               : target
-                ? `Chuyển sang ${target.name}`
-                : 'Chọn chuồng đích'}
+                ? t`Chuyển sang ${target.name}`
+                : t`Chọn chuồng đích`}
           </Button>
         </div>
       }
     >
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 py-5">
         <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
-          <legend className="mb-2 p-0 text-xs font-bold leading-4">Chuồng đích</legend>
+          <legend className="mb-2 p-0 text-xs font-bold leading-4">
+            <Trans>Chuồng đích</Trans>
+          </legend>
           <div className="grid grid-cols-2 gap-2">
             {barns.map((b) => {
               const here = b.id === from.id;
@@ -130,11 +158,11 @@ export const MoveCattleDialog: React.FC<MoveCattleDialogProps> = ({
               const blocked = here || full || inactive;
               const on = b.id === targetId;
               const note = here
-                ? 'Đang ở chuồng này'
+                ? t`Đang ở chuồng này`
                 : inactive
-                  ? 'Ngừng dùng'
+                  ? t`Ngừng dùng`
                   : full
-                    ? 'Đã đầy'
+                    ? t`Đã đầy`
                     : null;
               return (
                 <label
@@ -161,21 +189,30 @@ export const MoveCattleDialog: React.FC<MoveCattleDialogProps> = ({
                   </span>
                   <span className="flex items-center justify-between gap-2 text-xs leading-4 text-ink-muted">
                     <span className="truncate">
-                      {note ?? purposeLabel(b.layout.purpose) ?? 'Chưa đặt mục đích'}
+                      {note ??
+                        (isolation(b) ? null : lotIn(b.id)?.name) ??
+                        purposeLabel(b.layout.purpose) ??
+                        t`Chưa đặt mục đích`}
                     </span>
                     <span className="shrink-0 font-bold tabular-nums">
-                      {b.occupancy}/{b.capacity} con
+                      {b.occupancy}/{b.capacity} {t`con`}
                     </span>
                   </span>
                 </label>
               );
             })}
           </div>
+          {lotLine && (
+            <p className="m-0 flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
+              <Layers className="h-3.5 w-3.5" aria-hidden />
+              {lotLine}
+            </p>
+          )}
         </fieldset>
 
         <div className="flex flex-col gap-1.5">
           <label htmlFor="moved-at" className="text-xs font-bold leading-4">
-            Thời điểm chuyển
+            <Trans>Thời điểm chuyển</Trans>
           </label>
           <input
             id="moved-at"
@@ -190,11 +227,13 @@ export const MoveCattleDialog: React.FC<MoveCattleDialogProps> = ({
 
         {slotted && target && (
           <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
-            <legend className="mb-2 p-0 text-xs font-bold leading-4">Ô trong chuồng mới</legend>
+            <legend className="mb-2 p-0 text-xs font-bold leading-4">
+              <Trans>Ô trong chuồng mới</Trans>
+            </legend>
             <div className="grid w-60 grid-cols-2 gap-1 rounded-xl bg-surface-sunken p-1">
               {[
-                { key: false, label: 'Tự xếp' },
-                { key: true, label: 'Chọn ô' },
+                { key: false, label: t`Tự xếp` },
+                { key: true, label: t`Chọn ô` },
               ].map((o) => (
                 <label
                   key={o.label}
@@ -218,7 +257,7 @@ export const MoveCattleDialog: React.FC<MoveCattleDialogProps> = ({
             {pickSlot ? (
               <div className="max-h-48 overflow-y-auto rounded-xl border border-line p-3">
                 <SlotPicker
-                  label={`Ô trong ${target.name}`}
+                  label={t`Ô trong ${target.name}`}
                   rowCount={target.layout.rowCount ?? 1}
                   slotsPerRow={target.layout.slotsPerRow ?? target.capacity}
                   occupied={target.occupiedSlots}
@@ -227,14 +266,18 @@ export const MoveCattleDialog: React.FC<MoveCattleDialogProps> = ({
                 />
               </div>
             ) : (
-              <p className="m-0 text-xs leading-4 text-ink-muted">Bò vào ô trống có số nhỏ nhất.</p>
+              <p className="m-0 text-xs leading-4 text-ink-muted">
+                <Trans>Bò vào ô trống có số nhỏ nhất.</Trans>
+              </p>
             )}
           </fieldset>
         )}
 
         <div className="flex flex-col gap-1.5">
           <label htmlFor="move-reason" className="text-xs font-bold leading-4">
-            Lý do <span className="text-danger">*</span>
+            <Trans>
+              Lý do <span className="text-danger">*</span>
+            </Trans>
           </label>
           <textarea
             id="move-reason"
@@ -243,15 +286,18 @@ export const MoveCattleDialog: React.FC<MoveCattleDialogProps> = ({
             rows={3}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
-            placeholder="Ví dụ: Sốt cao, cách ly chờ thú y khám."
+            placeholder={t`Ví dụ: Sốt cao, cách ly chờ thú y khám.`}
             className="resize-none rounded-[10px] border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-placeholder focus:border-focus focus:outline-none focus:ring-2 focus:ring-focus/25"
           />
         </div>
 
         <p className="m-0 flex items-start gap-2 text-xs leading-4 text-ink-muted">
           <History className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
-          Lịch sử của con bò lưu chuồng cũ, chuồng mới, thời điểm và lý do. Mỗi lần chỉ chuyển được
-          một con.
+
+          <Trans>
+            Lịch sử của con bò lưu chuồng cũ, chuồng mới, thời điểm và lý do. Mỗi lần chỉ chuyển
+            được một con.
+          </Trans>
         </p>
       </div>
     </Dialog>

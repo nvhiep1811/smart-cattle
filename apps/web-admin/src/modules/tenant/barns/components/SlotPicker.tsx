@@ -1,3 +1,4 @@
+import { useLingui, Trans } from '@lingui/react/macro';
 import React from 'react';
 
 interface SlotPickerProps {
@@ -22,6 +23,7 @@ export const SlotPicker: React.FC<SlotPickerProps> = ({
   current,
   label,
 }) => {
+  const { t } = useLingui();
   const taken = new Set(occupied);
   return (
     <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0">
@@ -29,7 +31,7 @@ export const SlotPicker: React.FC<SlotPickerProps> = ({
       {Array.from({ length: rowCount }, (_, row) => (
         <div key={row} className="flex items-start gap-2">
           <span className="w-12 shrink-0 pt-1.5 text-[11px] font-bold leading-4 text-ink-muted">
-            Dãy {row + 1}
+            <Trans>Dãy</Trans> {row + 1}
           </span>
           <div className="flex min-w-0 flex-1 flex-wrap gap-1">
             {Array.from({ length: slotsPerRow }, (_, i) => {
@@ -40,7 +42,7 @@ export const SlotPicker: React.FC<SlotPickerProps> = ({
               return (
                 <label
                   key={slot}
-                  title={own ? 'Ô đang ở' : blocked ? 'Đã có bò' : `Ô ${slot}`}
+                  title={own ? t`Ô đang ở` : blocked ? t`Đã có bò` : t`Ô ${slot}`}
                   className={`flex h-7 min-w-9 items-center justify-center rounded-md border px-1 font-mono text-[11px] font-bold tabular-nums has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-focus ${
                     on
                       ? 'border-brand bg-brand text-on-brand'

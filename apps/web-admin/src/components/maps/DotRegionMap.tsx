@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import React from 'react';
 import worldMap from '@/assets/maps/world-dots.png';
 import vnMap from '@/assets/maps/vn-dots.png';
@@ -25,6 +26,7 @@ export const DotRegionMap: React.FC<DotRegionMapProps> = ({
   unit,
   height = 320,
 }) => {
+  const { t } = useLingui();
   const positions = scope === 'world' ? WORLD_POSITIONS : VN_POSITIONS;
   const aspect = scope === 'world' ? 1100 / 520 : 520 / 1029;
   const max = Math.max(1, ...points.map((p) => p.value));
@@ -41,7 +43,7 @@ export const DotRegionMap: React.FC<DotRegionMapProps> = ({
       >
         <img
           src={scope === 'world' ? worldMap : vnMap}
-          alt={scope === 'world' ? 'Bản đồ thế giới' : 'Bản đồ Việt Nam'}
+          alt={scope === 'world' ? t`Bản đồ thế giới` : t`Bản đồ Việt Nam`}
           className="absolute inset-0 w-full h-full"
         />
         {/* Largest first so smaller neighbours stay visible on top. */}

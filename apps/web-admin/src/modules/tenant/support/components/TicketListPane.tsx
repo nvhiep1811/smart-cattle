@@ -1,3 +1,4 @@
+import { useLingui, Trans } from '@lingui/react/macro';
 import React from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Plus } from 'lucide-react';
@@ -37,12 +38,16 @@ const Row = ({
       <span className="truncate text-sm font-semibold text-ink">{ticket.title}</span>
       <span className="flex flex-wrap items-center gap-1.5">
         <TicketStatusBadge status={ticket.status} />
-        {ticket.status === 'RESOLVED' && <Badge tone="warning">Chờ bạn xác nhận</Badge>}
+        {ticket.status === 'RESOLVED' && (
+          <Badge tone="warning">
+            <Trans>Chờ bạn xác nhận</Trans>
+          </Badge>
+        )}
         {ticket.status !== 'RESOLVED' &&
           ticket.status !== 'CLOSED' &&
           ticket.lastMessageBy === 'ADMIN' && (
             <Badge tone="brand" dot>
-              Có phản hồi mới
+              <Trans>Có phản hồi mới</Trans>
             </Badge>
           )}
       </span>
@@ -51,6 +56,7 @@ const Row = ({
 );
 
 const QuotaBar = () => {
+  const { t } = useLingui();
   const { data: quota } = useTicketQuota();
   if (!quota) return null;
   const left = Math.max(0, quota.activeLimit - quota.activeCount);
@@ -61,13 +67,14 @@ const QuotaBar = () => {
           <span className="tabular-nums">
             {quota.activeCount}/{quota.activeLimit}
           </span>{' '}
-          yêu cầu đang mở
+          <Trans>yêu cầu đang mở</Trans>
         </span>
         <span className="text-ink-muted">
-          {left > 0 ? `Mở thêm được ${left}` : 'Đã đủ giới hạn'}
-          {' · '}còn{' '}
+          {left > 0 ? t`Mở thêm được ${left}` : t`Đã đủ giới hạn`}
+          {' · '}
+          <Trans>còn</Trans>{' '}
           <span className="tabular-nums">{Math.max(0, quota.dailyLimit - quota.createdToday)}</span>{' '}
-          lượt hôm nay
+          <Trans>lượt hôm nay</Trans>
         </span>
       </span>
       <span aria-hidden className="h-1.5 overflow-hidden rounded-full bg-surface-sunken">
@@ -82,6 +89,7 @@ const QuotaBar = () => {
 
 /** Left pane: create button, quota, open/closed filter and the member's tickets. */
 export const TicketListPane: React.FC<{ selectedId?: string }> = ({ selectedId }) => {
+  const { t } = useLingui();
   const [params, setParams] = useSearchParams();
   const scope = readScope(params);
   const q = params.get('q') ?? '';
@@ -104,20 +112,22 @@ export const TicketListPane: React.FC<{ selectedId?: string }> = ({ selectedId }
 
   return (
     <section
-      aria-label="Yêu cầu của tôi"
+      aria-label={t`Yêu cầu của tôi`}
       className="flex h-full min-h-0 flex-col border-r border-line bg-surface"
     >
       <div className="flex items-center justify-between gap-3 px-5 pb-3 pt-4">
-        <h1 className="m-0 text-lg font-extrabold tracking-[-0.01em] text-ink">Yêu cầu hỗ trợ</h1>
+        <h1 className="m-0 text-lg font-extrabold tracking-[-0.01em] text-ink">
+          <Trans>Yêu cầu hỗ trợ</Trans>
+        </h1>
         {full ? (
           <Button
             variant="brand"
             size="sm"
             disabled
-            title="Đã đạt giới hạn tạo yêu cầu"
+            title={t`Đã đạt giới hạn tạo yêu cầu`}
             icon={<Plus className="h-4 w-4" />}
           >
-            Tạo yêu cầu
+            <Trans>Tạo yêu cầu</Trans>
           </Button>
         ) : (
           <Link
@@ -125,14 +135,15 @@ export const TicketListPane: React.FC<{ selectedId?: string }> = ({ selectedId }
             className="inline-flex items-center gap-1.5 rounded-xl bg-brand px-4 py-2.5 text-xs font-bold text-on-brand no-underline hover:bg-brand-hover"
           >
             <Plus className="h-4 w-4" aria-hidden />
-            Tạo yêu cầu
+
+            <Trans>Tạo yêu cầu</Trans>
           </Link>
         )}
       </div>
       <QuotaBar />
       <div
         role="tablist"
-        aria-label="Lọc yêu cầu"
+        aria-label={t`Lọc yêu cầu`}
         className="flex gap-2 border-b border-line px-5 pb-3"
       >
         {(['open', 'closed'] as const).map((key) => (
@@ -148,20 +159,22 @@ export const TicketListPane: React.FC<{ selectedId?: string }> = ({ selectedId }
                 : 'border-line-strong text-ink-muted hover:text-ink'
             }`}
           >
-            {key === 'open' ? 'Đang mở' : 'Đã đóng'} ·{' '}
+            {key === 'open' ? t`Đang mở` : t`Đã đóng`} ·{' '}
             <span className="tabular-nums">{counts[key]}</span>
           </button>
         ))}
       </div>
       {q && (
         <p className="m-0 border-b border-line px-5 py-2 text-xs text-ink-muted">
-          Kết quả cho “{q}” ·{' '}
-          <Link
-            to={{ search: scope === 'closed' ? '?scope=closed' : '' }}
-            className="font-semibold text-brand-ink"
-          >
-            Bỏ lọc
-          </Link>
+          <Trans>
+            Kết quả cho “{q}” ·{' '}
+            <Link
+              to={{ search: scope === 'closed' ? '?scope=closed' : '' }}
+              className="font-semibold text-brand-ink"
+            >
+              Bỏ lọc
+            </Link>
+          </Trans>
         </p>
       )}
       <div className="min-h-0 flex-1 overflow-y-auto">
@@ -173,10 +186,10 @@ export const TicketListPane: React.FC<{ selectedId?: string }> = ({ selectedId }
           empty={
             scope === 'open'
               ? {
-                  title: 'Chưa có yêu cầu nào đang mở',
-                  description: 'Gặp vấn đề? Bấm “Tạo yêu cầu” để gửi cho bộ phận hỗ trợ.',
+                  title: t`Chưa có yêu cầu nào đang mở`,
+                  description: t`Gặp vấn đề? Bấm “Tạo yêu cầu” để gửi cho bộ phận hỗ trợ.`,
                 }
-              : { title: 'Chưa có yêu cầu đã đóng' }
+              : { title: t`Chưa có yêu cầu đã đóng` }
           }
         >
           <ul className="m-0 list-none p-0">
@@ -198,7 +211,7 @@ export const TicketListPane: React.FC<{ selectedId?: string }> = ({ selectedId }
                 onClick={() => void query.fetchNextPage()}
                 disabled={query.isFetchingNextPage}
               >
-                {query.isFetchingNextPage ? 'Đang tải…' : 'Xem thêm'}
+                {query.isFetchingNextPage ? t`Đang tải…` : t`Xem thêm`}
               </Button>
             </div>
           )}

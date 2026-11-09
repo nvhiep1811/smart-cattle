@@ -219,7 +219,7 @@ export interface components {
   schemas: {
     IntentRequest: ({
       /**
-       * @description VACCINATION_EVIDENCE requires a tenant-owned execution session as parentId and JPEG/PNG; no draft or platform-admin access.
+       * @description VACCINATION_EVIDENCE requires a tenant-owned execution session as parentId and JPEG/PNG; no draft or platform-admin access. WORK_TASK_EVIDENCE requires the caller's own open work task (PLANNED or IN_PROGRESS, not handed in) as parentId and JPEG/PNG; it is bound with POST /work-tasks/{id}/evidence-files and read by the assignee or a farm owner.
        * @enum {string}
        */
       purpose:
@@ -228,7 +228,8 @@ export interface components {
         | 'SUPPORT_TICKET_MESSAGE'
         | 'SUPPORT_CONVERSATION_CREATE'
         | 'SUPPORT_TICKET_CREATE'
-        | 'VACCINATION_EVIDENCE';
+        | 'VACCINATION_EVIDENCE'
+        | 'WORK_TASK_EVIDENCE';
       /** Format: uuid */
       parentId?: string | null;
       /** Format: uuid */

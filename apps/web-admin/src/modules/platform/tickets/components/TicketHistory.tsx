@@ -1,3 +1,6 @@
+import { t as tr } from '@lingui/core/macro';
+import { t } from '@lingui/core/macro';
+import { useLingui, Trans } from '@lingui/react/macro';
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { CheckCircle2, ChevronLeft, Clock, History, Lock } from 'lucide-react';
@@ -51,14 +54,14 @@ const CloseReason: React.FC<{ reason: TicketSummary['closeReason'] }> = ({ reaso
   );
 };
 
-const HEADERS = [
-  'Mã',
-  'Đơn',
-  'Trang trại · Khách',
-  'Cách đóng',
-  'Đánh giá',
-  'Đóng lúc',
-  'Xử lý trong',
+const headers = () => [
+  t`Mã`,
+  t`Đơn`,
+  t`Trang trại · Khách`,
+  t`Cách đóng`,
+  t`Đánh giá`,
+  t`Đóng lúc`,
+  t`Xử lý trong`,
 ];
 
 interface TicketHistoryProps {
@@ -72,6 +75,7 @@ interface TicketHistoryProps {
  * cover the whole period rather than the page on screen; a search narrows only the table.
  */
 export const TicketHistory: React.FC<TicketHistoryProps> = ({ filters, onFiltersChange }) => {
+  const { t } = useLingui();
   const navigate = useNavigate();
   const query = historyQuery(filters);
   const [page, setPage] = useState(0);
@@ -94,14 +98,14 @@ export const TicketHistory: React.FC<TicketHistoryProps> = ({ filters, onFilters
   const searching = query.q !== undefined;
 
   const headline = [
-    { value: s ? String(s.closedCount) : '—', label: 'đơn đã đóng' },
+    { value: s ? String(s.closedCount) : '—', label: t`đơn đã đóng` },
     {
       value: s?.avgRating != null ? `${s.avgRating.toFixed(1).replace('.', ',')} ★` : '—',
-      label: 'đánh giá trung bình',
+      label: t`đánh giá trung bình`,
     },
     {
       value: s?.avgHandleMinutes != null ? formatDuration(s.avgHandleMinutes * 60_000) : '—',
-      label: 'xử lý trung bình',
+      label: t`xử lý trung bình`,
     },
   ];
   const countFor = (key: (typeof CLOSE_FILTERS)[number]['key']) =>
@@ -111,7 +115,7 @@ export const TicketHistory: React.FC<TicketHistoryProps> = ({ filters, onFilters
 
   return (
     <section
-      aria-label="Lịch sử đơn hỗ trợ"
+      aria-label={t`Lịch sử đơn hỗ trợ`}
       className="flex h-full min-w-0 min-h-0 flex-1 flex-col overflow-hidden bg-surface"
     >
       <div className="flex shrink-0 flex-wrap items-end justify-between gap-6 px-6 pt-4">
@@ -121,13 +125,14 @@ export const TicketHistory: React.FC<TicketHistoryProps> = ({ filters, onFilters
             className="inline-flex w-fit items-center gap-1 text-[13px] text-ink-muted no-underline hover:text-ink"
           >
             <ChevronLeft className="h-4 w-4" aria-hidden />
-            Đơn hỗ trợ
+
+            <Trans>Đơn hỗ trợ</Trans>
           </Link>
           <h1 className="m-0 text-2xl font-extrabold tracking-[-0.02em] text-ink">
-            Lịch sử đơn hỗ trợ
+            <Trans>Lịch sử đơn hỗ trợ</Trans>
           </h1>
           <p className="m-0 text-sm text-ink-muted">
-            Các đơn đã đóng, chỉ để xem lại. Bấm một đơn để mở toàn bộ trao đổi.
+            <Trans>Các đơn đã đóng, chỉ để xem lại. Bấm một đơn để mở toàn bộ trao đổi.</Trans>
           </p>
         </div>
         <dl className="m-0 flex items-center gap-5">
@@ -146,7 +151,7 @@ export const TicketHistory: React.FC<TicketHistoryProps> = ({ filters, onFilters
       </div>
 
       <div className="mx-6 mt-4 flex shrink-0 items-center justify-between gap-4 border-b border-line">
-        <div role="tablist" aria-label="Cách đóng" className="flex gap-6">
+        <div role="tablist" aria-label={t`Cách đóng`} className="flex gap-6">
           {CLOSE_FILTERS.map((f) => {
             const on = filters.close === f.key;
             const count = searching ? null : countFor(f.key);
@@ -176,7 +181,7 @@ export const TicketHistory: React.FC<TicketHistoryProps> = ({ filters, onFilters
           })}
         </div>
         <Select
-          aria-label="Khoảng thời gian"
+          aria-label={t`Khoảng thời gian`}
           variant="ghost"
           size="sm"
           align="end"
@@ -196,14 +201,17 @@ export const TicketHistory: React.FC<TicketHistoryProps> = ({ filters, onFilters
           isEmpty={tickets.length === 0}
           empty={
             searching
-              ? { title: 'Không có đơn khớp', description: `Không tìm thấy “${filters.q.trim()}”.` }
-              : { title: 'Không có đơn nào khớp bộ lọc' }
+              ? {
+                  title: t`Không có đơn khớp`,
+                  description: t`Không tìm thấy “${filters.q.trim()}”.`,
+                }
+              : { title: t`Không có đơn nào khớp bộ lọc` }
           }
         >
           <table className="w-full border-collapse text-left text-[13px] leading-[18px]">
             <thead className="sticky top-0 z-[1] bg-surface">
               <tr className="text-[11px] font-bold uppercase tracking-[0.05em] text-ink-muted">
-                {HEADERS.map((h) => (
+                {headers().map((h) => (
                   <th key={h} scope="col" className="border-b border-line px-3 py-2.5 font-bold">
                     {h}
                   </th>
@@ -236,7 +244,7 @@ export const TicketHistory: React.FC<TicketHistoryProps> = ({ filters, onFilters
                     <td className="px-3 py-3">
                       <span className="flex flex-col">
                         <span className="text-ink">
-                          {farms.get(t.farmId)?.name ?? 'Trang trại'}
+                          {farms.get(t.farmId)?.name ?? tr`Trang trại`}
                         </span>
                         <span className="text-xs text-ink-muted">{t.createdByName}</span>
                       </span>
@@ -251,7 +259,9 @@ export const TicketHistory: React.FC<TicketHistoryProps> = ({ filters, onFilters
                           <span className="ml-1.5 font-bold tabular-nums text-ink">{t.rating}</span>
                         </span>
                       ) : (
-                        <span className="text-ink-muted">Không có</span>
+                        <span className="text-ink-muted">
+                          <Trans>Không có</Trans>
+                        </span>
                       )}
                     </td>
                     <td className="whitespace-nowrap px-3 py-3 tabular-nums text-ink-muted">
@@ -270,11 +280,13 @@ export const TicketHistory: React.FC<TicketHistoryProps> = ({ filters, onFilters
 
       <div className="flex shrink-0 items-center justify-between gap-4 border-t border-line px-6 py-3 text-[13px] text-ink-muted">
         <span>
-          Hiển thị{' '}
-          <strong className="tabular-nums text-ink">
-            {first}–{last}
-          </strong>{' '}
-          trên <strong className="tabular-nums text-ink">{total}</strong> đơn
+          <Trans>
+            Hiển thị{' '}
+            <strong className="tabular-nums text-ink">
+              {first}–{last}
+            </strong>{' '}
+            trên <strong className="tabular-nums text-ink">{total}</strong> đơn
+          </Trans>
         </span>
         <span className="flex items-center gap-4">
           <button
@@ -283,7 +295,7 @@ export const TicketHistory: React.FC<TicketHistoryProps> = ({ filters, onFilters
             disabled={page === 0}
             className="font-bold text-brand-ink cursor-pointer hover:underline disabled:cursor-default disabled:font-normal disabled:text-ink-muted disabled:no-underline"
           >
-            Trang trước
+            <Trans>Trang trước</Trans>
           </button>
           <span className="font-bold tabular-nums text-ink">
             {page + 1} / {pages}

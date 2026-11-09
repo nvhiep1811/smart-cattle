@@ -15,6 +15,8 @@ export type Activation = Schemas['Activation'];
 export type ActivationCode = Schemas['ActivationCode'];
 export type WorkerSummary = Schemas['WorkerSummary'];
 export type WorkerProfileInput = Schemas['WorkerProfileInput'];
+/** PATCH …/profile: the farm alias and version always, and the whole profile when it is replaced. */
+export type WorkerProfileRequest = Schemas['WorkerProfileRequest'];
 export type NewWorker = NonNullable<
   operations['createFarmWorker']['requestBody']
 >['content']['application/json'];
@@ -41,7 +43,7 @@ export const createWorker = (farmId: string, body: NewWorker) =>
   apiRequest<Worker>(base(farmId), { method: 'POST', farmId, body });
 
 /** Replaces the whole profile and the assigned barns. */
-export const updateWorkerProfile = (farmId: string, id: string, body: WorkerProfileInput) =>
+export const updateWorkerProfile = (farmId: string, id: string, body: WorkerProfileRequest) =>
   apiRequest<Worker>(`${base(farmId)}/${id}/profile`, { method: 'PATCH', farmId, body });
 
 /** New 24-hour code / QR; any older link or code stops working (5 per 15 minutes). */

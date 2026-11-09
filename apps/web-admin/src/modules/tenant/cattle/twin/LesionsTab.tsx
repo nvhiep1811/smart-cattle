@@ -1,3 +1,5 @@
+import { useLingui, Trans } from '@lingui/react/macro';
+import { t } from '@lingui/core/macro';
 import React, { useState } from 'react';
 import { Crosshair, MapPin, ScanLine, Smartphone, Send, Hand } from 'lucide-react';
 import type { CattleTwin, LesionLocation, TwinLesion } from '@/api/tenant/cattleTwin';
@@ -10,9 +12,33 @@ import { placeOf, shortWhen } from './twinLabels';
 const two = (n: number) => String(n).padStart(2, '0');
 
 const STEPS = [
-  { icon: Smartphone, title: 'Chụp bằng app hiện trường', note: 'Camera trong app, giờ máy chủ' },
-  { icon: Hand, title: 'Chạm vào chỗ vừa chụp', note: 'Trên hình bò, chọn sườn trái hoặc phải' },
-  { icon: Send, title: 'Gửi', note: 'AI quét da, hologram hiện chấm đúng chỗ' },
+  {
+    icon: Smartphone,
+    get title() {
+      return t`Chụp bằng app hiện trường`;
+    },
+    get note() {
+      return t`Camera trong app, giờ máy chủ`;
+    },
+  },
+  {
+    icon: Hand,
+    get title() {
+      return t`Chạm vào chỗ vừa chụp`;
+    },
+    get note() {
+      return t`Trên hình bò, chọn sườn trái hoặc phải`;
+    },
+  },
+  {
+    icon: Send,
+    get title() {
+      return t`Gửi`;
+    },
+    get note() {
+      return t`AI quét da, hologram hiện chấm đúng chỗ`;
+    },
+  },
 ];
 
 /** Where the scans were taken, marked on the hologram; one mark per lesion (side + body region). */
@@ -21,6 +47,7 @@ export const LesionsTab: React.FC<{
   tone: Tone;
   onOpenPhoto: (scanId: string) => void;
 }> = ({ twin, tone, onOpenPhoto }) => {
+  const { t } = useLingui();
   const lesions = twin.lesions;
   const [side, setSide] = useState<LesionLocation['side']>(lesions[0]?.side ?? 'LEFT');
   const [picked, setPicked] = useState<number | null>(lesions[0]?.number ?? null);
@@ -35,10 +62,13 @@ export const LesionsTab: React.FC<{
 
   return (
     <div className="grid min-h-0 flex-1 gap-3.5 xl:grid-cols-[minmax(0,1fr)_300px]">
-      <section aria-label="Vị trí trên hologram" className="relative flex min-h-[420px] flex-col">
+      <section
+        aria-label={t`Vị trí trên hologram`}
+        className="relative flex min-h-[420px] flex-col"
+      >
         <div
           role="radiogroup"
-          aria-label="Sườn"
+          aria-label={t`Sườn`}
           className="flex gap-1 self-center rounded-[10px] bg-surface-sunken p-1"
         >
           {(['LEFT', 'RIGHT'] as const).map((s) => (
@@ -52,7 +82,7 @@ export const LesionsTab: React.FC<{
                 side === s ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted hover:text-ink'
               }`}
             >
-              Sườn {s === 'LEFT' ? 'trái' : 'phải'} · {count(s)}
+              <Trans>Sườn</Trans> {s === 'LEFT' ? t`trái` : t`phải`} · {count(s)}
             </button>
           ))}
         </div>
@@ -60,7 +90,11 @@ export const LesionsTab: React.FC<{
           <TwinStage
             tone={tone}
             mirrored={side === 'RIGHT'}
-            label={`Hologram bò ${twin.code}, sườn ${side === 'LEFT' ? 'trái' : 'phải'}, ${onSide.length} vị trí bệnh`}
+            label={
+              side === 'LEFT'
+                ? t`Hologram bò ${twin.code}, sườn trái, ${onSide.length} vị trí bệnh`
+                : t`Hologram bò ${twin.code}, sườn phải, ${onSide.length} vị trí bệnh`
+            }
           >
             {onSide.map((l) => {
               const x = side === 'RIGHT' ? 1 - l.x : l.x;
@@ -70,7 +104,7 @@ export const LesionsTab: React.FC<{
                   key={l.number}
                   type="button"
                   onClick={() => setPicked(l.number)}
-                  aria-label={`Vết ${two(l.number)}, ${placeOf(l)}`}
+                  aria-label={t`Vết ${two(l.number)}, ${placeOf(l)}`}
                   aria-pressed={on}
                   className="absolute h-7 w-7 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-focus"
                   style={{ left: `${x * 100}%`, top: `${l.y * 100}%` }}
@@ -94,14 +128,16 @@ export const LesionsTab: React.FC<{
             >
               <figcaption className="flex items-center justify-between font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-[#be123c] dark:text-[#fda4af]">
                 <span>
-                  Vết {two(active.number)} · {placeOf(active)}
+                  <Trans>Vết</Trans> {two(active.number)} · {placeOf(active)}
                 </span>
-                <span className="text-ink-muted">{active.scanCount} ảnh</span>
+                <span className="text-ink-muted">
+                  {active.scanCount} <Trans>ảnh</Trans>
+                </span>
               </figcaption>
               <button
                 type="button"
                 onClick={() => onOpenPhoto(active.latestScanId)}
-                aria-label="Mở ảnh trong tab Ảnh hiện trường"
+                aria-label={t`Mở ảnh trong tab Ảnh hiện trường`}
                 className="relative cursor-pointer overflow-hidden rounded focus-visible:outline-2 focus-visible:outline-focus"
               >
                 <ScanPhoto scanId={active.latestScanId} alt="" className="h-[110px] w-full" />
@@ -116,16 +152,18 @@ export const LesionsTab: React.FC<{
           )}
         </div>
         <span className="text-center font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-ink-muted">
-          Đang xem sườn {side === 'LEFT' ? 'trái' : 'phải'} · bấm nút trên để xem sườn{' '}
-          {side === 'LEFT' ? 'phải' : 'trái'}
+          <Trans>Đang xem sườn</Trans> {side === 'LEFT' ? t`trái` : t`phải`}{' '}
+          <Trans>· bấm nút trên để xem sườn</Trans> {side === 'LEFT' ? t`phải` : t`trái`}
         </span>
       </section>
 
       <div className="flex min-h-0 flex-col gap-3.5">
-        <TwinPanel icon={Crosshair} title={`Vị trí bệnh · ${lesions.length} vùng`}>
+        <TwinPanel icon={Crosshair} title={t`Vị trí bệnh · ${lesions.length} vùng`}>
           {lesions.length === 0 ? (
             <span className="text-sm text-ink-muted">
-              Chưa có vị trí nào. Nhân viên đánh dấu trên app hiện trường khi quét da.
+              <Trans>
+                Chưa có vị trí nào. Nhân viên đánh dấu trên app hiện trường khi quét da.
+              </Trans>
             </span>
           ) : (
             <ul className="m-0 flex list-none flex-col p-0">
@@ -145,12 +183,12 @@ export const LesionsTab: React.FC<{
                     <span className="flex min-w-0 flex-col gap-0.5">
                       <span className="text-[13px] font-bold text-ink">
                         <span className="mr-1.5 font-mono text-[10px] text-[#be123c] dark:text-[#fda4af]">
-                          VẾT {two(l.number)}
+                          <Trans>VẾT</Trans> {two(l.number)}
                         </span>
                         {placeOf(l)}
                       </span>
                       <span className="text-[11px] text-ink-muted">
-                        {l.scanCount} ảnh · mới nhất {shortWhen(l.latestAt)}
+                        {l.scanCount} <Trans>ảnh · mới nhất</Trans> {shortWhen(l.latestAt)}
                       </span>
                       <ScanChip scan={l} small />
                     </span>
@@ -160,7 +198,7 @@ export const LesionsTab: React.FC<{
             </ul>
           )}
         </TwinPanel>
-        <TwinPanel icon={MapPin} title="Nhân viên đánh dấu thế nào">
+        <TwinPanel icon={MapPin} title={t`Nhân viên đánh dấu thế nào`}>
           <ol className="m-0 flex list-none flex-col gap-2.5 p-0">
             {STEPS.map((s, i) => {
               const Icon = s.icon;
@@ -182,7 +220,8 @@ export const LesionsTab: React.FC<{
           </ol>
           <span className="flex items-center gap-1.5 text-[11px] text-ink-muted">
             <ScanLine className="h-3.5 w-3.5" aria-hidden />
-            Quét da chỉ làm trên app hiện trường
+
+            <Trans>Quét da chỉ làm trên app hiện trường</Trans>
           </span>
         </TwinPanel>
       </div>

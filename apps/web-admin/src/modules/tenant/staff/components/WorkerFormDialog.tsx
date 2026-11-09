@@ -1,3 +1,5 @@
+import { useLingui, Trans } from '@lingui/react/macro';
+import { t } from '@lingui/core/macro';
 import React, { useMemo, useRef, useState } from 'react';
 import { Dialog } from '@/components/ui/Dialog';
 import { closeDialog } from '@/components/ui/dialogActions';
@@ -17,6 +19,7 @@ import {
   QrCode,
   RotateCw,
   User,
+  Users,
 } from 'lucide-react';
 import { ApiError } from '@/api/http';
 import type {
@@ -32,6 +35,7 @@ import {
   useIssueActivationCode,
   useResendInvitation,
   useUpdateWorkerProfile,
+  useWorkers,
 } from '@/hooks/queries/tenant/useWorkers';
 import { purposeLabel } from '../../barns/barnLabels';
 import { EMPLOYMENT_META, EMPLOYMENT_ORDER, barnMark, barnTitle, todayIso } from '../staffLabels';
@@ -75,15 +79,15 @@ const formOf = (w: Worker | null): Form => ({
 
 const validate = (f: Form, creating: boolean): Errors => {
   const e: Errors = {};
-  if (!f.name.trim()) e.name = 'Nhập họ và tên';
-  if (!PHONE.test(digits(f.phone))) e.phone = 'Số điện thoại 9–15 chữ số';
-  if (creating && f.email.trim() && !EMAIL.test(f.email.trim())) e.email = 'Email chưa đúng';
-  if (f.birthDate && f.birthDate >= todayIso()) e.birthDate = 'Ngày sinh phải trước hôm nay';
-  if (!f.startDate) e.startDate = 'Chọn ngày vào làm';
-  if (f.employmentType !== 'PERMANENT' && !f.endDate) e.endDate = 'Chọn ngày kết thúc';
-  if (f.endDate && f.startDate && f.endDate < f.startDate) e.endDate = 'Sau ngày vào làm';
+  if (!f.name.trim()) e.name = t`Nhập họ và tên`;
+  if (!PHONE.test(digits(f.phone))) e.phone = t`Số điện thoại 9–15 chữ số`;
+  if (creating && f.email.trim() && !EMAIL.test(f.email.trim())) e.email = t`Email chưa đúng`;
+  if (f.birthDate && f.birthDate >= todayIso()) e.birthDate = t`Ngày sinh phải trước hôm nay`;
+  if (!f.startDate) e.startDate = t`Chọn ngày vào làm`;
+  if (f.employmentType !== 'PERMANENT' && !f.endDate) e.endDate = t`Chọn ngày kết thúc`;
+  if (f.endDate && f.startDate && f.endDate < f.startDate) e.endDate = t`Sau ngày vào làm`;
   if (f.emergencyPhone.trim() && !PHONE.test(digits(f.emergencyPhone)))
-    e.emergencyPhone = 'Số điện thoại 9–15 chữ số';
+    e.emergencyPhone = t`Số điện thoại 9–15 chữ số`;
   return e;
 };
 
@@ -102,16 +106,16 @@ const profileOf = (f: Form): WorkerProfileInput => ({
 });
 
 const serverErrors = (error: unknown): Errors => {
-  if (!(error instanceof ApiError)) return { form: 'Không kết nối được máy chủ. Thử lại sau.' };
+  if (!(error instanceof ApiError)) return { form: t`Không kết nối được máy chủ. Thử lại sau.` };
   if (error.code === 'USERNAME_ALREADY_EXISTS')
-    return { phone: 'Số này đã có tài khoản SmartCattle' };
-  if (error.code === 'EMAIL_ALREADY_EXISTS') return { email: 'Email này đã có tài khoản' };
+    return { phone: t`Số này đã có tài khoản SmartCattle` };
+  if (error.code === 'EMAIL_ALREADY_EXISTS') return { email: t`Email này đã có tài khoản` };
   if (error.code === 'SUBSCRIPTION_LIMIT_EXCEEDED')
-    return { form: 'Gói hiện tại đã dùng hết chỗ nhân viên.' };
-  if (error.status === 409) return { phone: 'Số này đã dùng cho nhân viên khác' };
-  if (error.status === 429) return { form: 'Thao tác quá nhanh. Đợi một phút rồi thử lại.' };
-  if (error.status === 400) return { form: 'Thông tin chưa hợp lệ. Kiểm tra lại các ô.' };
-  return { form: 'Không lưu được. Thử lại sau.' };
+    return { form: t`Gói hiện tại đã dùng hết chỗ nhân viên.` };
+  if (error.status === 409) return { phone: t`Số này đã dùng cho nhân viên khác` };
+  if (error.status === 429) return { form: t`Thao tác quá nhanh. Đợi một phút rồi thử lại.` };
+  if (error.status === 400) return { form: t`Thông tin chưa hợp lệ. Kiểm tra lại các ô.` };
+  return { form: t`Không lưu được. Thử lại sau.` };
 };
 
 const Field: React.FC<{
@@ -164,7 +168,7 @@ const Segmented = <T extends string>({
   <div
     role="radiogroup"
     aria-label={label}
-    className="flex h-12 gap-1 rounded-xl bg-surface-sunken p-1"
+    className="flex h-12 gap-1 rounded-xl bg-surface-sunken p-1 dark:bg-black/30 dark:ring-1 dark:ring-inset dark:ring-white/10"
   >
     {options.map((o) => {
       const on = o.key === value;
@@ -176,10 +180,10 @@ const Segmented = <T extends string>({
           role="radio"
           aria-checked={on}
           onClick={() => onChange(o.key)}
-          className={`flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-[10px] text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-focus ${
+          className={`flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-[10px] text-sm font-bold transition-all focus-visible:outline-2 focus-visible:outline-focus ${
             on
-              ? 'bg-surface text-ink shadow-[0_1px_3px_rgba(16,24,40,0.12)]'
-              : 'text-ink-muted hover:text-ink'
+              ? 'bg-surface text-ink shadow-[0_1px_3px_rgba(16,24,40,0.12)] dark:bg-white/16 dark:text-white dark:shadow-[inset_0_1px_0_rgba(255,255,255,.2)]'
+              : 'text-ink-muted hover:text-ink dark:text-white/60 dark:hover:text-white'
           }`}
         >
           {Icon && <Icon className="h-4 w-4" aria-hidden />}
@@ -190,43 +194,46 @@ const Segmented = <T extends string>({
   </div>
 );
 
-const Steps: React.FC<{ step: 1 | 2 }> = ({ step }) => (
-  <ol className="m-0 flex list-none items-center gap-3 p-0" aria-label="Các bước">
-    {[
-      { n: 1, label: 'Thông tin', icon: User },
-      { n: 2, label: 'Kích hoạt', icon: KeyRound },
-    ].map((s, i) => {
-      const done = s.n < step;
-      const current = s.n === step;
-      const Icon = done ? Check : s.icon;
-      return (
-        <React.Fragment key={s.n}>
-          {i > 0 && (
+const Steps: React.FC<{ step: 1 | 2 }> = ({ step }) => {
+  const { t } = useLingui();
+  return (
+    <ol className="m-0 flex list-none items-center gap-3 p-0" aria-label={t`Các bước`}>
+      {[
+        { n: 1, label: t`Thông tin`, icon: User },
+        { n: 2, label: t`Kích hoạt`, icon: KeyRound },
+      ].map((s, i) => {
+        const done = s.n < step;
+        const current = s.n === step;
+        const Icon = done ? Check : s.icon;
+        return (
+          <React.Fragment key={s.n}>
+            {i > 0 && (
+              <li
+                aria-hidden
+                className={`h-0.5 w-12 rounded ${step > 1 ? 'bg-white' : 'bg-white/35'}`}
+              />
+            )}
             <li
-              aria-hidden
-              className={`h-0.5 w-12 rounded ${step > 1 ? 'bg-brand' : 'bg-line-strong'}`}
-            />
-          )}
-          <li
-            aria-current={current ? 'step' : undefined}
-            className={`flex items-center gap-2.5 text-sm font-bold ${current || done ? 'text-ink' : 'text-ink-muted'}`}
-          >
-            <span
-              className={`flex h-8 w-8 items-center justify-center rounded-full ${
-                current || done
-                  ? 'bg-brand text-on-brand shadow-[0_0_0_4px_color-mix(in_srgb,var(--color-brand)_18%,transparent)]'
-                  : 'border border-line-strong text-ink-muted'
-              }`}
+              aria-current={current ? 'step' : undefined}
+              className={`flex items-center gap-2.5 text-sm font-bold ${current || done ? 'text-white' : 'text-white/65'}`}
             >
-              <Icon className="h-4 w-4" aria-hidden />
-            </span>
-            {s.label}
-          </li>
-        </React.Fragment>
-      );
-    })}
-  </ol>
-);
+              <span
+                className={`flex h-8 w-8 items-center justify-center rounded-full ${
+                  current || done
+                    ? 'bg-white text-brand-ink shadow-[0_0_0_4px_rgba(255,255,255,.22)]'
+                    : 'border border-white/45 text-white/75'
+                }`}
+              >
+                <Icon className="h-4 w-4" aria-hidden />
+              </span>
+              {s.label}
+            </li>
+          </React.Fragment>
+        );
+      })}
+    </ol>
+  );
+};
 
 /** Step 2: the worker activates with a code / QR handed over now, or with an emailed link. */
 const ActivationStep: React.FC<{
@@ -238,19 +245,20 @@ const ActivationStep: React.FC<{
   busy: boolean;
   error: string | null;
 }> = ({ worker, code, channel, panel, onChoose, busy, error }) => {
+  const { t } = useLingui();
   const options = [
-    { key: 'CODE' as const, icon: QrCode, title: 'Mã QR trên app', sub: null, disabled: false },
+    { key: 'CODE' as const, icon: QrCode, title: t`Mã QR trên app`, sub: null, disabled: false },
     {
       key: 'EMAIL' as const,
       icon: Mail,
-      title: 'Gửi email',
-      sub: worker.email ?? 'Chưa có email',
+      title: t`Gửi email`,
+      sub: worker.email ?? t`Chưa có email`,
       disabled: !worker.email,
     },
   ];
   return (
     <div className="flex flex-col gap-5">
-      <div role="radiogroup" aria-label="Cách kích hoạt" className="grid gap-3 sm:grid-cols-2">
+      <div role="radiogroup" aria-label={t`Cách kích hoạt`} className="grid gap-3 sm:grid-cols-2">
         {options.map((o) => {
           const on = channel === o.key;
           const Icon = o.icon;
@@ -264,8 +272,8 @@ const ActivationStep: React.FC<{
               onClick={() => !on && onChoose(o.key)}
               className={`flex h-[72px] cursor-pointer items-center gap-3.5 rounded-2xl border px-4 text-left transition-colors focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed ${
                 on
-                  ? 'border-2 border-brand bg-[color-mix(in_srgb,var(--color-brand)_6%,var(--color-surface))]'
-                  : 'border-line bg-surface hover:bg-surface-sunken disabled:opacity-60 disabled:hover:bg-surface'
+                  ? 'border-2 border-brand bg-[color-mix(in_srgb,var(--color-brand)_6%,var(--color-surface))] dark:border-brand dark:bg-[color-mix(in_srgb,var(--color-brand)_15%,transparent)] dark:shadow-[0_0_12px_rgba(16,185,129,.18)]'
+                  : 'border-line bg-surface hover:bg-surface-sunken disabled:opacity-60 disabled:hover:bg-surface dark:border-white/10 dark:bg-white/[.04] dark:hover:bg-white/[.08]'
               }`}
             >
               <span
@@ -294,9 +302,11 @@ const ActivationStep: React.FC<{
             <MailCheck className="h-7 w-7" aria-hidden />
           </span>
           <span className="flex min-w-0 flex-col gap-1">
-            <span className="text-lg font-bold text-ink">Đã gửi email</span>
+            <span className="text-lg font-bold text-ink">
+              <Trans>Đã gửi email</Trans>
+            </span>
             <span className="truncate text-sm text-ink-muted">
-              {worker.email} · dùng được trong 24 giờ
+              {worker.email} <Trans>· dùng được trong 24 giờ</Trans>
             </span>
           </span>
         </div>
@@ -314,16 +324,20 @@ const ActivationStep: React.FC<{
  * Add (two steps: Thông tin → Kích hoạt) or edit a field worker. Adding creates the account with a code /
  * QR, which the owner can swap for an emailed link when the worker has an email.
  */
-export const WorkerFormDialog: React.FC<{ worker?: Worker; onClose: () => void }> = ({
-  worker,
-  onClose,
-}) => {
+export const WorkerFormDialog: React.FC<{
+  worker?: Worker;
+  onClose: () => void;
+  /** Told once the profile is saved, or once a new worker is created (with them). */
+  onSaved?: (worker: Worker) => void;
+}> = ({ worker, onClose, onSaved }) => {
+  const { t } = useLingui();
   const editing = !!worker;
   const create = useCreateWorker();
   const update = useUpdateWorkerProfile();
   const issue = useIssueActivationCode();
   const resend = useResendInvitation();
   const barns = useBarnOverview();
+  const team = useWorkers();
   const panel = useRef<ActivationPanelHandle>(null);
   const [form, setForm] = useState<Form>(() => formOf(worker ?? null));
   const [errors, setErrors] = useState<Errors>({});
@@ -336,6 +350,18 @@ export const WorkerFormDialog: React.FC<{ worker?: Worker; onClose: () => void }
     setForm((f) => ({ ...f, [key]: value }));
     setErrors((e) => ({ ...e, [key]: undefined, form: undefined }));
   };
+
+  // Who else looks after each barn (people still on the farm), so no barn is left without anyone.
+  const keepers = useMemo(() => {
+    const out = new Map<string, string[]>();
+    for (const w of team.data?.items ?? []) {
+      if (w.id === worker?.id || w.state === 'LEFT') continue;
+      const short =
+        (w.farmDisplayName || w.displayName || w.username).trim().split(/\s+/).at(-1) ?? '';
+      for (const b of w.barns) out.set(b.id, [...(out.get(b.id) ?? []), short]);
+    }
+    return out;
+  }, [team.data, worker?.id]);
 
   const barnList = useMemo(
     () =>
@@ -352,7 +378,16 @@ export const WorkerFormDialog: React.FC<{ worker?: Worker; onClose: () => void }
     }
     try {
       if (editing) {
-        await update.mutateAsync({ id: worker.id, body: profileOf(form) });
+        // The farm alias stays as it is; the version guards against overwriting someone else's edit.
+        const saved = await update.mutateAsync({
+          id: worker.id,
+          body: {
+            farmDisplayName: worker.farmDisplayName ?? null,
+            expectedVersion: worker.version,
+            ...profileOf(form),
+          },
+        });
+        onSaved?.(saved);
         (e.target as HTMLElement).closest('dialog')?.close();
       } else {
         const made = await create.mutateAsync({
@@ -362,6 +397,7 @@ export const WorkerFormDialog: React.FC<{ worker?: Worker; onClose: () => void }
         });
         setCreated(made);
         setCode(made.activationCode ?? null);
+        onSaved?.(made);
       }
     } catch (err) {
       setErrors(serverErrors(err));
@@ -382,10 +418,10 @@ export const WorkerFormDialog: React.FC<{ worker?: Worker; onClose: () => void }
     } catch (err) {
       setActivationError(
         err instanceof ApiError && err.status === 429
-          ? 'Đã đổi nhiều lần, thử lại sau 15 phút.'
+          ? t`Đã đổi nhiều lần, thử lại sau 15 phút.`
           : err instanceof ApiError && err.status === 503
-            ? 'Máy chủ chưa cấu hình gửi email.'
-            : 'Không đổi được cách kích hoạt.',
+            ? t`Máy chủ chưa cấu hình gửi email.`
+            : t`Không đổi được cách kích hoạt.`,
       );
     }
   };
@@ -396,7 +432,7 @@ export const WorkerFormDialog: React.FC<{ worker?: Worker; onClose: () => void }
     try {
       setCode(await issue.mutateAsync(created.id));
     } catch {
-      setActivationError('Không tạo được mã mới. Thử lại sau.');
+      setActivationError(t`Không tạo được mã mới. Thử lại sau.`);
     }
   };
 
@@ -406,7 +442,7 @@ export const WorkerFormDialog: React.FC<{ worker?: Worker; onClose: () => void }
   if (created) {
     return (
       <Dialog
-        title="Thêm nhân viên"
+        title={t`Thêm nhân viên`}
         onClose={onClose}
         width="900px"
         header={<Steps step={2} />}
@@ -420,7 +456,8 @@ export const WorkerFormDialog: React.FC<{ worker?: Worker; onClose: () => void }
                 size="compact"
               >
                 <Printer className="h-[18px] w-[18px]" aria-hidden />
-                In phiếu
+
+                <Trans>In phiếu</Trans>
               </Button>
             )}
             <span className="flex-1" />
@@ -436,7 +473,8 @@ export const WorkerFormDialog: React.FC<{ worker?: Worker; onClose: () => void }
                   className={`h-[18px] w-[18px] ${busy ? 'animate-spin' : ''}`}
                   aria-hidden
                 />
-                Mã mới
+
+                <Trans>Mã mới</Trans>
               </Button>
             )}
             <Button type="button" onClick={closeDialog} variant="brand" size="compact">
@@ -463,7 +501,7 @@ export const WorkerFormDialog: React.FC<{ worker?: Worker; onClose: () => void }
 
   return (
     <Dialog
-      title={editing ? 'Sửa thông tin' : 'Thêm nhân viên'}
+      title={editing ? t`Sửa thông tin` : t`Thêm nhân viên`}
       onClose={onClose}
       width="1120px"
       header={editing ? null : <Steps step={1} />}
@@ -478,11 +516,11 @@ export const WorkerFormDialog: React.FC<{ worker?: Worker; onClose: () => void }
           )}
           <span className="flex-1" />
           <Button type="button" onClick={closeDialog} variant="secondary" size="compact">
-            Huỷ
+            <Trans>Huỷ</Trans>
           </Button>
           <Button type="submit" disabled={saving} variant="brand" size="compact">
-            {editing ? 'Lưu' : 'Tiếp tục'}
-            {!editing && <ArrowRight className="h-[18px] w-[18px]" aria-hidden />}
+            {editing ? t`Lưu` : t`Tiếp tục`}
+            {!editing && <ArrowRight className="h-4 w-4 shrink-0" aria-hidden />}
           </Button>
         </>
       }
@@ -490,9 +528,9 @@ export const WorkerFormDialog: React.FC<{ worker?: Worker; onClose: () => void }
       <div className="grid gap-x-9 gap-y-6 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
         <fieldset className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
           <legend className="mb-1 p-0 text-xs font-bold uppercase tracking-[0.1em] text-ink-muted">
-            Cá nhân
+            <Trans>Cá nhân</Trans>
           </legend>
-          <Field label="Họ và tên" required error={errors.name} htmlFor="wf-name">
+          <Field label={t`Họ và tên`} required error={errors.name} htmlFor="wf-name">
             <IconInput
               id="wf-name"
               icon={User}
@@ -501,10 +539,10 @@ export const WorkerFormDialog: React.FC<{ worker?: Worker; onClose: () => void }
               autoComplete="off"
               invalid={!!errors.name}
               onChange={(e) => set('name', e.target.value)}
-              placeholder="Nhập họ và tên"
+              placeholder={t`Nhập họ và tên`}
             />
           </Field>
-          <Field label="Số điện thoại" required error={errors.phone} htmlFor="wf-phone">
+          <Field label={t`Số điện thoại`} required error={errors.phone} htmlFor="wf-phone">
             <IconInput
               id="wf-phone"
               icon={Phone}
@@ -517,7 +555,7 @@ export const WorkerFormDialog: React.FC<{ worker?: Worker; onClose: () => void }
             />
           </Field>
           {!editing && (
-            <Field label="Email" hint="không bắt buộc" error={errors.email} htmlFor="wf-email">
+            <Field label="Email" hint={t`không bắt buộc`} error={errors.email} htmlFor="wf-email">
               <IconInput
                 id="wf-email"
                 icon={Mail}
@@ -526,23 +564,23 @@ export const WorkerFormDialog: React.FC<{ worker?: Worker; onClose: () => void }
                 maxLength={150}
                 invalid={!!errors.email}
                 onChange={(e) => set('email', e.target.value)}
-                placeholder="Nhập email"
+                placeholder={t`Nhập email`}
               />
             </Field>
           )}
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Giới tính">
+            <Field label={t`Giới tính`}>
               <Segmented<Gender>
-                label="Giới tính"
+                label={t`Giới tính`}
                 value={form.gender}
                 onChange={(g) => set('gender', g)}
                 options={[
                   { key: 'MALE', label: 'Nam' },
-                  { key: 'FEMALE', label: 'Nữ' },
+                  { key: 'FEMALE', label: t`Nữ` },
                 ]}
               />
             </Field>
-            <Field label="Ngày sinh" error={errors.birthDate} htmlFor="wf-birth">
+            <Field label={t`Ngày sinh`} error={errors.birthDate} htmlFor="wf-birth">
               <IconInput
                 id="wf-birth"
                 icon={Cake}
@@ -558,11 +596,11 @@ export const WorkerFormDialog: React.FC<{ worker?: Worker; onClose: () => void }
 
         <fieldset className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
           <legend className="mb-1 p-0 text-xs font-bold uppercase tracking-[0.1em] text-ink-muted">
-            Công việc
+            <Trans>Công việc</Trans>
           </legend>
-          <Field label="Hình thức" required>
+          <Field label={t`Hình thức`} required>
             <Segmented<EmploymentType>
-              label="Hình thức"
+              label={t`Hình thức`}
               value={form.employmentType}
               onChange={(t) => set('employmentType', t)}
               options={EMPLOYMENT_ORDER.map((key) => ({
@@ -573,7 +611,7 @@ export const WorkerFormDialog: React.FC<{ worker?: Worker; onClose: () => void }
             />
           </Field>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Ngày vào làm" required error={errors.startDate} htmlFor="wf-start">
+            <Field label={t`Ngày vào làm`} required error={errors.startDate} htmlFor="wf-start">
               <IconInput
                 id="wf-start"
                 icon={Calendar}
@@ -585,7 +623,7 @@ export const WorkerFormDialog: React.FC<{ worker?: Worker; onClose: () => void }
             </Field>
             {nonPermanent && (
               <Field
-                label={form.employmentType === 'SEASONAL' ? 'Thời vụ đến' : 'Thử việc đến'}
+                label={form.employmentType === 'SEASONAL' ? t`Thời vụ đến` : t`Thử việc đến`}
                 required
                 error={errors.endDate}
                 htmlFor="wf-end"
@@ -602,19 +640,21 @@ export const WorkerFormDialog: React.FC<{ worker?: Worker; onClose: () => void }
               </Field>
             )}
           </div>
-          <Field label="Chuồng phụ trách">
+          <Field label={t`Chuồng phụ trách`}>
             {barnList.length === 0 ? (
               <span className="text-sm text-ink-muted">
-                {barns.isLoading ? 'Đang tải chuồng…' : 'Trang trại chưa có chuồng.'}
+                {barns.isLoading ? t`Đang tải chuồng…` : t`Trang trại chưa có chuồng.`}
               </span>
             ) : (
               <div
                 className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4"
                 role="group"
-                aria-label="Chuồng phụ trách"
+                aria-label={t`Chuồng phụ trách`}
               >
                 {barnList.map((b) => {
                   const on = form.barnIds.includes(b.id);
+                  const others = keepers.get(b.id) ?? [];
+                  const nobody = others.length === 0 && !on && b.occupancy > 0;
                   return (
                     <button
                       key={b.id}
@@ -626,10 +666,17 @@ export const WorkerFormDialog: React.FC<{ worker?: Worker; onClose: () => void }
                           on ? form.barnIds.filter((id) => id !== b.id) : [...form.barnIds, b.id],
                         )
                       }
-                      className={`flex h-[52px] min-w-0 cursor-pointer items-center gap-2.5 rounded-xl border px-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-focus ${
+                      title={
+                        others.length
+                          ? t`Đang phụ trách: ${others.join(', ')}`
+                          : on
+                            ? undefined
+                            : t`Chưa ai phụ trách chuồng này`
+                      }
+                      className={`flex min-h-[60px] min-w-0 cursor-pointer items-center gap-2.5 rounded-xl border px-2.5 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-focus ${
                         on
-                          ? 'border-2 border-brand bg-[color-mix(in_srgb,var(--color-brand)_6%,var(--color-surface))]'
-                          : 'border-line-strong bg-surface hover:bg-surface-sunken'
+                          ? 'border-2 border-brand bg-[color-mix(in_srgb,var(--color-brand)_6%,var(--color-surface))] dark:border-brand dark:bg-[color-mix(in_srgb,var(--color-brand)_15%,transparent)] dark:shadow-[0_0_12px_rgba(16,185,129,.18)]'
+                          : 'border-line-strong bg-surface hover:bg-surface-sunken dark:border-white/10 dark:bg-white/[.04] dark:hover:bg-white/[.08]'
                       }`}
                     >
                       <span
@@ -642,8 +689,23 @@ export const WorkerFormDialog: React.FC<{ worker?: Worker; onClose: () => void }
                           {purposeLabel(b.layout.purpose) ?? barnTitle(b.name)}
                         </span>
                         <span className="truncate text-[11px] text-ink-muted tabular-nums">
-                          {b.occupancy} con
+                          {b.occupancy} {t`con`}
                         </span>
+                        {others.length > 0 ? (
+                          <span className="flex min-w-0 items-center gap-1 text-[11px] font-semibold text-ink-muted">
+                            <Users className="h-3 w-3 shrink-0" aria-hidden />
+                            <span className="truncate">
+                              {on ? t`cùng ` : ''}
+                              {others.join(', ')}
+                            </span>
+                          </span>
+                        ) : (
+                          nobody && (
+                            <span className="truncate text-[11px] font-semibold text-[#c2410c] dark:text-[#fdba74]">
+                              <Trans>Chưa có người</Trans>
+                            </span>
+                          )
+                        )}
                       </span>
                     </button>
                   );
@@ -651,32 +713,32 @@ export const WorkerFormDialog: React.FC<{ worker?: Worker; onClose: () => void }
               </div>
             )}
           </Field>
-          <Field label="Người thân" error={errors.emergencyPhone}>
+          <Field label={t`Người thân`} error={errors.emergencyPhone}>
             <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_120px_minmax(0,1fr)]">
               <IconInput
                 icon={HeartHandshake}
-                aria-label="Tên người thân"
+                aria-label={t`Tên người thân`}
                 value={form.emergencyName}
                 maxLength={150}
                 onChange={(e) => set('emergencyName', e.target.value)}
-                placeholder="Họ tên"
+                placeholder={t`Họ tên`}
               />
               <Input
-                aria-label="Quan hệ"
+                aria-label={t`Quan hệ`}
                 value={form.emergencyRelation}
                 maxLength={50}
                 onChange={(e) => set('emergencyRelation', e.target.value)}
-                placeholder="Vợ, con…"
+                placeholder={t`Vợ, con…`}
               />
               <IconInput
                 icon={Phone}
-                aria-label="Số điện thoại người thân"
+                aria-label={t`Số điện thoại người thân`}
                 inputMode="tel"
                 value={form.emergencyPhone}
                 maxLength={20}
                 invalid={!!errors.emergencyPhone}
                 onChange={(e) => set('emergencyPhone', e.target.value)}
-                placeholder="Số điện thoại"
+                placeholder={t`Số điện thoại`}
               />
             </div>
           </Field>

@@ -1,0 +1,276 @@
+import { useLingui, Trans } from '@lingui/react/macro';
+import React, { useMemo } from 'react';
+import { StatusGlyph } from '@/components/ui/StatusGlyph';
+import { ActionMenu } from '@/components/ui/ActionMenu';
+import {
+  brandHeaderClass,
+  glassChipClass,
+  glassGroupClass,
+  glassGroupItemClass,
+  glassIconButtonClass,
+  panelClass,
+} from '@/components/ui/classes';
+import { ChevronLeft, ChevronRight, Pencil, Plus } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import type { BarnSlots } from '@/api/tenant/barns';
+import {
+  GAIN_TARGET,
+  STATUS_COLOR,
+  STATUS_LABEL,
+  TEMP_HIGH,
+  celsius,
+  decimal,
+  purposeLabel,
+  type SheetCow,
+} from '../barnLabels';
+
+// Columns from the design: code, lot, health bar, weight, daily gain, temperature, status.
+const COLS =
+  'grid grid-cols-[88px_minmax(0,1.2fr)_minmax(0,1.3fr)_88px_96px_84px_90px] items-center gap-3 pl-6 pr-5';
+
+interface BarnCattleSheetProps {
+  barn: BarnSlots;
+  cows: SheetCow[];
+  query?: string;
+  filter?: string;
+  onFilterChange?: (filter: string) => void;
+  selectedId: string | null;
+  onSelect: (cattleId: string) => void;
+  /** Neighbouring barns of the overview, for ‹ › and "1/8". */
+  position: { index: number; total: number; prevId?: string; nextId?: string };
+  /** Owners edit the barn setup. */
+  onEdit?: () => void;
+  /** Owners register a new animal straight into this barn. */
+  onAdd?: () => void;
+}
+
+/**
+ * The barn's cattle sheet (design: BarnDetail board): a green head band with the barn and its neighbours,
+ * and one row per animal.
+ */
+export const BarnCattleSheet: React.FC<BarnCattleSheetProps> = ({
+  barn,
+  cows,
+  query = '',
+  filter = 'all',
+  onFilterChange,
+  selectedId,
+  onSelect,
+  position,
+  onEdit,
+  onAdd,
+}) => {
+  const { t } = useLingui();
+  const attention = cows.filter((c) => c.tone !== 'ok').length;
+  const free = Math.max(0, barn.capacity - barn.occupancy);
+  const purpose = purposeLabel(barn.layout.purpose);
+
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return cows.filter((c) => {
+      if (q && !c.cow.code.toLowerCase().includes(q)) return false;
+      if (filter === 'all' || !filter) return true;
+      if (filter === 'attention') return c.tone !== 'ok';
+      if (filter.startsWith('lot:')) return c.lot.name === filter.slice(4);
+      return true;
+    });
+  }, [cows, query, filter]);
+
+  const severe = cows.some((c) => c.tone === 'severe');
+  const filtering = filter === 'attention';
+  // The purpose chip only when the name does not already say it ("Chuồng A - Bò vỗ béo").
+  const showPurpose =
+    purpose != null && !barn.name.toLocaleLowerCase('vi').includes(purpose.toLocaleLowerCase('vi'));
+  const actions = [
+    onAdd && { key: 'add', label: t`Thêm bò`, icon: Plus, onSelect: onAdd, primary: true },
+    onEdit && { key: 'edit', label: t`Sửa chuồng`, icon: Pencil, onSelect: onEdit },
+  ].filter((a) => !!a);
+
+  const neighbour = (id: string | undefined, label: string, icon: React.ReactNode) =>
+    id ? (
+      <Link
+        to={`/app/barns/${id}`}
+        aria-label={label}
+        title={label}
+        className={glassGroupItemClass}
+      >
+        {icon}
+      </Link>
+    ) : (
+      <span aria-hidden className={`${glassGroupItemClass} pointer-events-none opacity-35`}>
+        {icon}
+      </span>
+    );
+
+  return (
+    <section
+      aria-label={t`Bò trong ${barn.name}`}
+      className={`${panelClass} flex min-h-0 flex-col bg-surface`}
+    >
+      {/* iOS 26 bar: the ‹ › capsule, the title, the attention capsule, and one ⋯ menu for the commands. */}
+      <header
+        className={`flex min-h-20 shrink-0 items-center gap-2.5 px-4 py-3 ${brandHeaderClass}`}
+      >
+        {/* ‹ 2/7 › in one fixed capsule ahead of the title, so the arrows never move with the name. */}
+        <nav aria-label={t`Chuyển chuồng`} className={glassGroupClass}>
+          {neighbour(
+            position.prevId,
+            t`Chuồng trước`,
+            <ChevronLeft className="h-[18px] w-[18px]" strokeWidth={2.4} aria-hidden />,
+          )}
+          <span className="min-w-[42px] text-center text-[13px] font-semibold text-white/80 tabular-nums">
+            {position.index + 1}/{position.total}
+          </span>
+          {neighbour(
+            position.nextId,
+            t`Chuồng sau`,
+            <ChevronRight className="h-[18px] w-[18px]" strokeWidth={2.4} aria-hidden />,
+          )}
+        </nav>
+        <h1 className="m-0 min-w-0 truncate pl-1.5 text-[21px] font-bold leading-[26px] tracking-[-0.02em] text-white">
+          {barn.name}
+        </h1>
+        {showPurpose && <span className={glassChipClass}>{purpose}</span>}
+        <span className="ml-auto flex shrink-0 items-center gap-2">
+          {attention > 0 && (
+            <button
+              type="button"
+              aria-pressed={filtering}
+              aria-label={filtering ? t`Xem tất cả bò` : t`${attention} bò cần chú ý`}
+              title={filtering ? t`Xem tất cả bò` : t`${attention} bò cần chú ý`}
+              onClick={() => onFilterChange?.(filtering ? 'all' : 'attention')}
+              className={`${glassIconButtonClass} cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
+                filtering
+                  ? `bg-white! ${severe ? 'text-[#be123c]!' : 'text-[#b45309]!'}`
+                  : 'hover:bg-white/24'
+              }`}
+            >
+              <StatusGlyph tone={severe ? 'severe' : 'moderate'} size={17} />
+            </button>
+          )}
+          {actions.length > 0 && (
+            <ActionMenu
+              label={t`Thao tác chuồng`}
+              items={actions}
+              triggerClassName={glassIconButtonClass}
+            />
+          )}
+        </span>
+      </header>
+
+      <div
+        aria-hidden
+        className={`${COLS} h-[30px] shrink-0 bg-ground text-[11px] font-bold tracking-[.06em] text-ink-muted shadow-[inset_0_-1px_0_var(--color-line)]`}
+      >
+        <span>
+          <Trans>MÃ BÒ</Trans>
+        </span>
+        <span>
+          <Trans>LÔ</Trans>
+        </span>
+        <span>
+          <Trans>SỨC KHOẺ</Trans>
+        </span>
+        <span className="text-center">
+          <Trans>CÂN</Trans>
+        </span>
+        <span className="text-center">
+          <Trans>TĂNG/NGÀY</Trans>
+        </span>
+        <span className="text-center">
+          <Trans>NHIỆT</Trans>
+        </span>
+        <span className="text-center">
+          <Trans>TÌNH TRẠNG</Trans>
+        </span>
+      </div>
+      <ul
+        aria-label={t`Danh sách bò`}
+        className="m-0 min-h-0 flex-1 list-none overflow-y-auto bg-surface p-0"
+      >
+        {shown.map(({ cow, lot, tone }) => {
+          const score = cow.healthIndex.score;
+          const gain = cow.healthIndex.dailyGain;
+          const temp = cow.healthIndex.temperature;
+          const on = cow.id === selectedId;
+          return (
+            <li key={cow.id}>
+              <button
+                type="button"
+                onClick={() => onSelect(cow.id)}
+                aria-pressed={on}
+                aria-label={`${cow.code}, ${lot.name}, ${STATUS_LABEL[tone]}`}
+                style={{ '--cl': lot.color[0], '--cd': lot.color[1] } as React.CSSProperties}
+                className={`${COLS} ${STATUS_COLOR[tone]} h-10 w-full cursor-pointer border-0 text-left text-[13px] text-ink shadow-[inset_0_-1px_0_var(--color-line)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus ${
+                  on
+                    ? 'bg-[color-mix(in_srgb,var(--color-brand)_8%,var(--color-surface))]'
+                    : 'bg-surface hover:bg-surface-sunken'
+                }`}
+              >
+                <strong className="font-mono text-[13px] font-extrabold">{cow.code}</strong>
+                <span className="flex min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap">
+                  <span
+                    aria-hidden
+                    className="h-2 w-2 shrink-0 rounded-sm bg-[var(--cl)] dark:bg-[var(--cd)]"
+                  />
+                  <span title={lot.name} className="truncate">
+                    {lot.name.replace(/^Lô /, '')}
+                  </span>
+                </span>
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className="h-1 max-w-[120px] flex-1 rounded-sm bg-surface-sunken">
+                    <span
+                      className="block h-1 rounded-sm bg-[var(--c)]"
+                      style={{ width: `${score ?? 0}%` }}
+                    />
+                  </span>
+                  <span className="w-9 text-right font-[650] tabular-nums">
+                    {score != null ? `${score}%` : '—'}
+                  </span>
+                </span>
+                <span className="text-center tabular-nums">
+                  {cow.latestWeightKg != null
+                    ? `${cow.latestWeightKg.toLocaleString('vi-VN', { maximumFractionDigits: 0 })} kg`
+                    : '—'}
+                </span>
+                <span
+                  className={`text-center tabular-nums ${gain && gain.kgPerDay < GAIN_TARGET ? 'text-[#b45309]' : ''}`}
+                >
+                  {gain ? decimal(gain.kgPerDay) : '—'}
+                </span>
+                <span
+                  className={`text-center tabular-nums ${temp && temp.celsius > TEMP_HIGH ? 'text-danger' : ''}`}
+                >
+                  {temp ? celsius(temp.celsius) : '—'}
+                </span>
+                <span
+                  title={STATUS_LABEL[tone]}
+                  aria-label={STATUS_LABEL[tone]}
+                  className={`flex items-center justify-center text-[12.5px] font-semibold ${tone === 'ok' ? 'text-ink-muted' : 'text-[var(--c)]'}`}
+                >
+                  <StatusGlyph tone={tone} size={14} />
+                </span>
+              </button>
+            </li>
+          );
+        })}
+        {shown.length === 0 && (
+          <li className="m-6 text-[12.5px] text-ink-muted">
+            <Trans>Không có con nào.</Trans>
+          </li>
+        )}
+      </ul>
+      <footer className="flex h-[52px] shrink-0 items-center gap-2 bg-surface pl-6 pr-5 text-[13px] text-ink-muted shadow-[inset_0_1px_0_var(--color-line)] tabular-nums">
+        <strong className="text-ink">{barn.occupancy}</strong>/{barn.capacity} {t`con`}
+        <span aria-hidden>·</span>
+        {free ? t`còn ${free} chỗ` : t`đã đầy`}
+        {shown.length !== cows.length && (
+          <span className="ml-auto font-normal text-ink-muted">
+            <Trans>Hiển thị</Trans> <strong className="text-ink">{shown.length}</strong>/
+            {cows.length} {t`con`}
+          </span>
+        )}
+      </footer>
+    </section>
+  );
+};

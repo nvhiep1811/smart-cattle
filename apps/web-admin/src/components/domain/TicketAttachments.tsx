@@ -1,3 +1,4 @@
+import { useLingui, Trans } from '@lingui/react/macro';
 import React, { useState } from 'react';
 import { FileText, Image as ImageIcon, Loader2 } from 'lucide-react';
 import { fetchWithAuth } from '@/api/apiClient';
@@ -24,6 +25,7 @@ const openFile = async (file: TicketAttachment) => {
 export const TicketAttachments: React.FC<{ items: TicketAttachment[] | undefined }> = ({
   items,
 }) => {
+  const { t } = useLingui();
   const [opening, setOpening] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   if (!items?.length) return null;
@@ -41,7 +43,7 @@ export const TicketAttachments: React.FC<{ items: TicketAttachment[] | undefined
   };
 
   return (
-    <ul aria-label="Tệp đính kèm" className="m-0 flex list-none flex-wrap gap-2 p-0">
+    <ul aria-label={t`Tệp đính kèm`} className="m-0 flex list-none flex-wrap gap-2 p-0">
       {items.map((file) => {
         const Icon = file.mediaType === 'application/pdf' ? FileText : ImageIcon;
         return (
@@ -64,7 +66,7 @@ export const TicketAttachments: React.FC<{ items: TicketAttachment[] | undefined
             </button>
             {failed === file.id && (
               <span role="alert" className="text-[11px] font-semibold text-danger">
-                Không mở được tệp.
+                <Trans>Không mở được tệp.</Trans>
               </span>
             )}
           </li>

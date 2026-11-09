@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro';
 import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { usePlatformSession } from '../hooks/usePlatformSession';
@@ -10,7 +11,7 @@ export const PlatformGuard: React.FC<{ children: React.ReactNode }> = ({ childre
   if (status === 'loading') {
     return (
       <div className="min-h-screen bg-ground flex items-center justify-center text-sm font-semibold text-ink-muted">
-        Đang kiểm tra phiên đăng nhập…
+        <Trans>Đang kiểm tra phiên đăng nhập…</Trans>
       </div>
     );
   }

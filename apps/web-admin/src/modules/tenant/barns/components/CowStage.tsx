@@ -1,3 +1,4 @@
+import { useLingui, Trans } from '@lingui/react/macro';
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRightLeft, Box, Grid3x3, TriangleAlert } from 'lucide-react';
@@ -85,15 +86,16 @@ export const CowStage: React.FC<CowStageProps> = ({
   onChangeSlot,
   onIsolate,
 }) => {
+  const { t } = useLingui();
   const index = cow.healthIndex;
   const tone = cowTone(attention, index.score);
   const cases = index.cases;
   const flagged = cases.worst === 'MODERATE' || cases.worst === 'SEVERE';
-  const place = cow.slotNo != null ? `Ô ${cow.slotNo}` : 'Nhốt chung';
+  const place = cow.slotNo != null ? t`Ô ${cow.slotNo}` : t`Nhốt chung`;
 
   return (
     <section
-      aria-label={`Bò ${cow.code}`}
+      aria-label={t`Bò ${cow.code}`}
       className="flex min-h-0 flex-col overflow-hidden rounded-[18px] border border-line bg-surface"
     >
       <header className="flex flex-wrap items-start justify-between gap-4 border-b border-line px-[18px] pb-3 pt-3.5">
@@ -103,7 +105,7 @@ export const CowStage: React.FC<CowStageProps> = ({
           </span>
           <div className="flex items-center gap-3">
             <span
-              aria-label={`Thẻ tai ${cow.code}`}
+              aria-label={t`Thẻ tai ${cow.code}`}
               className="relative inline-flex h-[34px] items-center rounded-[16px_16px_10px_10px] bg-[linear-gradient(180deg,#fde047,#facc15)] pl-6 pr-3 font-mono text-xl font-extrabold leading-none tracking-[0.04em] text-[#1c1917] shadow-[inset_0_-2px_0_rgba(0,0,0,0.18),0_4px_10px_-6px_rgba(161,98,7,0.6)]"
             >
               <span
@@ -127,13 +129,15 @@ export const CowStage: React.FC<CowStageProps> = ({
           {onChangeSlot && (
             <button type="button" onClick={onChangeSlot} className={actionClass}>
               <Grid3x3 className="h-3.5 w-3.5" aria-hidden />
-              Đổi ô
+
+              <Trans>Đổi ô</Trans>
             </button>
           )}
           {onMove && (
             <button type="button" onClick={onMove} className={actionClass}>
               <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden />
-              Chuyển chuồng
+
+              <Trans>Chuyển chuồng</Trans>
             </button>
           )}
           <Link
@@ -141,7 +145,8 @@ export const CowStage: React.FC<CowStageProps> = ({
             className={`${HOLO_COLOR[tone]} inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[9px] border border-[var(--c)] bg-[var(--c)] px-3 text-xs font-bold text-white no-underline hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus dark:text-[#04201c]`}
           >
             <Box className="h-3.5 w-3.5" aria-hidden />
-            Mở bản sao số
+
+            <Trans>Mở bản sao số</Trans>
           </Link>
         </div>
       </header>
@@ -164,14 +169,14 @@ export const CowStage: React.FC<CowStageProps> = ({
                 {cases.symptoms}
               </strong>
               <span className="text-xs leading-4 text-ink-muted">
-                Ca {SEVERITY_LABEL[cases.worst].toLowerCase()} · ghi nhận{' '}
+                Ca {SEVERITY_LABEL[cases.worst].toLowerCase()} <Trans>· ghi nhận</Trans>{' '}
                 {formatShortDateTime(cases.observedAt)}
               </span>
             </span>
           </span>
           {onIsolate && (
             <button type="button" onClick={onIsolate} className={actionClass}>
-              Chuyển sang cách ly
+              <Trans>Chuyển sang cách ly</Trans>
             </button>
           )}
         </div>
@@ -180,7 +185,7 @@ export const CowStage: React.FC<CowStageProps> = ({
       <div className="relative h-[300px] shrink-0 overflow-hidden bg-[radial-gradient(ellipse_42%_62%_at_50%_42%,rgba(255,255,255,0.95),transparent_72%),linear-gradient(180deg,#fbfcfc_0%,#fbfcfc_52%,#eef1f0_78%,#eef1f0_100%)] dark:bg-[radial-gradient(ellipse_42%_62%_at_50%_42%,rgba(255,255,255,0.05),transparent_72%),linear-gradient(180deg,#1b2421_0%,#1b2421_52%,#111714_78%,#111714_100%)]">
         <div
           role="img"
-          aria-label={`Mô hình hologram của bò ${cow.code}, ${TONE_LABEL[tone].toLowerCase()}`}
+          aria-label={t`Mô hình hologram của bò ${cow.code}, ${TONE_LABEL[tone].toLowerCase()}`}
           className="absolute -top-10 left-1/2 h-[320px] w-[480px] -translate-x-1/2"
         >
           <img
@@ -208,19 +213,19 @@ export const CowStage: React.FC<CowStageProps> = ({
           ))}
         </div>
         <Readout
-          label="Cân nặng"
+          label={t`Cân nặng`}
           value={kg(cow.latestWeightKg)}
           note={
             index.dailyGain
-              ? `${index.dailyGain.gainKg >= 0 ? '+' : ''}${decimal(index.dailyGain.gainKg, 0)} kg trong ${index.dailyGain.days} ngày`
+              ? t`${index.dailyGain.gainKg >= 0 ? '+' : ''}${decimal(index.dailyGain.gainKg, 0)} kg trong ${index.dailyGain.days} ngày`
               : cow.lastWeighedAt
-                ? `Cân lúc ${formatShortDateTime(cow.lastWeighedAt)}`
-                : 'Cân lúc nhập trại'
+                ? t`Cân lúc ${formatShortDateTime(cow.lastWeighedAt)}`
+                : t`Cân lúc nhập trại`
           }
           className="left-5 top-6 max-md:hidden"
         />
         <Readout
-          label="Nhiệt độ"
+          label={t`Nhiệt độ`}
           value={
             index.temperature
               ? `${index.temperature.celsius.toLocaleString('vi-VN', { maximumFractionDigits: 1 })}°C`
@@ -228,29 +233,31 @@ export const CowStage: React.FC<CowStageProps> = ({
           }
           note={
             index.temperature
-              ? `Đo ${formatShortDateTime(index.temperature.observedAt)}`
-              : 'Chưa đo trong 14 ngày'
+              ? t`Đo ${formatShortDateTime(index.temperature.observedAt)}`
+              : t`Chưa đo trong 14 ngày`
           }
           className="right-5 top-6 max-md:hidden"
         />
         <Readout
-          label="Da · quét AI"
+          label={t`Da · quét AI`}
           value={
             index.skinScan
               ? index.skinScan.label === 'HEALTHY'
-                ? 'Bình thường'
+                ? t`Bình thường`
                 : `Nghi ${index.skinScan.label}`
               : '—'
           }
           note={
             index.skinScan
               ? `AI ${Math.round(index.skinScan.confidence)}% · ${daysAgo(index.skinScan.analyzedAt)}`
-              : 'Chưa quét 30 ngày qua'
+              : t`Chưa quét 30 ngày qua`
           }
           className="left-5 top-[136px] max-md:hidden"
         />
         <span className="absolute bottom-3 left-5 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-ink-muted">
-          {place} · {barnName} · mô hình 3D
+          <Trans>
+            {place} · {barnName} · mô hình 3D
+          </Trans>
         </span>
       </div>
       <HealthIndexPanel cow={cow} tone={tone} />

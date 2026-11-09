@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import React, { useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { ThemeProvider } from '../contexts/ThemeContext';
@@ -8,16 +9,24 @@ import { TenantSidebar } from './tenant/TenantSidebar';
  * Pages rebuilt on the design tokens (light/dark, full-bleed panes). Every other tenant page is still a
  * dark mock and keeps its own dark, padded frame until it is rebuilt.
  */
-const TOKEN_PAGES = ['/app/support', '/app/barns', '/app/staff'];
-/** Pages under these prefixes use the tokens too, while the prefix page itself has not moved yet. */
-const TOKEN_CHILD_PAGES = ['/app/cattle/'];
+const TOKEN_PAGES = [
+  '/app/support',
+  '/app/barns',
+  '/app/lots',
+  '/app/inventory',
+  '/app/staff',
+  '/app/tasks',
+  '/app/assistant',
+  '/app/approvals',
+  '/app/health',
+  '/app/cattle',
+];
 
 export const AppLayout: React.FC = () => {
+  const { t } = useLingui();
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
-  const tokenPage =
-    TOKEN_PAGES.some((p) => pathname === p || pathname.startsWith(`${p}/`)) ||
-    TOKEN_CHILD_PAGES.some((p) => pathname.startsWith(p));
+  const tokenPage = TOKEN_PAGES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
   return (
     <ThemeProvider>
@@ -36,7 +45,7 @@ export const AppLayout: React.FC = () => {
             <TenantSidebar onNavigate={() => setMenuOpen(false)} />
             <button
               type="button"
-              aria-label="Đóng menu"
+              aria-label={t`Đóng menu`}
               className="flex-1 bg-black/40"
               onClick={() => setMenuOpen(false)}
             />

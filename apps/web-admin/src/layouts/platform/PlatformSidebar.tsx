@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { LogOut, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import logoImg from '@/assets/cow-logo-square.png';
@@ -41,50 +42,54 @@ const NavItem: React.FC<{
   collapsed: boolean;
   badge?: number;
   onNavigate?: () => void;
-}> = ({ item, collapsed, badge, onNavigate }) => (
-  <NavLink
-    to={`/${item.path}`}
-    onClick={onNavigate}
-    title={collapsed ? item.label : undefined}
-    className={({ isActive }) =>
-      `relative flex items-center overflow-hidden border-y py-[11px] text-[13px] leading-[18px] no-underline transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white ${
-        collapsed ? 'justify-center px-0' : 'justify-between gap-2 pl-8 pr-5'
-      } ${
-        isActive
-          ? 'border-white/26 bg-white/16 font-bold text-white backdrop-blur-sm'
-          : 'border-transparent font-medium text-white/78 hover:bg-white/10 hover:text-white'
-      }`
-    }
-  >
-    {({ isActive }) => (
-      <>
-        {isActive && <NavGrass side="left" />}
-        {isActive && !collapsed && <NavGrass side="right" />}
-        <span className="relative flex items-center gap-3">
-          <item.icon className="h-[18px] w-[18px] shrink-0" aria-hidden />
-          {collapsed ? <span className="sr-only">{item.label}</span> : item.label}
-        </span>
-        {badge != null &&
-          badge > 0 &&
-          (collapsed ? (
-            <span
-              aria-label={`${badge} mới`}
-              className="absolute right-4 top-2 h-2 w-2 rounded-full bg-white shadow-[0_0_0_2px_var(--color-nav)]"
-            />
-          ) : (
-            <span
-              aria-label={`${badge} mới`}
-              className={`relative min-w-[18px] rounded-full px-1.5 text-center text-[11px] font-bold leading-[18px] tabular-nums ${
-                isActive ? 'bg-white text-nav-active-ink' : 'bg-white/18 text-white'
-              }`}
-            >
-              {badge}
-            </span>
-          ))}
-      </>
-    )}
-  </NavLink>
-);
+}> = ({ item, collapsed, badge, onNavigate }) => {
+  const { t } = useLingui();
+  const label = t(item.label);
+  return (
+    <NavLink
+      to={`/${item.path}`}
+      onClick={onNavigate}
+      title={collapsed ? label : undefined}
+      className={({ isActive }) =>
+        `relative flex items-center overflow-hidden border-y py-[11px] text-[13px] leading-[18px] no-underline transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white ${
+          collapsed ? 'justify-center px-0' : 'justify-between gap-2 pl-8 pr-5'
+        } ${
+          isActive
+            ? 'border-white/26 bg-white/16 font-bold text-white backdrop-blur-sm'
+            : 'border-transparent font-medium text-white/78 hover:bg-white/10 hover:text-white'
+        }`
+      }
+    >
+      {({ isActive }) => (
+        <>
+          {isActive && <NavGrass side="left" />}
+          {isActive && !collapsed && <NavGrass side="right" />}
+          <span className="relative flex items-center gap-3">
+            <item.icon className="h-[18px] w-[18px] shrink-0" aria-hidden />
+            {collapsed ? <span className="sr-only">{label}</span> : label}
+          </span>
+          {badge != null &&
+            badge > 0 &&
+            (collapsed ? (
+              <span
+                aria-label={t`${badge} mới`}
+                className="absolute right-4 top-2 h-2 w-2 rounded-full bg-white shadow-[0_0_0_2px_var(--color-nav)]"
+              />
+            ) : (
+              <span
+                aria-label={t`${badge} mới`}
+                className={`relative min-w-[18px] rounded-full px-1.5 text-center text-[11px] font-bold leading-[18px] tabular-nums ${
+                  isActive ? 'bg-white text-nav-active-ink' : 'bg-white/18 text-white'
+                }`}
+              >
+                {badge}
+              </span>
+            ))}
+        </>
+      )}
+    </NavLink>
+  );
+};
 
 interface PlatformSidebarProps {
   collapsed?: boolean;
@@ -102,6 +107,7 @@ export const PlatformSidebar: React.FC<PlatformSidebarProps> = ({
   onNavigate,
 }) => {
   const { user, signOut } = usePlatformSession();
+  const { t } = useLingui();
   const navigate = useNavigate();
   const newTickets = useTickets('OPEN').total;
   const displayName = user?.displayName || user?.username || 'Super Admin';
@@ -126,8 +132,8 @@ export const PlatformSidebar: React.FC<PlatformSidebarProps> = ({
           <button
             type="button"
             onClick={onToggle}
-            aria-label="Mở rộng thanh bên"
-            title="Mở rộng thanh bên"
+            aria-label={t`Mở rộng thanh bên`}
+            title={t`Mở rộng thanh bên`}
             aria-expanded="false"
             className="group relative flex h-9 w-9 items-center justify-center rounded-[10px] cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
           >
@@ -144,7 +150,7 @@ export const PlatformSidebar: React.FC<PlatformSidebarProps> = ({
             <Link
               to="/dashboard"
               onClick={onNavigate}
-              aria-label="SmartCattle Super Admin, về Dashboard"
+              aria-label={t`SmartCattle Super Admin, về Dashboard`}
               className="flex min-w-0 items-center gap-2.5 no-underline"
             >
               <Logo />
@@ -154,8 +160,8 @@ export const PlatformSidebar: React.FC<PlatformSidebarProps> = ({
               <button
                 type="button"
                 onClick={onToggle}
-                aria-label="Thu gọn thanh bên"
-                title="Thu gọn thanh bên"
+                aria-label={t`Thu gọn thanh bên`}
+                title={t`Thu gọn thanh bên`}
                 aria-expanded="true"
                 className={toggleButton}
               >
@@ -167,7 +173,7 @@ export const PlatformSidebar: React.FC<PlatformSidebarProps> = ({
       </div>
 
       <nav
-        aria-label="Điều hướng quản trị"
+        aria-label={t`Điều hướng quản trị`}
         className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto py-4"
       >
         {platformNav.map((item) => (
@@ -210,8 +216,8 @@ export const PlatformSidebar: React.FC<PlatformSidebarProps> = ({
             </span>
             <button
               type="button"
-              aria-label="Đăng xuất"
-              title="Đăng xuất"
+              aria-label={t`Đăng xuất`}
+              title={t`Đăng xuất`}
               onClick={async () => {
                 await signOut();
                 navigate('/login', { replace: true });

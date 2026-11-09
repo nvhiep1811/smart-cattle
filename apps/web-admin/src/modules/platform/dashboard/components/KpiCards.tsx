@@ -1,3 +1,4 @@
+import { useLingui, Trans } from '@lingui/react/macro';
 import React from 'react';
 import { AlertTriangle, BarChart3, Building2, Layers } from 'lucide-react';
 import type { RevenueStats } from '@/api/admin/stats';
@@ -33,15 +34,16 @@ const Kpi: React.FC<{
 );
 
 export const KpiCards: React.FC<{ stats: RevenueStats }> = ({ stats }) => {
+  const { t } = useLingui();
   const prev = stats.previousMonth.amount;
   const change = prev > 0 ? (stats.currentMonth.amount - prev) / prev : null;
   const changeText =
     change == null ? (
-      'Chưa có tháng trước để so sánh'
+      t`Chưa có tháng trước để so sánh`
     ) : (
       <strong className={change >= 0 ? 'text-success' : 'text-danger'}>
         {change >= 0 ? '+' : ''}
-        {formatPercent(change)} so với {shortMonth(stats.previousMonth.month)}
+        {formatPercent(change)} <Trans>so với</Trans> {shortMonth(stats.previousMonth.month)}
       </strong>
     );
   const icon = 'w-4 h-4';
@@ -49,34 +51,36 @@ export const KpiCards: React.FC<{ stats: RevenueStats }> = ({ stats }) => {
   return (
     <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
       <Kpi
-        label={`Doanh thu tháng ${Number(stats.currentMonth.month.slice(5, 7))}`}
+        label={t`Doanh thu tháng ${Number(stats.currentMonth.month.slice(5, 7))}`}
         value={formatVnd(stats.currentMonth.amount)}
         note={changeText}
         icon={<BarChart3 className={icon} />}
         tone="brand"
       />
       <Kpi
-        label="Doanh thu định kỳ (MRR)"
+        label={t`Doanh thu định kỳ (MRR)`}
         value={formatVnd(stats.mrr)}
-        note={`Từ ${stats.activeSubscriptions} gói đang hiệu lực`}
+        note={t`Từ ${stats.activeSubscriptions} gói đang hiệu lực`}
         icon={<Layers className={icon} />}
         tone="neutral"
       />
       <Kpi
-        label="Trang trại trả phí"
+        label={t`Trang trại trả phí`}
         value={String(stats.payingFarms)}
-        note={`Trên tổng ${stats.totalFarms} trang trại`}
+        note={t`Trên tổng ${stats.totalFarms} trang trại`}
         icon={<Building2 className={icon} />}
         tone="neutral"
       />
       <Kpi
-        label="Cần đối soát"
+        label={t`Cần đối soát`}
         value={String(stats.pendingReconciliation)}
         note={
           stats.pendingReconciliation > 0 ? (
-            <strong className="text-warning">Đơn đã tạo link nhưng chưa xác nhận</strong>
+            <strong className="text-warning">
+              <Trans>Đơn đã tạo link nhưng chưa xác nhận</Trans>
+            </strong>
           ) : (
-            'Không có đơn chờ xử lý'
+            t`Không có đơn chờ xử lý`
           )
         }
         icon={<AlertTriangle className={icon} />}

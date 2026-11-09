@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown } from 'lucide-react';
@@ -47,7 +48,7 @@ const fold = (text: string) =>
 const TRIGGER = {
   base: 'group inline-flex min-w-0 items-center gap-2 text-left text-ink transition-[border-color,box-shadow,background-color] duration-150 focus-visible:outline-none',
   field:
-    'border border-line-strong bg-surface hover:enabled:border-[color-mix(in_srgb,var(--color-ink)_28%,var(--color-line-strong))] focus-visible:border-focus focus-visible:ring-2 focus-visible:ring-focus/25 data-[open=true]:border-focus data-[open=true]:ring-2 data-[open=true]:ring-focus/25',
+    'border border-line-strong bg-surface hover:enabled:border-[color-mix(in_srgb,var(--color-ink)_28%,var(--color-line-strong))] focus-visible:border-focus focus-visible:ring-2 focus-visible:ring-focus/25 data-[open=true]:border-focus data-[open=true]:ring-2 data-[open=true]:ring-focus/25 dark:bg-white/10 dark:border-white/20 dark:text-white dark:hover:enabled:bg-white/15 dark:data-[open=true]:bg-white/15 dark:data-[open=true]:border-brand',
   ghost:
     'border border-transparent bg-transparent hover:enabled:bg-surface-sunken focus-visible:ring-2 focus-visible:ring-focus/40 data-[open=true]:bg-surface-sunken',
   md: 'h-10 rounded-xl px-3.5 text-sm font-medium',
@@ -69,7 +70,7 @@ export function Select<T extends string>({
   'aria-label': ariaLabel,
   prefix,
   leading,
-  placeholder = 'Chọn…',
+  placeholder,
   variant = 'field',
   size = 'md',
   disabled = false,
@@ -77,6 +78,7 @@ export function Select<T extends string>({
   align = 'start',
   className = '',
 }: SelectProps<T>) {
+  const { t } = useLingui();
   const autoId = useId();
   const triggerId = id ?? `select-${autoId}`;
   const listId = `${triggerId}-list`;
@@ -91,6 +93,8 @@ export function Select<T extends string>({
     right?: number;
     minWidth: number;
   }>();
+  // Inside a modal <dialog> (Dialog) only the top layer takes clicks, so the menu portals into it.
+  const [host, setHost] = useState<HTMLElement | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLUListElement>(null);
   const typed = useRef({ text: '', at: 0 });
@@ -109,6 +113,7 @@ export function Select<T extends string>({
   const measure = useCallback(() => {
     const rect = trigger.current?.getBoundingClientRect();
     if (!rect) return;
+    setHost(trigger.current?.closest('dialog') ?? null);
     const below = window.innerHeight - rect.bottom;
     const up = below < Math.min(MENU_MAX_HEIGHT, options.length * 40 + 8) + GAP && rect.top > below;
     setPlace({
@@ -264,7 +269,7 @@ export function Select<T extends string>({
               : 'text-ink-placeholder'
           }`}
         >
-          {selected?.label ?? placeholder}
+          {selected?.label ?? placeholder ?? t`Chọn…`}
         </span>
         {!disabled && (
           <ChevronDown
@@ -287,7 +292,7 @@ export function Select<T extends string>({
             style={{ ...place, maxHeight: MENU_MAX_HEIGHT }}
             // Keep focus on the trigger so it keeps handling the keys.
             onMouseDown={(e) => e.preventDefault()}
-            className="fixed z-50 m-0 flex max-w-[min(360px,calc(100vw-32px))] list-none flex-col gap-0.5 overflow-y-auto rounded-xl border border-line bg-surface p-1 shadow-[0_12px_32px_-8px_rgba(17,24,39,0.22)]"
+            className="fixed z-50 m-0 flex max-w-[min(360px,calc(100vw-32px))] list-none flex-col gap-0.5 overflow-y-auto rounded-xl border border-line bg-surface p-1 shadow-[0_12px_32px_-8px_rgba(17,24,39,0.22)] dark:border-white/20 dark:bg-[rgba(28,28,30,.88)] dark:backdrop-blur-2xl dark:shadow-[0_20px_50px_rgba(0,0,0,.65)]"
           >
             {options.map((option, i) => {
               const isSelected = i === selectedIndex;
@@ -329,7 +334,7 @@ export function Select<T extends string>({
               );
             })}
           </ul>,
-          document.body,
+          host ?? document.body,
         )}
     </>
   );

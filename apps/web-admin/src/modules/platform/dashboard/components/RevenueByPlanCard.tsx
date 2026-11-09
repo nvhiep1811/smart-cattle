@@ -1,3 +1,4 @@
+import { useLingui, Trans } from '@lingui/react/macro';
 import React from 'react';
 import type { RevenueStats } from '@/api/admin/stats';
 import { Card } from '@/components/ui/Card';
@@ -8,12 +9,13 @@ export const RevenueByPlanCard: React.FC<{ stats: RevenueStats; isSample: boolea
   stats,
   isSample,
 }) => {
+  const { t } = useLingui();
   const total = stats.byPlan.reduce((sum, p) => sum + p.amount, 0) || 1;
   const plans = [...stats.byPlan].sort((a, b) => b.amount - a.amount);
   return (
     <Card
-      title="Doanh thu theo gói"
-      description="Tỷ trọng trong kỳ đang xem"
+      title={t`Doanh thu theo gói`}
+      description={t`Tỷ trọng trong kỳ đang xem`}
       actions={isSample ? <SampleDataBadge /> : undefined}
     >
       <ul className="m-0 p-0 list-none flex flex-col gap-4">
@@ -34,7 +36,7 @@ export const RevenueByPlanCard: React.FC<{ stats: RevenueStats; isSample: boolea
                 />
               </div>
               <span className="text-xs leading-4 text-ink-muted">
-                {formatPercent(share, 0)} doanh thu kỳ này
+                {formatPercent(share, 0)} <Trans>doanh thu kỳ này</Trans>
               </span>
             </li>
           );

@@ -1,3 +1,5 @@
+import { useLingui, Trans } from '@lingui/react/macro';
+import { t as tr } from '@lingui/core/macro';
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ChevronLeft, Lock } from 'lucide-react';
@@ -32,7 +34,11 @@ import { TicketInfoMenu } from './TicketInfoMenu';
 
 /** The status as the desk names it: a resolved ticket is waiting for the customer. */
 const deskStatus = (status: Ticket['status']) =>
-  status === 'RESOLVED' ? 'Chờ xác nhận' : status === 'OPEN' ? 'Mới' : TICKET_STATUS[status].label;
+  status === 'RESOLVED'
+    ? tr`Chờ xác nhận`
+    : status === 'OPEN'
+      ? tr`Mới`
+      : TICKET_STATUS[status].label;
 
 /** "Loại  Kỹ thuật ▾": a classification the admin can change while the ticket is open. */
 function ClassChip<T extends string>({
@@ -68,31 +74,38 @@ function ClassChip<T extends string>({
   );
 }
 
-const IMPACT_LABELS = Object.fromEntries(
-  Object.entries(TICKET_IMPACT).map(([k, v]) => [k, v.label]),
-) as Record<TicketPriority, string>;
+const impactLabels = () =>
+  Object.fromEntries(Object.entries(TICKET_IMPACT).map(([k, v]) => [k, v.label])) as Record<
+    TicketPriority,
+    string
+  >;
 
 /** Who the ticket is waiting on, closing the exchange as an open-ended entry. */
-const tailFor = (t: Ticket, now: number) => {
-  if (t.status === 'OPEN') {
+const tailFor = (ticket: Ticket, now: number) => {
+  if (ticket.status === 'OPEN') {
     return {
       tone: 'warning' as const,
-      title: 'Chưa có phản hồi',
-      sub: 'Khách đang chờ bộ phận hỗ trợ tiếp nhận.',
+      title: tr`Chưa có phản hồi`,
+      sub: tr`Khách đang chờ bộ phận hỗ trợ tiếp nhận.`,
     };
   }
-  if (t.status === 'IN_PROGRESS' && t.lastMessageBy === 'MEMBER' && t.lastMessageAt) {
+  if (
+    ticket.status === 'IN_PROGRESS' &&
+    ticket.lastMessageBy === 'MEMBER' &&
+    ticket.lastMessageAt
+  ) {
+    const waited = formatDuration(now - new Date(ticket.lastMessageAt).getTime());
     return {
       tone: 'warning' as const,
-      title: 'Chờ bạn phản hồi',
-      sub: `Đã chờ ${formatDuration(now - new Date(t.lastMessageAt).getTime())}. Khách nhận thông báo ngay khi bạn gửi.`,
+      title: tr`Chờ bạn phản hồi`,
+      sub: tr`Đã chờ ${waited}. Khách nhận thông báo ngay khi bạn gửi.`,
     };
   }
-  if (t.status === 'RESOLVED') {
+  if (ticket.status === 'RESOLVED') {
     return {
       tone: 'brand' as const,
-      title: 'Chờ khách xác nhận',
-      sub: 'Khách chỉ nhắn lại được sau khi chọn “Chưa ổn”.',
+      title: tr`Chờ khách xác nhận`,
+      sub: tr`Khách chỉ nhắn lại được sau khi chọn “Chưa ổn”.`,
     };
   }
   return undefined;
@@ -104,6 +117,7 @@ const tailFor = (t: Ticket, now: number) => {
  * "⋮" menu of the exchange header.
  */
 export const TicketDetail: React.FC<{ id: string }> = ({ id }) => {
+  const { t: tr } = useLingui();
   const { user } = usePlatformSession();
   const { search } = useLocation();
   const ticket = useTicket(id);
@@ -148,7 +162,7 @@ export const TicketDetail: React.FC<{ id: string }> = ({ id }) => {
             });
           return (
             <section
-              aria-label="Chi tiết đơn hỗ trợ"
+              aria-label={tr`Chi tiết đơn hỗ trợ`}
               className="flex h-full min-w-0 min-h-0 flex-1 flex-col overflow-hidden bg-surface"
             >
               <div className="flex shrink-0 flex-col gap-1 px-6 pb-3 pt-4">
@@ -157,7 +171,8 @@ export const TicketDetail: React.FC<{ id: string }> = ({ id }) => {
                   className="mb-1 inline-flex items-center gap-1 text-xs font-semibold text-ink-muted no-underline lg:hidden"
                 >
                   <ChevronLeft className="h-4 w-4" aria-hidden />
-                  Danh sách đơn
+
+                  <Trans>Danh sách đơn</Trans>
                 </Link>
                 <div className="flex items-start justify-between gap-4">
                   <h2 className="m-0 text-lg font-extrabold leading-[26px] tracking-[-0.01em] text-ink">
@@ -165,7 +180,8 @@ export const TicketDetail: React.FC<{ id: string }> = ({ id }) => {
                   </h2>
                   <span className="mt-1 flex shrink-0 items-center gap-2.5 text-xs uppercase tracking-[0.04em]">
                     <span className="hidden text-ink-muted sm:inline">
-                      Mã <span className="font-mono font-bold text-ink">{ticketCode(t.id)}</span>
+                      <Trans>Mã</Trans>{' '}
+                      <span className="font-mono font-bold text-ink">{ticketCode(t.id)}</span>
                     </span>
                     <span aria-hidden className="hidden h-3.5 w-px bg-line-strong sm:block" />
                     <span
@@ -177,24 +193,24 @@ export const TicketDetail: React.FC<{ id: string }> = ({ id }) => {
                 </div>
                 <span className="text-[13px] text-ink-muted">
                   <strong className="font-semibold text-brand-ink">
-                    {farm.data?.name ?? 'Trang trại'}
+                    {farm.data?.name ?? tr`Trang trại`}
                   </strong>{' '}
                   · <span className="font-semibold text-ink">{t.createdByName}</span>
-                  {t.createdByRole ? ` (${MEMBER_ROLE[t.createdByRole]})` : ''} · gửi{' '}
+                  {t.createdByRole ? ` (${MEMBER_ROLE[t.createdByRole]})` : ''} <Trans>· gửi</Trans>{' '}
                   <span className="tabular-nums">{formatDateTime(t.createdAt)}</span>
                 </span>
                 <div className="mt-2 flex flex-wrap gap-2">
                   <ClassChip
-                    label="Loại"
+                    label={tr`Loại`}
                     value={t.category}
                     options={TICKET_CATEGORY}
                     disabled={closed || actions.classify.isPending}
                     onChange={(category) => reclassify({ category })}
                   />
                   <ClassChip
-                    label="Ảnh hưởng"
+                    label={tr`Ảnh hưởng`}
                     value={t.priority}
-                    options={IMPACT_LABELS}
+                    options={impactLabels()}
                     danger="HIGH"
                     disabled={closed || actions.classify.isPending}
                     onChange={(priority) => reclassify({ priority })}
@@ -203,7 +219,7 @@ export const TicketDetail: React.FC<{ id: string }> = ({ id }) => {
               </div>
 
               <div className="shrink-0 px-6 pb-3.5 pt-1">
-                <TicketStepper ticket={t} memberLabel="Khách" />
+                <TicketStepper ticket={t} memberLabel={tr`Khách`} />
               </div>
 
               <div className="shrink-0">
@@ -225,7 +241,9 @@ export const TicketDetail: React.FC<{ id: string }> = ({ id }) => {
 
               <div className="flex min-h-0 flex-1 flex-col">
                 <div className="relative z-10 flex shrink-0 items-center justify-between gap-3 border-b border-line py-2 pl-6 pr-3">
-                  <h3 className="m-0 text-[15px] font-bold text-ink">Trao đổi và cập nhật</h3>
+                  <h3 className="m-0 text-[15px] font-bold text-ink">
+                    <Trans>Trao đổi và cập nhật</Trans>
+                  </h3>
                   <span className="flex items-center gap-3">
                     {thread.hasPreviousPage ? (
                       <button
@@ -234,11 +252,11 @@ export const TicketDetail: React.FC<{ id: string }> = ({ id }) => {
                         disabled={thread.isFetchingPreviousPage}
                         className="text-xs font-semibold text-brand-ink cursor-pointer hover:underline disabled:text-ink-muted"
                       >
-                        {thread.isFetchingPreviousPage ? 'Đang tải…' : 'Xem tin cũ hơn'}
+                        {thread.isFetchingPreviousPage ? tr`Đang tải…` : tr`Xem tin cũ hơn`}
                       </button>
                     ) : (
                       <span className="hidden text-xs text-ink-muted sm:inline">
-                        Cuộn lên để xem tin cũ
+                        <Trans>Cuộn lên để xem tin cũ</Trans>
                       </span>
                     )}
                     <TicketInfoMenu ticket={t} farm={farm.data} />
@@ -260,7 +278,7 @@ export const TicketDetail: React.FC<{ id: string }> = ({ id }) => {
                         messages={thread.messages}
                         memberInitials={initialsOf(t.createdByName)}
                         memberLabel={t.createdByName}
-                        supportLabel="Bạn"
+                        supportLabel={tr`Bạn`}
                         audience="admin"
                         tail={tailFor(t, now)}
                         events={events.data}
@@ -272,22 +290,25 @@ export const TicketDetail: React.FC<{ id: string }> = ({ id }) => {
                   {closed ? (
                     <div className="flex items-center gap-2 rounded-lg bg-surface-sunken px-3 py-2.5 text-xs text-ink-muted">
                       <Lock className="h-3.5 w-3.5" aria-hidden />
-                      Yêu cầu đã đóng, chỉ để xem lại. Nếu vấn đề quay lại, khách sẽ tạo yêu cầu
-                      tiếp theo.
+
+                      <Trans>
+                        Yêu cầu đã đóng, chỉ để xem lại. Nếu vấn đề quay lại, khách sẽ tạo yêu cầu
+                        tiếp theo.
+                      </Trans>
                     </div>
                   ) : t.status === 'OPEN' ? (
                     <ChatComposer
                       variant="card"
-                      recipient="khách"
-                      hint="Gửi tin đầu tiên cũng nhận xử lý yêu cầu"
+                      recipient={tr`khách`}
+                      hint={tr`Gửi tin đầu tiên cũng nhận xử lý yêu cầu`}
                       onSend={(content) => actions.replyAndTake(content, user?.id)}
                     />
                   ) : t.status === 'IN_PROGRESS' ? (
                     <ChatComposer
                       variant="card"
-                      recipient="khách"
+                      recipient={tr`khách`}
                       option={{
-                        label: 'Đánh dấu đã giải quyết khi gửi',
+                        label: tr`Đánh dấu đã giải quyết khi gửi`,
                         checked: resolveOnSend,
                         onChange: setResolveOnSend,
                       }}
@@ -303,9 +324,9 @@ export const TicketDetail: React.FC<{ id: string }> = ({ id }) => {
                   ) : (
                     <ChatComposer
                       variant="card"
-                      recipient="khách"
-                      placeholder="Nhắn thêm cho khách…"
-                      hint="Khách vẫn nhận thông báo khi bạn gửi thêm"
+                      recipient={tr`khách`}
+                      placeholder={tr`Nhắn thêm cho khách…`}
+                      hint={tr`Khách vẫn nhận thông báo khi bạn gửi thêm`}
                       onSend={(content) => actions.reply.mutateAsync(content)}
                     />
                   )}

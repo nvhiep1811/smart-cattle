@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro';
 const vnd = new Intl.NumberFormat('vi-VN', {
   style: 'currency',
   currency: 'VND',
@@ -51,14 +52,14 @@ export const formatInboxTime = (iso: string | null | undefined, now = new Date()
   if (sameDay(date, now)) return timeFmt.format(date);
   const yesterday = new Date(now);
   yesterday.setDate(now.getDate() - 1);
-  if (sameDay(date, yesterday)) return 'Hôm qua';
+  if (sameDay(date, yesterday)) return t`Hôm qua`;
   return dateFmt.format(date);
 };
 
 /** Day divider in a chat thread: "Hôm nay", "Hôm qua", otherwise "24/09/2026". */
 export const formatDayLabel = (iso: string, now = new Date()) => {
   const label = formatInboxTime(iso, now);
-  return label.includes(':') ? 'Hôm nay' : label;
+  return label.includes(':') ? t`Hôm nay` : label;
 };
 
 const shortDate = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit' });
@@ -73,7 +74,7 @@ export const formatDuration = (ms: number) => {
   const days = Math.floor(minutes / 1440);
   const hours = Math.floor((minutes % 1440) / 60);
   const mins = minutes % 60;
-  if (days > 0) return hours > 0 ? `${days} ngày ${hours} giờ` : `${days} ngày`;
-  if (hours > 0) return mins > 0 ? `${hours} giờ ${mins} phút` : `${hours} giờ`;
-  return `${mins} phút`;
+  if (days > 0) return hours > 0 ? t`${days} ngày ${hours} giờ` : t`${days} ngày`;
+  if (hours > 0) return mins > 0 ? t`${hours} giờ ${mins} phút` : t`${hours} giờ`;
+  return t`${mins} phút`;
 };

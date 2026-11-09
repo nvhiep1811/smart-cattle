@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro';
 import React from 'react';
 import { Users } from 'lucide-react';
 import { useTenantQuota } from '../../hooks/useTenantQuota';
@@ -17,7 +18,9 @@ export const QuotaBadge: React.FC<{ showUpgradeLink?: boolean }> = ({ showUpgrad
         </div>
         <div>
           <div className="flex items-center gap-1.5 text-zinc-300 font-medium">
-            <span>Tài khoản:</span>
+            <span>
+              <Trans>Tài khoản:</Trans>
+            </span>
             <span
               className={`font-bold ${isUserQuotaFull ? 'text-rose-400' : isUserQuotaNearLimit ? 'text-amber-400' : 'text-emerald-400'}`}
             >
@@ -47,7 +50,7 @@ export const QuotaBadge: React.FC<{ showUpgradeLink?: boolean }> = ({ showUpgrad
           to="/app/billing"
           className="ml-1 text-[11px] font-semibold text-emerald-400 hover:text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 px-2.5 py-1 rounded-lg transition-colors whitespace-nowrap"
         >
-          Nâng gói
+          <Trans>Nâng gói</Trans>
         </Link>
       )}
     </div>

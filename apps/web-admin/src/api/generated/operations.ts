@@ -333,7 +333,10 @@ export interface paths {
     delete?: never;
     options?: never;
     head?: never;
-    /** Edit standalone task (owner) */
+    /**
+     * Edit standalone task (owner)
+     * @description Owner only. Changing the assignee or the time reserves the worker's time again and clears an assignee's "cannot be done" report (review.blockedReason). Work handed in and waiting for review (SUBMITTED) is reviewed first: moving it or giving it to another is refused with 409. A returned task (RETURNED) may go to another person.
+     */
     patch: operations['patchStandaloneWorkTask'];
     trace?: never;
   };
@@ -346,6 +349,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
+    /** @description A field worker may start work that has an acceptance spec (openapi-task-acceptance-v1.yaml) only from 30 minutes before scheduledAt; earlier gives 409. A farm owner may start it at any time; work without a spec is unchanged. */
     post: operations['startWorkTask'];
     delete?: never;
     options?: never;
@@ -394,6 +398,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
+    /** @description Owner only. A task handed out from a lot's plan or a case's plan goes back to "Chưa giao". Work handed in and waiting for review (SUBMITTED) is reviewed first: cancelling it is refused with 409. */
     post: operations['cancelStandaloneWorkTask'];
     delete?: never;
     options?: never;

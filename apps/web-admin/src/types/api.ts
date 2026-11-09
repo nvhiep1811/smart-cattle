@@ -23,6 +23,8 @@ export interface ApiUser {
   displayName?: string;
   platformRole: PlatformRole | null;
   hasPasskey: boolean;
+  /** Language picked in the apps; absent until the person picks one. */
+  locale?: 'vi' | 'en';
   memberships?: FarmMembershipSummary[];
 }
 

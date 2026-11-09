@@ -1,8 +1,8 @@
+import { useLingui } from '@lingui/react/macro';
 import React, { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ApiError } from '../../../api/http';
 import { useAuth } from '../../../hooks/useAuth';
-import { useLanguage } from '../../../hooks/useLanguage';
 import { Eye, EyeOff, LogIn } from 'lucide-react';
 
 interface LoginFormProps {
@@ -18,7 +18,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSwitchToRegister, isDark
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { login } = useAuth();
-  const { t } = useLanguage();
+  const { t } = useLingui();
   const navigate = useNavigate();
   const location = useLocation();
   const from =
@@ -34,10 +34,10 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSwitchToRegister, isDark
     } catch (err) {
       setError(
         err instanceof ApiError && (err.status === 401 || err.code === 'INVALID_CREDENTIALS')
-          ? t('loginInvalid')
+          ? t`Sai tên đăng nhập hoặc mật khẩu.`
           : err instanceof ApiError && err.status === 429
-            ? t('loginRateLimited')
-            : t('loginFailed'),
+            ? t`Bạn thử quá nhiều lần, vui lòng đợi một phút.`
+            : t`Không đăng nhập được, vui lòng thử lại.`,
       );
     } finally {
       setIsLoading(false);
@@ -51,12 +51,12 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSwitchToRegister, isDark
         <h1
           className={`text-2xl sm:text-3xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-mkt-ink'}`}
         >
-          {t('loginWelcome')}
+          {t`Chào Mừng!`}
         </h1>
         <p
           className={`text-xs sm:text-sm mt-2.5 max-w-sm mx-auto leading-relaxed ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}
         >
-          {t('loginSub')}
+          {t`Nhập thông tin tài khoản để truy cập không gian quản lý trang trại của bạn.`}
         </p>
       </div>
 
@@ -67,7 +67,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSwitchToRegister, isDark
           <label
             className={`block text-xs font-bold mb-1.5 ${isDark ? 'text-zinc-300' : 'text-zinc-700'}`}
           >
-            {t('emailLabel')}
+            {t`Email hoặc tên đăng nhập`}
           </label>
           <input
             type="text"
@@ -75,7 +75,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSwitchToRegister, isDark
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
-            placeholder={t('emailPlaceholder')}
+            placeholder={t`demo.owner`}
             className={`w-full px-4 py-3.5 rounded-2xl text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-mkt-green transition-all ${
               isDark
                 ? 'bg-zinc-900 border border-zinc-700 text-white placeholder-zinc-500'
@@ -89,7 +89,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSwitchToRegister, isDark
           <label
             className={`block text-xs font-bold mb-1.5 ${isDark ? 'text-zinc-300' : 'text-zinc-700'}`}
           >
-            {t('passwordLabel')}
+            {t`Mật khẩu`}
           </label>
           <div className="relative">
             <input
@@ -126,14 +126,14 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSwitchToRegister, isDark
               onChange={(e) => setRememberMe(e.target.checked)}
               className="rounded border-zinc-300 text-mkt-green focus:ring-mkt-green cursor-pointer"
             />
-            <span>{t('rememberMe')}</span>
+            <span>{t`Ghi nhớ`}</span>
           </label>
           <a
             href="#forgot"
             onClick={(e) => e.preventDefault()}
             className="text-mkt-green font-semibold hover:underline"
           >
-            {t('forgotPassword')}
+            {t`Quên mật khẩu?`}
           </a>
         </div>
 
@@ -151,7 +151,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSwitchToRegister, isDark
             className="w-full py-3.5 px-4 rounded-2xl bg-mkt-ink hover:bg-black text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer active:scale-[0.98]"
           >
             <LogIn className="w-4 h-4" />
-            <span>{isLoading ? t('loggingIn') : t('loginBtn')}</span>
+            <span>{isLoading ? t`Đang đăng nhập...` : t`Đăng Nhập`}</span>
           </button>
         </div>
       </form>
@@ -159,13 +159,13 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSwitchToRegister, isDark
       {/* Footer Link chuyển sang Đăng ký */}
       <div className="mt-8 text-center">
         <p className={`text-xs sm:text-sm ${isDark ? 'text-zinc-400' : 'text-zinc-500'}`}>
-          {t('noAccount')}{' '}
+          {t`Chưa có tài khoản trang trại?`}{' '}
           <button
             type="button"
             onClick={onSwitchToRegister}
             className="font-bold text-mkt-green hover:underline cursor-pointer ml-1"
           >
-            {t('registerNow')}
+            {t`Đăng ký ngay`}
           </button>
         </p>
       </div>

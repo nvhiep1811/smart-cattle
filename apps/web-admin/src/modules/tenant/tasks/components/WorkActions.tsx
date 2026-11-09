@@ -1,0 +1,319 @@
+import { useLingui, Trans } from '@lingui/react/macro';
+import { t } from '@lingui/core/macro';
+import React, { useState } from 'react';
+import { CalendarClock, Trash2, UserRoundCog } from 'lucide-react';
+import { ApiError } from '@/api/http';
+import type { WorkTask } from '@/api/tenant/workTasks';
+import { ActionMenu } from '@/components/ui/ActionMenu';
+import { Button } from '@/components/ui/Button';
+import { Dialog } from '@/components/ui/Dialog';
+import { closeDialog } from '@/components/ui/dialogActions';
+import { IosSection } from '@/components/ui/IosPanel';
+import { useWorkTaskActions } from '@/hooks/queries/tenant/useTaskPlan';
+import type { Person } from '../dayModel';
+import { PersonPicker } from './PersonPicker';
+
+const fieldClass =
+  'h-10 min-w-0 rounded-[10px] border-0 bg-surface-sunken px-3 text-[15px] text-ink outline-none placeholder:text-ink-placeholder focus-visible:outline-2 focus-visible:outline-focus';
+
+const pad = (n: number) => String(n).padStart(2, '0');
+/** Minutes of the day of a local "yyyy-mm-ddThh:mm…" stamp. */
+const minuteOf = (at: string) => Number(at.slice(11, 13)) * 60 + Number(at.slice(14, 16));
+/** "2026-11-06T07:30:00" + 45 minutes, in local time without offset. */
+const plus = (at: string, minutes: number) => {
+  const d = new Date(`${at.slice(0, 16)}:00Z`);
+  d.setUTCMinutes(d.getUTCMinutes() + minutes);
+  return d.toISOString().slice(0, 19);
+};
+/** How long the work takes: its reserved window, else its due time, else half an hour. */
+const lengthOf = (t: WorkTask) => {
+  const from = t.plannedStartsAt ?? t.scheduledAt;
+  const to = t.plannedEndsAt ?? t.dueAt;
+  if (!to) return 30;
+  return Math.max(
+    5,
+    Math.round((Date.parse(`${to.slice(0, 19)}Z`) - Date.parse(`${from.slice(0, 19)}Z`)) / 60_000),
+  );
+};
+
+/** What went wrong, for the row. */
+const actionFail = (e: unknown) => {
+  const code = e instanceof ApiError ? e.code : '';
+  if (code === 'WORK_TASK_TIME_CONFLICT')
+    return t`Người này đã có việc trùng giờ. Chọn người hoặc giờ khác.`;
+  if (code === 'WORK_TASK_TIME_UNVERIFIED')
+    return t`Lịch của người này chưa rõ giờ. Chọn người khác.`;
+  if (e instanceof ApiError && e.status === 409)
+    return e.serverMessage.includes('reviewed')
+      ? t`Việc đã nộp: duyệt hoặc trả lại trong Duyệt kết quả trước.`
+      : t`Việc vừa thay đổi. Đã tải lại, thử lại.`;
+  return t`Chưa lưu được. Thử lại.`;
+};
+
+/**
+ * ⋯ on handed-out work the owner answers (a "Không làm được", work left from a day before, a change of plan): give
+ * it to someone else from the same team list as Giao, move its time, or call it off with why. Work handed in waits
+ * for its review instead (Duyệt kết quả), so the menu is not shown for it.
+ */
+export const WorkActions: React.FC<{
+  task: WorkTask;
+  people: Person[];
+  nowMin: number | null;
+  /** The task comes from a lot's plan or a case: calling it off gives the item back to "Chưa giao". */
+  fromPlan: boolean;
+  /**
+   * The plan day it was for has passed ("01/11"): a missed feeding or dose is not made up on another day (the plan
+   * has that day's own), so it is only given up, with why.
+   */
+  missedOn?: string | null;
+  onBusy: (busy: boolean) => void;
+  onError: (message: string) => void;
+}> = ({ task, people, nowMin, fromPlan, missedOn, onBusy, onError }) => {
+  const { t } = useLingui();
+  const { change, cancel } = useWorkTaskActions();
+  const [mode, setMode] = useState<'pick' | 'move' | 'cancel' | null>(null);
+  const from = minuteOf(task.plannedStartsAt ?? task.scheduledAt);
+  const length = lengthOf(task);
+
+  const run = async (go: () => Promise<unknown>) => {
+    onBusy(true);
+    onError('');
+    try {
+      await go();
+      setMode(null);
+    } catch (e) {
+      onError(actionFail(e));
+    } finally {
+      onBusy(false);
+    }
+  };
+
+  return (
+    <>
+      {mode === 'pick' && (
+        <PersonPicker
+          people={people}
+          suggestedId={null}
+          exclude={task.assignedMembershipId}
+          from={from}
+          to={from + length}
+          nowMin={nowMin}
+          primary
+          busy={change.isPending}
+          cta={t`Giao lại`}
+          label={t`Giao ${task.title ?? t`việc`} cho người khác`}
+          autoOpen
+          onDismiss={() => setMode(null)}
+          onPick={(membershipId) =>
+            void run(() =>
+              change.mutateAsync({
+                id: task.id,
+                body: { expectedVersion: task.version, assignedMembershipId: membershipId },
+              }),
+            )
+          }
+        />
+      )}
+      <ActionMenu
+        label={t`Thao tác: ${task.title ?? t`việc`}`}
+        triggerClassName="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-ink-muted hover:bg-surface-sunken hover:text-ink"
+        items={
+          missedOn
+            ? [
+                {
+                  key: 'cancel',
+                  label: t`Bỏ, đã lỡ`,
+                  icon: Trash2,
+                  destructive: true,
+                  onSelect: () => setMode('cancel'),
+                },
+              ]
+            : [
+                {
+                  key: 'pick',
+                  label: t`Giao người khác`,
+                  icon: UserRoundCog,
+                  onSelect: () => setMode('pick'),
+                },
+                {
+                  key: 'move',
+                  label: t`Dời giờ`,
+                  icon: CalendarClock,
+                  onSelect: () => setMode('move'),
+                },
+                {
+                  key: 'cancel',
+                  label: fromPlan ? t`Huỷ, trả về chưa giao` : t`Huỷ việc`,
+                  icon: Trash2,
+                  destructive: true,
+                  onSelect: () => setMode('cancel'),
+                },
+              ]
+        }
+      />
+      {mode === 'move' && (
+        <MoveDialog
+          task={task}
+          length={length}
+          busy={change.isPending}
+          onClose={() => setMode(null)}
+          onSave={(at) =>
+            void run(() =>
+              change.mutateAsync({
+                id: task.id,
+                body: {
+                  expectedVersion: task.version,
+                  scheduledAt: at,
+                  dueAt: plus(at, length),
+                  busyUntil: plus(at, length),
+                },
+              }),
+            )
+          }
+        />
+      )}
+      {mode === 'cancel' && (
+        <CancelDialog
+          task={task}
+          fromPlan={fromPlan}
+          missedOn={missedOn}
+          busy={cancel.isPending}
+          onClose={() => setMode(null)}
+          onSave={(reason) =>
+            void run(() => cancel.mutateAsync({ id: task.id, version: task.version, reason }))
+          }
+        />
+      )}
+    </>
+  );
+};
+
+const MoveDialog: React.FC<{
+  task: WorkTask;
+  length: number;
+  busy: boolean;
+  onClose: () => void;
+  onSave: (at: string) => void;
+}> = ({ task, length, busy, onClose, onSave }) => {
+  const { t } = useLingui();
+  const now = new Date();
+  const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  const start = task.plannedStartsAt ?? task.scheduledAt;
+  // Work left from a day before moves to today by default.
+  const [date, setDate] = useState(start.slice(0, 10) < today ? today : start.slice(0, 10));
+  // A time already past today becomes the next quarter hour.
+  const [time, setTime] = useState(() => {
+    const was = start.slice(11, 16);
+    if (date !== today) return was;
+    const soon = Math.ceil((now.getHours() * 60 + now.getMinutes() + 1) / 15) * 15;
+    const next = `${pad(Math.floor(soon / 60) % 24)}:${pad(soon % 60)}`;
+    return was > next ? was : next;
+  });
+  return (
+    <Dialog
+      title={t`Dời giờ`}
+      description={task.title ?? t`Công việc`}
+      onClose={onClose}
+      size="sm"
+      as="form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave(`${date}T${time}:00`);
+      }}
+      bodyClassName="flex flex-col gap-5 bg-[color-mix(in_srgb,var(--color-surface-sunken)_55%,var(--color-surface))]"
+      footer={
+        <div className="flex w-full items-center justify-end gap-3">
+          <Button variant="secondary" size="compact" onClick={closeDialog}>
+            <Trans>Huỷ</Trans>
+          </Button>
+          <Button type="submit" variant="brand" size="compact" disabled={busy || !date || !time}>
+            <Trans>Dời</Trans>
+          </Button>
+        </div>
+      }
+    >
+      <IosSection title={`${task.title ?? t`Việc`} · ${t`${length} phút`}`}>
+        <div className="flex items-center justify-between gap-3 px-4 py-3">
+          <span className="text-[15px] font-semibold text-ink">
+            <Trans>Ngày</Trans>
+          </span>
+          <input
+            type="date"
+            value={date}
+            min={today}
+            required
+            onChange={(e) => setDate(e.target.value)}
+            aria-label={t`Ngày làm`}
+            className={fieldClass}
+          />
+        </div>
+        <div className="flex items-center justify-between gap-3 px-4 py-3">
+          <span className="text-[15px] font-semibold text-ink">
+            <Trans>Giờ bắt đầu</Trans>
+          </span>
+          <input
+            type="time"
+            value={time}
+            required
+            onChange={(e) => setTime(e.target.value)}
+            aria-label={t`Giờ bắt đầu`}
+            className={fieldClass}
+          />
+        </div>
+      </IosSection>
+    </Dialog>
+  );
+};
+
+const CancelDialog: React.FC<{
+  task: WorkTask;
+  fromPlan: boolean;
+  missedOn?: string | null;
+  busy: boolean;
+  onClose: () => void;
+  onSave: (reason: string) => void;
+}> = ({ task, fromPlan, missedOn, busy, onClose, onSave }) => {
+  const { t } = useLingui();
+  const [reason, setReason] = useState(missedOn ? t`Lỡ ngày ${missedOn}` : '');
+  return (
+    <Dialog
+      title={missedOn ? t`Bỏ việc đã lỡ` : fromPlan ? t`Huỷ, trả về chưa giao` : t`Huỷ việc`}
+      description={task.title ?? t`Công việc`}
+      onClose={onClose}
+      size="sm"
+      as="form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave(reason.trim());
+      }}
+      bodyClassName="flex flex-col gap-5 bg-[color-mix(in_srgb,var(--color-surface-sunken)_55%,var(--color-surface))]"
+      footer={
+        <div className="flex w-full items-center justify-end gap-3">
+          <Button variant="secondary" size="compact" onClick={closeDialog}>
+            <Trans>Giữ lại</Trans>
+          </Button>
+          <Button type="submit" variant="danger" size="compact" disabled={busy || !reason.trim()}>
+            {missedOn ? t`Bỏ` : t`Huỷ việc`}
+          </Button>
+        </div>
+      }
+    >
+      <IosSection title={t`Lý do`}>
+        <div className="px-4 py-3">
+          <textarea
+            value={reason}
+            maxLength={500}
+            rows={3}
+            required
+            placeholder={
+              fromPlan ? t`Ví dụ: đổi người, giao lại sau` : t`Ví dụ: thiết bị hỏng, để tuần sau`
+            }
+            onChange={(e) => setReason(e.target.value)}
+            aria-label={t`Lý do huỷ`}
+            className={`${fieldClass} h-auto w-full resize-none py-2.5 leading-snug`}
+          />
+        </div>
+      </IosSection>
+    </Dialog>
+  );
+};

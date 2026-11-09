@@ -676,6 +676,8 @@ export interface components {
       createdAt: string;
       /** Format: date-time */
       updatedAt: string;
+      /** @description The conversation's first question, cut to 120 characters; null before anything was asked. */
+      title?: string | null;
     };
     ConversationPage: {
       items: components['schemas']['ConversationSummary'][];

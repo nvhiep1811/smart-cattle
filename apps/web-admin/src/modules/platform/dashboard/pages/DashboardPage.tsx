@@ -1,3 +1,4 @@
+import { useLingui, Trans } from '@lingui/react/macro';
 import React, { useMemo, useState } from 'react';
 import { Download } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
@@ -17,6 +18,7 @@ import { Select } from '@/components/ui/Select';
 
 // Design: "Dashboard tổng · Có dữ liệu" — https://claude.ai/artifact/B7xvqgUidP2a3RNhjZHMXW
 export const DashboardPage: React.FC = () => {
+  const { t } = useLingui();
   const [period, setPeriod] = useState<PeriodKey>('last6Months');
   const { from, to } = useMemo(() => periodRange(period), [period]);
   const revenue = useRevenueStats(from, to);
@@ -25,11 +27,11 @@ export const DashboardPage: React.FC = () => {
     <PageContainer>
       <PageHeader
         title="Dashboard doanh thu"
-        description="Doanh thu từ gói dịch vụ đã thanh toán qua PayOS"
+        description={t`Doanh thu từ gói dịch vụ đã thanh toán qua PayOS`}
         actions={
           <>
             <label htmlFor="dashboard-period" className="text-xs leading-4 font-bold text-ink">
-              Kỳ
+              <Trans>Kỳ</Trans>
             </label>
             <Select
               id="dashboard-period"
@@ -45,10 +47,10 @@ export const DashboardPage: React.FC = () => {
               icon={<Download className="w-3.5 h-3.5" />}
               disabled={!features.adminRevenueStats}
               title={
-                features.adminRevenueStats ? undefined : 'Chờ backend có API thống kê doanh thu'
+                features.adminRevenueStats ? undefined : t`Chờ backend có API thống kê doanh thu`
               }
             >
-              Xuất báo cáo
+              <Trans>Xuất báo cáo</Trans>
             </Button>
           </>
         }
@@ -57,7 +59,8 @@ export const DashboardPage: React.FC = () => {
       {revenue.isSample && (
         <p className="m-0 -mb-2 flex flex-wrap items-center gap-2 text-xs leading-4 text-ink-muted">
           <SampleDataBadge />
-          Số liệu doanh thu đang là dữ liệu minh họa, chờ backend có API thống kê.
+
+          <Trans>Số liệu doanh thu đang là dữ liệu minh họa, chờ backend có API thống kê.</Trans>
         </p>
       )}
 

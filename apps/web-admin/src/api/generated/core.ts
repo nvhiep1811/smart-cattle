@@ -1197,7 +1197,7 @@ export interface paths {
     };
     /**
      * Scan committed changes after an issued cursor
-     * @description Requires an active owner/worker and their own active device. Accepts changesCursor from the final bootstrap page or nextCursor from this route; never accepts snapshot page tokens or client-supplied sequences. Limit bounds scanned journal rows, including hidden events. An empty items array with hasMore=true is valid: persist nextCursor and continue. Each request captures a committed watermark under the farm lock. Later commits arrive on following requests, so the feed is not a frozen snapshot. Permission checks use current policy; data is the stored historical projection, not a reconstruction from current domain rows. Apply items in sequence order and store data plus cursor atomically before ACK. DELETE data is null. Current producer supports CATTLE deletion only; discard that cattle and its dependent offline growth cache on deletion. Reading does not update lastSyncAt or acknowledge progress. Rate limit 120 requests/minute/IP; transaction timeout 30 seconds.
+     * @description Requires an active owner/worker and their own active device. Accepts changesCursor from the final bootstrap page or nextCursor from this route; never accepts snapshot page tokens or client-supplied sequences. Limit bounds scanned journal rows, including hidden events. An empty items array with hasMore=true is valid: persist nextCursor and continue. Each request captures a committed watermark under the farm lock. Later commits arrive on following requests, so the feed is not a frozen snapshot. Permission checks use current policy; data is the stored historical projection, not a reconstruction from current domain rows. Apply items in sequence order and store data plus cursor atomically before ACK. DELETE data is null. Current producers delete CATTLE and BARN only; discard that cattle and its dependent offline growth cache on deletion. A BARN tombstone only follows DELETE /barns/{barnId}, which refuses any barn something still references, so only the barn row is discarded. Reading does not update lastSyncAt or acknowledge progress. Rate limit 120 requests/minute/IP; transaction timeout 30 seconds.
      */
     get: operations['readOfflineChanges'];
     put?: never;
@@ -2037,6 +2037,31 @@ export interface paths {
     get?: never;
     put?: never;
     post: operations['cancelSalePlan'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/sale-plans/{id}/weigh-task': {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id': components['parameters']['Farm'];
+      };
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    /** The plan's weighing task (phiếu xuất bán), owner only; 404 when none was handed out */
+    get: operations['getSalePlanWeighTask'];
+    put?: never;
+    /**
+     * Owner hands the plan's weighing to a worker
+     * @description One work task (type sell) naming the plan's cows still to sell: the worker checks each ear tag and weighs it on the field app (one weight a cow, kept as a weigh-in too; a weigh-slip photo is optional). The owner then sells at those weights through /sale-transactions. One weighing at a time per plan (409); a cancelled one can be handed out again.
+     */
+    post: operations['giveSalePlanWeighTask'];
     delete?: never;
     options?: never;
     head?: never;
@@ -3268,6 +3293,281 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/care-templates': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** The farm's templates of one scope, last edited first */
+    get: operations['listCareTemplates'];
+    put?: never;
+    /** Create a template (owner only) */
+    post: operations['createCareTemplate'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/care-templates/{id}': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    get: operations['getCareTemplate'];
+    /** Replace the whole template (owner only); lots already applied keep their copy */
+    put: operations['replaceCareTemplate'];
+    post?: never;
+    /** Delete a template (owner only); applied lots keep their copy with templateId null */
+    delete: operations['deleteCareTemplate'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/care-plans': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Every lot's applied plan, latest start first */
+    get: operations['listCarePlans'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/production-batches/{id}/care-plan': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    get: operations['getLotCarePlan'];
+    /**
+     * Apply a copy of a template to the lot, day 1 on startDate (owner only)
+     * @description Refused with 409 when the stock cannot feed the plan's first day (today at the earliest) of an item the plan uses that day, next to every other lot's plan and the daily schedules: receive it first. A plan the stock covers only part of is applied; POST …/care-plan/check says how far it reaches and what to buy.
+     */
+    put: operations['applyCareTemplate'];
+    post?: never;
+    delete: operations['removeLotCarePlan'];
+    options?: never;
+    head?: never;
+    /**
+     * Change this lot's copy only (length and phases); its tasks follow the new length (owner only)
+     * @description Tasks starting after the new last day are dropped and the rest are cut to it; daily tasks that ran to the old last day run to the new one, a single-day milestone stays on its day. The template is not changed.
+     */
+    patch: operations['patchLotCarePlan'];
+    trace?: never;
+  };
+  '/production-batches/{id}/care-plan/check': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** What a template would take from the stock if put on the lot from startDate (owner only, nothing saved) */
+    post: operations['checkCarePlanSupplies'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/care-plans/day': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    /** A date's tasks of every lot whose plan covers it (owners and workers) */
+    get: operations['getCarePlanDay'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/care-plans/day/assign': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Owner hands one plan item out as a standalone work task carrying its type and evidence */
+    post: operations['assignCarePlanItem'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/task-types': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['getTaskTypes'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-task-specs': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    /** Specs of up to 50 tasks; a worker gets only those of tasks assigned to them */
+    get: operations['listWorkTaskSpecs'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-tasks/{id}/spec': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    /** Owner sets the task's type; review level and evidence default to the type's. Clears what was turned in. */
+    put: operations['putWorkTaskSpec'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/work-tasks/{id}/evidence': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * The assignee (or owner) turns in evidence while the work is open; each item replaces the one at its index
+     * @description Values by kind: kg (0–20000), temp (30–45) and num (0–100000) take a number or one number per animal; tag an ear tag or a list of them; doc a note (≤ 500 characters); ok true. cam and vid are refused here.
+     */
+    post: operations['submitWorkTaskEvidence'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/inventory': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Stock of every active feed type and medication (owner only) */
+    get: operations['getInventory'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/inventory/movements': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** One item's movements, newest first (owner only) */
+    get: operations['listInventoryMovements'];
+    put?: never;
+    /**
+     * Book a receipt, issue or loss of one item (owner only)
+     * @description Quantity is in the item's own unit. Only a RECEIPT may carry unitPrice. occurredAt is business-local and cannot be in the future. Replaying the same Idempotency-Key with the same body returns the same movement.
+     */
+    post: operations['bookInventoryMovement'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/medications': {
     parameters: {
       query?: never;
@@ -3342,7 +3642,7 @@ export interface paths {
     put?: never;
     /**
      * Create HealthRecord
-     * @description Active farm member. Cattle must be active; references must belong to this farm and the same cattle when applicable.
+     * @description Active farm member. Cattle must be active; references must belong to this farm and the same cattle when applicable. With signs (the field app, even an empty list) the server triages them with the temperature. A check (no sign, no note, no fever) is kept as a reading: it joins the cow's open case, and opens or reopens none.
      */
     post: operations['createHealthRecord'];
     delete?: never;
@@ -4247,7 +4547,10 @@ export interface paths {
     delete?: never;
     options?: never;
     head?: never;
-    /** Edit standalone task (owner) */
+    /**
+     * Edit standalone task (owner)
+     * @description Owner only. Changing the assignee or the time reserves the worker's time again and clears an assignee's "cannot be done" report (review.blockedReason). Work handed in and waiting for review (SUBMITTED) is reviewed first: moving it or giving it to another is refused with 409. A returned task (RETURNED) may go to another person.
+     */
     patch: operations['patchStandaloneWorkTask'];
     trace?: never;
   };
@@ -4260,6 +4563,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
+    /** @description A field worker may start work that has an acceptance spec (openapi-task-acceptance-v1.yaml) only from 30 minutes before scheduledAt; earlier gives 409. A farm owner may start it at any time; work without a spec is unchanged. */
     post: operations['startWorkTask'];
     delete?: never;
     options?: never;
@@ -4308,6 +4612,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
+    /** @description Owner only. A task handed out from a lot's plan or a case's plan goes back to "Chưa giao". Work handed in and waiting for review (SUBMITTED) is reviewed first: cancelling it is refused with 409. */
     post: operations['cancelStandaloneWorkTask'];
     delete?: never;
     options?: never;
@@ -4856,7 +5161,11 @@ export interface paths {
     get: operations['getBarn'];
     put?: never;
     post?: never;
-    delete?: never;
+    /**
+     * Delete a barn created by mistake (owner only)
+     * @description Only a barn nothing has ever referenced: no cattle (any status), movements, feeding/care/vaccination schedules or records, feed logs, expenses, field requests or worker assignments. Otherwise 409; set status INACTIVE to pause it instead. Returns the barn as it was and appends a BARN DELETE sync tombstone.
+     */
+    delete: operations['deleteBarn'];
     options?: never;
     head?: never;
     /** Update a barn without violating active occupancy (owner only) */
@@ -4902,6 +5211,81 @@ export interface paths {
     head?: never;
     /** Update a batch; active cattle prevent completion (owner only) */
     patch: operations['updateProductionBatch'];
+    trace?: never;
+  };
+  '/cattle/{id}/log': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    /**
+     * A cow's history, newest first (owner only)
+     * @description Every weighing, temperature, report, case decision, treatment, vaccine (its own, its lot's and catch-up), move, lot in and out, sale or exit, with who recorded it; at most 500 lines.
+     */
+    get: operations['getCattleLog'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/production-batches/{id}/log': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    /**
+     * A lot's history, newest first (owner only)
+     * @description Its cows coming in (by day), weighing days (heads and mean weight), reports and case decisions of its cows, its vaccines, moves, sales (heads, price a kg, mean weight) and exits, while each cow was in the lot.
+     */
+    get: operations['getLotLog'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/production-batches/{productionBatchId}/economics': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        productionBatchId: string;
+      };
+      cookie?: never;
+    };
+    /**
+     * A lot's numbers cow by cow for its profit (owner only)
+     * @description Each cow from the day it joined the lot to the day it left it (sold, exited, moved) or today: its purchase, weighings and own daily gain (intake weight included), its own expenses (purchase excluded), and its equal part of each lot expense among the cows in the lot that day. Barn and farm-wide expenses are not split into cows. A live lot is simulated from these on the page; a sold lot reads as it was. priceHistory lists the farm's sales by the lot each cow was in when sold, latest first (at most 24).
+     */
+    get: operations['getLotEconomics'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
     trace?: never;
   };
   '/cattle': {
@@ -5186,6 +5570,95 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    HistoryEvent: {
+      /** @enum {string} */
+      kind:
+        | 'INTAKE'
+        | 'JOIN'
+        | 'LEAVE'
+        | 'WEIGH'
+        | 'TEMP'
+        | 'REPORT'
+        | 'CASE'
+        | 'TREAT'
+        | 'VACCINE'
+        | 'MOVE'
+        | 'SALE'
+        | 'EXIT';
+      /** Format: date-time */
+      at: string;
+      title: string;
+      detail?: string | null;
+      by?: string | null;
+      /** Format: uuid */
+      cattleId?: string | null;
+      cattleCode?: string | null;
+    };
+    CowEconomics: {
+      /** Format: uuid */
+      cattleId: string;
+      code: string;
+      /** @enum {string} */
+      status: 'ACTIVE' | 'SOLD' | 'EXITED';
+      /** Format: date */
+      joinedOn: string;
+      /**
+       * Format: date
+       * @description Sold, exited or moved out; null while in the lot
+       */
+      leftOn?: string | null;
+      /** Format: date */
+      intakeDate?: string | null;
+      intakeWeightKg?: number | null;
+      purchasePrice?: number | null;
+      lastWeightKg?: number | null;
+      /** Format: date */
+      lastWeighedOn?: string | null;
+      /** @description Its own gain in the lot; null with fewer than two weighings */
+      adgKgPerDay?: number | null;
+      weighIns: number;
+      /** Format: date */
+      soldOn?: string | null;
+      saleWeightKg?: number | null;
+      salePricePerKg?: number | null;
+      saleAmount?: number | null;
+      /** Format: date */
+      exitedOn?: string | null;
+      exitType?: string | null;
+      /** @description Its own expenses in the lot */
+      directCost: number;
+      /** @description Its equal part of the lot's expenses on the days it was in it */
+      sharedCost: number;
+      healthCases: number;
+    };
+    LotPricePoint: {
+      /** Format: uuid */
+      lotId: string;
+      lotName: string;
+      /** Format: date */
+      soldOn: string;
+      heads: number;
+      avgWeightKg?: number | null;
+      avgPricePerKg?: number | null;
+    };
+    LotEconomics: {
+      /** Format: uuid */
+      lotId: string;
+      lotName: string;
+      /** @enum {string} */
+      status: 'ACTIVE' | 'COMPLETED';
+      /** Format: date */
+      startDate: string;
+      /** Format: date */
+      expectedEndDate?: string | null;
+      /** Format: date */
+      today: string;
+      planLengthDays?: number | null;
+      /** @description Feed of its care plan a head a day, today to its end, at reference prices */
+      planFeedPerHeadDay?: number | null;
+      cows: components['schemas']['CowEconomics'][];
+      priceHistory: components['schemas']['LotPricePoint'][];
+    };
     AiRequestConflictEnvelope: components['schemas']['ApiResponse'] & {
       /** @constant */
       success?: false;
@@ -5403,10 +5876,18 @@ export interface components {
       /** @enum {string} */
       status?: 'ACTIVE' | 'COMPLETED';
       note?: string;
+      /**
+       * Format: uuid
+       * @description One lot, one barn. A running lot is placed in a barn that is not an isolation barn and has no other running lot (409); placing it takes every animal standing there. Animals put in the barn join the lot, moving to another barn moves them to that barn's lot, and an isolation barn keeps a sick animal in its lot. A lot with animals cannot change barn (409).
+       */
+      barnId?: string | null;
     };
     /** @description status defaults to ACTIVE when omitted. */
-    CreateProductionBatchRequest: components['schemas']['UpdateProductionBatchRequest'] &
-      Record<string, never>;
+    CreateProductionBatchRequest: components['schemas']['UpdateProductionBatchRequest'] & {
+      name: string;
+      /** Format: date */
+      startDate: string;
+    };
     ProductionBatch: components['schemas']['UpdateProductionBatchRequest'] & {
       /** Format: uuid */
       id?: string;
@@ -6662,7 +7143,7 @@ export interface components {
     };
     IntentRequest: ({
       /**
-       * @description VACCINATION_EVIDENCE requires a tenant-owned execution session as parentId and JPEG/PNG; no draft or platform-admin access.
+       * @description VACCINATION_EVIDENCE requires a tenant-owned execution session as parentId and JPEG/PNG; no draft or platform-admin access. WORK_TASK_EVIDENCE requires the caller's own open work task (PLANNED or IN_PROGRESS, not handed in) as parentId and JPEG/PNG; it is bound with POST /work-tasks/{id}/evidence-files and read by the assignee or a farm owner.
        * @enum {string}
        */
       purpose:
@@ -6671,7 +7152,8 @@ export interface components {
         | 'SUPPORT_TICKET_MESSAGE'
         | 'SUPPORT_CONVERSATION_CREATE'
         | 'SUPPORT_TICKET_CREATE'
-        | 'VACCINATION_EVIDENCE';
+        | 'VACCINATION_EVIDENCE'
+        | 'WORK_TASK_EVIDENCE';
       /** Format: uuid */
       parentId?: string | null;
       /** Format: uuid */
@@ -6755,6 +7237,8 @@ export interface components {
       createdAt: string;
       /** Format: date-time */
       updatedAt: string;
+      /** @description The conversation's first question, cut to 120 characters; null before anything was asked. */
+      title?: string | null;
     };
     ConversationPage: {
       items: components['schemas']['ConversationSummary'][];
@@ -8046,6 +8530,27 @@ export interface components {
       expectedVersion: number;
       reason: string;
     };
+    WeighTask: {
+      /** Format: uuid */
+      salePlanId: string;
+      /** Format: uuid */
+      workTaskId: string;
+      /** @enum {string} */
+      status: 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+      /** Format: uuid */
+      assignedMembershipId?: string | null;
+      /** Format: date-time */
+      scheduledAt?: string | null;
+    };
+    WeighRequest: {
+      /** Format: uuid */
+      membershipId: string;
+      /**
+       * Format: date-time
+       * @example 2026-11-11T06:00:00
+       */
+      at: string;
+    };
     /**
      * @description LocalDateTime in configured business zone (default Asia/Ho_Chi_Minh), no offset, maximum 6 fractional second digits. Must not be future or precede intake/current membership; later recorded individual activity blocks sale.
      * @example 2026-09-01T10:00:00
@@ -9222,6 +9727,387 @@ export interface components {
     FcrAssessmentEnvelope: components['schemas']['ApiResponse'] & {
       data: components['schemas']['FcrAssessment'];
     };
+    Phase: {
+      name: string;
+      fromDay: number;
+      toDay: number;
+      /**
+       * @description Colour of its days on the calendar
+       * @example #2f7d76
+       */
+      color?: string | null;
+      /** @description What the phase is for */
+      note?: string | null;
+    };
+    /** @enum {string} */
+    TaskKind: 'FEED' | 'WATER' | 'CARE' | 'VACCINE' | 'WEIGH' | 'CLEAN';
+    /**
+     * @description auto tự qua, light duyệt nhanh, verify đối soát, strict bắt buộc duyệt
+     * @enum {string}
+     */
+    ReviewLevel: 'auto' | 'light' | 'verify' | 'strict';
+    /** @enum {string} */
+    EvidenceKind: 'cam' | 'vid' | 'doc' | 'num' | 'kg' | 'temp' | 'tag' | 'ok';
+    'schemas-Evidence': {
+      kind: components['schemas']['EvidenceKind'];
+      label: string;
+      optional: boolean;
+    };
+    Task: {
+      kind: components['schemas']['TaskKind'];
+      title: string;
+      /**
+       * @description Local time of day
+       * @example 06:00
+       */
+      time: string;
+      durationMinutes: number;
+      fromDay: number;
+      toDay: number;
+      quantity?: number | null;
+      unit?: string | null;
+      /** @description One of GET /task-types; without it the type is read from the title, then the kind */
+      type?: string | null;
+      /**
+       * Format: uuid
+       * @description Feed tasks: the farm's feed; quantity is kg per head each time
+       */
+      feedTypeId?: string | null;
+      /**
+       * Format: uuid
+       * @description Medicine tasks: the farm's medicine; quantity is its unit per head each time
+       */
+      medicationId?: string | null;
+      /** @description How the owner reviews it; null takes the type's */
+      reviewLevel?: components['schemas']['ReviewLevel'] | null;
+      /** @description What must be turned in to accept it; null takes the type's list. Copied to the work task when handed out. */
+      evidence?: components['schemas']['schemas-Evidence'][] | null;
+    };
+    Protocol: {
+      disease: string;
+      /** @description Report sign codes it fits (GET /health-signs) */
+      signs?: string[] | null;
+      /** @description The day the case is judged (Chờ đánh giá); within lengthDays; default the last day */
+      assessDay?: number | null;
+      /** @description The disease spreads; the cow is isolated */
+      contagious?: boolean;
+      /** @description When to change to a second round or propose culling */
+      escalation?: string | null;
+    };
+    Template: {
+      /** Format: uuid */
+      id: string;
+      name: string;
+      lengthDays: number;
+      phases: components['schemas']['Phase'][];
+      tasks: components['schemas']['Task'][];
+      /** @description Lots whose plan was applied from this template */
+      lotCount: number;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: uuid */
+      updatedBy: string;
+      /** Format: date-time */
+      updatedAt: string;
+      /** @enum {string} */
+      scope: 'LOT' | 'CATTLE';
+      protocol?: components['schemas']['Protocol'] | null;
+    };
+    TemplateRequest: {
+      name: string;
+      lengthDays: number;
+      /** @description Inside the days and not overlapping */
+      phases: components['schemas']['Phase'][];
+      /** @description Inside the days */
+      tasks: components['schemas']['Task'][];
+      /**
+       * @description LOT (default) or CATTLE, a treatment protocol: it needs its protocol and has no FEED or WATER task; it is never applied to a lot (400). The scope of a saved template does not change (PUT with another scope: 404).
+       * @enum {string|null}
+       */
+      scope?: 'LOT' | 'CATTLE' | null;
+      protocol?: components['schemas']['Protocol'] | null;
+    };
+    TemplateEnvelope: components['schemas']['ApiResponse'] & {
+      data: components['schemas']['Template'];
+    };
+    'schemas-Plan': {
+      /** Format: uuid */
+      productionBatchId: string;
+      /**
+       * Format: uuid
+       * @description Null once the template was deleted
+       */
+      templateId?: string | null;
+      templateName: string;
+      lengthDays: number;
+      /** Format: date */
+      startDate: string;
+      phases: components['schemas']['Phase'][];
+      tasks: components['schemas']['Task'][];
+      /** Format: uuid */
+      appliedBy: string;
+      /** Format: date-time */
+      appliedAt: string;
+    };
+    PlanEnvelope: components['schemas']['ApiResponse'] & {
+      data: components['schemas']['schemas-Plan'];
+    };
+    SupplyLine: {
+      /** @enum {string} */
+      kind: 'FEED' | 'MEDICATION';
+      /** Format: uuid */
+      itemId: string;
+      name: string;
+      unit: string;
+      kgPerUnit?: number | null;
+      /** @description What this lot's plan uses of the item from its first day */
+      need: number;
+      onHand?: number | null;
+      /** @description What is short across every plan (this one included) and daily schedule */
+      toBuy: number;
+      /**
+       * Format: date
+       * @description The first day the stock no longer covers the day's use
+       */
+      runsOutOn?: string | null;
+      /** @description How many of the plan's days from firstDay the stock covers */
+      coveredDays: number;
+      /** @description Short already on firstDay while the plan uses it that day */
+      blocking: boolean;
+    };
+    SupplyCheck: {
+      /**
+       * Format: date
+       * @description The plan's first day from today
+       */
+      firstDay: string;
+      /** @description The plan's days from firstDay to its end */
+      days: number;
+      heads: number;
+      /** @description Some item is short on firstDay; the plan cannot be applied */
+      blocked: boolean;
+      items: components['schemas']['SupplyLine'][];
+    };
+    DayItem: {
+      /** Format: uuid */
+      productionBatchId: string;
+      lotName: string;
+      /** @description Day of the lot's plan (1 on its start date) */
+      day: number;
+      lengthDays: number;
+      phase?: string | null;
+      /** @description "HH:MM|title", the item within the day */
+      slot: string;
+      /** @enum {string} */
+      kind: 'FEED' | 'WATER' | 'CARE' | 'VACCINE' | 'WEIGH' | 'CLEAN';
+      title: string;
+      /** @example 06:00 */
+      time: string;
+      durationMinutes: number;
+      quantity?: number | null;
+      unit?: string | null;
+      /** @description The feed or medicine the task uses from the stock book */
+      itemName?: string | null;
+      /** @description Active animals of the lot */
+      heads: number;
+      barnIds: string[];
+      taskType: string;
+      reviewLevel: components['schemas']['ReviewLevel'];
+      evidence: components['schemas']['schemas-Evidence'][];
+      /**
+       * Format: uuid
+       * @description The assignee once handed out; else the least loaded person of the lot's barns
+       */
+      suggestedMembershipId?: string | null;
+      /** Format: uuid */
+      workTaskId?: string | null;
+      /** Format: uuid */
+      assignedMembershipId?: string | null;
+      /** @enum {string|null} */
+      status?: 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED' | null;
+      /** @description A vaccine: the lot's cows left out because their case is open (they get it as a catch-up) */
+      heldCodes?: string[];
+    };
+    Day: {
+      /** Format: date */
+      date: string;
+      items: components['schemas']['DayItem'][];
+    };
+    Group: {
+      key: string;
+      name: string;
+      color: string;
+    };
+    TaskType: {
+      key: string;
+      group: string;
+      name: string;
+      /** @description What it is done to (Chuồng */
+      target: string;
+      reviewLevel: components['schemas']['ReviewLevel'];
+      evidence: components['schemas']['schemas-Evidence'][];
+    };
+    Catalog: {
+      groups: components['schemas']['Group'][];
+      types: components['schemas']['TaskType'][];
+      evidenceKinds: components['schemas']['EvidenceKind'][];
+      reviewLevels: components['schemas']['ReviewLevel'][];
+    };
+    Submitted: {
+      index: number;
+      value: number | string | boolean | (number | string)[];
+    };
+    /** @description OPEN while being done; SUBMITTED handed in (evidence locked); RETURNED sent back; ACCEPTED done. */
+    'schemas-Review': {
+      /** @enum {string} */
+      state: 'OPEN' | 'SUBMITTED' | 'RETURNED' | 'ACCEPTED';
+      /** Format: uuid */
+      handedInBy?: string | null;
+      /**
+       * @description Local business date-time of the hand-in
+       * @example 2026-11-03T07:24:00
+       */
+      handedInAt?: string | null;
+      /** @enum {string|null} */
+      decision?: 'ACCEPT' | 'ACCEPT_ANYWAY' | 'RETURN' | null;
+      decisionNote?: string | null;
+      /** Format: uuid */
+      decidedBy?: string | null;
+      /** Format: date-time */
+      decidedAt?: string | null;
+      /** @description Local business date-time the redo is due */
+      redoDueAt?: string | null;
+      /** @enum {string|null} */
+      blockedReason?: 'MISSING_SUPPLY' | 'NO_CATTLE' | 'EQUIPMENT' | 'OTHER' | null;
+      blockedNote?: string | null;
+      /** Format: date-time */
+      blockedAt?: string | null;
+    };
+    Spec: {
+      /** Format: uuid */
+      workTaskId: string;
+      taskType: string;
+      reviewLevel: components['schemas']['ReviewLevel'];
+      evidence: components['schemas']['schemas-Evidence'][];
+      submitted: components['schemas']['Submitted'][];
+      /** Format: uuid */
+      submittedBy?: string | null;
+      /** Format: date-time */
+      submittedAt?: string | null;
+      requiredDone: number;
+      requiredTotal: number;
+      review: components['schemas']['schemas-Review'];
+      /** @description A feeding handed out from a lot's plan: its ration in bags, by half a bag (kg/con x head in the lot's barn / bag kg; a bag is the feed's own unit when it is counted in bags, else 25 kg). Null otherwise. */
+      rationBags?: number | null;
+      /**
+       * Format: date
+       * @description The day of a lot's or a case's plan the task was handed out for; left undone it is missed on that day, not moved. Null for work given on its own
+       */
+      planDate?: string | null;
+    };
+    SpecEnvelope: components['schemas']['ApiResponse'] & {
+      data?: components['schemas']['Spec'];
+    };
+    /** @enum {string} */
+    ItemKind: 'FEED' | 'MEDICATION';
+    Consumer: {
+      /** @enum {string} */
+      scope: 'LOT' | 'BARN';
+      /** Format: uuid */
+      id: string;
+      name: string;
+      /** @description Sum of the daily feeding plans of that lot or barn */
+      dailyQuantity: number;
+      /** @description LOT only: the lot's animals at its barn the plan counts */
+      heads?: number | null;
+      /** @description LOT only: on nextUseOn, the amount a head over all its tasks for this item, in doseUnit */
+      perHead?: number | null;
+      /** @description LOT only: how many of the plan's tasks use the item on nextUseOn */
+      times?: number | null;
+      /** @description LOT only: the plan's per-head unit, e.g. "kg/con" or "ml/con" */
+      doseUnit?: string | null;
+      /**
+       * Format: date
+       * @description LOT only: the first day from today the plan uses the item
+       */
+      nextUseOn?: string | null;
+      /** @description LOT only: what this lot still uses to its plan's end, in the item's unit */
+      need?: number | null;
+      /**
+       * Format: date
+       * @description LOT only: the last day the plan uses the item
+       */
+      lastUseOn?: string | null;
+    };
+    StockItem: {
+      kind: components['schemas']['ItemKind'];
+      /** Format: uuid */
+      itemId: string;
+      name: string;
+      unit: string;
+      kgPerUnit?: number | null;
+      referencePrice?: number;
+      /** @description Null until the item's first movement; may be negative when more was logged than booked */
+      onHand?: number | null;
+      /** @description Today's use by daily feeding schedules and lots' care plans; null when nothing draws on it today */
+      dailyUse?: number | null;
+      /**
+       * Format: date
+       * @description The first day the stock no longer covers the day's use (schedules every day, plus each care plan task on its days); today when used up
+       */
+      runsOutOn?: string | null;
+      /** @description What lots' care plans still use from today to their last day: per-head amount × the lot's active head count × the days left, in the item's unit */
+      planNeed?: number | null;
+      /** @description planNeed plus the daily schedules up to the plans' last day, less onHand when short, else 0; null when no plan uses the item */
+      toBuy?: number | null;
+      /**
+       * Format: date
+       * @description The first day from today a lot's care plan uses the item
+       */
+      nextUseOn?: string | null;
+      consumers: components['schemas']['Consumer'][];
+      lastReceipt?: {
+        occurredAt: string;
+        quantity: number;
+      } | null;
+    };
+    /** @enum {string} */
+    'schemas-Movement': 'RECEIPT' | 'ISSUE' | 'LOSS';
+    'schemas-MovementRecord': {
+      /** Format: uuid */
+      id: string;
+      kind: components['schemas']['ItemKind'];
+      /** Format: uuid */
+      itemId: string;
+      movement: components['schemas']['schemas-Movement'];
+      quantity: number;
+      unitPrice?: number | null;
+      /** @example 2026-09-01T08:00:00 */
+      occurredAt: string;
+      note?: string | null;
+      /** Format: uuid */
+      createdBy: string;
+      /** Format: date-time */
+      createdAt: string;
+    };
+    MovementRequest: {
+      kind: components['schemas']['ItemKind'];
+      /**
+       * Format: uuid
+       * @description feed type id or medication id of the selected farm
+       */
+      itemId: string;
+      movement: components['schemas']['schemas-Movement'];
+      quantity: number;
+      /** @description RECEIPT only */
+      unitPrice?: number | null;
+      /**
+       * @description Business local date-time (Asia/Ho_Chi_Minh), no offset
+       * @example 2026-09-01T08:00:00
+       */
+      occurredAt: string;
+      note?: string | null;
+    };
     Medication: {
       name: string;
       dosageForm: string;
@@ -9316,9 +10202,17 @@ export interface components {
       symptoms: string;
       temperature?: number | null;
       /** @enum {string} */
-      severity: 'MILD' | 'MODERATE' | 'SEVERE';
+      severity?: 'MILD' | 'MODERATE' | 'SEVERE';
       followUp?: string | null;
       note?: string | null;
+      /** @description Picked sign codes (GET /health-signs, openapi-health-cases-v1.yaml). With signs the server triages the report and sets severity itself: PULL out now = SEVERE, WATCH = MODERATE, NOTE = MILD. severity is required only without signs. */
+      signs?: string[] | null;
+      /** @description The reporter separated the cow at once; only when the signs pull it out (else 400). MOVED moves it into toBarnId, an isolation barn with room (400 other barn, 409 full); the cow keeps its lot. IN_PLACE: tied or penned apart where it stands. */
+      separation?: {
+        /** @enum {string} */
+        mode: 'MOVED' | 'IN_PLACE';
+        toBarnId?: string | null;
+      } | null;
     };
     HealthRecordEnvelope: components['schemas']['ApiResponse'] & {
       data: components['schemas']['HealthRecord'];
@@ -15318,6 +16212,72 @@ export interface operations {
       default: components['responses']['openapi-sale-plans-v1_components-responses-Error'];
     };
   };
+  getSalePlanWeighTask: {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id': components['parameters']['Farm'];
+      };
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The weighing task */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            success?: boolean;
+            code?: string;
+            message?: string;
+            data?: components['schemas']['WeighTask'];
+          };
+        };
+      };
+      default: components['responses']['openapi-sale-plans-v1_components-responses-Error'];
+    };
+  };
+  giveSalePlanWeighTask: {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id': components['parameters']['Farm'];
+        /** @description Same user/farm/method/path/key and body replays original snapshot after authorization; different body is 409. */
+        'Idempotency-Key': components['parameters']['Key'];
+      };
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WeighRequest'];
+      };
+    };
+    responses: {
+      /** @description The weighing task */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            success?: boolean;
+            code?: string;
+            message?: string;
+            data?: components['schemas']['WeighTask'];
+          };
+        };
+      };
+      default: components['responses']['openapi-sale-plans-v1_components-responses-Error'];
+    };
+  };
   previewSale: {
     parameters: {
       query?: never;
@@ -17811,6 +18771,631 @@ export interface operations {
       };
       400: components['responses']['InvalidInput'];
       401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+    };
+  };
+  listCareTemplates: {
+    parameters: {
+      query?: {
+        /** @description LOT lot methods (applied to lots), CATTLE treatment protocols (applied to a sick cow's case) */
+        scope?: 'LOT' | 'CATTLE';
+      };
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Templates with the number of lots applied */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data: components['schemas']['Template'][];
+          };
+        };
+      };
+    };
+  };
+  createCareTemplate: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TemplateRequest'];
+      };
+    };
+    responses: {
+      /** @description Template created */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TemplateEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      403: components['responses']['Forbidden'];
+    };
+  };
+  getCareTemplate: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Template */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TemplateEnvelope'];
+        };
+      };
+      404: components['responses']['NotFound'];
+    };
+  };
+  replaceCareTemplate: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TemplateRequest'];
+      };
+    };
+    responses: {
+      /** @description Template saved */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TemplateEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+    };
+  };
+  deleteCareTemplate: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Deleted */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+    };
+  };
+  listCarePlans: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Plans */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data: components['schemas']['schemas-Plan'][];
+          };
+        };
+      };
+    };
+  };
+  getLotCarePlan: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The lot's plan */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PlanEnvelope'];
+        };
+      };
+      404: components['responses']['NotFound'];
+    };
+  };
+  applyCareTemplate: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** Format: uuid */
+          templateId: string;
+          /** Format: date */
+          startDate: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Plan applied */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PlanEnvelope'];
+        };
+      };
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+    };
+  };
+  removeLotCarePlan: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Removed */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      404: components['responses']['NotFound'];
+    };
+  };
+  patchLotCarePlan: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          lengthDays: number;
+          phases: components['schemas']['Phase'][];
+        };
+      };
+    };
+    responses: {
+      /** @description Plan changed */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PlanEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+    };
+  };
+  checkCarePlanSupplies: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** Format: uuid */
+          templateId: string;
+          /** Format: date */
+          startDate: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The stock check */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['SupplyCheck'];
+          };
+        };
+      };
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+    };
+  };
+  getCarePlanDay: {
+    parameters: {
+      query: {
+        date: string;
+      };
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The day, items by time */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['Day'];
+          };
+        };
+      };
+    };
+  };
+  assignCarePlanItem: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** Format: uuid */
+          productionBatchId: string;
+          /** Format: date */
+          date: string;
+          slot: string;
+          /** Format: uuid */
+          membershipId: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The item, now with its work task */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['DayItem'];
+          };
+        };
+      };
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      /** @description Already handed out */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  getTaskTypes: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The taxonomy */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['Catalog'];
+          };
+        };
+      };
+    };
+  };
+  listWorkTaskSpecs: {
+    parameters: {
+      query: {
+        taskIds: string[];
+      };
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Specs of the tasks that have one */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['Spec'][];
+          };
+        };
+      };
+    };
+  };
+  putWorkTaskSpec: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          taskType: string;
+          reviewLevel?: components['schemas']['ReviewLevel'];
+          evidence?: components['schemas']['schemas-Evidence'][];
+        };
+      };
+    };
+    responses: {
+      /** @description The spec */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SpecEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+    };
+  };
+  submitWorkTaskEvidence: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          items: components['schemas']['Submitted'][];
+        };
+      };
+    };
+    responses: {
+      /** @description The spec with what is in so far */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SpecEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      404: components['responses']['NotFound'];
+      /** @description The work is finished or cancelled */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  getInventory: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description One row per active item, feed first, by name */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data: components['schemas']['StockItem'][];
+          };
+        };
+      };
+      403: components['responses']['Forbidden'];
+    };
+  };
+  listInventoryMovements: {
+    parameters: {
+      query: {
+        kind: components['schemas']['ItemKind'];
+        itemId: string;
+        page?: components['parameters']['Page'];
+        size?: components['parameters']['Size'];
+      };
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Movement page */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data: {
+              items: components['schemas']['schemas-MovementRecord'][];
+              page: components['schemas']['PageMetadata'];
+            };
+          };
+        };
+      };
+      403: components['responses']['Forbidden'];
+    };
+  };
+  bookInventoryMovement: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MovementRequest'];
+      };
+    };
+    responses: {
+      /** @description Movement booked */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data: components['schemas']['schemas-MovementRecord'];
+          };
+        };
+      };
+      400: components['responses']['InvalidInput'];
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
       409: components['responses']['Conflict'];
@@ -20885,6 +22470,34 @@ export interface operations {
       404: components['responses']['NotFound'];
     };
   };
+  deleteBarn: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        barnId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Barn deleted; the body is the barn as it was */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BarnEnvelope'];
+        };
+      };
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+    };
+  };
   updateBarn: {
     parameters: {
       query?: never;
@@ -20970,6 +22583,7 @@ export interface operations {
       };
       400: components['responses']['InvalidInput'];
       403: components['responses']['Forbidden'];
+      409: components['responses']['Conflict'];
     };
   };
   getProductionBatch: {
@@ -21025,8 +22639,94 @@ export interface operations {
           'application/json': components['schemas']['ProductionBatchEnvelope'];
         };
       };
+      400: components['responses']['InvalidInput'];
       403: components['responses']['Forbidden'];
       409: components['responses']['Conflict'];
+    };
+  };
+  getCattleLog: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The cow's history */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['HistoryEvent'][];
+          };
+        };
+      };
+      404: components['responses']['NotFound'];
+    };
+  };
+  getLotLog: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The lot's history */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['HistoryEvent'][];
+          };
+        };
+      };
+      404: components['responses']['NotFound'];
+    };
+  };
+  getLotEconomics: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        productionBatchId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The lot's economics */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['LotEconomics'];
+          };
+        };
+      };
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
     };
   };
   listCattle: {

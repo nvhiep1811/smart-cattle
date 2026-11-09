@@ -78,9 +78,38 @@ export interface paths {
     put?: never;
     /**
      * Create HealthRecord
-     * @description Active farm member. Cattle must be active; references must belong to this farm and the same cattle when applicable.
+     * @description Active farm member. Cattle must be active; references must belong to this farm and the same cattle when applicable. With signs (the field app, even an empty list) the server triages them with the temperature. A check (no sign, no note, no fever) is kept as a reading: it joins the cow's open case, and opens or reopens none.
      */
     post: operations['createHealthRecord'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/health-records/{id}/photos': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    /**
+     * Photos of a health report, in the order they were bound
+     * @description The report's writer and the farm's owners; others 404. Each file has a downloadPath (access is checked again on download).
+     */
+    get: operations['listHealthRecordPhotos'];
+    put?: never;
+    /**
+     * The report's writer binds scanned photos to it
+     * @description Upload each photo first with POST /attachments/uploads (purpose HEALTH_RECORD_EVIDENCE, parentId the record id, JPEG/PNG) and wait until it is READY. Only the writer, within 24 hours of the report (409 after); up to 5 per call, 10 in all; each call adds to the photos before. Returns all bound photos.
+     */
+    post: operations['bindHealthRecordPhotos'];
     delete?: never;
     options?: never;
     head?: never;
@@ -377,9 +406,17 @@ export interface components {
       symptoms: string;
       temperature?: number | null;
       /** @enum {string} */
-      severity: 'MILD' | 'MODERATE' | 'SEVERE';
+      severity?: 'MILD' | 'MODERATE' | 'SEVERE';
       followUp?: string | null;
       note?: string | null;
+      /** @description Picked sign codes (GET /health-signs, openapi-health-cases-v1.yaml). With signs the server triages the report and sets severity itself: PULL out now = SEVERE, WATCH = MODERATE, NOTE = MILD. severity is required only without signs. */
+      signs?: string[] | null;
+      /** @description The reporter separated the cow at once; only when the signs pull it out (else 400). MOVED moves it into toBarnId, an isolation barn with room (400 other barn, 409 full); the cow keeps its lot. IN_PLACE: tied or penned apart where it stands. */
+      separation?: {
+        /** @enum {string} */
+        mode: 'MOVED' | 'IN_PLACE';
+        toBarnId?: string | null;
+      } | null;
     };
     HealthRecord: {
       /** @enum {string} */
@@ -945,6 +982,58 @@ export interface operations {
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
       409: components['responses']['Conflict'];
+    };
+  };
+  listHealthRecordPhotos: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Bound photos (FileSummary of the attachment module) */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  bindHealthRecordPhotos: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          attachmentIds: string[];
+        };
+      };
+    };
+    responses: {
+      /** @description All photos bound to the report */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
     };
   };
   getHealthRecord: {

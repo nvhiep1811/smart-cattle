@@ -1,9 +1,25 @@
+import { t } from '@lingui/core/macro';
 export type PeriodKey = 'last6Months' | 'thisYear' | 'thisMonth';
 
 export const PERIODS: { key: PeriodKey; label: string }[] = [
-  { key: 'last6Months', label: '6 tháng gần nhất' },
-  { key: 'thisYear', label: `Năm ${new Date().getFullYear()}` },
-  { key: 'thisMonth', label: 'Tháng này' },
+  {
+    key: 'last6Months',
+    get label() {
+      return t`6 tháng gần nhất`;
+    },
+  },
+  {
+    key: 'thisYear',
+    get label() {
+      return t`Năm ${new Date().getFullYear()}`;
+    },
+  },
+  {
+    key: 'thisMonth',
+    get label() {
+      return t`Tháng này`;
+    },
+  },
 ];
 
 const iso = (d: Date) =>

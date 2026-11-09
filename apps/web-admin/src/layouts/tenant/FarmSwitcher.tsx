@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { useEffect, useRef, useState } from 'react';
 import { Building2, Check, ChevronsUpDown, Search } from 'lucide-react';
 import { useFarmSession } from '@/hooks/useFarmSession';
@@ -17,6 +18,7 @@ const initials = (name: string) =>
 
 /** Farm card at the top of the sidebar; with several farms it opens a searchable list. */
 export const FarmSwitcher = () => {
+  const { t } = useLingui();
   const { farms, currentFarm, selectFarm } = useFarmSession();
   const { data: provinces } = useProvinceNames();
   const [open, setOpen] = useState(false);
@@ -38,7 +40,7 @@ export const FarmSwitcher = () => {
   }, [open]);
 
   const place = (farm: Farm) =>
-    (farm.provinceCode && provinces?.get(farm.provinceCode)) || farm.address || 'Chưa có địa chỉ';
+    (farm.provinceCode && provinces?.get(farm.provinceCode)) || farm.address || t`Chưa có địa chỉ`;
   const index = currentFarm ? farms.findIndex((f) => f.id === currentFarm.id) : -1;
   const several = farms.length > 1;
   const shown = farms.filter((f) => f.name.toLowerCase().includes(query.trim().toLowerCase()));
@@ -58,10 +60,11 @@ export const FarmSwitcher = () => {
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="text-[10px] font-bold uppercase tracking-[0.06em] text-white/78">
-            Trang trại{several && index >= 0 ? ` · ${index + 1}/${farms.length}` : ''}
+            {t`Trang trại`}
+            {several && index >= 0 ? ` · ${index + 1}/${farms.length}` : ''}
           </span>
           <span className="truncate text-[13px] font-semibold leading-[18px] text-white">
-            {currentFarm?.name ?? 'Đang tải…'}
+            {currentFarm?.name ?? t`Đang tải…`}
           </span>
           {currentFarm && (
             <span className="truncate text-[11px] leading-[14px] text-white/78">
@@ -75,28 +78,28 @@ export const FarmSwitcher = () => {
       {open && (
         <div
           role="dialog"
-          aria-label="Chọn trang trại"
+          aria-label={t`Chọn trang trại`}
           className="absolute left-3 top-[calc(100%+6px)] z-40 flex w-[304px] flex-col border border-line bg-surface text-ink shadow-[0_18px_40px_-12px_rgba(0,0,0,0.38)]"
         >
           {farms.length > 5 && (
             <label className="flex h-[42px] items-center gap-2 border-b border-line px-3 text-ink-muted">
               <Search className="h-4 w-4" aria-hidden />
-              <span className="sr-only">Tìm trang trại</span>
+              <span className="sr-only">{t`Tìm trang trại`}</span>
               <input
                 type="search"
                 autoFocus
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Tìm trang trại…"
+                placeholder={t`Tìm trang trại…`}
                 className="min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none"
               />
             </label>
           )}
           <div className="flex justify-between px-3 pb-1 pt-2.5 text-[10px] font-bold uppercase tracking-[0.06em] text-ink-muted">
-            <span>Trang trại của bạn</span>
+            <span>{t`Trang trại của bạn`}</span>
             <span>{farms.length}</span>
           </div>
-          <ul role="listbox" aria-label="Trang trại" className="flex flex-col pb-1.5 pt-0.5">
+          <ul role="listbox" aria-label={t`Trang trại`} className="flex flex-col pb-1.5 pt-0.5">
             {shown.map((farm, i) => {
               const selected = farm.id === currentFarm?.id;
               return (

@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro';
+import { useLingui } from '@lingui/react/macro';
 import React from 'react';
 import { Check, CheckCheck, Hand, Send, Star, Wrench, type LucideIcon } from 'lucide-react';
 import type { TicketDetail } from '@/api/tickets';
@@ -13,28 +15,34 @@ interface Step {
  * The five-stage ticket lifecycle as seen by the farm owner:
  * sent → in progress → resolved → you confirm → closed.
  */
-const stepsFor = (t: TicketDetail, memberLabel: string): { steps: Step[]; current: number } => {
-  const accepted = t.closeReason === 'MEMBER_ACCEPTED';
+const stepsFor = (
+  ticket: TicketDetail,
+  memberLabel: string,
+): { steps: Step[]; current: number } => {
+  const accepted = ticket.closeReason === 'MEMBER_ACCEPTED';
+  const autoCloseTime = ticket.autoCloseAt
+    ? formatShortDateTime(ticket.autoCloseAt).split(' ')[1]
+    : '';
   const steps: Step[] = [
-    { icon: Send, label: 'Đã gửi yêu cầu', time: formatShortDateTime(t.createdAt) },
-    { icon: Wrench, label: 'Đang xử lý', time: formatShortDateTime(t.acceptedAt) },
-    { icon: Check, label: 'Đã giải quyết', time: formatShortDateTime(t.resolvedAt) },
+    { icon: Send, label: t`Đã gửi yêu cầu`, time: formatShortDateTime(ticket.createdAt) },
+    { icon: Wrench, label: t`Đang xử lý`, time: formatShortDateTime(ticket.acceptedAt) },
+    { icon: Check, label: t`Đã giải quyết`, time: formatShortDateTime(ticket.resolvedAt) },
     {
       icon: Hand,
-      label: t.closeReason === 'AUTO' ? 'Tự xác nhận' : `${memberLabel} xác nhận`,
-      time: t.autoCloseAt
-        ? `trước ${formatShortDateTime(t.autoCloseAt).split(' ')[1]}`
+      label: ticket.closeReason === 'AUTO' ? t`Tự xác nhận` : t`${memberLabel} xác nhận`,
+      time: ticket.autoCloseAt
+        ? t`trước ${autoCloseTime}`
         : accepted
-          ? formatShortDateTime(t.closedAt)
+          ? formatShortDateTime(ticket.closedAt)
           : '',
     },
     {
-      icon: t.status === 'CLOSED' ? CheckCheck : Star,
-      label: 'Đã đóng',
-      time: formatShortDateTime(t.closedAt),
+      icon: ticket.status === 'CLOSED' ? CheckCheck : Star,
+      label: t`Đã đóng`,
+      time: formatShortDateTime(ticket.closedAt),
     },
   ];
-  const current = { OPEN: 0, IN_PROGRESS: 1, RESOLVED: 3, CLOSED: 5 }[t.status];
+  const current = { OPEN: 0, IN_PROGRESS: 1, RESOLVED: 3, CLOSED: 5 }[ticket.status];
   return { steps, current };
 };
 
@@ -44,11 +52,12 @@ const stepsFor = (t: TicketDetail, memberLabel: string): { steps: Step[]; curren
  */
 export const TicketStepper: React.FC<{ ticket: TicketDetail; memberLabel?: string }> = ({
   ticket,
-  memberLabel = 'Bạn',
+  memberLabel,
 }) => {
-  const { steps, current } = stepsFor(ticket, memberLabel);
+  const { t } = useLingui();
+  const { steps, current } = stepsFor(ticket, memberLabel ?? t`Bạn`);
   return (
-    <ol aria-label="Tiến trình yêu cầu" className="m-0 grid list-none grid-cols-5 p-0">
+    <ol aria-label={t`Tiến trình yêu cầu`} className="m-0 grid list-none grid-cols-5 p-0">
       {steps.map((step, i) => {
         const done = i < current;
         const active = i === current;

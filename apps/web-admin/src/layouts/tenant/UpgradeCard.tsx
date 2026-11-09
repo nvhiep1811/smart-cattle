@@ -1,3 +1,4 @@
+import { useLingui, Trans } from '@lingui/react/macro';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Check, X } from 'lucide-react';
@@ -20,11 +21,14 @@ const readDismissed = () => {
  * Always a light card on the green column in both themes, so it uses fixed colours instead of theme tokens.
  */
 export const UpgradeCard = () => {
+  const { t } = useLingui();
   const { currentFarmId } = useFarmSession();
   const offer = useUpgradeOffer(currentFarmId);
   const [dismissed, setDismissed] = useState(readDismissed);
 
   if (!offer || dismissed === offer.plan.id) return null;
+  const period = offer.plan.billingPeriodMonths;
+  const currentPlan = offer.currentPlanName;
 
   const dismiss = () => {
     setDismissed(offer.plan.id);
@@ -44,8 +48,8 @@ export const UpgradeCard = () => {
         <button
           type="button"
           onClick={dismiss}
-          aria-label="Ẩn gợi ý nâng cấp"
-          title="Ẩn"
+          aria-label={t`Ẩn gợi ý nâng cấp`}
+          title={t`Ẩn`}
           className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-[#f3f4f6] text-[#6b7280] hover:text-[#111827]"
         >
           <X className="h-3.5 w-3.5" aria-hidden />
@@ -58,7 +62,7 @@ export const UpgradeCard = () => {
             {offer.plan.name}
           </h2>
           <span className="text-[11px] leading-4 text-[#4b5563]">
-            Bạn đang dùng gói {offer.currentPlanName}
+            <Trans>Bạn đang dùng gói {currentPlan}</Trans>
           </span>
         </div>
         <div className="flex items-baseline gap-1">
@@ -66,10 +70,7 @@ export const UpgradeCard = () => {
             {formatVnd(offer.plan.price)}
           </span>
           <span className="text-[11px] text-[#4b5563]">
-            /
-            {offer.plan.billingPeriodMonths === 1
-              ? 'tháng'
-              : `${offer.plan.billingPeriodMonths} tháng`}
+            /{period === 1 ? t`tháng` : t`${period} tháng`}
           </span>
         </div>
         {offer.highlights.length > 0 && (
@@ -88,7 +89,7 @@ export const UpgradeCard = () => {
           to="/app/billing"
           className="mt-0.5 flex h-[38px] items-center justify-center gap-1.5 rounded-full bg-[#0b0f0d] text-[13px] font-bold text-white no-underline shadow-[0_6px_14px_-6px_rgba(0,0,0,0.45)] hover:bg-black"
         >
-          Nâng cấp ngay
+          <Trans>Nâng cấp ngay</Trans>
           <ArrowRight className="h-3.5 w-3.5" aria-hidden />
         </Link>
       </section>

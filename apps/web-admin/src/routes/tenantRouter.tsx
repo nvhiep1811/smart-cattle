@@ -16,10 +16,12 @@ import { LoginPage } from '../modules/auth/pages/LoginPage';
 import { RegisterFarmPage } from '../modules/auth/pages/RegisterFarmPage';
 import { VerifyEmailPage } from '../modules/auth/pages/VerifyEmailPage';
 import { WorkerInvitationPage } from '../modules/auth/pages/WorkerInvitationPage';
+import { LegalPage } from '../modules/auth/pages/LegalPage';
 
 // Tenant Farm Admin Pages
 import { TenantDashboardPage } from '../modules/tenant/dashboard/pages/TenantDashboardPage';
 import { ApprovalCenterPage } from '../modules/tenant/approvals/pages/ApprovalCenterPage';
+import { HealthBookPage } from '../modules/tenant/health/pages/HealthBookPage';
 import { StaffManagementPage } from '../modules/tenant/staff/pages/StaffManagementPage';
 import { StaffProfilePage } from '../modules/tenant/staff/pages/StaffProfilePage';
 import { CowTwinPage } from '../modules/tenant/cattle/pages/CowTwinPage';
@@ -30,6 +32,14 @@ import { HealthAiScanPage } from '../modules/tenant/health-ai/pages/HealthAiScan
 import SupportPage from '../modules/tenant/support/pages/SupportPage';
 import BarnsPage from '../modules/tenant/barns/pages/BarnsPage';
 import BarnDetailPage from '../modules/tenant/barns/pages/BarnDetailPage';
+import LotsPage from '../modules/tenant/lots/pages/LotsPage';
+import CareMethodsPage from '../modules/tenant/lots/pages/CareMethodsPage';
+import LotPlanPage from '../modules/tenant/lots/pages/LotPlanPage';
+import LotProfitPage from '../modules/tenant/lots/pages/LotProfitPage';
+import LotSalePage from '../modules/tenant/lots/pages/LotSalePage';
+import TodayTasksPage from '../modules/tenant/tasks/pages/TodayTasksPage';
+import InventoryPage from '../modules/tenant/inventory/pages/InventoryPage';
+import AssistantPage from '../modules/tenant/assistant/pages/AssistantPage';
 
 // Farm workspace (every host except admin.*). The Super Admin console has its own router: platformRouter.tsx.
 export const createTenantRouter = () =>
@@ -64,6 +74,8 @@ export const createTenantRouter = () =>
     // Pages opened from emailed links (paths fixed by the backend's APP_PUBLIC_WEB_ORIGIN links).
     { path: '/verify-email', element: <VerifyEmailPage /> },
     { path: '/worker-invitation', element: <WorkerInvitationPage /> },
+    { path: '/terms', element: <LegalPage kind="terms" /> },
+    { path: '/privacy', element: <LegalPage kind="privacy" /> },
 
     // 3. TENANT / FARM WORKSPACE (Chủ trại & Quản lý)
     {
@@ -88,6 +100,7 @@ export const createTenantRouter = () =>
           path: 'cattle',
           element: <CattleListPage />,
         },
+        { path: 'health', element: <HealthBookPage /> },
         {
           path: 'reports',
           element: <ReportsAnalyticsPage />,
@@ -111,6 +124,15 @@ export const createTenantRouter = () =>
         },
         { path: 'barns', element: <BarnsPage /> },
         { path: 'barns/:barnId', element: <BarnDetailPage /> },
+        { path: 'lots', element: <LotsPage /> },
+        { path: 'lots/methods', element: <CareMethodsPage /> },
+        { path: 'tasks', element: <TodayTasksPage /> },
+        { path: 'lots/profit', element: <LotProfitPage /> },
+        { path: 'lots/sale', element: <LotSalePage /> },
+        { path: 'lots/plan', element: <LotPlanPage /> },
+        { path: 'lots/plan/:lotId', element: <LotPlanPage /> },
+        { path: 'inventory', element: <InventoryPage /> },
+        { path: 'assistant', element: <AssistantPage /> },
         { path: 'cattle/:cattleId', element: <CowTwinPage /> },
         { path: 'support', element: <SupportPage /> },
         { path: 'support/new', element: <SupportPage /> },

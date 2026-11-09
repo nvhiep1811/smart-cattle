@@ -1,3 +1,5 @@
+import { useLingui, Trans } from '@lingui/react/macro';
+import { t } from '@lingui/core/macro';
 import React, { useState } from 'react';
 import type { RegionScope, RegionStats } from '@/api/admin/stats';
 import { ShareBar } from '@/components/charts/ShareBar';
@@ -8,35 +10,67 @@ import { SampleDataBadge } from '@/components/ui/SampleDataBadge';
 import { useRegionStats } from '@/hooks/queries/admin/useDashboard';
 import { formatPercent, formatVnd } from '@/utils/format';
 
+/** Country names in the page language (the browser knows them); provinces keep their own names. */
+const placeName = (stats: RegionStats, item: RegionStats['items'][number]) => {
+  if (stats.scope !== 'world') return item.name;
+  try {
+    return (
+      new Intl.DisplayNames([document.documentElement.lang], { type: 'region' }).of(item.code) ??
+      item.name
+    );
+  } catch {
+    return item.name;
+  }
+};
+
 const SCOPES: { key: RegionScope; label: string; rankTitle: string }[] = [
-  { key: 'world', label: 'Quốc tế', rankTitle: 'Top quốc gia theo doanh thu' },
-  { key: 'vn', label: 'Việt Nam', rankTitle: 'Top tỉnh/thành theo doanh thu' },
+  {
+    key: 'world',
+    get label() {
+      return t`Quốc tế`;
+    },
+    get rankTitle() {
+      return t`Top quốc gia theo doanh thu`;
+    },
+  },
+  {
+    key: 'vn',
+    get label() {
+      return t`Việt Nam`;
+    },
+    get rankTitle() {
+      return t`Top tỉnh/thành theo doanh thu`;
+    },
+  },
 ];
 
 const ScopeToggle: React.FC<{ value: RegionScope; onChange: (s: RegionScope) => void }> = ({
   value,
   onChange,
-}) => (
-  <div
-    role="group"
-    aria-label="Phạm vi bản đồ"
-    className="flex gap-0.5 p-[3px] rounded-full bg-surface-sunken border border-line"
-  >
-    {SCOPES.map((s) => (
-      <button
-        key={s.key}
-        type="button"
-        aria-pressed={value === s.key}
-        onClick={() => onChange(s.key)}
-        className={`px-3.5 py-1.5 rounded-full text-xs leading-4 font-bold cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-focus ${
-          value === s.key ? 'bg-action text-on-action' : 'text-ink-muted hover:text-ink'
-        }`}
-      >
-        {s.label}
-      </button>
-    ))}
-  </div>
-);
+}) => {
+  const { t } = useLingui();
+  return (
+    <div
+      role="group"
+      aria-label={t`Phạm vi bản đồ`}
+      className="flex gap-0.5 p-[3px] rounded-full bg-surface-sunken border border-line"
+    >
+      {SCOPES.map((s) => (
+        <button
+          key={s.key}
+          type="button"
+          aria-pressed={value === s.key}
+          onClick={() => onChange(s.key)}
+          className={`px-3.5 py-1.5 rounded-full text-xs leading-4 font-bold cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-focus ${
+            value === s.key ? 'bg-action text-on-action' : 'text-ink-muted hover:text-ink'
+          }`}
+        >
+          {s.label}
+        </button>
+      ))}
+    </div>
+  );
+};
 
 const Ranking: React.FC<{ stats: RegionStats; limit: number }> = ({ stats, limit }) => {
   const rows = [...stats.items].sort((a, b) => b.revenue - a.revenue);
@@ -53,7 +87,7 @@ const Ranking: React.FC<{ stats: RegionStats; limit: number }> = ({ stats, limit
           <span className="font-mono text-[11px] font-bold text-ink-muted">{r.code}</span>
           <div className="flex flex-col gap-1 min-w-0">
             <span className="text-[13px] leading-[18px] font-semibold text-ink truncate">
-              {r.name}
+              {placeName(stats, r)}
             </span>
             <div className="h-1.5 rounded-full bg-surface-sunken overflow-hidden">
               <div
@@ -67,14 +101,15 @@ const Ranking: React.FC<{ stats: RegionStats; limit: number }> = ({ stats, limit
               {formatVnd(r.revenue)}
             </span>
             <span className="text-[11px] leading-4 text-ink-muted tabular-nums">
-              {r.farms} trại
+              {r.farms} <Trans>trại</Trans>
             </span>
           </div>
         </li>
       ))}
       {rest.length > 0 && (
         <li className="pt-2 text-xs leading-4 text-ink-muted">
-          và {rest.length} khu vực khác · {rest.reduce((s, r) => s + r.farms, 0)} trang trại
+          <Trans>và</Trans> {rest.length} <Trans>khu vực khác ·</Trans>{' '}
+          {rest.reduce((s, r) => s + r.farms, 0)} <Trans>trang trại</Trans>
         </li>
       )}
     </ul>
@@ -91,37 +126,41 @@ const Stat: React.FC<{ label: string; children: React.ReactNode }> = ({ label, c
 );
 
 const Overview: React.FC<{ stats: RegionStats }> = ({ stats }) => {
+  const { t } = useLingui();
   const total = stats.domestic + stats.international || 1;
   const top = [...stats.items].sort((a, b) => b.revenue - a.revenue)[0];
   const planClasses = ['bg-line-strong', 'bg-brand/45', 'bg-brand'];
   return (
     <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
-      <Stat label="Khách đăng ký">
+      <Stat label={t`Khách đăng ký`}>
         <div className="flex items-baseline gap-2">
           <span className="font-display text-2xl leading-7 font-bold text-ink tabular-nums">
             {stats.totalCustomers}
           </span>
-          <span className="text-xs font-bold text-success">+{stats.newCustomers} trong kỳ</span>
+          <span className="text-xs font-bold text-success">
+            +{stats.newCustomers} <Trans>trong kỳ</Trans>
+          </span>
         </div>
       </Stat>
-      <Stat label="Trong nước / Quốc tế">
+      <Stat label={t`Trong nước / Quốc tế`}>
         <ShareBar
-          ariaLabel={`Việt Nam ${stats.domestic}, quốc tế ${stats.international}`}
+          ariaLabel={t`Việt Nam ${stats.domestic}, quốc tế ${stats.international}`}
           segments={[
-            { label: 'Việt Nam', value: stats.domestic, className: 'bg-brand' },
-            { label: 'Quốc tế', value: stats.international, className: 'bg-line-strong' },
+            { label: t`Việt Nam`, value: stats.domestic, className: 'bg-brand' },
+            { label: t`Quốc tế`, value: stats.international, className: 'bg-line-strong' },
           ]}
         />
         <div className="flex justify-between text-xs leading-4">
           <span className="font-bold text-ink">
-            Việt Nam {formatPercent(stats.domestic / total, 0)} · {stats.domestic}
+            <Trans>Việt Nam</Trans> {formatPercent(stats.domestic / total, 0)} · {stats.domestic}
           </span>
           <span className="text-ink-muted">
-            Quốc tế {formatPercent(stats.international / total, 0)} · {stats.international}
+            <Trans>Quốc tế</Trans> {formatPercent(stats.international / total, 0)} ·{' '}
+            {stats.international}
           </span>
         </div>
       </Stat>
-      <Stat label="Phân bố theo gói">
+      <Stat label={t`Phân bố theo gói`}>
         <ShareBar
           ariaLabel={stats.byPlan.map((p) => `${p.planName} ${p.farms}`).join(', ')}
           segments={stats.byPlan.map((p, i) => ({
@@ -138,16 +177,20 @@ const Overview: React.FC<{ stats: RegionStats }> = ({ stats }) => {
           ))}
         </div>
       </Stat>
-      <Stat label="Khu vực doanh thu cao nhất">
+      <Stat label={t`Khu vực doanh thu cao nhất`}>
         {top ? (
           <div className="flex flex-col gap-0.5">
-            <span className="text-base leading-[22px] font-bold text-ink">{top.name}</span>
+            <span className="text-base leading-[22px] font-bold text-ink">
+              {placeName(stats, top)}
+            </span>
             <span className="text-xs leading-4 text-ink-muted tabular-nums">
-              {formatVnd(top.revenue)} · {top.farms} trang trại
+              {formatVnd(top.revenue)} · {top.farms} <Trans>trang trại</Trans>
             </span>
           </div>
         ) : (
-          <span className="text-xs text-ink-muted">Chưa có dữ liệu</span>
+          <span className="text-xs text-ink-muted">
+            <Trans>Chưa có dữ liệu</Trans>
+          </span>
         )}
       </Stat>
     </div>
@@ -155,14 +198,15 @@ const Overview: React.FC<{ stats: RegionStats }> = ({ stats }) => {
 };
 
 export const RegionSection: React.FC<{ from: string; to: string }> = ({ from, to }) => {
+  const { t } = useLingui();
   const [scope, setScope] = useState<RegionScope>('world');
   const { data, isLoading, error, refetch, isSample } = useRegionStats(scope, from, to);
   const current = SCOPES.find((s) => s.key === scope)!;
 
   return (
     <Card
-      title="Khách hàng theo khu vực"
-      description="Từ quốc gia và tỉnh/thành khách nhập khi đăng ký"
+      title={t`Khách hàng theo khu vực`}
+      description={t`Từ quốc gia và tỉnh/thành khách nhập khi đăng ký`}
       actions={
         <div className="flex items-center gap-2 flex-wrap justify-end">
           {isSample && <SampleDataBadge />}
@@ -176,8 +220,8 @@ export const RegionSection: React.FC<{ from: string; to: string }> = ({ from, to
         onRetry={() => refetch()}
         isEmpty={data?.items.length === 0}
         empty={{
-          title: 'Chưa có khách hàng nào để hiển thị',
-          description: 'Khu vực lấy từ thông tin khách nhập khi đăng ký.',
+          title: t`Chưa có khách hàng nào để hiển thị`,
+          description: t`Khu vực lấy từ thông tin khách nhập khi đăng ký.`,
         }}
       >
         {data && (
@@ -185,8 +229,12 @@ export const RegionSection: React.FC<{ from: string; to: string }> = ({ from, to
             <div className="grid gap-6 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] items-start">
               <DotRegionMap
                 scope={scope}
-                unit="trang trại"
-                points={data.items.map((r) => ({ code: r.code, name: r.name, value: r.farms }))}
+                unit={t`trang trại`}
+                points={data.items.map((r) => ({
+                  code: r.code,
+                  name: placeName(data, r),
+                  value: r.farms,
+                }))}
               />
               <div className="flex flex-col gap-1">
                 <span className="text-[11px] leading-4 font-bold tracking-[0.05em] uppercase text-ink-muted">
@@ -196,11 +244,13 @@ export const RegionSection: React.FC<{ from: string; to: string }> = ({ from, to
               </div>
             </div>
             <span className="flex items-center gap-1.5 text-xs leading-4 text-ink-muted">
-              <span
-                aria-hidden="true"
-                className="w-3 h-3 shrink-0 rounded-full border-2 border-brand bg-brand/25"
-              />
-              Kích thước vòng tròn theo số trang trại · xếp hạng theo doanh thu kỳ này
+              <Trans>
+                <span
+                  aria-hidden="true"
+                  className="w-3 h-3 shrink-0 rounded-full border-2 border-brand bg-brand/25"
+                />
+                Kích thước vòng tròn theo số trang trại · xếp hạng theo doanh thu kỳ này
+              </Trans>
             </span>
             <Overview stats={data} />
           </div>

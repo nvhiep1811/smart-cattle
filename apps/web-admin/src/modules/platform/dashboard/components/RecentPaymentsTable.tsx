@@ -1,3 +1,4 @@
+import { useLingui, Trans } from '@lingui/react/macro';
 import React from 'react';
 import { PaymentStatusBadge } from '@/components/domain/PaymentStatusBadge';
 import { Card } from '@/components/ui/Card';
@@ -10,11 +11,12 @@ const TH =
   'text-left px-4 py-2.5 text-[11px] leading-4 font-bold tracking-[0.05em] uppercase text-ink-muted';
 
 export const RecentPaymentsTable: React.FC = () => {
+  const { t } = useLingui();
   const { data, isLoading, error, refetch, isSample } = useRecentPayments();
   return (
     <Card
-      title="Thanh toán gần đây"
-      description="Đơn gói dịch vụ qua PayOS, mới nhất trước"
+      title={t`Thanh toán gần đây`}
+      description={t`Đơn gói dịch vụ qua PayOS, mới nhất trước`}
       actions={isSample ? <SampleDataBadge /> : undefined}
     >
       <QueryState
@@ -23,8 +25,8 @@ export const RecentPaymentsTable: React.FC = () => {
         onRetry={() => refetch()}
         isEmpty={data?.length === 0}
         empty={{
-          title: 'Chưa có giao dịch nào',
-          description: 'Giao dịch xuất hiện khi chủ trại mua hoặc gia hạn gói dịch vụ.',
+          title: t`Chưa có giao dịch nào`,
+          description: t`Giao dịch xuất hiện khi chủ trại mua hoặc gia hạn gói dịch vụ.`,
         }}
       >
         <div className="border border-line rounded-2xl overflow-x-auto">
@@ -32,22 +34,22 @@ export const RecentPaymentsTable: React.FC = () => {
             <thead className="bg-surface-sunken">
               <tr>
                 <th scope="col" className={TH}>
-                  Mã đơn
+                  <Trans>Mã đơn</Trans>
                 </th>
                 <th scope="col" className={TH}>
-                  Trang trại
+                  <Trans>Trang trại</Trans>
                 </th>
                 <th scope="col" className={TH}>
-                  Gói
+                  <Trans>Gói</Trans>
                 </th>
                 <th scope="col" className={`${TH} text-right`}>
-                  Số tiền
+                  <Trans>Số tiền</Trans>
                 </th>
                 <th scope="col" className={TH}>
-                  Trạng thái
+                  <Trans>Trạng thái</Trans>
                 </th>
                 <th scope="col" className={TH}>
-                  Thời gian
+                  <Trans>Thời gian</Trans>
                 </th>
               </tr>
             </thead>
