@@ -2,9 +2,8 @@ package com.smartcattle.core_service.domain.subscription.service;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
-import com.smartcattle.core_service.common.tenant.TenantAccessPolicy;
+import com.smartcattle.core_service.domain.farm.api.FarmBillingAccess;
 import com.smartcattle.core_service.common.paging.PageResponse;
-import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.domain.subscription.dto.ActiveSubscriptionDto;
 import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest;
 import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest.Operation;
@@ -27,21 +26,20 @@ import org.springframework.transaction.annotation.Isolation;
 @Service
 @RequiredArgsConstructor
 public class SubscriptionOrderService {
-    private final TenantAccessPolicy access;
+    private final FarmBillingAccess access;
     private final SubscriptionOrderRepository orders;
     private final SubscriptionReadRepository subscriptions;
     private final SubscriptionCancellationRepository cancellations;
     private final PlanPolicyRepository policies;
-    private final FarmCommandGuard guard;
     @Value("${app.subscription.orders.preparation-minutes:15}")
     private int preparationMinutes;
 
     @Transactional
     public SubscriptionOrderDto prepare(UUID farm, String key, PrepareSubscriptionOrderRequest request) {
-        UUID actor = guard.lock(farm, true);
+        UUID actor = access.lock(farm);
         if (key == null || !key.matches("[A-Za-z0-9._:-]{1,128}")) throw new AppException(ErrorCode.INVALID_INPUT);
         if (preparationMinutes < 1 || preparationMinutes > 60) throw new IllegalStateException("Invalid order preparation lifetime");
-        // The guard holds the farm lock and rechecks fresh eligibility; acquire catalog lock next.
+        // Billing access holds the farm lock and rechecks fresh eligibility; acquire catalog lock next.
         Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
         var existing = orders.findByKey(farm, actor, key, now);
         if (existing.isPresent()) {
@@ -55,8 +53,8 @@ public class SubscriptionOrderService {
         var selected = orders.lockOffer(request.planId());
         var policy = policies.requireSnapshot(request.planId());
         // Owner-account revocation need not lock this farm. Recheck after the last blocking catalog lock,
-        // using the guard's fresh SQL rather than a previously managed membership/user entity.
-        guard.lock(farm, true);
+        // using fresh billing authorization SQL rather than a previously managed membership/user entity.
+        access.lock(farm);
         // Catalog contention must not consume the new order's lifetime or use a stale subscription boundary.
         now = Instant.now().truncatedTo(ChronoUnit.MICROS);
         ServicePlanDto offer = selected.plan();
@@ -87,13 +85,13 @@ public class SubscriptionOrderService {
 
     @Transactional(readOnly = true)
     public SubscriptionOrderDto get(UUID farm, UUID id) {
-        access.require(farm, true);
+        access.require(farm);
         return orders.find(farm, id, Instant.now()).orElseThrow(() -> new AppException(ErrorCode.SUBSCRIPTION_ORDER_NOT_FOUND));
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PageResponse<SubscriptionOrderDto> list(UUID farm, int page, int size) {
-        access.require(farm, true);
+        access.require(farm);
         PageResponse.validate(page, size);
         return PageResponse.of(orders.list(farm, Instant.now(), size, (long) page * size), page, size,
                 orders.count(farm));

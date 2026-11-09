@@ -38,9 +38,14 @@ public class EntitlementUsageRepository {
                 SELECT (SELECT count(*) FROM cattle WHERE farm_id=? AND status='ACTIVE' AND deleted_at IS NULL) AS active_cattle,
                     (SELECT count(*) FROM farm_memberships m JOIN users u ON u.id=m.user_id
                         WHERE m.farm_id=? AND m.farm_role='FIELD_WORKER' AND m.status='ACTIVE'
-                        AND (%s)) AS worker_seats
+                        AND (%s))
+                    + (SELECT count(*) FROM farm_membership_invitations i
+                        WHERE i.farm_id=? AND i.status='PENDING' AND i.expires_at>?
+                          AND NOT EXISTS(SELECT 1 FROM farm_memberships accepted JOIN users active ON active.id=accepted.user_id
+                              WHERE accepted.farm_id=i.farm_id AND accepted.user_id=i.target_user_id
+                                AND accepted.farm_role='FIELD_WORKER' AND accepted.status='ACTIVE' AND active.enabled=true)) AS worker_seats
                 """.formatted(WORKER_ELIGIBILITY), (rs, row) -> new CapacityUsage(rs.getLong("active_cattle"), rs.getLong("worker_seats")),
-                farm, farm, Timestamp.from(at));
+                farm, farm, Timestamp.from(at), farm, Timestamp.from(at));
     }
 
     /** Eligibility if this worker membership were ACTIVE; used for a serialized reactivation delta. */

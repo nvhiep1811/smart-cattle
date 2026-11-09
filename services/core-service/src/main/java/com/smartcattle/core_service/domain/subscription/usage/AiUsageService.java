@@ -3,6 +3,7 @@ package com.smartcattle.core_service.domain.subscription.usage;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.auth.entity.User;
+import com.smartcattle.core_service.domain.farm.api.MembershipSessionAccess;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.Capability;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.EnforcementMode;
 import com.smartcattle.core_service.domain.subscription.entitlement.SubscriptionPolicyProperties;
@@ -46,6 +47,7 @@ public class AiUsageService {
     private final Clock aiUsageClock;
     private final MeterRegistry metrics;
     private final PlatformTransactionManager transactions;
+    private final MembershipSessionAccess membershipSessions;
 
     public AiAdmission admit(AiRequest request) {
         if (request == null || request.farmId() == null || request.actorId() == null || request.kind() == null
@@ -55,7 +57,7 @@ public class AiUsageService {
         requirePrincipal(request.actorId());
         AiRequestKey key = AiRequestKey.parse(request.requestKey());
         return transaction(() -> {
-            repository.authorize(request.farmId(), request.actorId(), false);
+            authorize(request.farmId(), request.actorId(), false);
             repository.find(request.farmId(), request.actorId(), key.value(), false); // Nonlocking discovery, never decisive.
             repository.lockFarm(request.farmId());
             // Reread after farm-lock wait; a concurrent admission may have crossed month-end.
@@ -65,7 +67,7 @@ public class AiUsageService {
                 Operation existing = discovered.orElseThrow();
                 repository.lockBucket(request.farmId(), existing.meter(), existing.period(), false);
                 existing = repository.find(request.farmId(), request.actorId(), key.value(), true).orElseThrow();
-                repository.authorize(request.farmId(), request.actorId(), true);
+                authorize(request.farmId(), request.actorId(), true);
                 if (existing.kind() != request.kind() || !existing.target().equals(request.targetId())
                         || !existing.fingerprint().equals(request.fingerprint())) throw new AppException(ErrorCode.CONFLICT);
                 return replay(existing);
@@ -73,7 +75,7 @@ public class AiUsageService {
             if (!key.month().equals(YearMonth.from(now.atOffset(ZoneOffset.UTC)))) throw new AppException(ErrorCode.CONFLICT);
             AiPeriod period = AiPeriod.at(now);
             var bucket = repository.lockBucket(request.farmId(), request.kind().meter(), period, true);
-            repository.authorize(request.farmId(), request.actorId(), true);
+            authorize(request.farmId(), request.actorId(), true);
             // Bucket/authorization locks can also wait across month or purchased-coverage boundaries.
             // Reject the stale selection rather than acquiring a second month's bucket out of order.
             now = aiUsageClock.instant();
@@ -95,7 +97,7 @@ public class AiUsageService {
         requireHandle(handle); requirePrincipal(handle.actorId());
         return transaction(() -> {
             var stored = lock(handle);
-            repository.authorize(handle.farmId(), handle.actorId(), true);
+            authorize(handle.farmId(), handle.actorId(), true);
             return repository.dispatch(stored, aiUsageClock.instant());
         });
     }
@@ -111,7 +113,7 @@ public class AiUsageService {
         return transaction(() -> {
             beforeLocks.run();
             var stored = lock(handle);
-            repository.authorize(handle.farmId(), handle.actorId(), true);
+            authorize(handle.farmId(), handle.actorId(), true);
             Instant now = aiUsageClock.instant();
             if (!now.isBefore(stored.deadline())) throw new AppException(ErrorCode.AI_REQUEST_EXPIRED);
             if (stored.state() != AiOperationState.DISPATCHED && stored.state() != AiOperationState.UNCERTAIN) {
@@ -151,13 +153,18 @@ public class AiUsageService {
             Instant now = aiUsageClock.instant();
             // Once failure was recorded (including UNCERTAIN), no second exchange may be appended.
             if (stored.state() != AiOperationState.DISPATCHED || !now.isBefore(stored.deadline())) return false;
-            repository.authorize(handle.farmId(), handle.actorId(), true);
+            authorize(handle.farmId(), handle.actorId(), true);
             writer.run();
             now = aiUsageClock.instant();
             if (!now.isBefore(stored.deadline())) throw new AppException(ErrorCode.AI_REQUEST_EXPIRED);
             repository.fail(stored, evidence == AiFailureEvidence.UNKNOWN, code, now);
             return true;
         });
+    }
+
+    private void authorize(UUID farm, UUID actor, boolean lock) {
+        repository.authorize(farm, actor, lock);
+        membershipSessions.require(farm, actor);
     }
 
     private Operation lock(AiAdmissionHandle handle) {

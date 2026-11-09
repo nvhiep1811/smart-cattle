@@ -23,7 +23,7 @@ class AuthMembershipWireTest {
     private final FarmMembershipRepository memberships = mock(FarmMembershipRepository.class);
     private final WebAuthnCredentialRepository credentials = mock(WebAuthnCredentialRepository.class);
     private final AuthService auth = new AuthService(null, credentials, null, null, null, null,
-            new FarmAccountMemberships(memberships), null, null, null, null);
+            new FarmAccountMemberships(memberships), null, null, null, null, null);
 
     @Test void bothMappersKeepMembershipOrderAndInactiveStatesWithoutAddingEntityFields() throws Exception {
         User user = User.builder().id(USER).username("owner").email("owner@example.invalid").build();

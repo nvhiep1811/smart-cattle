@@ -7,6 +7,7 @@ import com.smartcattle.core_service.domain.diagnosis.cleanup.DiagnosisImageClean
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
+import com.smartcattle.core_service.domain.farm.api.MembershipSessionAccess;
 import com.smartcattle.core_service.domain.subscription.usage.AiAdmissionHandle;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiCompletion;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiMeter;
@@ -30,6 +31,7 @@ public class DiagnosisPersistenceService {
     private final DiagnosisImageCleanupRepository cleanupTasks;
     private final AiUsageService usage;
     private final Clock aiUsageClock;
+    private final MembershipSessionAccess membershipSessions;
 
     /** SQL-only boundary joining READY and monthly usage, never storage I/O. */
     public DiagnosisDtos.PreviewResponse finalizeMeteredPreview(AiAdmissionHandle handle, UUID previewId, Instant now) {
@@ -77,6 +79,7 @@ public class DiagnosisPersistenceService {
         // Fresh SQL after all lock waits, not an in-flight principal or cached JPA membership.
         boolean allowed = queries.hasActiveMembership(farm, actor);
         if (!allowed) throw new AppException(ErrorCode.FORBIDDEN);
+        membershipSessions.require(farm, actor);
         DiagnosisPreview preview = previews.findForUpdate(farm, actor, previewId)
             .orElseThrow(() -> new AppException(ErrorCode.FORBIDDEN, "Diagnosis preview is not accessible"));
         if (preview.state() == DiagnosisPreview.State.SAVED) {

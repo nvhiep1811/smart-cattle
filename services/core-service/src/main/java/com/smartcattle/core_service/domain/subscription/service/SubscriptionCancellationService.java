@@ -2,7 +2,7 @@ package com.smartcattle.core_service.domain.subscription.service;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
-import com.smartcattle.core_service.common.tenant.TenantAccessPolicy;
+import com.smartcattle.core_service.domain.farm.api.FarmBillingAccess;
 import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.domain.subscription.dto.SubscriptionCancellationDto;
 import com.smartcattle.core_service.domain.subscription.dto.SubscriptionCancellationRequest;
@@ -22,7 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class SubscriptionCancellationService {
     private final FarmCommandGuard guard;
-    private final TenantAccessPolicy access;
+    private final FarmBillingAccess access;
     private final SubscriptionReadRepository subscriptions;
     private final SubscriptionOrderRepository orders;
     private final SubscriptionCancellationRepository cancellations;
@@ -44,7 +44,7 @@ public class SubscriptionCancellationService {
                         throw conflict("Resolve pending payments or purchased plan changes before cancelling");
                     }
                     if (cancellations.hasScheduled(farm)) throw conflict("Cancellation is already scheduled");
-                    UUID actor = access.require(farm, true).getUser().getId();
+                    UUID actor = access.require(farm);
                     SubscriptionCancellationDto scheduled = cancellations.insert(farm, actor, active.id(), active.expiresAt(), now);
                     emails.cancellationScheduled(farm, scheduled.id(), scheduled.effectiveAt());
                     return scheduled;
@@ -53,7 +53,7 @@ public class SubscriptionCancellationService {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public SubscriptionLifecycleDto lifecycle(UUID farm) {
-        access.require(farm, true);
+        access.require(farm);
         return new SubscriptionLifecycleDto(subscriptions.findActive(farm, Instant.now()).orElse(null),
                 cancellations.scheduledChanges(farm), cancellations.latest(farm).orElse(null));
     }

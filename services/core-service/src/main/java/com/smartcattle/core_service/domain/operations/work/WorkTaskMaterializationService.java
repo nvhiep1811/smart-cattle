@@ -3,6 +3,7 @@ package com.smartcattle.core_service.domain.operations.work;
 import com.smartcattle.core_service.domain.operations.shared.OperationsRepository;
 import com.smartcattle.core_service.domain.notifications.api.WorkNotifications;
 import com.smartcattle.core_service.domain.operations.shared.OperationsChangePublisher;
+import com.smartcattle.core_service.domain.farm.spi.FarmSubscriptionAccess;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -27,6 +28,7 @@ public class WorkTaskMaterializationService {
     private final WorkNotifications notifications;
     private final OperationsChangePublisher sync;
     private final WorkTimeService times;
+    private final FarmSubscriptionAccess farmLifecycle;
 
     @Transactional
     public int materializeFarmWindow(UUID farmId, LocalDate from, LocalDate to) {
@@ -34,6 +36,9 @@ public class WorkTaskMaterializationService {
         // Read sources only after any concurrent schedule command has committed.
         var farms = repo.farmStatusesForUpdate(farmId);
         if (farms.isEmpty() || !"ACTIVE".equals(farms.getFirst())) return 0;
+        // A normal restricted farm is skipped without poisoning this transaction as rollback-only.
+        // Do not turn missing/corrupt entitlement policy into permission to create work.
+        if (!farmLifecycle.permitsNewBusiness(farmId)) return 0;
         UUID actor = repo.activeOwner(farmId);
         if (actor == null) {
             log.warn("Skipping auto-materialization for farm {} - no active owner found", farmId);

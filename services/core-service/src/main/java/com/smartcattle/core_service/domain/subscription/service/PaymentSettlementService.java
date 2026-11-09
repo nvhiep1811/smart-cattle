@@ -2,6 +2,8 @@ package com.smartcattle.core_service.domain.subscription.service;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
+import com.smartcattle.core_service.domain.farm.api.FarmPaidActivation;
+import com.smartcattle.core_service.domain.farm.entity.Farm.Status;
 import com.smartcattle.core_service.domain.subscription.dto.PaymentSettlementDto;
 import com.smartcattle.core_service.domain.subscription.repository.PaymentSettlementRepository;
 import com.smartcattle.core_service.domain.subscription.dto.PaymentProviderDtos.VerifiedPaymentEvent;
@@ -18,6 +20,7 @@ public class PaymentSettlementService {
     private final PaymentSettlementRepository payments;
     private final SubscriptionEntitlementService entitlements;
     private final PaymentReceiptEmailPublisher receipts;
+    private final FarmPaidActivation farms;
 
     @Transactional
     public PaymentSettlementDto accept(String channel, VerifiedPaymentEvent event) {
@@ -88,7 +91,13 @@ public class PaymentSettlementService {
         if (!"VERIFIED_PENDING_APPLY".equals(pending.status()) && !"RETRYABLE".equals(pending.status())) {
             return new PaymentSettlementDto(pending.eventId(), pending.settlementId(), pending.orderId(), pending.status());
         }
+        Status farmState = farms.lock(pending.farmId());
+        if (farmState == Status.SUSPENDED || farmState == Status.CLOSED) {
+            payments.requireReconciliation(pending);
+            return new PaymentSettlementDto(pending.eventId(), pending.settlementId(), pending.orderId(), "REQUIRES_RECONCILIATION");
+        }
         entitlements.apply(pending);
+        farms.activatePending(pending.farmId());
         payments.markApplied(pending);
         receipts.publish(pending);
         return new PaymentSettlementDto(pending.eventId(), pending.settlementId(), pending.orderId(), "APPLIED");

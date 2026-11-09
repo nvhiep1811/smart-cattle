@@ -6,7 +6,7 @@ import com.smartcattle.core_service.domain.subscription.dto.PaymentProviderDtos.
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
-import com.smartcattle.core_service.common.command.FarmCommandGuard;
+import com.smartcattle.core_service.domain.farm.api.FarmBillingAccess;
 import com.smartcattle.core_service.config.properties.PayOsReconciliationProperties;
 import com.smartcattle.core_service.domain.subscription.repository.PaymentDispatchRepository;
 import com.smartcattle.core_service.domain.subscription.repository.SubscriptionOrderRepository;
@@ -24,14 +24,14 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class PaymentDispatchService {
-    private final FarmCommandGuard guard;
+    private final FarmBillingAccess access;
     private final SubscriptionOrderRepository orders;
     private final PaymentDispatchRepository dispatches;
     private final PayOsReconciliationProperties reconciliationProperties;
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Ticket begin(UUID farm, UUID order, String channel, URI cancelUrl, URI returnUrl) {
-        guard.lock(farm, true);
+        access.lock(farm);
         if (channel == null || !channel.matches("[A-Za-z0-9._:-]{1,128}") || !callback(cancelUrl) || !callback(returnUrl)) {
             throw new AppException(ErrorCode.INVALID_INPUT);
         }
@@ -70,7 +70,7 @@ public class PaymentDispatchService {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Ticket beginReconciliation(UUID farm, UUID order) {
-        guard.lock(farm, true);
+        access.lock(farm);
         orders.find(farm, order, Instant.now())
                 .orElseThrow(() -> new AppException(ErrorCode.SUBSCRIPTION_ORDER_NOT_FOUND));
         Ticket stored = dispatches.read(farm, order);

@@ -2,6 +2,7 @@ package com.smartcattle.core_service.domain.subscription.entitlement;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiUsageView;
+import com.smartcattle.core_service.domain.farm.spi.FarmSubscriptionAccess.State;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.HashSet;
@@ -35,7 +36,8 @@ public final class EntitlementDtos {
     public record PolicyUpdate(long expectedVersion, EntitlementPolicy policy) {}
     public record PlanPolicyView(UUID planId, long planVersion, long policyRevision,
             PolicyState state, EntitlementPolicy policy) {}
-    public record EntitlementView(EffectivePolicy effective, CapacityUsage usage, EnforcementMode mode, AiUsageView aiUsage) {}
+    public record EntitlementView(EffectivePolicy effective, CapacityUsage usage, EnforcementMode mode,
+                                  AiUsageView aiUsage, State accessState) {}
     public record CoverageIssue(UUID farmId, UUID orderId, String reason) {}
     public record LegacyCoverageReport(Instant cutoff, long termCount, long dispatchedOrderCount,
             List<CoverageIssue> blockers) {}

@@ -30,6 +30,8 @@ public class McpProposalAuthorizationRepository {
                     WHERE g.id=? AND g.user_id=? AND g.farm_id=? AND g.client_id=?
                     AND g.user_token_version=? AND u.token_version=g.user_token_version
                     AND u.enabled AND u.email_verified AND f.status='ACTIVE' AND m.status='ACTIVE'
+                    AND (m.required_after_authentication_generation IS NULL
+                        OR g.authentication_generation>m.required_after_authentication_generation)
                     AND (?=false OR m.farm_role='FARM_OWNER') AND g.revoked_at IS NULL
                     AND g.created_at<=clock_timestamp() AND g.expires_at>clock_timestamp()
                     AND string_to_array(g.scopes,' ') @> ARRAY['mcp.propose']::text[])

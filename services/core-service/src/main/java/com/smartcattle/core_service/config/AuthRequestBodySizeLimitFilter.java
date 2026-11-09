@@ -46,9 +46,13 @@ public class AuthRequestBodySizeLimitFilter extends OncePerRequestFilter {
             "/auth/change-password",
             "/auth/forgot-password",
             "/auth/reset-password",
+            "/auth/registrations",
+            "/auth/registrations/verify",
+            "/auth/registrations/resend",
             "/auth/email/verification/confirm",
             "/auth/email/verification/resend",
             "/auth/worker-invitations/accept",
+            "/account/worker-invitations/accept",
             "/auth/worker-activations/preview",
             "/auth/worker-activations/accept",
             "/auth/passkey/reauthenticate",
@@ -87,7 +91,8 @@ public class AuthRequestBodySizeLimitFilter extends OncePerRequestFilter {
 
         String path = requestPath(request);
         int maxBodyBytes = patch
-                ? (path.matches("/agent/conversations/[^/]+/title") ? 8192
+                ? (path.matches("/farms/[^/]+/setup") ? authBodyMaxBytes
+                   : path.matches("/agent/conversations/[^/]+/title") ? 8192
                    : path.matches("/admin/support-tickets/[^/]+/(status|assignment|classification)")
                         ? COMMUNICATION_BODY_MAX_BYTES : 0)
                 : maxBodyBytesFor(path);
@@ -110,6 +115,7 @@ public class AuthRequestBodySizeLimitFilter extends OncePerRequestFilter {
     }
 
     private int maxBodyBytesFor(String path) {
+        if (path.matches("/farms/[^/]+/worker-invitations")) return authBodyMaxBytes;
         if (path.equals("/farm-chat/conversations") || path.equals("/support-conversations")
                 || path.equals("/support-tickets")
                 || path.matches("/farm-chat/conversations/[^/]+/messages")

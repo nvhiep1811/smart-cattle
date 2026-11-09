@@ -6,7 +6,7 @@ import com.smartcattle.core_service.common.paging.PageResponse;
 import com.smartcattle.core_service.common.tenant.TenantAccessPolicy;
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.auth.dto.UpdateProfileRequest;
-import com.smartcattle.core_service.domain.auth.api.AccountSessionRevocation;
+import com.smartcattle.core_service.domain.farm.api.MembershipSessionAccess;
 import com.smartcattle.core_service.domain.auth.api.AuthWorkerAccounts;
 import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.Activation;
@@ -28,6 +28,7 @@ import com.smartcattle.core_service.common.time.BusinessClock;
 import com.smartcattle.core_service.domain.farm.repository.FarmWorkerProfileRepository;
 import com.smartcattle.core_service.domain.farm.spi.WorkerCapacity;
 import com.smartcattle.core_service.domain.farm.spi.WorkerTaskHandover;
+import com.smartcattle.core_service.domain.farm.spi.FarmSubscriptionAccess;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
@@ -56,9 +57,10 @@ public class FarmWorkerService {
     private final WorkerCapacity capacity;
     private final FarmWorkerProfileRepository profiles;
     private final WorkerTaskHandover handover;
-    private final AccountSessionRevocation sessions;
+    private final MembershipSessionAccess sessions;
     private final BusinessClock clock;
     private final EntityManager entities;
+    private final FarmSubscriptionAccess lifecycle;
 
     public PageResponse<WorkerView> list(UUID farmId, int page, int size) {
         access.require(farmId, true);
@@ -126,6 +128,7 @@ public class FarmWorkerService {
         String previous = membership.getFarmDisplayName();
         boolean aliasChanged = !Objects.equals(previous, request.farmDisplayName());
         if (!aliasChanged && request.profile() == null) return view(farmId, membershipId);
+        lifecycle.requireWriteAdmission(farmId);
         if (request.profile() != null) replaceProfile(farmId, membership, normalize(request.profile()));
         membership.setFarmDisplayName(request.farmDisplayName());
         if (!aliasChanged) entities.lock(membership, LockModeType.OPTIMISTIC_FORCE_INCREMENT);
@@ -143,11 +146,8 @@ public class FarmWorkerService {
         ensureProfile(farmId, membershipId);
         if (!profile.barnIds().isEmpty() && profiles.hasLeft(membershipId))
             throw new AppException(ErrorCode.CONFLICT, "A worker who left cannot be assigned barns");
-        if (profile.displayName() != null) {
-            User user = accounts.lock(membership.getUser().getId())
-                    .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
-            user.setDisplayName(new UpdateProfileRequest(profile.displayName()).displayName());
-        }
+        if (profile.displayName() != null) throw new AppException(ErrorCode.INVALID_INPUT,
+                "Use farmDisplayName for farm-local names; account profile is self-managed");
         profiles.update(membershipId, profile);
         profiles.replaceBarns(farmId, membershipId, profile.barnIds());
     }
@@ -157,13 +157,15 @@ public class FarmWorkerService {
         return invitations.rotateCode(farmId, membershipId);
     }
 
-    /** Ends every session and unbinds every phone of this worker; they sign in again with their password. */
+    /** Ends this membership's old authentication origins; the account remains usable at other farms. */
     @Transactional
     public void signOut(UUID farmId, UUID membershipId) {
         UUID actorId = guard.lock(farmId, true);
         FarmMembership membership = requireWorker(farmId, membershipId);
+        sessions.revoke(farmId, membershipId, membership.getUser().getId());
         profiles.revokeDevices(membershipId);
-        sessions.revokeAll(membership.getUser());
+        invitations.revokePending(farmId, membershipId);
+        entities.lock(membership, LockModeType.OPTIMISTIC_FORCE_INCREMENT);
         scopes.touch(farmId, membershipId);
         audit(farmId, actorId, membershipId, "SIGN_OUT", null);
     }
@@ -179,12 +181,13 @@ public class FarmWorkerService {
         if (membership.getVersion() != request.expectedVersion()) throw new AppException(ErrorCode.CONFLICT);
         ensureProfile(farmId, membershipId);
         if (profiles.hasLeft(membershipId)) throw new AppException(ErrorCode.CONFLICT);
+        sessions.revoke(farmId, membershipId, membership.getUser().getId());
         UUID handover = request.handoverMembershipId();
         if (handover != null) {
             if (handover.equals(membershipId)) throw new AppException(ErrorCode.INVALID_INPUT);
             requireWorker(farmId, handover);
             for (var task : profiles.openStandaloneTasks(farmId, membershipId)) {
-                this.handover.reassign(farmId, task.getKey(), task.getValue(), handover);
+                this.handover.reassign(farmId, task.getKey(), task.getValue(), membershipId, handover);
             }
         }
         String note = blank(request.note()) ? null : request.note().strip();
@@ -195,10 +198,7 @@ public class FarmWorkerService {
         if (membership.getStatus() == FarmMembership.Status.ACTIVE) {
             membership.setStatus(FarmMembership.Status.DISABLED);
             memberships.saveAndFlush(membership);
-        }
-        // A legacy multi-farm account keeps its other farms; their sessions are not this owner's to end.
-        if (!profiles.hasOtherActiveMembership(membership.getUser().getId(), membershipId))
-            sessions.revokeAll(membership.getUser());
+        } else entities.lock(membership, LockModeType.OPTIMISTIC_FORCE_INCREMENT);
         scopes.touch(farmId, membershipId);
         audit(farmId, actorId, membershipId, "OFFBOARD", request.reason().name());
         return view(farmId, membershipId);
@@ -206,18 +206,10 @@ public class FarmWorkerService {
 
     @Transactional
     public WorkerView rehire(UUID farmId, UUID membershipId, VersionRequest request) {
-        UUID actorId = guard.lock(farmId, true);
+        guard.lock(farmId, true);
         FarmMembership membership = requireWorker(farmId, membershipId);
         if (membership.getVersion() != request.expectedVersion()) throw new AppException(ErrorCode.CONFLICT);
-        if (membership.getStatus() != FarmMembership.Status.DISABLED || !profiles.hasLeft(membershipId))
-            throw new AppException(ErrorCode.CONFLICT);
-        capacity.requireReactivation(farmId, membershipId, Instant.now());
-        membership.setStatus(FarmMembership.Status.ACTIVE);
-        memberships.saveAndFlush(membership);
-        profiles.clearLeft(membershipId);
-        scopes.touch(farmId, membershipId);
-        audit(farmId, actorId, membershipId, "REHIRE", null);
-        return view(farmId, membershipId);
+        throw new AppException(ErrorCode.CONFLICT, "Rehire requires an explicit membership invitation and the worker's consent");
     }
 
     @Transactional
@@ -234,6 +226,10 @@ public class FarmWorkerService {
         FarmMembership.Status previous = membership.getStatus();
         if (next == FarmMembership.Status.ACTIVE) {
             capacity.requireReactivation(farmId, membershipId, Instant.now());
+        } else {
+            sessions.revoke(farmId, membershipId, membership.getUser().getId());
+            profiles.revokeDevices(membershipId);
+            invitations.revokePending(farmId, membershipId);
         }
         membership.setStatus(next);
         memberships.saveAndFlush(membership);

@@ -39,7 +39,7 @@ class DiagnosisMediaRevocationIntegrationTest extends DiagnosisAssessmentTestFix
     @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
 
     @ParameterizedTest
-    @ValueSource(strings = {"membership", "user", "farm", "role", "token"})
+    @ValueSource(strings = {"membership", "user", "farm", "role", "token", "membership-session"})
     void authorityRevokedWhileWaitingForDiagnosisLockCannotLocate(String kind) throws Exception {
         UUID id = UUID.fromString(preview(key()).path("id").asString());
         save(id);
@@ -74,6 +74,10 @@ class DiagnosisMediaRevocationIntegrationTest extends DiagnosisAssessmentTestFix
                     case "role" -> jdbc.update("UPDATE farm_memberships SET farm_role='FIELD_WORKER' WHERE farm_id=? AND user_id=?",
                             actor.farm(), actor.user());
                     case "token" -> jdbc.update("UPDATE users SET token_version=token_version+1 WHERE id=?", actor.user());
+                    case "membership-session" -> jdbc.update("""
+                            UPDATE farm_memberships m SET required_after_authentication_generation=u.authentication_generation
+                            FROM users u WHERE m.farm_id=? AND m.user_id=? AND u.id=m.user_id
+                            """, actor.farm(), actor.user());
                     default -> throw new IllegalArgumentException("Unknown revocation fixture");
                 }
                 return pending;

@@ -15,6 +15,7 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import com.smartcattle.core_service.domain.auth.service.PasswordResetRedisService.ResetToken;
 
 @ExtendWith(MockitoExtension.class)
@@ -30,12 +31,13 @@ class AuthHardeningTest {
     @Mock PasswordLoginThrottle passwordLoginThrottle;
     @Mock AuthEmailNotices emailNotices;
     @Mock EntityManager entities;
+    @Mock MailboxProofRepository mailboxProofs;
     @InjectMocks AuthService service;
 
     @Test void resetRejectsOverlongUtf8PasswordBeforeConsumingTokenOrAccessingRepositories() {
         var realPasswords = new PasswordService();
         var resetService = new AuthService(users, credentials, refreshTokens, resetTokens,
-                realPasswords, jwt, memberships, resetDelivery, passwordLoginThrottle, emailNotices, entities);
+                realPasswords, jwt, memberships, resetDelivery, passwordLoginThrottle, emailNotices, entities, mailboxProofs);
         var request = new ResetPasswordRequest();
         request.setResetToken("reset-token");
         request.setNewPassword("ắ".repeat(30));
@@ -50,13 +52,13 @@ class AuthHardeningTest {
     @Test void resetAcceptsUtf8PasswordAtByteLimitAndRevokesExistingSessions() {
         var realPasswords = new PasswordService();
         var resetService = new AuthService(users, credentials, refreshTokens, resetTokens,
-                realPasswords, jwt, memberships, resetDelivery, passwordLoginThrottle, emailNotices, entities);
+                realPasswords, jwt, memberships, resetDelivery, passwordLoginThrottle, emailNotices, entities, mailboxProofs);
         var user = User.builder().id(UUID.randomUUID()).enabled(true)
                 .password("old-hash").tokenVersion(4).build();
         when(resetTokens.getUserIdByResetToken("reset-token")).thenReturn(Optional.of(user.getId()));
         when(resetTokens.consumeResetToken("reset-token"))
                 .thenReturn(Optional.of(ResetToken.forCredential(user.getId(), user.getPassword())));
-        when(users.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
+        when(users.findById(user.getId())).thenReturn(Optional.of(user));
         var request = new ResetPasswordRequest();
         request.setResetToken("  reset-token  ");
         request.setNewPassword("ắ".repeat(24));
@@ -65,9 +67,10 @@ class AuthHardeningTest {
 
         assertThat(realPasswords.matches(request.getNewPassword(), user.getPassword())).isTrue();
         assertThat(user.getTokenVersion()).isEqualTo(5);
-        var order = inOrder(resetTokens, users, refreshTokens);
+        var order = inOrder(resetTokens, users, entities, refreshTokens);
         order.verify(resetTokens).getUserIdByResetToken("reset-token");
-        order.verify(users).findByIdForUpdate(user.getId());
+        order.verify(users).findById(user.getId());
+        order.verify(entities).refresh(user, LockModeType.PESSIMISTIC_WRITE);
         order.verify(resetTokens).consumeResetToken("reset-token");
         order.verify(users).save(user);
         order.verify(refreshTokens).deleteByUser(user);
@@ -78,7 +81,7 @@ class AuthHardeningTest {
         var user = User.builder().id(UUID.randomUUID()).enabled(false).build();
         var token = RefreshToken.builder().user(user).token("refresh").expiryDate(Instant.now().plusSeconds(600)).build();
         when(refreshTokens.findUserIdByToken("refresh")).thenReturn(Optional.of(user.getId()));
-        when(users.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
+        when(users.findById(user.getId())).thenReturn(Optional.of(user));
         when(refreshTokens.findByToken("refresh")).thenReturn(Optional.of(token));
         var request = new RefreshTokenRequest(); request.setRefreshToken("refresh");
         assertThatThrownBy(() -> service.refreshToken(request)).isInstanceOf(AppException.class);
@@ -90,7 +93,7 @@ class AuthHardeningTest {
         var token = RefreshToken.builder().user(user).token("refresh")
                 .tokenVersion(4).expiryDate(Instant.now().plusSeconds(600)).build();
         when(refreshTokens.findUserIdByToken("refresh")).thenReturn(Optional.of(user.getId()));
-        when(users.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
+        when(users.findById(user.getId())).thenReturn(Optional.of(user));
         when(refreshTokens.findByToken("refresh")).thenReturn(Optional.of(token));
         var request = new RefreshTokenRequest(); request.setRefreshToken("refresh");
 
@@ -101,13 +104,13 @@ class AuthHardeningTest {
     }
 
     @Test void refreshAtCurrentUserVersionRotatesSessionAndKeepsVersion() {
-        var user = User.builder().id(UUID.randomUUID()).enabled(true).tokenVersion(6).build();
+        var user = User.builder().id(UUID.randomUUID()).enabled(true).tokenVersion(6).authenticationGeneration(99).build();
         var token = RefreshToken.builder().user(user).token("refresh-v6")
-                .tokenVersion(6).expiryDate(Instant.now().plusSeconds(600)).build();
+                .tokenVersion(6).authenticationGeneration(7).expiryDate(Instant.now().plusSeconds(600)).build();
         when(refreshTokens.findUserIdByToken("refresh-v6")).thenReturn(Optional.of(user.getId()));
-        when(users.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
+        when(users.findById(user.getId())).thenReturn(Optional.of(user));
         when(refreshTokens.findByToken("refresh-v6")).thenReturn(Optional.of(token));
-        when(jwt.generateToken(user)).thenReturn("access-v6");
+        when(jwt.generateToken(user, 7)).thenReturn("access-v6");
         when(jwt.generateRefreshTokenString()).thenReturn("rotated-v6");
         when(jwt.getJwtRefreshExpirationMs()).thenReturn(60_000L);
         when(refreshTokens.save(any(RefreshToken.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -120,13 +123,14 @@ class AuthHardeningTest {
         var replacement = ArgumentCaptor.forClass(RefreshToken.class);
         verify(refreshTokens, times(2)).save(replacement.capture());
         assertThat(replacement.getAllValues().getLast().getTokenVersion()).isEqualTo(6);
+        assertThat(replacement.getAllValues().getLast().getAuthenticationGeneration()).isEqualTo(7);
         assertThat(replacement.getAllValues().getLast().getFamilyId()).isEqualTo(token.getFamilyId());
         assertThat(token.isRevoked()).isTrue();
     }
 
     @Test void logoutAllInvalidatesAccessTokenVersion() {
         var user = User.builder().id(UUID.randomUUID()).build();
-        when(users.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
+        when(users.findById(user.getId())).thenReturn(Optional.of(user));
         service.logoutAll(user);
         assertThat(user.getTokenVersion()).isEqualTo(1);
         verify(refreshTokens).deleteByUser(user);
@@ -134,7 +138,7 @@ class AuthHardeningTest {
 
     @Test void rejectedPasswordChangeDoesNotScheduleEmail() {
         var user = User.builder().id(UUID.randomUUID()).password("old-hash").build();
-        when(users.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
+        when(users.findById(user.getId())).thenReturn(Optional.of(user));
         assertThatThrownBy(() -> service.changePassword(user,
                 new ChangePasswordRequest("wrong", "NewPrivatePass123!")))
                 .isInstanceOf(AppException.class);
@@ -144,7 +148,7 @@ class AuthHardeningTest {
     @Test void changePasswordInvalidatesExistingAccessTokensAndRefreshSessions() {
         var user = User.builder().id(UUID.randomUUID()).password("old-hash").tokenVersion(4).build();
         var request = new ChangePasswordRequest("old-password", "new-password");
-        when(users.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
+        when(users.findById(user.getId())).thenReturn(Optional.of(user));
         when(passwords.matches("old-password", "old-hash")).thenReturn(true);
         when(passwords.encode("new-password")).thenReturn("new-hash");
 
@@ -176,7 +180,7 @@ class AuthHardeningTest {
                 .familyId(familyId).revoked(true)
                 .expiryDate(Instant.now().plusSeconds(600)).build();
         when(refreshTokens.findUserIdByToken("replayed")).thenReturn(Optional.of(user.getId()));
-        when(users.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
+        when(users.findById(user.getId())).thenReturn(Optional.of(user));
         when(refreshTokens.findByToken("replayed")).thenReturn(Optional.of(token));
         var request = new RefreshTokenRequest(); request.setRefreshToken("replayed");
 

@@ -5,6 +5,7 @@ import com.smartcattle.core_service.domain.catalog.api.CatalogLookup;
 
 import com.smartcattle.core_service.domain.catalog.dto.CatalogDtos.*;
 import com.smartcattle.core_service.domain.catalog.repository.CatalogRepository;
+import com.smartcattle.core_service.domain.farm.spi.FarmSubscriptionAccess;
 import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.common.exception.*;
 import com.smartcattle.core_service.common.paging.PageResponse;
@@ -26,6 +27,7 @@ public class CatalogService implements CatalogLookup {
     private final CatalogRepository repo;
     private final BarnAreaProperties areaProperties;
     private final BarnSlotService slots;
+    private final FarmSubscriptionAccess lifecycle;
     public BarnResponse barn(UUID farm,UUID id) { guard.authorize(farm,false); return repo.barn(farm,id); }
     public BatchResponse batch(UUID farm,UUID id) { guard.authorize(farm,false); return repo.batch(farm,id); }
     @Override public BarnResponse requireBarn(UUID farm,UUID id) { return barn(farm,id); }
@@ -39,6 +41,7 @@ public class CatalogService implements CatalogLookup {
     @Transactional
     public BarnResponse createBarn(UUID farm,CreateBarnRequest r) {
         UUID actor=guard.lock(farm,true);
+        lifecycle.requireWriteAdmission(farm);
         var setup=setup(r.capacity(),r.layout()==null?BarnLayout.GROUP_DEFAULT:r.layout());
         var result=repo.createBarn(farm,r.name(),setup.capacity(),r.status()==null?BarnStatus.ACTIVE:r.status(),r.description(),setup.layout());
         changes.barn(actor,result); return result;
@@ -46,6 +49,7 @@ public class CatalogService implements CatalogLookup {
     @Transactional
     public BarnResponse updateBarn(UUID farm,UUID id,UpdateBarnRequest r) {
         UUID actor=guard.lock(farm,true); var old=repo.barn(farm,id);
+        lifecycle.requireWriteAdmission(farm);
         BarnLayout layout=r.layout()==null?old.layout():r.layout();
         // A new slotted layout derives its capacity; otherwise an omitted capacity keeps the current one.
         Integer requested=r.capacity()!=null?r.capacity()
@@ -82,12 +86,14 @@ public class CatalogService implements CatalogLookup {
     @Transactional
     public BatchResponse createBatch(UUID farm,CreateBatchRequest r) {
         UUID actor=guard.lock(farm,true); dates(r.startDate(),r.expectedEndDate());
+        lifecycle.requireWriteAdmission(farm);
         var result=repo.createBatch(farm,new CreateBatchRequest(r.name(),r.startDate(),r.expectedEndDate(),r.status()==null?BatchStatus.ACTIVE:r.status(),r.note()));
         changes.batch(actor,result); return result;
     }
     @Transactional
     public BatchResponse updateBatch(UUID farm,UUID id,UpdateBatchRequest r) {
         UUID actor=guard.lock(farm,true); var old=repo.batch(farm,id);
+        lifecycle.requireWriteAdmission(farm);
         LocalDate start=r.startDate()==null?old.startDate():r.startDate(),end=r.expectedEndDate()==null?old.expectedEndDate():r.expectedEndDate();
         dates(start,end); BatchStatus status=r.status()==null?old.status():r.status();
         if(status==BatchStatus.COMPLETED && repo.activeBatchOccupancy(farm,id)>0)

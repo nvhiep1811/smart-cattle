@@ -14,6 +14,7 @@ import com.smartcattle.core_service.domain.diagnosis.workflow.DiagnosisPreviewRe
 import com.smartcattle.core_service.domain.diagnosis.workflow.DiagnosisRecordRepository;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementPolicyCodec;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementResolver;
+import com.smartcattle.core_service.domain.subscription.repository.OwnerFreeAllocationRepository;
 import com.smartcattle.core_service.domain.subscription.entitlement.SubscriptionPolicyProperties;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.EnforcementMode;
 import com.smartcattle.core_service.domain.subscription.usage.AiAdmissionHandle;
@@ -202,9 +203,9 @@ class AiMeteredVisionRecoveryTest extends AiUsageTestDatabase {
     @Test void lostCommitAcknowledgementPreservesAcceptedReadyObject() {
         var commits = new AmbiguousCommitManager(new DataSourceTransactionManager(jdbc.getDataSource()));
         var codec = new EntitlementPolicyCodec();
-        usage = new AiUsageService(new AiUsageRepository(jdbc, codec), new AiQuotaResolver(new EntitlementResolver(jdbc, codec)),
+        usage = new AiUsageService(new AiUsageRepository(jdbc, codec), new AiQuotaResolver(new EntitlementResolver(jdbc, codec, new OwnerFreeAllocationRepository(jdbc))),
                 new SubscriptionPolicyProperties(EnforcementMode.ENFORCE),
-                new AiUsageProperties(Duration.ofMinutes(15), Duration.ofMinutes(1), 100, 10), clock, metrics, commits);
+                new AiUsageProperties(Duration.ofMinutes(15), Duration.ofMinutes(1), 100, 10), clock, metrics, commits, membershipSessions());
         persistence = persistence(usage);
         String key = key(); var request = request(farm, owner, AiOperationKind.VISION_PREVIEW, cattle, key, "note");
         var handle = ((Accepted) usage.admit(request)).handle(); usage.dispatch(handle); upload(handle, cattle, owner);
@@ -308,7 +309,7 @@ class AiMeteredVisionRecoveryTest extends AiUsageTestDatabase {
 
     private DiagnosisPersistenceService persistence(AiUsageService service) {
         return new DiagnosisPersistenceService(new DiagnosisPersistenceQueryRepository(jdbc), previews, new DiagnosisRecordRepository(jdbc),
-                new DiagnosisImageCleanupRepository(jdbc), service, clock);
+                new DiagnosisImageCleanupRepository(jdbc), service, clock, membershipSessions());
     }
     private AiAdmissionHandle dispatched() {
         var handle = ((Accepted) usage.admit(request(farm, owner, AiOperationKind.VISION_PREVIEW, cattle, key(), "note"))).handle();

@@ -1,5 +1,10 @@
 # Hướng dẫn bàn giao API cho Web/Mobile
 
+[Account → tạo trại và nhận việc đa trại](account-farm-onboarding-handoff.md):
+đăng ký tài khoản riêng, một suất Free bền vững, pending paid/read-only,
+lời mời EMAIL/CODE cho account hiện hữu và thu hồi phiên trong phạm vi từng trại.
+Luồng mới mặc định OFF, cần cutover được operator duyệt; không tự nâng Worker thành Owner.
+
 [Đo độ trễ preview chẩn đoán](diagnosis-performance-observability.md): timer từng chặng
 Core/AI/R2/DB, phân biệt request mới và replay; không đổi contract nghiệp vụ.
 

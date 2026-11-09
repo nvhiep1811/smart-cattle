@@ -5,9 +5,11 @@ import com.smartcattle.core_service.integration.email.EmailProperties;
 import com.smartcattle.core_service.integration.email.EmailTemplate;
 import com.smartcattle.core_service.integration.email.EmailTemplateRequest;
 import com.smartcattle.core_service.domain.subscription.repository.SubscriptionEmailRepository;
+import com.smartcattle.core_service.domain.subscription.repository.OwnerFreeAllocationRepository;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.Map;
+import java.util.HashMap;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -20,6 +22,7 @@ public class SubscriptionLifecycleEmailPublisher {
     private final SubscriptionEmailRepository repository;
     private final EmailOutboxService outbox;
     private final EmailProperties properties;
+    private final OwnerFreeAllocationRepository allocations;
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void cancellationScheduled(UUID farmId, UUID cancellationId, Instant effectiveAt) {
@@ -27,17 +30,19 @@ public class SubscriptionLifecycleEmailPublisher {
         if (recipient == null) return;
         enqueue("subscription-cancellation:" + farmId + ":scheduled:" + cancellationId,
                 EmailTemplate.SUBSCRIPTION_CANCELLATION_SCHEDULED, recipient,
-                Map.of("planName", repository.cancellationPlan(farmId,cancellationId), "effectiveAt", effectiveAt.toString()), null);
+                Map.of("planName", repository.cancellationPlan(farmId,cancellationId), "effectiveAt", effectiveAt.toString(),
+                        "nextAccessState", defaultAvailable(farmId) ? "FREE" : "READ_ONLY"), null);
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void cancellationResolved(UUID farmId, UUID cancellationId, String status, Instant effectiveAt) {
         String recipient = owner(farmId);
         if (recipient == null) return;
+        var variables = new HashMap<>(Map.of("planName", repository.cancellationPlan(farmId,cancellationId), "status", status,
+                "changeType", "CANCELLATION", "effectiveAt", effectiveAt.toString()));
+        if ("APPLIED".equals(status)) variables.put("nextAccessState", defaultAvailable(farmId) ? "FREE" : "READ_ONLY");
         enqueue("subscription-cancellation:" + farmId + ":resolved:" + cancellationId,
-                EmailTemplate.SUBSCRIPTION_LIFECYCLE_RESOLVED, recipient,
-                Map.of("planName", repository.cancellationPlan(farmId,cancellationId), "status", status,
-                        "changeType", "CANCELLATION", "effectiveAt", effectiveAt.toString()), null);
+                EmailTemplate.SUBSCRIPTION_LIFECYCLE_RESOLVED, recipient, variables, null);
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -54,17 +59,20 @@ public class SubscriptionLifecycleEmailPublisher {
                                int days, boolean cancellationPending) {
         String recipient = owner(farmId);
         if (recipient == null) return;
-        Map<String, String> variables = cancellationPending
-                ? Map.of("planName", planName(planId), "expiryAt", expiryAt.toString(),
-                        "days", Integer.toString(days), "downgradeAt", expiryAt.toString())
-                : Map.of("planName", planName(planId), "expiryAt", expiryAt.toString(),
-                        "days", Integer.toString(days));
+        boolean defaultAvailable = defaultAvailable(farmId);
+        var variables = new HashMap<>(Map.of("planName", planName(planId), "expiryAt", expiryAt.toString(),
+                "days", Integer.toString(days), "nextAccessState", defaultAvailable ? "FREE" : "READ_ONLY"));
+        if (cancellationPending && defaultAvailable) variables.put("downgradeAt", expiryAt.toString());
         enqueue("subscription-expiry:" + subscriptionId + ":P" + days + "D",
                 EmailTemplate.SUBSCRIPTION_EXPIRY_REMINDER, recipient, variables, expiryAt);
     }
 
     private String owner(UUID farmId) {
         return repository.verifiedOwner(farmId);
+    }
+
+    private boolean defaultAvailable(UUID farmId) {
+        return !allocations.policyActive() || allocations.hasDefaultProof(farmId);
     }
 
     private String planName(UUID planId) {

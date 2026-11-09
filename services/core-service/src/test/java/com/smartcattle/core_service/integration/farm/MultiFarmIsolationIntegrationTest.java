@@ -6,6 +6,7 @@ import com.smartcattle.core_service.testsupport.farm.MultiFarmTestFixture.Actor;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.domain.farm.repository.FarmMembershipRepository;
+import com.smartcattle.core_service.domain.farm.api.MembershipSessionAccess;
 import com.smartcattle.core_service.domain.mcp.dto.McpGrantDtos.Grant;
 import com.smartcattle.core_service.domain.mcp.dto.McpGrantDtos.VerifiedToken;
 import com.smartcattle.core_service.domain.mcp.repository.McpGrantRepository;
@@ -59,6 +60,7 @@ class MultiFarmIsolationIntegrationTest extends MultiFarmTestFixture {
         finally { Files.deleteIfExists(DIRECTORY.resolve("key")); Files.deleteIfExists(DIRECTORY); }
     }
     @Autowired FarmMembershipRepository memberships;
+    @Autowired MembershipSessionAccess sessions;
 
     @Test void ownerCanEditEitherFarmButSelectorsAndForeignUsersCannotCrossBoundaries() throws Exception {
         Actor first = actor("FARM_OWNER"), second = created(first), foreign = actor("FARM_OWNER");
@@ -135,11 +137,11 @@ class MultiFarmIsolationIntegrationTest extends MultiFarmTestFixture {
                 0, Instant.now().minusSeconds(1), Instant.now().plusSeconds(300), null);
         repository.insert(b);
         var both = new McpGrantAccessService(repository, users, memberships,
-                new McpAccessProperties(Set.of(first.farm(), second.farm()), Duration.ofDays(1)), clients, Clock.systemUTC());
+                new McpAccessProperties(Set.of(first.farm(), second.farm()), Duration.ofDays(1)), clients, Clock.systemUTC(), sessions);
         assertThat(both.authorize(token(a)).context().farmId()).isEqualTo(first.farm());
         assertThat(both.authorize(token(b)).context().farmId()).isEqualTo(second.farm());
         var onlyA = new McpGrantAccessService(repository, users, memberships,
-                new McpAccessProperties(Set.of(first.farm()), Duration.ofDays(1)), clients, Clock.systemUTC());
+                new McpAccessProperties(Set.of(first.farm()), Duration.ofDays(1)), clients, Clock.systemUTC(), sessions);
         assertThatThrownBy(() -> onlyA.authorize(token(b))).isInstanceOf(AppException.class);
         jdbc.update("UPDATE farms SET status='SUSPENDED' WHERE id=?", first.farm());
         assertThatThrownBy(() -> both.authorize(token(a))).isInstanceOf(AppException.class);

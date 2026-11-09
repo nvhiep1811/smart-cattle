@@ -51,6 +51,23 @@ public class FarmWorkerProfileRepository {
 
     private final JdbcTemplate jdbc;
 
+    public record EmploymentSnapshot(String employeeCode, String employmentType, LocalDate startDate,
+                                     LocalDate endDate, LocalDate leftOn, String leaveReason, String leaveNote) { }
+
+    public EmploymentSnapshot employmentSnapshot(UUID membershipId) {
+        return jdbc.queryForObject("SELECT * FROM farm_worker_profiles WHERE membership_id=?", (r, n) ->
+                new EmploymentSnapshot(r.getString("employee_code"), r.getString("employment_type"),
+                        localDate(r, "start_date"), localDate(r, "end_date"), localDate(r, "left_on"),
+                        r.getString("leave_reason"), r.getString("leave_note")), membershipId);
+    }
+
+    public void startEmploymentPeriod(UUID membershipId, EmploymentType type, LocalDate start, LocalDate end) {
+        jdbc.update("""
+                UPDATE farm_worker_profiles SET employment_type=?,start_date=?,end_date=?,
+                    left_on=NULL,leave_reason=NULL,leave_note=NULL,updated_at=now() WHERE membership_id=?
+                """, type.name(), date(start), date(end), membershipId);
+    }
+
     public List<WorkerView> page(UUID farmId, int page, int size, Instant now) {
         List<Row> rows = jdbc.query(DIRECTORY + " ORDER BY m.created_at DESC, m.id DESC LIMIT ? OFFSET ?",
                 this::row, farmId, size, (long) page * size);

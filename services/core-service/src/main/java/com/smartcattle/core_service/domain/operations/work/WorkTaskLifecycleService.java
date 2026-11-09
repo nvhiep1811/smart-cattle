@@ -75,38 +75,54 @@ public class WorkTaskLifecycleService {
         return task;
     }
     public WorkTask patch(UUID farm,UUID id,String key,PatchRequest request) {
-        return command(farm,id,key,true,"PATCH","",request,request.expectedVersion(),(before,actor)->{
-            standalone(before);unfinished(before);
-            var changes=new WorkTaskPatch();
-            if(request.title()!=null)changes.title(request.title());
-            if(request.descriptionPresent())changes.description(request.description());
-            if(request.scheduledAt()!=null)changes.scheduledAt(request.scheduledAt());
-            if(request.dueAt()!=null)changes.dueAt(request.dueAt());
-            if(request.priority()!=null)changes.priority(request.priority());
-            var scheduled=request.scheduledAt()==null?before.scheduledAt():request.scheduledAt();
-            var due=request.dueAt()==null?before.dueAt():request.dueAt();valid(!due.isBefore(scheduled),"dueAt must not precede scheduledAt");
-            if(request.assignedMembershipId()!=null&&!request.assignedMembershipId().equals(before.assignedMembershipId())) {
-                policy.assignee(farm,request.assignedMembershipId());
-                changes.assignedMembershipId(request.assignedMembershipId()).status("PLANNED").progressPercent(0).progressNote(null).startedAt(null);
-            }
-            boolean timingChanged=(request.scheduledAt()!=null&&!request.scheduledAt().equals(before.scheduledAt()))
-                    ||(request.busyUntil()!=null&&!request.busyUntil().equals(before.plannedEndsAt()))
-                    ||(request.assignedMembershipId()!=null&&!request.assignedMembershipId().equals(before.assignedMembershipId()));
-            if(timingChanged) {
-                var end=request.busyUntil()==null?before.plannedEndsAt():request.busyUntil();
-                valid(end!=null,"Explicit busyUntil is required to replan legacy work");
-                Window window=new Window(scheduled,end);
-                UUID member=request.assignedMembershipId()==null?before.assignedMembershipId():request.assignedMembershipId();
-                var plan=timeService.planStandaloneAssignment(farm,id,member,window,null);
-                var slot=times.reserveStandaloneSlot(plan,window);
-                changes.timeSlotId(slot.id()).timingState(TimingState.RESERVED).plannedStartsAt(window.startsAt()).plannedEndsAt(window.endsAt()).timePlanVersion(plan.version());
-            }
-            var result=save(before,changes,actor,"UPDATE");
-            if(!result.assignedMembershipId().equals(before.assignedMembershipId())) {
-                scopes.touch(farm,before.assignedMembershipId());scopes.touch(farm,result.assignedMembershipId());notifications.assigned(farm,id);
-            }
-            return result;
-        });
+        return command(farm,id,key,true,"PATCH","",request,request.expectedVersion(),
+                (before,actor)->patchLocked(before,actor,request));
+    }
+    /** Only the package-local offboarding adapter calls this, inside Farm's versioned security transaction.
+     * No REST/Sync/tool flag bypasses admission. Only reassignment of this departing member's existing work
+     * is allowed; ordinary patch retains lifecycle admission and its own receipt.
+     */
+    @Transactional(propagation=Propagation.MANDATORY)
+    WorkTask handoverForOffboarding(UUID farm,UUID id,long expectedVersion,UUID fromMembership,UUID toMembership) {
+        UUID actor=guard.lock(farm,true);
+        var before=requireCurrentTaskAccess(farm,id);
+        available(before.version()==expectedVersion,"Work task version conflict");
+        available(before.assignedMembershipId().equals(fromMembership),"Task is not assigned to the departing worker");
+        valid(toMembership!=null&&!toMembership.equals(fromMembership),"A different handover worker is required");
+        return patchLocked(before,actor,new PatchRequest(expectedVersion,null,null,false,null,null,null,toMembership));
+    }
+    private WorkTask patchLocked(WorkTask before,UUID actor,PatchRequest request) {
+        UUID farm=before.farmId(),id=before.id();
+        standalone(before);unfinished(before);
+        var changes=new WorkTaskPatch();
+        if(request.title()!=null)changes.title(request.title());
+        if(request.descriptionPresent())changes.description(request.description());
+        if(request.scheduledAt()!=null)changes.scheduledAt(request.scheduledAt());
+        if(request.dueAt()!=null)changes.dueAt(request.dueAt());
+        if(request.priority()!=null)changes.priority(request.priority());
+        var scheduled=request.scheduledAt()==null?before.scheduledAt():request.scheduledAt();
+        var due=request.dueAt()==null?before.dueAt():request.dueAt();valid(!due.isBefore(scheduled),"dueAt must not precede scheduledAt");
+        if(request.assignedMembershipId()!=null&&!request.assignedMembershipId().equals(before.assignedMembershipId())) {
+            policy.assignee(farm,request.assignedMembershipId());
+            changes.assignedMembershipId(request.assignedMembershipId()).status("PLANNED").progressPercent(0).progressNote(null).startedAt(null);
+        }
+        boolean timingChanged=(request.scheduledAt()!=null&&!request.scheduledAt().equals(before.scheduledAt()))
+                ||(request.busyUntil()!=null&&!request.busyUntil().equals(before.plannedEndsAt()))
+                ||(request.assignedMembershipId()!=null&&!request.assignedMembershipId().equals(before.assignedMembershipId()));
+        if(timingChanged) {
+            var end=request.busyUntil()==null?before.plannedEndsAt():request.busyUntil();
+            valid(end!=null,"Explicit busyUntil is required to replan legacy work");
+            Window window=new Window(scheduled,end);
+            UUID member=request.assignedMembershipId()==null?before.assignedMembershipId():request.assignedMembershipId();
+            var plan=timeService.planStandaloneAssignment(farm,id,member,window,null);
+            var slot=times.reserveStandaloneSlot(plan,window);
+            changes.timeSlotId(slot.id()).timingState(TimingState.RESERVED).plannedStartsAt(window.startsAt()).plannedEndsAt(window.endsAt()).timePlanVersion(plan.version());
+        }
+        var result=save(before,changes,actor,"UPDATE");
+        if(!result.assignedMembershipId().equals(before.assignedMembershipId())) {
+            scopes.touch(farm,before.assignedMembershipId());scopes.touch(farm,result.assignedMembershipId());notifications.assigned(farm,id);
+        }
+        return result;
     }
     public WorkTask start(UUID farm,UUID id,String key,VersionRequest request) {
         return command(farm,id,key,false,"POST","/start",request,request.expectedVersion(),(before,actor)->{

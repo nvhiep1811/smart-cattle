@@ -58,6 +58,10 @@ public class EmailTemplateRenderer {
         TemplateSpec spec = specification(request.template());
         validateVariables(request.variables(), spec.plainRequired(), spec.plainOptional());
         validateVariables(request.secretVariables(), spec.secretRequired(), spec.secretOptional());
+        if (request.variables().containsKey("nextAccessState")
+                && !Set.of("FREE", "READ_ONLY").contains(request.variables().get("nextAccessState"))) {
+            throw new IllegalArgumentException("Invalid next subscription access state");
+        }
         Locale requested = request.locale() == null ? defaultLocale : request.locale();
         Locale locale = "en".equals(requested.getLanguage()) ? Locale.ENGLISH
                 : "vi".equals(requested.getLanguage()) ? Locale.forLanguageTag("vi") : defaultLocale;
@@ -108,7 +112,8 @@ public class EmailTemplateRenderer {
         context.setVariable("preheader", copy.getString(copy.containsKey(presentationKey + ".preheader")
                 ? presentationKey + ".preheader" : key + ".preheader"));
         context.setVariable("intro", interpolate(copy.getString(presentationKey + ".intro"), variables, request, spec));
-        context.setVariable("note", copy.getString(key + ".note"));
+        context.setVariable("note", copy.getString(copy.containsKey(presentationKey + ".note")
+                ? presentationKey + ".note" : key + ".note"));
         context.setVariable("noteBeforeAction", request.template() == EmailTemplate.PASSWORD_RESET_NOTICE
                 || request.template() == EmailTemplate.SECURITY_EVENT_NOTICE);
         context.setVariable("details", details);
@@ -146,6 +151,15 @@ public class EmailTemplateRenderer {
         String candidate = key + "." + status;
         if (request.template() == EmailTemplate.SUBSCRIPTION_LIFECYCLE_RESOLVED)
             candidate = key + "." + request.variables().get("changeType") + "." + status;
+        if ("READ_ONLY".equals(request.variables().get("nextAccessState"))) {
+            if (request.template() == EmailTemplate.SUBSCRIPTION_LIFECYCLE_RESOLVED
+                    && "CANCELLATION".equals(request.variables().get("changeType")) && "APPLIED".equals(status)) {
+                candidate += ".READ_ONLY";
+            } else if (request.template() == EmailTemplate.SUBSCRIPTION_CANCELLATION_SCHEDULED
+                    || request.template() == EmailTemplate.SUBSCRIPTION_EXPIRY_REMINDER) {
+                candidate = key + ".READ_ONLY";
+            }
+        }
         return copy.containsKey(candidate + ".subject") ? candidate : key;
     }
 
@@ -244,14 +258,15 @@ public class EmailTemplateRenderer {
             case VACCINATION_REVIEW_NOTICE -> new TemplateSpec(Set.of("sessionId"), Set.of(), Set.of(), Set.of());
             case PASSWORD_RESET -> new TemplateSpec(Set.of(), Set.of(), Set.of("token"), Set.of("actionUrl"));
             case PASSWORD_RESET_NOTICE -> new TemplateSpec(Set.of("supportUrl"), Set.of(), Set.of(), Set.of());
-            case FARM_EMAIL_VERIFICATION -> new TemplateSpec(Set.of(), Set.of(), Set.of("actionUrl"), Set.of());
+            case FARM_EMAIL_VERIFICATION, ACCOUNT_EMAIL_VERIFICATION ->
+                    new TemplateSpec(Set.of(), Set.of(), Set.of("actionUrl"), Set.of());
             case SECURITY_EVENT_NOTICE -> new TemplateSpec(Set.of("event", "supportUrl"), Set.of(), Set.of(), Set.of());
-            case WORKER_INVITATION -> new TemplateSpec(Set.of("farmName"), Set.of(), Set.of("actionUrl"), Set.of());
+            case WORKER_INVITATION, MEMBERSHIP_INVITATION -> new TemplateSpec(Set.of("farmName"), Set.of(), Set.of("actionUrl"), Set.of());
             case PAYMENT_RECEIPT -> new TemplateSpec(Set.of("planName", "amount", "currency", "reference", "appliedAt"),
                     Set.of("effectiveAt"), Set.of(), Set.of());
-            case SUBSCRIPTION_CANCELLATION_SCHEDULED -> new TemplateSpec(Set.of("planName", "effectiveAt"), Set.of(), Set.of(), Set.of());
-            case SUBSCRIPTION_LIFECYCLE_RESOLVED -> new TemplateSpec(Set.of("status", "planName", "effectiveAt"), Set.of("changeType"), Set.of(), Set.of());
-            case SUBSCRIPTION_EXPIRY_REMINDER -> new TemplateSpec(Set.of("planName", "expiryAt", "days"), Set.of("downgradeAt"), Set.of(), Set.of());
+            case SUBSCRIPTION_CANCELLATION_SCHEDULED -> new TemplateSpec(Set.of("planName", "effectiveAt"), Set.of("nextAccessState"), Set.of(), Set.of());
+            case SUBSCRIPTION_LIFECYCLE_RESOLVED -> new TemplateSpec(Set.of("status", "planName", "effectiveAt"), Set.of("changeType", "nextAccessState"), Set.of(), Set.of());
+            case SUBSCRIPTION_EXPIRY_REMINDER -> new TemplateSpec(Set.of("planName", "expiryAt", "days"), Set.of("downgradeAt", "nextAccessState"), Set.of(), Set.of());
             case SUPPORT_TICKET_RECEIPT, SUPPORT_TICKET_PLATFORM_NOTICE -> new TemplateSpec(Set.of("ticketId", "ticketUrl"), Set.of(), Set.of(), Set.of());
             case SUPPORT_TICKET_UPDATE -> new TemplateSpec(Set.of("ticketId", "status", "ticketUrl"), Set.of(), Set.of(), Set.of());
         };

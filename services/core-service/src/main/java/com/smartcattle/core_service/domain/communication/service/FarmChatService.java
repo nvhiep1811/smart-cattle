@@ -13,6 +13,7 @@ import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.Purp
 import com.smartcattle.core_service.domain.auth.entity.PlatformRole;
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.common.command.FarmCommandGuard;
+import com.smartcattle.core_service.domain.farm.spi.FarmSubscriptionAccess;
 import com.smartcattle.core_service.domain.communication.dto.FarmChatDtos.Conversation;
 import com.smartcattle.core_service.domain.communication.dto.FarmChatDtos.ConversationType;
 import com.smartcattle.core_service.domain.communication.dto.FarmChatDtos.CreateCommand;
@@ -39,6 +40,7 @@ public class FarmChatService {
     private final FarmChatRepository conversations;
     private final Validator validator;
     private final AttachmentBindings attachments;
+    private final FarmSubscriptionAccess farmLifecycle;
 
     @Transactional
     public Conversation create(UUID farm, String key, CreateConversationRequest request) {
@@ -111,6 +113,7 @@ public class FarmChatService {
                     List.of(replay.get().id())).get(replay.get().id()));
             return replayOrConflict(previous, content, ids);
         }
+        farmLifecycle.requireWriteAdmission(farm);
         Message message = conversations.insertMessage(state, senderMembership, commandKey, content);
         if (ids.isEmpty()) return message;
         return message.withAttachments(attachments.bind(caller, new BindingTarget(farm, Purpose.FARM_CHAT_MESSAGE, id, message.id()), ids));

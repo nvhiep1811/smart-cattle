@@ -33,6 +33,11 @@ public class JwtService {
     }
 
     public String generateToken(User user) {
+        return generateToken(user, 0); // Legacy/internal compatibility, never infer a fresh login from the User row.
+    }
+
+    public String generateToken(User user, long authenticationGeneration) {
+        if (authenticationGeneration < 0) throw new IllegalArgumentException("Invalid authentication generation");
         Instant now = Instant.now();
         Instant expiryDate = now.plusMillis(jwtExpirationMs);
 
@@ -41,6 +46,7 @@ public class JwtService {
                 .claim("username", user.getUsername())
                 .claim("email", user.getEmail())
                 .claim("ver", user.getTokenVersion())
+                .claim("auth_origin_generation", authenticationGeneration)
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(expiryDate))
                 .signWith(getSigningKey())

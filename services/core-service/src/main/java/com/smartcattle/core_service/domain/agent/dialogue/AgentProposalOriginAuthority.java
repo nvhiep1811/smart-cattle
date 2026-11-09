@@ -28,6 +28,7 @@ public class AgentProposalOriginAuthority implements ProposalOriginAuthority {
         } catch (AppException unavailable) {
             if (unavailable.getErrorCode() != ErrorCode.SERVICE_UNAVAILABLE
                     && unavailable.getErrorCode() != ErrorCode.FEATURE_NOT_INCLUDED
+                    && unavailable.getErrorCode() != ErrorCode.SUBSCRIPTION_REQUIRED
                     && unavailable.getErrorCode() != ErrorCode.SUBSCRIPTION_POLICY_UNAVAILABLE) throw unavailable;
             return false;
         }

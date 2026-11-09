@@ -1,6 +1,7 @@
 package com.smartcattle.core_service.domain.subscription.entitlement;
 
 import com.smartcattle.core_service.domain.farm.spi.WorkerCapacity;
+import com.smartcattle.core_service.domain.farm.spi.FarmSubscriptionAccess;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.Capacity;
 import java.time.Instant;
 import java.util.List;
@@ -17,9 +18,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class SubscriptionWorkerCapacity implements WorkerCapacity {
     private final EntitlementUsageRepository usage;
     private final SubscriptionFeatureGuard features;
+    private final FarmSubscriptionAccess lifecycle;
 
     @Override
     public void requireIncrease(UUID farm, long delta) {
+        if (delta > 0) lifecycle.requireWriteAdmission(farm);
         features.requireIncrease(farm, Capacity.WORKER_SEATS, delta);
     }
 

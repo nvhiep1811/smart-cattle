@@ -126,6 +126,15 @@ public class PaymentSettlementRepository {
                 """, reason, settlement.settlementId());
     }
 
+    public void requireReconciliation(PendingSettlement settlement) {
+        jdbc.update("""
+                UPDATE subscription_payment_settlements
+                SET status='REQUIRES_RECONCILIATION',attempt_count=attempt_count+1,
+                    last_error='Farm is suspended or closed; operator reconciliation is required',last_attempt_at=CURRENT_TIMESTAMP
+                WHERE id=? AND status IN ('VERIFIED_PENDING_APPLY','RETRYABLE')
+                """, settlement.settlementId());
+    }
+
     private PaymentSettlementDto result(ResultSet rs) throws SQLException {
         return new PaymentSettlementDto(rs.getObject("id", UUID.class), rs.getObject("settlement_id", UUID.class),
                 rs.getObject("subscription_order_id", UUID.class), rs.getString("state"));

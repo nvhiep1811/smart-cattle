@@ -14,6 +14,7 @@ import com.smartcattle.core_service.domain.farm.repository.FarmMembershipReposit
 import com.smartcattle.core_service.domain.farm.repository.FarmWorkerAuditRepository;
 import com.smartcattle.core_service.domain.farm.repository.FarmWorkerInvitationRepository;
 import com.smartcattle.core_service.domain.farm.spi.WorkerCapacity;
+import com.smartcattle.core_service.domain.farm.spi.FarmSubscriptionAccess;
 import com.smartcattle.core_service.integration.email.EmailOutboxService;
 import com.smartcattle.core_service.integration.email.EmailProperties;
 import com.smartcattle.core_service.integration.email.EmailTemplate;
@@ -24,14 +25,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Base64;
-import java.util.HexFormat;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
@@ -40,10 +35,6 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class FarmWorkerInvitationService {
     private static final Duration TOKEN_TTL = Duration.ofHours(24);
-    private static final SecureRandom RANDOM = new SecureRandom();
-    /** No 0/O, 1/I: codes are read aloud and typed by people who may not read Latin script well. */
-    private static final String CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    private static final int CODE_LENGTH = 8;
 
     private final FarmWorkerInvitationRepository invitations;
     private final FarmMembershipRepository memberships;
@@ -53,6 +44,7 @@ public class FarmWorkerInvitationService {
     private final EmailProperties email;
     private final FarmWorkerAuditRepository audits;
     private final WorkerCapacity capacity;
+    private final FarmSubscriptionAccess lifecycle;
 
     /**
      * Internal caller holds the authorized farm lock and admits a new reservation before account allocation.
@@ -100,6 +92,7 @@ public class FarmWorkerInvitationService {
     @Transactional
     public ActivationCode rotateCode(UUID farmId, UUID membershipId) {
         UUID actorId = guard.lock(farmId, true);
+        lifecycle.requireWriteAdmission(farmId);
         FarmMembership membership = pendingWorker(farmId, membershipId);
         replacePending(farmId, membership);
         ActivationCode code = issueCode(membership);
@@ -119,6 +112,7 @@ public class FarmWorkerInvitationService {
     @Transactional
     public void resend(UUID farmId, UUID membershipId) {
         UUID actorId = guard.lock(farmId, true);
+        lifecycle.requireWriteAdmission(farmId);
         FarmMembership membership = pendingWorker(farmId, membershipId);
         if (membership.getUser().getEmail() == null)
             throw new AppException(ErrorCode.INVALID_INPUT, "Worker has no email; use an activation code");
@@ -213,6 +207,7 @@ public class FarmWorkerInvitationService {
             capacity.requireAccountEnable(farm, worker.getId(), now);
         }
         accounts.activateInvited(worker, password);
+        if (channel == Activation.EMAIL) accounts.confirmInvitedMailbox(worker);
         invitations.markAccepted(invitation.id(), now);
         outbox.cancel(invitation.emailKey());
         audits.recordInvitationAccept(UUID.randomUUID(), invitation.farmId(), worker.getId(), invitation.membershipId());
@@ -234,23 +229,16 @@ public class FarmWorkerInvitationService {
     }
 
     private static String token() {
-        byte[] bytes = new byte[32];
-        RANDOM.nextBytes(bytes);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        return WorkerInvitationTokens.token();
     }
 
     private static String code() {
-        StringBuilder code = new StringBuilder(CODE_LENGTH);
-        for (int i = 0; i < CODE_LENGTH; i++) code.append(CODE_ALPHABET.charAt(RANDOM.nextInt(CODE_ALPHABET.length())));
-        return code.toString();
+        return WorkerInvitationTokens.code();
     }
 
     /** Forgiving about case, spaces and the dash the owner sees; strict about everything else. */
     private static String normalizeCode(String raw) {
-        String code = raw == null ? "" : raw.replaceAll("[\\s-]", "").toUpperCase(Locale.ROOT);
-        if (!code.matches("[" + CODE_ALPHABET + "]{" + CODE_LENGTH + "}"))
-            throw new AppException(ErrorCode.INVALID_INPUT, "Invalid activation code");
-        return code;
+        return WorkerInvitationTokens.normalizeCode(raw);
     }
 
     /** Domain-separated from link tokens so a code can never be replayed as a link token or vice versa. */
@@ -259,11 +247,6 @@ public class FarmWorkerInvitationService {
     }
 
     private static String hash(String token) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
-                    .digest(token.getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException impossible) {
-            throw new IllegalStateException("SHA-256 is unavailable");
-        }
+        return WorkerInvitationTokens.hash(token);
     }
 }

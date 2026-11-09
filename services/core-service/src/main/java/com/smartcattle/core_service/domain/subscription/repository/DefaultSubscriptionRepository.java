@@ -8,6 +8,8 @@ import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementD
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -18,7 +20,13 @@ import java.util.UUID;
 public class DefaultSubscriptionRepository implements FarmSubscriptionEnrollment {
     private final JdbcTemplate jdbc;
     private final SubscriptionPolicyProperties policyProperties;
+    private final OwnerFreeAllocationRepository freeAllocations;
+    @Transactional(propagation = Propagation.MANDATORY)
     public void enroll(UUID farmId) {
+        if (farmId == null) throw new AppException(ErrorCode.INVALID_INPUT);
+        if (freeAllocations.lockCreationPolicy() && !freeAllocations.hasDefaultProof(farmId)) {
+            throw new AppException(ErrorCode.SUBSCRIPTION_REQUIRED);
+        }
         int inserted = jdbc.update("""
                 INSERT INTO farm_subscriptions(id, farm_id, service_plan_id, status, started_at, auto_renew)
                 SELECT ?, ?, id, 'ACTIVE', ?, FALSE

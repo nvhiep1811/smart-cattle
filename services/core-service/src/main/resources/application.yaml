@@ -63,6 +63,12 @@ spring:
     out-of-order: true
 
 app:
+  account-onboarding:
+    enabled: ${ACCOUNT_ONBOARDING_ENABLED:false}
+    cleanup-delay: ${ACCOUNT_ONBOARDING_CLEANUP_DELAY:PT1H}
+  farm:
+    existing-worker-invitations-enabled: ${FARM_EXISTING_WORKER_INVITATIONS_ENABLED:false}
+    existing-invitation-cleanup-delay: ${FARM_EXISTING_INVITATION_CLEANUP_DELAY:PT1H}
   farm-creation:
     enabled: ${FARM_CREATION_ENABLED:false}
     max-owned-farms: ${FARM_CREATION_MAX_OWNED_FARMS:5}

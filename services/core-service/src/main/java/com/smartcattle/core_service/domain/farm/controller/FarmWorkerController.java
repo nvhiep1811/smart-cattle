@@ -109,7 +109,7 @@ public class FarmWorkerController {
             @RequestHeader("X-Farm-Id") UUID selectedFarm) {
         checkSelector(farmId, selectedFarm);
         workers.signOut(farmId, membershipId);
-        return ApiResponse.success("WORKER_SIGNED_OUT", "Worker signed out of all devices", null);
+        return ApiResponse.success("WORKER_SIGNED_OUT", "Worker signed out of this farm", null);
     }
 
     @PostMapping("/{membershipId}/offboard")

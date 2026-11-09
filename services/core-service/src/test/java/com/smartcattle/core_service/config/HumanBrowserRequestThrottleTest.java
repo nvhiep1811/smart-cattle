@@ -6,6 +6,8 @@ import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.config.properties.HumanApprovalProperties;
 import com.smartcattle.core_service.config.properties.RateLimitProperties;
 import com.smartcattle.core_service.domain.auth.entity.User;
+import com.smartcattle.core_service.domain.auth.api.AuthenticatedSessionOrigins;
+import com.smartcattle.core_service.domain.farm.api.MembershipSessionAccess;
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
 import com.smartcattle.core_service.domain.auth.service.AuthService;
 import com.smartcattle.core_service.domain.business_tool.service.HumanApprovalAuthenticationProvider;
@@ -232,7 +234,8 @@ class HumanBrowserRequestThrottleTest {
         @Bean HumanApprovalSessionPolicy policy(UserRepository users, ApplicationContext context) {
             return new HumanApprovalSessionPolicy(users,
                     new HumanApprovalProperties(true, URI.create("https://core.example.test"), Duration.ofMinutes(15)),
-                    context.getBeanProvider(HumanApprovalSessionConstraint.class));
+                    context.getBeanProvider(HumanApprovalSessionConstraint.class),
+                    mock(AuthenticatedSessionOrigins.class), mock(MembershipSessionAccess.class));
         }
         @Bean HumanApprovalRateLimiter limiter(StringRedisTemplate redis) {
             return new HumanApprovalRateLimiter(redis, new TrustedClientIpResolver(new RateLimitProperties("192.0.2.0/24")));

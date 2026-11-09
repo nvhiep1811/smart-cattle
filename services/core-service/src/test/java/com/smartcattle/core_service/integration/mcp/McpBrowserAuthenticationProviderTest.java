@@ -30,7 +30,7 @@ class McpBrowserAuthenticationProviderTest {
         var result = provider.authenticate(UsernamePasswordAuthenticationToken.unauthenticated("owner", "PRIVATE_PASSWORD"));
         assertThat(result.getName()).isEqualTo(id.toString());
         assertThat(result.getCredentials()).isNull();
-        assertThat(result.getDetails()).isEqualTo("7"); // Portable scalar for the native authorization-service mapper.
+        assertThat(result.getDetails()).isEqualTo("v2:7:0"); // Portable scalar, legacy-origin compatibility fixture.
         assertThat(result.getAuthorities()).extracting("authority").containsExactly("HUMAN_APPROVAL_BROWSER");
         assertThat(result.toString()).doesNotContain("PRIVATE_PASSWORD");
         var submitted = ArgumentCaptor.forClass(PasswordLoginRequest.class);

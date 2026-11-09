@@ -61,7 +61,7 @@ public class SupportConversationService {
         UUID opener = guard.authorize(farm, false);
         Caller caller = new Caller(opener, farm, AccessChannel.TENANT);
         Object canonical = normalized.attachmentIds().isEmpty() ? new LegacyContent(normalized.content()) : normalized;
-        Conversation result = guard.execute(farm, false, "POST", "/support-conversations", commandKey, canonical,
+        Conversation result = guard.executeSupport(farm, "/support-conversations", commandKey, canonical,
                 Conversation.class, () -> {
                     Conversation created = conversations.create(farm, opener, commandKey, new Content(normalized.content()));
                     if (!normalized.attachmentIds().isEmpty()) {
