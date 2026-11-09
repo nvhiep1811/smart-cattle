@@ -5,6 +5,8 @@ import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.domain.operations.shared.OperationsRepository;
 import com.smartcattle.core_service.domain.operations.health.HealthDtos.*;
 import com.smartcattle.core_service.domain.operations.expense.SourceExpenseService;
+import com.smartcattle.core_service.domain.operations.healthcase.HealthCaseService;
+import com.smartcattle.core_service.domain.operations.healthcase.HealthSigns;
 import com.smartcattle.core_service.domain.notifications.api.HealthNotifications;
 import com.smartcattle.core_service.domain.operations.shared.OperationsWrites.*;
 import lombok.RequiredArgsConstructor;
@@ -22,6 +24,7 @@ public class HealthService {
     private final FarmCommandGuard guard;
     private final SourceExpenseService expenses;
     private final HealthNotifications notifications;
+    private final HealthCaseService cases;
     @Transactional public Medication createMedication(UUID farm,String key,MedicationRequest r) {
         return guard.execute(farm,true,"POST","/medications",key,r,Medication.class,()->{
             UUID id=UUID.randomUUID();
@@ -43,7 +46,25 @@ public class HealthService {
     @Transactional public HealthRecord createHealth(UUID farm,String key,HealthRequest r) {
         return guard.execute(farm,false,"POST","/health-records",key,r,HealthRecord.class,()->{
             health.actualCattle(farm,r.cattleId(),r.observedAt());UUID id=UUID.randomUUID(),actor=guard.authorize(farm,false);
-            repo.insertHealthRecord(farm,id,actor,new HealthRecordWrite(r.cattleId(),r.observedAt(),r.symptoms().trim(),r.temperature(),r.severity(),r.followUp(),r.note()));
+            // The field app's picked signs (even none) are triaged by the server with the temperature; their severity
+            // replaces a typed one.
+            boolean field=r.signs()!=null;
+            var triage=field&&(!r.signs().isEmpty()||r.temperature()!=null)?HealthSigns.triage(r.signs(),r.temperature()):null;
+            Severity severity=triage==null?r.severity():Severity.valueOf(triage.severity());
+            // A check: nothing picked, nothing noted, no fever. It is kept as a reading, not a report: it opens no case
+            // and reopens no recovered one (it joins an open case as its follow-up), and it does not ring the owner.
+            boolean check=triage!=null&&r.signs().isEmpty()&&(r.note()==null||r.note().isBlank())&&triage.level().equals("NOTE");
+            valid(severity!=null,"Severity or signs are required");
+            valid(r.separation()==null||triage!=null&&triage.level().equals("PULL"),"Separate a cow only when the report pulls it out");
+            valid(r.separation()==null||!r.separation().mode().equals("MOVED")||r.separation().toBarnId()!=null,"Name the isolation barn");
+            repo.insertHealthRecord(farm,id,actor,new HealthRecordWrite(r.cattleId(),r.observedAt(),r.symptoms().trim(),r.temperature(),severity,r.followUp(),r.note()));
+            if(check) {
+                cases.measured(farm,r.cattleId(),id);
+                repo.audit(farm,actor,"CREATE",HEALTH_RECORD,id,null);
+                return repo.getHealthRecord(farm,id);
+            }
+            cases.observed(farm,r.cattleId(),id,severity.name(),r.observedAt(),actor,triage,r.signs(),
+                    r.separation()==null?null:r.separation().mode(),r.separation()==null?null:r.separation().toBarnId());
             repo.audit(farm,actor,"CREATE",HEALTH_RECORD,id,null);
             notifications.recorded(farm,id);
             return repo.getHealthRecord(farm,id);
@@ -65,6 +86,7 @@ public class HealthService {
             var cost=price==null?null:r.quantityUsed().multiply(price).setScale(2,RoundingMode.HALF_UP);
             UUID id=UUID.randomUUID(),actor=guard.authorize(farm,false);
             repo.insertTreatment(farm,id,actor,new TreatmentWrite(r.cattleId(),r.healthRecordId(),r.medicationId(),r.conditionDescription().trim(),r.dosage().trim(),r.startedAt(),r.endedAt(),r.result(),r.quantityUsed(),price,cost,med==null?null:med.name(),med==null?null:med.unit(),med==null?null:med.dosageForm(),med==null?null:med.basicInstructions(),med==null?null:med.withdrawalPeriodDays()));
+            cases.treated(farm,r.cattleId(),id,r.startedAt(),r.endedAt(),med==null?null:med.withdrawalPeriodDays(),actor);
             repo.audit(farm,actor,"CREATE",TREATMENT_RECORD,id,null);
             expenses.treatment(farm,id,actor);
             return repo.getTreatmentRecord(farm,id);

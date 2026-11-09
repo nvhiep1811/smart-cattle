@@ -48,9 +48,13 @@ public class SaleChronologyPolicy {
         available(last==null||!last.isAfter(at),"Recorded animal activity is later than terminal event: "+c.code());
         return c.code();
     }
-    public void closeAt(UUID farm,UUID cattle,LocalDateTime at) {
+    /** Ends the cow's current lot history at the event; returns the lot it was in (null without one). */
+    public UUID closeAt(UUID farm,UUID cattle,LocalDateTime at) {
+        var lots=jdbc.query("select production_batch_id from cattle_batch_memberships where farm_id=? and cattle_id=? and effective_to is null",
+                (r,n)->r.getObject(1,UUID.class),farm,cattle);
         int changed=jdbc.update("update cattle_batch_memberships set effective_to=? where farm_id=? and cattle_id=? and effective_to is null and effective_from<=?",at,farm,cattle,at);
         available(changed==1,"Current batch history changed before confirmation");
+        return lots.getFirst();
     }
     private record Cattle(String code,String status,LocalDate entry) {}
 }

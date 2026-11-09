@@ -37,7 +37,7 @@ class OperationsTypedReadContractTest {
     private final TenantContext tenant = mock(TenantContext.class);
     private final FeedService feed = new FeedService(guard, repo, null, null, null, null, tenant, null, null, null, null, null);
     private final CareService care = new CareService(guard, repo, null, null, null, tenant, null, null, null);
-    private final HealthService health = new HealthService(repo, null, guard, null, null);
+    private final HealthService health = new HealthService(repo, null, guard, null, null, null);
 
     @Test void typedListsPreserveWorkerAssignmentOnlyForSchedulesAndPagination() throws Exception {
         when(tenant.getRole()).thenReturn(FarmRole.FIELD_WORKER);

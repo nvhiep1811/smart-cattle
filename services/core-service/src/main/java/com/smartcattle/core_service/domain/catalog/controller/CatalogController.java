@@ -31,6 +31,10 @@ public class CatalogController {
     @PatchMapping("/barns/{id}")
     public ApiResponse<BarnResponse> updateBarn(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id,
             @Valid @RequestBody UpdateBarnRequest r) { return ok(service.updateBarn(farm,id,r)); }
+    @DeleteMapping("/barns/{id}")
+    public ApiResponse<BarnResponse> deleteBarn(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id) {
+        return ok(service.deleteBarn(farm,id));
+    }
     @PostMapping("/production-batches") @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<BatchResponse> createBatch(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@Valid @RequestBody CreateBatchRequest r) {
         return ok(service.createBatch(farm,r));

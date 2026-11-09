@@ -341,6 +341,7 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
                 .displayName(user.getDisplayName())
                 .hasPasskey(hasPasskey)
                 .platformRole(user.getPlatformRole())
+                .locale(userRepository.findLocale(user.getId()).orElse(null))
                 .memberships(memberships.listForUser(user.getId()))
                 .build();
     }

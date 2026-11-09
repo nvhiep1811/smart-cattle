@@ -38,8 +38,10 @@ public class SyncChangesService {
         for (var row : rows) {
             Item item = row.item();
             if (item.sequence() != ++scanned) throw new AppException(ErrorCode.SYNC_BOOTSTRAP_REQUIRED);
-            // Current producers only delete cattle. Do not guess visibility for future delete producers.
-            if (item.operation() == Operation.DELETE && item.entityType() != EntityType.CATTLE) {
+            // Current producers only delete cattle and barns, which every member sees (visibility ELSE true).
+            // Do not guess visibility for future delete producers.
+            if (item.operation() == Operation.DELETE
+                    && item.entityType() != EntityType.CATTLE && item.entityType() != EntityType.BARN) {
                 throw new AppException(ErrorCode.SYNC_BOOTSTRAP_REQUIRED);
             }
             if (row.visible()) visible.add(item);

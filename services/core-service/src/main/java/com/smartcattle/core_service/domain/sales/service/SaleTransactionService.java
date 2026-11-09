@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.domain.sales.service;
 
+import com.smartcattle.core_service.domain.catalog.api.LotCompletion;
 import com.smartcattle.core_service.domain.sales.policy.SaleChronologyPolicy;
 import com.smartcattle.core_service.domain.sales.repository.SalePlanRepository;
 import com.smartcattle.core_service.domain.sales.repository.SaleTransactionRepository;
@@ -31,6 +32,7 @@ public class SaleTransactionService {
     private final SaleChronologyPolicy chronology;
     private final SalePlanRepository plans;
     private final Validator validator;
+    private final LotCompletion lots;
     @Transactional
     public Preview preview(UUID farm,String key,PreviewRequest request) {
         // A legacy scrubbed preview must never be regenerated with a new validity window.
@@ -64,12 +66,15 @@ public class SaleTransactionService {
                 available(Objects.equals(repo.planVersion(farm,row.cattleId(),row.salePlanItemId()),row.planVersion()),"Linked plan changed; preview again");
             }
             UUID sale=UUID.randomUUID();repo.insert(farm,actor,sale,p);
-            var affected=new TreeSet<UUID>();
+            var affected=new TreeSet<UUID>();var left=new TreeSet<UUID>();
             for(var row:p.items()) {
-                chronology.closeAt(farm,row.cattleId(),p.soldAt());repo.markSold(farm,row.cattleId(),actor);
+                UUID lot=chronology.closeAt(farm,row.cattleId(),p.soldAt());repo.markSold(farm,row.cattleId(),actor);
+                if(lot!=null)left.add(lot);
                 changes.cattle(actor,cattleRepository.get(farm,row.cattleId()));
                 affected.addAll(plans.markCattleSold(farm,row.cattleId()));
             }
+            // A lot whose last cow this sale took ends with it.
+            for(UUID lot:left)lots.completeIfEmpty(farm,lot,actor);
             for(UUID plan:affected) {
                 plans.reconcileStatus(farm,plan);plans.incrementVersion(farm,plan);
                 plans.audit(farm,plan,actor,"SALE_CONFIRMED","saleTransactionId="+sale);

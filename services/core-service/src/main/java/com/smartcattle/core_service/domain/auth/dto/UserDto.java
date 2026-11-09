@@ -2,6 +2,7 @@ package com.smartcattle.core_service.domain.auth.dto;
 
 import com.smartcattle.core_service.domain.auth.entity.PlatformRole;
 import com.smartcattle.core_service.domain.auth.api.AuthMembershipView;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -21,5 +22,8 @@ public class UserDto {
     private String displayName;
     private boolean hasPasskey;
     private PlatformRole platformRole;
+    /** "vi" or "en" once picked; absent until then, so clients fall back to the device language. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String locale;
     private List<AuthMembershipView> memberships;
 }

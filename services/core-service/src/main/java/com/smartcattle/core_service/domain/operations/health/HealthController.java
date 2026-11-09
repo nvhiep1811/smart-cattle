@@ -11,6 +11,7 @@ import java.util.UUID;
 
 @RestController @RequiredArgsConstructor
 public class HealthController {
+    private final HealthPhotoService photos;
     private final HealthService service;
     @PostMapping("/medications") @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<Medication> createMedication(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@RequestHeader(value="Idempotency-Key",required=false) String key,@Valid @RequestBody MedicationRequest r) {return ok(service.createMedication(farm,key,r));}
@@ -24,6 +25,13 @@ public class HealthController {
     public ApiResponse<HealthRecord> createHealth(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@RequestHeader(value="Idempotency-Key",required=false) String key,@Valid @RequestBody HealthRequest r) {return ok(service.createHealth(farm,key,r));}
     @GetMapping("/health-records")
     public ApiResponse<PageResponse<HealthRecord>> healthRecords(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size) {return ok(service.healthRecords(farm,page,size));}
+    /** Photos of a report: the reporter binds scanned photos to it within a day; the owner and the reporter read them. */
+    @PostMapping("/health-records/{id}/photos")
+    public ApiResponse<java.util.List<com.smartcattle.core_service.domain.attachment.api.AttachmentDtos.FileSummary>> bindPhotos(
+            @RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id,@Valid @RequestBody PhotoBindRequest r) {return ok(photos.bind(farm,id,r.attachmentIds()));}
+    @GetMapping("/health-records/{id}/photos")
+    public ApiResponse<java.util.List<com.smartcattle.core_service.domain.attachment.api.AttachmentDtos.FileSummary>> photos(
+            @RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id) {return ok(photos.list(farm,id));}
     @GetMapping("/health-records/{id}")
     public ApiResponse<HealthRecord> healthRecord(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id) {return ok(service.getHealthRecord(farm,id));}
     @PostMapping("/treatment-records") @ResponseStatus(HttpStatus.CREATED)

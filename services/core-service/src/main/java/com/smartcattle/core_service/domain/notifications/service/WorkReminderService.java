@@ -13,6 +13,10 @@ public class WorkReminderService {
     private final WorkReminderRepository repository;
     private final BusinessClock clock;
     private final int leadMinutes;
+    /** Given work not started this long after its time is raised to the owners. */
+    static final java.time.Duration LATE=java.time.Duration.ofMinutes(30);
+    /** Lateness older than this is not raised (a first run after a pause must not flood the bell). */
+    static final java.time.Duration LOOK_BACK=java.time.Duration.ofHours(6);
 
     public WorkReminderService(WorkReminderRepository repository, BusinessClock clock,
             @Value("${app.notifications.reminders.lead-minutes:30}") int leadMinutes) {
@@ -28,6 +32,7 @@ public class WorkReminderService {
         // Read time after lock acquisition: lock waits must not send overdue reminders.
         var now=clock.now();
         var until=now.plusMinutes(leadMinutes);
-        return repository.insertDue(farm,now,until)+repository.insertUnassignedDue(farm,now,until);
+        return repository.insertDue(farm,now,until)+repository.insertUnassignedDue(farm,now,until)
+                +repository.insertLateStart(farm,now,LATE,LOOK_BACK)+repository.insertRedoOverdue(farm,now,LOOK_BACK);
     }
 }

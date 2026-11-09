@@ -118,6 +118,46 @@ paths:
       responses:
         '200': {$ref: '#/components/responses/Plan'}
         default: {$ref: '#/components/responses/Error'}
+  /sale-plans/{id}/weigh-task:
+    parameters:
+      - $ref: '#/components/parameters/Farm'
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getSalePlanWeighTask
+      summary: The plan's weighing task (phiếu xuất bán), owner only; 404 when none was handed out
+      responses:
+        '200':
+          description: The weighing task
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: {success: {type: boolean}, code: {type: string}, message: {type: string}, data: {$ref: '#/components/schemas/WeighTask'}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: giveSalePlanWeighTask
+      summary: Owner hands the plan's weighing to a worker
+      description: >-
+        One work task (type sell) naming the plan's cows still to sell: the worker checks each ear tag and weighs it on
+        the field app (one weight a cow, kept as a weigh-in too; a weigh-slip photo is optional). The owner then sells
+        at those weights through /sale-transactions. One weighing at a time per plan (409); a cancelled one can be
+        handed out again.
+      parameters:
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WeighRequest'}
+      responses:
+        '201':
+          description: The weighing task
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: {success: {type: boolean}, code: {type: string}, message: {type: string}, data: {$ref: '#/components/schemas/WeighTask'}}
+        default: {$ref: '#/components/responses/Error'}
 components:
   securitySchemes:
     bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
@@ -164,6 +204,21 @@ components:
                 properties:
                   data: {type: object, nullable: true, additionalProperties: true}
   schemas:
+    WeighRequest:
+      type: object
+      required: [membershipId, at]
+      properties:
+        membershipId: {type: string, format: uuid}
+        at: {type: string, format: date-time, example: '2026-11-11T06:00:00'}
+    WeighTask:
+      type: object
+      required: [salePlanId, workTaskId, status]
+      properties:
+        salePlanId: {type: string, format: uuid}
+        workTaskId: {type: string, format: uuid}
+        status: {type: string, enum: [PLANNED, IN_PROGRESS, COMPLETED, CANCELLED]}
+        assignedMembershipId: {type: [string, 'null'], format: uuid}
+        scheduledAt: {type: [string, 'null'], format: date-time}
     Envelope:
       type: object
       required: [success, code, message, data]

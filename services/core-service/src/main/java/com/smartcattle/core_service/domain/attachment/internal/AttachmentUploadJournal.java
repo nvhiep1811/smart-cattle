@@ -264,6 +264,8 @@ public class AttachmentUploadJournal {
             case SUPPORT_TICKET_MESSAGE -> "support_tickets";
             case SUPPORT_CONVERSATION_CREATE, SUPPORT_TICKET_CREATE -> "attachment_drafts";
             case VACCINATION_EVIDENCE -> "vaccination_execution_sessions";
+            case WORK_TASK_EVIDENCE -> "work_tasks";
+            case HEALTH_RECORD_EVIDENCE -> "health_records";
             default -> throw conflict();
         };
         UUID parent = before.scope().draftId() != null ? before.scope().draftId() : before.scope().parentId();

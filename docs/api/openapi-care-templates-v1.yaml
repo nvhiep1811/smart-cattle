@@ -1,0 +1,349 @@
+openapi: 3.1.0
+info:
+  title: SmartCattle care templates (phương pháp chăm sóc)
+  version: 1.0.0
+  description: >-
+    A care template is a day calendar of a way of raising: its length in days, named phases and fixed tasks at a
+    time of day repeated from fromDay to toDay (one day when equal). Owners write templates and apply them to lots;
+    owners and workers read. Applying stores a copy on the lot (production_batch_care_plans, V129), so editing or
+    deleting the template later never changes a lot already applied. Applying does not create work tasks yet.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+paths:
+  /care-templates:
+    get:
+      operationId: listCareTemplates
+      tags: [CareTemplates]
+      summary: The farm's templates of one scope, last edited first
+      parameters:
+        - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+        - name: scope
+          in: query
+          schema: {type: string, enum: [LOT, CATTLE], default: LOT}
+          description: LOT lot methods (applied to lots), CATTLE treatment protocols (applied to a sick cow's case)
+      responses:
+        '200':
+          description: Templates with the number of lots applied
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data: {type: array, items: {$ref: '#/components/schemas/Template'}}
+    post:
+      operationId: createCareTemplate
+      tags: [CareTemplates]
+      summary: Create a template (owner only)
+      parameters:
+        - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+        - $ref: './openapi-core-v1.yaml#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TemplateRequest'}
+      responses:
+        '201':
+          description: Template created
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TemplateEnvelope'}
+        '400': {$ref: './openapi-core-v1.yaml#/components/responses/InvalidInput'}
+        '403': {$ref: './openapi-core-v1.yaml#/components/responses/Forbidden'}
+  /care-templates/{id}:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getCareTemplate
+      tags: [CareTemplates]
+      responses:
+        '200':
+          description: Template
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TemplateEnvelope'}
+        '404': {$ref: './openapi-core-v1.yaml#/components/responses/NotFound'}
+    put:
+      operationId: replaceCareTemplate
+      tags: [CareTemplates]
+      summary: Replace the whole template (owner only); lots already applied keep their copy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TemplateRequest'}
+      responses:
+        '200':
+          description: Template saved
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TemplateEnvelope'}
+        '400': {$ref: './openapi-core-v1.yaml#/components/responses/InvalidInput'}
+        '403': {$ref: './openapi-core-v1.yaml#/components/responses/Forbidden'}
+        '404': {$ref: './openapi-core-v1.yaml#/components/responses/NotFound'}
+    delete:
+      operationId: deleteCareTemplate
+      tags: [CareTemplates]
+      summary: Delete a template (owner only); applied lots keep their copy with templateId null
+      responses:
+        '200': {description: Deleted}
+        '403': {$ref: './openapi-core-v1.yaml#/components/responses/Forbidden'}
+        '404': {$ref: './openapi-core-v1.yaml#/components/responses/NotFound'}
+  /care-plans:
+    get:
+      operationId: listCarePlans
+      tags: [CareTemplates]
+      summary: Every lot's applied plan, latest start first
+      parameters:
+        - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      responses:
+        '200':
+          description: Plans
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data: {type: array, items: {$ref: '#/components/schemas/Plan'}}
+  /production-batches/{id}/care-plan:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getLotCarePlan
+      tags: [CareTemplates]
+      responses:
+        '200':
+          description: The lot's plan
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlanEnvelope'}
+        '404': {$ref: './openapi-core-v1.yaml#/components/responses/NotFound'}
+    put:
+      operationId: applyCareTemplate
+      tags: [CareTemplates]
+      summary: Apply a copy of a template to the lot, day 1 on startDate (owner only)
+      description: >-
+        Refused with 409 when the stock cannot feed the plan's first day (today at the earliest) of an item the plan
+        uses that day, next to every other lot's plan and the daily schedules: receive it first. A plan the stock covers
+        only part of is applied; POST …/care-plan/check says how far it reaches and what to buy.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [templateId, startDate]
+              properties:
+                templateId: {type: string, format: uuid}
+                startDate: {type: string, format: date}
+      responses:
+        '200':
+          description: Plan applied
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlanEnvelope'}
+        '403': {$ref: './openapi-core-v1.yaml#/components/responses/Forbidden'}
+        '404': {$ref: './openapi-core-v1.yaml#/components/responses/NotFound'}
+        '409': {$ref: './openapi-core-v1.yaml#/components/responses/Conflict'}
+    patch:
+      operationId: patchLotCarePlan
+      tags: [CareTemplates]
+      summary: Change this lot's copy only (length and phases); its tasks follow the new length (owner only)
+      description: >-
+        Tasks starting after the new last day are dropped and the rest are cut to it; daily tasks that ran to the old
+        last day run to the new one, a single-day milestone stays on its day. The template is not changed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lengthDays, phases]
+              properties:
+                lengthDays: {type: integer, minimum: 1, maximum: 366}
+                phases: {type: array, maxItems: 12, items: {$ref: '#/components/schemas/Phase'}}
+      responses:
+        '200':
+          description: Plan changed
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlanEnvelope'}
+        '400': {$ref: './openapi-core-v1.yaml#/components/responses/InvalidInput'}
+        '403': {$ref: './openapi-core-v1.yaml#/components/responses/Forbidden'}
+        '404': {$ref: './openapi-core-v1.yaml#/components/responses/NotFound'}
+    delete:
+      operationId: removeLotCarePlan
+      tags: [CareTemplates]
+      responses:
+        '200': {description: Removed}
+        '404': {$ref: './openapi-core-v1.yaml#/components/responses/NotFound'}
+  /production-batches/{id}/care-plan/check:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: checkCarePlanSupplies
+      tags: [CareTemplates]
+      summary: What a template would take from the stock if put on the lot from startDate (owner only, nothing saved)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [templateId, startDate]
+              properties:
+                templateId: {type: string, format: uuid}
+                startDate: {type: string, format: date}
+      responses:
+        '200':
+          description: The stock check
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: {$ref: '#/components/schemas/SupplyCheck'}
+        '403': {$ref: './openapi-core-v1.yaml#/components/responses/Forbidden'}
+        '404': {$ref: './openapi-core-v1.yaml#/components/responses/NotFound'}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  schemas:
+    SupplyLine:
+      type: object
+      required: [kind, itemId, name, unit, need, toBuy, coveredDays, blocking]
+      properties:
+        kind: {type: string, enum: [FEED, MEDICATION]}
+        itemId: {type: string, format: uuid}
+        name: {type: string}
+        unit: {type: string}
+        kgPerUnit: {type: [number, 'null']}
+        need: {type: number, description: What this lot's plan uses of the item from its first day, in the item's unit}
+        onHand: {type: [number, 'null']}
+        toBuy: {type: number, description: What is short across every plan (this one included) and daily schedule}
+        runsOutOn: {type: [string, 'null'], format: date, description: The first day the stock no longer covers the day's use}
+        coveredDays: {type: integer, description: How many of the plan's days from firstDay the stock covers}
+        blocking: {type: boolean, description: Short already on firstDay while the plan uses it that day}
+    SupplyCheck:
+      type: object
+      required: [firstDay, days, heads, blocked, items]
+      properties:
+        firstDay: {type: string, format: date, description: The plan's first day from today}
+        days: {type: integer, description: The plan's days from firstDay to its end}
+        heads: {type: integer}
+        blocked: {type: boolean, description: Some item is short on firstDay; the plan cannot be applied}
+        items: {type: array, items: {$ref: '#/components/schemas/SupplyLine'}}
+    TaskKind: {type: string, enum: [FEED, WATER, CARE, VACCINE, WEIGH, CLEAN]}
+    Phase:
+      type: object
+      required: [name, fromDay, toDay]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 60}
+        fromDay: {type: integer, minimum: 1}
+        toDay: {type: integer, minimum: 1}
+        color: {type: [string, 'null'], pattern: '^#[0-9a-fA-F]{6}$', description: Colour of its days on the calendar, example: '#2f7d76'}
+        note: {type: [string, 'null'], maxLength: 200, description: What the phase is for}
+    Task:
+      type: object
+      required: [kind, title, time, durationMinutes, fromDay, toDay]
+      properties:
+        kind: {$ref: '#/components/schemas/TaskKind'}
+        title: {type: string, minLength: 1, maxLength: 120}
+        time: {type: string, description: Local time of day, example: '06:00'}
+        durationMinutes: {type: integer, minimum: 1, maximum: 1440}
+        fromDay: {type: integer, minimum: 1}
+        toDay: {type: integer, minimum: 1}
+        quantity: {type: [number, 'null'], exclusiveMinimum: 0}
+        unit: {type: [string, 'null'], maxLength: 20}
+        type: {type: [string, 'null'], maxLength: 20, description: 'One of GET /task-types; without it the type is read from the title, then the kind'}
+        feedTypeId: {type: [string, 'null'], format: uuid, description: 'Feed tasks: the farm''s feed; quantity is kg per head each time'}
+        medicationId: {type: [string, 'null'], format: uuid, description: 'Medicine tasks: the farm''s medicine; quantity is its unit per head each time'}
+        reviewLevel:
+          description: How the owner reviews it; null takes the type's
+          oneOf:
+            - {$ref: './openapi-task-acceptance-v1.yaml#/components/schemas/ReviewLevel'}
+            - {type: 'null'}
+        evidence:
+          type: [array, 'null']
+          maxItems: 12
+          description: What must be turned in to accept it; null takes the type's list. Copied to the work task when handed out.
+          items: {$ref: './openapi-task-acceptance-v1.yaml#/components/schemas/Evidence'}
+    TemplateRequest:
+      type: object
+      required: [name, lengthDays, phases, tasks]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 150}
+        lengthDays: {type: integer, minimum: 1, maximum: 366}
+        phases: {type: array, maxItems: 12, items: {$ref: '#/components/schemas/Phase'}, description: Inside the days and not overlapping}
+        tasks: {type: array, maxItems: 500, items: {$ref: '#/components/schemas/Task'}, description: Inside the days}
+        scope:
+          type: [string, 'null']
+          enum: [LOT, CATTLE, null]
+          description: >-
+            LOT (default) or CATTLE, a treatment protocol: it needs its protocol and has no FEED or WATER task; it is
+            never applied to a lot (400). The scope of a saved template does not change (PUT with another scope: 404).
+        protocol: {oneOf: [{$ref: '#/components/schemas/Protocol'}, {type: 'null'}]}
+    Protocol:
+      type: object
+      required: [disease]
+      properties:
+        disease: {type: string, minLength: 1, maxLength: 120}
+        signs: {type: [array, 'null'], maxItems: 12, items: {type: string}, description: Report sign codes it fits (GET /health-signs)}
+        assessDay: {type: [integer, 'null'], minimum: 1, description: 'The day the case is judged (Chờ đánh giá); within lengthDays; default the last day'}
+        contagious: {type: boolean, description: The disease spreads; the cow is isolated}
+        escalation: {type: [string, 'null'], maxLength: 500, description: When to change to a second round or propose culling}
+    Template:
+      type: object
+      required: [id, name, lengthDays, phases, tasks, lotCount, createdAt, updatedBy, updatedAt, scope]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        lengthDays: {type: integer}
+        phases: {type: array, items: {$ref: '#/components/schemas/Phase'}}
+        tasks: {type: array, items: {$ref: '#/components/schemas/Task'}}
+        lotCount: {type: integer, description: Lots whose plan was applied from this template}
+        createdAt: {type: string, format: date-time}
+        updatedBy: {type: string, format: uuid}
+        updatedAt: {type: string, format: date-time}
+        scope: {type: string, enum: [LOT, CATTLE]}
+        protocol: {oneOf: [{$ref: '#/components/schemas/Protocol'}, {type: 'null'}]}
+    Plan:
+      type: object
+      required: [productionBatchId, templateName, lengthDays, startDate, phases, tasks, appliedBy, appliedAt]
+      properties:
+        productionBatchId: {type: string, format: uuid}
+        templateId: {type: [string, 'null'], format: uuid, description: Null once the template was deleted}
+        templateName: {type: string}
+        lengthDays: {type: integer}
+        startDate: {type: string, format: date}
+        phases: {type: array, items: {$ref: '#/components/schemas/Phase'}}
+        tasks: {type: array, items: {$ref: '#/components/schemas/Task'}}
+        appliedBy: {type: string, format: uuid}
+        appliedAt: {type: string, format: date-time}
+    TemplateEnvelope:
+      allOf:
+        - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+        - type: object
+          required: [data]
+          properties:
+            data: {$ref: '#/components/schemas/Template'}
+    PlanEnvelope:
+      allOf:
+        - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+        - type: object
+          required: [data]
+          properties:
+            data: {$ref: '#/components/schemas/Plan'}

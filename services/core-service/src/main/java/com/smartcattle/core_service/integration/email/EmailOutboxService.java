@@ -18,13 +18,16 @@ public class EmailOutboxService {
     private final EmailTemplateRenderer renderer;
     private final EmailProperties properties;
     private final JsonMapper json;
+    private final EmailRecipientLocales recipientLocales;
 
     @Transactional(propagation = Propagation.MANDATORY)
     public UUID enqueue(String idempotencyKey, EmailTemplateRequest request) {
         if (idempotencyKey == null || idempotencyKey.isBlank() || idempotencyKey.length() > 200) {
             throw new IllegalArgumentException("Invalid email idempotency key");
         }
-        Locale locale = request.locale() == null ? Locale.forLanguageTag(properties.defaultLocale()) : request.locale();
+        // The recipient's own choice in the apps wins; otherwise the caller's (e.g. the signup page) or the default.
+        Locale locale = recipientLocales.of(request.recipient()).orElseGet(() -> request.locale() == null
+                ? Locale.forLanguageTag(properties.defaultLocale()) : request.locale());
         EmailTemplateRequest normalized = new EmailTemplateRequest(request.template(), request.recipient(), locale,
                 request.variables(), request.secretVariables(), request.expiresAt());
         renderer.render(normalized);

@@ -1177,6 +1177,7 @@
         }
       },
       "patch": {
+        "description": "Owner only. Changing the assignee or the time reserves the worker's time again and clears an assignee's \"cannot be done\" report (review.blockedReason). Work handed in and waiting for review (SUBMITTED) is reviewed first: moving it or giving it to another is refused with 409. A returned task (RETURNED) may go to another person.",
         "operationId": "patchStandaloneWorkTask",
         "tags": [
           "Operations"
@@ -1228,6 +1229,7 @@
     },
     "/work-tasks/{id}/start": {
       "post": {
+        "description": "A field worker may start work that has an acceptance spec (openapi-task-acceptance-v1.yaml) only from 30 minutes before scheduledAt; earlier gives 409. A farm owner may start it at any time; work without a spec is unchanged.",
         "operationId": "startWorkTask",
         "tags": [
           "Operations"
@@ -1396,6 +1398,7 @@
     },
     "/work-tasks/{id}/cancel": {
       "post": {
+        "description": "Owner only. A task handed out from a lot's plan or a case's plan goes back to \"Chưa giao\". Work handed in and waiting for review (SUBMITTED) is reviewed first: cancelling it is refused with 409.",
         "operationId": "cancelStandaloneWorkTask",
         "tags": [
           "Operations"

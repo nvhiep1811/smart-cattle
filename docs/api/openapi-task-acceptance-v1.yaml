@@ -1,0 +1,711 @@
+openapi: 3.1.0
+info:
+  title: SmartCattle task types, acceptance evidence and daily plan hand-out
+  version: 1.0.0
+  description: >-
+    One task taxonomy for the owner portal and the field app (GET /task-types): six groups, the task types in them,
+    the evidence each type needs to be accepted and how the owner reviews it. Every work task may carry a spec (its
+    type, review level, evidence list and what the worker turned in). Lots' care plans are handed out day by day:
+    GET /care-plans/day lists a date's tasks of every lot whose plan covers it, suggested to the people of the lot's
+    barns (work split by minutes), and POST /care-plans/day/assign makes one of them a standalone work task.
+    Evidence kinds: cam ảnh, vid video, doc giấy tờ, num số đếm, kg cân, temp nhiệt độ, tag thẻ tai, ok xác nhận.
+    Photos and videos are listed as needed but are sent with file upload (not here).
+servers:
+  - url: /api/v1
+paths:
+  /task-types:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+    get:
+      operationId: getTaskTypes
+      tags: [TaskAcceptance]
+      description: Names, targets and evidence labels follow Accept-Language (vi source, en); keys never change.
+      parameters:
+        - name: Accept-Language
+          in: header
+          required: false
+          schema:
+            type: string
+            example: en-US,en;q=0.9
+      responses:
+        '200':
+          description: The taxonomy
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {$ref: '#/components/schemas/Catalog'}}
+  /work-task-specs:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+    get:
+      operationId: listWorkTaskSpecs
+      tags: [TaskAcceptance]
+      summary: Specs of up to 50 tasks; a worker gets only those of tasks assigned to them
+      parameters:
+        - name: taskIds
+          in: query
+          required: true
+          style: form
+          explode: false
+          schema: {type: array, maxItems: 50, items: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Specs of the tasks that have one
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {type: array, items: {$ref: '#/components/schemas/Spec'}}}
+  /work-tasks/{id}/spec:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    put:
+      operationId: putWorkTaskSpec
+      tags: [TaskAcceptance]
+      summary: Owner sets the task's type; review level and evidence default to the type's. Clears what was turned in.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [taskType]
+              properties:
+                taskType: {type: string}
+                reviewLevel: {$ref: '#/components/schemas/ReviewLevel'}
+                evidence: {type: array, maxItems: 12, items: {$ref: '#/components/schemas/Evidence'}}
+      responses:
+        '200':
+          description: The spec
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SpecEnvelope'}
+        '400': {$ref: './openapi-core-v1.yaml#/components/responses/InvalidInput'}
+        '403': {$ref: './openapi-core-v1.yaml#/components/responses/Forbidden'}
+        '404': {$ref: './openapi-core-v1.yaml#/components/responses/NotFound'}
+  /work-tasks/{id}/evidence:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: submitWorkTaskEvidence
+      tags: [TaskAcceptance]
+      summary: The assignee (or owner) turns in evidence while the work is open; each item replaces the one at its index
+      description: >-
+        Values by kind: kg (0–20000), temp (30–45) and num (0–100000) take a number or one number per animal; tag an
+        ear tag or a list of them; doc a note (≤ 500 characters); ok true. cam and vid are refused here.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items: {type: array, minItems: 1, maxItems: 12, items: {$ref: '#/components/schemas/Submitted'}}
+      responses:
+        '200':
+          description: The spec with what is in so far
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SpecEnvelope'}
+        '400': {$ref: './openapi-core-v1.yaml#/components/responses/InvalidInput'}
+        '404': {$ref: './openapi-core-v1.yaml#/components/responses/NotFound'}
+        '409': {description: The work is finished or cancelled, or it was handed in (evidence is locked)}
+  /work-tasks/self-reports:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+    post:
+      operationId: selfReportWork
+      tags: [TaskAcceptance]
+      summary: A worker reports work they already did on their own ("Làm rồi gửi duyệt")
+      description: >-
+        Any member. It becomes the worker's own STANDALONE task, IN_PROGRESS from doneAt - durationMinutes, holding no
+        time on the schedule (UNSCHEDULED), with the type's evidence list; an automatic type is reviewed at least light.
+        Typed items are checked like /evidence. cattleIds names the cows of per-animal work (see targets). Photos are
+        bound with /evidence-files, then it is handed in with /hand-in. Only water, clean, groom, temp, weigh, skin,
+        exam, headcount, repair, sanit, stockcount and other; work that moves, sells, ends or medicates cattle, takes
+        stock in or feeds a lot is asked for first (400). doneAt must be within the last 24 hours. Idempotent by
+        Idempotency-Key. The review log gets a SELF_REPORT event.
+      parameters:
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, maxLength: 128}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SelfReportRequest'}
+      responses:
+        '201':
+          description: The new task's spec
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SpecEnvelope'}
+  /work-tasks/{id}/targets:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: listWorkTaskTargets
+      tags: [TaskAcceptance]
+      summary: The cows of work done animal by animal, in order, with what was recorded
+      description: >-
+        Owner or assignee. When nobody named them, per-animal work (type target "Con") from a lot's plan lists the
+        lot's active cattle, and work from a case its cow, on first read. Empty for other work.
+      responses:
+        '200':
+          description: Cows in order
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {type: array, items: {$ref: '#/components/schemas/Target'}}}
+    put:
+      operationId: nameWorkTaskTargets
+      tags: [TaskAcceptance]
+      summary: The owner names the cows of per-animal work, in order
+      description: Owner only, before any cow is recorded (409 after). Every cow active in the farm, none twice.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cattleIds]
+              properties: {cattleIds: {type: array, minItems: 1, maxItems: 500, items: {type: string, format: uuid}}}
+      responses:
+        '200': {description: Cows in order}
+  /work-tasks/{id}/targets/{cattleId}:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: cattleId, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: recordWorkTaskTarget
+      tags: [TaskAcceptance]
+      summary: The assignee records one cow, once, while the work is IN_PROGRESS and not handed in
+      description: >-
+        Either items (one number per per-animal evidence index: temp, kg, num) or skipped (NOT_FOUND, SICK, OTHER).
+        A temperature becomes a health record of the cow at once (a fever opens its case like a report); a weight a
+        growth record. The task's per-animal evidence becomes the recorded values in cow order. 409 when the cow was
+        recorded already or the work is not under way; 404 for a cow not on the task.
+      parameters:
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, maxLength: 128}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                items: {type: array, maxItems: 12, items: {$ref: '#/components/schemas/Submitted'}}
+                skipped: {type: string, enum: [NOT_FOUND, SICK, OTHER]}
+      responses:
+        '200':
+          description: The task's spec
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SpecEnvelope'}
+  /work-tasks/{id}/hand-in:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: handInWorkTask
+      tags: [TaskAcceptance]
+      summary: The assignee hands a started task in for the owner's review
+      description: >-
+        Only the assignee, only while IN_PROGRESS, and only when every required item is in (cam steps count once a
+        scanned photo is bound; vid is not counted yet). Evidence then locks. The server then checks the work (see
+        Check; feedings for now). An auto-reviewed task with every check PASS is accepted at once and completes at the
+        hand-in time; any other waits as SUBMITTED. A FAIL makes it suspect and the owners get a HIGH "Nghi vấn"
+        notification instead of the usual one. An accepted feeding leaves its open bags in the barn for the next meal.
+        Handing in again while SUBMITTED or ACCEPTED returns the spec unchanged. A field worker can no longer finish a
+        task that has a spec with /complete. A feeding whose bags poured differ from rationBags needs a note (why);
+        without one it is 400. The owner reads the note with the RATION check. An accepted feeding is written to the
+        lot's daily feed log at its hand-in time (bags poured x bag kg in the feed's unit), which draws the store down.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                note: {type: [string, 'null'], maxLength: 500, description: 'Why a feeding was poured off its ration'}
+      responses:
+        '200':
+          description: The spec with review.state SUBMITTED, or ACCEPTED for an automatic review
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SpecEnvelope'}
+        '400': {$ref: './openapi-core-v1.yaml#/components/responses/InvalidInput'}
+        '404': {$ref: './openapi-core-v1.yaml#/components/responses/NotFound'}
+        '409': {description: The work has not been started}
+  /work-tasks/{id}/review:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: reviewWorkTask
+      tags: [TaskAcceptance]
+      summary: Owner decides on handed-in work
+      description: >-
+        ACCEPT completes the task at its hand-in time. ACCEPT_ANYWAY does the same and needs a note (accepted despite
+        warnings). RETURN needs a note, may set redoDueAt, puts the task in RETURNED and notifies the assignee, who can
+        add evidence and hand it in again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReviewRequest'}
+      responses:
+        '200':
+          description: The spec after the decision
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SpecEnvelope'}
+        '400': {$ref: './openapi-core-v1.yaml#/components/responses/InvalidInput'}
+        '403': {description: Not the farm owner}
+        '404': {$ref: './openapi-core-v1.yaml#/components/responses/NotFound'}
+        '409': {description: The task is not waiting for review}
+  /work-tasks/{id}/blocked:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: reportWorkTaskBlocked
+      tags: [TaskAcceptance]
+      summary: The assignee reports that open work cannot be done
+      description: >-
+        Only the assignee, only while PLANNED or IN_PROGRESS and not handed in. The reason and note are kept on the
+        spec (review.blockedReason/blockedNote/blockedAt) and the owners get a HIGH notification. The owner decides
+        with the existing work task commands (reassign, move, cancel); handing the task in clears the report.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BlockedRequest'}
+      responses:
+        '200':
+          description: The spec with the report
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SpecEnvelope'}
+        '400': {$ref: './openapi-core-v1.yaml#/components/responses/InvalidInput'}
+        '404': {$ref: './openapi-core-v1.yaml#/components/responses/NotFound'}
+        '409': {description: The work is finished, cancelled or handed in}
+  /work-tasks/{id}/evidence-files:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: bindWorkTaskPhotos
+      tags: [TaskAcceptance]
+      summary: The assignee binds scanned photos to one photo step
+      description: >-
+        Photos are WORK_TASK_EVIDENCE uploads for this task (see openapi-attachments-v1.yaml) that the scan marked
+        READY. Only the assignee, only while PLANNED or IN_PROGRESS and not handed in, only on a 'cam' step. The
+        step's submitted value becomes the ids of every photo bound to it, so it counts towards requiredDone; a bound
+        photo cannot be removed.
+      parameters:
+        - $ref: './openapi-core-v1.yaml#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PhotoRequest'}
+      responses:
+        '200':
+          description: The spec with the photo step filled
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SpecEnvelope'}
+        '400': {$ref: './openapi-core-v1.yaml#/components/responses/InvalidInput'}
+        '404': {$ref: './openapi-core-v1.yaml#/components/responses/NotFound'}
+        '409': {description: The work is finished, cancelled or handed in, or a photo is not READY}
+    get:
+      operationId: listWorkTaskPhotos
+      tags: [TaskAcceptance]
+      summary: Photos bound to the task's steps, for the assignee or a farm owner
+      responses:
+        '200':
+          description: Per photo step, its bound photos with an authenticated download path
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {type: array, items: {$ref: '#/components/schemas/StepPhotos'}}}
+        '404': {$ref: './openapi-core-v1.yaml#/components/responses/NotFound'}
+  /work-task-reviews:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+    get:
+      operationId: listWorkTaskReviews
+      tags: [TaskAcceptance]
+      summary: Owner's review queue, the longest waiting first (at most 50)
+      parameters:
+        - {name: state, in: query, schema: {type: array, items: {type: string, enum: [SUBMITTED, RETURNED, ACCEPTED]}, default: [SUBMITTED]}, style: form, explode: false}
+      responses:
+        '200':
+          description: Tasks in those review states with their spec and review history
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {type: array, items: {$ref: '#/components/schemas/ReviewItem'}}}
+        '400': {$ref: './openapi-core-v1.yaml#/components/responses/InvalidInput'}
+        '403': {description: Not the farm owner}
+  /care-plans/day:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+    get:
+      operationId: getCarePlanDay
+      tags: [TaskAcceptance]
+      summary: A date's tasks of every lot whose plan covers it (owners and workers)
+      parameters:
+        - {name: date, in: query, required: true, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: The day, items by time
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {$ref: '#/components/schemas/Day'}}
+  /care-plans/day/assign:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - $ref: './openapi-core-v1.yaml#/components/parameters/IdempotencyKey'
+    post:
+      operationId: assignCarePlanItem
+      tags: [TaskAcceptance]
+      summary: Owner hands one plan item out as a standalone work task carrying its type and evidence
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [productionBatchId, date, slot, membershipId]
+              properties:
+                productionBatchId: {type: string, format: uuid}
+                date: {type: string, format: date}
+                slot: {type: string, maxLength: 200}
+                membershipId: {type: string, format: uuid}
+      responses:
+        '200':
+          description: The item, now with its work task
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {$ref: '#/components/schemas/DayItem'}}
+        '403': {$ref: './openapi-core-v1.yaml#/components/responses/Forbidden'}
+        '404': {$ref: './openapi-core-v1.yaml#/components/responses/NotFound'}
+        '409': {description: Already handed out, or the person has overlapping work (WORK_TASK_TIME_CONFLICT)}
+  /care-plans/catch-up:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+    get:
+      operationId: listVaccineCatchUps
+      tags: [TaskAcceptance]
+      summary: Owner reads the lot vaccine doses sick cows missed that are due by the date (tiêm bù)
+      description: >-
+        A lot's vaccine handed out on its plan day leaves out the lot's cows whose case is open; each keeps the dose,
+        due from the day its case closes NOT_SICK, or a week after it closes RECOVERED, dropped when it is culled.
+        Listed while due, the cow active and well, and not done: waiting (no task) or handed out (its task's status).
+      parameters:
+        - {name: date, in: query, required: true, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: Doses due, by vaccine then cow
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {type: array, items: {$ref: '#/components/schemas/CatchUp'}}}
+        '403': {$ref: './openapi-core-v1.yaml#/components/responses/Forbidden'}
+  /care-plans/catch-up/assign:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - $ref: './openapi-core-v1.yaml#/components/parameters/IdempotencyKey'
+    post:
+      operationId: assignVaccineCatchUps
+      tags: [TaskAcceptance]
+      summary: Owner hands the doses due of one vaccine out as one vaccine task naming the cows
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CatchUpAssign'}
+      responses:
+        '200':
+          description: The doses, now with their task
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {type: array, items: {$ref: '#/components/schemas/CatchUp'}}}
+        '400': {description: A dose listed twice, or doses of different vaccines}
+        '403': {$ref: './openapi-core-v1.yaml#/components/responses/Forbidden'}
+        '409': {description: A dose not due then or already handed out, or the person has overlapping work}
+components:
+  schemas:
+    CatchUp:
+      type: object
+      required: [id, cattleId, cattleCode, lotName, title, missedOn, dueFrom]
+      properties:
+        id: {type: string, format: uuid}
+        cattleId: {type: string, format: uuid}
+        cattleCode: {type: string}
+        lotName: {type: string}
+        barnName: {type: [string, 'null']}
+        title: {type: string, description: The lot's vaccine task it missed}
+        itemName: {type: [string, 'null']}
+        quantity: {type: [number, 'null']}
+        unit: {type: [string, 'null']}
+        missedOn: {type: string, format: date}
+        dueFrom: {type: string, format: date}
+        workTaskId: {type: [string, 'null'], format: uuid}
+        assignedMembershipId: {type: [string, 'null'], format: uuid}
+        status: {type: [string, 'null'], enum: [PLANNED, IN_PROGRESS, null]}
+    CatchUpAssign:
+      type: object
+      required: [ids, membershipId, at]
+      properties:
+        ids: {type: array, minItems: 1, maxItems: 50, items: {type: string, format: uuid}}
+        membershipId: {type: string, format: uuid}
+        at: {type: string, format: date-time, example: '2026-11-14T09:00:00'}
+    EvidenceKind: {type: string, enum: [cam, vid, doc, num, kg, temp, tag, ok]}
+    ReviewLevel: {type: string, enum: [auto, light, verify, strict], description: 'auto tự qua, light duyệt nhanh, verify đối soát, strict bắt buộc duyệt'}
+    Evidence:
+      type: object
+      required: [kind, label, optional]
+      properties:
+        kind: {$ref: '#/components/schemas/EvidenceKind'}
+        label: {type: string, maxLength: 80}
+        optional: {type: boolean}
+    Group:
+      type: object
+      required: [key, name, color]
+      properties:
+        key: {type: string}
+        name: {type: string}
+        color: {type: string}
+    TaskType:
+      type: object
+      required: [key, group, name, target, reviewLevel, evidence]
+      properties:
+        key: {type: string}
+        group: {type: string}
+        name: {type: string}
+        target: {type: string, description: What it is done to (Chuồng, Con, Lô / con…)}
+        reviewLevel: {$ref: '#/components/schemas/ReviewLevel'}
+        evidence: {type: array, items: {$ref: '#/components/schemas/Evidence'}}
+    Catalog:
+      type: object
+      required: [groups, types, evidenceKinds, reviewLevels]
+      properties:
+        groups: {type: array, items: {$ref: '#/components/schemas/Group'}}
+        types: {type: array, items: {$ref: '#/components/schemas/TaskType'}}
+        evidenceKinds: {type: array, items: {$ref: '#/components/schemas/EvidenceKind'}}
+        reviewLevels: {type: array, items: {$ref: '#/components/schemas/ReviewLevel'}}
+    SelfReportRequest:
+      type: object
+      required: [taskType, doneAt, durationMinutes]
+      properties:
+        taskType: {type: string}
+        title: {type: [string, 'null'], maxLength: 200, description: Defaults to the type's name}
+        note: {type: [string, 'null'], maxLength: 500}
+        doneAt: {type: string, description: Farm-local date-time the work ended, within the last 24 hours}
+        durationMinutes: {type: integer, minimum: 5, maximum: 480}
+        items: {type: array, maxItems: 12, items: {$ref: '#/components/schemas/Submitted'}}
+        cattleIds: {type: array, maxItems: 500, items: {type: string, format: uuid}}
+    Target:
+      type: object
+      required: [cattleId, code, position, results]
+      properties:
+        cattleId: {type: string, format: uuid}
+        code: {type: string}
+        position: {type: integer}
+        results: {type: array, items: {$ref: '#/components/schemas/Submitted'}}
+        skipped: {type: [string, 'null'], enum: [NOT_FOUND, SICK, OTHER, null]}
+        doneAt: {type: [string, 'null']}
+        lastWeightKg: {type: [number, 'null'], description: Latest weigh-in, else the intake weight}
+        lastTemperature: {type: [number, 'null']}
+    Submitted:
+      type: object
+      required: [index, value]
+      properties:
+        index: {type: integer, minimum: 0}
+        value:
+          oneOf:
+            - {type: number}
+            - {type: string}
+            - {type: boolean}
+            - {type: array, items: {oneOf: [{type: number}, {type: string}]}}
+    Spec:
+      type: object
+      required: [workTaskId, taskType, reviewLevel, evidence, submitted, requiredDone, requiredTotal, review]
+      properties:
+        workTaskId: {type: string, format: uuid}
+        taskType: {type: string}
+        reviewLevel: {$ref: '#/components/schemas/ReviewLevel'}
+        evidence: {type: array, items: {$ref: '#/components/schemas/Evidence'}}
+        submitted: {type: array, items: {$ref: '#/components/schemas/Submitted'}}
+        submittedBy: {type: [string, 'null'], format: uuid}
+        submittedAt: {type: [string, 'null'], format: date-time}
+        requiredDone: {type: integer}
+        requiredTotal: {type: integer}
+        review: {$ref: '#/components/schemas/Review'}
+        rationBags:
+          type: [number, 'null']
+          description: >-
+            A feeding handed out from a lot's plan: its ration in bags, by half a bag (kg/con x head in the lot's barn /
+            bag kg; a bag is the feed's own unit when it is counted in bags, else 25 kg). Null otherwise.
+        planDate: {type: [string, 'null'], format: date, description: "The day of a lot's or a case's plan the task was handed out for; left undone it is missed on that day, not moved. Null for work given on its own"}
+    Review:
+      type: object
+      required: [state]
+      description: OPEN while being done; SUBMITTED handed in (evidence locked); RETURNED sent back; ACCEPTED done.
+      properties:
+        state: {type: string, enum: [OPEN, SUBMITTED, RETURNED, ACCEPTED]}
+        handedInBy: {type: [string, 'null'], format: uuid}
+        handedInAt: {type: [string, 'null'], description: Local business date-time of the hand-in, example: '2026-11-03T07:24:00'}
+        decision: {type: [string, 'null'], enum: [ACCEPT, ACCEPT_ANYWAY, RETURN, null]}
+        decisionNote: {type: [string, 'null']}
+        decidedBy: {type: [string, 'null'], format: uuid}
+        decidedAt: {type: [string, 'null'], format: date-time}
+        redoDueAt: {type: [string, 'null'], description: Local business date-time the redo is due}
+        blockedReason: {type: [string, 'null'], enum: [MISSING_SUPPLY, NO_CATTLE, EQUIPMENT, OTHER, null]}
+        blockedNote: {type: [string, 'null']}
+        blockedAt: {type: [string, 'null'], format: date-time}
+    BlockedRequest:
+      type: object
+      required: [reason]
+      additionalProperties: false
+      properties:
+        reason: {type: string, enum: [MISSING_SUPPLY, NO_CATTLE, EQUIPMENT, OTHER]}
+        note: {type: [string, 'null'], maxLength: 500}
+    PhotoRequest:
+      type: object
+      required: [index, attachmentIds]
+      additionalProperties: false
+      properties:
+        index: {type: integer, minimum: 0}
+        attachmentIds: {type: array, minItems: 1, maxItems: 5, items: {type: string, format: uuid}}
+    StepPhotos:
+      type: object
+      required: [index, files]
+      properties:
+        index: {type: integer}
+        files: {type: array, items: {$ref: './openapi-attachments-v1.yaml#/components/schemas/FileSummary'}}
+    ReviewRequest:
+      type: object
+      required: [decision]
+      additionalProperties: false
+      properties:
+        decision: {type: string, enum: [ACCEPT, ACCEPT_ANYWAY, RETURN]}
+        note: {type: [string, 'null'], maxLength: 500, description: Required for ACCEPT_ANYWAY and RETURN}
+        redoDueAt: {type: [string, 'null'], description: RETURN only, local business date-time}
+    ReviewEvent:
+      type: object
+      required: [event, at]
+      properties:
+        event: {type: string, enum: [HAND_IN, AUTO_ACCEPT, ACCEPT, ACCEPT_ANYWAY, RETURN, BLOCKED]}
+        actorId: {type: [string, 'null'], format: uuid}
+        note: {type: [string, 'null']}
+        submitted: {type: [array, 'null'], items: {$ref: '#/components/schemas/Submitted'}, description: HAND_IN keeps the evidence as handed in}
+        at: {type: string, format: date-time}
+    ReviewItem:
+      type: object
+      required: [workTaskId, assignedMembershipId, status, spec, events, checks, suspect]
+      properties:
+        workTaskId: {type: string, format: uuid}
+        title: {type: [string, 'null']}
+        assignedMembershipId: {type: string, format: uuid}
+        assigneeName: {type: [string, 'null']}
+        scheduledAt: {type: string}
+        dueAt: {type: [string, 'null']}
+        startedAt: {type: [string, 'null']}
+        status: {type: string}
+        spec: {$ref: '#/components/schemas/Spec'}
+        events: {type: array, items: {$ref: '#/components/schemas/ReviewEvent'}}
+        checks:
+          type: array
+          description: What the server checked at hand-in (feedings for now); owners only, never in the worker's spec.
+          items: {$ref: '#/components/schemas/Check'}
+        suspect: {type: boolean, description: 'A check failed: the work never passes on its own and the owners were told (HIGH).'}
+    Check:
+      type: object
+      required: [key, result, detail]
+      properties:
+        key:
+          type: string
+          enum: [BAGS, RATION, PHOTO_REUSE, PACE, RANDOM]
+          description: >-
+            BAGS open bags in the barn + bags taken - bags poured (below zero FAIL, over one bag WARN); RATION bags
+            poured against the lot's ration by half a bag (half off WARN, one or more FAIL); PHOTO_REUSE a photo
+            identical to an earlier one or the trough before identical to after (FAIL); PACE the after photo less than
+            2 minutes after the before photo (FAIL); RANDOM about one feeding in ten is kept for the owner (WARN).
+            BAGS and RATION need a feeding handed out from a lot's plan.
+        result: {type: string, enum: [PASS, WARN, FAIL]}
+        detail: {type: string, description: A line for the owner, in Vietnamese}
+    SpecEnvelope:
+      allOf:
+        - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+        - type: object
+          properties: {data: {$ref: '#/components/schemas/Spec'}}
+    DayItem:
+      type: object
+      required: [productionBatchId, lotName, day, lengthDays, slot, kind, title, time, durationMinutes, heads, barnIds, taskType, reviewLevel, evidence]
+      properties:
+        productionBatchId: {type: string, format: uuid}
+        lotName: {type: string}
+        day: {type: integer, description: Day of the lot's plan (1 on its start date)}
+        lengthDays: {type: integer}
+        phase: {type: [string, 'null']}
+        slot: {type: string, description: '"HH:MM|title", the item within the day'}
+        kind: {type: string, enum: [FEED, WATER, CARE, VACCINE, WEIGH, CLEAN]}
+        title: {type: string}
+        time: {type: string, example: '06:00'}
+        durationMinutes: {type: integer}
+        quantity: {type: [number, 'null']}
+        unit: {type: [string, 'null']}
+        itemName: {type: [string, 'null'], description: The feed or medicine the task uses from the stock book}
+        heads: {type: integer, description: Active animals of the lot}
+        barnIds: {type: array, items: {type: string, format: uuid}}
+        taskType: {type: string}
+        reviewLevel: {$ref: '#/components/schemas/ReviewLevel'}
+        evidence: {type: array, items: {$ref: '#/components/schemas/Evidence'}}
+        suggestedMembershipId: {type: [string, 'null'], format: uuid, description: 'The assignee once handed out; else the least loaded person of the lot''s barns'}
+        workTaskId: {type: [string, 'null'], format: uuid}
+        assignedMembershipId: {type: [string, 'null'], format: uuid}
+        status: {type: [string, 'null'], enum: [PLANNED, IN_PROGRESS, COMPLETED, null]}
+        heldCodes: {type: array, items: {type: string}, description: 'A vaccine: the lot''s cows left out because their case is open (they get it as a catch-up)'}
+    Day:
+      type: object
+      required: [date, items]
+      properties:
+        date: {type: string, format: date}
+        items: {type: array, items: {$ref: '#/components/schemas/DayItem'}}

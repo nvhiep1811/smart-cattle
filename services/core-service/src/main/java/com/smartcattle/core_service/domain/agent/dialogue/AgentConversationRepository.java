@@ -40,12 +40,17 @@ public class AgentConversationRepository {
 
     public List<ConversationSummary> list(UUID farmId, UUID userId, int size, long offset) {
         return jdbc.query("""
-                SELECT id,farm_id,created_at,updated_at FROM agent_conversations
-                WHERE farm_id=? AND created_by=?
-                ORDER BY updated_at DESC,id DESC LIMIT ? OFFSET ?
+                SELECT c.id,c.farm_id,c.created_at,c.updated_at,
+                       (SELECT LEFT(m.content,120) FROM agent_messages m
+                        WHERE m.conversation_id=c.id AND m.farm_id=c.farm_id AND m.role='USER'
+                        ORDER BY m.created_at,m.id LIMIT 1) AS title
+                FROM agent_conversations c
+                WHERE c.farm_id=? AND c.created_by=?
+                ORDER BY c.updated_at DESC,c.id DESC LIMIT ? OFFSET ?
                 """, (row, number) -> new ConversationSummary(
                 row.getObject("id", UUID.class), row.getObject("farm_id", UUID.class),
-                row.getTimestamp("created_at").toInstant(), row.getTimestamp("updated_at").toInstant()),
+                row.getTimestamp("created_at").toInstant(), row.getTimestamp("updated_at").toInstant(),
+                row.getString("title")),
                 farmId, userId, size, offset);
     }
 

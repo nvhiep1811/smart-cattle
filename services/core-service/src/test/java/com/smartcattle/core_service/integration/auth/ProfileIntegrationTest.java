@@ -95,6 +95,40 @@ class ProfileIntegrationTest {
                 .isEqualTo("Original");
     }
 
+    @Test void savesLanguageChoiceOnItsOwnAndReturnsItOnMe() throws Exception {
+        User user = account();
+        String token = bearer(user);
+        mvc.perform(get("/auth/me").header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.locale").doesNotExist());
+        mvc.perform(patch("/auth/me").header("Authorization", token)
+                        .contentType(APPLICATION_JSON).content("{\"locale\":\"en\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.locale").value("en"))
+                .andExpect(jsonPath("$.data.displayName").value("Original"));
+        mvc.perform(patch("/auth/me").header("Authorization", token)
+                        .contentType(APPLICATION_JSON).content("{\"displayName\":\"Somchai\",\"locale\":\"vi\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.locale").value("vi"))
+                .andExpect(jsonPath("$.data.displayName").value("Somchai"));
+        em.flush();
+        assertThat(jdbc.queryForObject("select locale from users where id=?", String.class, user.getId()))
+                .isEqualTo("vi");
+    }
+
+    @Test void rejectsLanguagesTheAppsDoNotShip() throws Exception {
+        User user = account();
+        String token = bearer(user);
+        for (String body : new String[]{"{\"locale\":\"fr\"}", "{\"locale\":\"EN-us\"}", "{\"locale\":123}",
+                "{\"locale\":null}", "{\"locale\":\"pseudo\"}"}) {
+            mvc.perform(patch("/auth/me").header("Authorization", token)
+                            .contentType(APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+        }
+        em.flush();
+        assertThat(jdbc.queryForObject("select locale from users where id=?", String.class, user.getId())).isNull();
+    }
+
     @Test void rejectsMassAssignmentIncludingOtherAccountIds() throws Exception {
         User user = account();
         String token = bearer(user);

@@ -7,10 +7,14 @@ public final class AttachmentContext {
     private AttachmentContext() { }
     public enum Purpose {
         FARM_CHAT_MESSAGE, SUPPORT_CONVERSATION_MESSAGE, SUPPORT_TICKET_MESSAGE,
-        SUPPORT_CONVERSATION_CREATE, SUPPORT_TICKET_CREATE, VACCINATION_EVIDENCE;
+        SUPPORT_CONVERSATION_CREATE, SUPPORT_TICKET_CREATE, VACCINATION_EVIDENCE, WORK_TASK_EVIDENCE, HEALTH_RECORD_EVIDENCE;
 
         public boolean isCreate() {
             return this == SUPPORT_CONVERSATION_CREATE || this == SUPPORT_TICKET_CREATE;
+        }
+        /** Photo evidence owned by an operations feature (its handler decides access); JPEG/PNG only. */
+        public boolean isPhotoEvidence() {
+            return this == VACCINATION_EVIDENCE || this == WORK_TASK_EVIDENCE || this == HEALTH_RECORD_EVIDENCE;
         }
         public boolean isSupportMessage() {
             return this == SUPPORT_CONVERSATION_MESSAGE || this == SUPPORT_TICKET_MESSAGE;

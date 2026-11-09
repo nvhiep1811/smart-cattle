@@ -38,10 +38,19 @@ public final class CatalogDtos {
             this(name, capacity, status, description, null);
         }
     }
+    /** barnId places the lot: one running lot per barn, and it holds every animal there. */
     public record CreateBatchRequest(@NotBlank @Size(max=150) String name, @NotNull LocalDate startDate,
-            LocalDate expectedEndDate, BatchStatus status, @Size(max=1000) String note) { }
+            LocalDate expectedEndDate, BatchStatus status, @Size(max=1000) String note, UUID barnId) {
+        public CreateBatchRequest(String name, LocalDate startDate, LocalDate expectedEndDate, BatchStatus status, String note) {
+            this(name, startDate, expectedEndDate, status, note, null);
+        }
+    }
     public record UpdateBatchRequest(@Size(min=1,max=150) String name, LocalDate startDate,
-            LocalDate expectedEndDate, BatchStatus status, @Size(max=1000) String note) { }
+            LocalDate expectedEndDate, BatchStatus status, @Size(max=1000) String note, UUID barnId) {
+        public UpdateBatchRequest(String name, LocalDate startDate, LocalDate expectedEndDate, BatchStatus status, String note) {
+            this(name, startDate, expectedEndDate, status, note, null);
+        }
+    }
     public record BarnResponse(UUID id, UUID farmId, String name, int capacity, BarnStatus status,
             String description, long occupancy, Instant createdAt, Instant updatedAt, BarnLayout layout) {
         public BarnResponse(UUID id, UUID farmId, String name, int capacity, BarnStatus status,
@@ -50,5 +59,10 @@ public final class CatalogDtos {
         }
     }
     public record BatchResponse(UUID id, UUID farmId, String name, LocalDate startDate,
-            LocalDate expectedEndDate, BatchStatus status, String note, Instant createdAt, Instant updatedAt) { }
+            LocalDate expectedEndDate, BatchStatus status, String note, Instant createdAt, Instant updatedAt, UUID barnId) {
+        public BatchResponse(UUID id, UUID farmId, String name, LocalDate startDate,
+                LocalDate expectedEndDate, BatchStatus status, String note, Instant createdAt, Instant updatedAt) {
+            this(id, farmId, name, startDate, expectedEndDate, status, note, createdAt, updatedAt, null);
+        }
+    }
 }

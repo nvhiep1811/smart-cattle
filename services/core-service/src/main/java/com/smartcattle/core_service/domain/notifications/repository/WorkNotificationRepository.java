@@ -70,4 +70,78 @@ public class WorkNotificationRepository implements WorkNotifications {
                   AND (p.id IS NULL OR ('WORK'=ANY(p.enabled_types) AND 'IN_APP'=ANY(p.channels)))
                 """, UUID.randomUUID(),farm,task);
     }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void handedIn(UUID farm, UUID task, UUID actor) {
+        jdbc.update("""
+                INSERT INTO notifications(id,recipient_user_id,farm_id,type,title,content,priority,
+                    related_resource_type,related_resource_id)
+                SELECT gen_random_uuid(),m.user_id,t.farm_id,'WORK',
+                    LEFT(COALESCE(NULLIF(em.farm_display_name,''),NULLIF(eu.display_name,''),eu.username)||' nộp kết quả',200),
+                    LEFT(COALESCE(t.title,'Công việc')||' · chờ bạn duyệt',500),'NORMAL','WORK_TASK',t.id
+                FROM work_tasks t JOIN farms f ON f.id=t.farm_id AND f.status='ACTIVE'
+                JOIN farm_memberships m ON m.farm_id=t.farm_id AND m.farm_role='FARM_OWNER' AND m.status='ACTIVE'
+                JOIN users u ON u.id=m.user_id AND u.enabled=true
+                JOIN farm_memberships em ON em.farm_id=t.farm_id AND em.user_id=?
+                JOIN users eu ON eu.id=em.user_id
+                LEFT JOIN notification_preferences p ON p.farm_membership_id=m.id
+                WHERE t.farm_id=? AND t.id=? AND m.user_id<>?
+                  AND (p.id IS NULL OR ('WORK'=ANY(p.enabled_types) AND 'IN_APP'=ANY(p.channels)))
+                """, actor, farm, task, actor);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void returned(UUID farm, UUID task) {
+        jdbc.update("""
+                INSERT INTO notifications(id,recipient_user_id,farm_id,type,title,content,priority,
+                    related_resource_type,related_resource_id)
+                SELECT gen_random_uuid(),m.user_id,t.farm_id,'WORK','Việc cần làm lại',
+                    LEFT(COALESCE(t.title,'Công việc')||': '||COALESCE(s.decision_note,''),500),'HIGH','WORK_TASK',t.id
+                FROM work_tasks t JOIN farms f ON f.id=t.farm_id AND f.status='ACTIVE'
+                JOIN work_task_specs s ON s.farm_id=t.farm_id AND s.work_task_id=t.id
+                JOIN farm_memberships m ON m.id=t.assigned_membership_id AND m.farm_id=t.farm_id AND m.status='ACTIVE'
+                JOIN users u ON u.id=m.user_id AND u.enabled=true
+                LEFT JOIN notification_preferences p ON p.farm_membership_id=m.id
+                WHERE t.farm_id=? AND t.id=?
+                  AND (p.id IS NULL OR ('WORK'=ANY(p.enabled_types) AND 'IN_APP'=ANY(p.channels)))
+                """, farm, task);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void blocked(UUID farm, UUID task, UUID actor) {
+        jdbc.update("""
+                INSERT INTO notifications(id,recipient_user_id,farm_id,type,title,content,priority,
+                    related_resource_type,related_resource_id)
+                SELECT gen_random_uuid(),m.user_id,t.farm_id,'WORK',
+                    LEFT(COALESCE(NULLIF(em.farm_display_name,''),NULLIF(eu.display_name,''),eu.username)||' báo không làm được',200),
+                    LEFT(COALESCE(t.title,'Công việc')||': '||CASE s.blocked_reason WHEN 'MISSING_SUPPLY' THEN 'thiếu vật tư'
+                        WHEN 'NO_CATTLE' THEN 'không thấy bò' WHEN 'EQUIPMENT' THEN 'thiết bị hỏng' ELSE 'lý do khác' END
+                        ||COALESCE('. '||s.blocked_note,''),500),'HIGH','WORK_TASK',t.id
+                FROM work_tasks t JOIN farms f ON f.id=t.farm_id AND f.status='ACTIVE'
+                JOIN work_task_specs s ON s.farm_id=t.farm_id AND s.work_task_id=t.id
+                JOIN farm_memberships m ON m.farm_id=t.farm_id AND m.farm_role='FARM_OWNER' AND m.status='ACTIVE'
+                JOIN users u ON u.id=m.user_id AND u.enabled=true
+                JOIN farm_memberships em ON em.farm_id=t.farm_id AND em.user_id=?
+                JOIN users eu ON eu.id=em.user_id
+                LEFT JOIN notification_preferences p ON p.farm_membership_id=m.id
+                WHERE t.farm_id=? AND t.id=? AND m.user_id<>?
+                  AND (p.id IS NULL OR ('WORK'=ANY(p.enabled_types) AND 'IN_APP'=ANY(p.channels)))
+                """, actor, farm, task, actor);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void suspect(UUID farm, UUID task, String why) {
+        jdbc.update("""
+                INSERT INTO notifications(id,recipient_user_id,farm_id,type,title,content,priority,
+                    related_resource_type,related_resource_id)
+                SELECT gen_random_uuid(),m.user_id,t.farm_id,'WORK',
+                    LEFT('Nghi vấn: '||COALESCE(t.title,'Công việc'),200),LEFT(?,500),'HIGH','WORK_TASK',t.id
+                FROM work_tasks t JOIN farms f ON f.id=t.farm_id AND f.status='ACTIVE'
+                JOIN farm_memberships m ON m.farm_id=t.farm_id AND m.farm_role='FARM_OWNER' AND m.status='ACTIVE'
+                JOIN users u ON u.id=m.user_id AND u.enabled=true
+                LEFT JOIN notification_preferences p ON p.farm_membership_id=m.id
+                WHERE t.farm_id=? AND t.id=?
+                  AND (p.id IS NULL OR ('WORK'=ANY(p.enabled_types) AND 'IN_APP'=ANY(p.channels)))
+                """, why, farm, task);
+    }
 }

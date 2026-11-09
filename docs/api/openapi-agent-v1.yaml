@@ -781,6 +781,10 @@ components:
         farmId: {type: string, format: uuid}
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
+        title:
+          type: [string, 'null']
+          maxLength: 120
+          description: The conversation's first question, cut to 120 characters; null before anything was asked.
     ConversationPage:
       type: object
       required: [items, page]

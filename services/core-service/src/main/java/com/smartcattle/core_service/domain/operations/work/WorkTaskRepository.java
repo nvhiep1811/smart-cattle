@@ -32,6 +32,21 @@ public class WorkTaskRepository {
 
     public WorkTask get(UUID farm,UUID id) { return operations.getWorkTask(farm,id); }
 
+    /** A task with an acceptance spec is finished by the owner's review, not by its assignee alone. */
+    public boolean reviewed(UUID farm,UUID id) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "select exists(select 1 from work_task_specs where farm_id=? and work_task_id=?)",Boolean.class,farm,id));
+    }
+    /** Handed in and waiting for the owner's review: it is decided before it is cancelled, moved or given to another. */
+    public boolean awaitingReview(UUID farm,UUID id) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "select exists(select 1 from work_task_specs where farm_id=? and work_task_id=? and review_state='SUBMITTED')",Boolean.class,farm,id));
+    }
+    /** The assignee's report that the work cannot be done is answered once the owner moves the work or gives it to another. */
+    public void clearBlocked(UUID farm,UUID id) {
+        jdbc.update("update work_task_specs set blocked_reason=null,blocked_note=null,blocked_at=null,updated_at=now() where farm_id=? and work_task_id=? and blocked_reason is not null",farm,id);
+    }
+
     public boolean activeFeedingResultExists(UUID farm,UUID source,LocalDateTime at) {
         return Boolean.TRUE.equals(jdbc.queryForObject(
                 "select exists(select 1 from daily_feed_logs where farm_id=? and schedule_id=? and occurrence_at=? and status='ACTIVE')",Boolean.class,farm,source,at));

@@ -72,6 +72,23 @@ class EmailSecurityNoticeIntegrationTest {
     }
 
     @Test
+    void noticeFollowsTheLanguageTheRecipientPickedInTheApps() {
+        new TransactionTemplate(transactions).executeWithoutResult(status ->
+                notices.securityEvent(user, "PASSWORD_CHANGED"));
+        assertThat(noticeLocale()).as("no choice yet: the deployment default").isEqualTo("vi");
+
+        jdbc.update("DELETE FROM email_outbox WHERE recipient=?", recipient);
+        jdbc.update("UPDATE users SET locale='en' WHERE id=?", userId);
+        new TransactionTemplate(transactions).executeWithoutResult(status ->
+                notices.securityEvent(user, "PASSWORD_CHANGED"));
+        assertThat(noticeLocale()).isEqualTo("en");
+    }
+
+    private String noticeLocale() {
+        return jdbc.queryForObject("SELECT locale FROM email_outbox WHERE recipient=?", String.class, recipient);
+    }
+
+    @Test
     void businessRollbackDiscardsBothSecurityMutationAndNotice() {
         assertThatThrownBy(() -> new TransactionTemplate(transactions).executeWithoutResult(status -> {
             changeSecurityState();

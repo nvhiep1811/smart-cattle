@@ -1,6 +1,7 @@
 package com.smartcattle.core_service.domain.sales.service;
 
 import com.smartcattle.core_service.domain.sales.repository.CattleExitRepository;
+import com.smartcattle.core_service.domain.catalog.api.LotCompletion;
 import com.smartcattle.core_service.domain.sales.policy.SaleChronologyPolicy;
 
 import com.smartcattle.core_service.domain.cattle.repository.CattleRepository;
@@ -26,6 +27,7 @@ public class CattleExitService {
     private final SaleChronologyPolicy chronology;
     private final CattleExitRepository repo;
     private final Validator validator;
+    private final LotCompletion lots;
 
     @Transactional
     public Exit confirm(UUID farm,String key,Request request) {
@@ -37,8 +39,9 @@ public class CattleExitService {
             chronology.check(farm,request.cattleId(),request.exitedAt());
             UUID id=UUID.randomUUID();
             repo.insert(farm,actor,id,request);
-            chronology.closeAt(farm,request.cattleId(),request.exitedAt());
+            UUID lot=chronology.closeAt(farm,request.cattleId(),request.exitedAt());
             repo.markExited(farm,request.cattleId(),actor,id);
+            if(lot!=null)lots.completeIfEmpty(farm,lot,actor);
             changes.cattle(actor,cattleRepository.get(farm,request.cattleId()));
             return repo.get(farm,id);
         });

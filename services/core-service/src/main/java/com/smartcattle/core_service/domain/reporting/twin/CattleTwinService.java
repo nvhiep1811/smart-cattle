@@ -77,8 +77,8 @@ public class CattleTwinService {
         weights.addAll(repo.weighIns(farm, id, 60));
 
         List<Case> cases = repo.cases(farm, id, 10);
-        boolean following = !cases.isEmpty() && !cases.get(0).observedAt().toLocalDate()
-                .isBefore(today.minusDays(HealthIndexRules.CASE_DAYS - 1L));
+        LocalDateTime counted = cases.isEmpty() ? null : repo.lastCountedReport(farm, id);
+        boolean following = counted != null && !counted.toLocalDate().isBefore(today.minusDays(HealthIndexRules.CASE_DAYS - 1L));
 
         return new CattleTwin(base.id(), base.code(), base.breed(), base.sex(), ageMonths(base, today), base.status(),
                 base.barnId() == null ? null : new BarnRef(base.barnId(), base.barnName(), base.barnPurpose()),

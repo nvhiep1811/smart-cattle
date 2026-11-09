@@ -119,7 +119,7 @@ class FarmEmailOriginTest {
         Instant now = Instant.now();
         return new Draft(UUID.randomUUID(), "origin_owner", "owner@example.test", "fixture-hash", "Owner",
                 "Farm", null, "VN", null, "fixture-token-hash", now.plusSeconds(3600),
-                now.plusSeconds(86400), "fixture-old-email", now);
+                now.plusSeconds(86400), "fixture-old-email", now, null);
     }
 
     private static FarmMembership membership() {

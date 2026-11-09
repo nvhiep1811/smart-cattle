@@ -27,7 +27,8 @@ public class ProfileService {
         // The row is locked; refresh any entity previously loaded for authentication.
         entityManager.refresh(user);
         if (!user.isEnabled()) throw new AppException(ErrorCode.UNAUTHORIZED);
-        user.setDisplayName(request.displayName());
+        if (request.displayName() != null) user.setDisplayName(request.displayName());
+        if (request.locale() != null) users.saveLocale(user.getId(), request.locale());
         users.flush();
         return auth.toUserDto(user);
     }

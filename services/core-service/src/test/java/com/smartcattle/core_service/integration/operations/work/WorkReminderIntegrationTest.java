@@ -83,6 +83,54 @@ class WorkReminderIntegrationTest {
     private int count(UUID farm) {
         return jdbc.queryForObject("select count(*) from notifications where farm_id=? and type='SCHEDULE'",Integer.class,farm);
     }
+    /** A worker of the owner's farm, with their own account. */
+    private UUID worker(Actor a) throws Exception {
+        var b=owner();UUID member=UUID.randomUUID();
+        jdbc.update("insert into farm_memberships(id,farm_id,user_id,farm_role,status) values (?,?,?,'FIELD_WORKER','ACTIVE')",member,a.farm(),b.user());
+        return member;
+    }
+    private UUID given(Actor a,UUID member,String at,String state) {
+        UUID task=UUID.randomUUID();
+        jdbc.update("""
+                insert into work_tasks(id,farm_id,title,scheduled_at,due_at,priority,assigned_membership_id,status,created_by,progress_percent)
+                values (?,?,'Đếm bao cám',?,?,'NORMAL',?,?,?,0)
+                """,task,a.farm(),LocalDateTime.parse(at),LocalDateTime.parse(at).plusMinutes(30),member,state,a.user());
+        jdbc.update("insert into work_task_specs(work_task_id,farm_id,task_type,review_level) values (?,?,'stockcount','verify')",task,a.farm());
+        return task;
+    }
+    private int titled(UUID user,String title) {
+        return jdbc.queryForObject("select count(*) from notifications where recipient_user_id=? and title=?",Integer.class,user,title);
+    }
+    @Test void theOwnerHearsOnceOfGivenWorkNotStartedHalfAnHourAfterItsTime() throws Exception {
+        var a=owner();UUID mai=worker(a);
+        // Now is 08:00: 07:30 is half an hour late; 07:45 not yet; 07:00 started; 01:00 too old to raise now.
+        UUID late=given(a,mai,"2090-01-02T07:30:00","PLANNED");
+        given(a,mai,"2090-01-02T07:45:00","PLANNED");
+        given(a,mai,"2090-01-02T07:00:00","IN_PROGRESS");
+        given(a,mai,"2090-01-02T01:00:00","PLANNED");
+        // Mai already said she cannot do it: the owner knows.
+        UUID blocked=given(a,mai,"2090-01-02T07:20:00","PLANNED");
+        jdbc.update("update work_task_specs set blocked_reason='EQUIPMENT',blocked_at=now() where work_task_id=?",blocked);
+        reminders.remindFarm(a.farm());
+        assertThat(titled(a.user(),"Việc trễ giờ chưa bắt đầu")).isEqualTo(1);
+        assertThat(jdbc.queryForObject("select related_resource_id from notifications where recipient_user_id=? and title='Việc trễ giờ chưa bắt đầu'",
+                UUID.class,a.user())).isEqualTo(late);
+        reminders.remindFarm(a.farm());
+        assertThat(titled(a.user(),"Việc trễ giờ chưa bắt đầu")).isEqualTo(1);
+    }
+    @Test void aRedoPastItsDueTimeIsRaisedToTheOwnerAndTheAssignee() throws Exception {
+        var a=owner();UUID mai=worker(a);
+        UUID task=given(a,mai,"2090-01-02T06:00:00","IN_PROGRESS");
+        jdbc.update("update work_task_specs set review_state='RETURNED',redo_due_at='2090-01-02T07:50:00' where work_task_id=?",task);
+        UUID later=given(a,mai,"2090-01-02T06:30:00","IN_PROGRESS");
+        jdbc.update("update work_task_specs set review_state='RETURNED',redo_due_at='2090-01-02T09:00:00' where work_task_id=?",later);
+        reminders.remindFarm(a.farm());
+        UUID maiUser=jdbc.queryForObject("select user_id from farm_memberships where id=?",UUID.class,mai);
+        assertThat(titled(a.user(),"Quá hạn làm lại")).isEqualTo(1);
+        assertThat(titled(maiUser,"Quá hạn làm lại")).isEqualTo(1);
+        reminders.remindFarm(a.farm());
+        assertThat(titled(a.user(),"Quá hạn làm lại")+titled(maiUser,"Quá hạn làm lại")).isEqualTo(2);
+    }
     @Test void includesWindowBoundariesAndExcludesOverdueFutureAndTerminalTasks() throws Exception {
         var a=owner();
         task(a,"2090-01-02T08:00:00","PLANNED");task(a,"2090-01-02T08:30:00","PLANNED");

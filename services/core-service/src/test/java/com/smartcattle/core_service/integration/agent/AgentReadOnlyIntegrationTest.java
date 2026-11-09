@@ -118,6 +118,24 @@ class AgentReadOnlyIntegrationTest {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    void theConversationListIsTitledByItsFirstQuestion() throws Exception {
+        Actor owner = owner();
+        String empty = createConversation(owner);
+        String asked = createConversation(owner);
+        ask(owner, asked, "list first question", 201);
+        ask(owner, asked, "list second question", 201);
+
+        String response = mvc.perform(get("/agent/conversations")
+                        .header("Authorization", "Bearer " + owner.token())
+                        .header("X-Farm-Id", owner.farmId()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        Map<String, JsonNode> byId = new java.util.HashMap<>();
+        json.readTree(response).at("/data/items").forEach(item -> byId.put(item.path("id").asText(), item));
+        assertThat(byId.get(asked).path("title").asText()).isEqualTo("list first question");
+        assertThat(byId.get(empty).path("title").isNull()).isTrue();
+    }
+
     private String createConversation(Actor owner) throws Exception {
         String response = mvc.perform(post("/agent/conversations")
                         .with(uniqueIp())

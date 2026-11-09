@@ -102,12 +102,16 @@ public class BarnSlotReadRepository {
         return out;
     }
 
-    /** Worst health record in [from, to), latest first among equals, per animal of the barn. */
+    /**
+     * Worst health record in [from, to), latest first among equals, per animal of the barn. Only reports of a case
+     * still open count: a cow recovered or found not sick keeps its reports in the history but is not followed as sick.
+     */
     public Map<UUID, Cases> cases(UUID farm, UUID barn, LocalDateTime from, LocalDateTime to) {
         Map<UUID, Cases> out = new HashMap<>();
         jdbc.query("""
                 SELECT DISTINCT ON (h.cattle_id) h.cattle_id,h.severity,h.symptoms,h.observed_at FROM health_records h
                 WHERE h.farm_id=? AND h.cattle_id IN (%s) AND h.observed_at>=? AND h.observed_at<?
+                  AND EXISTS (SELECT 1 FROM health_cases v WHERE v.farm_id=h.farm_id AND v.id=h.case_id AND v.status<>'CLOSED')
                 ORDER BY h.cattle_id,CASE h.severity WHEN 'SEVERE' THEN 0 WHEN 'MODERATE' THEN 1 ELSE 2 END,h.observed_at DESC
                 """.formatted(IN_BARN), r -> {
             out.put(r.getObject("cattle_id", UUID.class), new Cases(Severity.valueOf(r.getString("severity")),

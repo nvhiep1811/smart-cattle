@@ -120,6 +120,16 @@ public class CattleTwinRepository {
                 Region.valueOf(r.getString("body_region")), r.getBigDecimal("body_x"), r.getBigDecimal("body_y")));
     }
 
+    /** When the cow's latest report of a case still open was seen (none once it recovered or was found not sick). */
+    public LocalDateTime lastCountedReport(UUID farm, UUID cattle) {
+        return jdbc.query("""
+                SELECT max(h.observed_at) FROM health_records h
+                WHERE h.farm_id=? AND h.cattle_id=?
+                  AND EXISTS (SELECT 1 FROM health_cases v WHERE v.farm_id=h.farm_id AND v.id=h.case_id AND v.status<>'CLOSED')
+                """,
+                (r, n) -> r.getObject(1, LocalDateTime.class), farm, cattle).getFirst();
+    }
+
     /** Health records latest first, each with its treatments (oldest first). */
     public List<Case> cases(UUID farm, UUID cattle, int limit) {
         record Row(UUID id, LocalDateTime at, String symptoms, Severity severity, BigDecimal temperature,

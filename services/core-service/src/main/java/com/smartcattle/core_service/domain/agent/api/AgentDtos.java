@@ -11,7 +11,8 @@ import java.util.UUID;
 public final class AgentDtos {
     private AgentDtos() { }
 
-    public record ConversationSummary(UUID id, UUID farmId, Instant createdAt, Instant updatedAt) { }
+    /** title is the conversation's first question (at most 120 characters), null before anything was asked. */
+    public record ConversationSummary(UUID id, UUID farmId, Instant createdAt, Instant updatedAt, String title) { }
 
     public record Conversation(UUID id, UUID farmId, Instant createdAt, Instant updatedAt,
                                List<Message> messages) { }
