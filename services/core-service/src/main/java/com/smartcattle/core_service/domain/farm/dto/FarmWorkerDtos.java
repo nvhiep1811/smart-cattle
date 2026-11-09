@@ -101,7 +101,7 @@ public final class FarmWorkerDtos {
 
     /** Strict: no unknown, duplicate or coerced keys, so malformed JSON cannot clear the alias or touch other fields. */
     public static final class ProfileRequestDeserializer extends ValueDeserializer<ProfileRequest> {
-        private static final Set<String> PROFILE_FIELDS = Set.of("displayName", "phone", "gender", "birthDate",
+        private static final Set<String> PROFILE_FIELDS = Set.of("phone", "gender", "birthDate",
                 "employmentType", "startDate", "endDate", "barnIds", "emergencyName", "emergencyRelation",
                 "emergencyPhone");
 

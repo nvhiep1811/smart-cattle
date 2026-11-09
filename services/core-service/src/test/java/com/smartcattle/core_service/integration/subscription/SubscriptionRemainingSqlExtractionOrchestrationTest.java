@@ -15,6 +15,7 @@ import com.smartcattle.core_service.domain.subscription.entitlement.LegacyEntitl
 import com.smartcattle.core_service.domain.subscription.entitlement.LegacyEntitlementReviewService;
 import com.smartcattle.core_service.domain.subscription.repository.PaymentSettlementRepository.PendingSettlement;
 import com.smartcattle.core_service.domain.subscription.repository.SubscriptionCancellationActivationRepository;
+import com.smartcattle.core_service.domain.subscription.repository.OwnerFreeAllocationRepository;
 import com.smartcattle.core_service.domain.subscription.repository.SubscriptionCancellationRepository;
 import com.smartcattle.core_service.domain.subscription.repository.SubscriptionChangeActivationRepository;
 import com.smartcattle.core_service.domain.subscription.repository.SubscriptionEntitlementRepository;
@@ -223,7 +224,8 @@ class SubscriptionRemainingSqlExtractionOrchestrationTest {
         when(cancellations.lock(FARM, ORDER)).thenReturn(Optional.of(new SubscriptionCancellationDto(ORDER, ID, expiry, expiry, "SCHEDULED", null, null)));
         when(queries.lockActive(FARM)).thenReturn(List.of(new SubscriptionCancellationActivationRepository.Active(ID, expiry)));
         when(cancellations.hasUnresolvedCheckout(FARM)).thenReturn(true);
-        new SubscriptionCancellationActivationService(queries, cancellations, orders, transactions, emails).activateDue();
+        new SubscriptionCancellationActivationService(queries, cancellations, orders, transactions, emails,
+                mock(OwnerFreeAllocationRepository.class)).activateDue();
         var order = inOrder(queries, cancellations, orders, transactions);
         order.verify(transactions).getTransaction(any());
         order.verify(queries).setLocalLockTimeout();

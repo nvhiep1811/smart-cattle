@@ -6,10 +6,12 @@ import com.smartcattle.core_service.domain.auth.api.AccountMemberships;
 import com.smartcattle.core_service.domain.auth.dto.ChangePasswordRequest;
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.auth.repository.RefreshTokenRepository;
+import com.smartcattle.core_service.domain.auth.repository.MailboxProofRepository;
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
 import com.smartcattle.core_service.domain.auth.repository.WebAuthnCredentialRepository;
 import com.smartcattle.core_service.domain.business_tool.service.HumanApprovalAuthenticationProvider;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,6 +32,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
@@ -45,6 +48,7 @@ class ChangePasswordThrottleTest {
     private final UserRepository users = mock(UserRepository.class);
     private final RefreshTokenRepository sessions = mock(RefreshTokenRepository.class);
     private final AuthEmailNotices notices = mock(AuthEmailNotices.class);
+    private final EntityManager entities = mock(EntityManager.class);
     private final PasswordService passwords = spy(new PasswordService());
     private final PasswordLoginThrottle throttle = new PasswordLoginThrottle(redis);
     private final Map<String, Long> counters = new HashMap<>();
@@ -63,14 +67,16 @@ class ChangePasswordThrottleTest {
         });
         when(redis.delete(anyString())).thenAnswer(call -> counters.remove(call.getArgument(0)) != null);
         actor.setPassword(passwords.encode("Original-password-1"));
-        when(users.findByIdForUpdate(actor.getId())).thenAnswer(call -> {
+        when(users.findById(actor.getId())).thenReturn(Optional.of(actor));
+        doAnswer(call -> {
             rowLocks++;
-            return Optional.of(actor);
-        });
+            return null;
+        }).when(entities).refresh(actor, LockModeType.PESSIMISTIC_WRITE);
         when(users.findByUsernameOrEmail(anyString(), anyString())).thenReturn(Optional.of(actor));
         auth = new AuthService(users, mock(WebAuthnCredentialRepository.class), sessions,
                 mock(PasswordResetRedisService.class), passwords, mock(JwtService.class), mock(AccountMemberships.class),
-                mock(PasswordResetDelivery.class), throttle, notices, mock(EntityManager.class));
+                mock(PasswordResetDelivery.class), throttle, notices, entities,
+                mock(MailboxProofRepository.class));
     }
 
     @Test void fifthWrongOldPasswordBlocksTheNextAttemptBeforeRowLockAndBcrypt() {
@@ -125,10 +131,10 @@ class ChangePasswordThrottleTest {
     }
 
     @Test void failuresRecordedWhileWaitingForTheUserLockStillBlockCredentialChecks() {
-        when(users.findByIdForUpdate(actor.getId())).thenAnswer(call -> {
+        doAnswer(call -> {
             for (int i = 0; i < 5; i++) throttle.recordFailureForAccount(actor.getId());
-            return Optional.of(actor);
-        });
+            return null;
+        }).when(entities).refresh(actor, LockModeType.PESSIMISTIC_WRITE);
 
         assertError(ErrorCode.TOO_MANY_REQUESTS, () -> change("Original-password-1", "Replacement-password-2"));
 

@@ -4,6 +4,7 @@ import com.smartcattle.core_service.domain.business_tool.api.BusinessActionPaylo
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
+import com.smartcattle.core_service.domain.farm.spi.FarmSubscriptionAccess;
 import com.smartcattle.core_service.domain.business_tool.proposal.ProposalExpiredException;
 import com.smartcattle.core_service.domain.business_tool.api.ProposalDrafts;
 import com.smartcattle.core_service.domain.business_tool.api.SourceProposalSnapshot;
@@ -13,6 +14,9 @@ import com.smartcattle.core_service.domain.business_tool.api.BusinessActionPaylo
 import com.smartcattle.core_service.domain.business_tool.execution.BusinessActionRegistry;
 import com.smartcattle.core_service.domain.business_tool.api.CattleActionPayloads;
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
+import com.smartcattle.core_service.domain.auth.api.AuthenticatedSessionOrigins;
+import com.smartcattle.core_service.domain.auth.api.AuthenticationOrigin;
+import com.smartcattle.core_service.domain.farm.api.MembershipSessionAccess;
 import com.smartcattle.core_service.domain.business_tool.dto.BusinessToolDtos.Context;
 import com.smartcattle.core_service.domain.business_tool.dto.BusinessToolDtos.Definition;
 import com.smartcattle.core_service.domain.business_tool.service.BusinessToolCatalog;
@@ -57,6 +61,9 @@ import tools.jackson.databind.json.JsonMapper;
 @Service @RequiredArgsConstructor
 @ConditionalOnProperty(name = "app.mcp.enabled", havingValue = "true")
 public class McpProposalService {
+    private final AuthenticatedSessionOrigins sessionOrigins;
+    private final MembershipSessionAccess membershipSessions;
+    private final FarmSubscriptionAccess farmLifecycle;
     private static final TypeReference<Map<String, Object>> MAP = new TypeReference<>() { };
     private final BusinessToolCatalog catalog;
     private final BusinessToolProposalInput input;
@@ -83,7 +90,8 @@ public class McpProposalService {
     @Transactional
     public Response propose(VerifiedToken binding, String tool, JsonNode body) {
         properties.requireAvailable();
-        Context context = access.authorize(binding).context();
+        var authorized = access.authorize(binding);
+        Context context = authorized.context();
         Definition definition = definition(tool);
         String command = catalog.internalWrite(tool);
         var parsed = input.parse(definition, command, body);
@@ -108,7 +116,8 @@ public class McpProposalService {
             if (!stored.fingerprint().equals(parsed.fingerprint())) throw new AppException(ErrorCode.CONFLICT);
             return response(stored.proposal());
         }
-        return domain(context, () -> {
+        farmLifecycle.requireWriteAdmission(context.farmId());
+        return domain(context, authorized.authenticationOrigin(), () -> {
             JsonNode payload = json.valueToTree(parsed.command().payload());
             var action = registry.validateStored(context.farmId(), context.actorId(), command, payload);
             var saved = proposals.createMcp(context, binding.grantId(), command, action, parsed.key(), parsed.fingerprint());
@@ -133,7 +142,7 @@ public class McpProposalService {
     public Page page(Authentication authentication, UUID id) {
         var bound = human(authentication, id, true);
         var row = bound.stored().proposal();
-        return domain(bound.context(), () -> {
+        return domain(bound.context(), bound.origin(), () -> {
             var result = response(row);
             boolean live = !row.expired() && ("PENDING".equals(row.confirmationStatus())
                     || "CONFIRMED_PENDING_EXECUTION".equals(row.confirmationStatus()) && "NOT_EXECUTED".equals(row.executionStatus()));
@@ -148,7 +157,7 @@ public class McpProposalService {
     @Transactional(noRollbackFor = ProposalExpiredException.class)
     public void confirm(Authentication authentication, UUID id) {
         var bound = human(authentication, id, true);
-        domain(bound.context(), () -> {
+        domain(bound.context(), bound.origin(), () -> {
             lifecycle.confirm(bound.stored().proposal(), bound.context().actorId(), () -> requireCurrent(bound));
             return null;
         });
@@ -161,7 +170,7 @@ public class McpProposalService {
     @Transactional
     public void execute(Authentication authentication, UUID id) {
         var bound = human(authentication, id, true);
-        domain(bound.context(), () -> {
+        domain(bound.context(), bound.origin(), () -> {
             lifecycle.execute(bound.stored().proposal(), bound.context().actorId(), () -> requireCurrent(bound), () -> requireCurrent(bound));
             return null;
         });
@@ -172,21 +181,25 @@ public class McpProposalService {
         if (expiry) lifecycle.recordExpiry(bound.stored().proposal(), bound.context().actorId());
         else lifecycle.recordFailure(bound.stored().proposal(), bound.context().actorId(), code);
     }
-    private record Bound(Context context, SourceProposalSnapshot stored, long version) { }
+    private record Bound(Context context, SourceProposalSnapshot stored, long version,
+                         AuthenticationOrigin origin) { }
     private Bound human(Authentication authentication, UUID id, boolean lock) {
         properties.requireAvailable();
         var actor = browser.require(authentication);
         var stored = proposals.findMcpForCreator(actor.getId(), id);
+        humanSessions.requireFarm(authentication, stored.proposal().farmId());
         var context = new Context(actor.getId(), stored.proposal().farmId(), stored.clientId(), Set.of("mcp.propose"));
         long version = actor.getTokenVersion();
         if (lock) {
             rights.lock(context, stored.grantId()); entities.clear();
             requireCurrent(context, stored.grantId(), version, ownerOnly(stored.proposal()));
+            humanSessions.requireFarm(authentication, context.farmId());
             stored = proposals.lockMcpOwned(context, id);
         }
-        var bound = new Bound(context, stored, version); requireCurrent(bound); return bound;
+        var bound = new Bound(context, stored, version, sessionOrigins.from(authentication)); requireCurrent(bound); return bound;
     }
     private void requireCurrent(Bound bound) {
+        membershipSessions.require(bound.context().farmId(), bound.origin());
         requireCurrent(bound.context(), bound.stored().grantId(), bound.version(), ownerOnly(bound.stored().proposal()));
     }
     private void requireCurrent(Context context, UUID grant, long version, boolean owner) {
@@ -201,14 +214,16 @@ public class McpProposalService {
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_INPUT));
     }
     private boolean ownerOnly(ProposalSnapshot row) { return definition(catalog.externalWrite(row.toolName())).ownerOnly(); }
-    private <T> T domain(Context context, Supplier<T> action) {
+    private <T> T domain(Context context, AuthenticationOrigin origin, Supplier<T> action) {
         var previous = SecurityContextHolder.getContext();
         UUID previousFarm = tenant.getFarmId(), previousMembership = tenant.getMembershipId();
         var previousRole = tenant.getRole();
         try {
             var security = SecurityContextHolder.createEmptyContext();
-            security.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
-                    users.findById(context.actorId()).orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED)), null, List.of()));
+            var authentication = UsernamePasswordAuthenticationToken.authenticated(
+                    users.findById(context.actorId()).orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED)), null, List.of());
+            authentication.setDetails(origin);
+            security.setAuthentication(authentication);
             SecurityContextHolder.setContext(security); return action.get();
         } finally {
             tenant.select(previousFarm, previousMembership, previousRole);

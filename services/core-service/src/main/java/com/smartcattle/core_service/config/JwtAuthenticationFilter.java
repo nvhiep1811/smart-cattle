@@ -1,6 +1,7 @@
 package com.smartcattle.core_service.config;
 
 import com.smartcattle.core_service.domain.auth.entity.User;
+import com.smartcattle.core_service.domain.auth.api.AuthenticationOrigin;
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
 import com.smartcattle.core_service.domain.auth.service.JwtService;
 import io.jsonwebtoken.Claims;
@@ -14,7 +15,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -52,7 +52,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 User user = userRepository.findById(userId).orElse(null);
 
                 Number version = claims.get("ver", Number.class);
-                if (user != null && user.isEnabled() && version != null && version.longValue() == user.getTokenVersion()) {
+                Object generationClaim = claims.get("auth_origin_generation");
+                Long generation = generationClaim == null ? 0L : generationClaim instanceof Integer value ? value.longValue()
+                        : generationClaim instanceof Long value ? value : null;
+                if (user != null && user.isEnabled() && version != null && version.longValue() == user.getTokenVersion()
+                        && generation != null && generation >= 0) {
                     List<SimpleGrantedAuthority> authorities = user.getPlatformRole() == null ? List.of()
                             : List.of(new SimpleGrantedAuthority("ROLE_" + user.getPlatformRole().name()));
 
@@ -61,7 +65,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                             null,
                             authorities
                     );
-                    authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                    authToken.setDetails(new AuthenticationOrigin(userId, version.longValue(), generation));
                     SecurityContextHolder.getContext().setAuthentication(authToken);
                 }
             } catch (JwtException | IllegalArgumentException invalidToken) {

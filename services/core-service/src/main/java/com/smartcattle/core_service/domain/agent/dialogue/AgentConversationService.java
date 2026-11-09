@@ -14,6 +14,7 @@ import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.common.tenant.TenantAccessPolicy;
 import com.smartcattle.core_service.common.paging.PageResponse;
 import com.smartcattle.core_service.common.command.FarmCommandGuard;
+import com.smartcattle.core_service.domain.farm.spi.FarmSubscriptionAccess;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.ConversationTitleRequest;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.ConversationSummary;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.Conversation;
@@ -56,6 +57,7 @@ public class AgentConversationService {
     private final AgentAdviceSourcePolicy adviceSources;
     private final AiInvocationCoordinator invocations;
     private final FarmCommandGuard commandGuard;
+    private final FarmSubscriptionAccess farmLifecycle;
 
     @Transactional
     public ConversationSummary rename(UUID farmId, UUID id, ConversationTitleRequest request) {
@@ -65,7 +67,8 @@ public class AgentConversationService {
 
     @Transactional
     public Conversation create(UUID farmId) {
-        UUID actorId = user(farmId);
+        UUID actorId = commandGuard.lock(farmId, false);
+        farmLifecycle.requireWriteAdmission(farmId);
         features.requireCapability(farmId, Capability.AI_AGENT);
         return conversations.create(farmId, actorId);
     }

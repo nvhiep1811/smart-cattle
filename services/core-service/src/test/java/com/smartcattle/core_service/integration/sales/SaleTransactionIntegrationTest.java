@@ -3,6 +3,11 @@ package com.smartcattle.core_service.integration.sales;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.AfterAll;
+import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -26,11 +31,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.mockito.Mockito.doAnswer;
 
-@SpringBootTest(properties={"spring.flyway.default-schema=phase2a2_sales_verify",
-        "spring.jpa.properties.hibernate.default_schema=phase2a2_sales_verify",
-        "spring.datasource.hikari.schema=phase2a2_sales_verify","spring.data.redis.database=15"})
+@SpringBootTest(properties="spring.data.redis.database=15")
 @AutoConfigureMockMvc
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class SaleTransactionIntegrationTest {
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+    @DynamicPropertySource static void schema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+    @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
@@ -94,7 +101,8 @@ class SaleTransactionIntegrationTest {
                 .isLessThanOrEqualTo(singleReads + 4);
     }
     Actor owner() throws Exception {
-        assertThat(jdbc.queryForObject("select current_schema()",String.class)).isEqualTo("phase2a2_sales_verify");
+        assertThat(jdbc.queryForObject("select current_database()",String.class)).isEqualTo("smartcattle_test");
+        assertThat(jdbc.queryForObject("select current_schema()",String.class)).matches("agent_quota_it_[a-f0-9]{32}");
         String n="sale_"+UUID.randomUUID().toString().replace("-","");
         var data=call(post("/test/farms").with(r->{r.setRemoteAddr(n);return r;}),
                 Map.of("username",n,"email",n+"@example.test","password","StrongPass!123","farmName",n),201);

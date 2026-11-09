@@ -1,7 +1,6 @@
 package com.smartcattle.core_service.integration.subscription;
 
-import com.smartcattle.core_service.common.tenant.TenantAccessPolicy;
-import com.smartcattle.core_service.common.command.FarmCommandGuard;
+import com.smartcattle.core_service.domain.farm.api.FarmBillingAccess;
 import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest;
 import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest.Operation;
 import com.smartcattle.core_service.domain.subscription.dto.ServicePlanDto;
@@ -31,18 +30,17 @@ import static org.mockito.Mockito.when;
 
 class SubscriptionOrderTimingTest {
     @Test void preparationLifetimeStartsAfterCatalogLockReturns() throws Exception {
-        var access = mock(TenantAccessPolicy.class);
+        var access = mock(FarmBillingAccess.class);
         var orders = mock(SubscriptionOrderRepository.class);
         var subscriptions = mock(SubscriptionReadRepository.class);
         var cancellations = mock(SubscriptionCancellationRepository.class);
         var policies = mock(PlanPolicyRepository.class);
-        var guard = mock(FarmCommandGuard.class);
-        var service = new SubscriptionOrderService(access, orders, subscriptions, cancellations, policies, guard);
+        var service = new SubscriptionOrderService(access, orders, subscriptions, cancellations, policies);
         ReflectionTestUtils.setField(service, "preparationMinutes", 15);
         UUID farm = UUID.randomUUID(); UUID plan = UUID.randomUUID(); UUID user = UUID.randomUUID();
         when(policies.requireSnapshot(plan)).thenReturn(new PolicySnapshot(plan, 1,
                 new EntitlementPolicy(1, Set.of(), new PolicyLimits(null, null))));
-        when(guard.lock(farm, true)).thenReturn(user);
+        when(access.lock(farm)).thenReturn(user);
         when(orders.findByKey(eq(farm), eq(user), eq("timing"), any())).thenReturn(Optional.empty());
         when(subscriptions.findActive(eq(farm), any())).thenReturn(Optional.empty());
         when(cancellations.scheduledChanges(farm)).thenReturn(List.of());

@@ -147,6 +147,26 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
     private JsonNode propose(UUID key, Map<String, Object> arguments) {
         return tool("care_schedule.propose_create", Map.of("idempotencyKey", key.toString(), "arguments", arguments), false);
     }
+
+    @Test void readOnlyFarmKeepsMcpProposalReplayAndStatusButCannotCreateNewProposal() {
+        UUID key = UUID.randomUUID();
+        var arguments = care("Previously accepted proposal");
+        var accepted = propose(key, arguments);
+        new TransactionTemplate(transactions).executeWithoutResult(tx -> {
+            tx.setRollbackOnly(); // Restore the policy singleton even if an assertion fails.
+            jdbc.update("""
+                    UPDATE onboarding_policy_cutovers SET phase='ACTIVE',cutoff_at=CURRENT_TIMESTAMP,manifest_sha256=?,
+                        captured_farm_count=0,activated_at=CURRENT_TIMESTAMP WHERE singleton
+                    """, "c".repeat(64));
+            assertThat(propose(key, arguments).path("proposalId").asString()).isEqualTo(accepted.path("proposalId").asString());
+            tool("proposal.get_status", Map.of("proposalId", accepted.path("proposalId").asString()), false);
+            var denied = tool("care_schedule.propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(),
+                    "arguments", care("New unpaid proposal")), true);
+            assertThat(denied.path("code").asString()).isEqualTo("SUBSCRIPTION_REQUIRED");
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_action_proposals WHERE farm_id=?", Integer.class, actor.farm())).isEqualTo(1);
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM care_schedules WHERE farm_id=?", Integer.class, actor.farm())).isZero();
+        });
+    }
     private ResultActions perform(MockHttpServletRequestBuilder request) throws Exception {
         return mvc.perform(request.with(servlet -> {
             servlet.setRemoteAddr(browserFixture.remoteAddress());

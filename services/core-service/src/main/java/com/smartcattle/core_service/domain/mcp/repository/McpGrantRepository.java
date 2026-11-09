@@ -21,7 +21,7 @@ public class McpGrantRepository {
     public Optional<Grant> find(UUID id) {
         if (id == null) return Optional.empty();
         return jdbc.query("""
-                SELECT id,user_id,farm_id,client_id,scopes,user_token_version,created_at,expires_at,revoked_at
+                SELECT id,user_id,farm_id,client_id,scopes,user_token_version,created_at,expires_at,revoked_at,authentication_generation
                 FROM mcp_grants WHERE id=?
                 """, (rs, row) -> {
             Timestamp revoked = rs.getTimestamp("revoked_at");
@@ -29,18 +29,18 @@ public class McpGrantRepository {
                     rs.getObject("farm_id", UUID.class), rs.getString("client_id"),
                     Set.of(rs.getString("scopes").split(" ")), rs.getLong("user_token_version"),
                     rs.getTimestamp("created_at").toInstant(), rs.getTimestamp("expires_at").toInstant(),
-                    revoked == null ? null : revoked.toInstant());
+                    revoked == null ? null : revoked.toInstant(), rs.getLong("authentication_generation"));
         }, id).stream().findFirst();
     }
     /** Internal consent persistence. Caller must validate authenticated consent before invoking. */
     public void insert(Grant grant) {
         jdbc.update("""
-                INSERT INTO mcp_grants(id,user_id,farm_id,client_id,scopes,user_token_version,created_at,expires_at,revoked_at)
-                VALUES (?,?,?,?,?,?,?,?,?)
+                INSERT INTO mcp_grants(id,user_id,farm_id,client_id,scopes,user_token_version,created_at,expires_at,revoked_at,authentication_generation)
+                VALUES (?,?,?,?,?,?,?,?,?,?)
                 """, grant.id(), grant.userId(), grant.farmId(), grant.clientId(),
                 String.join(" ", grant.scopes().stream().sorted().toList()), grant.userTokenVersion(),
                 Timestamp.from(grant.createdAt()), Timestamp.from(grant.expiresAt()),
-                grant.revokedAt() == null ? null : Timestamp.from(grant.revokedAt()));
+                grant.revokedAt() == null ? null : Timestamp.from(grant.revokedAt()), grant.authenticationGeneration());
     }
     public boolean revoke(UUID id, UUID actorId, Instant revokedAt) {
         return jdbc.update("UPDATE mcp_grants SET revoked_at=? WHERE id=? AND user_id=? AND revoked_at IS NULL",

@@ -211,7 +211,8 @@ class MultiFarmCreationIntegrationTest extends MultiFarmTestFixture {
                 SELECT column_name FROM information_schema.columns
                 WHERE table_schema=current_schema() AND table_name='farm_creation_receipts'
                 """, String.class)).containsExactlyInAnyOrder("user_id", "command_key", "request_hash",
-                "authorizing_farm_id", "farm_id", "membership_id", "created_at");
+                "authorizing_farm_id", "farm_id", "membership_id", "created_at", "fingerprint_version",
+                "initial_farm_status", "initial_access_state");
         assertThatThrownBy(() -> jdbc.update("DELETE FROM farm_creation_receipts WHERE user_id=?", actor.user()))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }

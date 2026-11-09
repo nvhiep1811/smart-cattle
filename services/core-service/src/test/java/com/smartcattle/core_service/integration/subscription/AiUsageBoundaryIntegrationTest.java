@@ -6,6 +6,7 @@ import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementPolicyCodec;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementResolver;
+import com.smartcattle.core_service.domain.subscription.repository.OwnerFreeAllocationRepository;
 import com.smartcattle.core_service.domain.subscription.entitlement.SubscriptionPolicyProperties;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.EnforcementMode;
 import com.smartcattle.core_service.domain.subscription.usage.AiQuotaResolver;
@@ -36,6 +37,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class AiUsageBoundaryIntegrationTest extends AiUsageTestDatabase {
+    @Test void membershipSessionRevocationPreventsAdmissionAndCompletionWithoutRevokingTheAccount() {
+        var handle = ((Accepted) usage.admit(request(owner, key()))).handle();
+        usage.dispatch(handle);
+        jdbc.update("UPDATE farm_memberships SET required_after_authentication_generation=0 WHERE farm_id=? AND user_id=?", farm, owner);
+        assertThatThrownBy(() -> usage.complete(handle, () -> new AiCompletion<>("reply", writeAssistant(handle, conversation))))
+                .isInstanceOf(AppException.class);
+        assertThatThrownBy(() -> usage.admit(request(owner, key()))).isInstanceOf(AppException.class);
+        assertThat(counter("used")).isZero();
+        assertThat(counter("reserved")).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_messages WHERE farm_id=?", Long.class, farm)).isZero();
+        assertThat(jdbc.queryForObject("SELECT token_version FROM users WHERE id=?", Long.class, owner)).isZero();
+    }
     @Test void uppercaseAndLowercaseUuidRetryReserveOnlyOneUnit() {
         String key = key(); usage.admit(request(owner, key));
         assertThat(usage.admit(request(owner, key.toUpperCase(Locale.ROOT)))).isInstanceOf(Pending.class);
@@ -156,8 +169,8 @@ class AiUsageBoundaryIntegrationTest extends AiUsageTestDatabase {
         var commits = new AmbiguousCommitManager(new DataSourceTransactionManager(jdbc.getDataSource()));
         var codec = new EntitlementPolicyCodec();
         usage = new AiUsageService(new AiUsageRepository(jdbc, codec),
-                new AiQuotaResolver(new EntitlementResolver(jdbc, codec)), new SubscriptionPolicyProperties(EnforcementMode.ENFORCE),
-                new AiUsageProperties(Duration.ofMinutes(15), Duration.ofMinutes(1), 100, 10), clock, metrics, commits);
+                new AiQuotaResolver(new EntitlementResolver(jdbc, codec, new OwnerFreeAllocationRepository(jdbc))), new SubscriptionPolicyProperties(EnforcementMode.ENFORCE),
+                new AiUsageProperties(Duration.ofMinutes(15), Duration.ofMinutes(1), 100, 10), clock, metrics, commits, membershipSessions());
         return commits;
     }
 

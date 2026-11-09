@@ -4,6 +4,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.auth.entity.User;
+import com.smartcattle.core_service.domain.auth.api.AuthenticationOrigin;
+import com.smartcattle.core_service.domain.auth.repository.AuthenticationOriginRepository;
+import com.smartcattle.core_service.domain.auth.service.AuthenticatedSessionOriginService;
+import com.smartcattle.core_service.domain.farm.api.MembershipSessionAccess;
 import com.smartcattle.core_service.domain.diagnosis.api.DiagnosisDtos.PreviewResponse;
 import com.smartcattle.core_service.domain.diagnosis.cleanup.DiagnosisImageCleanupRepository;
 import com.smartcattle.core_service.domain.diagnosis.image.DiagnosisImageReadRepository;
@@ -80,6 +84,7 @@ class FarmDiagnosisRemainingSqlExtractionDiagnosisTest {
             WHERE d.farm_id=? AND d.id=? AND m.status='ACTIVE' AND f.status='ACTIVE' AND u.enabled=true
                 AND m.farm_role IN ('FARM_OWNER','FIELD_WORKER')
                 AND u.token_version=?
+                AND (m.required_after_authentication_generation IS NULL OR m.required_after_authentication_generation<?)
             """;
     private static final String CAS_SQL = """
             UPDATE diagnosis_previews SET state=?,version=?,attempt_token=?,lease_expires_at=?,diagnosis_id=?
@@ -108,25 +113,27 @@ class FarmDiagnosisRemainingSqlExtractionDiagnosisTest {
 
     @Test void imageGrantAndRecheckPinTheOriginallyAuthenticatedTokenVersion() {
         User actor = User.builder().id(ACTOR).tokenVersion(7L).build();
-        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(actor, "unused", List.of()));
+        var authentication = new UsernamePasswordAuthenticationToken(actor, "unused", List.of());
+        authentication.setDetails(new AuthenticationOrigin(ACTOR, 7L, 3L));
+        SecurityContextHolder.getContext().setAuthentication(authentication);
         jdbc.images = List.of(new ImageRow("key", "image/png"));
 
         var target = reads().authorize(FARM, PREVIEW);
         actor.setTokenVersion(8L);
         reads().recheck(target);
 
-        assertThat(jdbc.calls).containsExactly(call(IMAGE_SQL, ACTOR, FARM, PREVIEW, 7L),
-                call(IMAGE_SQL, ACTOR, FARM, PREVIEW, 7L));
+        assertThat(jdbc.calls).containsExactly(call(IMAGE_SQL, ACTOR, FARM, PREVIEW, 7L, 3L),
+                call(IMAGE_SQL, ACTOR, FARM, PREVIEW, 7L, 3L));
     }
 
     @Test void imageGrantKeepsTenantActorParametersRolePredicateAndPositionalRowMapping() {
         authenticate();
         jdbc.images = List.of(new ImageRow("first-key", "image/png"), new ImageRow("second-key", "image/jpeg"));
         var target = reads().authorize(FARM, PREVIEW);
-        assertThat(target).isEqualTo(new DiagnosisImageReadService.ReadTarget(ACTOR, FARM, PREVIEW, "first-key", "image/png", 0L));
-        assertThat(jdbc.calls).containsExactly(call(IMAGE_SQL, ACTOR, FARM, PREVIEW, 0L));
+        assertThat(target).isEqualTo(new DiagnosisImageReadService.ReadTarget(ACTOR, FARM, PREVIEW, "first-key", "image/png", 0L, 0L));
+        assertThat(jdbc.calls).containsExactly(call(IMAGE_SQL, ACTOR, FARM, PREVIEW, 0L, 0L));
         reads().recheck(target);
-        assertThat(jdbc.calls).containsExactly(call(IMAGE_SQL, ACTOR, FARM, PREVIEW, 0L), call(IMAGE_SQL, ACTOR, FARM, PREVIEW, 0L));
+        assertThat(jdbc.calls).containsExactly(call(IMAGE_SQL, ACTOR, FARM, PREVIEW, 0L, 0L), call(IMAGE_SQL, ACTOR, FARM, PREVIEW, 0L, 0L));
     }
 
     @Test void imageRecheckRejectsRevocationAndChangedImageOrMediaType() {
@@ -284,11 +291,14 @@ class FarmDiagnosisRemainingSqlExtractionDiagnosisTest {
         return handle;
     }
 
-    private DiagnosisImageReadService reads() { return new DiagnosisImageReadService(new DiagnosisImageReadRepository(jdbc)); }
+    private DiagnosisImageReadService reads() {
+        return new DiagnosisImageReadService(new DiagnosisImageReadRepository(jdbc),
+                new AuthenticatedSessionOriginService(new AuthenticationOriginRepository(jdbc)));
+    }
 
     private DiagnosisPersistenceService persistence(Clock clock) {
         return new DiagnosisPersistenceService(new DiagnosisPersistenceQueryRepository(jdbc), previews, records,
-                new DiagnosisImageCleanupRepository(jdbc), usage, clock);
+                new DiagnosisImageCleanupRepository(jdbc), usage, clock, mock(MembershipSessionAccess.class));
     }
 
     private DiagnosisPreview saving() {

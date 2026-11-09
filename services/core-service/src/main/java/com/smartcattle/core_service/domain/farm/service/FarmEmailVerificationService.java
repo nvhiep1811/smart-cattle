@@ -12,6 +12,7 @@ import com.smartcattle.core_service.domain.farm.entity.Farm;
 import com.smartcattle.core_service.domain.farm.entity.FarmMembership;
 import com.smartcattle.core_service.domain.farm.entity.FarmRole;
 import com.smartcattle.core_service.domain.farm.spi.FarmSubscriptionEnrollment;
+import com.smartcattle.core_service.domain.farm.spi.FarmFreeEligibility;
 import com.smartcattle.core_service.domain.farm.repository.FarmMembershipRepository;
 import com.smartcattle.core_service.domain.farm.repository.FarmRegistrationDraftRepository;
 import com.smartcattle.core_service.domain.farm.repository.FarmRepository;
@@ -57,6 +58,7 @@ public class FarmEmailVerificationService {
     private final FarmRepository farms;
     private final FarmMembershipRepository memberships;
     private final FarmSubscriptionEnrollment subscriptions;
+    private final FarmFreeEligibility free;
     private final CountryCodePolicy countries;
     private final ProvinceService provinces;
     private final VerifiedAccountSessions sessions;
@@ -110,6 +112,8 @@ public class FarmEmailVerificationService {
             throw new AppException(ErrorCode.INVALID_INPUT, "Invalid verification token");
         if (accounts.usernameExists(draft.username()) || accounts.emailExists(draft.email()))
             throw new AppException(ErrorCode.INVALID_INPUT, "Registration is no longer available");
+        // Legacy links remain valid, but cannot cross the cutover snapshot without the allocation policy.
+        boolean accountPolicy = free.lockCreationPolicy();
         User user = accounts.createVerified(draft.username(), draft.email(), draft.passwordHash(), draft.displayName());
         Farm farm = new Farm();
         farm.setName(draft.farmName());
@@ -123,6 +127,7 @@ public class FarmEmailVerificationService {
         membership.setFarmRole(FarmRole.FARM_OWNER);
         memberships.saveAndFlush(membership);
         drafts.recordProfile(farm.getId(), user.getId(), draft.profile(), now);
+        if (accountPolicy) free.claim(user.getId(), farm.getId());
         subscriptions.enroll(farm.getId());
         outbox.cancel(draft.emailKey());
         drafts.delete(draft.id());

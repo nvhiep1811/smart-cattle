@@ -18,8 +18,10 @@ info:
     dùng cùng dữ liệu và công thức ADG của lịch sử cân.
     Subscription checkout sử dụng PayOS khi merchant configuration được bật; webhook và settlement
     không được xem là thao tác từ trình duyệt và không thay thế xác minh server-side.
-    Khi tính năng được bật, chủ trại đã xác minh email có thể tạo thêm trang trại qua POST /farms,
-    theo giới hạn sở hữu do operator cấu hình (mặc định 5, tính cả trại bị tạm khóa).
+    Account-only signup is opt-in; verified self-registered accounts can explore with no memberships.
+    After the reviewed account-policy cutover, POST /farms creates a first/additional farm without a source farm:
+    one durable Free allocation per Owner, otherwise pending paid activation. Worker-origin accounts
+    require a separately registered Owner account. Default ownership cap 5 includes pending/stopped farms.
     This root indexes all implemented Core Service application routes. Domain Path Items are stored
     in adjacent OpenAPI files and resolved through relative references. Framework-provided API
     documentation and operational endpoints are outside this application contract.
@@ -78,6 +80,26 @@ tags:
 security:
   - bearerAuth: []
 paths:
+  /auth/registrations:
+    $ref: './openapi-account-farm-onboarding-v1.yaml#/paths/~1auth~1registrations'
+  /auth/registrations/verify:
+    $ref: './openapi-account-farm-onboarding-v1.yaml#/paths/~1auth~1registrations~1verify'
+  /auth/registrations/resend:
+    $ref: './openapi-account-farm-onboarding-v1.yaml#/paths/~1auth~1registrations~1resend'
+  /account/onboarding:
+    $ref: './openapi-account-farm-onboarding-v1.yaml#/paths/~1account~1onboarding'
+  /farms/{farmId}/setup:
+    $ref: './openapi-account-farm-onboarding-v1.yaml#/paths/~1farms~1{farmId}~1setup'
+  /farms/{farmId}/worker-invitations:
+    $ref: './openapi-account-farm-onboarding-v1.yaml#/paths/~1farms~1{farmId}~1worker-invitations'
+  /farms/{farmId}/worker-invitations/{invitationId}:
+    $ref: './openapi-account-farm-onboarding-v1.yaml#/paths/~1farms~1{farmId}~1worker-invitations~1{invitationId}'
+  /account/worker-invitations:
+    $ref: './openapi-account-farm-onboarding-v1.yaml#/paths/~1account~1worker-invitations'
+  /account/worker-invitations/accept:
+    $ref: './openapi-account-farm-onboarding-v1.yaml#/paths/~1account~1worker-invitations~1accept'
+  /account/worker-invitations/{invitationId}/decline:
+    $ref: './openapi-account-farm-onboarding-v1.yaml#/paths/~1account~1worker-invitations~1{invitationId}~1decline'
   /agent/conversations/{id}/delegated-action-drafts:
     $ref: './openapi-delegated-proposals-v1.yaml#/paths/~1agent~1conversations~1{id}~1delegated-action-drafts'
   /agent/conversations/{id}/delegated-action-proposals:
@@ -493,8 +515,8 @@ paths:
       tags: [Farms]
       operationId: onboardFarm
       security: []
-      summary: Start farm registration with email verification
-      description: Stores a pending draft for up to 7 days and queues a 24-hour verification link. No user, farm, membership, subscription or session is created before verification. No paid-plan selection.
+      summary: Legacy combined farm registration adapter
+      description: Stores a pending draft for up to 7 days with a 24-hour link. New FE uses /auth/registrations. Legacy confirmation retains the original consent and uses the same durable allocation policy after cutover, never a separate Free grant. No user/farm before verification.
       requestBody:
         required: true
         content:
@@ -520,7 +542,7 @@ paths:
       operationId: confirmFarmEmail
       security: []
       summary: Consume the single-use email token and complete farm registration
-      description: Token expires after 24 hours. On success, the user, farm, owner membership and default subscription are committed together, then a session is returned.
+      description: Legacy single-use link, 24-hour token. Creates the originally agreed account/farm under the shared allocation policy atomically. Does not attach to or reset an existing identity. New account-only registration uses /auth/registrations/verify.
       requestBody:
         required: true
         content:
@@ -905,18 +927,23 @@ paths:
   /farms:
     post:
       tags: [Farms]
-      operationId: createAdditionalFarm
-      summary: Create an isolated additional farm for an existing verified Owner
+      operationId: createFarmForAccount
+      summary: Create an isolated first or additional farm for an eligible account
       description: |
-        Opt-in FARM_CREATION_ENABLED; disabled by default. X-Farm-Id identifies an existing
-        ACTIVE farm with the caller's ACTIVE FARM_OWNER membership, never the farm being created.
-        Enabled, email-verified ordinary accounts only; Worker and SUPER_ADMIN are denied.
+        Opt-in FARM_CREATION_ENABLED; disabled by default. After reviewed cutover, also requires
+        ACCOUNT_ONBOARDING_ENABLED and verified REGISTRATION proof or frozen legacy Owner inventory.
+        No source farm is required. Optional X-Farm-Id must still be an owned selectable farm.
+        Worker-origin accounts (including EMAIL-activated ones) and SUPER_ADMIN cannot create owned farms.
+        Before cutover, the legacy adapter still requires an ACTIVE owned source farm and AUTO activation.
         Default ownership cap is 5, configurable; suspended/closed farms and disabled Owner
         memberships still count. Existing data above the cap remains accessible under normal rights.
-        Creates the farm, Owner membership, DEFAULT subscription and immutable receipt atomically.
+        Creates farm, Owner membership and immutable receipt atomically. AUTO chooses eligible Free,
+        otherwise PENDING_ACTIVATION/PENDING_PAYMENT. Explicit FREE with no allocation returns 409;
+        PAID preserves any unused Free allocation. Only a proved Free farm gets DEFAULT enrollment.
+        Pending paid farms have Owner setup/billing access only until verified settlement activates them.
         No source data, staff, paid subscription, AI credentials, usage, MCP grants or devices are copied.
         Canonical UUID Idempotency-Key is scoped to the account across source farms. Successful replay
-        returns the same IDs with 201 after checking current source/result farm rights, even at the cap.
+        returns the original IDs/state snapshot with 201 after checking current result/optional source rights, even at the cap.
         Same key with a different normalized body is CONFLICT; after 90 days the key remains consumed
         and returns IDEMPOTENCY_REPLAY_EXPIRED. Failed transactions do not consume the key.
         Default body limit 16 KiB; unknown properties, non-string field values and controls are rejected.
@@ -924,7 +951,7 @@ paths:
       parameters:
         - name: X-Farm-Id
           in: header
-          required: true
+          required: false
           schema: {type: string, format: uuid}
         - name: Idempotency-Key
           in: header
@@ -946,8 +973,8 @@ paths:
               schema: {$ref: './openapi-multi-farm-v1.yaml#/components/schemas/FarmCreationEnvelope'}
         '400': {description: INVALID_INPUT; malformed or missing header, invalid body/location}
         '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {description: FORBIDDEN; Owner verification or current source/result farm access failed}
-        '409': {description: 'FARM_OWNERSHIP_LIMIT_EXCEEDED, CONFLICT or IDEMPOTENCY_REPLAY_EXPIRED; do not blindly retry with a new key'}
+        '403': {description: FORBIDDEN, OWNER_ACCOUNT_REQUIRED or FARM_REAUTHENTICATION_REQUIRED; current account/farm authority failed}
+        '409': {description: 'FREE_ALLOCATION_UNAVAILABLE, FARM_OWNERSHIP_LIMIT_EXCEEDED, CONFLICT or IDEMPOTENCY_REPLAY_EXPIRED; do not blindly retry with a new key'}
         '413': {description: REQUEST_TOO_LARGE; creation body exceeds configured small JSON limit}
         '429': {$ref: '#/components/responses/TooManyRequests'}
         '503': {description: SERVICE_UNAVAILABLE; feature disabled, Redis unavailable or DEFAULT enrollment unsafe/unavailable}
@@ -2341,7 +2368,7 @@ components:
           $ref: '#/components/schemas/User'
     User:
       type: object
-      required: [id, username, email, platformRole, hasPasskey]
+      required: [id, username, platformRole, hasPasskey, memberships]
       properties:
         id:
           type: string
@@ -2349,7 +2376,7 @@ components:
         username:
           type: string
         email:
-          type: string
+          type: [string, 'null']
           format: email
         displayName:
           type: string
@@ -2365,21 +2392,25 @@ components:
           description: Language picked in the apps; absent until the person picks one (clients then use the device language).
         memberships:
           type: array
+          description: May be empty for a verified account still exploring; not an authentication failure.
           items:
             $ref: '#/components/schemas/FarmMembershipSummary'
     FarmMembershipSummary:
       type: object
-      required: [farmId, role, status]
+      required: [id, farmId, farmName, role, status, farmStatus]
       properties:
+        id: {type: string, format: uuid}
         farmId:
           type: string
           format: uuid
+        farmName: {type: string}
         role:
           type: string
           enum: [FARM_OWNER, FIELD_WORKER]
         status:
           type: string
           enum: [ACTIVE, DISABLED]
+        farmStatus: {type: string, enum: [ACTIVE, PENDING_ACTIVATION, SUSPENDED, CLOSED]}
     Farm:
       type: object
       required: [id, name, status, countryCode, provinceCode]
@@ -2402,7 +2433,7 @@ components:
           format: date-time
         status:
           type: string
-          enum: [ACTIVE, SUSPENDED, CLOSED]
+          enum: [ACTIVE, PENDING_ACTIVATION, SUSPENDED, CLOSED]
     UpdateFarmRequest:
       type: object
       minProperties: 1

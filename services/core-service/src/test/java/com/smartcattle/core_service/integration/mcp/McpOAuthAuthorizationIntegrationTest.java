@@ -346,6 +346,40 @@ class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabas
         jdbc.update("UPDATE mcp_grants SET revoked_at=now() WHERE id=?", codec.decode(token).grantId());
         perform(rpcRequest(token, "tools/list", Map.of())).andExpect(status().isUnauthorized());
     }
+
+    @Test void membershipCutoffPinsBrowserConsentAndMcpGrantUntilAFreshCredentialLogin() throws Exception {
+        membershipInAllowedFarm();
+        var oldBrowser = login();
+        String oldToken = exchange(authorize(oldBrowser, ALLOWED_FARM), RESOURCE, 200);
+        long origin = jdbc.queryForObject("SELECT authentication_generation FROM users WHERE id=?", Long.class, actor.user());
+        assertThat(jdbc.queryForObject("SELECT authentication_generation FROM mcp_grants WHERE id=?", Long.class,
+                codec.decode(oldToken).grantId())).isEqualTo(origin);
+        jdbc.update("""
+                UPDATE farm_memberships SET required_after_authentication_generation=?,version=version+1
+                WHERE farm_id=? AND user_id=?
+                """, origin, ALLOWED_FARM, actor.user());
+        perform(rpcRequest(oldToken, "tools/list", Map.of())).andExpect(status().isForbidden());
+        String staleState = consentState(oldBrowser, RESOURCE, "S256");
+        perform(post("/mcp/consent").session(oldBrowser.session())
+                .param(oldBrowser.csrf().getParameterName(), oldBrowser.csrf().getToken())
+                .param("state", staleState).param("client_id", CLIENT).param("farmId", ALLOWED_FARM.toString())
+                .param("decision", "approve")).andExpect(status().isForbidden());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM mcp_grants WHERE user_id=?", Long.class, actor.user())).isEqualTo(1);
+
+        var freshBrowser = login();
+        String freshToken = exchange(authorize(freshBrowser, ALLOWED_FARM), RESOURCE, 200);
+        assertThat(jdbc.queryForObject("SELECT authentication_generation FROM mcp_grants WHERE id=?", Long.class,
+                codec.decode(freshToken).grantId())).isGreaterThan(origin);
+        assertThat(rpc(freshToken, "tools/list", Map.of()).path("result").isMissingNode()).isFalse();
+        perform(rpcRequest(oldToken, "tools/list", Map.of())).andExpect(status().isForbidden());
+        // A login on another device does not upgrade the old browser's consent origin.
+        perform(post("/mcp/consent").session(oldBrowser.session())
+                .param(oldBrowser.csrf().getParameterName(), oldBrowser.csrf().getToken())
+                .param("state", staleState).param("client_id", CLIENT).param("farmId", ALLOWED_FARM.toString())
+                .param("decision", "approve")).andExpect(status().isForbidden());
+        assertThat(counter("used")).isZero();
+        verifyNoInteractions(planner, drafts, generator);
+    }
     @Test void applicationJwtAndBrowserCookieCannotAuthenticateMcpAndItsMetadataIsPublic() throws Exception {
         perform(rpcRequest(null, "tools/list", Map.of())).andExpect(status().isUnauthorized())
                 .andExpect(header().string("WWW-Authenticate", org.hamcrest.Matchers.containsString("resource_metadata=")));

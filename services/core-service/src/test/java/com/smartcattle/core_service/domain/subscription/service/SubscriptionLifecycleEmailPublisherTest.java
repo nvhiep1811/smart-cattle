@@ -5,6 +5,7 @@ import com.smartcattle.core_service.integration.email.EmailProperties;
 import com.smartcattle.core_service.integration.email.EmailTemplateRequest;
 import com.smartcattle.core_service.integration.email.EmailTemplateRenderer;
 import com.smartcattle.core_service.domain.subscription.repository.SubscriptionEmailRepository;
+import com.smartcattle.core_service.domain.subscription.repository.OwnerFreeAllocationRepository;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -30,7 +31,8 @@ class SubscriptionLifecycleEmailPublisherTest {
         doAnswer(call -> { captured[0] = call.getArgument(1); return UUID.randomUUID(); })
                 .when(outbox).enqueue(anyString(), any());
         var publisher = new SubscriptionLifecycleEmailPublisher(repository, outbox,
-                new EmailProperties("smtp", "fixture@example.test", "help@example.test", null, "vi", null));
+                new EmailProperties("smtp", "fixture@example.test", "help@example.test", null, "vi", null),
+                mock(OwnerFreeAllocationRepository.class));
         var renderer = new EmailTemplateRenderer(Locale.forLanguageTag("vi"));
         Instant effectiveAt = Instant.parse("2026-10-08T10:00:00Z");
         UUID farmId = UUID.randomUUID();

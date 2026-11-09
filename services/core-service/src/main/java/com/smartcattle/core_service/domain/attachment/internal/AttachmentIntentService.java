@@ -10,6 +10,9 @@ import com.smartcattle.core_service.domain.attachment.api.AttachmentDtos.Metadat
 import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.Caller;
 import com.smartcattle.core_service.domain.attachment.internal.AttachmentModels.Manifest;
 import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.State;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.Purpose;
+import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.Scope;
+import com.smartcattle.core_service.domain.farm.spi.FarmSubscriptionAccess;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.text.Normalizer;
@@ -32,6 +35,7 @@ public class AttachmentIntentService {
     private final AttachmentAuthorizer authorizer;
     private final AttachmentRepository repository;
     private final ObjectMapper json;
+    private final FarmSubscriptionAccess lifecycle;
 
     @Transactional
     public DraftView createDraft(Caller caller, String key, DraftRequest request) {
@@ -46,6 +50,7 @@ public class AttachmentIntentService {
             return new DraftView(draft.id(), draft.expiresAt());
         }
         // Same global lock as intent reservation: actor bounds cannot multiply across farms.
+        requireNewIntent(scope);
         repository.lockCapacity(scope.farmId());
         var draft = repository.insertDraft(scope.farmId(), caller.userId(), request.purpose(), Instant.now().plus(TTL));
         repository.saveReceipt(scope.farmId(), caller.userId(), "DRAFT", key, hash, draft.id());
@@ -63,6 +68,7 @@ public class AttachmentIntentService {
             requireSame(receipt.get().requestHash(), hash);
             return metadata(repository.find(receipt.get().resultId(), false).orElseThrow());
         }
+        requireNewIntent(scope);
         repository.lockCapacity(scope.farmId());
         repository.reserve(scope, request.expectedBytes(), properties);
         Instant expires = Instant.now().plus(TTL);
@@ -132,5 +138,13 @@ public class AttachmentIntentService {
     }
     private void requireEnabled() {
         if (!properties.enabled()) throw new AppException(ErrorCode.SERVICE_UNAVAILABLE, "Attachments are disabled");
+    }
+
+    private void requireNewIntent(Scope scope) {
+        Purpose purpose = scope.purpose();
+        // Support is available in READ_ONLY; this enum is derived from the authorized real parent/draft.
+        if (purpose == Purpose.SUPPORT_CONVERSATION_CREATE || purpose == Purpose.SUPPORT_TICKET_CREATE
+                || purpose == Purpose.SUPPORT_CONVERSATION_MESSAGE || purpose == Purpose.SUPPORT_TICKET_MESSAGE) return;
+        lifecycle.requireWriteAdmission(scope.farmId());
     }
 }

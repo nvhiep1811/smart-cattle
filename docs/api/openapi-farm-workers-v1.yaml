@@ -88,11 +88,11 @@ paths:
       description: >-
         farmDisplayName and expectedVersion are always required. With only those two keys it
         changes only this FIELD_WORKER membership's farmDisplayName, never the shared
-        account displayName, credentials or role. Adding any profile key (displayName, phone,
+        account displayName, credentials or role. Adding any profile key (phone,
         gender, birthDate, employmentType, startDate, endDate, barnIds, emergencyName,
         emergencyRelation, emergencyPhone) also replaces the whole profile and assigned barns:
-        omitted profile keys are cleared, except displayName, which when present renames the
-        account and when omitted keeps it. Unknown or foreign barns, or endDate before startDate,
+        omitted profile keys are cleared. displayName is rejected; use farmDisplayName for the local alias.
+        Unknown or foreign barns, or endDate before startDate,
         return 400; a phone already used by another worker of this farm returns 409; a worker
         who left cannot be assigned barns (409). A profile replace always increments the
         membership version and records UPDATE_PROFILE. Allowed for active, disabled and pending
@@ -106,6 +106,8 @@ paths:
         The alias alone does not change invitation, seats, sync scope or offline feed. Online-only.
         Rate limit 30 requests per minute per actor. Display fallback is
         farmDisplayName ?? displayName ?? username; status edits share the same version.
+        READ_ONLY rejects actual alias/employment/barn mutations with SUBSCRIPTION_REQUIRED (403);
+        a true current-version alias no-op is still readable without mutation.
       parameters:
         - {$ref: '#/components/parameters/FarmId'}
         - {$ref: '#/components/parameters/FarmHeader'}
@@ -122,7 +124,6 @@ paths:
                 value:
                   farmDisplayName: 'Anh Ba'
                   expectedVersion: 5
-                  displayName: 'Nguyễn Văn Ba'
                   phone: '0901234567'
                   employmentType: PERMANENT
                   startDate: '2026-03-01'
@@ -142,6 +143,8 @@ paths:
       summary: Disable or reactivate a farm worker membership (FARM_OWNER only)
       description: >-
         Does not disable the global account or remove other farm memberships.
+        Disabling revokes that membership's activation invitations, devices and old login origins;
+        enabling never resurrects an old bearer/refresh/MCP/browser origin. Fresh credential login is required.
         Disabled membership immediately fails tenant authorization and sync binding;
         the worker's global login can still succeed. A successful transition bumps
         the sync scope version and writes a farm-scoped audit event. Stale version
@@ -250,8 +253,12 @@ paths:
     post:
       tags: [Farm workers]
       operationId: signOutFarmWorker
-      summary: End every session and unbind every phone of the worker (FARM_OWNER only)
-      description: Revokes the membership's sync devices and all refresh tokens; the worker signs in again with their password.
+      summary: Require fresh authentication for this farm and revoke its worker device bindings (FARM_OWNER only)
+      description: |
+        Advances only this membership's authentication-origin cutoff and revokes only its Sync devices.
+        Does not change global tokenVersion/password/profile or revoke other farms. Old bearer/refresh/browser/MCP
+        origins fail this farm with FARM_REAUTHENTICATION_REQUIRED (403); refresh keeps its original origin.
+        Active membership is usable after a fresh credential login. Revoked Sync installation needs new binding/bootstrap.
       parameters:
         - {$ref: '#/components/parameters/FarmId'}
         - {$ref: '#/components/parameters/FarmHeader'}
@@ -268,9 +275,12 @@ paths:
       summary: Record that a worker left and close their access (FARM_OWNER only)
       description: >-
         Keeps history. Disables the membership, records date/reason/note, releases barns, revokes any
-        pending link or code and the membership's devices, ends sessions (unless the account still works
-        on another farm), and reassigns open standalone work tasks to `handoverMembershipId` when given.
+        pending activation link/code and the membership's devices/login origins, without revoking the shared account
+        even when this was its last farm. Reassigns open standalone work tasks to `handoverMembershipId` when given.
         Schedule-generated tasks follow their schedule; see `openScheduledTasks` in the summary.
+        This scoped security transition remains available in READ_ONLY, including only the departing
+        worker's existing standalone-task handover. Target/version/timing/overlap rules still apply;
+        ordinary task PATCH and worker-profile writes remain blocked. Task and access changes roll back together.
         Stale version or a worker who already left returns 409.
       parameters:
         - {$ref: '#/components/parameters/FarmId'}
@@ -301,10 +311,13 @@ paths:
     post:
       tags: [Farm workers]
       operationId: rehireFarmWorker
-      summary: Take back a worker who left (FARM_OWNER only)
+      deprecated: true
+      summary: Legacy direct rehire is refused; use an explicit REHIRE consent invitation
       description: >-
-        Reactivates the membership and clears the leaving record; same seat rules as reactivation.
-        A worker who never activated is then INVITE_EXPIRED and needs a new code or link.
+        Checks Owner authority and expectedVersion, then returns 409 CONFLICT without mutation.
+        Use POST /farms/{farmId}/worker-invitations with intent REHIRE, prior membershipId,
+        expectedVersion, reason and new startDate. The Worker must log in afresh and consent;
+        original membership/history remain, previous employment is snapshotted to audit.
       parameters:
         - {$ref: '#/components/parameters/FarmId'}
         - {$ref: '#/components/parameters/FarmHeader'}
@@ -320,7 +333,6 @@ paths:
               properties:
                 expectedVersion: {type: integer, format: int64, minimum: 0}
       responses:
-        '200': {$ref: '#/components/responses/WorkerSuccess'}
         '401': {$ref: './openapi-core-v1.yaml#/components/responses/Unauthorized'}
         '403': {$ref: './openapi-core-v1.yaml#/components/responses/Forbidden'}
         '404': {$ref: './openapi-core-v1.yaml#/components/responses/NotFound'}
@@ -520,7 +532,6 @@ components:
           maxLength: 150
           description: Explicit null clears the alias; non-null value is stripped and validated.
         expectedVersion: {type: integer, format: int64, minimum: 0, maximum: 9223372036854775807}
-        displayName: {type: string, nullable: true, maxLength: 150}
         phone: {type: string, nullable: true, maxLength: 20}
         gender: {type: string, nullable: true, enum: [MALE, FEMALE, OTHER]}
         birthDate: {type: string, nullable: true, format: date}

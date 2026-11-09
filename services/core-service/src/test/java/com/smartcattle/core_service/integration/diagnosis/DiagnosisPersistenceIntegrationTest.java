@@ -1,9 +1,13 @@
 package com.smartcattle.core_service.integration.diagnosis;
 
 import com.smartcattle.core_service.domain.diagnosis.api.DiagnosisPreview;
+import com.smartcattle.core_service.domain.diagnosis.api.DiagnosisDtos.DiagnosisRecordResponse;
 import com.smartcattle.core_service.domain.diagnosis.workflow.DiagnosisPersistenceService;
 import com.smartcattle.core_service.domain.diagnosis.workflow.DiagnosisPreviewRepository;
 import com.smartcattle.core_service.domain.diagnosis.workflow.DiagnosisRecordRepository;
+import com.smartcattle.core_service.domain.auth.repository.UserRepository;
+import com.smartcattle.core_service.domain.auth.service.JwtService;
+import com.smartcattle.core_service.domain.auth.api.AuthenticationOrigin;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -15,6 +19,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -49,6 +55,8 @@ class DiagnosisPersistenceIntegrationTest {
     @Autowired DiagnosisRecordRepository records;
     @Autowired DiagnosisPersistenceService persistence;
     @Autowired PlatformTransactionManager transactions;
+    @Autowired UserRepository users;
+    @Autowired JwtService jwt;
     @MockitoBean(name = "aiUsageClock") Clock clock;
     private final List<Owner> owners = new ArrayList<>();
 
@@ -82,6 +90,7 @@ class DiagnosisPersistenceIntegrationTest {
 
     @AfterEach
     void cleanup() {
+        SecurityContextHolder.clearContext();
         assertThat(jdbc.queryForObject("select current_schema()", String.class)).isEqualTo("phase1e_preview_verify");
         new TransactionTemplate(transactions).executeWithoutResult(tx -> {
             for (Owner owner : owners) {
@@ -113,7 +122,7 @@ class DiagnosisPersistenceIntegrationTest {
         assertThat(previews.compareAndSet(pending, reserved)).isTrue();
         String permanentKey = "farms/" + owner.farm() + "/diagnoses/" + previewId + "/" + digest + ".png";
 
-        var response = persistence.finalizeSave(owner.farm(), owner.user(), previewId, reserved.attemptToken(),
+        var response = finalizeAsOwner(owner, previewId, reserved.attemptToken(),
             permanentKey, NOW.plusSeconds(2));
 
         assertThat(response.id()).isEqualTo(previewId);
@@ -142,7 +151,7 @@ class DiagnosisPersistenceIntegrationTest {
         previews.insert(pending);
         var reserved = pending.reserve(owner.farm(), owner.user(), UUID.randomUUID(), NOW.plusSeconds(1), Duration.ofSeconds(30));
         assertThat(previews.compareAndSet(pending, reserved)).isTrue();
-        persistence.finalizeSave(owner.farm(), owner.user(), previewId, reserved.attemptToken(),
+        finalizeAsOwner(owner, previewId, reserved.attemptToken(),
             "farms/" + owner.farm() + "/diagnoses/" + previewId + "/" + digest + ".png", NOW.plusSeconds(2));
         assertThat(records.find(owner.farm(), previewId)).isPresent();
         // No health, care, vaccination or growth record: the saved diagnosis alone must protect the cattle.
@@ -189,7 +198,7 @@ class DiagnosisPersistenceIntegrationTest {
         String permanentKey = "farms/" + owner.farm() + "/diagnoses/" + previewId + "/" + digest + ".png";
 
         new TransactionTemplate(transactions).executeWithoutResult(transaction -> {
-            persistence.finalizeSave(owner.farm(), owner.user(), previewId, reserved.attemptToken(),
+            finalizeAsOwner(owner, previewId, reserved.attemptToken(),
                 permanentKey, NOW.plusSeconds(2));
             transaction.setRollbackOnly();
         });
@@ -199,6 +208,20 @@ class DiagnosisPersistenceIntegrationTest {
             Integer.class, temporaryKey)).isZero();
         assertThat(previews.find(owner.farm(), owner.user(), previewId).orElseThrow().state())
             .isEqualTo(DiagnosisPreview.State.SAVING);
+    }
+
+    private DiagnosisRecordResponse finalizeAsOwner(Owner owner, UUID preview, UUID attempt, String key, Instant at) {
+        var previous = SecurityContextHolder.getContext();
+        var claims = jwt.getClaimsFromToken(owner.token());
+        var identity = new AuthenticationOrigin(owner.user(), claims.get("ver", Number.class).longValue(),
+                claims.get("auth_origin_generation", Number.class).longValue());
+        var authentication = UsernamePasswordAuthenticationToken.authenticated(users.findById(owner.user()).orElseThrow(), null, List.of());
+        authentication.setDetails(identity);
+        var context = SecurityContextHolder.createEmptyContext(); context.setAuthentication(authentication);
+        try {
+            SecurityContextHolder.setContext(context);
+            return persistence.finalizeSave(owner.farm(), owner.user(), preview, attempt, key, at);
+        } finally { SecurityContextHolder.setContext(previous); }
     }
 
     private static VisionResult result() {

@@ -1,42 +1,19 @@
 package com.smartcattle.core_service.integration.business_tool;
 
-import com.smartcattle.core_service.testsupport.ai.AiMeteredAgentHttpTestDatabase;
-import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
+import com.smartcattle.core_service.testsupport.database.HistoricalAgentMigrationFixture;
 
 import java.time.LocalDateTime;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
-import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** Proves the actual additive upgrade on an owned V108 schema, not the developer database. */
-class DelegatedProposalMigrationIntegrationTest extends AiMeteredAgentHttpTestDatabase {
-    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
-
-    @DynamicPropertySource static void schema(DynamicPropertyRegistry registry) {
-        SCHEMA.bind(registry);
-        registry.add("spring.flyway.target", () -> "108");
-    }
-
-    @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
-
-    @Autowired DataSource dataSource;
-
-    @Override protected UUID createConversationFixture() {
-        // Build a V108 row, not a current API response before the upgrade under test.
-        UUID id=UUID.randomUUID();
-        jdbc.update("INSERT INTO agent_conversations(id,farm_id,created_by) VALUES (?,?,?)",id,actor.farm(),actor.user());
-        return id;
-    }
+class DelegatedProposalMigrationIntegrationTest extends HistoricalAgentMigrationFixture {
+    @Override protected String historicalVersion() { return "108"; }
 
     @Test void upgradePreservesLegacyCreatorPayloadExpiryAndIntroducesIsolatedOwnerBinding() {
         UUID legacy = UUID.randomUUID();

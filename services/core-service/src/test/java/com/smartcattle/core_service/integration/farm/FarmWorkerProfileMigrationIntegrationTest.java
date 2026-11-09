@@ -53,9 +53,13 @@ class FarmWorkerProfileMigrationIntegrationTest extends FarmWorkerProfileTestFix
                 var beforeMember = legacy.queryForMap("select * from farm_memberships where id=?", member);
                 Flyway.configure().dataSource(source).schemas(schema).defaultSchema(schema)
                         .locations("classpath:db/migration").load().migrate();
+                var afterUser = legacy.queryForMap("select * from users where id=?", user);
+                assertThat(afterUser).containsEntry("authentication_generation", 0L);
                 // Later migrations may add user columns (V150 locale); every legacy value must survive unchanged.
-                assertThat(legacy.queryForMap("select * from users where id=?", user)).containsAllEntriesOf(beforeUser);
+                assertThat(afterUser).containsAllEntriesOf(beforeUser);
                 var after = legacy.queryForMap("select * from farm_memberships where id=?", member);
+                assertThat(after).containsKey("required_after_authentication_generation");
+                assertThat(after.remove("required_after_authentication_generation")).isNull();
                 assertThat(after.remove("farm_display_name")).isNull();
                 assertThat(after).isEqualTo(beforeMember);
                 assertThat(legacy.queryForObject("select count(*) from information_schema.columns where table_schema=? and table_name='farm_memberships' and column_name='farm_display_name'",

@@ -4,6 +4,8 @@ import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.domain.auth.entity.User;
+import com.smartcattle.core_service.domain.auth.api.AuthenticatedSessionOrigins;
+import com.smartcattle.core_service.domain.farm.spi.FarmSubscriptionAccess;
 import com.smartcattle.core_service.domain.diagnosis.api.DiagnosisLesionDtos.LocatedScan;
 import com.smartcattle.core_service.domain.diagnosis.api.DiagnosisLesionDtos.Location;
 import com.smartcattle.core_service.domain.diagnosis.api.DiagnosisLesionDtos.LocationRequest;
@@ -24,6 +26,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class DiagnosisMediaService {
     private final FarmCommandGuard guard;
     private final DiagnosisLesionRepository lesions;
+    private final FarmSubscriptionAccess lifecycle;
+    private final AuthenticatedSessionOrigins origins;
 
     /** The owner places any scan; a field worker places the scans they took. */
     @Transactional
@@ -35,11 +39,12 @@ public class DiagnosisMediaService {
                 || !actor.equals(principal.getId())) throw new AppException(ErrorCode.FORBIDDEN);
         long tokenVersion = principal.getTokenVersion();
         lesions.lockScan(farm, id);
+        lifecycle.requireWriteAdmission(farm);
         Instant now = Instant.now();
         var location = new Location(request.side(), request.region(), request.x().setScale(3, RoundingMode.HALF_UP),
                 request.y().setScale(3, RoundingMode.HALF_UP));
         // Fresh authority is part of the UPDATE after the scan lock wait, never the JPA membership cache.
-        if (!lesions.locate(farm, id, location, actor, tokenVersion, now))
+        if (!lesions.locate(farm, id, location, actor, tokenVersion, origins.current().generation(), now))
             throw new AppException(ErrorCode.FORBIDDEN);
         return new LocatedScan(id, location, now);
     }

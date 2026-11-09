@@ -34,10 +34,11 @@ public class McpAuthenticationManager implements AuthenticationManager {
             var authorities = authorized.context().scopes().stream().sorted()
                     .map(scope -> new SimpleGrantedAuthority("SCOPE_" + scope)).toList();
             var result = UsernamePasswordAuthenticationToken.authenticated(authorized.actor(), null, authorities);
-            result.setDetails(new HttpIdentity(binding, authorized.context()));
+            result.setDetails(new HttpIdentity(binding, authorized.context(), authorized.authenticationOrigin()));
             return result;
         } catch (AppException failure) {
-            if (failure.getErrorCode() == ErrorCode.FORBIDDEN) {
+            if (failure.getErrorCode() == ErrorCode.FORBIDDEN
+                    || failure.getErrorCode() == ErrorCode.FARM_REAUTHENTICATION_REQUIRED) {
                 throw new OAuth2AuthenticationException(new BearerTokenError("insufficient_scope",
                         HttpStatus.FORBIDDEN, "Current MCP access is not permitted", null));
             }

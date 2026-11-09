@@ -4,6 +4,8 @@ import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.common.tenant.TenantAccessPolicy;
 import com.smartcattle.core_service.domain.auth.entity.User;
+import com.smartcattle.core_service.domain.auth.api.AuthenticatedSessionOrigins;
+import com.smartcattle.core_service.domain.farm.api.MembershipSessionAccess;
 import com.smartcattle.core_service.domain.business_tool.dto.BusinessToolDtos.Context;
 import com.smartcattle.core_service.domain.business_tool.dto.DelegatedProposalDtos.Origin;
 import com.smartcattle.core_service.domain.business_tool.dto.DelegatedProposalDtos.RequesterSnapshot;
@@ -31,6 +33,8 @@ public class DelegatedProposalAuthorization {
     private final DelegatedProposalRepository delegated;
     private final ObjectProvider<HumanApprovalSessionPolicy> browser;
     private final EntityManager entities;
+    private final AuthenticatedSessionOrigins sessionOrigins;
+    private final MembershipSessionAccess membershipSessions;
 
     public Reader requireReader(UUID farm) {
         if (farm == null) throw new AppException(ErrorCode.INVALID_INPUT);
@@ -54,21 +58,23 @@ public class DelegatedProposalAuthorization {
         if (sessions == null) throw denied();
         var actor = sessions.require(authentication);
         var requester = delegated.requester(proposalId);
+        sessions.requireFarm(authentication, requester.farmId());
         var member = rights.member(requester.farmId(), actor.getId());
         var owner = new OwnerSnapshot(actor.getId(), member.id(), member.membershipVersion(), actor.getTokenVersion());
         rights.requireOwner(requester.farmId(), owner); // Never load the private payload for a non-Owner.
         lock(requester, actor.getId());
         entities.clear();
-        sessions.require(authentication);
+        sessions.requireFarm(authentication, requester.farmId());
         rights.requireOwner(requester.farmId(), owner);
         var stored = delegated.find(requester.farmId(), proposalId, true);
         if (stored.approver() != null && !stored.approver().equals(owner))
             throw new AppException(ErrorCode.CONFLICT, "Proposal is bound to another approval session version");
-        var authorized = new AuthorizedDecision(stored, owner);
+        var authorized = new AuthorizedDecision(stored, owner, sessionOrigins.from(authentication));
         requireCurrent(authorized);
         return authorized;
     }
     public void requireCurrent(AuthorizedDecision decision) {
+        membershipSessions.require(decision.stored().proposal().farmId(), decision.authenticationOrigin());
         requireCurrent(decision.stored().requester());
         rights.requireOwner(decision.stored().proposal().farmId(), decision.owner());
         if (decision.stored().approver() != null && !decision.stored().approver().equals(decision.owner())) throw denied();

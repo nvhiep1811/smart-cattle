@@ -1,43 +1,21 @@
 package com.smartcattle.core_service.integration.business_tool;
 
-import com.smartcattle.core_service.testsupport.ai.AiMeteredAgentHttpTestDatabase;
-import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
+import com.smartcattle.core_service.testsupport.database.HistoricalAgentMigrationFixture;
 
-import com.smartcattle.core_service.domain.business_tool.proposal.ProposalRepository;
 import com.smartcattle.core_service.domain.business_tool.proposal.ProposalNotFoundException;
 import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.UUID;
-import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.verifyNoInteractions;
 
 /** Upgrade a real V106 fixture with legacy Agent data; never migrate a shared/development schema. */
-class SharedProposalMigrationIntegrationTest extends AiMeteredAgentHttpTestDatabase {
-    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
-    @DynamicPropertySource static void schema(DynamicPropertyRegistry registry) {
-        SCHEMA.bind(registry); registry.add("spring.flyway.target", () -> "106");
-    }
-    @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
-    @Autowired DataSource dataSource;
-    @Autowired ProposalRepository proposals;
-
-    @Override protected UUID createConversationFixture() {
-        // Build a V106 row without calling an API compiled against later migrations.
-        UUID id=UUID.randomUUID();
-        jdbc.update("INSERT INTO agent_conversations(id,farm_id,created_by) VALUES (?,?,?)",id,actor.farm(),actor.user());
-        return id;
-    }
+class SharedProposalMigrationIntegrationTest extends HistoricalAgentMigrationFixture {
+    @Override protected String historicalVersion() { return "106"; }
 
     @Test void upgradePreservesLegacyAgentRowsAndEnforcesMcpProvenanceAndPayloadImmutability() {
         assertThat(jdbc.queryForObject("SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank DESC LIMIT 1", String.class)).isEqualTo("106");
@@ -76,7 +54,7 @@ class SharedProposalMigrationIntegrationTest extends AiMeteredAgentHttpTestDatab
         jdbc.update("UPDATE agent_action_proposals SET confirmation_status='REJECTED',decided_at=now() WHERE id=?", mcp);
         assertThat(jdbc.queryForObject("SELECT confirmation_status FROM agent_action_proposals WHERE id=?", String.class, mcp)).isEqualTo("REJECTED");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM care_schedules WHERE farm_id=?", Long.class, actor.farm())).isZero();
-        assertThat(counter("used")).isZero(); verifyNoInteractions(planner, drafts, generator);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_ai_usage_buckets WHERE farm_id=?", Long.class, actor.farm())).isZero();
     }
     private void insertMcp(UUID id, UUID target, UUID grant, UUID request, String payload) {
         jdbc.update("""

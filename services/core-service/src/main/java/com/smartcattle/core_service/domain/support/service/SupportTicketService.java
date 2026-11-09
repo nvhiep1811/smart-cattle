@@ -54,7 +54,7 @@ public class SupportTicketService {
         Caller caller=new Caller(creator,farm,AccessChannel.TENANT);
         // execute() holds the farm row lock, so the quota check and insert are serialized per farm;
         // an idempotent replay returns before the supplier and is never counted twice.
-        Detail result=guard.execute(farm, false, "POST", "/support-tickets", key, canonical, Detail.class,
+        Detail result=guard.executeSupport(farm, "/support-tickets", key, canonical, Detail.class,
                 () -> {
                     if (tickets.countActive(farm, creator) >= policy.activeLimit()) {
                         throw new AppException(ErrorCode.SUPPORT_TICKET_QUOTA_EXCEEDED,

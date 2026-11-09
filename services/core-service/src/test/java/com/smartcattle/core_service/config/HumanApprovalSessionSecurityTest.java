@@ -2,6 +2,8 @@ package com.smartcattle.core_service.config;
 
 import com.smartcattle.core_service.config.properties.HumanApprovalProperties;
 import com.smartcattle.core_service.domain.auth.entity.User;
+import com.smartcattle.core_service.domain.auth.api.AuthenticatedSessionOrigins;
+import com.smartcattle.core_service.domain.farm.api.MembershipSessionAccess;
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
 import com.smartcattle.core_service.domain.business_tool.service.HumanApprovalSessionPolicy;
 import com.smartcattle.core_service.domain.business_tool.spi.HumanApprovalSessionConstraint;
@@ -62,7 +64,7 @@ class HumanApprovalSessionSecurityTest {
         var beans = new DefaultListableBeanFactory();
         if (oauth != null) beans.registerSingleton("oauthConstraint", new McpHumanApprovalSessionConstraint(oauth));
         return new HumanApprovalSessionPolicy(mock(UserRepository.class), new HumanApprovalProperties(false, origin, ttl),
-                beans.getBeanProvider(HumanApprovalSessionConstraint.class));
+                beans.getBeanProvider(HumanApprovalSessionConstraint.class), mock(AuthenticatedSessionOrigins.class), mock(MembershipSessionAccess.class));
     }
 
     private McpOAuthProperties oauth(String issuer, int minutes) {
@@ -87,7 +89,8 @@ class HumanApprovalSessionSecurityTest {
         UUID id = UUID.randomUUID(); User user = new User(); user.setId(id); user.setEnabled(true); user.setEmailVerified(true); user.setTokenVersion(7);
         var users = mock(UserRepository.class); when(users.findById(id)).thenReturn(Optional.of(user));
         var policy = new HumanApprovalSessionPolicy(users, new HumanApprovalProperties(true, URI.create("https://core.example.test"), Duration.ofMinutes(15)),
-                new DefaultListableBeanFactory().getBeanProvider(HumanApprovalSessionConstraint.class));
+                new DefaultListableBeanFactory().getBeanProvider(HumanApprovalSessionConstraint.class),
+                mock(AuthenticatedSessionOrigins.class), mock(MembershipSessionAccess.class));
         var authorities = List.of(new SimpleGrantedAuthority("HUMAN_APPROVAL_BROWSER"));
         // Necessary simple-name collision with the domain User whose current status is checked by the real policy.
         var principal = new org.springframework.security.core.userdetails.User(id.toString(), "", authorities);

@@ -39,6 +39,8 @@ public class User {
 
     @Column(nullable = false)
     private long tokenVersion;
+    @Column(name = "authentication_generation", nullable = false)
+    private long authenticationGeneration;
     @Version private long rowVersion;
 
     @Column(nullable = false)

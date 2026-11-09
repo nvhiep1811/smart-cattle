@@ -2,6 +2,7 @@ package com.smartcattle.core_service.domain.business_tool.service;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
+import com.smartcattle.core_service.domain.farm.spi.FarmSubscriptionAccess;
 import com.smartcattle.core_service.config.properties.DelegatedProposalProperties;
 import com.smartcattle.core_service.domain.business_tool.api.BusinessActionCommand;
 import com.smartcattle.core_service.domain.business_tool.proposal.ProposalRepository;
@@ -39,6 +40,7 @@ public class DelegatedProposalService {
     private final JsonMapper json;
     private final DelegatedProposalNotificationPublisher notifications;
     private final SharedProposalLifecycle lifecycle;
+    private final FarmSubscriptionAccess farmLifecycle;
 
     @Transactional
     public View structured(UUID farm, UUID conversation, UUID key, JsonNode body) {
@@ -111,6 +113,7 @@ public class DelegatedProposalService {
             policy.requireRequesterScope(stored);
             return view(stored);
         }
+        farmLifecycle.requireWriteAdmission(requester.farmId());
         delegated.requireCapacity(requester);
         var action = policy.validateForProposal(requester, request.toolName(), json.valueToTree(request.command().payload()));
         var id = proposals.createDelegated(requester, request.toolName(), action, request.key(), request.fingerprint(), properties.ttl());

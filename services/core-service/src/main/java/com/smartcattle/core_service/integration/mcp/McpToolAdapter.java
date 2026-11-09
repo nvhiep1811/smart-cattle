@@ -101,7 +101,9 @@ public class McpToolAdapter {
             var previousFarm = selected.getFarmId(); var previousMembership = selected.getMembershipId(); var previousRole = selected.getRole();
             try {
                 var security = SecurityContextHolder.createEmptyContext();
-                security.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(authorized.actor(), null, List.of()));
+                var authentication = UsernamePasswordAuthenticationToken.authenticated(authorized.actor(), null, List.of());
+                authentication.setDetails(authorized.authenticationOrigin());
+                security.setAuthentication(authentication);
                 SecurityContextHolder.setContext(security);
                 return operation.get();
             } finally { selected.select(previousFarm, previousMembership, previousRole); }

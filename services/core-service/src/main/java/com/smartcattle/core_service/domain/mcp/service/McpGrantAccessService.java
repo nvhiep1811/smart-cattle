@@ -3,6 +3,8 @@ package com.smartcattle.core_service.domain.mcp.service;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
+import com.smartcattle.core_service.domain.auth.api.AuthenticationOrigin;
+import com.smartcattle.core_service.domain.farm.api.MembershipSessionAccess;
 import com.smartcattle.core_service.domain.business_tool.dto.BusinessToolDtos.Context;
 import com.smartcattle.core_service.domain.farm.entity.Farm;
 import com.smartcattle.core_service.domain.farm.entity.FarmMembership;
@@ -29,10 +31,12 @@ public class McpGrantAccessService {
     private final McpAccessProperties properties;
     private final McpClientRegistry clients;
     private final Clock clock;
+    private final MembershipSessionAccess sessions;
     public McpGrantAccessService(McpGrantRepository grants, UserRepository users, FarmMembershipRepository memberships,
-            McpAccessProperties properties, McpClientRegistry clients, @Qualifier("mcpUtcClock") Clock clock) {
+            McpAccessProperties properties, McpClientRegistry clients, @Qualifier("mcpUtcClock") Clock clock,
+            MembershipSessionAccess sessions) {
         this.grants = grants; this.users = users; this.memberships = memberships;
-        this.properties = properties; this.clients = clients; this.clock = clock;
+        this.properties = properties; this.clients = clients; this.clock = clock; this.sessions = sessions;
     }
     @Transactional(readOnly = true)
     public Authorized authorize(VerifiedToken token) {
@@ -53,7 +57,9 @@ public class McpGrantAccessService {
                 .orElseThrow(() -> denied(ErrorCode.FORBIDDEN));
         if (membership.getStatus() != FarmMembership.Status.ACTIVE || membership.getFarm().getStatus() != Farm.Status.ACTIVE)
             throw denied(ErrorCode.FORBIDDEN);
-        return new Authorized(user, new Context(user.getId(), grant.farmId(), grant.clientId(), token.scopes()), grant.expiresAt());
+        var origin = new AuthenticationOrigin(grant.userId(), grant.userTokenVersion(), grant.authenticationGeneration());
+        sessions.require(grant.farmId(), origin);
+        return new Authorized(user, new Context(user.getId(), grant.farmId(), grant.clientId(), token.scopes()), grant.expiresAt(), origin);
     }
     private AppException denied(ErrorCode code) { return new AppException(code); }
 }

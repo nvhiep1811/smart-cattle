@@ -50,7 +50,11 @@ paths:
       operationId: getFarmSubscriptionEntitlements
       summary: Read effective policy and aggregate capacity/monthly AI usage
       description: |
-        Requires an enabled account, ACTIVE membership and ACTIVE farm; OWNER and FIELD_WORKER are allowed.
+        Requires enabled account and ACTIVE membership. ACTIVE farm permits OWNER/FIELD_WORKER;
+        PENDING_ACTIVATION permits only its Owner, SUSPENDED/CLOSED deny access.
+        accessState is FREE, PAID, PENDING_PAYMENT or READ_ONLY. The latter two return no effective
+        commercial policy or aiUsage; missing values never mean unlimited. READ_ONLY preserves authorized
+        history and support writes (including authorized attachments), not chat/AI/business writes.
         X-Farm-Id is optional but must equal farmId when supplied. No worker identities or payment details are returned.
         Policy and counts use the same read snapshot and server evaluation time. This read does not reserve capacity.
         UNCONFIGURED has a null snapshot, never implicit unlimited. LEGACY_COMPAT preserves reviewed, finite purchased
@@ -83,7 +87,7 @@ paths:
                       data: {$ref: '#/components/schemas/EntitlementView'}
         '400': {description: INVALID_INPUT; malformed ID or route/header mismatch}
         '401': {description: UNAUTHORIZED; missing, invalid or revoked authentication}
-        '403': {description: FORBIDDEN; not an active member of this active farm, including unknown foreign farms}
+        '403': {description: FORBIDDEN or FARM_REAUTHENTICATION_REQUIRED; no current permitted membership/session, including foreign/stopped farms}
         '503':
           $ref: './openapi-core-v1.yaml#/components/responses/ExternalUnavailable'
           description: SUBSCRIPTION_POLICY_UNAVAILABLE for unsafe commercial rights, or SERVICE_UNAVAILABLE for unavailable AI ledger reads; no partial aggregate.
@@ -295,12 +299,16 @@ components:
         policy: {$ref: '#/components/schemas/NullablePolicy'}
     EntitlementView:
       type: object
-      required: [effective, usage, mode, aiUsage]
+      required: [usage, mode, accessState]
       properties:
-        aiUsage: {$ref: '#/components/schemas/AiUsageView'}
+        accessState: {type: string, enum: [FREE, PAID, PENDING_PAYMENT, READ_ONLY]}
+        aiUsage:
+          oneOf:
+            - {$ref: '#/components/schemas/AiUsageView'}
+            - {type: 'null'}
         mode: {type: string, enum: [OFF, OBSERVE, ENFORCE]}
         effective:
-          type: object
+          type: [object, 'null']
           required: [farmId, planId, state, snapshot, effectiveAt, expiresAt]
           properties:
             farmId: {type: string, format: uuid}
@@ -318,7 +326,7 @@ components:
               type: integer
               format: int64
               minimum: 0
-              description: Unique ACTIVE FIELD_WORKER memberships with enabled account or valid pending invitation; owner excluded
+              description: Eligible ACTIVE FIELD_WORKER memberships plus unexpired new/existing-account seat reservations; no double count on accept, Owner excluded. Neutral decoy requests also reserve a bounded seat.
     AiPeriod:
       type: object
       additionalProperties: false

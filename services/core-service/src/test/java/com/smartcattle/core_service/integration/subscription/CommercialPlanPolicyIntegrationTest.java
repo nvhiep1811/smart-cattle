@@ -10,6 +10,7 @@ import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementD
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.PlanPolicyView;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementPolicyCodec;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementResolver;
+import com.smartcattle.core_service.domain.subscription.repository.OwnerFreeAllocationRepository;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementUsageRepository;
 import com.smartcattle.core_service.domain.subscription.entitlement.PlanPolicyRepository;
 import com.smartcattle.core_service.domain.subscription.entitlement.SubscriptionFeatureGuard;
@@ -49,7 +50,7 @@ class CommercialPlanPolicyIntegrationTest extends AiUsageTestDatabase {
         var before = jdbc.queryForMap("SELECT price,code,features,limits,status FROM service_plans WHERE id=?", plan);
         int auditsBefore = jdbc.queryForObject("SELECT count(*) FROM service_plan_audit_logs WHERE plan_id=?", Integer.class, plan);
         PlanPolicyView updated = apply(plan, tier);
-        var resolver = new EntitlementResolver(jdbc, codec);
+        var resolver = new EntitlementResolver(jdbc, codec, new OwnerFreeAllocationRepository(jdbc));
         var effective = resolver.resolve(farm, clock.instant());
         assertThat(effective.snapshot().policy().capabilities()).containsExactlyInAnyOrder(Capability.AI_AGENT, Capability.AI_VISION);
         assertThat(effective.snapshot().policy().limits().activeCattle()).isEqualTo(cattle);
@@ -115,7 +116,7 @@ class CommercialPlanPolicyIntegrationTest extends AiUsageTestDatabase {
         var counts = new EntitlementUsageRepository(jdbc);
         assertThat(counts.count(farm, clock.instant()).workerSeats()).isEqualTo(1);
         var guard = new SubscriptionFeatureGuard(new SubscriptionPolicyProperties(EnforcementMode.ENFORCE),
-                new EntitlementResolver(jdbc, codec), counts, jdbc, metrics);
+                new EntitlementResolver(jdbc, codec, new OwnerFreeAllocationRepository(jdbc)), counts, jdbc, metrics);
         assertThatCode(() -> transaction().executeWithoutResult(status -> {
             guard.requireIncrease(farm, Capacity.ACTIVE_CATTLE, cattle);
             guard.requireIncrease(farm, Capacity.WORKER_SEATS, seats - 1);
@@ -146,7 +147,7 @@ class CommercialPlanPolicyIntegrationTest extends AiUsageTestDatabase {
                 """, UUID.randomUUID(), farm, plan, subscription, codec.encode(purchased.policy()), purchased.policyRevision());
         var termsBefore = jdbc.queryForList("SELECT * FROM farm_entitlement_terms WHERE farm_id=?", farm);
         apply(plan, "free"); // A future catalog revision is deliberately smaller than this purchased term.
-        var quotas = new AiQuotaResolver(new EntitlementResolver(jdbc, codec));
+        var quotas = new AiQuotaResolver(new EntitlementResolver(jdbc, codec, new OwnerFreeAllocationRepository(jdbc)));
         assertThat(quotas.resolve(farm, AiMeter.AGENT, clock.instant()).limit()).isEqualTo(agent);
         assertThat(quotas.resolve(farm, AiMeter.VISION, clock.instant()).limit()).isEqualTo(vision);
         assertThat(jdbc.queryForList("SELECT * FROM farm_entitlement_terms WHERE farm_id=?", farm)).isEqualTo(termsBefore);

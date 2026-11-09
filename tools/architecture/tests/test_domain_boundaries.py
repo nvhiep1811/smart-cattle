@@ -42,6 +42,9 @@ class DomainBoundaryTest(unittest.TestCase):
             ('tenant/TenantAccessPolicy.java', 'domain.auth.entity.User'),
             ('tenant/TenantAccessPolicy.java', 'domain.farm.entity.*'),
             ('tenant/TenantAccessPolicy.java', 'domain.farm.repository.FarmMembershipRepository'),
+            # Producer-owned contracts only: scoped login cutoff and subscription write admission.
+            ('tenant/TenantAccessPolicy.java', 'domain.farm.api.MembershipSessionAccess'),
+            ('command/FarmCommandGuard.java', 'domain.farm.spi.FarmSubscriptionAccess'),
             ('exception/GlobalExceptionHandler.java', 'domain.operations.work.WorkTimeConflictException'),
             ('aspect/RateLimitAspect.java', 'domain.auth.entity.User'),
         }

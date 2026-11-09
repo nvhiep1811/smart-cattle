@@ -1,6 +1,8 @@
 package com.smartcattle.core_service.domain.mcp.dto;
 
 import com.smartcattle.core_service.domain.auth.entity.User;
+import com.smartcattle.core_service.domain.auth.api.AuthenticationOrigin;
+import com.smartcattle.core_service.domain.auth.api.AuthenticatedSessionOrigins.Carrier;
 import com.smartcattle.core_service.domain.business_tool.dto.BusinessToolDtos.Context;
 
 import java.time.Instant;
@@ -17,11 +19,15 @@ public final class McpGrantDtos {
 
     /** Durable consent binding; no access token, refresh token, authorization code or signing key. */
     public record Grant(UUID id, UUID userId, UUID farmId, String clientId, Set<String> scopes,
-                        long userTokenVersion, Instant createdAt, Instant expiresAt, Instant revokedAt) {
+                        long userTokenVersion, Instant createdAt, Instant expiresAt, Instant revokedAt, long authenticationGeneration) {
+        public Grant(UUID id, UUID userId, UUID farmId, String clientId, Set<String> scopes,
+                     long userTokenVersion, Instant createdAt, Instant expiresAt, Instant revokedAt) {
+            this(id, userId, farmId, clientId, scopes, userTokenVersion, createdAt, expiresAt, revokedAt, 0);
+        }
         public Grant {
             if (id == null || userId == null || farmId == null || clientId == null
                     || !clientId.matches("[A-Za-z0-9._:-]{1,128}") || scopes == null || scopes.isEmpty()
-                    || !SCOPES.containsAll(scopes) || userTokenVersion < 0 || createdAt == null
+                    || !SCOPES.containsAll(scopes) || userTokenVersion < 0 || authenticationGeneration < 0 || createdAt == null
                     || expiresAt == null || !expiresAt.isAfter(createdAt))
                 throw new IllegalArgumentException("Invalid MCP grant binding");
             scopes = Set.copyOf(scopes);
@@ -39,15 +45,23 @@ public final class McpGrantDtos {
         @Override public String toString() { return "McpTokenBinding[REDACTED]"; }
     }
     /** Internal authentication adapter result; never a controller/MCP response. */
-    public record Authorized(User actor, Context context, Instant grantExpiresAt) {
+    public record Authorized(User actor, Context context, Instant grantExpiresAt, AuthenticationOrigin authenticationOrigin) {
+        public Authorized(User actor, Context context, Instant grantExpiresAt) {
+            this(actor, context, grantExpiresAt, new AuthenticationOrigin(context.actorId(), actor.getTokenVersion(), 0));
+        }
         public Authorized(User actor, Context context) { this(actor, context, null); }
         @Override public String toString() { return "McpAuthorizedContext[REDACTED]"; }
     }
     /** Request-local, already-verified identity. Contains no bearer credential and is never a browser session principal. */
-    public record HttpIdentity(VerifiedToken binding, Context context) {
+    public record HttpIdentity(VerifiedToken binding, Context context, AuthenticationOrigin authenticationOrigin) implements Carrier {
+        public HttpIdentity(VerifiedToken binding, Context context) {
+            this(binding, context, new AuthenticationOrigin(binding.subject(), binding.userTokenVersion(), 0));
+        }
         public HttpIdentity {
             if (binding == null || context == null || !context.actorId().equals(binding.subject())
-                    || !context.clientId().equals(binding.clientId()) || !context.scopes().equals(binding.scopes()))
+                    || !context.clientId().equals(binding.clientId()) || !context.scopes().equals(binding.scopes())
+                    || authenticationOrigin == null || !authenticationOrigin.userId().equals(binding.subject())
+                    || authenticationOrigin.tokenVersion() != binding.userTokenVersion())
                 throw new IllegalArgumentException("Invalid MCP authenticated context");
         }
         @Override public String toString() { return "McpHttpIdentity[REDACTED]"; }

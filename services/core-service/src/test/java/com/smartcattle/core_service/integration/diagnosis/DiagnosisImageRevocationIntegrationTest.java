@@ -135,7 +135,7 @@ class DiagnosisImageRevocationIntegrationTest extends DiagnosisAssessmentTestFix
         }
     }
 
-    @ParameterizedTest @ValueSource(strings={"membership","user","farm"})
+    @ParameterizedTest @ValueSource(strings={"membership","user","farm","membership-session"})
     void revocationCommittedWhileStorageOpensDeniesBeforeFirstByte(String kind) throws Exception {
         UUID id=UUID.fromString(preview(key()).path("id").asString());save(id);clearInvocations(storage,vision);
         CountDownLatch opened=new CountDownLatch(1),release=new CountDownLatch(1);AtomicBoolean closed=new AtomicBoolean();
@@ -151,6 +151,10 @@ class DiagnosisImageRevocationIntegrationTest extends DiagnosisAssessmentTestFix
                 case "membership" -> jdbc.update("UPDATE farm_memberships SET status='DISABLED' WHERE farm_id=? AND user_id=?",actor.farm(),actor.user());
                 case "user" -> jdbc.update("UPDATE users SET enabled=false WHERE id=?",actor.user());
                 case "farm" -> jdbc.update("UPDATE farms SET status='SUSPENDED' WHERE id=?",actor.farm());
+                case "membership-session" -> jdbc.update("""
+                        UPDATE farm_memberships m SET required_after_authentication_generation=u.authentication_generation
+                        FROM users u WHERE m.farm_id=? AND m.user_id=? AND u.id=m.user_id
+                        """,actor.farm(),actor.user());
                 default -> throw new IllegalArgumentException("Unexpected fixture");
             }
             release.countDown();var response=result.get(5,TimeUnit.SECONDS);

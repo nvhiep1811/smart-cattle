@@ -204,8 +204,8 @@ class DiagnosisSaveRevocationIntegrationTest {
                         table.equals("farms") ? farm : cattle);
                 save.set(executor.submit(() -> {
                     try {
-                        persistence.finalizeSave(farm, worker.getId(), pending.id(), reserved.attemptToken(),
-                                permanentKey, submittedAt);
+                        authenticated(() -> persistence.finalizeSave(farm, worker.getId(), pending.id(), reserved.attemptToken(),
+                                permanentKey, submittedAt));
                         return null;
                     } catch (RuntimeException failure) { return failure; }
                 }));
@@ -225,7 +225,10 @@ class DiagnosisSaveRevocationIntegrationTest {
     }
 
     private void finalizeSave() {
-        persistence.finalizeSave(farm, worker.getId(), pending.id(), reserved.attemptToken(), permanentKey, Instant.now());
+        try {
+            authenticated(() -> persistence.finalizeSave(farm, worker.getId(), pending.id(), reserved.attemptToken(), permanentKey, Instant.now()));
+        } catch (RuntimeException failure) { throw failure; }
+        catch (Exception failure) { throw new IllegalStateException("Fixture authentication failed", failure); }
     }
 
     private void revoke(Revocation revocation) {

@@ -7,6 +7,7 @@ import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
 import com.smartcattle.core_service.domain.farm.repository.FarmMembershipRepository;
+import com.smartcattle.core_service.domain.farm.api.MembershipSessionAccess;
 import com.smartcattle.core_service.domain.mcp.dto.McpGrantDtos.Grant;
 import com.smartcattle.core_service.domain.mcp.dto.McpGrantDtos.VerifiedToken;
 import com.smartcattle.core_service.domain.mcp.repository.McpGrantRepository;
@@ -38,6 +39,7 @@ class McpGrantAccessIntegrationTest extends AiMeteredAgentHttpTestDatabase {
     @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
     @Autowired UserRepository users;
     @Autowired FarmMembershipRepository memberships;
+    @Autowired MembershipSessionAccess sessions;
 
     private McpGrantRepository grants() { return new McpGrantRepository(jdbc); }
     private McpGrantAccessService access(Set<UUID> farms) {
@@ -46,7 +48,7 @@ class McpGrantAccessIntegrationTest extends AiMeteredAgentHttpTestDatabase {
             @Override public Set<String> permittedScopes(String clientId) { return isRegistered(clientId) ? Set.of("mcp.read", "mcp.propose") : Set.of(); }
         };
         return new McpGrantAccessService(grants(), users, memberships,
-                new McpAccessProperties(farms, Duration.ofDays(1)), clients, Clock.systemUTC());
+                new McpAccessProperties(farms, Duration.ofDays(1)), clients, Clock.systemUTC(), sessions);
     }
     private Grant fixture(Actor owner, Set<String> scopes) {
         var grant = new Grant(UUID.randomUUID(), owner.user(), owner.farm(), CLIENT, scopes,
@@ -113,7 +115,7 @@ class McpGrantAccessIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         assertThatThrownBy(() -> service.authorize(token(expired))).isInstanceOf(AppException.class);
         var active = fixture(actor, Set.of("mcp.read"));
         var removedClient = new McpGrantAccessService(grants(), users, memberships,
-                new McpAccessProperties(Set.of(actor.farm()), Duration.ofDays(1)), client -> false, Clock.systemUTC());
+                new McpAccessProperties(Set.of(actor.farm()), Duration.ofDays(1)), client -> false, Clock.systemUTC(), sessions);
         assertThatThrownBy(() -> removedClient.authorize(token(active))).isInstanceOf(AppException.class);
         assertThat(grants().revoke(active.id(), UUID.randomUUID(), Instant.now())).isFalse();
     }

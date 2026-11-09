@@ -3,8 +3,14 @@ package com.smartcattle.core_service.testsupport.ai;
 import com.smartcattle.core_service.testsupport.database.DedicatedTestDatabase;
 
 import com.smartcattle.core_service.domain.auth.entity.User;
+import com.smartcattle.core_service.domain.auth.repository.AuthenticationOriginRepository;
+import com.smartcattle.core_service.domain.auth.service.AuthenticatedSessionOriginService;
+import com.smartcattle.core_service.domain.farm.api.MembershipSessionAccess;
+import com.smartcattle.core_service.domain.farm.repository.MembershipSessionRepository;
+import com.smartcattle.core_service.domain.farm.service.MembershipSessionAccessService;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementPolicyCodec;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementResolver;
+import com.smartcattle.core_service.domain.subscription.repository.OwnerFreeAllocationRepository;
 import com.smartcattle.core_service.domain.subscription.entitlement.SubscriptionPolicyProperties;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.EnforcementMode;
 import com.smartcattle.core_service.domain.subscription.usage.AiAdmissionHandle;
@@ -90,9 +96,14 @@ public abstract class AiUsageTestDatabase {
     protected AiUsageService service(EnforcementMode mode) {
         var codec = new EntitlementPolicyCodec();
         return new AiUsageService(new AiUsageRepository(jdbc, codec),
-                new AiQuotaResolver(new EntitlementResolver(jdbc, codec)), new SubscriptionPolicyProperties(mode),
+                new AiQuotaResolver(new EntitlementResolver(jdbc, codec, new OwnerFreeAllocationRepository(jdbc))), new SubscriptionPolicyProperties(mode),
                 new AiUsageProperties(Duration.ofMinutes(15), Duration.ofMinutes(1), 100, 10), clock,
-                metrics, new DataSourceTransactionManager(jdbc.getDataSource()));
+                metrics, new DataSourceTransactionManager(jdbc.getDataSource()), membershipSessions());
+    }
+
+    protected MembershipSessionAccess membershipSessions() {
+        return new MembershipSessionAccessService(new AuthenticatedSessionOriginService(new AuthenticationOriginRepository(jdbc)),
+                new MembershipSessionRepository(jdbc));
     }
 
     protected UUID newUser() {

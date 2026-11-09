@@ -30,6 +30,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -67,6 +69,7 @@ class McpDelegatedProposalIntegrationTest extends DelegatedProposalTestDatabase 
     @Autowired McpToolAdapter adapter;
     @Autowired BusinessToolCatalog catalog;
     @Autowired TenantContext selected;
+    @Autowired PlatformTransactionManager lifecycleTransactions;
     @MockitoBean McpAccessProperties access;
     Worker worker; UUID target, grant;
     @BeforeEach void fixtures() throws Exception {
@@ -94,6 +97,21 @@ class McpDelegatedProposalIntegrationTest extends DelegatedProposalTestDatabase 
     private Map<String, Object> care() {
         return Map.of("cattleId", target.toString(), "taskContent", "MCP worker request", "priority", "NORMAL", "durationMinutes", 30,
                 "scheduledAt", LocalDateTime.now().plusDays(5).withNano(0).toString());
+    }
+
+    @Test void readOnlyFarmCannotSubmitNewMcpOwnerDelegatedProposal() {
+        new TransactionTemplate(lifecycleTransactions).executeWithoutResult(tx -> {
+            tx.setRollbackOnly();
+            jdbc.update("""
+                    UPDATE onboarding_policy_cutovers SET phase='ACTIVE',cutoff_at=CURRENT_TIMESTAMP,manifest_sha256=?,
+                        captured_farm_count=0,activated_at=CURRENT_TIMESTAMP WHERE singleton
+                    """, "b".repeat(64));
+            var denied = tool(context(grant, worker.actor().user()), "care_schedule.propose_create",
+                    Map.of("idempotencyKey", UUID.randomUUID().toString(), "approvalMode", "OWNER", "arguments", care()), true);
+            assertThat(denied.path("code").asString()).isEqualTo("SUBSCRIPTION_REQUIRED");
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM business_proposal_delegations WHERE farm_id=?", Integer.class, actor.farm())).isZero();
+            verifyNoInteractions(planner, drafts, generator);
+        });
     }
     @Test void workerSeesOnlyApprovedPlanningToolsWithoutPrivateReadsOrAnyApprovalTool() {
         var visible = adapter.visible(context(grant, worker.actor().user()));

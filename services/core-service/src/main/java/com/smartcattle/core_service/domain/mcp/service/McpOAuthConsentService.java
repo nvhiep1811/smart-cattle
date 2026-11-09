@@ -5,6 +5,8 @@ import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.farm.entity.Farm;
 import com.smartcattle.core_service.domain.farm.entity.FarmMembership;
 import com.smartcattle.core_service.domain.farm.repository.FarmMembershipRepository;
+import com.smartcattle.core_service.domain.farm.api.MembershipSessionAccess;
+import com.smartcattle.core_service.domain.auth.api.AuthenticatedSessionOrigins;
 import com.smartcattle.core_service.domain.mcp.dto.McpGrantDtos.Grant;
 import com.smartcattle.core_service.domain.mcp.repository.McpGrantRepository;
 import com.smartcattle.core_service.domain.mcp.repository.McpOAuthProtocolRepository;
@@ -55,13 +57,17 @@ public class McpOAuthConsentService {
     private final Clock clock;
     private final OAuth2AuthorizationConsentAuthenticationProvider nativeConsent;
     private final AuthorizationServerContext serverContext;
+    private final MembershipSessionAccess sessions;
+    private final AuthenticatedSessionOrigins origins;
     public McpOAuthConsentService(OAuth2AuthorizationService authorizations, RegisteredClientRepository clients,
             OAuth2AuthorizationConsentService nativeConsents, McpGrantRepository grants, FarmMembershipRepository memberships,
             McpBrowserSessionPolicy browser, McpAccessProperties access, McpOAuthProperties properties,
-            McpOAuthProtocolRepository protocol, @Qualifier("mcpUtcClock") Clock clock, AuthorizationServerSettings settings) {
+            McpOAuthProtocolRepository protocol, @Qualifier("mcpUtcClock") Clock clock, AuthorizationServerSettings settings,
+            MembershipSessionAccess sessions, AuthenticatedSessionOrigins origins) {
         this.authorizations = authorizations; this.clients = clients; this.grants = grants; this.memberships = memberships;
         this.browser = browser; this.access = access; this.properties = properties; this.protocol = protocol; this.clock = clock;
         this.nativeConsent = new OAuth2AuthorizationConsentAuthenticationProvider(clients, authorizations, nativeConsents);
+        this.sessions = sessions; this.origins = origins;
         this.serverContext = new AuthorizationServerContext() {
             @Override public String getIssuer() { return settings.getIssuer(); }
             @Override public AuthorizationServerSettings getAuthorizationServerSettings() { return settings; }
@@ -90,12 +96,14 @@ public class McpOAuthConsentService {
                     .queryParam("state", request.getState()).build().encode().toUriString();
         }
         var actor = browser.require(authentication);
+        var origin = origins.from(authentication);
+        sessions.lock(farmId, origin);
         var membership = farmId == null ? null : memberships.findByFarmIdAndUserId(farmId, actor.getId()).orElse(null);
         if (membership == null || !eligible(membership))
             throw new AppException(ErrorCode.FORBIDDEN);
         Instant now = clock.instant();
         var grant = new Grant(UUID.randomUUID(), actor.getId(), farmId, clientId, request.getScopes(),
-                actor.getTokenVersion(), now, now.plus(access.grantTtl()), null);
+                actor.getTokenVersion(), now, now.plus(access.grantTtl()), null, origin.generation());
         grants.insert(grant);
         authorizations.save(OAuth2Authorization.from(pending).attribute(McpOAuthGuardedAuthorizationService.GRANT, grant.id().toString()).build());
         var consent = new OAuth2AuthorizationConsentAuthenticationToken(request.getAuthorizationUri(), clientId,
