@@ -5,7 +5,6 @@ import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.business_tool.proposal.ActionPayloadCodec;
 import com.smartcattle.core_service.domain.business_tool.execution.BusinessActionRegistry;
 import com.smartcattle.core_service.domain.business_tool.api.ValidatedAction;
-import com.smartcattle.core_service.domain.business_tool.dto.DelegatedProposalDtos.OwnerSnapshot;
 import com.smartcattle.core_service.domain.business_tool.dto.DelegatedProposalDtos.RequesterSnapshot;
 import com.smartcattle.core_service.domain.business_tool.dto.DelegatedProposalDtos.Stored;
 import com.smartcattle.core_service.domain.business_tool.repository.DelegatedProposalAuthorizationRepository;
@@ -34,11 +33,6 @@ public class BusinessProposalPolicy {
     public void requireRequesterScope(Stored stored) {
         rights.requireCurrent(stored.requester());
         rights.requireScope(stored.requester(), stored.proposal().proposedChanges());
-    }
-    public ValidatedAction validateForExecution(Stored stored, OwnerSnapshot owner) {
-        requireRequesterScope(stored);
-        rights.requireOwner(stored.proposal().farmId(), owner);
-        return registry.validateStored(stored.proposal(), owner.userId());
     }
     private void requireBounded(JsonNode node, int depth) {
         if (depth > 12 || node.isArray() && node.size() > 20)

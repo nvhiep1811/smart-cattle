@@ -13,6 +13,8 @@ import com.smartcattle.core_service.domain.support.dto.SupportTicketDtos.CloseRe
 import com.smartcattle.core_service.domain.support.dto.SupportTicketWorkflowDtos.MessageKind;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -55,12 +57,6 @@ public class SupportTicketWorkflowRepository {
                         r.getObject("created_by", UUID.class), Status.valueOf(r.getString("status")),
                         r.getObject("assigned_admin_id", UUID.class), r.getLong("version")), values)
                 .stream().findFirst().orElseThrow(SupportTicketNotFoundException::new);
-    }
-
-    public boolean activeAdmin(UUID id) {
-        // Share-lock prevents disabling/demoting an assignee during the assignment transaction.
-        return !jdbc.query("SELECT id FROM users WHERE id=? AND enabled=true AND platform_role='SUPER_ADMIN' FOR SHARE",
-                (r,n) -> r.getObject(1, UUID.class), id).isEmpty();
     }
 
     public Optional<Message> replay(UUID ticket, UUID actor, String key) {
@@ -132,16 +128,30 @@ public class SupportTicketWorkflowRepository {
                 before.category().name(), category.name(), before.priority().name(), priority.name());
     }
 
-    /** Locks due RESOLVED tickets (skipping ones a member is deciding on) and closes them as AUTO. */
+    /** Farm before ticket, like member/admin commands; a busy farm is retried on the next scan. */
     public List<UUID> autoCloseDue(java.time.Duration window, int limit) {
+        List<UUID> farms = jdbc.query("""
+                SELECT f.id FROM farms f WHERE f.id IN (
+                    SELECT farm_id FROM support_tickets
+                    WHERE status='RESOLVED' AND resolved_at <= CURRENT_TIMESTAMP - make_interval(secs => ?)
+                    ORDER BY resolved_at,id LIMIT ?)
+                ORDER BY f.id FOR KEY SHARE OF f SKIP LOCKED
+                """, (row, index) -> row.getObject(1, UUID.class), (double) window.toSeconds(), limit);
+        if (farms.isEmpty()) return List.of();
+        var parameters = new ArrayList<Object>();
+        parameters.add((double) window.toSeconds());
+        parameters.addAll(farms);
+        parameters.add(limit);
         List<State> due = jdbc.query("""
                 SELECT id,farm_id,created_by,status,assigned_admin_id,version FROM support_tickets
                 WHERE status='RESOLVED' AND resolved_at <= CURRENT_TIMESTAMP - make_interval(secs => ?)
+                    AND farm_id IN (%s)
                 ORDER BY resolved_at, id LIMIT ? FOR UPDATE SKIP LOCKED
-                """, (r,n) -> new State(r.getObject("id", UUID.class), r.getObject("farm_id", UUID.class),
+                """.formatted(String.join(",", Collections.nCopies(farms.size(), "?"))),
+                (r,n) -> new State(r.getObject("id", UUID.class), r.getObject("farm_id", UUID.class),
                         r.getObject("created_by", UUID.class), Status.valueOf(r.getString("status")),
                         r.getObject("assigned_admin_id", UUID.class), r.getLong("version")),
-                (double) window.toSeconds(), limit);
+                parameters.toArray());
         for (State ticket : due) {
             updateAndAudit(ticket, null, "AUTO_CLOSE", Status.CLOSED, ticket.assignee(), CloseReason.AUTO, null, null);
         }

@@ -29,6 +29,11 @@ public class AttachmentRepository {
     private static final UUID GLOBAL = new UUID(0, 0);
     private final JdbcTemplate jdbc;
 
+    boolean hasCurrentToken(UUID actor, long tokenVersion) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS(SELECT 1 FROM users WHERE id=? AND token_version=?)", Boolean.class, actor, tokenVersion));
+    }
+
     Optional<Manifest> find(UUID id, boolean lock) {
         return jdbc.query("SELECT * FROM attachments WHERE id=?" + (lock ? " FOR UPDATE" : ""), this::manifest, id).stream().findFirst();
     }

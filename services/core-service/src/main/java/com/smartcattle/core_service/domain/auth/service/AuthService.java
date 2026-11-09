@@ -212,8 +212,11 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
 
     @Transactional
     public void changePassword(User user, ChangePasswordRequest request) {
+        passwordLoginThrottle.checkAllowedForAccount(user.getId());
         User currentUser = lockUserForUpdate(user.getId());
+        passwordLoginThrottle.checkAllowedForAccount(currentUser.getId());
         if (!passwordService.matches(request.getOldPassword(), currentUser.getPassword())) {
+            passwordLoginThrottle.recordFailureForAccount(currentUser.getId());
             throw new AppException(ErrorCode.INVALID_OLD_PASSWORD);
         }
         if (passwordService.matches(request.getNewPassword(), currentUser.getPassword())) {
@@ -226,6 +229,7 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
 
         refreshTokenRepository.deleteByUser(currentUser);
         emailNotices.securityEvent(currentUser, "PASSWORD_CHANGED");
+        passwordLoginThrottle.clearForAccount(currentUser.getId());
     }
 
     @Transactional

@@ -1,10 +1,11 @@
 """Authenticate before multipart parsing and bound the actual ASGI body."""
 
+import asyncio
 import secrets
 from threading import BoundedSemaphore
 
 from .config import Settings
-from .errors import error_response
+from .errors import VisionError, error_response
 
 
 class VisionBoundary:
@@ -53,17 +54,26 @@ class VisionBoundary:
                 return
 
         body = bytearray()
-        while True:
-            event = await receive()
-            if event['type'] == 'http.disconnect':
-                return
-            chunk = event.get('body', b'')
-            if len(body) + len(chunk) > self.settings.max_request_bytes:
-                await reject(413, 'REQUEST_TOO_LARGE', 'Request exceeds the byte limit.')
-                return
-            body.extend(chunk)
-            if not event.get('more_body', False):
-                break
+        try:
+            # A total deadline, not a per-chunk idle timeout. Do not include
+            # downstream multipart processing or inference in this budget.
+            async with asyncio.timeout(self.settings.body_receive_timeout_seconds):
+                while True:
+                    event = await receive()
+                    if event['type'] == 'http.disconnect':
+                        return
+                    chunk = event.get('body', b'')
+                    if len(body) + len(chunk) > self.settings.max_request_bytes:
+                        raise VisionError(413, 'REQUEST_TOO_LARGE', 'Request exceeds the byte limit.')
+                    body.extend(chunk)
+                    if not event.get('more_body', False):
+                        break
+        except TimeoutError:
+            await reject(408, 'REQUEST_TIMEOUT', 'Request body was not received in time.')
+            return
+        except VisionError as exc:
+            await reject(exc.status, exc.code, exc.message)
+            return
 
         delivered = False
 

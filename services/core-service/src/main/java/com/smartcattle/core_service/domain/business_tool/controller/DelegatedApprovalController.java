@@ -9,7 +9,7 @@ import com.smartcattle.core_service.integration.approval.HumanApprovalRateLimite
 import com.smartcattle.core_service.integration.approval.HumanApprovalRateLimiter.Operation;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
-import java.util.Locale;
+import com.smartcattle.core_service.common.i18n.UiLocale;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
@@ -45,7 +45,7 @@ public class DelegatedApprovalController {
     public ResponseEntity<String> page(Authentication authentication, HttpServletRequest request, @PathVariable UUID id) {
         limiter.check(browser.require(authentication).getId(), request, Operation.READ);
         var page = workflow.page(authentication, id);
-        var context = new Context(Locale.forLanguageTag("vi"));
+        var context = new Context(UiLocale.from(request));
         CsrfToken csrf = (CsrfToken) request.getAttribute(CsrfToken.class.getName()); csrf.getToken();
         context.setVariable("csrf", csrf); context.setVariable("base", request.getContextPath()); context.setVariable("page", page);
         boolean live = properties.decisionsEnabled() && !page.executionStatus().equals("EXPIRED")
@@ -65,8 +65,8 @@ public class DelegatedApprovalController {
         workflow.reject(authentication, id); return redirect(request, id);
     }
     @ExceptionHandler(ProposalExpiredException.class)
-    public ResponseEntity<String> expired() {
-        return html(410, "<!doctype html><html lang=\"vi\"><head><meta charset=\"UTF-8\"><title>Đề xuất đã hết hạn</title></head><body><main><h1>Đề xuất đã hết hạn</h1><p>Hãy tạo đề xuất mới nếu vẫn cần thao tác này.</p></main></body></html>");
+    public ResponseEntity<String> expired(HttpServletRequest request) {
+        return html(410, pages.process("expired", new Context(UiLocale.from(request))));
     }
     private ResponseEntity<Void> redirect(HttpServletRequest request, UUID id) {
         return ResponseEntity.status(303).location(URI.create(request.getContextPath() + "/approvals/delegated/" + id)).header("Cache-Control", "no-store").build();

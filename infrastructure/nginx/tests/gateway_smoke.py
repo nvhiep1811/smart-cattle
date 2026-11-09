@@ -7,8 +7,11 @@ The lightweight Core HTTP fixture verifies proxy behavior, not Spring security.
 import ipaddress
 import json
 from pathlib import Path
+import shutil
+import ssl
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
 from urllib.error import HTTPError, URLError
@@ -34,6 +37,9 @@ class GatewaySmoke(unittest.TestCase):
     gateway_mounts = ()
     core_mounts = ()
     extra_ports = ()
+    main_tls = False
+    tls_material = None
+    tls_context = None
 
     @classmethod
     def setUpClass(cls):
@@ -45,6 +51,8 @@ class GatewaySmoke(unittest.TestCase):
         cls.owned = []
         cls.created_network = False
         try:
+            if cls.main_tls:
+                cls.prepare_tls_material()
             docker("network", "create", "--label", f"{LABEL}={cls.prefix}", cls.network)
             cls.created_network = True
             subnet = json.loads(docker("network", "inspect", cls.network).stdout)[0]["IPAM"]["Config"][0]["Subnet"]
@@ -81,9 +89,36 @@ class GatewaySmoke(unittest.TestCase):
             else:
                 raise AssertionError("Gateway startup exceeded 10 seconds")
             docker("exec", cls.gateway, "nginx", "-t")
+            if cls.main_tls:
+                cls.http_base = cls.base
+                state = json.loads(docker('inspect', cls.gateway).stdout)[0]
+                cls.base = 'https://127.0.0.1:' + state['NetworkSettings']['Ports']['443/tcp'][0]['HostPort']
         except BaseException:
             cls.tearDownClass()
             raise
+
+    @classmethod
+    def prepare_tls_material(cls):
+        executable = shutil.which('openssl')
+        if not executable:
+            git = shutil.which('git')
+            candidate = Path(git).parent.parent / 'usr/bin/openssl.exe' if git else None
+            if candidate and candidate.is_file():
+                executable = str(candidate)
+        if not executable:
+            raise AssertionError('Local OpenSSL required for dummy TLS fixture; no downloads')
+        (ROOT / 'tmp').mkdir(exist_ok=True)
+        cls.tls_material = tempfile.TemporaryDirectory(prefix='sc-gateway-tls-', dir=ROOT / 'tmp')
+        material = Path(cls.tls_material.name)
+        cls.ca_file = material / 'fullchain.pem'
+        key = material / 'privkey.pem'
+        subprocess.run([executable, 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-sha256',
+                        '-days', '1', '-subj', '/CN=127.0.0.1', '-addext',
+                        'subjectAltName=IP:127.0.0.1,DNS:127.0.0.1,DNS:localhost',
+                        '-keyout', str(key), '-out', str(cls.ca_file)], check=True, timeout=20,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        cls.tls_context = ssl.create_default_context(cafile=str(cls.ca_file))
+        cls.gateway_mounts = ((material, '/run/gateway-certs'),)
 
     @classmethod
     def start_core(cls, address):
@@ -124,6 +159,12 @@ class GatewaySmoke(unittest.TestCase):
                 failures.append("Refusing cleanup of unowned or non-empty network")
             else:
                 docker("network", "rm", cls.network)
+        if cls.tls_material:
+            material = Path(cls.tls_material.name).resolve()
+            if material.parent != (ROOT / 'tmp').resolve() or not material.name.startswith('sc-gateway-tls-'):
+                raise AssertionError('Unexpected TLS fixture cleanup target')
+            cls.tls_material.cleanup()
+            cls.tls_material = None
         if failures:
             raise AssertionError("Cleanup failed: " + "; ".join(failures))
         print(f"Cleaned owned containers/network: {cls.prefix}", flush=True)
@@ -131,7 +172,8 @@ class GatewaySmoke(unittest.TestCase):
     @classmethod
     def request(cls, path, method="GET", data=None, **headers):
         try:
-            response = urlopen(Request(cls.base + path, data=data, method=method, headers=headers), timeout=5)
+            response = urlopen(Request(cls.base + path, data=data, method=method, headers=headers),
+                               timeout=5, context=cls.tls_context)
         except HTTPError as error:
             response = error
         with response:
@@ -149,11 +191,17 @@ class GatewaySmoke(unittest.TestCase):
         status, _, body = self.request("/api/v1/cattle?limit=1")
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(body)["uri"], "/api/v1/cattle?limit=1")
-        self.assertIn(self.request("/api/v1/ai/ready")[0], (502, 503))
-        self.assertIn(self.request("/api/v1/vision/predict")[0], (502, 503))
+        self.assertEqual(self.request("/api/v1/ai/ready")[0], 404)
+        self.assertEqual(self.request("/api/v1/vision/predict")[0], 404)
+        status, _, body = self.request("/api/v1/ai/diagnose", "POST", data=b"{}")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["uri"], "/api/v1/ai/diagnose")
 
     def test_03_core_cors_is_not_overwritten(self):
-        result = subprocess.run([sys.executable, str(Path(__file__).with_name("cors_smoke.py")), self.base],
+        command = [sys.executable, str(Path(__file__).with_name("cors_smoke.py")), self.base]
+        if self.main_tls:
+            command += ['--ca-file', str(self.ca_file)]
+        result = subprocess.run(command,
                                 capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
@@ -163,8 +211,8 @@ class GatewaySmoke(unittest.TestCase):
                            ("/api/v1/attachment-drafts", 16 * 1024 + 1),
                            ("/api/v1/auth/passkey/register-verify", 1024 * 1024 + 1),
                            ("/api/v1/attachments/id/content", 10 * 1024 * 1024 + 1),
-                           ("/api/v1/ai/predict", 12 * 1024 * 1024 + 1),
-                           ("/api/v1/vision/predict", 12 * 1024 * 1024 + 1)):
+                           ("/api/v1/ai/diagnose", 12 * 1024 * 1024 + 1),
+                           ("/api/v1/diagnoses/preview", 12 * 1024 * 1024 + 1)):
             with self.subTest(path=path):
                 # Only headers are sent: rejection must occur before any body/proxy I/O.
                 self.assertEqual(self.request(path, "POST", **{"Content-Length": str(size)})[0], 413)
@@ -241,9 +289,27 @@ class DevelopmentGateway(GatewaySmoke):
 
 class ProductionGateway(GatewaySmoke):
     config = ROOT / "infrastructure/nginx/nginx.prod.conf"
+    main_tls = True
+    extra_ports = (443,)
+
+    def test_00_plaintext_rest_is_refused_without_trusting_forwarded_headers(self):
+        for path in ('/api/v1/auth/login', '/api/v1/auth/refresh', '/api/v1/cattle', '/health-extra'):
+            with self.subTest(path=path):
+                try:
+                    response = urlopen(Request(self.http_base + path, data=b'{}',
+                        headers={'X-Forwarded-Proto': 'https', 'Forwarded': 'proto=https'}), timeout=5)
+                except HTTPError as error:
+                    response = error
+                with response:
+                    self.assertEqual(response.status, 426)
 
 
 if __name__ == "__main__":
+    if "--offline-security" in sys.argv:
+        # No legacy bridge/network/container setup is executed in this audit mode.
+        sys.path.insert(0, str(ROOT / "tools/ci"))
+        from gateway_security_smoke import main
+        sys.exit(main())
     suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(cls)
                                for cls in (DevelopmentGateway, ProductionGateway))
     result = unittest.TextTestRunner(verbosity=2).run(suite)

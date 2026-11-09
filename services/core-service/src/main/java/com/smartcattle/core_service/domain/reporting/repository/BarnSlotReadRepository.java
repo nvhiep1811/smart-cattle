@@ -51,7 +51,8 @@ public class BarnSlotReadRepository {
                     WHERE x.farm_id=c.farm_id AND x.cattle_id=c.id ORDER BY x.measured_at DESC LIMIT 1) g ON true
                 LEFT JOIN cattle_intake_records i ON i.farm_id=c.farm_id AND i.cattle_id=c.id
                 LEFT JOIN LATERAL (SELECT x.id,x.severity,x.observed_at,x.symptoms,x.temperature FROM health_records x
-                    WHERE x.farm_id=c.farm_id AND x.cattle_id=c.id ORDER BY x.observed_at DESC,x.created_at DESC LIMIT 1) h ON true
+                    WHERE x.farm_id=c.farm_id AND x.cattle_id=c.id AND x.record_status='ACTIVE'
+                    ORDER BY x.observed_at DESC,x.created_at DESC LIMIT 1) h ON true
                 WHERE c.farm_id=? AND c.barn_id=? AND %s
                 ORDER BY c.slot_no NULLS LAST,c.code
                 """.formatted(ACTIVE_CATTLE), (r, n) -> {
@@ -72,7 +73,8 @@ public class BarnSlotReadRepository {
         Map<UUID, Temperature> out = new HashMap<>();
         jdbc.query("""
                 SELECT DISTINCT ON (h.cattle_id) h.cattle_id,h.temperature,h.observed_at FROM health_records h
-                WHERE h.farm_id=? AND h.cattle_id IN (%s) AND h.temperature IS NOT NULL AND h.observed_at>=?
+                WHERE h.farm_id=? AND h.cattle_id IN (%s) AND h.record_status='ACTIVE'
+                  AND h.temperature IS NOT NULL AND h.observed_at>=?
                 ORDER BY h.cattle_id,h.observed_at DESC,h.created_at DESC
                 """.formatted(IN_BARN), r -> {
             out.put(r.getObject("cattle_id", UUID.class),
@@ -110,7 +112,7 @@ public class BarnSlotReadRepository {
         Map<UUID, Cases> out = new HashMap<>();
         jdbc.query("""
                 SELECT DISTINCT ON (h.cattle_id) h.cattle_id,h.severity,h.symptoms,h.observed_at FROM health_records h
-                WHERE h.farm_id=? AND h.cattle_id IN (%s) AND h.observed_at>=? AND h.observed_at<?
+                WHERE h.farm_id=? AND h.cattle_id IN (%s) AND h.record_status='ACTIVE' AND h.observed_at>=? AND h.observed_at<?
                   AND EXISTS (SELECT 1 FROM health_cases v WHERE v.farm_id=h.farm_id AND v.id=h.case_id AND v.status<>'CLOSED')
                 ORDER BY h.cattle_id,CASE h.severity WHEN 'SEVERE' THEN 0 WHEN 'MODERATE' THEN 1 ELSE 2 END,h.observed_at DESC
                 """.formatted(IN_BARN), r -> {
@@ -139,7 +141,8 @@ public class BarnSlotReadRepository {
                       AND s.status IN ('PLANNED','IN_PROGRESS') AND s.scheduled_date>=?
                     ORDER BY s.scheduled_date LIMIT 1) n ON true
                 LEFT JOIN LATERAL (SELECT x.vaccine_name,x.vaccinated_at FROM vaccination_records x
-                    WHERE x.farm_id=c.farm_id AND x.cattle_id=c.id ORDER BY x.vaccinated_at DESC LIMIT 1) v ON true
+                    WHERE x.farm_id=c.farm_id AND x.cattle_id=c.id AND x.record_status='ACTIVE'
+                    ORDER BY x.vaccinated_at DESC LIMIT 1) v ON true
                 WHERE c.farm_id=? AND c.barn_id=? AND %s
                   AND (v.vaccinated_at IS NOT NULL OR EXISTS (SELECT 1 FROM vaccination_targets t
                     WHERE t.farm_id=c.farm_id AND t.cattle_id=c.id AND t.selected))

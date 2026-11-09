@@ -87,7 +87,8 @@ public class AuthRequestBodySizeLimitFilter extends OncePerRequestFilter {
 
         String path = requestPath(request);
         int maxBodyBytes = patch
-                ? (path.matches("/admin/support-tickets/[^/]+/(status|assignment|classification)")
+                ? (path.matches("/agent/conversations/[^/]+/title") ? 8192
+                   : path.matches("/admin/support-tickets/[^/]+/(status|assignment|classification)")
                         ? COMMUNICATION_BODY_MAX_BYTES : 0)
                 : maxBodyBytesFor(path);
         if (maxBodyBytes == 0) {

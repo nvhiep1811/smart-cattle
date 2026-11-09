@@ -314,7 +314,7 @@ if __name__ == '__main__':
                 'SmartCattle_ModelBenchmark_5Models.ipynb': benchmark_notebook}
     rendered = json.dumps(builders[name](source), ensure_ascii=False, indent=2) + '\n'
     if '--patch' in sys.argv:
-        print('*** Begin Patch\n*** Add File: ' + name)
+        print('*** Begin Patch\n*** Add File: tools/ml/notebooks/' + name)
         print('\n'.join('+' + line for line in rendered.splitlines()))
         print('*** End Patch')
     else:

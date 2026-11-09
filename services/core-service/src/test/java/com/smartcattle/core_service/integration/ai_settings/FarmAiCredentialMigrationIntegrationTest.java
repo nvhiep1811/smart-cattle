@@ -16,6 +16,12 @@ import org.springframework.test.context.DynamicPropertySource;
 import static org.assertj.core.api.Assertions.*;
 
 class FarmAiCredentialMigrationIntegrationTest extends AiMeteredAgentHttpTestDatabase {
+    @Override protected UUID createConversationFixture() {
+        // V107 is intentionally older than the conversation title metadata migration.
+        UUID id=UUID.randomUUID();
+        jdbc.update("INSERT INTO agent_conversations(id,farm_id,created_by) VALUES (?,?,?)",id,actor.farm(),actor.user());
+        return id;
+    }
     private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
     @DynamicPropertySource static void schema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); registry.add("spring.flyway.target", () -> "107"); }
     @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }

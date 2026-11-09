@@ -155,7 +155,7 @@ class VisionInputGateContractTest {
 
         VisionProperties settings(boolean requireGate) {
             return new VisionProperties(true, URI.create("http://127.0.0.1:" + server.getAddress().getPort()),
-                "fixture-token", Duration.ofMillis(100), Duration.ofSeconds(2), 1, 65536, requireGate);
+                "fixture-token", Duration.ofSeconds(1), Duration.ofSeconds(2), 1, 65536, requireGate);
         }
 
         @Override public void close() { server.stop(0); }

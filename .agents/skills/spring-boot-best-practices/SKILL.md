@@ -6,7 +6,7 @@ description: SmartCattle Core modular-monolith standards for Spring Boot, Java, 
 # SmartCattle Core Engineering
 
 ## Baseline and architecture
-- Read `services/core-service/pom.xml` and the relevant implementation/tests first. Current baseline is Spring Boot 4.1.1 and Java 21; dependency management and lock/build configuration, not examples in a skill, determine compatible versions.
+- Read `services/core-service/pom.xml` and the relevant implementation/tests first. Current baseline is Spring Boot 4.1.1 and Java 25; dependency management and lock/build configuration, not examples in a skill, determine compatible versions.
 - Keep Core a modular monolith and Vision separate. Do not introduce microservices, MQ or a wholesale Clean Architecture rewrite without an approved need.
 - Organize by feature and cohesive responsibility. Do not mechanically create controller/service/repository/entity folders everywhere.
 - Preserve package-private encapsulation and producer-owned narrow API/SPI boundaries. Consumers must not reach through another module's internal services, persistence or JPA entities.

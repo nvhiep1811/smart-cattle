@@ -36,7 +36,7 @@ public class WorkTaskRequestDecoder {
         var sources=body.get("feedingScheduleIds");
         valid(sources!=null && sources.isArray() && sources.size()>=2 && sources.size()<=20,"feedingScheduleIds must contain 2..20 sources");
         var ids=new ArrayList<UUID>();
-        for(var value:sources) {valid(value.isTextual(),"Source IDs must be UUID text");ids.add(uuidText(value.asText(),"feedingScheduleIds"));}
+        for(var value:sources) {valid(value.isString(),"Source IDs must be UUID text");ids.add(uuidText(value.asString(),"feedingScheduleIds"));}
         valid(new HashSet<>(ids).size()==ids.size(),"Duplicate feeding source");
         var input=body.get("expectedPlanVersions");
         valid(input!=null && input.isObject() && input.size()==ids.size(),"Every source needs its plan version");

@@ -63,7 +63,7 @@ class AiGatewayQuotaIntegrationTest extends AiMeteredAgentHttpTestDatabase {
             assertThat(counter("used")).isEqualTo(1);
             assertThat(counter("reserved")).isZero();
             assertThat(calls).hasValue(2);
-            assertThat(message(key(), "Yêu cầu khác", 409).path("code").asText()).isEqualTo("AI_USAGE_LIMIT_EXCEEDED");
+            assertThat(message(key(), "Yêu cầu khác", 409).path("code").asString()).isEqualTo("AI_USAGE_LIMIT_EXCEEDED");
             assertThat(calls).hasValue(2);
         }
     }
@@ -96,7 +96,7 @@ class AiGatewayQuotaIntegrationTest extends AiMeteredAgentHttpTestDatabase {
             useGateway(gateway);
             String key = key();
             message(key, "Danh sách chuồng", 503);
-            assertThat(message(key, "Danh sách chuồng", 409).path("code").asText()).isEqualTo("AI_REQUEST_IN_PROGRESS");
+            assertThat(message(key, "Danh sách chuồng", 409).path("code").asString()).isEqualTo("AI_REQUEST_IN_PROGRESS");
             assertThat(counter("used")).isZero();
             assertThat(counter("reserved")).isEqualTo(1);
             assertThat(calls).hasValue(2);

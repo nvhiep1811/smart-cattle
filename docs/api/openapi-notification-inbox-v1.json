@@ -19,6 +19,7 @@
       "get": {
         "operationId": "listNotifications",
         "parameters": [
+          { "$ref": "#/components/parameters/UiLanguage" },
           {
             "name": "X-Farm-Id",
             "in": "header",
@@ -123,6 +124,7 @@
       "patch": {
         "operationId": "markNotificationRead",
         "parameters": [
+          { "$ref": "#/components/parameters/UiLanguage" },
           {
             "name": "X-Farm-Id",
             "in": "header",
@@ -185,6 +187,16 @@
     }
   },
   "components": {
+    "parameters": {
+      "UiLanguage": {
+        "name": "Accept-Language",
+        "in": "header",
+        "required": false,
+        "description": "VI/EN presentation for recognized server events. Regional and weighted preferences are supported; missing, malformed or unsupported preferences fall back to en. Historical/unknown events retain their original text; user-authored notes are never translated.",
+        "schema": { "type": "string" },
+        "example": "vi"
+      }
+    },
     "securitySchemes": {
       "bearerAuth": {
         "type": "http",
@@ -238,6 +250,17 @@
               "string",
               "null"
             ]
+          },
+          "eventCode": {
+            "type": ["string", "null"],
+            "readOnly": true,
+            "description": "Stable server-owned presentation event code; null for legacy rows. Not an authorization grant. Unknown codes must fall back to title/content, not guessed translations."
+          },
+          "eventParams": {
+            "type": "object",
+            "readOnly": true,
+            "additionalProperties": true,
+            "description": "Server-owned event parameters, empty for legacy rows. Business local scheduledAt values have no implicit UTC conversion. User-authored decisionNote remains original plain text; escape it on display."
           }
         }
       }

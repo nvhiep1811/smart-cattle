@@ -50,12 +50,14 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Source adapter only. State transitions, domain validation/execution and success fencing are shared with Agent. */
 @Service @RequiredArgsConstructor
 @ConditionalOnProperty(name = "app.mcp.enabled", havingValue = "true")
 public class McpProposalService {
+    private static final TypeReference<Map<String, Object>> MAP = new TypeReference<>() { };
     private final BusinessToolCatalog catalog;
     private final BusinessToolProposalInput input;
     private final BusinessActionRegistry registry;
@@ -138,7 +140,7 @@ public class McpProposalService {
             if (live) registry.validateStored(row, bound.context().actorId());
             Map<String, Object> changes = CattleActionPayloads.supports(row.toolName())
                     ? CattleActionPayloads.preview(row.proposedChanges(), row.executionBasis())
-                    : json.convertValue(row.proposedChanges().payload(), Map.class);
+                    : json.convertValue(row.proposedChanges().payload(), MAP);
             return new Page(result, row.createdBy(), row.farmId(), bound.stored().clientId(), changes,
                     live, live && "PENDING".equals(row.confirmationStatus()));
         });

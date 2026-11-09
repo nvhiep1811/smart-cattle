@@ -2,7 +2,7 @@
   "name": "smart-cattle",
   "private": true,
   "version": "0.1.0",
-  "packageManager": "pnpm@12.3.4",
+  "packageManager": "pnpm@12.15.0",
   "scripts": {
     "dev:web": "pnpm --filter web-admin dev",
     "dev:mobile": "pnpm --filter mobile-field start",
@@ -20,11 +20,11 @@
     "i18n:check": "pnpm --filter @smartcattle/i18n --filter web-admin --filter mobile-field run i18n:check"
   },
   "devDependencies": {
-    "eslint-config-prettier": "latest",
-    "prettier": "latest"
+    "eslint-config-prettier": "10.1.8",
+    "prettier": "3.9.10"
   },
   "engines": {
-    "node": ">=20.0.0",
-    "pnpm": ">=11.22.0"
+    "node": ">=24.22.1 <25",
+    "pnpm": "12.15.0"
   }
 }

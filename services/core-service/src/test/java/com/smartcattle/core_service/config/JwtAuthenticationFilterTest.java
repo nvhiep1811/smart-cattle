@@ -32,9 +32,8 @@ class JwtAuthenticationFilterTest {
         JwtService jwt = mock(JwtService.class);
         UserRepository users = mock(UserRepository.class);
         Claims claims = mock(Claims.class);
-        when(jwt.validateToken("valid")).thenReturn(true);
-        when(jwt.getUserIdFromToken("valid")).thenReturn(userId.toString());
         when(jwt.getClaimsFromToken("valid")).thenReturn(claims);
+        when(claims.getSubject()).thenReturn(userId.toString());
         when(claims.get("ver", Number.class)).thenReturn(tokenVersion);
         when(users.findById(userId)).thenReturn(Optional.of(user));
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/farms/" + UUID.randomUUID());

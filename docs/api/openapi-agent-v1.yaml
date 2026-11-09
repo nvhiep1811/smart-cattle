@@ -25,6 +25,10 @@ info:
     Redis unavailable returns 503 rather than allowing inference. Already admitted
     provider work may finish. Inference retries require the
     original Idempotency-Key and unchanged input and never dispatch a second call.
+    New server-authored read/clarification/unsupported/failure replies and action-draft
+    messages use the supported Accept-Language (vi/en, regional or weighted; fallback en).
+    Stored history and idempotent replay preserve the original generated language.
+    This does not translate user input, real titles, tool identifiers or saved advice.
 servers:
   - url: /api/v1
 security:
@@ -41,12 +45,20 @@ paths:
         Requires current active membership in the selected active farm. Only conversations
         created by the authenticated actor in that farm are visible, including for owners;
         another creator's conversations are never included. Ordered by updatedAt DESC,
-        id DESC. Summaries contain only id, farmId, createdAt and updatedAt, never messages,
-        prompt/content, title, tool results, sources or previews. This read performs no
+        id DESC. Summaries contain id, farmId, createdAt, updatedAt and a plain-text title,
+        never messages, tool results, sources or previews. A new title is derived locally
+        from the first persisted USER prompt, clipped to 120 Unicode code points; no LLM.
+        Untitled conversations display "Cuộc trò chuyện" (vi) or "Conversation" (en)
+        according to Accept-Language, without mining old messages or persisting the label.
+        Missing/invalid/unsupported languages default to en. FE selects its UI language by
+        explicitly sending Accept-Language; real stored titles are never translated,
+        including older titles that happen to equal either default label.
+        A manually renamed title is never overwritten by later messages. This read performs no
         inference, quota admission, commercial capability check or mutation and remains
         available after downgrade. GET by id retains current history/source authorization.
       parameters:
         - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/ConversationLanguage'
         - $ref: './openapi-core-v1.yaml#/components/parameters/Page'
         - $ref: './openapi-core-v1.yaml#/components/parameters/Size'
       responses:
@@ -64,8 +76,10 @@ paths:
       tags: [Agent]
       operationId: createAgentConversation
       summary: Create a private conversation in the selected farm
+      description: The untitled conversation uses a localized display title; the stored title remains unset until a usable first prompt or manual rename.
       parameters:
         - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/ConversationLanguage'
       responses:
         '201':
           description: Conversation created.
@@ -85,6 +99,7 @@ paths:
       description: Messages are returned oldest-first within the latest 20. Requires active farm membership and conversation ownership. Structured ADVICE snapshots share one current-source authorization transaction; if any protected source is no longer visible, the whole request returns 403 rather than returning or silently removing that snapshot. Legacy null-data advice keeps its existing behavior.
       parameters:
         - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/ConversationLanguage'
         - $ref: '#/components/parameters/ConversationId'
       responses:
         '200':
@@ -97,6 +112,51 @@ paths:
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
         '429': {$ref: '#/components/responses/Error'}
+  /agent/conversations/{id}/title:
+    patch:
+      tags: [Agent]
+      operationId: renameAgentConversation
+      summary: Rename own AI conversation in the selected farm
+      description: |
+        Requires active membership and creator ownership, including for owners.
+        Updates only title/updatedAt; returns metadata without loading protected messages.
+        No inference, quota admission or commercial capability check, including after downgrade.
+        Normalizes whitespace and removes control/format characters. Rejects blank titles,
+        over 120 Unicode code points or recognized credentials/payment details.
+        Last successful rename wins. Subsequent messages never replace the manual title.
+        Plain text only: clients must escape/render as text, never HTML.
+        Body limit 8192 bytes. Technical throttling 20/minute by IP and authenticated actor.
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/ConversationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title: {type: string, minLength: 1, maxLength: 120}
+            example: {title: 'Theo dõi đàn bò'}
+      responses:
+        '200':
+          description: Own conversation metadata with the saved title.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: {$ref: '#/components/schemas/ConversationSummary'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '413': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /agent/conversations/{id}/messages:
     post:
       tags: [Agent]
@@ -153,7 +213,7 @@ paths:
         - in: header
           name: Accept-Language
           required: false
-          description: Use vi or en explicitly. Unsupported languages normalize to vi; an omitted header uses the application/MVC locale.
+          description: 'Send vi or en explicitly. New system replies use weighted supported preferences with fallback en; ADVICE retains its existing policy (unsupported languages normalize to vi; omission uses the application/MVC locale). Saved replay/history is not translated.'
           schema: {type: string}
           example: vi
       requestBody:
@@ -201,6 +261,7 @@ paths:
         - $ref: '#/components/parameters/FarmContext'
         - $ref: '#/components/parameters/ActionConversationId'
         - $ref: './openapi-core-v1.yaml#/components/parameters/AiRequestKey'
+        - $ref: '#/components/parameters/SystemReplyLanguage'
       requestBody:
         required: true
         content:
@@ -379,6 +440,27 @@ components:
       scheme: bearer
       bearerFormat: JWT
   parameters:
+    SystemReplyLanguage:
+      name: Accept-Language
+      in: header
+      required: false
+      description: New server-authored system/draft copy supports vi/en, regional and weighted preferences, with fallback en. Stored history and replay retain their original text. This does not change the existing ADVICE language policy.
+      schema: {type: string}
+      example: vi
+    ConversationLanguage:
+      name: Accept-Language
+      in: header
+      required: false
+      description: |
+        Localizes only the display fallback for an unset conversation title, never real titles
+        or message content. Supports vi and en, including regional tags such as vi-VN/en-US
+        and weighted language preferences. Missing/invalid/unsupported or wildcard-only
+        preferences default to en. FE should send its selected application language explicitly;
+        the browser/OS language may differ. Do not translate real titles or infer fallback status
+        by comparing a title with either display label.
+        Reading with a different language never changes stored title or updatedAt.
+      schema: {type: string}
+      example: en-US, en;q=0.9
     FarmContext:
       name: X-Farm-Id
       in: header
@@ -775,16 +857,13 @@ components:
     ConversationSummary:
       type: object
       additionalProperties: false
-      required: [id, farmId, createdAt, updatedAt]
+      required: [id, farmId, createdAt, updatedAt, title]
       properties:
         id: {type: string, format: uuid}
         farmId: {type: string, format: uuid}
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
-        title:
-          type: [string, 'null']
-          maxLength: 120
-          description: The conversation's first question, cut to 120 characters; null before anything was asked.
+        title: {type: string, minLength: 1, maxLength: 120}
     ConversationPage:
       type: object
       required: [items, page]
@@ -802,12 +881,13 @@ components:
             data: {$ref: '#/components/schemas/ConversationPage'}
     Conversation:
       type: object
-      required: [id, farmId, createdAt, updatedAt, messages]
+      required: [id, farmId, createdAt, updatedAt, messages, title]
       properties:
         id: {type: string, format: uuid}
         farmId: {type: string, format: uuid}
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
+        title: {type: string, minLength: 1, maxLength: 120}
         messages:
           type: array
           maxItems: 20

@@ -40,13 +40,9 @@ public class AgentConversationRepository {
 
     public List<ConversationSummary> list(UUID farmId, UUID userId, int size, long offset) {
         return jdbc.query("""
-                SELECT c.id,c.farm_id,c.created_at,c.updated_at,
-                       (SELECT LEFT(m.content,120) FROM agent_messages m
-                        WHERE m.conversation_id=c.id AND m.farm_id=c.farm_id AND m.role='USER'
-                        ORDER BY m.created_at,m.id LIMIT 1) AS title
-                FROM agent_conversations c
-                WHERE c.farm_id=? AND c.created_by=?
-                ORDER BY c.updated_at DESC,c.id DESC LIMIT ? OFFSET ?
+                SELECT id,farm_id,created_at,updated_at,title FROM agent_conversations
+                WHERE farm_id=? AND created_by=?
+                ORDER BY updated_at DESC,id DESC LIMIT ? OFFSET ?
                 """, (row, number) -> new ConversationSummary(
                 row.getObject("id", UUID.class), row.getObject("farm_id", UUID.class),
                 row.getTimestamp("created_at").toInstant(), row.getTimestamp("updated_at").toInstant(),
@@ -61,17 +57,40 @@ public class AgentConversationRepository {
 
     public Conversation get(UUID farmId, UUID userId, UUID id) {
         List<Conversation> rows = jdbc.query("""
-                        SELECT id,farm_id,created_at,updated_at FROM agent_conversations
+                        SELECT id,farm_id,created_at,updated_at,title FROM agent_conversations
                         WHERE id=? AND farm_id=? AND created_by=?
                         """, (result, row) -> new Conversation(
                         result.getObject("id", UUID.class), result.getObject("farm_id", UUID.class),
                         result.getObject("created_at", Timestamp.class).toInstant(),
-                        result.getObject("updated_at", Timestamp.class).toInstant(), List.of()),
+                        result.getObject("updated_at", Timestamp.class).toInstant(), List.of(),
+                        result.getString("title")),
                 id, farmId, userId);
         Conversation conversation = rows.stream().findFirst().orElseThrow(AgentConversationNotFoundException::new);
         // Finish the header query before loading messages; a nested row-mapper query can exhaust the pool.
         return new Conversation(conversation.id(), conversation.farmId(), conversation.createdAt(),
-                conversation.updatedAt(), messages(id, farmId));
+                conversation.updatedAt(), messages(id, farmId), conversation.title());
+    }
+
+    public ConversationSummary rename(UUID farmId, UUID userId, UUID id, String title) {
+        return jdbc.query("""
+                UPDATE agent_conversations SET title=?,updated_at=clock_timestamp()
+                WHERE id=? AND farm_id=? AND created_by=?
+                RETURNING id,farm_id,created_at,updated_at,title
+                """, (row, number) -> new ConversationSummary(row.getObject("id", UUID.class),
+                row.getObject("farm_id", UUID.class), row.getTimestamp("created_at").toInstant(),
+                row.getTimestamp("updated_at").toInstant(), row.getString("title")), title, id, farmId, userId)
+                .stream().findFirst().orElseThrow(AgentConversationNotFoundException::new);
+    }
+
+    /** Runs under the conversation row lock, before inserting the first USER message. */
+    private void touch(UUID farmId, UUID userId, UUID id, String prompt) {
+        jdbc.update("""
+                UPDATE agent_conversations c SET updated_at=clock_timestamp(),
+                  title=CASE WHEN c.title IS NULL AND NOT EXISTS (
+                    SELECT 1 FROM agent_messages m WHERE m.conversation_id=c.id AND m.farm_id=c.farm_id AND m.role='USER'
+                  ) THEN ? ELSE c.title END
+                WHERE c.id=? AND c.farm_id=? AND c.created_by=?
+                """, AgentConversationTitle.fromPrompt(prompt), id, farmId, userId);
     }
 
     public List<String> recentUserText(UUID farmId, UUID userId, UUID conversationId) {
@@ -129,6 +148,7 @@ public class AgentConversationRepository {
         String serialized = encode(turn.data());
         String sourceRefs = encodeSources(sources);
         lockForTwoMessages(farmId, userId, conversationId);
+        touch(farmId, userId, conversationId, prompt);
         UUID assistantId = UUID.randomUUID();
         jdbc.update("""
                 INSERT INTO agent_messages(id,conversation_id,farm_id,role,content,created_at)
@@ -140,7 +160,6 @@ public class AgentConversationRepository {
                 VALUES (?,?,?,'ASSISTANT',?,?,?::jsonb,?,?::jsonb,clock_timestamp())
                 """, assistantId, conversationId, farmId, turn.reply(), turn.toolName(), serialized,
                 turn.kind().name(), sourceRefs);
-        jdbc.update("UPDATE agent_conversations SET updated_at=clock_timestamp() WHERE id=?", conversationId);
         return message(assistantId, conversationId);
     }
 
@@ -148,6 +167,7 @@ public class AgentConversationRepository {
     public UUID saveDraftExchange(UUID farmId, UUID userId, UUID conversationId,
                                   String prompt, String safeReply) {
         lockForTwoMessages(farmId, userId, conversationId);
+        touch(farmId, userId, conversationId, prompt);
         jdbc.update("""
                 INSERT INTO agent_messages(id,conversation_id,farm_id,role,content,created_at)
                 VALUES (?,?,?,'USER',?,clock_timestamp())
@@ -157,7 +177,6 @@ public class AgentConversationRepository {
                 INSERT INTO agent_messages(id,conversation_id,farm_id,role,content,created_at)
                 VALUES (?,?,?,'ASSISTANT',?,clock_timestamp())
                 """, assistantId, conversationId, farmId, safeReply);
-        jdbc.update("UPDATE agent_conversations SET updated_at=clock_timestamp() WHERE id=?", conversationId);
         return assistantId;
     }
 

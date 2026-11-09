@@ -66,7 +66,7 @@ class BarnOverviewIntegrationTest {
                         jdbc.update("delete from " + t + " where farm_id=?", a.farm());
                     }
                 }
-                for (String t : List.of("notifications", "feed_completeness_confirmations", "batch_feed_revisions",
+                for (String t : List.of("clinical_record_changes", "notifications", "feed_completeness_confirmations", "batch_feed_revisions",
                         "cattle_batch_memberships", "expense_records", "operations_audit_logs", "work_tasks", "vaccination_records",
                         "vaccination_targets", "vaccination_schedules", "treatment_records", "health_records", "medications",
                         "care_records", "care_schedules", "daily_feed_logs", "feeding_schedules", "feed_types",
@@ -166,6 +166,38 @@ class BarnOverviewIntegrationTest {
         assertThat(inactive.path("status").asText()).isEqualTo("INACTIVE");
         assertThat(inactive.path("occupancy").asInt()).isZero();
         assertThat(inactive.path("averageWeightKg").isNull()).isTrue();
+    }
+
+    @Test
+    void overviewExcludesVoidedHealthFromAttentionAndCaseCounts() throws Exception {
+        Actor a = owner();
+        String pen = barn(a, "Clinical reporting", 5);
+        String moderate = cattle(a, "V-01", pen);
+        String mild = cattle(a, "V-02", pen);
+        String unassigned = cattle(a, "V-03", null);
+        health(a, moderate, "2026-09-07T08:00:00", "MODERATE");
+        health(a, mild, "2026-09-07T09:00:00", "MILD");
+        health(a, mild, "2026-08-20T08:00:00", "SEVERE"); // valid history outside the window
+        for (String cow : List.of(moderate, mild, unassigned)) {
+            String id = call(as(post("/health-records"), a), Map.of("cattleId", cow,
+                    "observedAt", "2026-09-08T08:00:00", "symptoms", "Mistaken severe observation",
+                    "severity", "SEVERE", "temperature", 40.5), 201).path("id").asText();
+            call(as(post("/health-records/" + id + "/void"), a),
+                    Map.of("expectedVersion", 0, "reason", "Observation entered in error"), 200);
+            assertThat(read(a, "/health-records/" + id).path("recordStatus").asText()).isEqualTo("VOIDED");
+            assertThat(read(a, "/health-records/" + id + "/corrections").path("items")).hasSize(1);
+        }
+
+        JsonNode overview = read(a, "/barns/overview");
+        JsonNode summary = barnById(overview.path("barns"), pen);
+        assertThat(texts(summary.path("attention"), "code")).containsExactly("V-01");
+        assertThat(texts(summary.path("attention"), "severity")).containsExactly("MODERATE");
+        assertThat(summary.path("caseCount").asInt()).isEqualTo(2);
+        assertThat(summary.path("severeCaseCount").asInt()).isZero();
+        assertThat(summary.path("occupancy").asInt()).isEqualTo(2);
+        assertThat(overview.path("farm").path("attentionSevere").asInt()).isZero();
+        assertThat(overview.path("farm").path("attentionModerate").asInt()).isEqualTo(1);
+        assertThat(overview.path("farm").path("unassignedCount").asInt()).isEqualTo(1);
     }
 
     @Test

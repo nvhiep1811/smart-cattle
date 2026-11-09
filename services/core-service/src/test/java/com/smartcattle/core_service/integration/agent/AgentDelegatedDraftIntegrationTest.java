@@ -68,10 +68,10 @@ class AgentDelegatedDraftIntegrationTest extends DelegatedProposalTestDatabase {
     }
     @Test void draftReplayCallsPlannerOnceAndSettlesOneAdmissionWithoutWritingActual() throws Exception {
         String key = key(); var first = draft("delegated-action-drafts", key, prompt, 201); var replay = draft("delegated-action-drafts", key, prompt, 201);
-        assertThat(first.path("kind").asText()).isEqualTo("PROPOSAL");
+        assertThat(first.path("kind").asString()).isEqualTo("PROPOSAL");
         assertThat(replay.at("/proposal/proposalId")).isEqualTo(first.at("/proposal/proposalId"));
-        assertThat(first.at("/proposal/approvalMode").asText()).isEqualTo("OWNER");
-        assertThat(first.at("/proposal/requesterId").asText()).isEqualTo(worker.actor().user().toString());
+        assertThat(first.at("/proposal/approvalMode").asString()).isEqualTo("OWNER");
+        assertThat(first.at("/proposal/requesterId").asString()).isEqualTo(worker.actor().user().toString());
         assertThat(first.at("/proposal/reportedActualNotPhysicallyVerified").asBoolean()).isTrue();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM care_records WHERE farm_id=?", Integer.class, actor.farm())).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_messages WHERE conversation_id=?", Integer.class, worker.conversation())).isEqualTo(2);
@@ -103,8 +103,8 @@ class AgentDelegatedDraftIntegrationTest extends DelegatedProposalTestDatabase {
         choice = new AgentActionDraftChoice.Propose(code, "Vệ sinh chuồng", at.toString(), "NORMAL", 30);
         String content = "Vệ sinh chuồng cho " + code + " ngày " + at.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")) + " trong 30 phút";
         var response = draft("delegated-action-drafts", key(), content, 201);
-        assertThat(response.path("kind").asText()).isEqualTo("PROPOSAL");
-        assertThat(response.at("/proposal/toolName").asText()).isEqualTo("care_schedule.create");
+        assertThat(response.path("kind").asString()).isEqualTo("PROPOSAL");
+        assertThat(response.at("/proposal/toolName").asString()).isEqualTo("care_schedule.create");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM care_schedules WHERE farm_id=?", Integer.class, actor.farm())).isZero();
         assertThat(counter("used")).isEqualTo(1); assertThat(calls).hasValue(1);
     }

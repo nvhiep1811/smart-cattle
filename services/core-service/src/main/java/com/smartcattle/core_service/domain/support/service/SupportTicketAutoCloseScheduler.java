@@ -1,6 +1,5 @@
-package com.smartcattle.core_service.domain.support;
+package com.smartcattle.core_service.domain.support.service;
 
-import com.smartcattle.core_service.domain.support.service.SupportTicketWorkflowService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;

@@ -1,7 +1,8 @@
-package com.smartcattle.core_service.domain.reporting.twin;
+package com.smartcattle.core_service.domain.reporting.controller;
 
 import com.smartcattle.core_service.common.ApiResponse;
-import com.smartcattle.core_service.domain.reporting.twin.CattleTwinDtos.CattleTwin;
+import com.smartcattle.core_service.domain.reporting.dto.CattleTwinDtos.CattleTwin;
+import com.smartcattle.core_service.domain.reporting.service.CattleTwinService;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;

@@ -14,7 +14,6 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -125,15 +124,6 @@ public class PaymentSettlementRepository {
                 SET status='RETRYABLE',attempt_count=attempt_count+1,last_error=?,last_attempt_at=CURRENT_TIMESTAMP
                 WHERE id=? AND status IN ('VERIFIED_PENDING_APPLY','RETRYABLE')
                 """, reason, settlement.settlementId());
-    }
-
-    public List<UUID> pendingEventIds() {
-        return jdbc.query("""
-                SELECT payment_event_id FROM subscription_payment_settlements
-                WHERE status IN ('VERIFIED_PENDING_APPLY','RETRYABLE')
-                ORDER BY COALESCE(last_attempt_at,created_at),id
-                LIMIT 50
-                """, (rs, row) -> rs.getObject("payment_event_id", UUID.class));
     }
 
     private PaymentSettlementDto result(ResultSet rs) throws SQLException {

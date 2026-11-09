@@ -43,6 +43,7 @@ paths:
         '503': { $ref: '#/components/responses/Error' }
   /agent/conversations/{id}/delegated-action-drafts:
     parameters:
+      - $ref: './openapi-agent-v1.yaml#/components/parameters/SystemReplyLanguage'
       - $ref: '#/components/parameters/id'
       - $ref: './openapi-agent-v1.yaml#/components/parameters/FarmContext'
       - $ref: './openapi-core-v1.yaml#/components/parameters/AiRequestKey'

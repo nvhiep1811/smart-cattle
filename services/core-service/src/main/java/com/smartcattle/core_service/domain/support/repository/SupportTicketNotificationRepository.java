@@ -25,9 +25,9 @@ public class SupportTicketNotificationRepository {
         };
         jdbc.update("""
                 INSERT INTO notifications(id,recipient_user_id,farm_id,type,title,content,priority,
-                    related_resource_type,related_resource_id)
+                    related_resource_type,related_resource_id,event_code,event_params)
                 SELECT ?,t.created_by,t.farm_id,'SYSTEM',?,
-                    'Mở yêu cầu hỗ trợ để xem cập nhật.','NORMAL','SUPPORT_TICKET',t.id
+                    'Mở yêu cầu hỗ trợ để xem cập nhật.','NORMAL','SUPPORT_TICKET',t.id,?,'{}'::jsonb
                 FROM support_tickets t
                 JOIN farms f ON f.id=t.farm_id AND f.status='ACTIVE'
                 JOIN farm_memberships m ON m.farm_id=t.farm_id AND m.user_id=t.created_by AND m.status='ACTIVE'
@@ -35,6 +35,6 @@ public class SupportTicketNotificationRepository {
                 LEFT JOIN notification_preferences p ON p.farm_membership_id=m.id
                 WHERE t.id=? AND (?::uuid IS NULL OR t.created_by<>?::uuid)
                   AND (p.id IS NULL OR ('SYSTEM'=ANY(p.enabled_types) AND 'IN_APP'=ANY(p.channels)))
-                """, UUID.randomUUID(), title, ticket, actor, actor);
+                """, UUID.randomUUID(), title, "SUPPORT_" + event.name(), ticket, actor, actor);
     }
 }

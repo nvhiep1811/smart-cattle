@@ -86,7 +86,7 @@ class DelegatedApprovalIntegrationTest extends DelegatedProposalTestDatabase {
     private UUID submit(String tool, Map<String, Object> arguments) throws Exception {
         var response = call(as(post("/test/delegated/create"), worker.actor()).header("Idempotency-Key", UUID.randomUUID()),
                 Map.of("conversationId", worker.conversation(), "toolName", tool + ".create", "arguments", arguments), 200);
-        return UUID.fromString(response.at("/data/proposalId").asText());
+        return UUID.fromString(response.at("/data/proposalId").asString());
     }
     private void approve(Browser browser, UUID id) throws Exception {
         perform(post("/approvals/delegated/{id}/approve", id).session(browser.session()).param("_csrf", browser.csrf().getToken()))
@@ -224,8 +224,8 @@ class DelegatedApprovalIntegrationTest extends DelegatedProposalTestDatabase {
         UUID id = submit("care_schedule", arguments("care_schedule"));
         for (int i = 0; i < 2; i++) {
             var response = call(as(post("/test/delegated/{id}/withdraw", id), worker.actor()), null, 200).path("data");
-            assertThat(response.path("decision").asText()).isEqualTo("WITHDRAW");
-            assertThat(response.path("confirmationStatus").asText()).isEqualTo("REJECTED");
+            assertThat(response.path("decision").asString()).isEqualTo("WITHDRAW");
+            assertThat(response.path("confirmationStatus").asString()).isEqualTo("REJECTED");
         }
         assertThat(jdbc.queryForObject("SELECT actor_id FROM agent_action_proposal_events WHERE proposal_id=? AND event_type='REJECT'", UUID.class, id)).isEqualTo(worker.actor().user());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM care_schedules WHERE farm_id=?", Integer.class, actor.farm())).isZero();

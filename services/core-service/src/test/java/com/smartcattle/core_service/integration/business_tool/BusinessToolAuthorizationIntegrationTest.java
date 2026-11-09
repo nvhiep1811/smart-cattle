@@ -111,8 +111,8 @@ class BusinessToolAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDat
         var cattle = call(as(post("/cattle"), actor).header("Idempotency-Key", UUID.randomUUID()), Map.of("code", "SCOPE-C001", "breed", "Brahman", "sex", "FEMALE", "birthDate", "2024-01-01",
                 "source", "PRIVATE_SUPPLIER", "entryDate", "2026-01-01", "purchasePrice", 9000000,
                 "initialWeightKg", 200, "initialHealthStatus", "Observed normal", "note", "PRIVATE_NOTE"), 201).path("data");
-        var result = read(actor, "cattle.get", Map.of("resourceId", cattle.path("id").asText()), 200);
-        assertThat(result.at("/data/code").asText()).isEqualTo("SCOPE-C001");
+        var result = read(actor, "cattle.get", Map.of("resourceId", cattle.path("id").asString()), 200);
+        assertThat(result.at("/data/code").asString()).isEqualTo("SCOPE-C001");
         assertThat(result.toString()).doesNotContain("purchasePrice", "9000000", "PRIVATE_NOTE", "PRIVATE_SUPPLIER");
         var list = read(actor, "cattle.list", Map.of("search", "SCOPE-C001"), 200);
         assertThat(list.at("/data/items").size()).isEqualTo(1);
@@ -130,9 +130,9 @@ class BusinessToolAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDat
         Actor unassigned = new Actor(second.user(), actor.farm(), second.bearer());
         UUID id = operationalDetail(tool, membership);
         Map<String, Object> input = Map.of("resourceId", id.toString());
-        assertThat(read(actor, tool, input, 200).at("/data/id").asText()).isEqualTo(id.toString());
+        assertThat(read(actor, tool, input, 200).at("/data/id").asString()).isEqualTo(id.toString());
         var result = read(assigned, tool, input, 200);
-        assertThat(result.at("/data/id").asText()).isEqualTo(id.toString());
+        assertThat(result.at("/data/id").asString()).isEqualTo(id.toString());
         assertThat(result.toString()).doesNotContain("password", "createdBy", "tokenVersion", "purchasePrice", "referencePrice");
         read(unassigned, tool, input, 404);
         read(account, tool, input, 404); // Same identity's unrelated original farm is not the selected farm.
@@ -173,13 +173,13 @@ class BusinessToolAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDat
             }
             default -> throw new IllegalArgumentException("Unsupported read fixture");
         }
-        return UUID.fromString(call(as(post(route), actor).header("Idempotency-Key", UUID.randomUUID()), body, 201).at("/data/id").asText());
+        return UUID.fromString(call(as(post(route), actor).header("Idempotency-Key", UUID.randomUUID()), body, 201).at("/data/id").asString());
     }
 
     private UUID readCattle() throws Exception {
         return UUID.fromString(call(as(post("/cattle"), actor).header("Idempotency-Key", UUID.randomUUID()),
                 Map.of("code", "EXT-" + UUID.randomUUID(), "breed", "Brahman", "sex", "FEMALE",
                         "birthDate", LocalDate.now().minusYears(2), "entryDate", LocalDate.now().minusDays(1),
-                        "source", "Fixture", "purchasePrice", 100, "initialWeightKg", 200, "initialHealthStatus", "Normal"), 201).at("/data/id").asText());
+                        "source", "Fixture", "purchasePrice", 100, "initialWeightKg", 200, "initialHealthStatus", "Normal"), 201).at("/data/id").asString());
     }
 }

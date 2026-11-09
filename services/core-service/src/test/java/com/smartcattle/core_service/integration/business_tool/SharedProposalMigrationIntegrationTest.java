@@ -32,6 +32,13 @@ class SharedProposalMigrationIntegrationTest extends AiMeteredAgentHttpTestDatab
     @Autowired DataSource dataSource;
     @Autowired ProposalRepository proposals;
 
+    @Override protected UUID createConversationFixture() {
+        // Build a V106 row without calling an API compiled against later migrations.
+        UUID id=UUID.randomUUID();
+        jdbc.update("INSERT INTO agent_conversations(id,farm_id,created_by) VALUES (?,?,?)",id,actor.farm(),actor.user());
+        return id;
+    }
+
     @Test void upgradePreservesLegacyAgentRowsAndEnforcesMcpProvenanceAndPayloadImmutability() {
         assertThat(jdbc.queryForObject("SELECT version FROM flyway_schema_history WHERE success ORDER BY installed_rank DESC LIMIT 1", String.class)).isEqualTo("106");
         UUID legacy = UUID.randomUUID(), target = UUID.randomUUID();

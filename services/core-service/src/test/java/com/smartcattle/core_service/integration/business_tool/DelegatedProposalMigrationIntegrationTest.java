@@ -31,6 +31,13 @@ class DelegatedProposalMigrationIntegrationTest extends AiMeteredAgentHttpTestDa
 
     @Autowired DataSource dataSource;
 
+    @Override protected UUID createConversationFixture() {
+        // Build a V108 row, not a current API response before the upgrade under test.
+        UUID id=UUID.randomUUID();
+        jdbc.update("INSERT INTO agent_conversations(id,farm_id,created_by) VALUES (?,?,?)",id,actor.farm(),actor.user());
+        return id;
+    }
+
     @Test void upgradePreservesLegacyCreatorPayloadExpiryAndIntroducesIsolatedOwnerBinding() {
         UUID legacy = UUID.randomUUID();
         UUID target = UUID.randomUUID();

@@ -28,13 +28,16 @@ public class WorkReminderRepository {
     public int insertDue(UUID farm, LocalDateTime now, LocalDateTime until) {
         return jdbc.update("""
                 INSERT INTO notifications(id,recipient_user_id,farm_id,type,title,content,priority,
-                    related_resource_type,related_resource_id,reminder_scheduled_at)
+                    related_resource_type,related_resource_id,reminder_scheduled_at,event_code,event_params)
                 SELECT gen_random_uuid(),m.user_id,t.farm_id,'SCHEDULE','Công việc sắp đến giờ',
                     CASE WHEN t.vaccination_schedule_id IS NOT NULL AND t.planned_starts_at IS NULL
                         THEN 'Ngày thực hiện: ' || to_char(t.scheduled_at,'DD/MM/YYYY') || '; chưa xác định giờ.'
                         ELSE 'Lịch thực hiện: ' || to_char(coalesce(t.planned_starts_at,t.scheduled_at),'DD/MM/YYYY HH24:MI') || '.' END
                         || CASE WHEN t.timing_state='REPLAN_REQUIRED' THEN ' Cần phân công lại khung giờ.' ELSE '' END,'NORMAL',
-                    'WORK_TASK',t.id,coalesce(t.planned_starts_at,t.scheduled_at)
+                    'WORK_TASK',t.id,coalesce(t.planned_starts_at,t.scheduled_at),'WORK_DUE',
+                    jsonb_build_object('scheduledAt',to_char(coalesce(t.planned_starts_at,t.scheduled_at),'YYYY-MM-DD"T"HH24:MI:SS.US'),
+                        'dateOnly',t.vaccination_schedule_id IS NOT NULL AND t.planned_starts_at IS NULL,
+                        'replanRequired',t.timing_state='REPLAN_REQUIRED')
                 FROM work_tasks t
                 JOIN farm_memberships m ON m.farm_id=t.farm_id AND m.id=t.assigned_membership_id AND m.status='ACTIVE'
                 JOIN users u ON u.id=m.user_id AND u.enabled=true
@@ -138,11 +141,12 @@ public class WorkReminderRepository {
                           AND t.schedule_id=s.id AND t.selected AND t.status IN ('PENDING','POSTPONED'))
                 )
                 INSERT INTO notifications(id,recipient_user_id,farm_id,type,title,content,priority,
-                    related_resource_type,related_resource_id,reminder_scheduled_at)
+                    related_resource_type,related_resource_id,reminder_scheduled_at,event_code,event_params)
                 SELECT gen_random_uuid(),m.user_id,s.farm_id,'SCHEDULE','Lịch chưa được phân công',
                     CASE WHEN s.date_only THEN 'Ngày thực hiện: ' || to_char(s.at,'DD/MM/YYYY') || '; chưa xác định giờ.'
                         ELSE 'Lịch thực hiện: ' || to_char(s.at,'DD/MM/YYYY HH24:MI') || '.' END || ' Vui lòng phân công người thực hiện.',
-                    'NORMAL',s.resource_type,s.id,s.at
+                    'NORMAL',s.resource_type,s.id,s.at,'UNASSIGNED_DUE',
+                    jsonb_build_object('scheduledAt',to_char(s.at,'YYYY-MM-DD"T"HH24:MI:SS.US'),'dateOnly',s.date_only)
                 FROM candidates s
                 JOIN farms f ON f.id=s.farm_id AND f.status='ACTIVE'
                 JOIN farm_memberships m ON m.farm_id=s.farm_id AND m.farm_role='FARM_OWNER' AND m.status='ACTIVE'

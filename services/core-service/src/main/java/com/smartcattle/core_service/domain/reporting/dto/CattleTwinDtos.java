@@ -1,4 +1,4 @@
-package com.smartcattle.core_service.domain.reporting.twin;
+package com.smartcattle.core_service.domain.reporting.dto;
 
 import com.smartcattle.core_service.domain.reporting.dto.BarnSlotDtos.HealthIndex;
 import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.Sex;

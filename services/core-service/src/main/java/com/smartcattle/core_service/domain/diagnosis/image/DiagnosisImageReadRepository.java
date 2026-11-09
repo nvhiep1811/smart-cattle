@@ -11,14 +11,15 @@ import org.springframework.stereotype.Repository;
 public class DiagnosisImageReadRepository {
     private final JdbcTemplate jdbc;
 
-    public Optional<ImageObject> findGrantedImage(UUID actor, UUID farm, UUID diagnosis) {
+    public Optional<ImageObject> findGrantedImage(UUID actor, UUID farm, UUID diagnosis, long tokenVersion) {
         return jdbc.query("""
             SELECT d.image_object_key,d.media_type FROM diagnosis_records d
             JOIN farms f ON f.id=d.farm_id JOIN farm_memberships m ON m.farm_id=f.id AND m.user_id=?
             JOIN users u ON u.id=m.user_id
             WHERE d.farm_id=? AND d.id=? AND m.status='ACTIVE' AND f.status='ACTIVE' AND u.enabled=true
                 AND m.farm_role IN ('FARM_OWNER','FIELD_WORKER')
-            """, (r,i) -> new ImageObject(r.getString(1),r.getString(2)), actor,farm,diagnosis)
+                AND u.token_version=?
+            """, (r,i) -> new ImageObject(r.getString(1),r.getString(2)), actor,farm,diagnosis,tokenVersion)
             .stream().findFirst();
     }
 

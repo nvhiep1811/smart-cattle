@@ -58,8 +58,8 @@ class MultiFarmCreationConcurrencyIntegrationTest extends MultiFarmTestFixture {
         Actor first = actor("FARM_OWNER");
         String key = UUID.randomUUID().toString(), body = "{\"name\":\"Second\"}";
         var result = data(create(first, key, body));
-        Actor second = new Actor(first.user(), UUID.fromString(result.path("farmId").asText()),
-                UUID.fromString(result.path("membershipId").asText()), first.bearer());
+        Actor second = new Actor(first.user(), UUID.fromString(result.path("farmId").asString()),
+                UUID.fromString(result.path("membershipId").asString()), first.bearer());
         try (var pool = Executors.newFixedThreadPool(2); var held = dataSource.getConnection()) {
             held.setAutoCommit(false);
             execute(held, "SELECT id FROM users WHERE id=? FOR UPDATE", first.user());

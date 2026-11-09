@@ -6,9 +6,10 @@ và kiểm tra đúng hash. Dataset/trọng số scope không được phân ph�
 
 ## Current checkpoints
 
-- Disease benchmark/final training: hai notebook ở root
-  `SmartCattle_ModelBenchmark_5Models.ipynb`, `SkinDiseaseDiagnosis_FINAL.ipynb`.
-  The two root notebooks and `winner.json` describe the disease-model workflow,
+- Disease benchmark/final training: hai notebook trong `tools/ml/notebooks/`:
+  [benchmark](../../tools/ml/notebooks/SmartCattle_ModelBenchmark_5Models.ipynb),
+  [final training](../../tools/ml/notebooks/SkinDiseaseDiagnosis_FINAL.ipynb).
+  The two notebooks and the benchmark-generated `winner.json` describe the disease-model workflow,
   not the separate input scope gate. A winner is a development selection,
   not production approval.
 - Scope gate: EfficientNet-B0 recovery, `run-20261008T062928522166Z`,

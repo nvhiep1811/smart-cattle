@@ -40,7 +40,7 @@ class DiagnosisInputGateRollingUpgradeIntegrationTest extends DiagnosisAssessmen
 
     @Test void triggerUsesItsTableSchemaRatherThanSearchPath() throws Exception {
         when(vision.diagnose(any(),anyString())).thenReturn(DiagnosisInputGateIntegrationTest.acceptedResult());
-        UUID id=UUID.fromString(preview(key()).path("id").asText());
+        UUID id=UUID.fromString(preview(key()).path("id").asString());
         String own=jdbc.queryForObject("SELECT current_schema()",String.class);
         assertThat(own).matches("agent_quota_it_[a-f0-9]{32}");
         String shadow="scope_shadow_"+UUID.randomUUID().toString().replace("-","");
@@ -61,7 +61,7 @@ class DiagnosisInputGateRollingUpgradeIntegrationTest extends DiagnosisAssessmen
     }
 
     @Test void genuinelyLegacySnapshotRemainsNullInDatabase() throws Exception {
-        UUID id=UUID.fromString(preview(key()).path("id").asText());
+        UUID id=UUID.fromString(preview(key()).path("id").asString());
         jdbc.update("UPDATE diagnosis_previews SET result=result-'inputAssessment' WHERE id=?",id);
         save(id);
         // New writer explicitly records NOT_CHECKED; old history NULL must also decode safely.
@@ -75,7 +75,7 @@ class DiagnosisInputGateRollingUpgradeIntegrationTest extends DiagnosisAssessmen
     @Test void oldWriterPreservesNewPreviewScopeAndDoesNotReanalyse() throws Exception {
         var accepted=DiagnosisInputGateIntegrationTest.acceptedResult();
         when(vision.diagnose(any(),anyString())).thenReturn(accepted);
-        UUID id=UUID.fromString(preview(key()).path("id").asText());
+        UUID id=UUID.fromString(preview(key()).path("id").asString());
         String objectKey=jdbc.queryForObject("SELECT image_object_key FROM diagnosis_previews WHERE farm_id=? AND id=?",String.class,actor.farm(),id);
         // The old writer deliberately omits both assessment columns.
         jdbc.update("""

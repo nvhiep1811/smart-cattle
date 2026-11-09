@@ -85,11 +85,11 @@ class MultiFarmIsolationIntegrationTest extends MultiFarmTestFixture {
                 .header("X-Farm-Id", first.farm()).contentType("application/json").content(body)).andExpect(status().isOk()));
         var b = data(mvc.perform(post("/sync/devices").header("Authorization", first.bearer())
                 .header("X-Farm-Id", second.farm()).contentType("application/json").content(body)).andExpect(status().isOk()));
-        assertThat(a.path("id").asText()).isNotEqualTo(b.path("id").asText());
-        mvc.perform(post("/sync/devices/{id}/revoke", a.path("id").asText()).header("Authorization", first.bearer())
+        assertThat(a.path("id").asString()).isNotEqualTo(b.path("id").asString());
+        mvc.perform(post("/sync/devices/{id}/revoke", a.path("id").asString()).header("Authorization", first.bearer())
                 .header("X-Farm-Id", second.farm())).andExpect(status().isForbidden());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM sync_devices WHERE status='ACTIVE' AND id IN (?,?)",
-                Integer.class, UUID.fromString(a.path("id").asText()), UUID.fromString(b.path("id").asText()))).isEqualTo(2);
+                Integer.class, UUID.fromString(a.path("id").asString()), UUID.fromString(b.path("id").asString()))).isEqualTo(2);
     }
 
     @Test void creationDoesNotCopyAiCredentialsPolicyOrUsageFromTheSourceFarm() throws Exception {

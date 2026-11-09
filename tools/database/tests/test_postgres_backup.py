@@ -7,6 +7,7 @@ import tempfile
 import unittest
 
 from owned_process import run_owned
+from native_failure_fixture import CSC, native_failure_run
 
 ROOT = Path(__file__).resolve().parents[3]
 PWSH = shutil.which('pwsh') or str(Path(os.environ['USERPROFILE']) / '.cache/codex-runtimes/codex-primary-runtime/dependencies/native/powershell/pwsh.exe')
@@ -14,6 +15,51 @@ HARNESS = Path(__file__).with_name('powershell-backup-harness.ps1')
 
 
 class BackupBoundaryTests(unittest.TestCase):
+    @unittest.skipUnless(os.name == 'nt' and CSC.is_file(), 'Windows external Docker/age executable doubles')
+    def test_public_context_initialization_failure_retains_owned_cleanup_evidence(self):
+        # Break caught: constructor cleanup discards its result and the public
+        # finally cannot report anything because context assignment never happened.
+        for entry in ('backup-postgres.ps1', 'restore-postgres.ps1'):
+            for mode, status in (('public-context-pending', 'PENDING'), ('public-context-clean', 'PASS')):
+                with self.subTest(entry=entry, mode=mode), native_failure_run(PWSH, None, ROOT, mode, public_entry=entry) as run:
+                    self.assertNotEqual(run['exit'], 0)
+                    self.assertIn('Server/client major mismatch', run['stderr'])
+                    owned = run['root'] / 'output' / run['nested']
+                    evidence = owned / 'operation-result.json'
+                    self.assertTrue(evidence.is_file(), 'Failed context must retain operation-result.json')
+                    summary = json.loads(evidence.read_text(encoding='utf-8'))
+                    self.assertEqual(run['completion'], [summary])
+                    self.assertEqual(summary['RunId'], run['nested'])
+                    self.assertEqual(Path(summary['RunDirectory']), owned)
+                    self.assertEqual(summary['ContainerId'], 'fixture-container-id')
+                    remote = '/tmp/smartcattle-backup-' + run['nested']
+                    self.assertEqual(summary['RemoteDirectory'], remote)
+                    self.assertEqual(summary['InitializationStatus'], 'FAILED')
+                    self.assertEqual(summary['CleanupStatus'], status)
+                    self.assertEqual(summary['RemainingTargets'], [remote] if status == 'PENDING' else [])
+                    self.assertNotIn('PASS', [summary.get('BackupStatus'), summary.get('RestoreStatus')])
+                    self.assertEqual((owned / 'unknown-staging.txt').read_text(), 'KEEP_UNKNOWN')
+                    self.assertFalse((owned / 'pgpass').exists())
+                    cleanup = [line.split('\t') for line in run['calls'] if '\trm\t' in line or '\trmdir\t' in line]
+                    self.assertEqual(cleanup, [
+                        ['docker', 'exec', 'fixture-container-id', 'rm', '-f',
+                         remote + '/pgpass', remote + '/database.dump', remote + '/decrypted.dump'],
+                        ['docker', 'exec', 'fixture-container-id', 'rmdir', remote]])
+                    self.assertNotIn('CANARY_SECRET', run['stdout'] + run['stderr'] + json.dumps(summary) + '\n'.join(run['calls']))
+
+    @unittest.skipUnless(os.name == 'nt' and CSC.is_file(), 'Windows external Docker/age executable doubles')
+    def test_public_context_failure_does_not_overwrite_existing_evidence_or_mask_root_cause(self):
+        for entry in ('backup-postgres.ps1', 'restore-postgres.ps1'):
+            with self.subTest(entry=entry), native_failure_run(PWSH, None, ROOT, 'public-context-collision', public_entry=entry) as run:
+                self.assertNotEqual(run['exit'], 0)
+                self.assertIn('Server/client major mismatch', run['stderr'])
+                evidence = run['root'] / 'output' / run['nested'] / 'operation-result.json'
+                self.assertEqual(evidence.read_text(), 'KEEP_ORIGINAL_EVIDENCE')
+                self.assertEqual(len(run['completion']), 1, 'Console recovery evidence must survive a refused overwrite')
+                self.assertEqual(run['completion'][0]['CleanupStatus'], 'PENDING')
+                self.assertEqual(run['completion'][0]['RemainingTargets'], ['/tmp/smartcattle-backup-' + run['nested']])
+                self.assertNotIn('CANARY_SECRET', run['stdout'] + run['stderr'])
+
     def test_cli_stubs_never_write_into_the_callers_working_directory(self):
         with tempfile.TemporaryDirectory(prefix='smartcattle-backup-cwd-') as directory:
             run = run_owned([PWSH, '-NoProfile', '-File', str(HARNESS), '-Scenario', 'backup'],

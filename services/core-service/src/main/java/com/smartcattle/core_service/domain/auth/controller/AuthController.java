@@ -80,6 +80,7 @@ public class AuthController {
     }
 
     @PreAuthorize("isAuthenticated()")
+    @RateLimit(limit = 5, durationSeconds = 60, actorScoped = true, keyPrefix = "rate_limit:change-password:")
     @PostMapping("/change-password")
     public ResponseEntity<ApiResponse<Void>> changePassword(
             @AuthenticationPrincipal User currentUser,

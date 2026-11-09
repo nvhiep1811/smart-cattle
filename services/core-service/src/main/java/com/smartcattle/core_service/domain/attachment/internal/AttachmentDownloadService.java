@@ -41,6 +41,7 @@ public class AttachmentDownloadService {
                 // Fail before binary headers on an unavailable/truncated initial read.
                 int read=input.read(buffer,0,(int)Math.min(buffer.length,file.bytes()));
                 if(read<=0) throw new IOException("Attachment object is unavailable");
+                reads.recheck(caller,file);
                 transfer.verify();permit.verify();
                 response.setContentType(file.mediaType());
                 response.setHeader(HttpHeaders.CACHE_CONTROL,"no-store");

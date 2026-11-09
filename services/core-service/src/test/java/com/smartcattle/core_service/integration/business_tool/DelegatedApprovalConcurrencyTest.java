@@ -72,7 +72,7 @@ class DelegatedApprovalConcurrencyTest extends DelegatedProposalTestDatabase {
         proposal = UUID.fromString(call(as(post("/test/delegated/create"), worker.actor()).header("Idempotency-Key", UUID.randomUUID()),
                 Map.of("conversationId", worker.conversation(), "toolName", "care_schedule.create", "arguments",
                         Map.of("cattleId", cattle, "taskContent", "Race fixture", "priority", "NORMAL", "durationMinutes", 30,
-                                "scheduledAt", LocalDateTime.now().plusDays(5).withNano(0))), 200).at("/data/proposalId").asText());
+                                "scheduledAt", LocalDateTime.now().plusDays(5).withNano(0))), 200).at("/data/proposalId").asString());
         String username = jdbc.queryForObject("SELECT username FROM users WHERE id=?", String.class, actor.user());
         owner = inRequest(() -> login.authenticate(UsernamePasswordAuthenticationToken.unauthenticated(username, "StrongPass!123")));
     }
@@ -233,7 +233,7 @@ class DelegatedApprovalConcurrencyTest extends DelegatedProposalTestDatabase {
         UUID actual = UUID.fromString(call(as(post("/test/delegated/create"), worker.actor()).header("Idempotency-Key", UUID.randomUUID()),
                 Map.of("conversationId", worker.conversation(), "toolName", "care_record.create", "arguments",
                         Map.of("cattleId", targetCattle, "scheduleId", schedule, "performedAt", LocalDateTime.now().minusHours(1).withNano(0),
-                                "content", "Fixture report", "result", "Fixture observation")), 200).at("/data/proposalId").asText());
+                                "content", "Fixture report", "result", "Fixture observation")), 200).at("/data/proposalId").asString());
         jdbc.execute("""
                 CREATE FUNCTION reassign_delegated_actual_fixture() RETURNS trigger LANGUAGE plpgsql AS $$
                 BEGIN IF OLD.execution_status='NOT_EXECUTED' AND NEW.execution_status='SUCCEEDED' AND NEW.approval_mode='OWNER' AND NEW.tool_name='care_record.create' THEN

@@ -15,9 +15,10 @@ export function SegmentedTabs<K extends string>({
   onChange,
 }: {
   label: string;
-  tabs: SegmentedTab<K>[];
+  // K comes from `value` alone, so a state setter fits `onChange` without spelling the type out.
+  tabs: SegmentedTab<NoInfer<K>>[];
   value: K;
-  onChange: (key: K) => void;
+  onChange: (key: NoInfer<K>) => void;
 }) {
   return (
     <span

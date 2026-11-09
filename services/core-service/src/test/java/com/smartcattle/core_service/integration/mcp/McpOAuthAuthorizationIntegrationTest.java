@@ -3,6 +3,8 @@ package com.smartcattle.core_service.integration.mcp;
 import com.smartcattle.core_service.testsupport.ai.AiMeteredAgentHttpTestDatabase;
 import com.smartcattle.core_service.testsupport.ai.AiMeteredAgentHttpTestDatabase.Actor;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
+import com.smartcattle.core_service.testsupport.mcp.NativeBrowserFixture;
+import org.junit.jupiter.api.AutoClose;
 
 import com.smartcattle.core_service.integration.mcp.McpTokenCodec;
 import com.smartcattle.core_service.integration.mcp.McpRequestRateLimiter;
@@ -64,6 +66,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** Real Core password authentication, PostgreSQL consent/code persistence and native AS endpoints. */
 @ExtendWith(OutputCaptureExtension.class)
 class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabase {
+    @AutoClose private final NativeBrowserFixture browserFixture = new NativeBrowserFixture();
     private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
     private static final String ISSUER = "https://core.example.test/api/v1";
     private static final String RESOURCE = ISSUER + "/mcp";
@@ -103,6 +106,7 @@ class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabas
     record Browser(MockHttpSession session, CsrfToken csrf) { }
     private ResultActions perform(MockHttpServletRequestBuilder request) throws Exception {
         return mvc.perform(request.with(servlet -> {
+            servlet.setRemoteAddr(browserFixture.remoteAddress());
             servlet.setServerName("core.example.test"); servlet.setServerPort(443); servlet.setScheme("https"); servlet.setSecure(true);
             return servlet;
         }));
@@ -157,7 +161,7 @@ class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabas
                 .param("grant_type", "authorization_code").param("client_id", CLIENT).param("redirect_uri", REDIRECT)
                 .param("code", code).param("code_verifier", VERIFIER).param("resource", resource))
                 .andExpect(status().is(expected)).andReturn().getResponse();
-        return json.readTree(response.getContentAsString()).path("access_token").asText();
+        return json.readTree(response.getContentAsString()).path("access_token").asString();
     }
     @Test void codeRequiresHumanFarmConsentThenIssuesOnlyAnMcpBoundTokenAndCannotReplay() throws Exception {
         membershipInAllowedFarm(); var browser = login();
@@ -313,9 +317,9 @@ class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabas
     @Test void nativeMcpNegotiatesAndDiscoveryDoesNotExposeOwnerOrExecutionToolsToAWorker() throws Exception {
         String token = mcpToken();
         assertThat(rpc(token, "initialize", Map.of("protocolVersion", "2026-07-28", "capabilities", Map.of(),
-                "clientInfo", Map.of("name", "fixture", "version", "1"))).at("/result/protocolVersion").asText()).isEqualTo("2025-11-25");
+                "clientInfo", Map.of("name", "fixture", "version", "1"))).at("/result/protocolVersion").asString()).isEqualTo("2025-11-25");
         var result = rpc(token, "tools/list", Map.of());
-        assertThat(result.at("/result/tools").valueStream().map(tool -> tool.path("name").asText()).toList())
+        assertThat(result.at("/result/tools").valueStream().map(tool -> tool.path("name").asString()).toList())
                 .containsExactlyInAnyOrder("cattle.get", "cattle.list", "cattle.growth", "cattle.history",
                         "barn.list", "barn.get", "production_batch.list", "production_batch.get",
                         "feeding.schedule.list", "feeding.schedule.get", "care.schedule.list", "care.schedule.get",
@@ -348,7 +352,7 @@ class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabas
         perform(rpcRequest(actor.bearer().substring(7), "tools/list", Map.of())).andExpect(status().isUnauthorized());
         var browser = login(); perform(rpcRequest(null, "tools/list", Map.of()).session(browser.session())).andExpect(status().isUnauthorized());
         var metadata = perform(get("/.well-known/oauth-protected-resource")).andExpect(status().isOk()).andReturn().getResponse();
-        assertThat(json.readTree(metadata.getContentAsString()).path("resource").asText()).isEqualTo(RESOURCE);
+        assertThat(json.readTree(metadata.getContentAsString()).path("resource").asString()).isEqualTo(RESOURCE);
     }
     @Test void mcpAndTokenPreflightOnlyAllowExplicitRegisteredOriginsWithoutCookies() throws Exception {
         for (String route : List.of("/mcp", "/oauth2/token", "/.well-known/oauth-protected-resource")) {
@@ -369,7 +373,7 @@ class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabas
                 .andExpect(status().isBadRequest());
         perform(rpcRequest(token, "tools/list", Map.of()).content("x".repeat(65537)).with(servlet -> {
             servlet.removeHeader("Content-Length"); return servlet;
-        })).andExpect(status().isPayloadTooLarge());
+        })).andExpect(status().is(413));
     }
     @Test void humanCanRevokeOnlyTheirOwnConnectionWithCsrfAndReplayIsSafe() throws Exception {
         membershipInAllowedFarm(); var browser = login();
@@ -484,10 +488,15 @@ class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabas
         } finally { registeredClients.save(original); }
     }
     @Test void loginStatusComesFromTheVerifiedSessionNotAQueryFlag() throws Exception {
-        var anonymous = perform(get("/mcp/login").queryParam("authenticated", "true")).andExpect(status().isOk()).andReturn().getResponse();
-        assertThat(anonymous.getContentAsString(StandardCharsets.UTF_8)).doesNotContain("Bạn đã đăng nhập");
         var browser = login();
-        var authenticated = perform(get("/mcp/login").session(browser.session())).andExpect(status().isOk()).andReturn().getResponse();
-        assertThat(authenticated.getContentAsString(StandardCharsets.UTF_8)).contains("Bạn đã đăng nhập");
+        for (String language : List.of("vi", "en")) {
+            String expected = language.equals("vi") ? "Bạn đã đăng nhập" : "You are signed in";
+            var anonymous = perform(get("/mcp/login").header("Accept-Language", language).queryParam("authenticated", "true"))
+                    .andExpect(status().isOk()).andReturn().getResponse();
+            assertThat(anonymous.getContentAsString(StandardCharsets.UTF_8)).doesNotContain(expected);
+            var authenticated = perform(get("/mcp/login").header("Accept-Language", language).session(browser.session()))
+                    .andExpect(status().isOk()).andReturn().getResponse();
+            assertThat(authenticated.getContentAsString(StandardCharsets.UTF_8)).contains(expected);
+        }
     }
 }

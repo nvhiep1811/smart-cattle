@@ -16,7 +16,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Install a fixed uv version for reproducible builds
-COPY --from=ghcr.io/astral-sh/uv:0.12.23 /uv /uv
+COPY --from=ghcr.io/astral-sh/uv:0.13.6 /uv /uv
 
 # Cache the locked FastAPI / ONNX Runtime / NumPy / Pillow dependencies.
 COPY pyproject.toml uv.lock README.md ./
@@ -44,12 +44,21 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN groupadd -r smartcattle && useradd -r -g smartcattle smartcattle
 USER smartcattle:smartcattle
 
-# Copy virtual environment and source code from builder
+# The non-editable wheel is the sole production code/model source.
 COPY --from=builder --chown=smartcattle:smartcattle /app/.venv /app/.venv
-COPY --from=builder --chown=smartcattle:smartcattle /app/src /app/src
+
+# Keep Compose's existing absolute model paths without copying the assets twice.
+# A dev source bind mount can cover /app/src; prod's model-only mount still works.
+USER root
+RUN mkdir -p /app/src/ai_service && \
+    ln -s /app/.venv/lib/python3.12/site-packages/ai_service/models /app/src/ai_service/models && \
+    chown -R smartcattle:smartcattle /app/src
+USER smartcattle:smartcattle
 
 ENV PATH="/app/.venv/bin:$PATH"
-ENV PYTHONPATH="/app/src"
+# Uvicorn imports the wheel unless Compose mounts a real source package here.
+# In dev this preserves the existing --reload command and source bind mount.
+ENV UVICORN_APP_DIR="/app/src"
 ENV PYTHONUNBUFFERED=1
 
 EXPOSE 8000

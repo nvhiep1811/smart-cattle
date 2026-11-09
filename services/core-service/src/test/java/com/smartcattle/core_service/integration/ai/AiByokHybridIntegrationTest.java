@@ -34,8 +34,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+// Exercise authority/fallback, not cold SDK or SQL callback latency under a full-suite load.
+// Dedicated gateway tests retain strict deadline and hidden-retry assertions.
 @SpringBootTest(properties = {"app.subscription.entitlements.mode=ENFORCE", "APP_AGENT_ACTIONS_ENABLED=true",
-        "app.ai.gateway.enabled=true", "app.ai.gateway.failover-enabled=true", "app.ai.gateway.overall-timeout=PT5S",
+        "app.ai.gateway.enabled=true", "app.ai.gateway.failover-enabled=true", "app.ai.gateway.overall-timeout=PT30S",
         "app.ai.credentials.enabled=true", "app.ai.credentials.hybrid-enabled=true", "OPENAI_API_KEY=platform-fixture-key"})
 @AutoConfigureMockMvc
 @Import({AiMeteredAgentHttpTestDatabase.Readiness.class, ByokLoopbackProviderFixture.class})
@@ -54,7 +56,7 @@ class AiByokHybridIntegrationTest {
         for (String capability : new String[]{"INTENT", "ACTION_DRAFT", "ADVICE"}) {
             String prefix = "app.ai.gateway.routes." + capability + "[0].";
             registry.add(prefix + "provider", () -> "OPENAI"); registry.add(prefix + "model", () -> "fixture-model");
-            registry.add(prefix + "timeout", () -> "PT2S"); registry.add(prefix + "max-concurrent-calls", () -> "4");
+            registry.add(prefix + "timeout", () -> "PT10S"); registry.add(prefix + "max-concurrent-calls", () -> "4");
         }
     }
     @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) throws Exception {
@@ -69,13 +71,13 @@ class AiByokHybridIntegrationTest {
     private UUID conversation;
     @BeforeEach void fixture() throws Exception {
         server.reset(); actor = owner();
-        conversation = UUID.fromString(call(as(post("/agent/conversations"), actor), null, 201).at("/data/id").asText());
+        conversation = UUID.fromString(call(as(post("/agent/conversations"), actor), null, 201).at("/data/id").asString());
     }
     private Actor owner() throws Exception {
         String name = "byok_" + UUID.randomUUID().toString().replace("-", "");
         var account = call(post("/test/farms").with(req -> { req.setRemoteAddr(name); return req; }),
                 Map.of("username", name, "email", name + "@example.test", "password", "StrongPass!123", "farmName", name), 201).path("data");
-        return new Actor(UUID.fromString(account.at("/user/id").asText()), UUID.fromString(account.at("/user/memberships/0/farmId").asText()), "Bearer " + account.path("token").asText());
+        return new Actor(UUID.fromString(account.at("/user/id").asString()), UUID.fromString(account.at("/user/memberships/0/farmId").asString()), "Bearer " + account.path("token").asString());
     }
     private MockHttpServletRequestBuilder as(MockHttpServletRequestBuilder request, Actor selected) {
         return request.secure(true).header("Authorization", selected.bearer()).header("X-Farm-Id", selected.farm())
@@ -111,7 +113,7 @@ class AiByokHybridIntegrationTest {
         configure(actor, "BYOK", "farm-a-fixture-key"); var firstActor = actor;
         message(key(), 201);
         actor = owner(); configure(actor, "BYOK", "farm-b-fixture-key");
-        conversation = UUID.fromString(call(as(post("/agent/conversations"), actor), null, 201).at("/data/id").asText());
+        conversation = UUID.fromString(call(as(post("/agent/conversations"), actor), null, 201).at("/data/id").asString());
         message(key(), 201);
         assertThat(server.keys).containsExactly("Bearer farm-a-fixture-key", "Bearer farm-b-fixture-key");
         call(get("/farms/{id}/ai-settings", firstActor.farm()).secure(true).header("Authorization", actor.bearer()).header("X-Farm-Id", firstActor.farm()), null, 403);

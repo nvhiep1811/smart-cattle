@@ -58,7 +58,7 @@ class DiagnosisInputGateIntegrationTest extends DiagnosisAssessmentTestFixture {
             JsonNode response = call(as(multipart("/diagnoses/preview")
                 .file(new MockMultipartFile("image","skin.png","image/png",PNG))
                 .param("cattleId",cow.toString()).header("Idempotency-Key",key),actor),null,422);
-            assertThat(response.path("code").asText()).isEqualTo(reason);
+            assertThat(response.path("code").asString()).isEqualTo(reason);
             assertThat(response.path("data").isNull()).isTrue();
         }
         assertThat(counter("used")).isZero(); assertThat(counter("reserved")).isZero();
@@ -97,7 +97,7 @@ class DiagnosisInputGateIntegrationTest extends DiagnosisAssessmentTestFixture {
                 assertThat(entered.await(5,TimeUnit.SECONDS)).isTrue();
                 rejectedPreview(key,409);
             } finally { release.countDown(); }
-            assertThat(first.get(10,TimeUnit.SECONDS).path("code").asText()).isEqualTo("IMAGE_SCOPE_UNCERTAIN");
+            assertThat(first.get(10,TimeUnit.SECONDS).path("code").asString()).isEqualTo("IMAGE_SCOPE_UNCERTAIN");
             rejectedPreview(key,422);
         } finally { release.countDown(); }
         assertThat(counter("used")).isZero(); assertThat(counter("reserved")).isZero();
@@ -114,9 +114,9 @@ class DiagnosisInputGateIntegrationTest extends DiagnosisAssessmentTestFixture {
         when(vision.diagnose(any(),anyString())).thenReturn(acceptedResult());
         String key=key(); JsonNode first=preview(key);
         assertThat(first.path("canSave").asBoolean()).isTrue();
-        assertThat(first.at("/result/assessment/status").asText()).isEqualTo("NEEDS_REVIEW");
-        assertThat(first.at("/result/inputAssessment/status").asText()).isEqualTo("ACCEPTED");
-        UUID id=UUID.fromString(first.path("id").asText());
+        assertThat(first.at("/result/assessment/status").asString()).isEqualTo("NEEDS_REVIEW");
+        assertThat(first.at("/result/inputAssessment/status").asString()).isEqualTo("ACCEPTED");
+        UUID id=UUID.fromString(first.path("id").asString());
         assertThat(save(id).at("/result/inputAssessment")).isEqualTo(first.at("/result/inputAssessment"));
         assertThat(preview(key).at("/result/inputAssessment")).isEqualTo(first.at("/result/inputAssessment"));
         assertThat(call(as(get("/diagnoses"),actor),null,200).at("/data/items/0/result/inputAssessment"))
@@ -126,9 +126,9 @@ class DiagnosisInputGateIntegrationTest extends DiagnosisAssessmentTestFixture {
     }
 
     @Test void legacyHistoryIsUncheckedAndTenantOrRevocationCannotReadIt() throws Exception {
-        UUID id=UUID.fromString(preview(key()).path("id").asText()); save(id);
+        UUID id=UUID.fromString(preview(key()).path("id").asString()); save(id);
         assertThat(call(as(get("/diagnoses"),actor),null,200)
-            .at("/data/items/0/result/inputAssessment/status").asText()).isEqualTo("NOT_CHECKED");
+            .at("/data/items/0/result/inputAssessment/status").asString()).isEqualTo("NOT_CHECKED");
         clearInvocations(vision,storage);
         Actor other=owner();
         call(as(get("/diagnoses/{id}/image",id),other),null,403);

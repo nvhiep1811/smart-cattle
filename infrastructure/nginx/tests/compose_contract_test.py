@@ -28,6 +28,20 @@ def render(name, release=True, overrides=None):
 
 
 class GatewayComposeContract(unittest.TestCase):
+    def test_dev_database_and_redis_bind_only_to_loopback_and_preserve_port_overrides(self):
+        for overrides, postgres, redis in (({}, 5432, 6379),
+                                           ({"POSTGRES_PORT": "15432", "REDIS_PORT": "16379"}, 15432, 16379)):
+            with self.subTest(overrides=overrides):
+                result = render("docker-compose.dev.yml", overrides=overrides)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                services = json.loads(result.stdout)["services"]
+                for name, target, published in (("postgres", 5432, postgres), ("redis", 6379, redis)):
+                    ports = services[name]["ports"]
+                    self.assertEqual(len(ports), 1)
+                    self.assertEqual(ports[0].get("host_ip"), "127.0.0.1")
+                    self.assertEqual(ports[0]["target"], target)
+                    self.assertEqual(int(ports[0]["published"]), published)
+
     def test_backend_recovery_kill_switch_and_tick_budgets_reach_core_container(self):
         overrides = {
             'PAYMENT_RECOVERY_ENABLED': 'false',
@@ -68,7 +82,25 @@ class GatewayComposeContract(unittest.TestCase):
         self.assertEqual(gateway["build"]["target"], "gateway")
         self.assertNotIn("web-admin-builder", config["services"])
         self.assertNotIn("web_static_data", config.get("volumes", {}))
-        self.assertEqual(gateway.get("volumes", []), [])
+        mounts = gateway.get("volumes", [])
+        self.assertEqual(len(mounts), 1)
+        self.assertEqual(mounts[0]['type'], 'bind')
+        self.assertEqual(mounts[0]['target'], '/run/gateway-certs')
+        self.assertTrue(mounts[0]['read_only'])
+        self.assertFalse(mounts[0]['bind']['create_host_path'])
+
+    def test_production_requires_explicit_certificate_directory_and_publishes_https(self):
+        missing = render('docker-compose.prod.yml', overrides={'GATEWAY_TLS_CERT_DIR': ''})
+        self.assertNotEqual(missing.returncode, 0)
+        self.assertIn('GATEWAY_TLS_CERT_DIR', missing.stderr)
+        result = render('docker-compose.prod.yml')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        gateway = json.loads(result.stdout)['services']['gateway']
+        self.assertEqual({port['target'] for port in gateway['ports']}, {80, 443})
+        development = render('docker-compose.dev.yml')
+        self.assertEqual(development.returncode, 0, development.stderr)
+        dev_gateway = json.loads(development.stdout)['services']['gateway']
+        self.assertNotIn('/run/gateway-certs', [mount['target'] for mount in dev_gateway.get('volumes', [])])
 
     def test_production_requires_explicit_release_version(self):
         result = render("docker-compose.prod.yml", release=False)

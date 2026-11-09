@@ -29,7 +29,6 @@ import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.Window;
 import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.Slot;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.SourceType;
 import java.util.Optional;
-import java.util.Set;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.charset.StandardCharsets;
@@ -201,7 +200,9 @@ class WorkTimeMigrationIntegrationTest {
         assertThat(saved.version()).isEqualTo(1);
         assertThat(invoke(repository, "planForSource", new Class<?>[]{UUID.class, SourceRef.class},
                 UUID.randomUUID(), requested.source())).isEqualTo(Optional.empty());
-        assertThat(invoke(repository, "plansForMember", new Class<?>[]{UUID.class, UUID.class}, farm, member)).isEqualTo(List.of(saved));
+        assertThat(invoke(repository, "activePlansForMembers",
+                new Class<?>[]{UUID.class, List.class, LocalDate.class, LocalDate.class}, farm, List.of(member), day, day))
+                .isEqualTo(Map.of(member, List.of(saved)));
         assertThatThrownBy(() -> tx.execute(status -> invoke(repository, "savePlan", new Class<?>[]{Plan.class, long.class}, requested, 0L)))
                 .isInstanceOf(RuntimeException.class);
         Window window = new Window(day.atTime(10, 0), day.atTime(11, 0));
@@ -216,7 +217,11 @@ class WorkTimeMigrationIntegrationTest {
         tx.executeWithoutResult(status -> invoke(repository, "releaseSlot", new Class<?>[]{UUID.class, UUID.class}, farm, slot.id()));
         assertThat(invoke(repository, "slotsOverlapping", new Class<?>[]{UUID.class, UUID.class, Window.class}, farm, member, window))
                 .isEqualTo(List.of());
-        assertThat(invoke(repository, "releasedOccurrences", new Class<?>[]{UUID.class, UUID.class, LocalDate.class, LocalDate.class}, farm, saved.id(), day, day))
-                .isEqualTo(Set.of(day));
+        assertThat(invoke(repository, "releasedOccurrence",
+                new Class<?>[]{UUID.class, UUID.class, LocalDate.class, Window.class}, farm, saved.id(), day, window))
+                .isEqualTo(true);
+        assertThat(invoke(repository, "releasedOccurrence",
+                new Class<?>[]{UUID.class, UUID.class, LocalDate.class, Window.class}, UUID.randomUUID(), saved.id(), day, window))
+                .isEqualTo(false);
     }
 }

@@ -90,7 +90,12 @@ public abstract class AiMeteredAgentHttpTestDatabase {
         when(generator.generate(any(AiInvocationContext.class), any(AdviceRequest.class)))
                 .thenAnswer(call -> generator.generate(call.getArgument(1, AdviceRequest.class)));
         actor = owner();
-        conversation = UUID.fromString(call(as(post("/agent/conversations"), actor), null, 201).path("data").path("id").asString());
+        conversation = createConversationFixture();
+    }
+
+    /** Current-schema tests exercise HTTP; migration fixtures override using their historical projection. */
+    protected UUID createConversationFixture() throws Exception {
+        return UUID.fromString(call(as(post("/agent/conversations"), actor), null, 201).path("data").path("id").asString());
     }
 
     protected Actor owner() throws Exception {

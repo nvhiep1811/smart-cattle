@@ -79,6 +79,7 @@ class FarmDiagnosisRemainingSqlExtractionDiagnosisTest {
             JOIN users u ON u.id=m.user_id
             WHERE d.farm_id=? AND d.id=? AND m.status='ACTIVE' AND f.status='ACTIVE' AND u.enabled=true
                 AND m.farm_role IN ('FARM_OWNER','FIELD_WORKER')
+                AND u.token_version=?
             """;
     private static final String CAS_SQL = """
             UPDATE diagnosis_previews SET state=?,version=?,attempt_token=?,lease_expires_at=?,diagnosis_id=?
@@ -105,14 +106,27 @@ class FarmDiagnosisRemainingSqlExtractionDiagnosisTest {
 
     @AfterEach void clearAuthentication() { SecurityContextHolder.clearContext(); }
 
+    @Test void imageGrantAndRecheckPinTheOriginallyAuthenticatedTokenVersion() {
+        User actor = User.builder().id(ACTOR).tokenVersion(7L).build();
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(actor, "unused", List.of()));
+        jdbc.images = List.of(new ImageRow("key", "image/png"));
+
+        var target = reads().authorize(FARM, PREVIEW);
+        actor.setTokenVersion(8L);
+        reads().recheck(target);
+
+        assertThat(jdbc.calls).containsExactly(call(IMAGE_SQL, ACTOR, FARM, PREVIEW, 7L),
+                call(IMAGE_SQL, ACTOR, FARM, PREVIEW, 7L));
+    }
+
     @Test void imageGrantKeepsTenantActorParametersRolePredicateAndPositionalRowMapping() {
         authenticate();
         jdbc.images = List.of(new ImageRow("first-key", "image/png"), new ImageRow("second-key", "image/jpeg"));
         var target = reads().authorize(FARM, PREVIEW);
-        assertThat(target).isEqualTo(new DiagnosisImageReadService.ReadTarget(ACTOR, FARM, PREVIEW, "first-key", "image/png"));
-        assertThat(jdbc.calls).containsExactly(call(IMAGE_SQL, ACTOR, FARM, PREVIEW));
+        assertThat(target).isEqualTo(new DiagnosisImageReadService.ReadTarget(ACTOR, FARM, PREVIEW, "first-key", "image/png", 0L));
+        assertThat(jdbc.calls).containsExactly(call(IMAGE_SQL, ACTOR, FARM, PREVIEW, 0L));
         reads().recheck(target);
-        assertThat(jdbc.calls).containsExactly(call(IMAGE_SQL, ACTOR, FARM, PREVIEW), call(IMAGE_SQL, ACTOR, FARM, PREVIEW));
+        assertThat(jdbc.calls).containsExactly(call(IMAGE_SQL, ACTOR, FARM, PREVIEW, 0L), call(IMAGE_SQL, ACTOR, FARM, PREVIEW, 0L));
     }
 
     @Test void imageRecheckRejectsRevocationAndChangedImageOrMediaType() {

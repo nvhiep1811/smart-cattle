@@ -17,9 +17,10 @@ export interface FilterOption<T extends string> {
 interface FilterMenuProps<T extends string> {
   /** The chosen option; equal to `allKey` when nothing is filtered. */
   value: T;
-  allKey: T;
-  options: FilterOption<T>[];
-  onChange: (value: T) => void;
+  // T comes from `value` alone; the rest are checked against it (TS 5.9 would widen T to string otherwise).
+  allKey: NoInfer<T>;
+  options: FilterOption<NoInfer<T>>[];
+  onChange: (value: NoInfer<T>) => void;
   /** Names the choices for screen readers, e.g. "Trạng thái lô". */
   label: string;
   /** Matches the toolbar's controls: 32, 36 or 40 px. */

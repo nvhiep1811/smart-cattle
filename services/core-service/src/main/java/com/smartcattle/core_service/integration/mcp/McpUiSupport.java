@@ -83,24 +83,24 @@ public final class McpUiSupport {
         if (!properties.enabled() || !previewTools.contains(tool.name())) return tool;
         var meta = new HashMap<String, Object>(); if (tool.meta() != null) meta.putAll(tool.meta());
         meta.put("ui", Map.of("resourceUri", URI));
-        return Tool.builder().name(tool.name()).title(tool.title()).description(tool.description()).inputSchema(tool.inputSchema())
+        return Tool.builder(tool.name(), tool.inputSchema()).title(tool.title()).description(tool.description())
                 .outputSchema(tool.outputSchema()).annotations(tool.annotations()).icons(tool.icons()).meta(Map.copyOf(meta)).build();
     }
     public List<SyncResourceSpecification> resources() {
         if (!properties.enabled()) return List.of();
-        var resource = Resource.builder().uri(URI).name("SmartCattle proposal preview").mimeType(MIME).meta(RESOURCE_META).build();
+        var resource = Resource.builder(URI, "SmartCattle proposal preview").mimeType(MIME).meta(RESOURCE_META).build();
         return List.of(new SyncResourceSpecification(resource, (exchange, request) -> tools.scoped(exchange.transportContext(), () -> {
             if (!URI.equals(request.uri())) throw new AppException(ErrorCode.RESOURCE_NOT_FOUND);
             byte[] nonce = new byte[24]; random.nextBytes(nonce);
             String body = html.replace("__NONCE__", Base64.getEncoder().encodeToString(nonce));
-            return new ReadResourceResult(List.of(new TextResourceContents(URI, MIME, body, RESOURCE_META)));
+            return new ReadResourceResult(List.of(new TextResourceContents(URI, MIME, body, RESOURCE_META)), null);
         })));
     }
     public List<SyncToolSpecification> navigationTool() {
         if (!properties.urlNavigationEnabled() || !proposalProperties.available()) return List.of();
-        Tool tool = Tool.builder().name(OPEN).description("Open your canonical SmartCattle approval link; client responses never approve or execute")
-                .inputSchema(Map.of("type", "object", "additionalProperties", false, "required", List.of("proposalId"),
+        Tool tool = Tool.builder(OPEN, Map.of("type", "object", "additionalProperties", false, "required", List.of("proposalId"),
                         "properties", Map.of("proposalId", Map.of("type", "string", "format", "uuid"))))
+                .description("Open your canonical SmartCattle approval link; client responses never approve or execute")
                 .annotations(ToolAnnotations.builder().readOnlyHint(true).destructiveHint(false).idempotentHint(false).openWorldHint(false).build()).build();
         return List.of(new SyncToolSpecification(tool, (exchange, call) -> navigate(exchange, call.arguments())));
     }

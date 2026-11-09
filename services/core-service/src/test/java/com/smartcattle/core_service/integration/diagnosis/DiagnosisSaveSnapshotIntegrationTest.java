@@ -43,7 +43,7 @@ class DiagnosisSaveSnapshotIntegrationTest extends DiagnosisAssessmentTestFixtur
         when(vision.diagnose(any(),anyString())).thenReturn(new VisionResult(VisionResult.Label.HEALTHY,
             79.991234567, "fixture-model", "HEALTHY", "Preliminary image label", true,
             10.123456789, "Not a clinical diagnosis", WARNING));
-        UUID id=UUID.fromString(preview(key()).path("id").asText());
+        UUID id=UUID.fromString(preview(key()).path("id").asString());
         var first=save(id);
         assertThat(save(id)).isEqualTo(first);
         var history=call(as(get("/diagnoses").param("cattleId",cow.toString()),actor),null,200);

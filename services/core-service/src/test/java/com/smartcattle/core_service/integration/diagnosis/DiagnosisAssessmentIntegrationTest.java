@@ -39,8 +39,8 @@ class DiagnosisAssessmentIntegrationTest extends DiagnosisAssessmentTestFixture 
     @Test void warningCanBeSavedAndReplayedWithoutSecondDispatchOrCharge() throws Exception {
         String key=key(); var first=preview(key);
         assertThat(first.path("canSave").asBoolean()).isTrue();
-        assertThat(first.at("/result/assessment/status").asText()).isEqualTo("NEEDS_REVIEW");
-        UUID id=UUID.fromString(first.path("id").asText());
+        assertThat(first.at("/result/assessment/status").asString()).isEqualTo("NEEDS_REVIEW");
+        UUID id=UUID.fromString(first.path("id").asString());
         var saved=save(id);
         assertThat(saved.at("/result/assessment")).isEqualTo(first.at("/result/assessment"));
         assertThat(save(id).path("result")).isEqualTo(saved.path("result"));
@@ -49,19 +49,19 @@ class DiagnosisAssessmentIntegrationTest extends DiagnosisAssessmentTestFixture 
         verify(vision,times(1)).diagnose(any(),anyString());
     }
     @Test void historyRemainsSameAfterPolicyChange() throws Exception {
-        var first=preview(key()); UUID id=UUID.fromString(first.path("id").asText()); save(id);
+        var first=preview(key()); UUID id=UUID.fromString(first.path("id").asString()); save(id);
         when(vision.diagnose(any(),anyString())).thenThrow(new IllegalStateException("must not re-evaluate"));
         var history=call(as(get("/diagnoses").param("cattleId",cow.toString()),actor),null,200);
         assertThat(history.at("/data/items/0/result/assessment")).isEqualTo(first.at("/result/assessment"));
         assertThat(save(id).at("/result/assessment")).isEqualTo(first.at("/result/assessment"));
     }
     @Test void legacyHistoryNeedsNoVisionCall() throws Exception {
-        var first=preview(key()); UUID id=UUID.fromString(first.path("id").asText());
+        var first=preview(key()); UUID id=UUID.fromString(first.path("id").asString());
         jdbc.update("UPDATE diagnosis_previews SET result=result-'assessment' WHERE id=?",id);
         clearInvocations(vision);
-        assertThat(save(id).at("/result/assessment/status").asText()).isEqualTo("NOT_ASSESSED");
+        assertThat(save(id).at("/result/assessment/status").asString()).isEqualTo("NOT_ASSESSED");
         var history=call(as(get("/diagnoses"),actor),null,200);
-        assertThat(history.at("/data/items/0/result/assessment/reasonCodes/0").asText()).isEqualTo("LEGACY_NOT_ASSESSED");
+        assertThat(history.at("/data/items/0/result/assessment/reasonCodes/0").asString()).isEqualTo("LEGACY_NOT_ASSESSED");
         verifyNoInteractions(vision);
     }
 }

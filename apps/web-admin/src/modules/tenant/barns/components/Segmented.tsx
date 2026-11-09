@@ -7,8 +7,9 @@ export const Segmented = <T extends string>({
 }: {
   name: string;
   value: T;
-  options: readonly { key: T; label: string }[];
-  onChange: (value: T) => void;
+  // T comes from `value` alone, so a state setter fits `onChange` without spelling the type out.
+  options: readonly { key: NoInfer<T>; label: string }[];
+  onChange: (value: NoInfer<T>) => void;
 }) => (
   <div
     className="grid gap-1 rounded-xl bg-surface-sunken p-1 dark:bg-black/30 dark:ring-1 dark:ring-inset dark:ring-white/10"

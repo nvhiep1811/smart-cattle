@@ -36,10 +36,10 @@ class DelegatedProposalCreateIntegrationTest extends DelegatedProposalTestDataba
         JsonNode first = create(worker, key, args, 200).path("data");
         JsonNode replay = create(worker, key, args, 200).path("data");
         assertThat(replay.path("proposalId")).isEqualTo(first.path("proposalId"));
-        assertThat(first.path("approvalMode").asText()).isEqualTo("OWNER");
-        assertThat(first.path("requesterId").asText()).isEqualTo(worker.actor().user().toString());
+        assertThat(first.path("approvalMode").asString()).isEqualTo("OWNER");
+        assertThat(first.path("requesterId").asString()).isEqualTo(worker.actor().user().toString());
         assertThat(first.path("recorderId").isNull()).isTrue();
-        assertThat(first.path("confirmationStatus").asText()).isEqualTo("PENDING");
+        assertThat(first.path("confirmationStatus").asString()).isEqualTo("PENDING");
         assertThat(first.path("submittedChanges").toString()).doesNotContain("purchasePrice", "9000000", "email", "tokenVersion");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_action_proposals WHERE farm_id=? AND approval_mode='OWNER'", Integer.class, actor.farm())).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_action_proposal_events e JOIN agent_action_proposals p ON p.id=e.proposal_id WHERE p.farm_id=? AND e.event_type='CREATE'", Integer.class, actor.farm())).isEqualTo(1);
@@ -85,7 +85,7 @@ class DelegatedProposalCreateIntegrationTest extends DelegatedProposalTestDataba
         // Existing over-seat memberships may remain after downgrade; business reads/ordinary operations stay permitted.
         Worker requester = worker();
         JsonNode rejected = create(requester, UUID.randomUUID(), arguments(target, "New request"), 429);
-        assertThat(rejected.path("message").asText()).contains("Farm pending");
+        assertThat(rejected.path("message").asString()).contains("Farm pending");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_action_proposals WHERE farm_id=? AND approval_mode='OWNER'", Integer.class, actor.farm())).isEqualTo(200);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM business_proposal_delegations WHERE requester_id=? AND farm_id=?", Integer.class,
                 requester.actor().user(), actor.farm())).isZero();

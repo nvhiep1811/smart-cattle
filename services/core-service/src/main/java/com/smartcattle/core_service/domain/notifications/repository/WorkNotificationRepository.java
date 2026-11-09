@@ -16,10 +16,10 @@ public class WorkNotificationRepository implements WorkNotifications {
     @Transactional(propagation=Propagation.MANDATORY)
     public void replanRequired(UUID farm,UUID task) {
         jdbc.update("""
-                insert into notifications(id,recipient_user_id,farm_id,type,title,content,priority,related_resource_type,related_resource_id,work_time_event_key)
+                insert into notifications(id,recipient_user_id,farm_id,type,title,content,priority,related_resource_type,related_resource_id,work_time_event_key,event_code,event_params)
                 select gen_random_uuid(),m.user_id,t.farm_id,'WORK','Cần kiểm tra lại khung giờ',
                     'Một công việc chưa có chỗ trong lịch. Mở chi tiết và bổ sung hoặc lập lại khung giờ.','NORMAL','WORK_TASK',t.id,
-                    t.id::text||':'||t.scheduled_at::text||':'||coalesce(t.time_plan_version,0)::text
+                    t.id::text||':'||t.scheduled_at::text||':'||coalesce(t.time_plan_version,0)::text,'WORK_REPLAN_REQUIRED','{}'::jsonb
                 from work_tasks t join farms f on f.id=t.farm_id and f.status='ACTIVE'
                 join farm_memberships m on m.farm_id=t.farm_id and m.farm_role='FARM_OWNER' and m.status='ACTIVE'
                 join users u on u.id=m.user_id and u.enabled=true
@@ -34,9 +34,9 @@ public class WorkNotificationRepository implements WorkNotifications {
     public void completed(UUID farm,UUID task,UUID actor) {
         jdbc.update("""
                 INSERT INTO notifications(id,recipient_user_id,farm_id,type,title,content,priority,
-                    related_resource_type,related_resource_id)
+                    related_resource_type,related_resource_id,event_code,event_params)
                 SELECT gen_random_uuid(),m.user_id,t.farm_id,'WORK','Công việc đã hoàn thành',
-                    'Một công việc đã hoàn thành. Mở chi tiết để xem kết quả.','NORMAL','WORK_TASK',t.id
+                    'Một công việc đã hoàn thành. Mở chi tiết để xem kết quả.','NORMAL','WORK_TASK',t.id,'WORK_COMPLETED','{}'::jsonb
                 FROM work_tasks t JOIN farms f ON f.id=t.farm_id AND f.status='ACTIVE'
                 JOIN farm_memberships m ON m.farm_id=t.farm_id AND m.farm_role='FARM_OWNER' AND m.status='ACTIVE'
                 JOIN users u ON u.id=m.user_id AND u.enabled=true
@@ -57,10 +57,10 @@ public class WorkNotificationRepository implements WorkNotifications {
     public void assigned(UUID farm, UUID task) {
         jdbc.update("""
                 INSERT INTO notifications(id,recipient_user_id,farm_id,type,title,content,priority,
-                    related_resource_type,related_resource_id)
+                    related_resource_type,related_resource_id,event_code,event_params)
                 SELECT ?,m.user_id,t.farm_id,'WORK','Công việc được phân công',
                     'Bạn có công việc được phân công. Mở chi tiết để xem lịch và nội dung thực hiện.',
-                    'NORMAL','WORK_TASK',t.id
+                    'NORMAL','WORK_TASK',t.id,'WORK_ASSIGNED','{}'::jsonb
                 FROM work_tasks t
                 JOIN farms f ON f.id=t.farm_id AND f.status='ACTIVE'
                 JOIN farm_memberships m ON m.id=t.assigned_membership_id AND m.farm_id=t.farm_id AND m.status='ACTIVE'

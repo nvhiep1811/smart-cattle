@@ -3,6 +3,8 @@ package com.smartcattle.core_service.domain.agent.dialogue;
 import com.smartcattle.core_service.domain.agent.advice.AgentAdviceService;
 import com.smartcattle.core_service.domain.agent.advice.AgentAdviceSourcePolicy;
 import com.smartcattle.core_service.domain.agent.api.AgentIntent;
+import com.smartcattle.core_service.common.i18n.UiLocale;
+import org.springframework.context.MessageSource;
 import com.smartcattle.core_service.domain.agent.planning.AgentIntentPlanner;
 
 import com.smartcattle.core_service.domain.business_tool.api.BusinessReadOperations;
@@ -11,6 +13,8 @@ import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.common.tenant.TenantAccessPolicy;
 import com.smartcattle.core_service.common.paging.PageResponse;
+import com.smartcattle.core_service.common.command.FarmCommandGuard;
+import com.smartcattle.core_service.domain.agent.api.AgentDtos.ConversationTitleRequest;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.ConversationSummary;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.Conversation;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.AgentTurn;
@@ -39,8 +43,7 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class AgentConversationService {
-    private static final String PLANNER_FAILURE_REPLY =
-            "AI Agent hiện không thể xử lý yêu cầu. Vui lòng thử lại sau.";
+    private final MessageSource messages;
     private final TenantAccessPolicy access;
     private final AgentConversationRepository conversations;
     private final AgentIntentPlanner planner;
@@ -52,6 +55,13 @@ public class AgentConversationService {
     private final AgentAdviceService advice;
     private final AgentAdviceSourcePolicy adviceSources;
     private final AiInvocationCoordinator invocations;
+    private final FarmCommandGuard commandGuard;
+
+    @Transactional
+    public ConversationSummary rename(UUID farmId, UUID id, ConversationTitleRequest request) {
+        UUID actor = commandGuard.lock(farmId, false);
+        return conversations.rename(farmId, actor, id, AgentConversationTitle.manual(request == null ? null : request.title()));
+    }
 
     @Transactional
     public Conversation create(UUID farmId) {
@@ -123,7 +133,7 @@ public class AgentConversationService {
         } catch (RuntimeException error) {
             Runnable history = plannerFinished ? null : () -> conversations.saveExchange(
                     farmId, userId, conversationId, prompt,
-                    new AgentTurn(ReplyKind.FAILURE, null, PLANNER_FAILURE_REPLY, null, null));
+                    new AgentTurn(ReplyKind.FAILURE, null, text("agent.reply.failure"), null, null));
             throw failures.settle(handle, error, evidence, history);
         }
     }
@@ -132,14 +142,14 @@ public class AgentConversationService {
         return switch (intent.kind()) {
             case READ -> {
                 BusinessReadOperations.Result result = tools.execute(farmId, intent);
-                yield new AgentTurn(ReplyKind.READ, result.toolName(), result.reply(),
+                yield new AgentTurn(ReplyKind.READ, result.toolName(), text("agent.reply.read"),
                         result.data(), result.sources());
             }
             case ADVICE -> throw new IllegalStateException("Advice requires grounded orchestration");
             case CLARIFICATION -> noToolTurn(intent, ReplyKind.CLARIFICATION,
-                    "Vui lòng cung cấp " + missingField(intent.missingField()) + " để tôi hỗ trợ chính xác hơn.");
+                    text("agent.reply.clarification", missingField(intent.missingField())));
             case UNSUPPORTED -> noToolTurn(intent, ReplyKind.UNSUPPORTED,
-                    "Tôi chưa thể thực hiện yêu cầu này. Vui lòng dùng chức năng phù hợp trong ứng dụng.");
+                    text("agent.reply.unsupported"));
             case FAILURE -> throw new AppException(ErrorCode.SERVICE_UNAVAILABLE,
                     "Agent planner returned an invalid reply kind");
         };
@@ -153,17 +163,16 @@ public class AgentConversationService {
         return new AgentTurn(kind, null, reply, null, List.of());
     }
 
-    private static String missingField(String field) {
+    private String missingField(String field) {
         return switch (field == null ? "" : field) {
-            case "OBJECT" -> "đối tượng (bò, lịch hoặc bản ghi)";
-            case "DATE" -> "ngày cụ thể";
-            case "TIME" -> "thời gian cụ thể";
-            case "SCOPE" -> "phạm vi tra cứu";
-            case "QUANTITY" -> "số lượng cụ thể";
-            case "RESULT" -> "kết quả đã ghi nhận";
+            case "OBJECT", "DATE", "TIME", "SCOPE", "QUANTITY", "RESULT" -> text("agent.missing." + field);
             default -> throw new AppException(ErrorCode.SERVICE_UNAVAILABLE,
                     "Agent planner returned an invalid clarification");
         };
+    }
+
+    private String text(String key, Object... arguments) {
+        return messages.getMessage(key, arguments, UiLocale.current());
     }
 
     private UUID user(UUID farmId) {

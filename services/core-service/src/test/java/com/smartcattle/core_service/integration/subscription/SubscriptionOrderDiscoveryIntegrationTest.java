@@ -75,13 +75,13 @@ class SubscriptionOrderDiscoveryIntegrationTest extends MultiFarmTestFixture {
         UUID id = prepare(owner);
         int creates = provider.creates.get(), lookups = provider.lookups.get();
         JsonNode initial = data(command(owner, id, "checkout").andExpect(status().isOk()));
-        assertThat(initial.path("status").asText()).isEqualTo("PENDING");
+        assertThat(initial.path("status").asString()).isEqualTo("PENDING");
         var before = jdbc.queryForMap("SELECT * FROM subscription_orders WHERE id=?", id);
         JsonNode page = data(list(owner, "").andExpect(status().isOk()));
         assertThat(page.at("/page/totalElements").asLong()).isEqualTo(1);
         JsonNode found = page.path("items").get(0);
-        assertThat(found.path("id").asText()).isEqualTo(id.toString());
-        assertThat(found.path("status").asText()).isEqualTo("PENDING");
+        assertThat(found.path("id").asString()).isEqualTo(id.toString());
+        assertThat(found.path("status").asString()).isEqualTo("PENDING");
         assertThat(found.propertyNames()).containsExactlyInAnyOrder("id", "farmId", "planVersion", "operation",
                 "offer", "basisSubscriptionId", "basisExpiresAt", "status", "createdAt", "expiresAt",
                 "policyState", "policySnapshot");
@@ -95,8 +95,8 @@ class SubscriptionOrderDiscoveryIntegrationTest extends MultiFarmTestFixture {
         assertThat(data(command(owner, id, "checkout").andExpect(status().isOk()))).isEqualTo(initial);
         assertThat(provider.creates.get()).isEqualTo(creates + 1);
         JsonNode reconciled = data(command(owner, id, "reconcile").andExpect(status().isOk()));
-        assertThat(reconciled.path("orderId").asText()).isEqualTo(id.toString());
-        assertThat(reconciled.path("providerStatus").asText()).isEqualTo("PENDING");
+        assertThat(reconciled.path("orderId").asString()).isEqualTo(id.toString());
+        assertThat(reconciled.path("providerStatus").asString()).isEqualTo("PENDING");
         assertThat(provider.lookups.get()).isEqualTo(lookups + 1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM subscription_orders WHERE farm_id=?",
                 Integer.class, owner.farm())).isEqualTo(1);
@@ -116,9 +116,9 @@ class SubscriptionOrderDiscoveryIntegrationTest extends MultiFarmTestFixture {
         prepare(otherFarm);
         JsonNode first = data(list(owner, "?size=1").andExpect(status().isOk()));
         JsonNode second = data(list(owner, "?page=1&size=1").andExpect(status().isOk()));
-        assertThat(first.at("/items/0/id").asText()).isEqualTo(higher.toString());
-        assertThat(second.at("/items/0/id").asText()).isEqualTo(lower.toString());
-        assertThat(first.at("/items/0/status").asText()).isEqualTo("EXPIRED");
+        assertThat(first.at("/items/0/id").asString()).isEqualTo(higher.toString());
+        assertThat(second.at("/items/0/id").asString()).isEqualTo(lower.toString());
+        assertThat(first.at("/items/0/status").asString()).isEqualTo("EXPIRED");
         assertThat(first.at("/page/totalElements").asLong()).isEqualTo(2);
         assertThat(first.at("/page/totalPages").asLong()).isEqualTo(2);
         assertThat(second.at("/page/page").asInt()).isEqualTo(1);
@@ -166,7 +166,7 @@ class SubscriptionOrderDiscoveryIntegrationTest extends MultiFarmTestFixture {
         return UUID.fromString(data(mvc.perform(post(route(owner)).header("Authorization", owner.bearer())
                 .header("Idempotency-Key", UUID.randomUUID().toString()).contentType("application/json")
                 .content(json.writeValueAsString(Map.of("planId", plan, "expectedPlanVersion", 0, "operation", "PURCHASE"))))
-                .andExpect(status().isOk())).path("id").asText());
+                .andExpect(status().isOk())).path("id").asString());
     }
 
     private String route(Actor actor) { return "/farms/" + actor.farm() + "/subscription/orders"; }

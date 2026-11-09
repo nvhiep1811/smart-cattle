@@ -54,7 +54,7 @@ class McpSessionRegistryTest {
     @AfterEach void cleanup() { registry.close(); }
     private void register(Instant grantExpiry) {
         when(access.authorize(any())).thenReturn(new Authorized(new User(), context, grantExpiry));
-        var session = new McpStreamableServerSession(id, ClientCapabilities.builder().build(), new Implementation("fixture", "1"),
+        var session = new McpStreamableServerSession(id, ClientCapabilities.builder().build(), Implementation.builder("fixture", "1").build(),
                 Duration.ofSeconds(1), Map.of(), Map.of(), () -> Mono.fromRunnable(closed::incrementAndGet));
         registry.register(session, identity);
     }
@@ -79,7 +79,7 @@ class McpSessionRegistryTest {
     }
     @Test void expiredOrMissingTokenDeadlineCannotCreateASession() {
         when(access.authorize(any())).thenReturn(new Authorized(new User(), context, NOW.plusSeconds(300)));
-        var session = new McpStreamableServerSession(id, ClientCapabilities.builder().build(), new Implementation("fixture", "1"),
+        var session = new McpStreamableServerSession(id, ClientCapabilities.builder().build(), Implementation.builder("fixture", "1").build(),
                 Duration.ofSeconds(1), Map.of(), Map.of());
         var absentExpiry = new HttpIdentity(new VerifiedToken(grant, user, "fixture", Set.of("mcp.read"), 0), context);
         assertThatThrownBy(() -> registry.register(session, absentExpiry)).isInstanceOf(AppException.class);

@@ -133,7 +133,8 @@ class AgentReadOnlyIntegrationTest {
         Map<String, JsonNode> byId = new java.util.HashMap<>();
         json.readTree(response).at("/data/items").forEach(item -> byId.put(item.path("id").asText(), item));
         assertThat(byId.get(asked).path("title").asText()).isEqualTo("list first question");
-        assertThat(byId.get(empty).path("title").isNull()).isTrue();
+        // Untitled conversations show the localized default label; no Accept-Language falls back to English.
+        assertThat(byId.get(empty).path("title").asText()).isEqualTo("Conversation");
     }
 
     private String createConversation(Actor owner) throws Exception {
