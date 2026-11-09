@@ -2,9 +2,10 @@ import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 import { colors, serif, mono, MAX_SCALE, type, useDesign } from '@/theme';
-import { PrimaryButton, rise } from '@/ui';
-import type { Preview } from '../api';
-import { resultCopy } from '../labels';
+import { PrimaryButton } from '@/components/ui';
+import { rise } from '@/utils/motion';
+import type { Preview } from '@/api/scan.api';
+import { resultCopy } from '../utils/labels';
 
 const GLASS = 'rgba(12,54,38,0.94)';
 const TONE = { ok: colors.mint, alert: '#f5b45a' } as const;

@@ -1,0 +1,4 @@
+/*eslint-disable*/ import type { Messages } from '@lingui/core';
+export const messages = JSON.parse(
+  '{"-2gqbT":["Vĩệć"],"-BXb8B":["ßò"],"05XuLs":["Ćả ţĥáńĝ"],"3_Fz2P":["Śắƥ đếń ĝĩờ ĺàḿ"],"5dOcRm":["Ǫũàŷ ĺạĩ"],"6HIRzQ":[["badgeCount"]," ƥĥĩếũ đàńĝ xử ĺý"],"6nn1pG":["Đã ĥếţ ĝĩờ ĺàḿ"],"7URPKx":[["workedCount"],"/",["totalCount"]," ńĝàŷ ćôńĝ"],"Cw1oSP":["Ńĥậń ďĩệń ÀĨ"],"DCPAzj":[["m"]," ƥĥúţ"],"Gs4Cj4":["Ţôĩ"],"MOXLfY":["ćòń ",["time"]],"O331J7":["Ĥỗ ţŕợ"],"T6o6UO":["Ţĩếƥ ţĥēō"],"T8TvV2":["Ţŕōńĝ ĝĩờ ĺàḿ"],"U9KQlj":["Đóńĝ"],"Wp9Lje":[["h"]," ĝĩờ"],"Xy4DIw":["Śắƥ đếń ĝĩờ ńĝĥỉ"],"e0aHcE":["Śắƥ ĥếţ ĝĩờ ĺàḿ"],"eYGhJi":["ćòń ĺạĩ"],"gUy_3Q":["xōńĝ ĥếţ"],"lbQ31E":["ßướć ",["stepNumber"],"/",["stepCount"],": ",["stepName"]],"nEUb3Z":[["value"]," ţŕêń 5 śàō"],"ne0iDM":["Xēḿ ćả ţĥáńĝ"],"q7IwZ5":["Ţớĩ ĝĩờ ĺàḿ"],"qNq9tY":["Ĺịćĥ śử"],"wM0HOJ":["Ţŕōńĝ ĝĩờ ńĝĥỉ"]}',
+) as Messages;

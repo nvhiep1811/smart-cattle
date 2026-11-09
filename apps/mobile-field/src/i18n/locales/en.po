@@ -1,0 +1,113 @@
+msgid ""
+msgstr ""
+
+#: src/components/ui/TabBar.tsx:127
+msgid "{badgeCount} phiếu đang xử lý"
+msgstr "{badgeCount} requests in progress"
+
+#: src/features/tasks/screens/HomeScreen.tsx:150
+msgid "{h} giờ"
+msgstr "{h} h"
+
+#: src/features/tasks/screens/HomeScreen.tsx:150
+msgid "{m} phút"
+msgstr "{m} min"
+
+#: src/components/ui/Stars.tsx:23
+msgid "{value} trên 5 sao"
+msgstr "{value} out of 5 stars"
+
+#: src/features/tasks/screens/HomeScreen.tsx:253
+msgid "{workedCount}/{totalCount} ngày công"
+msgstr "{workedCount}/{totalCount} work days"
+
+#: src/components/ui/TabBar.tsx:33
+msgid "Bò"
+msgstr "Cattle"
+
+#: src/components/ui/StepBar.tsx:22
+msgid "Bước {stepNumber}/{stepCount}: {stepName}"
+msgstr "Step {stepNumber}/{stepCount}: {stepName}"
+
+#: src/features/tasks/screens/HomeScreen.tsx:254
+msgid "Cả tháng"
+msgstr "All month"
+
+#: src/features/tasks/screens/HomeScreen.tsx:151
+msgid "còn {time}"
+msgstr "in {time}"
+
+#: src/features/tasks/screens/HomeScreen.tsx:265
+msgid "còn lại"
+msgstr "remaining"
+
+#: src/features/tasks/screens/HomeScreen.tsx:30
+msgid "Đã hết giờ làm"
+msgstr "Shift is over"
+
+#: src/components/ui/Sheet.tsx:39
+msgid "Đóng"
+msgstr "Close"
+
+#: src/components/ui/TabBar.tsx:35
+msgid "Hỗ trợ"
+msgstr "Support"
+
+#: src/features/tasks/screens/HomeScreen.tsx:281
+#: src/features/tasks/screens/HomeScreen.tsx:284
+msgid "Lịch sử"
+msgstr "History"
+
+#: src/components/ui/TabBar.tsx:34
+msgid "Nhận diện AI"
+msgstr "AI Vision"
+
+#: src/components/ui/BackButton.tsx:14
+#: src/components/ui/ScreenHeader.tsx:57
+msgid "Quay lại"
+msgstr "Back"
+
+#: src/features/tasks/screens/HomeScreen.tsx:25
+msgid "Sắp đến giờ làm"
+msgstr "Work starts soon"
+
+#: src/features/tasks/screens/HomeScreen.tsx:26
+msgid "Sắp đến giờ nghỉ"
+msgstr "Break soon"
+
+#: src/features/tasks/screens/HomeScreen.tsx:27
+msgid "Sắp hết giờ làm"
+msgstr "Shift ends soon"
+
+#: src/features/tasks/screens/HomeScreen.tsx:280
+msgid "Tiếp theo"
+msgstr "Next up"
+
+#: src/components/ui/TabBar.tsx:36
+msgid "Tôi"
+msgstr "Profile"
+
+#: src/features/tasks/screens/HomeScreen.tsx:24
+msgid "Tới giờ làm"
+msgstr "Work starts"
+
+#: src/features/tasks/screens/HomeScreen.tsx:28
+msgid "Trong giờ làm"
+msgstr "Working hours"
+
+#: src/features/tasks/screens/HomeScreen.tsx:29
+msgid "Trong giờ nghỉ"
+msgstr "On break"
+
+#: src/components/ui/TabBar.tsx:32
+msgid "Việc"
+msgstr "Tasks"
+
+#: src/features/tasks/screens/HomeScreen.tsx:258
+#: src/features/tasks/screens/HomeScreen.tsx:284
+msgid "Xem cả tháng"
+msgstr "View Month"
+
+#: src/features/tasks/screens/HomeScreen.tsx:266
+msgid "xong hết"
+msgstr "all done"

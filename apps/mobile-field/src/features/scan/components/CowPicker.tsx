@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, MAX_SCALE, type, useDesign } from '@/theme';
-import { listCattle, type Cow } from '../api';
+import { listCattle, type Cow } from '@/api/cattle.api';
 
 /** Bottom sheet listing the farm's active cattle; search filters by ear tag. */
 export function CowPicker({

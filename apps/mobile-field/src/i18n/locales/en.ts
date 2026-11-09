@@ -1,0 +1,4 @@
+/*eslint-disable*/ import type { Messages } from '@lingui/core';
+export const messages = JSON.parse(
+  '{"-2gqbT":["Tasks"],"-BXb8B":["Cattle"],"05XuLs":["All month"],"3_Fz2P":["Work starts soon"],"5dOcRm":["Back"],"6HIRzQ":[["badgeCount"]," requests in progress"],"6nn1pG":["Shift is over"],"7URPKx":[["workedCount"],"/",["totalCount"]," work days"],"Cw1oSP":["AI Vision"],"DCPAzj":[["m"]," min"],"Gs4Cj4":["Profile"],"MOXLfY":["in ",["time"]],"O331J7":["Support"],"T6o6UO":["Next up"],"T8TvV2":["Working hours"],"U9KQlj":["Close"],"Wp9Lje":[["h"]," h"],"Xy4DIw":["Break soon"],"e0aHcE":["Shift ends soon"],"eYGhJi":["remaining"],"gUy_3Q":["all done"],"lbQ31E":["Step ",["stepNumber"],"/",["stepCount"],": ",["stepName"]],"nEUb3Z":[["value"]," out of 5 stars"],"ne0iDM":["View Month"],"q7IwZ5":["Work starts"],"qNq9tY":["History"],"wM0HOJ":["On break"]}',
+) as Messages;

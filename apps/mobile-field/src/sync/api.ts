@@ -1,4 +1,4 @@
-import { api } from '@/api/http';
+import { api } from '@/api/client';
 import { appVersion, getInstallationId, platform } from '@/lib/device';
 
 export type EntityType =

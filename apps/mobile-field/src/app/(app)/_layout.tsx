@@ -9,6 +9,7 @@ export default function AppLayout() {
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="scan" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
+      <Stack.Screen name="cow/[id]" options={{ presentation: 'modal' }} />
     </Stack>
   );
 }

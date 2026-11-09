@@ -2,7 +2,8 @@ import { supportErrorText, type TicketSummary } from '@smartcattle/support-core'
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { colors, MAX_SCALE, type, useDesign } from '@/theme';
-import { PrimaryButton, SecondaryButton, Sheet, Stars, TextField, successFeedback } from '@/ui';
+import { PrimaryButton, SecondaryButton, Sheet, Stars, TextField } from '@/components/ui';
+import { successFeedback } from '@/utils/motion';
 import { useAccept, useReopen } from '../hooks';
 
 const RATING_LABELS = ['', 'Rất tệ', 'Chưa tốt', 'Tạm được', 'Tốt', 'Tuyệt vời'];

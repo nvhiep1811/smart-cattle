@@ -1,0 +1,4 @@
+/*eslint-disable*/ import type { Messages } from '@lingui/core';
+export const messages = JSON.parse(
+  '{"-2gqbT":["Việc"],"-BXb8B":["Bò"],"05XuLs":["Cả tháng"],"3_Fz2P":["Sắp đến giờ làm"],"5dOcRm":["Quay lại"],"6HIRzQ":[["badgeCount"]," phiếu đang xử lý"],"6nn1pG":["Đã hết giờ làm"],"7URPKx":[["workedCount"],"/",["totalCount"]," ngày công"],"Cw1oSP":["Nhận diện AI"],"DCPAzj":[["m"]," phút"],"Gs4Cj4":["Tôi"],"MOXLfY":["còn ",["time"]],"O331J7":["Hỗ trợ"],"T6o6UO":["Tiếp theo"],"T8TvV2":["Trong giờ làm"],"U9KQlj":["Đóng"],"Wp9Lje":[["h"]," giờ"],"Xy4DIw":["Sắp đến giờ nghỉ"],"e0aHcE":["Sắp hết giờ làm"],"eYGhJi":["còn lại"],"gUy_3Q":["xong hết"],"lbQ31E":["Bước ",["stepNumber"],"/",["stepCount"],": ",["stepName"]],"nEUb3Z":[["value"]," trên 5 sao"],"ne0iDM":["Xem cả tháng"],"q7IwZ5":["Tới giờ làm"],"qNq9tY":["Lịch sử"],"wM0HOJ":["Trong giờ nghỉ"]}',
+) as Messages;

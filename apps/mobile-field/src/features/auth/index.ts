@@ -1,30 +1,17 @@
-export {
-  SessionProvider,
-  useSession,
-  useProfile,
-  toProfile,
-  NoFarmError,
-  type Profile,
-} from './session';
-export { LoginScreen } from './LoginScreen';
-export { ActivateScreen } from './ActivateScreen';
-export { SetPasswordScreen } from './SetPasswordScreen';
-export { ReadyScreen } from './ReadyScreen';
-export {
-  login,
-  logout,
-  previewActivation,
-  acceptActivation,
-  type AuthUser,
-  type Membership,
-  type AuthResponse,
-  type ActivationPreview,
-} from './api';
-export { cleanCode, formatCode, codeFromScan, CODE_LENGTH } from './activationCode';
-export {
-  biometricLabel,
-  biometricEnabled,
-  saveBiometricLogin,
-  readBiometricLogin,
-  forgetBiometricLogin,
-} from './biometric';
+/**
+ * Auth Feature Public API
+ * Exports session context, hooks, and screens for Expo Router routes.
+ * Session & profile exports are defined first to eliminate circular dependency hazards.
+ */
+
+// 1. Session Context & Hooks (Public API needed early by AppProviders & consumers)
+export { SessionProvider, useSession, useProfile } from './hooks/session';
+export { toProfile, NoFarmError, type Profile } from './hooks/profile';
+
+// 2. Screens for Expo Router routes
+export { LoginScreen } from './screens/LoginScreen';
+export { ActivateScreen } from './screens/ActivateScreen';
+export { SetPasswordScreen } from './screens/SetPasswordScreen';
+export { ReadyScreen } from './screens/ReadyScreen';
+
+

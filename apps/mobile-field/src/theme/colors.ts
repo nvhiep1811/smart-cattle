@@ -13,7 +13,7 @@ export const colors = {
   faint: '#a7ada9',
   brand: '#00875a',
   brandInk: '#00704a',
-  brandDeep: '#0d5c3f',
+  brandDeep: '#00875a',
   brandSoft: '#e7f3ed',
   forest: '#0c3626',
   forestLight: '#17573f',

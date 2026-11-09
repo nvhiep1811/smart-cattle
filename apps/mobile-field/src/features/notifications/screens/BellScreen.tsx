@@ -1,0 +1,124 @@
+import { router } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import {
+  Bell,
+  ClipboardCheck,
+  LifeBuoy,
+  ShieldAlert,
+  Stethoscope,
+  type LucideIcon,
+} from 'lucide-react-native';
+import { useState } from 'react';
+import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from 'react-native';
+import type { Notice } from '@/api/notifications.api';
+import { Group, GroupRow, ScreenHeader, Segmented, type TileTone } from '@/components/ui';
+import { MyRequests } from '@/features/requests';
+import { colors } from '@/theme/colors';
+import { MAX_SCALE, useDesign } from '@/theme/responsive';
+import { useMarkRead, useNotices } from '../hooks/useNotices';
+import { noticeKind, noticeLink, type NoticeKind } from '../utils/notice';
+
+type Tab = 'unread' | 'all' | 'requests';
+
+const KIND: Record<NoticeKind, { icon: LucideIcon; tone: TileTone }> = {
+  task: { icon: ClipboardCheck, tone: 'brand' },
+  health: { icon: Stethoscope, tone: 'danger' },
+  request: { icon: ShieldAlert, tone: 'warning' },
+  support: { icon: LifeBuoy, tone: 'plain' },
+  other: { icon: Bell, tone: 'plain' },
+};
+
+const pad = (n: number) => String(n).padStart(2, '0');
+function when(iso: string, now = new Date()) {
+  const d = new Date(iso);
+  const hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return d.toDateString() === now.toDateString() ? hm : `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`;
+}
+
+/** Chuông của nhân viên: what the owner and the system sent, and the worker's own requests with their answers. */
+export function BellScreen({ tab: initial }: { tab?: Tab }) {
+  const { u } = useDesign();
+  const notices = useNotices();
+  const markRead = useMarkRead();
+  const [tab, setTab] = useState<Tab>(initial ?? 'unread');
+  const rows = notices.data?.items ?? [];
+  const unread = rows.filter((n) => !n.readAt);
+  const shown = tab === 'unread' ? unread : rows;
+
+  const open = (n: Notice) => {
+    if (!n.readAt) markRead.mutate(n.id);
+    const link = noticeLink(n.relatedResourceType, n.relatedResourceId);
+    if (link?.to === 'task') router.push({ pathname: '/task/[id]', params: { id: link.id } });
+    else if (link?.to === 'support') router.push({ pathname: '/support/[id]', params: { id: link.id } });
+    else if (link?.to === 'requests') setTab('requests');
+  };
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.ground }}>
+      <StatusBar style="dark" />
+      <ScreenHeader title="Thông báo" back />
+      <View style={{ paddingHorizontal: u(20), paddingTop: u(14) }}>
+        <Segmented
+          label="Lọc thông báo"
+          value={tab}
+          onChange={setTab}
+          options={[
+            { key: 'unread', label: 'Chưa đọc', count: unread.length },
+            { key: 'all', label: 'Tất cả' },
+            { key: 'requests', label: 'Yêu cầu' },
+          ]}
+        />
+      </View>
+      <ScrollView
+        contentContainerStyle={{ padding: u(20), paddingBottom: u(40) }}
+        refreshControl={
+          <RefreshControl refreshing={notices.isRefetching} onRefresh={() => void notices.refetch()} />
+        }
+      >
+        {tab === 'requests' ? (
+          <MyRequests />
+        ) : notices.isLoading ? (
+          <ActivityIndicator color={colors.brand} style={{ marginTop: u(32) }} />
+        ) : shown.length === 0 ? (
+          <Text
+            maxFontSizeMultiplier={MAX_SCALE}
+            style={{ textAlign: 'center', marginTop: u(40), fontSize: u(15), color: colors.inkMuted }}
+          >
+            {notices.isError
+              ? 'Chưa tải được. Kéo xuống để thử lại.'
+              : tab === 'unread'
+                ? 'Đã đọc hết'
+                : 'Chưa có thông báo'}
+          </Text>
+        ) : (
+          <Group>
+            {shown.map((n) => {
+              const k = KIND[noticeKind(n.relatedResourceType, n.priority)];
+              return (
+                <GroupRow
+                  key={n.id}
+                  icon={k.icon}
+                  tone={n.priority === 'HIGH' || n.priority === 'URGENT' ? 'danger' : k.tone}
+                  title={n.title}
+                  sub={n.content}
+                  onPress={() => open(n)}
+                  chevron={false}
+                  right={
+                    <View style={{ alignItems: 'flex-end', gap: u(6) }}>
+                      <Text maxFontSizeMultiplier={MAX_SCALE} style={{ fontSize: u(12), color: colors.inkMuted }}>
+                        {when(n.sentAt)}
+                      </Text>
+                      {!n.readAt && (
+                        <View style={{ width: u(8), height: u(8), borderRadius: u(4), backgroundColor: colors.brand }} />
+                      )}
+                    </View>
+                  }
+                />
+              );
+            })}
+          </Group>
+        )}
+      </ScrollView>
+    </View>
+  );
+}

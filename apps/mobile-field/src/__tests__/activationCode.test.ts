@@ -5,7 +5,7 @@ import {
   formatCode,
   codeFromScan,
   CODE_LENGTH,
-} from '../features/auth/activationCode.ts';
+} from '../features/auth/utils/activationCode.ts';
 
 test('CODE_LENGTH is 8 characters', () => {
   assert.equal(CODE_LENGTH, 8);

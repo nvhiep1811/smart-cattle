@@ -1,0 +1,119 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-11-08 16:48+0700\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: vi\n"
+
+#: src/components/ui/TabBar.tsx:127
+msgid "{badgeCount} phiếu đang xử lý"
+msgstr "{badgeCount} phiếu đang xử lý"
+
+#: src/features/tasks/screens/HomeScreen.tsx:150
+msgid "{h} giờ"
+msgstr "{h} giờ"
+
+#: src/features/tasks/screens/HomeScreen.tsx:150
+msgid "{m} phút"
+msgstr "{m} phút"
+
+#: src/components/ui/Stars.tsx:23
+msgid "{value} trên 5 sao"
+msgstr "{value} trên 5 sao"
+
+#: src/features/tasks/screens/HomeScreen.tsx:253
+msgid "{workedCount}/{totalCount} ngày công"
+msgstr "{workedCount}/{totalCount} ngày công"
+
+#: src/components/ui/TabBar.tsx:33
+msgid "Bò"
+msgstr "Bò"
+
+#: src/components/ui/StepBar.tsx:22
+msgid "Bước {stepNumber}/{stepCount}: {stepName}"
+msgstr "Bước {stepNumber}/{stepCount}: {stepName}"
+
+#: src/features/tasks/screens/HomeScreen.tsx:254
+msgid "Cả tháng"
+msgstr "Cả tháng"
+
+#: src/features/tasks/screens/HomeScreen.tsx:151
+msgid "còn {time}"
+msgstr "còn {time}"
+
+#: src/features/tasks/screens/HomeScreen.tsx:265
+msgid "còn lại"
+msgstr "còn lại"
+
+#: src/features/tasks/screens/HomeScreen.tsx:30
+msgid "Đã hết giờ làm"
+msgstr "Đã hết giờ làm"
+
+#: src/components/ui/Sheet.tsx:39
+msgid "Đóng"
+msgstr "Đóng"
+
+#: src/components/ui/TabBar.tsx:35
+msgid "Hỗ trợ"
+msgstr "Hỗ trợ"
+
+#: src/features/tasks/screens/HomeScreen.tsx:281
+#: src/features/tasks/screens/HomeScreen.tsx:284
+msgid "Lịch sử"
+msgstr "Lịch sử"
+
+#: src/components/ui/TabBar.tsx:34
+msgid "Nhận diện AI"
+msgstr "Nhận diện AI"
+
+#: src/components/ui/BackButton.tsx:14
+#: src/components/ui/ScreenHeader.tsx:57
+msgid "Quay lại"
+msgstr "Quay lại"
+
+#: src/features/tasks/screens/HomeScreen.tsx:25
+msgid "Sắp đến giờ làm"
+msgstr "Sắp đến giờ làm"
+
+#: src/features/tasks/screens/HomeScreen.tsx:26
+msgid "Sắp đến giờ nghỉ"
+msgstr "Sắp đến giờ nghỉ"
+
+#: src/features/tasks/screens/HomeScreen.tsx:27
+msgid "Sắp hết giờ làm"
+msgstr "Sắp hết giờ làm"
+
+#: src/features/tasks/screens/HomeScreen.tsx:280
+msgid "Tiếp theo"
+msgstr "Tiếp theo"
+
+#: src/components/ui/TabBar.tsx:36
+msgid "Tôi"
+msgstr "Tôi"
+
+#: src/features/tasks/screens/HomeScreen.tsx:24
+msgid "Tới giờ làm"
+msgstr "Tới giờ làm"
+
+#: src/features/tasks/screens/HomeScreen.tsx:28
+msgid "Trong giờ làm"
+msgstr "Trong giờ làm"
+
+#: src/features/tasks/screens/HomeScreen.tsx:29
+msgid "Trong giờ nghỉ"
+msgstr "Trong giờ nghỉ"
+
+#: src/components/ui/TabBar.tsx:32
+msgid "Việc"
+msgstr "Việc"
+
+#: src/features/tasks/screens/HomeScreen.tsx:258
+#: src/features/tasks/screens/HomeScreen.tsx:284
+msgid "Xem cả tháng"
+msgstr "Xem cả tháng"
+
+#: src/features/tasks/screens/HomeScreen.tsx:266
+msgid "xong hết"
+msgstr "xong hết"

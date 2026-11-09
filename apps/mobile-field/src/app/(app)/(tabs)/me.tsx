@@ -1,4 +1,5 @@
-import { HomeScreen } from '@/features/tasks';
+import { ProfileScreen } from '@/features/profile';
 
-/** Until "Tôi" is built, it reuses the signed-in placeholder, which carries sign-out. */
-export default HomeScreen;
+export default function ProfileTab() {
+  return <ProfileScreen />;
+}
