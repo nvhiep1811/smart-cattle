@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Map;
 import static com.smartcattle.core_service.domain.agent.planning.AgentModelPrompts.Advice.*;
 
-@Component
+// Historical transport characterization fixture; never component-scanned.
 public class GeminiAdviceGenerator implements AgentAdviceGenerator, AutoCloseable {
     private static final JsonMapper JSON = JsonMapper.builder().build();
     // Shared provider-neutral prompts; domain validators remain unchanged.

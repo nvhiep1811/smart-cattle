@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Map;
 import static com.smartcattle.core_service.domain.agent.planning.AgentModelPrompts.Draft.*;
 
-@Component
+// Historical transport characterization fixture; never component-scanned.
 public class GeminiActionDraftPlanner implements AgentActionDraftPlanner, AutoCloseable {
     // Shared provider-neutral prompts; domain validators remain unchanged.
 

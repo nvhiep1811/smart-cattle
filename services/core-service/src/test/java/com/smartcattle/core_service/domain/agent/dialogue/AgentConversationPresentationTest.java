@@ -7,6 +7,11 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.Map;
+import com.smartcattle.core_service.domain.agent.api.AgentDtos.Message;
+import com.smartcattle.core_service.domain.agent.api.AgentDtos.ReplyKind;
+import tools.jackson.databind.json.JsonMapper;
+import com.smartcattle.core_service.domain.business_tool.service.BusinessToolOutputPolicy;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -17,8 +22,38 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class AgentConversationPresentationTest {
+    @Test void historicalCattleReadDoesNotExposeFinancialOrPrivateFields() {
+        var base = conversation(null);
+        var message = new Message(
+                UUID.randomUUID(), "ASSISTANT", "Read completed", "cattle.get",
+                Map.of("id", UUID.randomUUID().toString(), "code", "COW-1",
+                        "purchasePrice", 123456, "note", "private"), null, List.of(), base.createdAt());
+        var stored = new Conversation(base.id(), base.farmId(), base.createdAt(), base.updatedAt(), List.of(message), null);
+        var result = presentation.present(stored, request("en"));
+        var data = JsonMapper.builder().build().valueToTree(result.messages().getFirst().data());
+        assertThat(data.has("purchasePrice")).isFalse();
+        assertThat(data.has("note")).isFalse();
+        assertThat(data.path("code").asString()).isEqualTo("COW-1");
+    }
+
+    @Test void replayedCattleListUsesTheSameProjectionWithoutChangingItsIdentity() {
+        var id = UUID.randomUUID();
+        var message = new Message(id, "ASSISTANT", "Read completed", "cattle.list",
+                Map.of("items", List.of(Map.of("id", UUID.randomUUID().toString(), "code", "COW-2",
+                        "purchasePrice", 99999, "note", "private")), "page", Map.of("totalElements", 1)),
+                ReplyKind.READ, List.of(), Instant.EPOCH);
+        var result = presentation.present(message);
+        var data = JsonMapper.builder().build().valueToTree(result.data());
+        assertThat(data.at("/items/0/code").asString()).isEqualTo("COW-2");
+        assertThat(data.at("/items/0").has("purchasePrice")).isFalse();
+        assertThat(data.at("/items/0").has("note")).isFalse();
+        assertThat(data.at("/page/totalElements").asInt()).isEqualTo(1);
+        assertThat(result.id()).isEqualTo(id);
+        assertThat(result.createdAt()).isEqualTo(Instant.EPOCH);
+    }
     private final ResourceBundleMessageSource messages = messages();
-    private final AgentConversationPresentation presentation = new AgentConversationPresentation(messages);
+    private final AgentConversationPresentation presentation = new AgentConversationPresentation(messages,
+            new BusinessToolOutputPolicy(JsonMapper.builder().build()));
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {

@@ -1,5 +1,7 @@
 package com.smartcattle.core_service.integration.ai.gemini;
 
+// Historical characterization fixture, excluded from production artifacts.
+
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.integration.ai.AiFailureEvidence;
 import com.smartcattle.core_service.integration.ai.AiProviderFailure;

@@ -6,7 +6,7 @@ import org.springframework.context.annotation.Configuration;
 
 import java.time.Duration;
 
-@Configuration(proxyBeanMethods = false)
+// Historical test wiring only; production uses DefaultGeminiRouteConfiguration.
 public class GeminiConfiguration {
     @Bean(destroyMethod = "close")
     GeminiTransport geminiTransport(@Value("${GEMINI_API_KEY:}") String apiKey,

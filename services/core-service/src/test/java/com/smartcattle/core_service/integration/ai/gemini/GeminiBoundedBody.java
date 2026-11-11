@@ -1,5 +1,7 @@
 package com.smartcattle.core_service.integration.ai.gemini;
 
+// Historical characterization fixture, excluded from production artifacts.
+
 import java.io.ByteArrayOutputStream;
 import java.net.http.HttpResponse;
 import java.nio.ByteBuffer;

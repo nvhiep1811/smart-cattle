@@ -41,6 +41,12 @@ class BackendArchitectureTest {
         assertThat(violations).isEmpty();
     }
 
+    @Test void snapshotVisibilityPolicyDoesNotChoosePersistenceTechnology() {
+        noClasses().that().haveFullyQualifiedName(ROOT + "domain.agent.advice.AgentAdviceSourcePolicy")
+                .should().dependOnClassesThat().resideInAnyPackage("org.springframework.jdbc..")
+                .check(APPLICATION);
+    }
+
     @Test void businessPaymentBoundaryDoesNotReachConcreteTransportInMethodBodies() {
         noClasses().that().resideInAnyPackage(ROOT + "domain.subscription..")
                 // Existing inbound webhook adapter verifies PayOS envelopes before the provider-neutral ledger.
@@ -69,9 +75,12 @@ class BackendArchitectureTest {
     }
 
     @Test void providerParsingAndReceiptMetadataHaveNoBusinessOrNetworkBackEdge() {
-        noClasses().that().resideInAnyPackage(ROOT + "integration.ai.gemini..")
+        noClasses().that().haveFullyQualifiedName(ROOT + "integration.ai.gateway.SpringAiProviderModels")
                 .should().dependOnClassesThat().resideInAnyPackage(ROOT + "domain..")
                 .check(APPLICATION);
+        assertThat(APPLICATION.stream().filter(type -> type.getPackageName().startsWith(ROOT + "integration.ai.gemini")
+                || Set.of("GeminiIntentPlanner", "GeminiActionDraftPlanner", "GeminiAdviceGenerator")
+                        .contains(type.getSimpleName())).toList()).isEmpty();
         noClasses().that().haveFullyQualifiedName(ROOT + "common.command.FarmCommandGuard")
                 .should().dependOnClassesThat().resideInAnyPackage(ROOT + "integration..", "java.net..", "org.springframework.web.client..")
                 .check(APPLICATION);

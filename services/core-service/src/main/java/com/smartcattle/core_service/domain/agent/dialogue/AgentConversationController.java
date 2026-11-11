@@ -70,6 +70,6 @@ public class AgentConversationController {
     public ApiResponse<Message> send(@RequestHeader(value = "X-Farm-Id", required = false) UUID farmId,
                                      @PathVariable UUID id, @Valid @RequestBody MessageRequest request,
                                      @RequestHeader("Idempotency-Key") String requestKey) {
-        return ApiResponse.success("SUCCESS", "Agent response", service.send(farmId, id, request, requestKey));
+        return ApiResponse.success("SUCCESS", "Agent response", presentation.present(service.send(farmId, id, request, requestKey)));
     }
 }
