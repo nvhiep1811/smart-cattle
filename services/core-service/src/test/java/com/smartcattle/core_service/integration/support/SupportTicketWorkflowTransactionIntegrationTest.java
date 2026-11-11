@@ -153,6 +153,8 @@ class SupportTicketWorkflowTransactionIntegrationTest {
             assertThat(jdbc.queryForObject("SELECT count(*) FROM support_ticket_audit_logs WHERE ticket_id=?", Long.class, ticket)).isEqualTo(1);
         } finally {
             jdbc.update("DELETE FROM notifications WHERE farm_id=? AND related_resource_id=?", farm, ticket);
+            jdbc.update("DELETE FROM notification_deliveries WHERE event_id IN (SELECT id FROM notification_events WHERE farm_id=? AND related_resource_id=?)", farm, ticket);
+            jdbc.update("DELETE FROM notification_events WHERE farm_id=? AND related_resource_id=?", farm, ticket);
             jdbc.update("DELETE FROM support_ticket_audit_logs WHERE ticket_id=?", ticket);
             jdbc.update("DELETE FROM support_ticket_messages WHERE ticket_id=?", ticket);
             jdbc.update("UPDATE support_tickets SET created_by=? WHERE id=?", admin.getId(), ticket);

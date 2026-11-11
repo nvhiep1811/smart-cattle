@@ -74,14 +74,19 @@ class VaccinationReviewIntegrationTest extends VaccinationReviewFixture {
         assertThat(items.get(0).path("id").asText()).isEqualTo(p.session().toString());
         call(as(get(path(other,"samples")),p.reviewer()),null,403);
     }
-    @Test void reviewMailUsesOwnerPreferenceAndReplayHasOneOutboxEvent() throws Exception {
+    @Test void reviewMailUsesOwnerPreferenceAndReplayHasOneBoundDeliveryIntent() throws Exception {
         Prepared p=prepared(1);
         jdbc.update("INSERT INTO notification_preferences(id,farm_membership_id,enabled_types,channels,quiet_hours_enabled,time_zone) VALUES (?, ?,ARRAY['HEALTH'],ARRAY['EMAIL'],false,'Asia/Ho_Chi_Minh')",
                 UUID.randomUUID(),membership(p.owner()));
         var body=reviewBody(p.records().getFirst(),"DISPUTED",version(p.owner(),p.session()));String key=UUID.randomUUID().toString();
         for(int i=0;i<2;i++)call(as(post(path(p.session(),"reviews")),p.reviewer()).header("Idempotency-Key",key),body,200);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM email_outbox WHERE idempotency_key LIKE ?",Long.class,"vaccination:"+p.owner().farm()+":%")).isEqualTo(1);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM email_outbox WHERE idempotency_key LIKE ? AND plain_variables::text LIKE '%Independent observation%'",Long.class,"vaccination:"+p.owner().farm()+":%")).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM email_outbox WHERE idempotency_key LIKE ?",Long.class,"vaccination:"+p.owner().farm()+":%")).isZero();
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM notification_deliveries d JOIN notification_events e ON e.id=d.event_id
+                WHERE e.farm_id=? AND e.related_resource_id=? AND e.event_params->>'eventType'='DISPUTE'
+                    AND d.channel='EMAIL' AND d.state='PENDING'
+                """,Long.class,p.owner().farm(),p.session())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM notification_events WHERE farm_id=? AND event_params::text LIKE '%Independent observation%'",Long.class,p.owner().farm())).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM notifications WHERE farm_id=? AND verification_event_key LIKE '%:DISPUTE'",Long.class,p.owner().farm())).isZero();
     }
     @Test void ownerPerformerNeedsIndependentReviewer() throws Exception {

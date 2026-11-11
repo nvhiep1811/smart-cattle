@@ -53,6 +53,26 @@ public class FarmBillingAccessPolicy implements FarmBillingAccess {
         return user.getId();
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public UUID requireForPaymentResolution(UUID farmId) {
+        if (farmId == null) throw new AppException(ErrorCode.INVALID_INPUT);
+        User user = principal();
+        UUID membership = access.authorizedResolutionOwner(farmId, user.getId(), user.getTokenVersion())
+                .orElseThrow(() -> new AppException(ErrorCode.FORBIDDEN));
+        sessions.require(farmId, user.getId());
+        context.select(farmId, membership, FarmRole.FARM_OWNER);
+        return user.getId();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public UUID lockForPaymentResolution(UUID farmId) {
+        requireForPaymentResolution(farmId);
+        access.lockFarm(farmId);
+        return requireForPaymentResolution(farmId);
+    }
+
     private void authorize(UUID farm, User user) {
         if (farm == null) throw new AppException(ErrorCode.INVALID_INPUT);
         UUID membership = access.authorizedMembership(farm, user.getId(), user.getTokenVersion())

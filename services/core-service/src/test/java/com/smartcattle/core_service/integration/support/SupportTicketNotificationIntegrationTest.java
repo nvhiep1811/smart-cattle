@@ -5,9 +5,10 @@ import com.smartcattle.core_service.domain.auth.entity.PlatformRole;
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
 import com.smartcattle.core_service.domain.auth.service.JwtService;
-import com.smartcattle.core_service.domain.support.repository.SupportTicketNotificationRepository;
-import com.smartcattle.core_service.domain.support.repository.SupportTicketNotificationRepository.Event;
+import com.smartcattle.core_service.domain.support.service.SupportTicketNotificationPublisher;
+import com.smartcattle.core_service.domain.support.service.SupportTicketNotificationPublisher.Event;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -43,7 +44,7 @@ class SupportTicketNotificationIntegrationTest {
     @Autowired UserRepository users;
     @Autowired JwtService tokens;
     @Autowired ObjectMapper json;
-    @MockitoSpyBean SupportTicketNotificationRepository notifications;
+    @MockitoSpyBean SupportTicketNotificationPublisher notifications;
     private User admin;
     private User creator;
     private User owner;
@@ -78,9 +79,11 @@ class SupportTicketNotificationIntegrationTest {
     }
 
     @AfterEach void cleanup() {
-        SupportTicketNotificationRepository target = AopTestUtils.getUltimateTargetObject(notifications);
+        SupportTicketNotificationPublisher target = AopTestUtils.getUltimateTargetObject(notifications);
         reset(target);
         if (farm != null) jdbc.update("DELETE FROM notifications WHERE farm_id=?", farm);
+        if (farm != null) jdbc.update("DELETE FROM notification_deliveries WHERE farm_id=?", farm);
+        if (farm != null) jdbc.update("DELETE FROM notification_events WHERE farm_id=?", farm);
         if (ticket != null) {
             jdbc.update("DELETE FROM email_outbox WHERE idempotency_key LIKE ?", "support-ticket:" + ticket + ":%");
             jdbc.update("DELETE FROM support_ticket_audit_logs WHERE ticket_id=?", ticket);
@@ -112,6 +115,40 @@ class SupportTicketNotificationIntegrationTest {
 
     private long count() {
         return jdbc.queryForObject("SELECT count(*) FROM notifications WHERE related_resource_id=?", Long.class, ticket);
+    }
+
+    @Test void pushOnlySupportReplyKeepsAnEventWithoutInboxOrUnconsentedEmail() throws Exception {
+        preferences("SYSTEM", "PUSH");
+        assertThat(reply("push-only").getResponse().getStatus()).isEqualTo(201);
+        assertThat(reply("push-only").getResponse().getStatus()).isEqualTo(201);
+        assertThat(count()).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM email_outbox WHERE idempotency_key LIKE ?",
+                Long.class, "support-ticket:" + ticket + ":update:%")).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM notification_events WHERE farm_id=? AND related_resource_id=?",
+                Long.class, farm, ticket)).isEqualTo(1);
+        assertThat(jdbc.queryForList("SELECT channel FROM notification_deliveries WHERE farm_id=?", String.class, farm)).containsExactly("PUSH");
+    }
+
+    @Test void emailOptInWithoutActualMailboxProofIsATerminalSkipNotAnUnboundEmail() throws Exception {
+        preferences("SYSTEM", "EMAIL");
+        assertThat(reply("email-no-proof").getResponse().getStatus()).isEqualTo(201);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM email_outbox WHERE idempotency_key LIKE ?",
+                Long.class, "support-ticket:" + ticket + ":update:%")).isZero();
+        assertThat(jdbc.queryForObject("SELECT state FROM notification_deliveries WHERE farm_id=? AND channel='EMAIL'",
+                String.class, farm)).isEqualTo("SKIPPED_NO_VERIFIED_EMAIL");
+    }
+
+    @Test void actualProofAndEmailOptInQueueOneBoundIntentRatherThanSendInline() throws Exception {
+        preferences("SYSTEM", "EMAIL");
+        jdbc.update("UPDATE users SET email_verified=true WHERE id=?", creator.getId());
+        jdbc.update("INSERT INTO account_mailbox_proofs(user_id,normalized_email,provenance) VALUES (?,?,'WORKER_EMAIL')",
+                creator.getId(), creator.getEmail().toLowerCase(Locale.ROOT));
+        assertThat(reply("email-proof").getResponse().getStatus()).isEqualTo(201);
+        assertThat(reply("email-proof").getResponse().getStatus()).isEqualTo(201);
+        assertThat(jdbc.queryForObject("SELECT state FROM notification_deliveries WHERE farm_id=? AND channel='EMAIL'",
+                String.class, farm)).isEqualTo("PENDING");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM email_outbox WHERE idempotency_key LIKE ?",
+                Long.class, "support-ticket:" + ticket + ":update:%")).isZero();
     }
 
     private void preferences(String types, String channels) {
@@ -157,12 +194,12 @@ class SupportTicketNotificationIntegrationTest {
         assertThat(transition("CLOSED", 3).getResponse().getStatus()).isEqualTo(200);
         assertThat(count()).isEqualTo(4);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM email_outbox WHERE idempotency_key LIKE ?",
-                Long.class, "support-ticket:" + ticket + ":update:%")).isEqualTo(4);
+                Long.class, "support-ticket:" + ticket + ":update:%")).isZero();
         assertThat(reply("original").getResponse().getStatus()).isEqualTo(201);
         assertThat(reply("new").getResponse().getStatus()).isEqualTo(409);
         assertThat(count()).isEqualTo(4);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM email_outbox WHERE idempotency_key LIKE ?",
-                Long.class, "support-ticket:" + ticket + ":update:%")).isEqualTo(4);
+                Long.class, "support-ticket:" + ticket + ":update:%")).isZero();
     }
 
     @Test void memberReplyAssignmentAndClassificationDoNotNotify() throws Exception {
@@ -241,7 +278,7 @@ class SupportTicketNotificationIntegrationTest {
     }
 
     @Test void failureAfterNotificationInsertRollsBackWholeReplyTransaction() throws Exception {
-        SupportTicketNotificationRepository target = AopTestUtils.getUltimateTargetObject(notifications);
+        SupportTicketNotificationPublisher target = AopTestUtils.getUltimateTargetObject(notifications);
         doAnswer(invocation -> {
             invocation.callRealMethod();
             assertThat(count()).isEqualTo(1);

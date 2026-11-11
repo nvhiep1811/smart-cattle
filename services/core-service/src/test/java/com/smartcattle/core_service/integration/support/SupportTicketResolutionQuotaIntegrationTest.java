@@ -166,7 +166,8 @@ class SupportTicketResolutionQuotaIntegrationTest {
         assertThat(jdbc.queryForMap("SELECT actor_id,from_version,to_version FROM support_ticket_audit_logs WHERE ticket_id=? AND action='AUTO_CLOSE'", ticket))
                 .containsEntry("actor_id", null).containsEntry("from_version", 2L).containsEntry("to_version", 3L);
         assertThat(jdbc.queryForObject("""
-                SELECT count(*) FROM notifications WHERE recipient_user_id=? AND related_resource_id=? AND title='Yêu cầu hỗ trợ đã tự đóng'
+                SELECT count(*) FROM notifications WHERE recipient_user_id=? AND related_resource_id=?
+                    AND event_code='SUPPORT_AUTO_CLOSED' AND source_event_id IS NOT NULL
                 """, Long.class, creator.getId(), ticket)).isEqualTo(1);
 
         workflow.autoCloseBatch(100);

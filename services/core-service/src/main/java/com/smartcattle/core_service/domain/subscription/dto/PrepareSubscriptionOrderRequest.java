@@ -8,5 +8,5 @@ public record PrepareSubscriptionOrderRequest(
         @NotNull UUID planId,
         @NotNull @PositiveOrZero Long expectedPlanVersion,
         @NotNull Operation operation) {
-    public enum Operation { PURCHASE, RENEW, CHANGE }
+    public enum Operation { PURCHASE, RENEW, CHANGE, UPGRADE }
 }

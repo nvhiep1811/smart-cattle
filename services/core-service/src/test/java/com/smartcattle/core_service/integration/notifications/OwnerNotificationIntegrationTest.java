@@ -4,6 +4,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import com.smartcattle.core_service.domain.notifications.service.WorkReminderService;
 import com.smartcattle.core_service.domain.notifications.repository.WorkReminderRepository;
+import com.smartcattle.core_service.domain.notifications.api.ReminderNotificationSource;
+import com.smartcattle.core_service.domain.notifications.api.NotificationEvents;
 import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,6 +38,8 @@ class OwnerNotificationIntegrationTest {
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
     @Autowired WorkReminderRepository repository;
+    @Autowired ReminderNotificationSource reminderSource;
+    @Autowired NotificationEvents events;
     @Autowired PlatformTransactionManager transactions;
     record Actor(UUID user, UUID farm, UUID member, String token, UUID barn) {}
 
@@ -56,7 +60,7 @@ class OwnerNotificationIntegrationTest {
 
     int scan(Actor a,String instant,int minutes) {
         var clock=new OperationsClock(Clock.fixed(Instant.parse(instant),ZoneId.of("Asia/Ho_Chi_Minh")));
-        return new WorkReminderService(repository,clock,minutes).remindFarm(a.farm());
+        return new WorkReminderService(repository,reminderSource,events,clock,minutes).remindFarm(a.farm());
     }
 
     UUID care(Actor a,String at,String state,UUID assignee) {
@@ -81,6 +85,29 @@ class OwnerNotificationIntegrationTest {
 
     int count(Actor a) {
         return jdbc.queryForObject("select count(*) from notifications where farm_id=?",Integer.class,a.farm());
+    }
+
+    @Test void pushOnlyUnassignedCareAndFeedHaveIndependentOccurrencesWithoutInbox() throws Exception {
+        var a=owner();
+        jdbc.update("insert into notification_preferences(id,farm_membership_id,enabled_types,channels,quiet_hours_enabled,time_zone) values (?,?,'{SCHEDULE}','{PUSH}',false,'Asia/Ho_Chi_Minh')",UUID.randomUUID(),a.member());
+        UUID care=care(a,"2090-01-02T08:15:00","PLANNED",null),feed=feeding(a);
+        assertThat(scan(a,"2090-01-02T01:00:00Z",30)).isZero();
+        assertThat(scan(a,"2090-01-02T01:00:00Z",30)).isZero();
+        assertThat(count(a)).isZero();
+        assertThat(jdbc.queryForList("SELECT related_resource_id FROM notification_events WHERE farm_id=?",UUID.class,a.farm())).containsExactlyInAnyOrder(care,feed);
+        assertThat(jdbc.queryForList("SELECT channel FROM notification_deliveries WHERE farm_id=?",String.class,a.farm())).containsExactly("PUSH","PUSH");
+    }
+
+    @Test void pushOnlyVaccinationReminderDoesNotDependOnAnInboxRow() throws Exception {
+        var a=owner(); String cattle=cattle(a);
+        var schedule=write(a,"/vaccination-schedules",Map.of("targetScope","CATTLE","cattleIds",List.of(cattle),
+                "vaccineName","Vaccine","preventedDisease","Disease","plannedDosage","2 ml","scheduledDate","2090-01-03",
+                "scheduledTime","00:00:00","durationMinutes",30),UUID.randomUUID().toString(),201);
+        jdbc.update("insert into notification_preferences(id,farm_membership_id,enabled_types,channels,quiet_hours_enabled,time_zone) values (?,?,'{SCHEDULE}','{PUSH}',false,'Asia/Ho_Chi_Minh')",UUID.randomUUID(),a.member());
+        assertThat(scan(a,"2090-01-02T16:40:00Z",30)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM notification_events WHERE farm_id=? AND related_resource_id=?",Integer.class,a.farm(),UUID.fromString(schedule.path("id").asString()))).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM notification_deliveries WHERE farm_id=? AND channel='PUSH'",Integer.class,a.farm())).isEqualTo(1);
+        assertThat(count(a)).isZero();
     }
 
     @Test void unassignedCareNotifiesOnlyOwnerWithinWindowAndDeduplicates() throws Exception {
@@ -138,6 +165,8 @@ class OwnerNotificationIntegrationTest {
         jdbc.update("update farms set status='SUSPENDED' where id=?",a.farm());
         assertThat(scan(a,"2090-01-02T01:00:00Z",30)).isZero();
         jdbc.update("update farms set status='ACTIVE' where id=?",a.farm());
+        // Enabling IN_APP never backfills the earlier occurrence; a genuine later schedule is eligible.
+        care(a,"2090-01-02T08:20:00","PLANNED",null);
         assertThat(scan(a,"2090-01-02T01:00:00Z",30)).isEqualTo(1);
     }
 
@@ -252,7 +281,7 @@ class OwnerNotificationIntegrationTest {
             assertThat(count(a)).isEqualTo(1);
         } finally {
             new TransactionTemplate(transactions).executeWithoutResult(tx->{
-                for(String table:List.of("notifications","care_schedules","barns","farm_subscriptions","farm_memberships","sync_change_logs","sync_farm_counters"))
+                for(String table:List.of("notification_deliveries","notifications","notification_events","care_schedules","barns","farm_subscriptions","farm_memberships","sync_change_logs","sync_farm_counters"))
                     jdbc.update("delete from "+table+" where farm_id=?",a.farm());
                 jdbc.update("delete from farms where id=?",a.farm());
                 jdbc.update("delete from users where id=?",a.user());

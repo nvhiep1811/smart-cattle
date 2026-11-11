@@ -10,6 +10,8 @@ import com.smartcattle.core_service.domain.farm.api.FarmBillingAccess;
 import com.smartcattle.core_service.config.properties.PayOsReconciliationProperties;
 import com.smartcattle.core_service.domain.subscription.repository.PaymentDispatchRepository;
 import com.smartcattle.core_service.domain.subscription.repository.SubscriptionOrderRepository;
+import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest.Operation;
+import com.smartcattle.core_service.domain.subscription.upgrade.UpgradeCheckoutService;
 import com.smartcattle.core_service.domain.subscription.dto.PaymentDispatchDtos.Ticket;
 import java.net.URI;
 import java.time.Instant;
@@ -28,6 +30,7 @@ public class PaymentDispatchService {
     private final SubscriptionOrderRepository orders;
     private final PaymentDispatchRepository dispatches;
     private final PayOsReconciliationProperties reconciliationProperties;
+    private final UpgradeCheckoutService upgrades;
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Ticket begin(UUID farm, UUID order, String channel, URI cancelUrl, URI returnUrl) {
@@ -36,6 +39,10 @@ public class PaymentDispatchService {
             throw new AppException(ErrorCode.INVALID_INPUT);
         }
         var current = orders.find(farm, order, Instant.now()).orElseThrow(() -> new AppException(ErrorCode.SUBSCRIPTION_ORDER_NOT_FOUND));
+        if ("PAYMENT_RESOLVED".equals(current.status())
+                || (current.operation() == Operation.UPGRADE && orders.hasPaymentResolution(farm, order))) {
+            throw new AppException(ErrorCode.CONFLICT, "This payment is already in the resolution process");
+        }
         Ticket prior = dispatches.read(farm, order);
         if (prior.token() != null) {
             if (!channel.equals(prior.channel())) throw new AppException(ErrorCode.CONFLICT, "Order belongs to a different payment channel");
@@ -44,7 +51,7 @@ public class PaymentDispatchService {
         if (!"PREPARED".equals(current.status())) throw new AppException(ErrorCode.CONFLICT, "Local order expired");
         orders.requireExplicitPolicyForDispatch(farm, order);
         long amount;
-        try { amount = current.offer().price().longValueExact(); }
+        try { amount = current.operation()==Operation.UPGRADE ? upgrades.requireDispatchAmount(current) : current.offer().price().longValueExact(); }
         catch (ArithmeticException invalid) { throw new AppException(ErrorCode.INVALID_INPUT); }
         if (amount <= 0 || amount > 9007199254740991L || !"VND".equals(current.offer().currency())
                 || current.expiresAt().getEpochSecond() > Integer.MAX_VALUE) throw new AppException(ErrorCode.INVALID_INPUT);
@@ -92,6 +99,7 @@ public class PaymentDispatchService {
             throw new AppException(ErrorCode.CONFLICT, "Provider link identity does not match dispatch");
         }
         dispatches.recordObservation(stored, observation);
+        upgrades.releaseResolved(ticket.farmId(), ticket.orderId());
         return dispatches.read(ticket.farmId(), ticket.orderId());
     }
 

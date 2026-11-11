@@ -6,6 +6,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartcattle.core_service.domain.subscription.dto.ServicePlanDto;
 import com.smartcattle.core_service.domain.subscription.dto.PaymentSettlementDto;
+import com.smartcattle.core_service.domain.subscription.dto.PaymentRecoveryDtos.EventException;
 import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest.Operation;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.PolicySnapshot;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.PolicyState;
@@ -15,6 +16,7 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -47,8 +49,29 @@ public class PaymentSettlementRepository {
                        o.offer::text AS offer,o.basis_subscription_id,o.basis_expires_at
                 FROM subscription_orders o
                 WHERE o.provider_channel=? AND o.provider_order_code=?
-                  AND o.status IN ('CREATING','PENDING','RECONCILIATION_REQUIRED')
+                  AND o.status IN ('CREATING','PENDING','RECONCILIATION_REQUIRED','PAYMENT_RESOLVED')
                 """, (rs, row) -> binding(rs), channel, orderCode).stream().findFirst();
+    }
+
+    public void lockFarm(UUID farm) { jdbc.queryForObject("SELECT id FROM farms WHERE id=? FOR UPDATE",UUID.class,farm); }
+
+    public void additionalFunds(UUID event) {
+        jdbc.update("""
+                UPDATE subscription_payment_events SET state='REQUIRES_RECONCILIATION',
+                    rejection_reason='Additional verified transfer requires operator reconciliation'
+                WHERE id=? AND state='VERIFIED'
+                """,event);
+    }
+
+    public List<EventException> reconciliationEvents(int limit,int offset) {
+        return jdbc.query("""
+                SELECT e.id AS event_id,o.id AS order_id,o.farm_id,e.amount,e.currency,e.provider_channel,
+                    e.provider_reference,e.rejection_reason,e.received_at
+                FROM subscription_payment_events e JOIN subscription_orders o ON o.id=e.subscription_order_id
+                WHERE e.state='REQUIRES_RECONCILIATION' ORDER BY e.received_at,e.id LIMIT ? OFFSET ?
+                """,(row,n) -> new EventException(row.getObject("event_id",UUID.class),row.getObject("order_id",UUID.class),
+                row.getObject("farm_id",UUID.class),row.getLong("amount"),row.getString("currency"),row.getString("provider_channel"),
+                row.getString("provider_reference"),row.getString("rejection_reason"),row.getTimestamp("received_at").toInstant()),limit,offset);
     }
 
     public UUID insertEvent(String channel, VerifiedPaymentEvent event, String state, UUID orderId, String reason) {
@@ -74,8 +97,8 @@ public class PaymentSettlementRepository {
                 ON CONFLICT (subscription_order_id) DO NOTHING
                 """, id, binding.orderId(), eventId, binding.farmId(), binding.expectedAmount(), paidAmount,
                 "VND", Timestamp.from(Instant.now()));
-        return jdbc.queryForObject("SELECT id FROM subscription_payment_settlements WHERE subscription_order_id=?", UUID.class,
-                binding.orderId());
+        return jdbc.query("SELECT id FROM subscription_payment_settlements WHERE subscription_order_id=? AND payment_event_id=?",
+                (row,n) -> row.getObject(1,UUID.class),binding.orderId(),eventId).stream().findFirst().orElse(null);
     }
 
     public Optional<PendingSettlement> lockForApply(UUID eventId) {
@@ -100,7 +123,11 @@ public class PaymentSettlementRepository {
     }
 
     public void markApplied(PendingSettlement settlement) {
-        Timestamp appliedAt = Timestamp.from(Instant.now());
+        markApplied(settlement,Instant.now());
+    }
+
+    public void markApplied(PendingSettlement settlement,Instant applicationTime) {
+        Timestamp appliedAt = Timestamp.from(applicationTime);
         int updated = jdbc.update("""
                 UPDATE subscription_payment_settlements s
                 SET status='APPLIED',applied_at=?,attempt_count=s.attempt_count+1,last_error=NULL,
@@ -127,12 +154,16 @@ public class PaymentSettlementRepository {
     }
 
     public void requireReconciliation(PendingSettlement settlement) {
+        requireReconciliation(settlement,"Farm is suspended or closed; operator reconciliation is required");
+    }
+
+    public void requireReconciliation(PendingSettlement settlement,String reason) {
         jdbc.update("""
                 UPDATE subscription_payment_settlements
                 SET status='REQUIRES_RECONCILIATION',attempt_count=attempt_count+1,
-                    last_error='Farm is suspended or closed; operator reconciliation is required',last_attempt_at=CURRENT_TIMESTAMP
+                    last_error=?,last_attempt_at=CURRENT_TIMESTAMP
                 WHERE id=? AND status IN ('VERIFIED_PENDING_APPLY','RETRYABLE')
-                """, settlement.settlementId());
+                """, reason,settlement.settlementId());
     }
 
     private PaymentSettlementDto result(ResultSet rs) throws SQLException {

@@ -37,6 +37,7 @@ public class SubscriptionOrderService {
     @Transactional
     public SubscriptionOrderDto prepare(UUID farm, String key, PrepareSubscriptionOrderRequest request) {
         UUID actor = access.lock(farm);
+        if (request.operation() == Operation.UPGRADE) throw conflict("An upgrade requires its bound quote acceptance flow");
         if (key == null || !key.matches("[A-Za-z0-9._:-]{1,128}")) throw new AppException(ErrorCode.INVALID_INPUT);
         if (preparationMinutes < 1 || preparationMinutes > 60) throw new IllegalStateException("Invalid order preparation lifetime");
         // Billing access holds the farm lock and rechecks fresh eligibility; acquire catalog lock next.

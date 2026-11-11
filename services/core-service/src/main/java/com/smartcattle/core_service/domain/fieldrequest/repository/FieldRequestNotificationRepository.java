@@ -1,56 +1,65 @@
 package com.smartcattle.core_service.domain.fieldrequest.repository;
 
 import lombok.RequiredArgsConstructor;
+import com.smartcattle.core_service.domain.notifications.api.NotificationEvent;
+import com.smartcattle.core_service.domain.notifications.api.NotificationEvent.Code;
+import com.smartcattle.core_service.domain.notifications.api.NotificationResourceAuthority;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
-
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
-/** In-app WORK notifications for field requests; same preference filter as WorkNotificationRepository. */
+/** Field Request owns recipient/resource authority, never another farm's preferences. */
 @Repository
 @RequiredArgsConstructor
-public class FieldRequestNotificationRepository {
+public class FieldRequestNotificationRepository implements NotificationResourceAuthority {
     private final JdbcTemplate jdbc;
+    public record Recipient(UUID userId, UUID membershipId, String revision, UUID actor, Map<String, Object> params) { }
 
-    @Transactional(propagation = Propagation.MANDATORY)
-    public void created(UUID farm, UUID request) {
-        jdbc.update("""
-                INSERT INTO notifications(id,recipient_user_id,farm_id,type,title,content,priority,related_resource_type,related_resource_id,event_code,event_params)
-                SELECT gen_random_uuid(),m.user_id,r.farm_id,'WORK',
-                    CASE r.request_type WHEN 'SUPPLY' THEN 'Yêu cầu vật tư mới' WHEN 'ISOLATION' THEN 'Đề nghị cách ly bò'
-                        ELSE 'Đề nghị chuyển chuồng' END,
-                    CASE WHEN r.already_moved_at IS NOT NULL THEN 'Bò đã được chuyển, chờ bạn xác nhận để ghi sổ.'
-                        ELSE 'Mở yêu cầu để duyệt, giao việc hoặc từ chối.' END,
-                    CASE r.urgency WHEN 'URGENT' THEN 'HIGH' ELSE 'NORMAL' END,'FIELD_REQUEST',r.id,'FIELD_REQUEST_CREATED',
-                    jsonb_build_object('requestType',r.request_type,'alreadyMoved',r.already_moved_at IS NOT NULL)
+    @Override public Set<Code> codes() { return Set.of(Code.FIELD_REQUEST_CREATED, Code.FIELD_REQUEST_DECIDED); }
+
+    public List<Recipient> recipients(UUID farm, UUID request, Code code) {
+        if (!codes().contains(code)) return List.of();
+        boolean created = code == Code.FIELD_REQUEST_CREATED;
+        String condition = created
+                ? "r.status='PENDING' AND m.farm_role='FARM_OWNER' AND m.user_id<>r.requested_by"
+                : """
+                    r.status IN ('ASSIGNED','COMPLETED','REJECTED') AND r.decision IS NOT NULL
+                    AND r.decided_by IS NOT NULL AND r.decided_by<>r.requested_by
+                    AND m.id=r.requester_membership_id AND m.user_id=r.requested_by
+                    AND EXISTS(SELECT 1 FROM farm_memberships owner WHERE owner.farm_id=r.farm_id
+                        AND owner.user_id=r.decided_by AND owner.farm_role='FARM_OWNER')
+                    """;
+        return jdbc.query("""
+                SELECT m.user_id,m.id,r.version::text AS revision,r.requested_by,r.decided_by,
+                    r.request_type,r.urgency,r.already_moved_at IS NOT NULL AS already_moved,r.status,r.decision_note
                 FROM field_requests r JOIN farms f ON f.id=r.farm_id AND f.status='ACTIVE'
-                JOIN farm_memberships m ON m.farm_id=r.farm_id AND m.farm_role='FARM_OWNER' AND m.status='ACTIVE'
+                JOIN farm_memberships requester ON requester.id=r.requester_membership_id
+                    AND requester.farm_id=r.farm_id AND requester.user_id=r.requested_by
+                JOIN farm_memberships m ON m.farm_id=r.farm_id AND m.status='ACTIVE'
                 JOIN users u ON u.id=m.user_id AND u.enabled=true
-                LEFT JOIN notification_preferences p ON p.farm_membership_id=m.id
-                WHERE r.farm_id=? AND r.id=? AND m.user_id<>r.requested_by
-                  AND (p.id IS NULL OR ('WORK'=ANY(p.enabled_types) AND 'IN_APP'=ANY(p.channels)))
-                """, farm, request);
+                WHERE r.farm_id=? AND r.id=? AND %s
+                """.formatted(condition), (row, index) -> {
+                    Map<String, Object> params;
+                    if (created) params = Map.of("requestType", row.getString("request_type"),
+                            "alreadyMoved", row.getBoolean("already_moved"), "urgency", row.getString("urgency"));
+                    else {
+                        var values = new LinkedHashMap<String, Object>(); values.put("status", row.getString("status"));
+                        if ("REJECTED".equals(row.getString("status")) && row.getString("decision_note") != null)
+                            values.put("decisionNote", row.getString("decision_note"));
+                        params = Map.copyOf(values);
+                    }
+                    return new Recipient(row.getObject("user_id", UUID.class), row.getObject("id", UUID.class),
+                            row.getString("revision"), row.getObject(created ? "requested_by" : "decided_by", UUID.class), params);
+                }, farm, request);
     }
 
-    @Transactional(propagation = Propagation.MANDATORY)
-    public void decided(UUID farm, UUID request) {
-        jdbc.update("""
-                INSERT INTO notifications(id,recipient_user_id,farm_id,type,title,content,priority,related_resource_type,related_resource_id,event_code,event_params)
-                SELECT gen_random_uuid(),r.requested_by,r.farm_id,'WORK',
-                    CASE r.status WHEN 'REJECTED' THEN 'Yêu cầu bị từ chối' WHEN 'ASSIGNED' THEN 'Yêu cầu đã được duyệt'
-                        ELSE 'Yêu cầu đã xử lý xong' END,
-                    CASE r.status WHEN 'REJECTED' THEN COALESCE(r.decision_note,'Chủ trại đã từ chối yêu cầu.')
-                        WHEN 'ASSIGNED' THEN 'Chủ trại đã giao việc. Xem trong việc hôm nay.'
-                        ELSE 'Chủ trại đã ghi nhận yêu cầu.' END,'NORMAL','FIELD_REQUEST',r.id,'FIELD_REQUEST_DECIDED',
-                    jsonb_strip_nulls(jsonb_build_object('status',r.status,'decisionNote',CASE WHEN r.status='REJECTED' THEN r.decision_note END))
-                FROM field_requests r JOIN farms f ON f.id=r.farm_id AND f.status='ACTIVE'
-                JOIN farm_memberships m ON m.id=r.requester_membership_id AND m.status='ACTIVE'
-                JOIN users u ON u.id=r.requested_by AND u.enabled=true
-                LEFT JOIN notification_preferences p ON p.farm_membership_id=m.id
-                WHERE r.farm_id=? AND r.id=? AND r.decided_by IS DISTINCT FROM r.requested_by
-                  AND (p.id IS NULL OR ('WORK'=ANY(p.enabled_types) AND 'IN_APP'=ANY(p.channels)))
-                """, farm, request);
+    @Override public boolean isCurrent(NotificationEvent event) {
+        return recipients(event.farmId(), event.resourceId(), event.code()).stream().anyMatch(r ->
+                r.userId().equals(event.recipientUserId()) && r.membershipId().equals(event.recipientMembershipId())
+                        && r.revision().equals(event.revision()) && r.actor().equals(event.actorUserId()) && r.params().equals(event.params()));
     }
 }

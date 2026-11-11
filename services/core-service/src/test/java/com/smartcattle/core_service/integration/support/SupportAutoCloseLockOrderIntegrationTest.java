@@ -1,7 +1,5 @@
 package com.smartcattle.core_service.integration.support;
 
-import com.smartcattle.core_service.domain.support.repository.SupportTicketNotificationRepository;
-import com.smartcattle.core_service.domain.support.repository.SupportTicketNotificationRepository.Event;
 import com.smartcattle.core_service.domain.support.repository.SupportTicketWorkflowRepository;
 import com.smartcattle.core_service.testsupport.ai.AiUsageTestDatabase;
 import java.sql.Connection;
@@ -40,7 +38,8 @@ class SupportAutoCloseLockOrderIntegrationTest extends AiUsageTestDatabase {
                     jobPid.complete(jobJdbc.queryForObject("SELECT pg_backend_pid()", Integer.class));
                     try {
                         var due = new SupportTicketWorkflowRepository(jobJdbc).autoCloseDue(Duration.ofHours(72), 100);
-                        for (UUID closed : due) new SupportTicketNotificationRepository(jobJdbc).changed(closed, null, Event.AUTO_CLOSED);
+                        // A locked farm has no transition to publish; workflow delivery is verified separately.
+                        assertThat(due).isEmpty();
                         connection.commit();
                         return due.size();
                     } catch (Exception error) {

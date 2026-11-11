@@ -41,7 +41,7 @@ class EmailOutboxWorkerTest {
                 new EmailProperties.Outbox(true, "", null, 0, null, null, 0));
         EmailOutboxWorker worker = new EmailOutboxWorker(claims, results,
                 new EmailTemplateRenderer(Locale.forLanguageTag("vi")), new EmailOutboxPayloadCipher(""),
-                JsonMapper.builder().build(), sender, properties);
+                JsonMapper.builder().build(), sender, properties, List.of());
 
         worker.dispatchOnce();
 

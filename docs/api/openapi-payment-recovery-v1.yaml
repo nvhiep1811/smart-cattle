@@ -8,6 +8,38 @@ servers:
 security:
   - bearerAuth: []
 paths:
+  /admin/payments/recovery/events:
+    get:
+      operationId: listPaymentEventExceptions
+      summary: Inspect distinct verified transfers requiring manual reconciliation
+      description: |
+        Current enabled SUPER_ADMIN only; maximum30 reads/minute per IP and operator shared with recovery inspection.
+        Additional genuine transfers keep their own event/reference and never borrow the original settlement ID.
+        This read-only queue grants no rights/credit, triggers no bank transfer and cannot resolve a second payment
+        using the original payment-resolution receipt. Keep an operator case per event and reconcile separately.
+      parameters:
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 25}
+        - name: offset
+          in: query
+          schema: {type: integer, minimum: 0, maximum: 10000, default: 0}
+      responses:
+        '200':
+          description: Oldest-first bounded events needing reconciliation, not ordinary pending settlements
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, message, data]
+                properties:
+                  code: {type: string, example: SUCCESS}
+                  message: {type: string}
+                  data: {type: array, items: {$ref: '#/components/schemas/EventException'}}
+        '400': {description: Invalid pagination}
+        '401': {description: Authentication required}
+        '403': {description: Current enabled SUPER_ADMIN required}
+        '429': {description: TOO_MANY_REQUESTS}
   /admin/payments/recovery:
     get:
       operationId: listParkedPaymentRecovery
@@ -92,6 +124,19 @@ components:
   securitySchemes:
     bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
   schemas:
+    EventException:
+      type: object
+      required: [eventId, orderId, farmId, amountVnd, currency, providerChannel, providerReference, reason, receivedAt]
+      properties:
+        eventId: {type: string, format: uuid}
+        orderId: {type: string, format: uuid}
+        farmId: {type: string, format: uuid}
+        amountVnd: {type: integer, format: int64, minimum: 1, maximum: 9007199254740991}
+        currency: {type: string, const: VND}
+        providerChannel: {type: string}
+        providerReference: {type: string, description: Opaque verified transfer reference; not a credential}
+        reason: {type: string, description: Sanitized reconciliation reason}
+        receivedAt: {type: string, format: date-time}
     Kind: {type: string, enum: [RECONCILIATION, SETTLEMENT]}
     ParkedRecovery:
       type: object

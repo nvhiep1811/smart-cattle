@@ -29,7 +29,21 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID
     @Modifying
     void deleteByExpiryDateBefore(Instant now);
 
+    /** Called under AuthService's USER lock; rotation of a single token must never call this. */
+    default int revokeActiveFamily(UUID familyId) {
+        recordRevokedOrigins(familyId);
+        return markFamilyRevoked(familyId);
+    }
+
+    @Modifying(flushAutomatically = true)
+    @Query(value = """
+            INSERT INTO revoked_authentication_origins(user_id,token_version,authentication_generation)
+            SELECT DISTINCT user_id,token_version,authentication_generation FROM refresh_tokens WHERE family_id=:familyId
+            ON CONFLICT DO NOTHING
+            """, nativeQuery = true)
+    int recordRevokedOrigins(@Param("familyId") UUID familyId);
+
     @Modifying
     @Query("update RefreshToken token set token.revoked = true where token.familyId = :familyId and token.revoked = false")
-    int revokeActiveFamily(@Param("familyId") UUID familyId);
+    int markFamilyRevoked(@Param("familyId") UUID familyId);
 }

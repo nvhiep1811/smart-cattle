@@ -22,7 +22,6 @@ import com.smartcattle.core_service.domain.fieldrequest.dto.FieldRequestDtos.Sta
 import com.smartcattle.core_service.domain.fieldrequest.dto.FieldRequestDtos.Type;
 import com.smartcattle.core_service.domain.fieldrequest.dto.FieldRequestDtos.Urgency;
 import com.smartcattle.core_service.domain.fieldrequest.dto.FieldRequestDtos.VersionRequest;
-import com.smartcattle.core_service.domain.fieldrequest.repository.FieldRequestNotificationRepository;
 import com.smartcattle.core_service.domain.fieldrequest.repository.FieldRequestRepository;
 import com.smartcattle.core_service.domain.operations.care.CareDtos.Priority;
 import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
@@ -51,7 +50,7 @@ public class FieldRequestService {
     private final FarmCommandGuard guard;
     private final TenantAccessPolicy access;
     private final FieldRequestRepository requests;
-    private final FieldRequestNotificationRepository notifications;
+    private final FieldRequestNotificationPublisher notifications;
     private final WorkTaskLifecycleService workTasks;
     private final CattleService cattle;
     private final OperationsClock clock;

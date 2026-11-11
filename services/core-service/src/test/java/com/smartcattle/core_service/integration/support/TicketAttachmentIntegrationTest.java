@@ -84,7 +84,7 @@ class TicketAttachmentIntegrationTest extends TicketAttachmentFixture {
         long emails=ticketEmails(ticket);
         var first=reply(admin,ticket,"admin",null,List.of(file));
         assertThat(first.getResponse().getStatus()).isEqualTo(201);
-        assertThat(ticketEmails(ticket)).isEqualTo(emails+1);
+        assertThat(ticketEmails(ticket)).isEqualTo(emails); // No personal EMAIL opt-in/proof in this fixture.
         assertThat(jdbc.queryForObject("SELECT count(*) FROM notifications WHERE farm_id=?",Long.class,farm)).isEqualTo(1);
         UUID memberFile=ready(Purpose.SUPPORT_TICKET_MESSAGE,ticket,null);
         jdbc.update("UPDATE support_tickets SET status='RESOLVED' WHERE id=?",ticket);
@@ -92,7 +92,7 @@ class TicketAttachmentIntegrationTest extends TicketAttachmentFixture {
         jdbc.update("UPDATE support_tickets SET status='CLOSED' WHERE id=?",ticket);
         assertThat(reply(admin,ticket,"closed","Text",List.of(memberFile)).getResponse().getStatus()).isEqualTo(409);
         assertThat(data(reply(admin,ticket,"admin",null,List.of(file)))).isEqualTo(data(first));
-        assertThat(ticketEmails(ticket)).isEqualTo(emails+1);
+        assertThat(ticketEmails(ticket)).isEqualTo(emails);
         assertThat(state(memberFile)).isEqualTo("READY");
     }
     @Test void revokedMembershipCannotReplayOpeningOrReply() throws Exception {

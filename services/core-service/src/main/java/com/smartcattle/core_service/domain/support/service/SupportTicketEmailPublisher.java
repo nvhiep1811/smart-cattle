@@ -34,16 +34,6 @@ public class SupportTicketEmailPublisher {
         }
     }
 
-    @Transactional(propagation = Propagation.MANDATORY)
-    public void adminUpdated(UUID ticketId, String eventKey, String status) {
-        String recipient = tickets.findEligibleCreatorEmail(ticketId);
-        if (recipient != null) {
-            enqueue("support-ticket:" + ticketId + ":update:" + eventKey, EmailTemplate.SUPPORT_TICKET_UPDATE,
-                    recipient, Map.of("ticketId", ticketId.toString(), "status", status,
-                            "ticketUrl", ticketUrl(ticketId)));
-        }
-    }
-
     private void enqueue(String key, EmailTemplate template, String recipient, Map<String, String> variables) {
         outbox.enqueue(key, new EmailTemplateRequest(template, recipient,
                 Locale.forLanguageTag(properties.defaultLocale()), variables, Map.of(), null));

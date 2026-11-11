@@ -1,6 +1,7 @@
 package com.smartcattle.core_service.domain.auth.repository;
 
 import java.util.UUID;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -36,6 +37,15 @@ public class MailboxProofRepository {
                 SELECT EXISTS(SELECT 1 FROM account_mailbox_proofs p JOIN users u ON u.id=p.user_id
                     WHERE p.user_id=? AND p.normalized_email=lower(btrim(u.email)) AND u.enabled=true)
                 """, Boolean.class, userId));
+    }
+
+    /** One statement binds proof to the actual current enabled and verified account mailbox. */
+    public Optional<String> verifiedEmail(UUID userId) {
+        return jdbc.query("""
+                SELECT p.normalized_email FROM account_mailbox_proofs p JOIN users u ON u.id=p.user_id
+                WHERE p.user_id=? AND p.normalized_email=lower(btrim(u.email))
+                  AND u.enabled=true AND u.email_verified=true
+                """, (row, index) -> row.getString(1), userId).stream().findFirst();
     }
 
     public void record(UUID userId, String normalizedEmail, String provenance) {

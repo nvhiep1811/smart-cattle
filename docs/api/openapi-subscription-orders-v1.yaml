@@ -210,7 +210,7 @@ components:
         policySnapshot:
           $ref: './openapi-subscription-entitlements-v1.yaml#/components/schemas/NullableSnapshot'
           description: Immutable purchased policy, independent of offer marketing metadata; null for legacy/unconfigured history, never implicit unlimited
-        operation: {type: string, enum: [PURCHASE, RENEW, CHANGE]}
+        operation: {type: string, enum: [PURCHASE, RENEW, CHANGE, UPGRADE]}
         offer:
           type: object
           required: [id, code, name, price, currency, billingPeriodMonths, defaultPlan, features, limits, version]
@@ -229,10 +229,22 @@ components:
         basisExpiresAt: {type: [string, 'null'], format: date-time}
         status:
           type: string
-          enum: [PREPARED, EXPIRED, CREATING, PENDING, RECONCILIATION_REQUIRED]
-          description: Remote dispatch states do not prove payment. Local expiresAt never automatically terminates a dispatched order.
+          enum: [PREPARED, EXPIRED, CREATING, PENDING, RECONCILIATION_REQUIRED, CREDIT_APPLIED, PAYMENT_RESOLVED]
+          description: |
+            Remote dispatch states do not prove payment. Local expiresAt never automatically terminates a dispatched order.
+            PAYMENT_RESOLVED means verified cash was resolved separately without applying this upgrade; do not show a payment link.
         createdAt: {type: string, format: date-time}
         expiresAt: {type: string, format: date-time}
+        payableVnd:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 9007199254740991
+          description: Present for upgrade orders; distinct from offer.price, which retains the full catalog offer.
+        upgradeQuoteId:
+          type: string
+          format: uuid
+          description: Present for source-bound upgrade history; not accepted by plain order preparation.
     Checkout:
       type: object
       required: [orderId, amount, currency, status]

@@ -67,7 +67,7 @@ class EmailOutboxJustInTimeIntegrationTest {
         EmailProperties settings = new EmailProperties("smtp", "noreply@example.test", null, null, "vi",
                 new EmailProperties.Outbox(true, "", null, 3, Duration.ofMinutes(1), null, 0));
         EmailOutboxWorker worker = new EmailOutboxWorker(claims, results, renderer, cipher,
-                JsonMapper.builder().build(), sender, settings);
+                JsonMapper.builder().build(), sender, settings, List.of());
         var executor = Executors.newSingleThreadExecutor();
         try {
             var pending = executor.submit(worker::dispatchOnce);

@@ -15,5 +15,10 @@ public enum EmailTemplate {
     SUPPORT_TICKET_RECEIPT,
     SUPPORT_TICKET_PLATFORM_NOTICE,
     SUPPORT_TICKET_UPDATE,
-    VACCINATION_REVIEW_NOTICE
+    VACCINATION_REVIEW_NOTICE,
+    FARM_NOTIFICATION;
+
+    public boolean requiresHandoffGuard() {
+        return this == FARM_NOTIFICATION || this == SUPPORT_TICKET_UPDATE || this == VACCINATION_REVIEW_NOTICE;
+    }
 }

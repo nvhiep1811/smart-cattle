@@ -79,7 +79,7 @@ class CattleTwinIntegrationTest {
             for (Actor a : owners) {
                 for (String t : List.of("clinical_record_changes", "diagnosis_records", "diagnosis_previews", "treatment_records", "medications",
                         "vaccination_records", "vaccination_targets", "vaccination_schedules", "care_schedules",
-                        "sale_plan_items", "sale_plans", "daily_feed_logs", "feed_types", "notifications",
+                        "sale_plan_items", "sale_plans", "daily_feed_logs", "feed_types", "notifications", "notification_deliveries", "notification_events",
                         "cattle_batch_memberships", "expense_records", "operations_audit_logs", "work_tasks", "health_records",
                         "cattle_command_receipts", "cattle_audit_logs", "growth_records", "cattle_movement_records",
                         "cattle_intake_records", "cattle", "barns", "production_batches", "farm_subscriptions", "farm_memberships")) {

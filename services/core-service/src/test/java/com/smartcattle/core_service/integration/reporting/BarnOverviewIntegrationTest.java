@@ -66,7 +66,7 @@ class BarnOverviewIntegrationTest {
                         jdbc.update("delete from " + t + " where farm_id=?", a.farm());
                     }
                 }
-                for (String t : List.of("clinical_record_changes", "notifications", "feed_completeness_confirmations", "batch_feed_revisions",
+                for (String t : List.of("clinical_record_changes", "notifications", "notification_deliveries", "notification_events", "feed_completeness_confirmations", "batch_feed_revisions",
                         "cattle_batch_memberships", "expense_records", "operations_audit_logs", "work_tasks", "vaccination_records",
                         "vaccination_targets", "vaccination_schedules", "treatment_records", "health_records", "medications",
                         "care_records", "care_schedules", "daily_feed_logs", "feeding_schedules", "feed_types",

@@ -62,7 +62,8 @@ class BarnSlotIntegrationTest {
         new TransactionTemplate(transactions).executeWithoutResult(tx -> {
             for (Actor a : owners) {
                 for (String t : List.of("diagnosis_records", "diagnosis_previews",
-                        "vaccination_records", "vaccination_targets", "vaccination_schedules", "notifications", "feed_completeness_confirmations", "batch_feed_revisions",
+                        "vaccination_records", "vaccination_targets", "vaccination_schedules", "notifications", "notification_deliveries",
+                        "notification_events", "feed_completeness_confirmations", "batch_feed_revisions",
                         "cattle_batch_memberships", "expense_records", "operations_audit_logs", "work_tasks", "health_records",
                         "cattle_command_receipts", "cattle_audit_logs", "growth_records", "cattle_movement_records",
                         "cattle_intake_records", "cattle", "barns", "production_batches", "farm_subscriptions", "farm_memberships")) {

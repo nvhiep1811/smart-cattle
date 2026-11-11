@@ -6,8 +6,10 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 
 @Component
@@ -21,9 +23,11 @@ public class EmailOutboxWorker {
     private final JsonMapper json;
     private final EmailSender sender;
     private final EmailProperties properties;
+    private final List<EmailOutboxHandoffGuard> guards;
 
     @Scheduled(fixedDelayString = "${app.email.outbox.poll-delay:PT30S}")
     public void dispatchOnce() {
+        if (TransactionSynchronizationManager.isActualTransactionActive()) throw new IllegalStateException("Email worker cannot join a business transaction");
         if (!properties.outbox().deliveryEnabled() || !sender.available()) return;
         for (int attempted = 0; attempted < properties.outbox().batchSize(); attempted++) {
             var batch = claims.claimBatch(Instant.now());
@@ -40,6 +44,19 @@ public class EmailOutboxWorker {
             } catch (RuntimeException invalidPayload) {
                 results.markFailed(claim.id(), claim.leaseToken(), Instant.now(), "EMAIL_PAYLOAD_INVALID");
                 continue;
+            }
+            if (claim.template().requiresHandoffGuard()) {
+                var applicable = guards.stream().filter(guard -> guard.templates().contains(claim.template())).toList();
+                if (applicable.size() != 1) {
+                    results.markFailed(claim.id(), claim.leaseToken(), Instant.now(), "EMAIL_PAYLOAD_INVALID");
+                    continue;
+                }
+                try {
+                    if (!applicable.getFirst().allow(claim)) continue;
+                } catch (RuntimeException unavailable) {
+                    results.markFailed(claim.id(), claim.leaseToken(), Instant.now(), "EMAIL_DELIVERY_FAILED");
+                    continue;
+                }
             }
             try {
                 sender.send(message);

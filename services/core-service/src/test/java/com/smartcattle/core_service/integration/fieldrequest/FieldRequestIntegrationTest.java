@@ -2,6 +2,7 @@ package com.smartcattle.core_service.integration.fieldrequest;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smartcattle.core_service.domain.fieldrequest.service.FieldRequestNotificationPublisher;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -33,6 +34,7 @@ class FieldRequestIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
+    @Autowired FieldRequestNotificationPublisher notifications;
 
     record Actor(UUID user, UUID farm, UUID member, String token) { }
 
@@ -81,6 +83,78 @@ class FieldRequestIntegrationTest {
 
     private int notices(UUID user) {
         return jdbc.queryForObject("select count(*) from notifications where recipient_user_id=? and related_resource_type='FIELD_REQUEST'", Integer.class, user);
+    }
+
+    private void preferences(Actor actor, String channels) {
+        jdbc.update("""
+                INSERT INTO notification_preferences(id,farm_membership_id,enabled_types,channels,quiet_hours_enabled,time_zone)
+                VALUES (?,?,'{WORK}',string_to_array(?,','),false,'Asia/Ho_Chi_Minh')
+                ON CONFLICT(farm_membership_id) DO UPDATE SET channels=excluded.channels
+                """, UUID.randomUUID(), actor.member(), channels);
+    }
+
+    private UUID supply(Actor worker) throws Exception {
+        return UUID.fromString(send(worker, post("/field-requests"), Map.of("type", "SUPPLY", "reason", "Private stock note",
+                "urgency", "URGENT", "supplyName", "Hay", "supplyQuantity", 10, "supplyUnit", "kg"), 201).path("id").asText());
+    }
+
+    @Test void pushOnlyRequestCreationHasOneOccurrenceAndDoesNotBackfillInboxOnReplay() throws Exception {
+        var owner = owner(); var worker = worker(owner); preferences(owner, "PUSH");
+        UUID request = supply(worker);
+        preferences(owner, "IN_APP,PUSH");
+        notifications.created(owner.farm(), request); notifications.created(owner.farm(), request);
+        assertThat(notices(owner.user())).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM notification_events WHERE farm_id=? AND related_resource_id=?",
+                Integer.class, owner.farm(), request)).isEqualTo(1);
+        assertThat(jdbc.queryForList("SELECT channel FROM notification_deliveries WHERE farm_id=?", String.class, owner.farm())).containsExactly("PUSH");
+    }
+
+    @Test void urgentInboxKeepsSavedPriorityAndPublicationIsDeduplicated() throws Exception {
+        var owner = owner(); var worker = worker(owner);
+        UUID request = supply(worker);
+        notifications.created(owner.farm(), request); notifications.created(owner.farm(), request);
+        assertThat(notices(owner.user())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT priority FROM notifications WHERE farm_id=? AND related_resource_id=?",
+                String.class, owner.farm(), request)).isEqualTo("HIGH");
+    }
+
+    @Test void workerCanSelectPushOnlyForAnOwnersDecision() throws Exception {
+        var owner = owner(); var worker = worker(owner); preferences(worker, "PUSH");
+        UUID request = supply(worker);
+        send(owner, post("/field-requests/" + request + "/reject"), Map.of("expectedVersion", 0, "reason", "Chưa cần mua thêm"), 200);
+        notifications.decided(owner.farm(), request);
+        assertThat(notices(worker.user())).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM notification_events WHERE farm_id=? AND recipient_user_id=? AND event_code='FIELD_REQUEST_DECIDED'",
+                Integer.class, owner.farm(), worker.user())).isEqualTo(1);
+        assertThat(jdbc.queryForList("SELECT channel FROM notification_deliveries WHERE farm_id=?", String.class, owner.farm())).containsExactly("PUSH");
+    }
+
+    @Test void rejectionPreservesTheOwnersOriginalTextInsteadOfTranslatingIt() throws Exception {
+        var owner = owner(); var worker = worker(owner);
+        UUID request = supply(worker);
+        send(owner, post("/field-requests/" + request + "/reject"), Map.of("expectedVersion", 0, "reason", "Chưa cần mua thêm"), 200);
+        assertThat(jdbc.queryForObject("SELECT content FROM notifications WHERE farm_id=? AND recipient_user_id=? AND related_resource_id=?",
+                String.class, owner.farm(), worker.user(), request)).isEqualTo("Chưa cần mua thêm");
+    }
+
+    @Test void corruptedCrossFarmRequesterBindingCannotControlAnotherMembershipsChannels() throws Exception {
+        var owner = owner(); var worker = worker(owner); var foreign = owner();
+        UUID request = supply(worker);
+        jdbc.update("""
+                UPDATE field_requests SET requester_membership_id=?,status='REJECTED',decision='REJECT',decision_note='Fixture',
+                    decided_by=?,decided_at=CURRENT_TIMESTAMP,version=version+1 WHERE id=?
+                """, foreign.member(), owner.user(), request);
+        notifications.decided(owner.farm(), request);
+        assertThat(notices(worker.user())).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM notification_events WHERE farm_id=? AND recipient_user_id=?",
+                Integer.class, owner.farm(), worker.user())).isZero();
+    }
+
+    @Test void pendingRequestIsNotAnOwnerDecisionAndCannotNotifyTheRequester() throws Exception {
+        var owner = owner(); var worker = worker(owner);
+        UUID request = supply(worker);
+        notifications.decided(owner.farm(), request);
+        assertThat(notices(worker.user())).isZero();
     }
 
     @Test
