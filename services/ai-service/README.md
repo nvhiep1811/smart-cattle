@@ -2,6 +2,10 @@
 
 Service nội bộ hỗ trợ chẩn đoán sơ bộ bệnh ngoài da bằng hình ảnh, giới hạn nhãn LSD và HEALTHY. Kết quả không thay thế đánh giá của bác sĩ thú y.
 
+Metadata/policy JSON trong `src/ai_service/models` được ràng buộc SHA-256 theo byte.
+Không format lại hoặc đổi line ending sau khi xuất artifact. `.gitattributes` giữ nguyên
+byte khi checkout trên Windows/Linux; không sửa hash trong policy chỉ để bỏ qua lỗi lệch artifact.
+
 ## Trạng thái triển khai
 
 Entrypoint `ai_service.main:app` của Docker và `ai_service.main:start` của CLI đã tích hợp đầy đủ backend suy luận `OnnxInferenceBackend` qua `create_default_backend` nạp mô hình thật:
@@ -23,7 +27,9 @@ Core sẽ chịu trách nhiệm xác thực người dùng, phạm vi trang tr�
 ## Kiểm tra cục bộ
 
 Chạy từ thư mục `services/ai-service`. Runtime dùng FastAPI base, Uvicorn
-(HTTP qua h11) và watchfiles cho `--reload`; không dùng FastAPI CLI/cloud,
+(HTTP qua h11); watchfiles chỉ thuộc group `dev` để tăng tốc `--reload`, không thuộc
+dependency production. Khi không cài group dev, Uvicorn vẫn reload file Python bằng polling.
+Không dùng FastAPI CLI/cloud,
 `pydantic-settings`, Torch/TorchVision hay HTTP client cho kiểm thử.
 `Settings` hiện đọc biến môi trường bằng dataclass và `os.environ`.
 Group `test` cài thêm httpx, ImageHash và scikit-learn cho AI tests/smoke và
