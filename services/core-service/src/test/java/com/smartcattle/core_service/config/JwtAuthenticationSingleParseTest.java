@@ -42,8 +42,7 @@ class JwtAuthenticationSingleParseTest {
         request(token);
         assertThat(SecurityContextHolder.getContext().getAuthentication().getPrincipal()).isSameAs(user);
         verify(jwt, times(1)).getClaimsFromToken(token);
-        verify(jwt, never()).validateToken(anyString());
-        verify(jwt, never()).getUserIdFromToken(anyString());
+        verifyNoMoreInteractions(jwt);
     }
 
     @Test void currentDatabaseRoleEnabledStateAndVersionAreRecheckedOnEachRequest() throws Exception {

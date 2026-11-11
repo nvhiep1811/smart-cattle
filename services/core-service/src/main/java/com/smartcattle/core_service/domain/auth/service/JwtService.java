@@ -57,11 +57,6 @@ public class JwtService {
         return UUID.randomUUID().toString() + "-" + UUID.randomUUID().toString();
     }
 
-    public String getUserIdFromToken(String token) {
-        Claims claims = getClaimsFromToken(token);
-        return claims.getSubject();
-    }
-
     public Claims getClaimsFromToken(String token) {
         return Jwts.parser()
                 .verifyWith(getSigningKey())
@@ -70,15 +65,4 @@ public class JwtService {
                 .getPayload();
     }
 
-    public boolean validateToken(String token) {
-        try {
-            Jwts.parser()
-                    .verifyWith(getSigningKey())
-                    .build()
-                    .parseSignedClaims(token);
-            return true;
-        } catch (Exception e) {
-            return false;
-        }
-    }
 }
