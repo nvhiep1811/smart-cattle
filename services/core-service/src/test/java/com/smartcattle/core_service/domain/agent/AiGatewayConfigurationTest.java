@@ -24,7 +24,9 @@ import com.smartcattle.core_service.integration.ai.gateway.AiProviderModelRegist
 import com.smartcattle.core_service.integration.ai.credentials.FarmAiCredentialConfiguration;
 import com.smartcattle.core_service.domain.ai_settings.repository.FarmAiRepository;
 import com.smartcattle.core_service.domain.ai_settings.service.AiInvocationCoordinator;
-import com.smartcattle.core_service.integration.ai.gemini.GeminiConfiguration;
+import com.smartcattle.core_service.integration.ai.gateway.DefaultGeminiRouteConfiguration;
+import com.smartcattle.core_service.integration.ai.AiProviderFailure;
+import com.smartcattle.core_service.integration.ai.AiFailureEvidence;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
@@ -55,11 +57,11 @@ class AiGatewayConfigurationTest {
     @ConfigurationPropertiesScan(basePackageClasses = AiGatewayProperties.class)
     static class ScannedProperties { }
     private final ApplicationContextRunner context = new ApplicationContextRunner()
+            .withPropertyValues("GEMINI_API_KEY=", "OPENAI_API_KEY=", "ANTHROPIC_API_KEY=", "DEEPSEEK_API_KEY=")
             .withInitializer(application -> application.getBeanFactory()
                     .setConversionService(ApplicationConversionService.getSharedInstance()))
             .withUserConfiguration(AiGatewayConfiguration.class, GatewayAgentConfiguration.class,
-                    GeminiConfiguration.class, GeminiIntentPlanner.class, GeminiActionDraftPlanner.class,
-                    GeminiAdviceGenerator.class, GeminiIntentDecoder.class, GeminiActionDraftDecoder.class,
+                    DefaultGeminiRouteConfiguration.class, GeminiIntentDecoder.class, GeminiActionDraftDecoder.class,
                     GeminiAdviceDecoder.class, AgentAdviceGrounding.class)
             .withBean(ObjectMapper.class, ObjectMapper::new)
             .withBean(MeterRegistry.class, SimpleMeterRegistry::new);
@@ -70,16 +72,19 @@ class AiGatewayConfigurationTest {
                 "app.ai.gateway.routes.INTENT[0].model=", "app.ai.gateway.routes.INTENT[0].timeout=PT8S",
                 "app.ai.gateway.routes.INTENT[0].max-concurrent-calls=4").run(application -> {
             assertThat(application).hasNotFailed().doesNotHaveBean(AiGatewayProperties.class);
-            assertThat(application.getBean(AgentIntentPlanner.class)).isInstanceOf(GeminiIntentPlanner.class);
+            assertThat(application.getBean(AgentIntentPlanner.class)).isInstanceOf(GatewayIntentPlanner.class);
         });
     }
 
     @Test void defaultOffDoesNotRequireAnyProviderKeyOrRegisterGateway() {
         context.run(application -> {
-            assertThat(application).hasNotFailed().doesNotHaveBean(AiGateway.class).doesNotHaveBean(SpringAiProviderModels.class);
-            assertThat(application.getBean(AgentIntentPlanner.class)).isInstanceOf(GeminiIntentPlanner.class);
-            assertThat(application.getBean(AgentActionDraftPlanner.class)).isInstanceOf(GeminiActionDraftPlanner.class);
-            assertThat(application.getBean(AgentAdviceGenerator.class)).isInstanceOf(GeminiAdviceGenerator.class);
+            assertThat(application).hasNotFailed().hasSingleBean(AiGateway.class).hasSingleBean(SpringAiProviderModels.class);
+            assertThat(application.getBean(AgentIntentPlanner.class)).isInstanceOf(GatewayIntentPlanner.class);
+            assertThat(application.getBean(AgentActionDraftPlanner.class)).isInstanceOf(GatewayActionDraftPlanner.class);
+            assertThat(application.getBean(AgentAdviceGenerator.class)).isInstanceOf(GatewayAdviceGenerator.class);
+            assertThatThrownBy(() -> application.getBean(AgentIntentPlanner.class).plan("Show barns"))
+                    .isInstanceOfSatisfying(AiProviderFailure.class,
+                            failure -> assertThat(failure.evidence()).isEqualTo(AiFailureEvidence.NO_DISPATCH));
         });
     }
     @Test void enabledWithoutRoutesFailsStartup() {

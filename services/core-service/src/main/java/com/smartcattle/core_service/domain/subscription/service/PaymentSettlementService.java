@@ -7,6 +7,9 @@ import com.smartcattle.core_service.domain.farm.entity.Farm.Status;
 import com.smartcattle.core_service.domain.subscription.dto.PaymentSettlementDto;
 import com.smartcattle.core_service.domain.subscription.repository.PaymentSettlementRepository;
 import com.smartcattle.core_service.domain.subscription.dto.PaymentProviderDtos.VerifiedPaymentEvent;
+import com.smartcattle.core_service.domain.subscription.dto.PrepareSubscriptionOrderRequest.Operation;
+import com.smartcattle.core_service.domain.subscription.upgrade.UpgradeCashSettlementService;
+import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +24,7 @@ public class PaymentSettlementService {
     private final SubscriptionEntitlementService entitlements;
     private final PaymentReceiptEmailPublisher receipts;
     private final FarmPaidActivation farms;
+    private final UpgradeCashSettlementService upgrades;
 
     @Transactional
     public PaymentSettlementDto accept(String channel, VerifiedPaymentEvent event) {
@@ -33,6 +37,11 @@ public class PaymentSettlementService {
         }
 
         var binding = payments.findBinding(channel, event.orderCode());
+        if (binding.isPresent()) {
+            // Event/order FKs must never be acquired ahead of FARM (unpaid closure uses FARM -> ORDER).
+            payments.lockFarm(binding.get().farmId());
+            binding = payments.findBinding(channel, event.orderCode());
+        }
         UUID orderId = binding.map(b -> b.orderId()).orElse(null);
         String state = "UNMATCHED";
         String reason = null;
@@ -64,7 +73,13 @@ public class PaymentSettlementService {
                     .orElseThrow(() -> new AppException(ErrorCode.CONFLICT, "Payment event was concurrently recorded"));
         }
         UUID settlementId = null;
-        if ("VERIFIED".equals(state)) settlementId = payments.insertSettlement(eventId, binding.orElseThrow(), event.amount());
+        if ("VERIFIED".equals(state)) {
+            settlementId = payments.insertSettlement(eventId, binding.orElseThrow(), event.amount());
+            if (settlementId == null) {
+                payments.additionalFunds(eventId);
+                state = "REQUIRES_RECONCILIATION";
+            }
+        }
         return new PaymentSettlementDto(eventId, settlementId, orderId, state);
     }
 
@@ -78,6 +93,7 @@ public class PaymentSettlementService {
                 || existing.providerSuccess() != event.success()) {
             throw new AppException(ErrorCode.CONFLICT, "Provider reference was reused with different payment data");
         }
+        upgrades.observeTime(existing.result(),event);
         return existing.result();
     }
 
@@ -91,14 +107,26 @@ public class PaymentSettlementService {
         if (!"VERIFIED_PENDING_APPLY".equals(pending.status()) && !"RETRYABLE".equals(pending.status())) {
             return new PaymentSettlementDto(pending.eventId(), pending.settlementId(), pending.orderId(), pending.status());
         }
+        if (pending.operation()==Operation.UPGRADE && !upgrades.applicationEnabled())
+            return new PaymentSettlementDto(pending.eventId(),pending.settlementId(),pending.orderId(),pending.status());
         Status farmState = farms.lock(pending.farmId());
         if (farmState == Status.SUSPENDED || farmState == Status.CLOSED) {
+            if (pending.operation()==Operation.UPGRADE) upgrades.defer(pending);
             payments.requireReconciliation(pending);
             return new PaymentSettlementDto(pending.eventId(), pending.settlementId(), pending.orderId(), "REQUIRES_RECONCILIATION");
         }
-        entitlements.apply(pending);
+        Instant upgradeAppliedAt=null;
+        if (pending.operation()==Operation.UPGRADE) {
+            var application=upgrades.apply(pending);
+            if (application.isEmpty()) {
+                payments.requireReconciliation(pending,"Upgrade evidence, timing or purchased basis requires operator reconciliation");
+                return new PaymentSettlementDto(pending.eventId(),pending.settlementId(),pending.orderId(),"REQUIRES_RECONCILIATION");
+            }
+            upgradeAppliedAt=application.get().effectiveAt();
+        } else entitlements.apply(pending);
         farms.activatePending(pending.farmId());
-        payments.markApplied(pending);
+        if (upgradeAppliedAt==null) payments.markApplied(pending);
+        else payments.markApplied(pending,upgradeAppliedAt);
         receipts.publish(pending);
         return new PaymentSettlementDto(pending.eventId(), pending.settlementId(), pending.orderId(), "APPLIED");
     }

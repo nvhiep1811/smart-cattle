@@ -88,11 +88,20 @@ class AiMonthlyPolicyIntegrationTest {
         for (var row : ordersAfter) {
             // Additive payment-resolution columns are not mutations of purchased snapshots.
             assertThat(row).containsEntry("settlement_applied_at", null).containsEntry("checkout_resolved_at", null);
+            assertThat(row).containsEntry("payable_vnd", null).containsEntry("upgrade_quote_id", null);
             row.remove("settlement_applied_at");
             row.remove("checkout_resolved_at");
+            row.remove("payable_vnd");
+            row.remove("upgrade_quote_id");
         }
         assertThat(ordersAfter).isEqualTo(ordersBefore);
-        assertThat(jdbc.queryForList("SELECT * FROM farm_entitlement_terms")).isEqualTo(termsBefore);
+        var termsAfter = jdbc.queryForList("SELECT * FROM farm_entitlement_terms");
+        for (var row : termsAfter) {
+            assertThat(row).containsEntry("converted_at", null).containsEntry("converted_by_quote_id", null);
+            row.remove("converted_at");
+            row.remove("converted_by_quote_id");
+        }
+        assertThat(termsAfter).isEqualTo(termsBefore);
         assertThat(jdbc.queryForList("SELECT * FROM service_plans ORDER BY id")).isEqualTo(plansBefore);
         assertThat(jdbc.queryForList("SELECT version,checksum FROM flyway_schema_history WHERE version::int<=75 ORDER BY installed_rank"))
                 .isEqualTo(checksums);

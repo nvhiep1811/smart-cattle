@@ -15,4 +15,6 @@ public final class PaymentRecoveryDtos {
     public record RetryRequest(@Min(0) long expectedVersion, @NotBlank @Size(max = 500) String reason) { }
     public record Parked(Kind kind, UUID orderId, UUID farmId, UUID eventId, int attemptCount,
                          long totalAttemptCount, long version, String lastError, Instant updatedAt) { }
+    public record EventException(UUID eventId,UUID orderId,UUID farmId,long amountVnd,String currency,
+                                 String providerChannel,String providerReference,String reason,Instant receivedAt) { }
 }

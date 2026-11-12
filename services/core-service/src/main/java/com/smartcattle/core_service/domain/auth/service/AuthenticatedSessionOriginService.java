@@ -8,6 +8,8 @@ import com.smartcattle.core_service.domain.auth.dto.AuthenticatedIdentity;
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.auth.repository.AuthenticationOriginRepository;
 import java.util.UUID;
+import java.util.Collection;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -47,6 +49,14 @@ public class AuthenticatedSessionOriginService implements AuthenticatedSessionOr
 
     @Override @Transactional(propagation = Propagation.MANDATORY)
     public long lockLatestGeneration(UUID userId) { return origins.lockLatestGeneration(userId); }
+
+    @Override @Transactional(propagation = Propagation.MANDATORY)
+    public boolean isRevoked(AuthenticationOrigin origin) { return origins.isRevoked(origin); }
+
+    @Override @Transactional(propagation = Propagation.MANDATORY)
+    public Set<Long> revokedGenerations(UUID userId, long tokenVersion, Collection<Long> generations) {
+        return origins.revokedGenerations(userId, tokenVersion, generations);
+    }
 
     private AppException denied() { return new AppException(ErrorCode.UNAUTHORIZED); }
 }

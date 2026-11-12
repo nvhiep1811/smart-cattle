@@ -255,6 +255,7 @@ public class EmailTemplateRenderer {
 
     private TemplateSpec specification(EmailTemplate template) {
         return switch (template) {
+            case FARM_NOTIFICATION -> new TemplateSpec(Set.of("actionUrl"), Set.of(), Set.of(), Set.of());
             case VACCINATION_REVIEW_NOTICE -> new TemplateSpec(Set.of("sessionId"), Set.of(), Set.of(), Set.of());
             case PASSWORD_RESET -> new TemplateSpec(Set.of(), Set.of(), Set.of("token"), Set.of("actionUrl"));
             case PASSWORD_RESET_NOTICE -> new TemplateSpec(Set.of("supportUrl"), Set.of(), Set.of(), Set.of());

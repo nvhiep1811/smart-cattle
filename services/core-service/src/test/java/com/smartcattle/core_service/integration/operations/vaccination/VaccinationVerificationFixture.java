@@ -102,6 +102,10 @@ abstract class VaccinationVerificationFixture {
         new TransactionTemplate(transactions).executeWithoutResult(tx -> {
             for (Actor actor : owners) {
                 jdbc.update("DELETE FROM email_outbox WHERE idempotency_key LIKE ?", "vaccination:"+actor.farm()+":%");
+                // Exact fixture farms only: canonical delivery children precede recipient/source cleanup.
+                jdbc.update("DELETE FROM notification_deliveries WHERE farm_id=?", actor.farm());
+                jdbc.update("DELETE FROM notifications WHERE farm_id=?", actor.farm());
+                jdbc.update("DELETE FROM notification_events WHERE farm_id=?", actor.farm());
                 jdbc.update("DELETE FROM notification_preferences WHERE farm_membership_id IN (SELECT id FROM farm_memberships WHERE farm_id=?)",actor.farm());
                 jdbc.update("UPDATE work_tasks SET time_slot_id=NULL,execution_round_id=NULL,planned_starts_at=NULL,planned_ends_at=NULL,timing_state='UNSCHEDULED' WHERE farm_id=?",actor.farm());
                 for(String table:List.of("work_time_slots","work_time_plan_history","work_time_plans","work_execution_rounds"))

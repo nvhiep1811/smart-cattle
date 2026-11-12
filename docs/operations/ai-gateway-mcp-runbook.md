@@ -6,7 +6,7 @@ Status: backend technical implementation and final related verification passed, 
 
 | Surface | Control | Consequence of disabling |
 | --- | --- | --- |
-| Multi-provider inference | `app.ai.gateway.enabled` / `AI_GATEWAY_ENABLED` | Existing Gemini intent/draft/advice adapters remain selected. |
+| Explicit multi-provider routing | `app.ai.gateway.enabled` / `AI_GATEWAY_ENABLED` | A default platform Gemini route uses the same Gateway/Spring AI engine; missing platform key returns unavailable before dispatch. BYOK/Hybrid still require explicit routing. |
 | Ordered provider fallback | `app.ai.gateway.failover-enabled` / `AI_GATEWAY_FAILOVER_ENABLED` | Only the primary route is attempted. |
 | OAuth + MCP transport | `app.mcp.enabled` | No native OAuth/MCP beans are registered. Ordinary application APIs remain separate. |
 | MCP proposal creation | `app.mcp.proposals.write-enabled` | Mutation tools must not be available; no domain write is performed through MCP. |
@@ -115,7 +115,7 @@ Only complete valid usage plus a matching currently effective entry yields an es
 ## Rollback without data loss
 
 1. Disable MCP Write/Approval first if the incident concerns mutation; Read may remain enabled only if independently trusted.
-2. Disable MCP/OAuth altogether when identity or transport is suspect. Disable Gateway separately to restore the legacy Gemini selection.
+2. Disable MCP/OAuth altogether when identity or transport is suspect. Disabling explicit Gateway routing selects the default platform Gemini route, not the retired HTTP transport. BYOK/Hybrid remain unavailable rather than silently falling back. To roll back the engine itself, restore the previous verified release artifact/configuration; the flag cannot restore removed classes.
 3. Remove the optional public MCP TLS virtual host if exposure must stop. Do not accidentally remove ordinary gateway/API routes.
 4. Keep additive V104–V107 schemas, historical Agent conversations, grants, proposals and audit. Do not run Flyway clean, drop tables or rewrite applied migrations.
 5. Verify the ordinary Agent/REST path and the intended disabled surfaces. Record denied requests, data preservation and artifact/config revisions before closing the incident.

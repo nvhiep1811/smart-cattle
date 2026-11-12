@@ -1,5 +1,10 @@
 # Hướng dẫn bàn giao API cho Web/Mobile
 
+[Bàn giao thông báo đa kênh](notification-delivery-handoff.md) và [runbook](../operations/notification-delivery.md):
+sự kiện/kênh độc lập cho bảy nhóm nghiệp vụ; [registry thiết bị](openapi-notification-delivery-v1.yaml)
+có đăng ký/chuyển tài khoản và phục hồi secret, mặc định tắt; chưa nghiệm thu gửi push/email.
+Không diễn giải việc bật preference là đã có bảo đảm giao thông báo ra thiết bị/hộp thư.
+
 [Account → tạo trại và nhận việc đa trại](account-farm-onboarding-handoff.md):
 đăng ký tài khoản riêng, một suất Free bền vững, pending paid/read-only,
 lời mời EMAIL/CODE cho account hiện hữu và thu hồi phiên trong phạm vi từng trại.
@@ -202,6 +207,11 @@ Model hiện phân loại ảnh toàn bộ theo hai nhãn `HEALTHY` và `LSD`; c
 - Mobile offline: [device registry](openapi-sync-devices-v1.yaml), [push](openapi-sync-push-v1.yaml), [changes](openapi-sync-changes-v1.yaml), [bootstrap](openapi-sync-bootstrap-v1.yaml), [ack](openapi-sync-ack-v1.yaml), [quy tắc UC13](phase2d-offline-sync-contract.md). Backend contract không đồng nghĩa mobile queue đã tích hợp/kiểm chứng.
 
 - AI Agent: [OpenAPI Agent](openapi-agent-v1.yaml), [phạm vi backend](phase3a-agent-contract.md), [tám action và checklist FE](uc11-agent-completion.md), [tư vấn dựa trên dữ liệu và danh mục](uc11-grounded-advice-handoff.md). Action routes tắt mặc định; đọc handoff để phân biệt checkpoint backend với nghiệm thu FE/mobile/provider.
+
+Nhánh đang phát triển về nâng gói có [contract báo giá/xác nhận bằng tín dụng](openapi-subscription-upgrades-v1.yaml),
+[contract xử lý khoản đã thu nhưng chưa áp dụng](openapi-paid-upgrade-resolution-v1.yaml)
+và [bàn giao nâng gói](subscription-upgrades-handoff.md). Mặc định tắt;
+chưa dùng làm căn cứ bật nâng gói có tiền mặt hoặc nghiệm thu toàn bộ luồng thương mại.
 
 ## Gate bàn giao và giới hạn đã biết
 

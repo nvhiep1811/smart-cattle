@@ -73,6 +73,35 @@ class GatewayComposeContract(unittest.TestCase):
                 self.assertNotIn("ai-service", gateway["depends_on"])
                 self.assertIn("http://127.0.0.1/ready", gateway["healthcheck"]["test"])
 
+    def test_notification_and_upgrade_flags_are_opt_in_and_pass_operator_settings(self):
+        defaults = {
+            'NOTIFICATION_PUSH_REGISTRATION_ENABLED': 'false',
+            'NOTIFICATION_PUSH_DELIVERY_ENABLED': 'false',
+            'NOTIFICATION_EMAIL_ENABLED': 'false',
+            'SUBSCRIPTION_UPGRADES_ENABLED': 'false',
+        }
+        overrides = {
+            **dict.fromkeys(defaults, 'true'),
+            'NOTIFICATION_PUSH_PROJECT_ID': '00000000-0000-4000-8000-000000000123',
+            'NOTIFICATION_PUSH_ENVIRONMENT': 'staging-fixture',
+            'NOTIFICATION_PUSH_ENCRYPTION_KEY': 'synthetic-not-a-secret',
+            'NOTIFICATION_PUSH_ACCESS_TOKEN': 'synthetic-not-a-secret',
+            'NOTIFICATION_PUSH_SCHEDULING_ENABLED': 'false',
+            'NOTIFICATION_EMAIL_SCHEDULING_ENABLED': 'false',
+            'NOTIFICATION_RETENTION_SCHEDULING_ENABLED': 'false',
+            'NOTIFICATION_RETENTION_POLL_DELAY': 'PT10M',
+            'NOTIFICATION_RETENTION_BATCH_SIZE': '25',
+            'SUBSCRIPTION_UPGRADE_QUOTE_TTL': 'PT20M',
+        }
+        for name in ('docker-compose.dev.yml', 'docker-compose.prod.yml'):
+            for inputs, expected in (({}, defaults), (overrides, overrides)):
+                with self.subTest(compose=name, enabled=bool(inputs)):
+                    result = render(name, overrides=inputs)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    actual = json.loads(result.stdout)['services']['core-service']['environment']
+                    for key, value in expected.items():
+                        self.assertEqual(actual.get(key), value, key)
+
     def test_production_uses_release_artifact_not_mutable_shared_assets(self):
         result = render("docker-compose.prod.yml")
         self.assertEqual(result.returncode, 0, result.stderr)

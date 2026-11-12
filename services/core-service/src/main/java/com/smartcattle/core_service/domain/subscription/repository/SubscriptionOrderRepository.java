@@ -83,6 +83,13 @@ public class SubscriptionOrderRepository {
                 """, Boolean.class, farm));
     }
 
+    /** Checked only for a cash upgrade, under the same farm lock as customer resolution. */
+    public boolean hasPaymentResolution(UUID farm, UUID order) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM subscription_payment_resolutions WHERE farm_id=? AND order_id=?)
+                """, Boolean.class, farm, order));
+    }
+
     public void requireExplicitPolicyForDispatch(UUID farm, UUID order) {
         var snapshots = jdbc.query("""
                 SELECT entitlement_policy_snapshot FROM subscription_orders
@@ -149,7 +156,8 @@ public class SubscriptionOrderRepository {
                 rs.getObject("basis_subscription_id", UUID.class), basisExpiry == null ? null : basisExpiry.toInstant(),
                 status, rs.getTimestamp("created_at").toInstant(), expiry,
                 PolicyState.valueOf(rs.getString("entitlement_policy_origin")),
-                policy == null ? null : new PolicySnapshot(offer.id(), rs.getLong("entitlement_policy_revision"), policies.decode(policy)));
+                policy == null ? null : new PolicySnapshot(offer.id(), rs.getLong("entitlement_policy_revision"), policies.decode(policy)),
+                rs.getObject("payable_vnd", Long.class), rs.getObject("upgrade_quote_id", UUID.class));
     }
 
     private ServicePlanDto storedOffer(ResultSet rs) throws SQLException {

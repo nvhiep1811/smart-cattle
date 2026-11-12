@@ -80,6 +80,12 @@ tags:
 security:
   - bearerAuth: []
 paths:
+  /notifications/events/{id}/destination:
+    $ref: './openapi-notification-delivery-v1.yaml#/paths/~1notifications~1events~1{id}~1destination'
+  /notification-installations/{id}:
+    $ref: './openapi-notification-delivery-v1.yaml#/paths/~1notification-installations~1{id}'
+  /notification-installations/{id}/secret-rotations:
+    $ref: './openapi-notification-delivery-v1.yaml#/paths/~1notification-installations~1{id}~1secret-rotations'
   /auth/registrations:
     $ref: './openapi-account-farm-onboarding-v1.yaml#/paths/~1auth~1registrations'
   /auth/registrations/verify:
@@ -208,18 +214,38 @@ paths:
     $ref: './openapi-sync-devices-v1.yaml#/paths/~1sync~1devices~1{id}~1revoke'
   /farms/{farmId}/subscription/orders:
     $ref: './openapi-subscription-orders-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1orders'
+  /farms/{farmId}/subscription/upgrade-quotes:
+    $ref: './openapi-subscription-upgrades-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1upgrade-quotes'
+  /farms/{farmId}/subscription/upgrade-quotes/{quoteId}:
+    $ref: './openapi-subscription-upgrades-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1upgrade-quotes~1{quoteId}'
+  /farms/{farmId}/subscription/upgrade-quotes/{quoteId}/accept:
+    $ref: './openapi-subscription-upgrades-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1upgrade-quotes~1{quoteId}~1accept'
+  /farms/{farmId}/subscription/upgrade-quotes/{quoteId}/checkout:
+    $ref: './openapi-subscription-upgrades-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1upgrade-quotes~1{quoteId}~1checkout'
+  /farms/{farmId}/subscription/upgrade-quotes/{quoteId}/application:
+    $ref: './openapi-subscription-upgrades-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1upgrade-quotes~1{quoteId}~1application'
   /farms/{farmId}/subscription/orders/{orderId}:
     $ref: './openapi-subscription-orders-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1orders~1{orderId}'
   /farms/{farmId}/subscription/orders/{orderId}/checkout:
     $ref: './openapi-subscription-orders-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1orders~1{orderId}~1checkout'
   /farms/{farmId}/subscription/orders/{orderId}/reconcile:
     $ref: './openapi-subscription-orders-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1orders~1{orderId}~1reconcile'
+  /farms/{farmId}/subscription/orders/{orderId}/payment-resolution:
+    $ref: './openapi-paid-upgrade-resolution-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1orders~1{orderId}~1payment-resolution'
   /webhooks/payos:
     $ref: './openapi-payos-v1.yaml#/paths/~1webhooks~1payos'
   /admin/payments/recovery:
     $ref: './openapi-payment-recovery-v1.yaml#/paths/~1admin~1payments~1recovery'
+  /admin/payments/recovery/events:
+    $ref: './openapi-payment-recovery-v1.yaml#/paths/~1admin~1payments~1recovery~1events'
   /admin/payments/recovery/{kind}/{orderId}/retry:
     $ref: './openapi-payment-recovery-v1.yaml#/paths/~1admin~1payments~1recovery~1{kind}~1{orderId}~1retry'
+  /admin/payments/resolutions:
+    $ref: './openapi-paid-upgrade-resolution-v1.yaml#/paths/~1admin~1payments~1resolutions'
+  /admin/payments/resolutions/{farmId}/{orderId}/confirm:
+    $ref: './openapi-paid-upgrade-resolution-v1.yaml#/paths/~1admin~1payments~1resolutions~1{farmId}~1{orderId}~1confirm'
+  /admin/payments/resolutions/{farmId}/{orderId}/refund-record:
+    $ref: './openapi-paid-upgrade-resolution-v1.yaml#/paths/~1admin~1payments~1resolutions~1{farmId}~1{orderId}~1refund-record'
   /admin/service-plans:
     $ref: './openapi-service-plan-admin-v1.yaml#/paths/~1admin~1service-plans'
   /admin/service-plans/{id}:

@@ -25,6 +25,7 @@ import com.smartcattle.core_service.domain.subscription.repository.PaymentSettle
 import com.smartcattle.core_service.domain.subscription.repository.SubscriptionEntitlementRepository;
 import com.smartcattle.core_service.domain.subscription.service.PaymentReceiptEmailPublisher;
 import com.smartcattle.core_service.domain.subscription.service.PaymentSettlementService;
+import com.smartcattle.core_service.domain.subscription.upgrade.UpgradeCashSettlementService;
 import com.smartcattle.core_service.domain.subscription.service.SubscriptionEntitlementService;
 import com.smartcattle.core_service.domain.subscription.service.SubscriptionLifecycleEmailPublisher;
 import java.sql.Timestamp;
@@ -378,7 +379,7 @@ class LegacyEntitlementCoverageIntegrationTest {
         // delivery publishers are outside this owned-schema coverage test boundary.
         return new PaymentSettlementService(new PaymentSettlementRepository(jdbc, new ObjectMapper().findAndRegisterModules(), codec),
                 new SubscriptionEntitlementService(new SubscriptionEntitlementRepository(jdbc), mock(SubscriptionLifecycleEmailPublisher.class), new EntitlementTermRepository(jdbc, codec)),
-                mock(PaymentReceiptEmailPublisher.class), new FarmPaidActivationService(new FarmBillingAccessRepository(jdbc)));
+                mock(PaymentReceiptEmailPublisher.class), new FarmPaidActivationService(new FarmBillingAccessRepository(jdbc)),mock(UpgradeCashSettlementService.class));
     }
     private TransactionTemplate tx() { return new TransactionTemplate(new DataSourceTransactionManager(jdbc.getDataSource())); }
 

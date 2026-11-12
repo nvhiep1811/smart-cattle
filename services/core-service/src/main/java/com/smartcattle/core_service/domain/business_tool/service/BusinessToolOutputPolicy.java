@@ -1,6 +1,7 @@
 package com.smartcattle.core_service.domain.business_tool.service;
 
 import com.smartcattle.core_service.domain.business_tool.api.BusinessReadOperations;
+import com.smartcattle.core_service.domain.business_tool.api.BusinessReadProjection;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
@@ -12,7 +13,7 @@ import tools.jackson.databind.node.ObjectNode;
 import java.util.Set;
 
 @Component
-public final class BusinessToolOutputPolicy {
+public final class BusinessToolOutputPolicy implements BusinessReadProjection {
     private static final Set<String> CATTLE = Set.of("id", "code", "breed", "sex", "birthDate", "estimatedAgeMonths",
             "status", "barnId", "productionBatchId", "entryDate", "initialWeightKg", "initialHealthStatus");
     private static final Set<String> GROWTH = Set.of("id", "cattleId", "measuredAt", "weightKg", "adgKgPerDay");
@@ -43,7 +44,8 @@ public final class BusinessToolOutputPolicy {
             } else data = fields(data, allowed);
         }
         if (json.writeValueAsBytes(data).length > 65536) throw unavailable();
-        return new BusinessReadOperations.Result(result.toolName(), result.reply(), data, result.sources());
+        // Crosses both Jackson 3 HTTP and Jackson 2 receipt/history boundaries: expose plain values, not a mapper-specific tree.
+        return new BusinessReadOperations.Result(result.toolName(), result.reply(), json.convertValue(data, Object.class), result.sources());
     }
     private ObjectNode fields(JsonNode source, Set<String> allowed) {
         if (source == null || !source.isObject()) throw unavailable();

@@ -3,14 +3,13 @@ package com.smartcattle.core_service.domain.agent.advice;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.agent.api.AgentAdviceDtos.AdviceData;
+import com.smartcattle.core_service.domain.agent.advice.AgentAdviceSourceRepository.Actor;
 import com.smartcattle.core_service.domain.agent.api.AgentAdviceDtos.ContextStatus;
 import com.smartcattle.core_service.domain.business_tool.api.SourceRef;
 import com.smartcattle.core_service.domain.business_tool.read.ToolQueryPolicy;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.Message;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.ReplyKind;
-import com.smartcattle.core_service.domain.operations.expense.ExpenseRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
@@ -35,8 +34,7 @@ public class AgentAdviceSourcePolicy {
     private static final Set<String> LIMITATIONS = Set.of("REFERENCE_ONLY", "USER_INPUT_UNVERIFIED", "DATA_TRUNCATED",
             "NO_RECORDED_DATA", "GENERATION_UNAVAILABLE", "VISION_PRELIMINARY", "CONFIDENCE_NOT_CLINICAL",
             "VISION_NEEDS_REVIEW", "VISION_NOT_ASSESSED");
-    private final JdbcTemplate jdbc;
-    private final ExpenseRepository expenses;
+    private final AgentAdviceSourceRepository repository;
 
     public AdviceData decode(Object stored) {
         try {
@@ -138,78 +136,20 @@ public class AgentAdviceSourcePolicy {
         Actor current = authorize(farm, actor, tool);
         for (SourceRef source : sources.stream().sorted(Comparator.comparing(SourceRef::resourceType)
                 .thenComparing(SourceRef::resourceId)).toList()) {
-            Rule rule = rule(tool, source.resourceType());
-            if (rule == null) throw forbidden();
-            if (rule.table().equals("farms")) {
-                if (!farm.equals(source.resourceId())) throw forbidden();
-                continue;
-            }
-            String predicate = rule.predicate();
-            List<UUID> present = jdbc.query("SELECT r.id FROM " + rule.table() + " r WHERE r.farm_id=? AND r.id=?"
-                    + predicate + " FOR SHARE OF r", (r, n) -> r.getObject(1, UUID.class), farm, source.resourceId());
-            if (present.isEmpty()) throw forbidden();
-            if (rule.assigned() && !current.owner()) {
-                List<UUID> assigned = jdbc.query("SELECT id FROM " + rule.table()
-                        + " WHERE farm_id=? AND id=? AND assigned_membership_id=? FOR SHARE",
-                        (r, n) -> r.getObject(1, UUID.class), farm, source.resourceId(), current.membership());
-                if (assigned.isEmpty()) throw forbidden();
-            }
-            if (source.resourceType().equals("EXPENSE_RECORD") && !current.owner()
-                    && !expenses.visible(farm, source.resourceId(), actor)) throw forbidden();
-            if (source.resourceType().equals("NOTIFICATION")) {
-                if (jdbc.query("SELECT id FROM notifications WHERE id=? AND farm_id=? AND recipient_user_id=? FOR SHARE",
-                        (r, n) -> r.getObject(1, UUID.class), source.resourceId(), farm, actor).isEmpty()) throw forbidden();
-            }
+            repository.requireSource(farm, actor, tool, source, current);
         }
     }
 
     private Actor authorize(UUID farm, UUID actor, String tool) {
         if (farm == null || actor == null) throw forbidden();
         if (tool != null) requireTool(tool);
-        if (jdbc.query("SELECT id FROM farms WHERE id=? AND status='ACTIVE' FOR UPDATE",
-                (r, n) -> r.getObject(1, UUID.class), farm).isEmpty()) throw forbidden();
-        List<Actor> rows = jdbc.query("""
-                SELECT m.id,m.farm_role FROM farm_memberships m JOIN users u ON u.id=m.user_id
-                WHERE m.farm_id=? AND m.user_id=? AND m.status='ACTIVE' AND u.enabled=true
-                  AND u.platform_role IS NULL AND m.farm_role IN ('FARM_OWNER','FIELD_WORKER') FOR SHARE OF m,u
-                """, (r, n) -> new Actor(r.getObject(1, UUID.class), "FARM_OWNER".equals(r.getString(2))), farm, actor);
-        if (rows.size() != 1 || tool != null && OWNER_TOOLS.contains(tool) && !rows.getFirst().owner()) throw forbidden();
-        return rows.getFirst();
+        Actor current = repository.lockActor(farm, actor);
+        if (tool != null && OWNER_TOOLS.contains(tool) && !current.owner()) throw forbidden();
+        return current;
     }
+
     private static void requireTool(String tool) {
         if (!ToolQueryPolicy.supports(tool)) throw forbidden();
-    }
-    private record Actor(UUID membership, boolean owner) { }
-    private record Rule(String table, String predicate, boolean assigned) {
-        Rule(String table) { this(table, "", false); }
-    }
-    private static final String LIVE_CATTLE = " AND EXISTS (SELECT 1 FROM cattle c WHERE c.farm_id=r.farm_id AND c.id=r.cattle_id AND c.deleted_at IS NULL)";
-    private static Rule rule(String tool, String source) {
-        if (tool == null) return null;
-        return switch (tool) {
-            case "cattle.get", "cattle.list", "cattle.history" -> source.equals("CATTLE") ? new Rule("cattle", " AND r.deleted_at IS NULL", false) : null;
-            case "cattle.growth", "growth.report" -> source.equals("GROWTH_RECORD") ? new Rule("growth_records", LIVE_CATTLE, false)
-                    : tool.equals("growth.report") && source.equals("FARM") ? new Rule("farms") : null;
-            case "barn.list", "barn.get" -> source.equals("BARN") ? new Rule("barns") : null;
-            case "production_batch.list", "production_batch.get", "fcr.summary" -> source.equals("PRODUCTION_BATCH") ? new Rule("production_batches") : null;
-            case "feeding.schedule.list", "feeding.schedule.get" -> source.equals("FEEDING_SCHEDULE") ? new Rule("feeding_schedules", "", true) : null;
-            case "care.schedule.list", "care.schedule.get" -> source.equals("CARE_SCHEDULE") ? new Rule("care_schedules", "", true) : null;
-            case "vaccination.schedule.list", "vaccination.schedule.get" -> source.equals("VACCINATION_SCHEDULE") ? new Rule("vaccination_schedules", "", true) : null;
-            case "work.list", "work.get" -> source.equals("WORK_TASK") ? new Rule("work_tasks", "", true) : null;
-            case "feeding.log.list", "feeding.log.get" -> source.equals("FEEDING_LOG") ? new Rule("daily_feed_logs") : null;
-            case "care.record.list", "care.record.get" -> source.equals("CARE_RECORD") ? new Rule("care_records") : null;
-            case "vaccination.record.list", "vaccination.record.get" -> source.equals("VACCINATION_RECORD") ? new Rule("vaccination_records") : null;
-            case "notifications.list" -> source.equals("NOTIFICATION") ? new Rule("notifications") : null;
-            case "expense.list", "expense.get" -> source.equals("EXPENSE_RECORD") ? new Rule("expense_records") : null;
-            case "sale.plan.list", "sale.plan.get" -> source.equals("SALE_PLAN") ? new Rule("sale_plans") : null;
-            case "sale.transaction.list", "sale.transaction.get" -> source.equals("SALE_TRANSACTION") ? new Rule("sale_transactions") : null;
-            case "health.record.list", "health.record.get" -> source.equals("HEALTH_RECORD") ? new Rule("health_records") : null;
-            case "diagnosis.history" -> source.equals("DIAGNOSIS_RECORD") ? new Rule("diagnosis_records", LIVE_CATTLE, false) : null;
-            case "finance.summary", "herd.report", "work.availability" -> source.equals("FARM") ? new Rule("farms") : null;
-            case "health.report" -> source.equals("FARM") ? new Rule("farms") : source.equals("HEALTH_RECORD") ? new Rule("health_records") : null;
-            case "feeding.report" -> source.equals("FARM") ? new Rule("farms") : source.equals("FEED_LOG") ? new Rule("daily_feed_logs") : null;
-            default -> null;
-        };
     }
     private static AppException forbidden() { return new AppException(ErrorCode.FORBIDDEN); }
 }

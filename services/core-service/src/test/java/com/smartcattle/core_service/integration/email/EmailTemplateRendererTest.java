@@ -417,14 +417,15 @@ class EmailTemplateRendererTest {
                 Map.entry(EmailTemplate.SUPPORT_TICKET_RECEIPT, Map.of("ticketId", "T1", "ticketUrl", "https://smartcattle.test/support/T1")),
                 Map.entry(EmailTemplate.SUPPORT_TICKET_PLATFORM_NOTICE, Map.of("ticketId", "T1", "ticketUrl", "https://smartcattle.test/support/T1")),
                 Map.entry(EmailTemplate.SUPPORT_TICKET_UPDATE, Map.of("ticketId", "T1", "status", "CLOSED", "ticketUrl", "https://smartcattle.test/support/T1")),
-                Map.entry(EmailTemplate.VACCINATION_REVIEW_NOTICE, Map.of("sessionId", "S1"))
+                Map.entry(EmailTemplate.VACCINATION_REVIEW_NOTICE, Map.of("sessionId", "S1")),
+                Map.entry(EmailTemplate.FARM_NOTIFICATION, Map.of("actionUrl", "https://smartcattle.test/notifications/event"))
         );
         for (EmailTemplate template : EmailTemplate.values()) {
             for (Locale locale : new Locale[] {Locale.forLanguageTag("vi"), Locale.ENGLISH}) {
                 Map<String, String> plain = new HashMap<>(values.get(template));
                 Map<String, String> secrets = new HashMap<>();
                 for (String name : new String[] {"token", "actionUrl"}) {
-                    if (plain.containsKey(name)) secrets.put(name, plain.remove(name));
+                    if (plain.containsKey(name) && template != EmailTemplate.FARM_NOTIFICATION) secrets.put(name, plain.remove(name));
                 }
                 EmailMessage message = renderer.render(new EmailTemplateRequest(template, "owner@example.test", locale,
                         plain, secrets, null));

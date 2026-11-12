@@ -39,7 +39,8 @@ class SyncOperationProducerIntegrationTest {
                 jdbc.update("update work_tasks set time_slot_id=null,execution_round_id=null,planned_starts_at=null,planned_ends_at=null,timing_state='UNSCHEDULED' where farm_id=?",actor.farm());
                 for(String table:List.of("work_time_slots","work_time_plan_history","work_time_plans","work_execution_rounds"))jdbc.update("delete from "+table+" where farm_id=?",actor.farm());
                 for (String table : List.of("sync_change_logs", "sync_farm_counters", "sync_push_receipts",
-                        "notifications", "feed_completeness_confirmations", "batch_feed_revisions",
+                        "notifications", "notification_deliveries", "notification_events",
+                        "feed_completeness_confirmations", "batch_feed_revisions",
                         "expense_records", "work_tasks", "vaccination_records", "vaccination_targets", "vaccination_schedules", "care_records",
                         "care_schedules", "daily_feed_logs", "feeding_schedules", "feed_types",
                         "operations_audit_logs", "cattle_command_receipts", "cattle_audit_logs",

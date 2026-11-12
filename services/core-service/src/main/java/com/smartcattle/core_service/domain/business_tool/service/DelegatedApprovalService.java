@@ -78,6 +78,8 @@ public class DelegatedApprovalService {
         if (decision.stored().decision() != Decision.APPROVE || decision.stored().approver() == null) throw conflict();
         domain(decision, () -> {
             lifecycle.execute(decision.stored().proposal(), decision.owner().userId(), () -> current(decision), () -> current(decision));
+            // Preserve the business authorization failure even if the write changed the source scope.
+            current(decision);
             notifications.succeeded(delegated.find(decision.stored().proposal().farmId(), id, false));
             return null;
         });

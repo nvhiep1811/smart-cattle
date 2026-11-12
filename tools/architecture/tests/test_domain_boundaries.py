@@ -86,11 +86,16 @@ class DomainBoundaryTest(unittest.TestCase):
         self.assertEqual(offenders, [], '\n'.join(offenders))
 
     def test_public_feature_layers_have_explicit_packages(self):
+        # Approved cohesive subfeatures are not forced into mechanical layer folders.
+        # Global no-JDBC-in-services, producer API and no-cycle rules still apply.
+        cohesive_packages = {'notifications': {'event', 'installation', 'delivery'}}
         offenders = []
         for feature in ('support', 'communication', 'geo', 'notifications', 'sales', 'reporting'):
             directory = SOURCE / 'domain' / feature
             for file in directory.rglob('*.java'):
                 if 'export' in file.relative_to(directory).parts:
+                    continue
+                if file.relative_to(directory).parent.as_posix() in cohesive_packages.get(feature, ()):
                     continue
                 name = file.stem
                 if name.endswith(('Controller', 'ExceptionHandler')):
@@ -105,6 +110,14 @@ class DomainBoundaryTest(unittest.TestCase):
                     continue
                 if file.parent != directory / layer:
                     offenders.append(str(file.relative_to(ROOT)))
+        self.assertEqual(offenders, [], '\n'.join(offenders))
+
+    def test_operation_notification_adapters_only_use_the_public_notification_ports(self):
+        offenders = [f'{file.relative_to(ROOT)} -> {imported}'
+                     for file in (SOURCE / 'domain/operations').rglob('*.java')
+                     for imported in imported_project_packages(file)
+                     if imported.startswith('domain.notifications.')
+                     and not imported.startswith('domain.notifications.api.')]
         self.assertEqual(offenders, [], '\n'.join(offenders))
 
     def test_support_and_farm_listing_keep_sql_in_repositories(self):

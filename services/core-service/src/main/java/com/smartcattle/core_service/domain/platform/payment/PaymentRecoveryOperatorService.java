@@ -6,7 +6,9 @@ import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.platform.account.PlatformAccountRepository;
 import com.smartcattle.core_service.domain.subscription.dto.PaymentRecoveryDtos.Kind;
 import com.smartcattle.core_service.domain.subscription.dto.PaymentRecoveryDtos.Parked;
+import com.smartcattle.core_service.domain.subscription.dto.PaymentRecoveryDtos.EventException;
 import com.smartcattle.core_service.domain.subscription.repository.PaymentRecoveryRepository;
+import com.smartcattle.core_service.domain.subscription.repository.PaymentSettlementRepository;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -22,6 +24,14 @@ import org.springframework.transaction.annotation.Transactional;
 public class PaymentRecoveryOperatorService {
     private final PaymentRecoveryRepository recovery;
     private final PlatformAccountRepository accounts;
+    private final PaymentSettlementRepository payments;
+
+    @Transactional(readOnly = true)
+    public List<EventException> events(int limit,int offset) {
+        if (limit<1 || limit>100 || offset<0 || offset>10000) throw new AppException(ErrorCode.INVALID_INPUT);
+        requireCurrentOperator(false);
+        return payments.reconciliationEvents(limit,offset);
+    }
 
     @Transactional(readOnly = true)
     public List<Parked> parked(Kind kind, int limit) {

@@ -4,11 +4,13 @@
 
 Gateway dùng Spring AI 2.0.1 với bốn adapter chính thức: OpenAI, Anthropic, Google GenAI và DeepSeek. Nó chỉ suy luận intent, action draft và nội dung tư vấn; không cấp quyền, không xác nhận proposal và không ghi nghiệp vụ.
 
-Các interface Agent và REST contract hiện có được giữ nguyên. Prompt, schema và strict decoder được dùng chung với adapter Gemini cũ; domain validators, source policy, approval và quota vẫn do các service hiện hữu quyết định. Vision không thay đổi.
+Các interface Agent và REST contract hiện có được giữ nguyên. Prompt, schema và strict decoder vẫn được giữ lại khi thay transport; domain validators, source policy, approval và quota vẫn do các service hiện hữu quyết định. Vision không thay đổi.
 
 ## Bật và quay lui
 
-`AI_GATEWAY_ENABLED=false` là mặc định và dùng Gemini transport cũ. Khi bật, cả ba capability phải có provider/model hợp lệ và key của provider được chọn. Không cần key của provider không dùng. Tên model phải do operator cấu hình và kiểm tra trên tài khoản provider; tài liệu này không khẳng định một model ID còn khả dụng hoặc đủ quota.
+Agent luôn dùng chung Gateway/Spring AI. `AI_GATEWAY_ENABLED=false` giữ cách cấu hình mặc định bằng `GEMINI_API_KEY` và `GEMINI_MODEL`, không còn chọn transport HTTP cũ. Thiếu key không chặn khởi động Core, nhưng lời gọi AI bị từ chối trước khi dispatch. Khi bật cờ, cả ba capability phải có provider/model hợp lệ và key của provider được chọn. Không cần key của provider không dùng. Tên model phải do operator cấu hình và kiểm tra trên tài khoản provider; tài liệu này không khẳng định một model ID còn khả dụng hoặc đủ quota.
+
+`GEMINI_REQUEST_TIMEOUT` và `GEMINI_MAX_CONCURRENT_CALLS` tiếp tục giới hạn route mặc định; `GEMINI_CONNECT_TIMEOUT` đã được bỏ khỏi cấu hình được hỗ trợ. Không tự chỉnh `.env` local. Các lớp transport cũ chỉ còn trong test source để characterization lịch sử, không nằm trong JAR production và không phải bằng chứng nghiệm thu provider hiện hành.
 
 Các biến primary nằm trong `.env.example`: `AI_GATEWAY_INTENT_*`, `AI_GATEWAY_DRAFT_*`, `AI_GATEWAY_ADVICE_*`; key platform là `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `DEEPSEEK_API_KEY`. Không có key do farm/người dùng cung cấp.
 

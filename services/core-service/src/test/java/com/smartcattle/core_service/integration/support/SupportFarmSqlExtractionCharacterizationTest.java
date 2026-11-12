@@ -87,8 +87,6 @@ class SupportFarmSqlExtractionCharacterizationTest {
                 .getAnnotation(Transactional.class).propagation()).isEqualTo(Propagation.MANDATORY);
         assertThat(SupportTicketEmailPublisher.class.getMethod("created", UUID.class)
                 .getAnnotation(Transactional.class).propagation()).isEqualTo(Propagation.MANDATORY);
-        assertThat(SupportTicketEmailPublisher.class.getMethod("adminUpdated", UUID.class, String.class, String.class)
-                .getAnnotation(Transactional.class).propagation()).isEqualTo(Propagation.MANDATORY);
         assertThat(FarmListingService.class.getMethod("list", int.class, int.class)
                 .getAnnotation(Transactional.class).readOnly()).isTrue();
     }
@@ -122,37 +120,28 @@ class SupportFarmSqlExtractionCharacterizationTest {
                 .satisfies(error -> assertThat(((AppException) error).getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
     }
 
-    @Test void creationAndUpdatesPreserveEmailDedupeKeysRecipientsAndPayloads() {
+    @Test void creationPreservesOnlyTransactionalReceiptAndPlatformRoutingEmails() {
         jdbc.rows = List.of("creator@example.test");
         EmailOutboxService outbox = mock(EmailOutboxService.class);
         SupportTicketEmailPublisher service = new SupportTicketEmailPublisher(new SupportTicketRepository(jdbc, new SupportTicketPolicy(3, 5, java.time.Duration.ofHours(72), "Asia/Ho_Chi_Minh")), outbox, emailProperties("support@example.test"));
         service.created(TICKET);
-        service.adminUpdated(TICKET, "reply:message-id", "ADMIN_REPLY");
-        service.adminUpdated(TICKET, "status:9", "RESOLVED");
 
         ArgumentCaptor<String> keys = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<EmailTemplateRequest> requests = ArgumentCaptor.forClass(EmailTemplateRequest.class);
-        verify(outbox, times(4)).enqueue(keys.capture(), requests.capture());
+        verify(outbox, times(2)).enqueue(keys.capture(), requests.capture());
         String prefix = "support-ticket:" + TICKET;
-        assertThat(keys.getAllValues()).containsExactly(prefix + ":receipt", prefix + ":platform",
-                prefix + ":update:reply:message-id", prefix + ":update:status:9");
+        assertThat(keys.getAllValues()).containsExactly(prefix + ":receipt", prefix + ":platform");
         Map<String, String> base = Map.of("ticketId", TICKET.toString(), "ticketUrl", "https://app.example.test/support-tickets/" + TICKET);
         assertThat(requests.getAllValues()).containsExactly(
                 new EmailTemplateRequest(EmailTemplate.SUPPORT_TICKET_RECEIPT, "creator@example.test", Locale.forLanguageTag("vi"), base, Map.of(), null),
-                new EmailTemplateRequest(EmailTemplate.SUPPORT_TICKET_PLATFORM_NOTICE, "support@example.test", Locale.forLanguageTag("vi"), base, Map.of(), null),
-                new EmailTemplateRequest(EmailTemplate.SUPPORT_TICKET_UPDATE, "creator@example.test", Locale.forLanguageTag("vi"),
-                        Map.of("ticketId", TICKET.toString(), "ticketUrl", base.get("ticketUrl"), "status", "ADMIN_REPLY"), Map.of(), null),
-                new EmailTemplateRequest(EmailTemplate.SUPPORT_TICKET_UPDATE, "creator@example.test", Locale.forLanguageTag("vi"),
-                        Map.of("ticketId", TICKET.toString(), "ticketUrl", base.get("ticketUrl"), "status", "RESOLVED"), Map.of(), null));
-        assertThat(jdbc.calls).containsExactly(new QueryCall(EMAIL_SQL, List.of(TICKET)),
-                new QueryCall(EMAIL_SQL, List.of(TICKET)), new QueryCall(EMAIL_SQL, List.of(TICKET)));
+                new EmailTemplateRequest(EmailTemplate.SUPPORT_TICKET_PLATFORM_NOTICE, "support@example.test", Locale.forLanguageTag("vi"), base, Map.of(), null));
+        assertThat(jdbc.calls).containsExactly(new QueryCall(EMAIL_SQL, List.of(TICKET)));
     }
 
     @Test void missingEligibleCreatorStillNotifiesPlatformButNeverSendsUpdate() {
         EmailOutboxService outbox = mock(EmailOutboxService.class);
         SupportTicketEmailPublisher service = new SupportTicketEmailPublisher(new SupportTicketRepository(jdbc, new SupportTicketPolicy(3, 5, java.time.Duration.ofHours(72), "Asia/Ho_Chi_Minh")), outbox, emailProperties("support@example.test"));
         service.created(TICKET);
-        service.adminUpdated(TICKET, "status:1", "IN_PROGRESS");
         ArgumentCaptor<EmailTemplateRequest> request = ArgumentCaptor.forClass(EmailTemplateRequest.class);
         verify(outbox).enqueue(eq("support-ticket:" + TICKET + ":platform"), request.capture());
         assertThat(request.getValue().template()).isEqualTo(EmailTemplate.SUPPORT_TICKET_PLATFORM_NOTICE);

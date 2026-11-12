@@ -12,6 +12,8 @@ import com.smartcattle.core_service.domain.subscription.dto.PaymentRecoveryDtos.
 import com.smartcattle.core_service.domain.subscription.dto.PaymentRecoveryDtos.Kind;
 import com.smartcattle.core_service.domain.subscription.repository.PaymentDispatchRepository;
 import com.smartcattle.core_service.domain.subscription.repository.PaymentRecoveryRepository;
+import com.smartcattle.core_service.domain.subscription.upgrade.UpgradeCheckoutService;
+import com.smartcattle.core_service.domain.subscription.upgrade.SubscriptionUpgradeProperties;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.List;
 import java.util.Objects;
@@ -33,15 +35,17 @@ public class PaymentRecoveryService {
     private final PaymentRecoveryProperties settings;
     private final PayOsReconciliationProperties reconciliation;
     private final MeterRegistry metrics;
+    private final UpgradeCheckoutService upgrades;
+    private final SubscriptionUpgradeProperties upgradeSettings;
 
     public List<Candidate> candidates(Kind kind) {
-        return recovery.candidates(kind, settings.batchSize(), settings.dispatchGrace(), reconciliation.minInterval());
+        return recovery.candidates(kind, settings.batchSize(), settings.dispatchGrace(), reconciliation.minInterval(),upgradeSettings.enabled());
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW, timeout = 10)
     public Optional<Claim> claim(Candidate candidate) {
         recovery.lockOrder(candidate);
-        if (!recovery.eligible(candidate, settings.dispatchGrace(), reconciliation.minInterval())) return Optional.empty();
+        if (!recovery.eligible(candidate, settings.dispatchGrace(), reconciliation.minInterval(),upgradeSettings.enabled())) return Optional.empty();
         var attempt = recovery.lockAttempt(candidate);
         if (settings.policy().exhausted(attempt.count())) {
             park(candidate, "Automated retry budget exhausted, including abandoned leases");
@@ -80,6 +84,7 @@ public class PaymentRecoveryService {
         }
         validate(stored, observation, evidence);
         dispatches.recordObservation(stored, observation);
+        upgrades.releaseResolved(candidate.farmId(), candidate.orderId());
         if (evidence != null) {
             var result = settlements.accept(stored.channel(), evidence);
             if (!Set.of("VERIFIED", "APPLIED").contains(result.state())) {
@@ -102,6 +107,7 @@ public class PaymentRecoveryService {
     public boolean settle(Claim claim) {
         var candidate = claim.candidate();
         recovery.lockOrder(candidate);
+        if (paused(candidate)) return false; // Keep an existing claim/evidence intact; its lease may expire normally.
         recovery.lockAttempt(candidate);
         if (!recovery.current(claim)) return false;
         var result = settlements.apply(candidate.eventId());
@@ -114,10 +120,15 @@ public class PaymentRecoveryService {
     public void failed(Claim claim, String reason) {
         var candidate = claim.candidate();
         recovery.lockOrder(candidate);
+        if (paused(candidate)) return;
         recovery.lockAttempt(candidate);
         if (!recovery.current(claim)) return;
         if (candidate.kind() == Kind.SETTLEMENT) settlements.markRetryable(candidate.eventId(), reason);
         defer(claim, reason);
+    }
+
+    private boolean paused(Candidate candidate) {
+        return candidate.kind()==Kind.SETTLEMENT && !upgradeSettings.enabled() && recovery.upgrade(candidate);
     }
 
     private void defer(Claim claim, String reason) {

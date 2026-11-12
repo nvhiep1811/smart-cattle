@@ -22,8 +22,12 @@ public class NotificationPresentation {
     private final MessageSource messages;
 
     public NotificationView present(NotificationView value) {
+        return present(value, UiLocale.current());
+    }
+
+    /** Storage and queued delivery choose their own explicit presentation locale. */
+    public NotificationView present(NotificationView value, Locale locale) {
         if (value.eventCode() == null) return value;
-        Locale locale = UiLocale.current();
         String key = "notification." + value.eventCode();
         String title, content;
         Map<String, Object> params = value.eventParams();

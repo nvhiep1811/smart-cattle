@@ -1,6 +1,7 @@
 package com.smartcattle.core_service.domain.agent;
 
 import com.smartcattle.core_service.domain.agent.advice.AgentAdviceSourcePolicy;
+import com.smartcattle.core_service.domain.agent.advice.AgentAdviceSourceRepository;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
@@ -27,38 +28,38 @@ class AgentReadSnapshotPolicyTest {
     private final UUID farm = UUID.randomUUID(), actor = UUID.randomUUID(), membership = UUID.randomUUID();
 
     @Test void readHistoryRejectsOwnerOnlySnapshotForCurrentWorker() {
-        var policy = new AgentAdviceSourcePolicy(new VisibilityJdbc(false, true), mock(ExpenseRepository.class));
+        var policy = new AgentAdviceSourcePolicy(new AgentAdviceSourceRepository(new VisibilityJdbc(false, true), mock(ExpenseRepository.class)));
         assertForbidden(() -> policy.requireHistoryVisible(farm, actor,
                 List.of(message("finance.summary", List.of()))));
     }
 
     @Test void readHistoryRejectsNoLongerAssignedSource() {
-        var policy = new AgentAdviceSourcePolicy(new VisibilityJdbc(false, false), mock(ExpenseRepository.class));
+        var policy = new AgentAdviceSourcePolicy(new AgentAdviceSourceRepository(new VisibilityJdbc(false, false), mock(ExpenseRepository.class)));
         assertForbidden(() -> policy.requireHistoryVisible(farm, actor,
                 List.of(message("work.get", List.of(new SourceRef("WORK_TASK", UUID.randomUUID()))))));
     }
 
     @Test void readHistoryChecksEverySnapshotNotJustTheLatest() {
-        var policy = new AgentAdviceSourcePolicy(new VisibilityJdbc(false, true), mock(ExpenseRepository.class));
+        var policy = new AgentAdviceSourcePolicy(new AgentAdviceSourceRepository(new VisibilityJdbc(false, true), mock(ExpenseRepository.class)));
         assertForbidden(() -> policy.requireHistoryVisible(farm, actor,
                 List.of(message("finance.summary", List.of()), message("barn.list", List.of()))));
     }
 
     @Test void legacyCattleListWithoutReferencesStillChecksEachSavedRecord() {
         UUID removed = UUID.randomUUID();
-        var policy = new AgentAdviceSourcePolicy(new VisibilityJdbc(true, true) {
+        var policy = new AgentAdviceSourcePolicy(new AgentAdviceSourceRepository(new VisibilityJdbc(true, true) {
             @Override public <T> List<T> query(String sql, RowMapper<T> mapper, Object... args) {
                 if (sql.contains("FROM cattle")) return List.of();
                 return super.query(sql, mapper, args);
             }
-        }, mock(ExpenseRepository.class));
+        }, mock(ExpenseRepository.class)));
         Message saved = new Message(UUID.randomUUID(), "ASSISTANT", "Saved result", "cattle.list",
                 Map.of("items", List.of(Map.of("id", removed.toString()))), null, null, Instant.EPOCH);
         assertForbidden(() -> policy.requireHistoryVisible(farm, actor, List.of(saved)));
     }
 
     @Test void visibleLegacyCattleSnapshotNeedsNoRedispatchOrDatabaseRewrite() {
-        var policy = new AgentAdviceSourcePolicy(new VisibilityJdbc(false, true), mock(ExpenseRepository.class));
+        var policy = new AgentAdviceSourcePolicy(new AgentAdviceSourceRepository(new VisibilityJdbc(false, true), mock(ExpenseRepository.class)));
         Message saved = new Message(UUID.randomUUID(), "ASSISTANT", "Saved result", "cattle.get",
                 Map.of("id", UUID.randomUUID().toString()), null, null, Instant.EPOCH);
         policy.requireHistoryVisible(farm, actor, List.of(saved));

@@ -74,6 +74,14 @@ public class FarmBillingAccessRepository {
                 """, (row, index) -> row.getObject(1, UUID.class), farm, user, tokenVersion).stream().findFirst();
     }
 
+    public Optional<UUID> authorizedResolutionOwner(UUID farm, UUID user, long tokenVersion) {
+        return jdbc.query("""
+                SELECT m.id FROM farm_memberships m JOIN users u ON u.id=m.user_id
+                WHERE m.farm_id=? AND m.user_id=? AND m.status='ACTIVE' AND m.farm_role='FARM_OWNER'
+                  AND u.enabled=true AND u.platform_role IS NULL AND u.token_version=?
+                """, (row, index) -> row.getObject(1, UUID.class), farm, user, tokenVersion).stream().findFirst();
+    }
+
     public Status lockFarm(UUID farm) {
         return jdbc.query("SELECT status FROM farms WHERE id=? FOR UPDATE", (row, index) -> Status.valueOf(row.getString(1)), farm)
                 .stream().findFirst().orElseThrow(() -> new AppException(ErrorCode.FORBIDDEN));

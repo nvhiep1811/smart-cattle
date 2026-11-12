@@ -84,13 +84,15 @@ public class AuthRequestBodySizeLimitFilter extends OncePerRequestFilter {
                                     FilterChain filterChain) throws ServletException, IOException {
         boolean post = "POST".equalsIgnoreCase(request.getMethod());
         boolean patch = "PATCH".equalsIgnoreCase(request.getMethod());
-        if (!post && !patch) {
+        boolean putOrDelete = "PUT".equalsIgnoreCase(request.getMethod()) || "DELETE".equalsIgnoreCase(request.getMethod());
+        if (!post && !patch && !putOrDelete) {
             filterChain.doFilter(request, response);
             return;
         }
 
         String path = requestPath(request);
-        int maxBodyBytes = patch
+        boolean installation = path.matches("/notification-installations/[^/]+(/secret-rotations)?");
+        int maxBodyBytes = installation ? Math.min(authBodyMaxBytes, 16384) : putOrDelete ? 0 : patch
                 ? (path.matches("/farms/[^/]+/setup") ? authBodyMaxBytes
                    : path.matches("/agent/conversations/[^/]+/title") ? 8192
                    : path.matches("/admin/support-tickets/[^/]+/(status|assignment|classification)")
@@ -115,7 +117,11 @@ public class AuthRequestBodySizeLimitFilter extends OncePerRequestFilter {
     }
 
     private int maxBodyBytesFor(String path) {
-        if (path.matches("/farms/[^/]+/worker-invitations")) return authBodyMaxBytes;
+        if (path.matches("/farms/[^/]+/subscription/orders/[^/]+/payment-resolution")
+                || path.matches("/admin/payments/resolutions/[^/]+/[^/]+/(confirm|refund-record)")) {
+            return Math.min(authBodyMaxBytes, 16384);
+        }
+        if (path.matches("/farms/[^/]+/(worker-invitations|subscription/upgrade-quotes(/[^/]+/(accept|checkout))?)")) return authBodyMaxBytes;
         if (path.equals("/farm-chat/conversations") || path.equals("/support-conversations")
                 || path.equals("/support-tickets")
                 || path.matches("/farm-chat/conversations/[^/]+/messages")

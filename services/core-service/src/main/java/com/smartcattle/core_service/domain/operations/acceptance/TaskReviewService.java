@@ -4,7 +4,7 @@ import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.common.tenant.TenantContext;
-import com.smartcattle.core_service.domain.notifications.api.WorkNotifications;
+import com.smartcattle.core_service.domain.notifications.api.WorkReviewNotifications;
 import com.smartcattle.core_service.domain.operations.acceptance.AcceptanceDtos.BlockedRequest;
 import com.smartcattle.core_service.domain.operations.acceptance.AcceptanceDtos.Check;
 import com.smartcattle.core_service.domain.operations.acceptance.AcceptanceDtos.ReviewItem;
@@ -39,7 +39,7 @@ public class TaskReviewService {
     private final AcceptanceRepository repo;
     private final OperationsClock clock;
     private final WorkTaskLifecycleService lifecycle;
-    private final WorkNotifications notifications;
+    private final WorkReviewNotifications notifications;
     private final FeedChecks feedChecks;
     private final TreatmentPlanService treatmentPlans;
     private final CaseReturnService caseReturns;

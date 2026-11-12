@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartcattle.core_service.domain.notifications.service.WorkReminderService;
 import com.smartcattle.core_service.domain.notifications.repository.WorkReminderRepository;
+import com.smartcattle.core_service.domain.notifications.api.ReminderNotificationSource;
+import com.smartcattle.core_service.domain.notifications.api.NotificationEvents;
 import com.smartcattle.core_service.domain.notifications.service.WorkReminderScheduler;
 import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -55,6 +57,8 @@ class WorkReminderIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired WorkReminderService reminders;
     @Autowired WorkReminderRepository repository;
+    @Autowired ReminderNotificationSource reminderSource;
+    @Autowired NotificationEvents events;
     @Autowired OperationsClock clock;
     @Autowired PlatformTransactionManager transactions;
     record Actor(UUID user,UUID farm,UUID member) {}
@@ -131,6 +135,16 @@ class WorkReminderIntegrationTest {
         reminders.remindFarm(a.farm());
         assertThat(titled(a.user(),"Quá hạn làm lại")+titled(maiUser,"Quá hạn làm lại")).isEqualTo(2);
     }
+
+    @Test void pushOnlyAssignedReminderIsRecordedOnceIndependentlyOfInbox() throws Exception {
+        var a=owner();UUID task=task(a,"2090-01-02T08:15:00","PLANNED");
+        jdbc.update("insert into notification_preferences(id,farm_membership_id,enabled_types,channels,quiet_hours_enabled,time_zone) values (?,?,'{SCHEDULE}','{PUSH}',false,'Asia/Ho_Chi_Minh')",UUID.randomUUID(),a.member());
+        assertThat(reminders.remindFarm(a.farm())).isZero();
+        assertThat(reminders.remindFarm(a.farm())).isZero();
+        assertThat(count(a.farm())).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM notification_events WHERE farm_id=? AND related_resource_id=? AND event_code='WORK_DUE'",Integer.class,a.farm(),task)).isEqualTo(1);
+        assertThat(jdbc.queryForList("SELECT channel FROM notification_deliveries WHERE farm_id=?",String.class,a.farm())).containsExactly("PUSH");
+    }
     @Test void includesWindowBoundariesAndExcludesOverdueFutureAndTerminalTasks() throws Exception {
         var a=owner();
         task(a,"2090-01-02T08:00:00","PLANNED");task(a,"2090-01-02T08:30:00","PLANNED");
@@ -170,6 +184,8 @@ class WorkReminderIntegrationTest {
         jdbc.update("update farm_memberships set status='DISABLED' where id=?",a.member());
         assertThat(reminders.remindFarm(a.farm())).isZero();
         jdbc.update("update farm_memberships set status='ACTIVE' where id=?",a.member());
+        // The previous occurrence must not backfill after an IN_APP preference change.
+        task(a,"2090-01-02T08:25:00","PLANNED");
         assertThat(reminders.remindFarm(a.farm())).isEqualTo(1);
     }
     @Test
@@ -192,7 +208,7 @@ class WorkReminderIntegrationTest {
         try {
         assertThat(reminders.remindFarm(a.farm())).isEqualTo(1);
         // Recreating the service proves deduplication does not depend on in-memory state.
-        var fresh=new WorkReminderService(repository,clock,30);
+        var fresh=new WorkReminderService(repository,reminderSource,events,clock,30);
         Integer repeated=new TransactionTemplate(transactions).execute(tx->fresh.remindFarm(a.farm()));
         assertThat(repeated).isZero();
         int copied=jdbc.update("""
@@ -208,7 +224,7 @@ class WorkReminderIntegrationTest {
     }
     @Test void configuredLeadWindowAndInactiveFarmAreRespected() throws Exception {
         var a=owner();task(a,"2090-01-02T08:15:00","PLANNED");
-        var shortWindow=new WorkReminderService(repository,clock,10);
+        var shortWindow=new WorkReminderService(repository,reminderSource,events,clock,10);
         Integer early=new TransactionTemplate(transactions).execute(tx->shortWindow.remindFarm(a.farm()));
         assertThat(early).isZero();
         jdbc.update("update farms set status='SUSPENDED' where id=?",a.farm());
@@ -237,7 +253,7 @@ class WorkReminderIntegrationTest {
     }
     private void cleanup(Actor a) {
         new TransactionTemplate(transactions).executeWithoutResult(tx->{
-            for(String table:List.of("notifications","work_tasks","care_schedules","barns","farm_subscriptions","farm_memberships"))
+            for(String table:List.of("notification_deliveries","notifications","notification_events","work_tasks","care_schedules","barns","farm_subscriptions","farm_memberships"))
                 jdbc.update("delete from "+table+" where farm_id=?",a.farm());
             jdbc.update("delete from sync_change_logs where farm_id=?", a.farm());
             jdbc.update("delete from sync_farm_counters where farm_id=?", a.farm());
@@ -278,7 +294,7 @@ class WorkReminderIntegrationTest {
         var movingClock=new OperationsClock(Clock.systemUTC()) {
             @Override public LocalDateTime now() {return time.get();}
         };
-        var service=new WorkReminderService(repository,movingClock,30);
+        var service=new WorkReminderService(repository,reminderSource,events,movingClock,30);
         var result=new AtomicReference<Future<Integer>>();
         try(var executor=Executors.newSingleThreadExecutor()) {
             new TransactionTemplate(transactions).executeWithoutResult(tx->{
@@ -312,7 +328,7 @@ class WorkReminderIntegrationTest {
         }
         // Select first PostgreSQL UUID order, not Java's signed UUID order.
         UUID failed=jdbc.queryForObject("select min(id::text)::uuid from farms where name like 'Reminder page %'",UUID.class);
-        var failingService=new WorkReminderService(repository,clock,30) {
+        var failingService=new WorkReminderService(repository,reminderSource,events,clock,30) {
             @Override public int remindFarm(UUID farm) {
                 if(farm.equals(failed))throw new IllegalStateException("Injected per-farm failure");
                 return reminders.remindFarm(farm);

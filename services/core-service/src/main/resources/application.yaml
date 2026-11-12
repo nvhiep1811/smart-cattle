@@ -117,7 +117,6 @@ app:
             timeout: ${AI_GATEWAY_ADVICE_TIMEOUT:PT8S}
             max-concurrent-calls: ${AI_GATEWAY_MAX_CONCURRENT_CALLS:4}
     gemini:
-      connect-timeout: ${GEMINI_CONNECT_TIMEOUT:PT3S}
       request-timeout: ${GEMINI_REQUEST_TIMEOUT:PT10S}
       max-concurrent-calls: ${GEMINI_MAX_CONCURRENT_CALLS:8}
     usage:
@@ -146,6 +145,31 @@ app:
       enabled: ${SYNC_RETENTION_ENABLED:true}
       scan-delay: ${SYNC_RETENTION_SCAN_DELAY:PT5M}
   notifications:
+    retention:
+      scheduling-enabled: ${NOTIFICATION_RETENTION_SCHEDULING_ENABLED:true}
+      poll-delay: ${NOTIFICATION_RETENTION_POLL_DELAY:PT5M}
+      batch-size: ${NOTIFICATION_RETENTION_BATCH_SIZE:100}
+    push:
+      registration-enabled: ${NOTIFICATION_PUSH_REGISTRATION_ENABLED:false}
+      project-id: ${NOTIFICATION_PUSH_PROJECT_ID:}
+      environment: ${NOTIFICATION_PUSH_ENVIRONMENT:development}
+      encryption-key: ${NOTIFICATION_PUSH_ENCRYPTION_KEY:}
+      delivery:
+        enabled: ${NOTIFICATION_PUSH_DELIVERY_ENABLED:false}
+        scheduling-enabled: ${NOTIFICATION_PUSH_SCHEDULING_ENABLED:true}
+        access-token: ${NOTIFICATION_PUSH_ACCESS_TOKEN:}
+        poll-delay: ${NOTIFICATION_PUSH_POLL_DELAY:PT30S}
+        batch-size: ${NOTIFICATION_PUSH_BATCH_SIZE:20}
+        max-attempts: ${NOTIFICATION_PUSH_MAX_ATTEMPTS:5}
+        lease-duration: ${NOTIFICATION_PUSH_LEASE_DURATION:PT1M}
+        retry-base-delay: ${NOTIFICATION_PUSH_RETRY_BASE_DELAY:PT30S}
+        receipt-delay: ${NOTIFICATION_PUSH_RECEIPT_DELAY:PT15M}
+        http-timeout: ${NOTIFICATION_PUSH_HTTP_TIMEOUT:PT10S}
+    email:
+      enabled: ${NOTIFICATION_EMAIL_ENABLED:false}
+      scheduling-enabled: ${NOTIFICATION_EMAIL_SCHEDULING_ENABLED:true}
+      poll-delay: ${NOTIFICATION_EMAIL_POLL_DELAY:PT30S}
+      batch-size: ${NOTIFICATION_EMAIL_BATCH_SIZE:20}
     reminders:
       max-farms-per-tick: ${NOTIFICATION_REMINDERS_MAX_FARMS_PER_TICK:500}
       max-tick-duration: ${NOTIFICATION_REMINDERS_MAX_TICK_DURATION:PT15S}
@@ -228,6 +252,9 @@ app:
     return-url: ${PAYOS_RETURN_URL:}
     settlement-scan-delay: ${PAYOS_SETTLEMENT_SCAN_DELAY:PT10S}
   subscription:
+    upgrades:
+      enabled: ${SUBSCRIPTION_UPGRADES_ENABLED:false}
+      quote-ttl: ${SUBSCRIPTION_UPGRADE_QUOTE_TTL:PT15M}
     entitlements:
       mode: ${SUBSCRIPTION_ENTITLEMENTS_MODE:off}
       legacy-review: ${SUBSCRIPTION_ENTITLEMENTS_LEGACY_REVIEW:none}

@@ -15,6 +15,7 @@ class LeanRuntimeTest(unittest.TestCase):
         self.assertNotIn('boto3', names)
         self.assertNotIn('opencv-python', names)
         self.assertNotIn('opencv-python-headless', names)
+        self.assertNotIn('watchfiles', names)
 
     def test_packaged_onnx_and_numpy_pillow_quality_work_without_opencv(self):
         backend = create_default_backend()

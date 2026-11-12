@@ -58,7 +58,11 @@ class DelegatedApprovalIntegrationTest extends DelegatedProposalTestDatabase {
     @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
     Worker worker;
     UUID target, barn, feed;
-    private final String testIp = "198.18." + (UUID.randomUUID().hashCode() & 255) + "." + (UUID.randomUUID().hashCode() & 255);
+    // A full regression shares Redis. Do not compress per-case isolation into only 65,536 IPv4 buckets.
+    private final String addressNonce = UUID.randomUUID().toString().replace("-", "");
+    private final String testIp = "2001:db8:" + addressNonce.substring(0, 4) + ":" + addressNonce.substring(4, 8)
+            + ":" + addressNonce.substring(8, 12) + ":" + addressNonce.substring(12, 16)
+            + ":" + addressNonce.substring(16, 20) + ":" + addressNonce.substring(20, 24);
     @Autowired DelegatedApprovalService workflow;
     @MockitoSpyBean StringRedisTemplate redis;
     @BeforeEach void fixtures() throws Exception {
@@ -130,6 +134,9 @@ class DelegatedApprovalIntegrationTest extends DelegatedProposalTestDatabase {
     }
     @Test void approveAndRejectShareOneDecisionLimitWithoutWritingAnotherEvent() throws Exception {
         UUID id = submit("care_schedule", arguments("care_schedule")); var owner = login(actor.user());
+        String prefix = "human:approval:{human-approval}:DECISION:";
+        assertThat(redis.opsForZSet().size(prefix + "actor:" + actor.user())).as("fresh fixture actor bucket").isZero();
+        assertThat(redis.opsForZSet().size(prefix + "ip:" + testIp)).as("fresh fixture IP bucket").isZero();
         for (int i = 0; i < 20; i++) {
             String action = i % 2 == 0 ? "reject" : "approve";
             perform(post("/approvals/delegated/{id}/{action}", id, action).session(owner.session()).param("_csrf", owner.csrf().getToken()))

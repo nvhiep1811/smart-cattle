@@ -39,6 +39,7 @@ public class EntitlementResolver {
                                     AND i.subscription_id=t.subscription_id AND t.effective_at>=i.effective_at AND t.expires_at<=i.expires_at)))
                             AS captured_legacy
                     FROM farm_entitlement_terms t WHERE t.farm_id=? AND t.effective_at<=? AND t.expires_at>?
+                        AND (t.converted_at IS NULL OR t.converted_at>?)
                     ORDER BY t.effective_at,t.id LIMIT 2
                     """, (rs, row) -> {
                     if ("LEGACY_COMPAT".equals(rs.getString("policy_origin")) && !rs.getBoolean("captured_legacy")) {
@@ -50,7 +51,7 @@ public class EntitlementResolver {
                             codec.decode(rs.getString("policy_snapshot"))),
                     rs.getTimestamp("effective_at").toInstant(), rs.getTimestamp("expires_at").toInstant());
                 },
-                    farm, Timestamp.from(at), Timestamp.from(at));
+                    farm, Timestamp.from(at), Timestamp.from(at), Timestamp.from(at));
             if (applicable.size() > 1) throw unavailable();
             if (!applicable.isEmpty()) return applicable.getFirst();
             // Missing paid coverage must be reviewed/backfilled, never silently downgraded to free rights.

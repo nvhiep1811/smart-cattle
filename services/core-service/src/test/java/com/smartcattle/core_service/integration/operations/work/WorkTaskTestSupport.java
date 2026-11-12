@@ -50,7 +50,7 @@ abstract class WorkTaskTestSupport {
             jdbc.update("update work_tasks set time_slot_id=null,execution_round_id=null,planned_starts_at=null,planned_ends_at=null,timing_state='UNSCHEDULED' where farm_id=?",f.farm());
             for(String table:List.of("work_time_slots","work_time_plan_history","work_time_plans","work_execution_rounds"))jdbc.update("delete from "+table+" where farm_id=?",f.farm());
             for(String table:List.of("sync_push_receipts","sync_snapshots","sync_cursors","sync_change_logs","sync_farm_counters",
-                    "cattle_command_receipts","operations_audit_logs","notifications","work_tasks"))
+                    "cattle_command_receipts","operations_audit_logs","notifications","notification_deliveries","notification_events","work_tasks"))
                 jdbc.update("delete from "+table+" where farm_id=?",f.farm());
             jdbc.update("delete from care_records where farm_id=?",f.farm());
             jdbc.update("delete from care_schedules where farm_id=?",f.farm());

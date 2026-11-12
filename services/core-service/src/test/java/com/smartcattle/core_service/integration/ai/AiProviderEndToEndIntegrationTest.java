@@ -6,7 +6,7 @@ import com.smartcattle.core_service.testsupport.ai.AiMeteredAgentHttpTestDatabas
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import com.smartcattle.core_service.testsupport.database.DedicatedTestDatabase;
 
-import com.smartcattle.core_service.domain.agent.planning.GeminiIntentPlanner;
+import com.smartcattle.core_service.domain.agent.planning.GatewayIntentPlanner;
 import com.smartcattle.core_service.config.properties.R2Properties;
 import com.smartcattle.core_service.domain.diagnosis.api.DiagnosisImageStorage;
 import com.smartcattle.core_service.integration.ai.HttpVisionClient;
@@ -90,7 +90,7 @@ class AiProviderEndToEndIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired JsonMapper json;
     @Autowired PlatformTransactionManager transactions;
-    @MockitoSpyBean GeminiIntentPlanner planner;
+    @MockitoSpyBean GatewayIntentPlanner planner;
     @MockitoSpyBean HttpVisionClient vision;
     @MockitoSpyBean DiagnosisImageStorage storage;
 
@@ -258,7 +258,7 @@ class AiProviderEndToEndIntegrationTest {
         assertThat(counter(owner, "AGENT", "reserved")).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_messages WHERE conversation_id=?",
                 Long.class, conversation)).isEqualTo(2);
-        verify(planner, times(1)).plan(anyString(), anyList());
+        verify(planner, times(1)).plan(any(), anyString(), anyList());
         assertThat(call(as(get("/agent/conversations/{id}", conversation), owner), null, 200)
                 .at("/data/messages").size()).isEqualTo(2);
     }

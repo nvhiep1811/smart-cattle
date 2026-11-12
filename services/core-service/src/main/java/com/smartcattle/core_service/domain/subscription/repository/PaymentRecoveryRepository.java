@@ -19,7 +19,11 @@ public class PaymentRecoveryRepository {
     private final JdbcTemplate jdbc;
 
     public List<Candidate> candidates(Kind kind, int limit, Duration grace, Duration minInterval) {
-        String query = source(kind) + due() + " ORDER BY COALESCE(r.next_attempt_at,o.created_at),o.id LIMIT ?";
+        return candidates(kind,limit,grace,minInterval,true);
+    }
+
+    public List<Candidate> candidates(Kind kind,int limit,Duration grace,Duration minInterval,boolean allowUpgrades) {
+        String query = source(kind) + upgradeFilter(kind,allowUpgrades) + due() + " ORDER BY COALESCE(r.next_attempt_at,o.created_at),o.id LIMIT ?";
         if (kind == Kind.RECONCILIATION) {
             return jdbc.query(query, (rs, n) -> new Candidate(kind, rs.getObject("farm_id", UUID.class),
                     rs.getObject("id", UUID.class), null), grace.toMillis(), minInterval.toMillis(), limit);
@@ -29,13 +33,26 @@ public class PaymentRecoveryRepository {
     }
 
     public boolean eligible(Candidate candidate, Duration grace, Duration minInterval) {
-        String query = "SELECT EXISTS(" + source(candidate.kind()) + due() + " AND o.id=? AND o.farm_id=?";
+        return eligible(candidate,grace,minInterval,true);
+    }
+
+    public boolean eligible(Candidate candidate,Duration grace,Duration minInterval,boolean allowUpgrades) {
+        String query = "SELECT EXISTS(" + source(candidate.kind()) + upgradeFilter(candidate.kind(),allowUpgrades) + due() + " AND o.id=? AND o.farm_id=?";
         if (candidate.kind() == Kind.RECONCILIATION) {
             return Boolean.TRUE.equals(jdbc.queryForObject(query + ")", Boolean.class,
                     grace.toMillis(), minInterval.toMillis(), candidate.orderId(), candidate.farmId()));
         }
         return Boolean.TRUE.equals(jdbc.queryForObject(query + " AND s.payment_event_id=?)", Boolean.class,
                 candidate.orderId(), candidate.farmId(), candidate.eventId()));
+    }
+
+    private String upgradeFilter(Kind kind,boolean allowed) {
+        return kind==Kind.SETTLEMENT && !allowed ? " AND o.operation<>'UPGRADE' " : "";
+    }
+
+    public boolean upgrade(Candidate candidate) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM subscription_orders WHERE id=? AND farm_id=? AND operation='UPGRADE')",
+                Boolean.class,candidate.orderId(),candidate.farmId()));
     }
 
     private String source(Kind kind) {
