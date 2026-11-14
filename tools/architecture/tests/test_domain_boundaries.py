@@ -61,6 +61,32 @@ class DomainBoundaryTest(unittest.TestCase):
                 offenders.append(str(file.relative_to(ROOT)))
         self.assertEqual(offenders, [], '\n'.join(offenders))
 
+    def test_agent_dialogue_adapters_keep_sql_in_repositories(self):
+        # Dialogue owns prompt evidence and orchestration, not cattle persistence.
+        # Named repositories remain intentional persistence adapters in this cohesive package.
+        files = list((SOURCE / 'domain/agent/dialogue').glob('*.java'))
+        self.assertTrue(files, 'Production Agent dialogue adapters must be present')
+        offenders = [str(file.relative_to(ROOT)) for file in files
+                     if not file.stem.endswith('Repository')
+                     and re.search(r'\b(?:JdbcTemplate|NamedParameterJdbcTemplate)\b',
+                                   file.read_text(encoding='utf-8'))]
+        self.assertEqual(offenders, [], '\n'.join(offenders))
+
+    def test_upgrade_query_orchestrators_keep_sql_in_repositories(self):
+        # Cover Eligibility/Resolver/Policy components, not just files named *Service.java.
+        # This reviewed package has named repositories as its persistence boundary;
+        # auth, lease/journal and other deliberate SQL owners are not swept into this rule.
+        directory = SOURCE / 'domain/subscription/upgrade'
+        files = list(directory.glob('*.java'))
+        self.assertTrue(files, 'Production upgrade components must be present')
+        self.assertTrue((directory / 'CreditResolutionEligibility.java').is_file(),
+                        'The reviewed credit eligibility component must remain covered')
+        offenders = [str(file.relative_to(ROOT)) for file in files
+                     if not file.stem.endswith('Repository')
+                     and re.search(r'\b(?:JdbcTemplate|NamedParameterJdbcTemplate)\b',
+                                   file.read_text(encoding='utf-8'))]
+        self.assertEqual(offenders, [], '\n'.join(offenders))
+
     def test_attachment_binding_does_not_own_support_or_chat_sql(self):
         offenders = []
         for relative in ('domain/attachment/internal/AttachmentBindingService.java',
@@ -164,7 +190,13 @@ class DomainBoundaryTest(unittest.TestCase):
 
     def test_provider_transport_does_not_depend_on_business_domain(self):
         offenders = []
-        for file in (SOURCE / 'integration/ai/gemini').rglob('*.java'):
+        # Spring AI owns production model construction and transport; Gemini fixtures live in test.
+        # Gateway credential/orchestration adapters deliberately have different domain dependencies.
+        targets = ('integration/ai/gateway/SpringAiProviderModels.java',
+                   'integration/ai/gateway/AiProviderModelRegistry.java')
+        for target in targets:
+            file = SOURCE / target
+            self.assertTrue(file.is_file(), f'Missing production transport target: {target}')
             for imported in imported_project_packages(file):
                 if imported.startswith('domain.'):
                     offenders.append(f'{file.relative_to(ROOT)} -> {imported}')

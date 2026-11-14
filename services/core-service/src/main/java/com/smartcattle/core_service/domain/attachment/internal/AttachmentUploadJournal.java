@@ -191,6 +191,9 @@ public class AttachmentUploadJournal {
     @Transactional(timeout = 10)
     public Work claimWork(UUID id, Instant now) {
         Manifest manifest = systemLock(id);
+        // Account for a blocking row-lock wait before checking or granting a lease.
+        Instant acquiredAt=Instant.now();
+        if (acquiredAt.isAfter(now)) now=acquiredAt;
         if (manifest.state() == State.BOUND || manifest.state() == State.DELETED) return null;
         boolean lease = Boolean.TRUE.equals(jdbc.queryForObject("SELECT io_lease_until>? OR next_io_at>? FROM attachments WHERE id=?",
                 Boolean.class,Timestamp.from(now),Timestamp.from(now),id));

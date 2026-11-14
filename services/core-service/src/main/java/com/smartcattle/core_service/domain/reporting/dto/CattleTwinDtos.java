@@ -37,10 +37,23 @@ public final class CattleTwinDtos {
     /** 30-day gain of this animal, the farm target and the barn's average over its animals with a gain. */
     public record Gain(BigDecimal kgPerDay, BigDecimal targetKgPerDay, BigDecimal barnAverageKgPerDay) { }
 
-    /** The barn's last 7 days of feed per head (active cattle now in the barn); days without a log are 0. */
-    public record Feed(int headcount, BigDecimal averageKgPerHead, List<FeedDay> days) { }
+    /**
+     * The barn's last 7 days of feed per head (active cattle now in the barn); days without a log are 0.
+     * If any active log lacks kilograms, its day and the weekly average are null, not partial totals.
+     * {@code complete} describes kilogram coverage of logged feed, not whether feeding was logged every day.
+     */
+    public record Feed(int headcount, BigDecimal averageKgPerHead, List<FeedDay> days, boolean complete) {
+        public Feed(int headcount, BigDecimal averageKgPerHead, List<FeedDay> days) {
+            this(headcount, averageKgPerHead, days, averageKgPerHead != null && days.stream().allMatch(FeedDay::complete));
+        }
+    }
 
-    public record FeedDay(LocalDate date, BigDecimal kgPerHead) { }
+    /** {@code kgPerHead} is null and {@code complete} is false if any active log lacks kilograms. */
+    public record FeedDay(LocalDate date, BigDecimal kgPerHead, boolean complete) {
+        public FeedDay(LocalDate date, BigDecimal kgPerHead) {
+            this(date, kgPerHead, kgPerHead != null);
+        }
+    }
 
     /** A saved AI skin scan; {@code note} is what the worker typed, {@code location} where it was taken. */
     public record Scan(UUID id, String label, String diseaseName, BigDecimal confidence, Instant analyzedAt,

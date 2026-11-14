@@ -64,6 +64,17 @@ public class AgentConversationController {
         return ApiResponse.success("SUCCESS", "Agent conversation", presentation.present(service.get(farmId, id), request));
     }
 
+    @GetMapping("/{id}/messages")
+    @RateLimit(limit = 60, keyPrefix = "agent_conversation_history:", actorScoped = true)
+    public ApiResponse<PageResponse<Message>> messages(
+            @RequestHeader(value = "X-Farm-Id", required = false) UUID farmId,
+            @PathVariable UUID id, @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        PageResponse<Message> history = service.messages(farmId, id, page, size);
+        return ApiResponse.success("SUCCESS", "Agent message history", new PageResponse<>(
+                history.items().stream().map(presentation::present).toList(), history.page()));
+    }
+
     @PostMapping("/{id}/messages")
     @ResponseStatus(HttpStatus.CREATED)
     @RateLimit(limit = 20, keyPrefix = "agent_conversation_message:", actorScoped = true)

@@ -55,6 +55,28 @@ public class PaymentSettlementRepository {
 
     public void lockFarm(UUID farm) { jdbc.queryForObject("SELECT id FROM farms WHERE id=? FOR UPDATE",UUID.class,farm); }
 
+    /** Caller holds FARM -> ORDER; a parked financial decision is never a blanket scanner opt-in. */
+    public boolean resumeOrdinaryReconciliation(UUID event) {
+        return jdbc.update("""
+                UPDATE subscription_payment_settlements s SET status=CASE WHEN s.status='REQUIRES_RECONCILIATION'
+                    THEN 'RETRYABLE' ELSE s.status END,last_error=NULL
+                FROM subscription_orders o,subscription_payment_events e,farms f
+                WHERE s.payment_event_id=? AND o.id=s.subscription_order_id AND o.farm_id=s.farm_id AND f.id=s.farm_id
+                  AND e.id=s.payment_event_id AND e.subscription_order_id=o.id AND e.state='VERIFIED'
+                  AND e.provider_success AND e.provider_code='00' AND e.currency='VND' AND s.currency='VND'
+                  AND e.amount=s.paid_amount AND s.paid_amount=s.expected_amount
+                  AND o.provider_request->>'amount'=s.expected_amount::text
+                  AND e.provider_channel=o.provider_channel AND e.provider_order_code=o.provider_order_code
+                  AND (o.provider_link IS NULL OR o.provider_link->>'paymentLinkId'=e.payment_link_id)
+                  AND length(btrim(e.provider_reference))>0 AND s.applied_at IS NULL AND o.settlement_applied_at IS NULL
+                  AND o.status IN ('CREATING','PENDING','RECONCILIATION_REQUIRED')
+                  AND (s.status IN ('VERIFIED_PENDING_APPLY','RETRYABLE') OR
+                    (s.status='REQUIRES_RECONCILIATION' AND o.operation<>'UPGRADE' AND f.status IN ('ACTIVE','PENDING_ACTIVATION')))
+                  AND NOT EXISTS(SELECT 1 FROM subscription_payment_event_resolution_actions a WHERE a.payment_event_id=e.id)
+                  AND NOT EXISTS(SELECT 1 FROM subscription_payment_resolutions p WHERE p.payment_event_id=e.id)
+                """,event)==1;
+    }
+
     public void additionalFunds(UUID event) {
         jdbc.update("""
                 UPDATE subscription_payment_events SET state='REQUIRES_RECONCILIATION',
@@ -93,10 +115,12 @@ public class PaymentSettlementRepository {
         jdbc.update("""
                 INSERT INTO subscription_payment_settlements(id,subscription_order_id,payment_event_id,farm_id,
                     status,expected_amount,paid_amount,currency,created_at)
-                VALUES (?,?,?,?,'VERIFIED_PENDING_APPLY',?,?,?,?)
+                SELECT ?,?,?,?,'VERIFIED_PENDING_APPLY',?,?,?,?
+                WHERE EXISTS(SELECT 1 FROM subscription_orders WHERE id=? AND farm_id=?
+                    AND status IN ('CREATING','PENDING','RECONCILIATION_REQUIRED'))
                 ON CONFLICT (subscription_order_id) DO NOTHING
                 """, id, binding.orderId(), eventId, binding.farmId(), binding.expectedAmount(), paidAmount,
-                "VND", Timestamp.from(Instant.now()));
+                "VND", Timestamp.from(Instant.now()),binding.orderId(),binding.farmId());
         return jdbc.query("SELECT id FROM subscription_payment_settlements WHERE subscription_order_id=? AND payment_event_id=?",
                 (row,n) -> row.getObject(1,UUID.class),binding.orderId(),eventId).stream().findFirst().orElse(null);
     }

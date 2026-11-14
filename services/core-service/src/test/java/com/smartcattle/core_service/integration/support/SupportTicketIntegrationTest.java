@@ -81,6 +81,10 @@ class SupportTicketIntegrationTest {
     @Test void creatorIdentityAndInitialStateAreServerControlled() throws Exception {
         UUID farm = farm();
         User worker = member(farm, "FIELD_WORKER");
+        jdbc.update("""
+                INSERT INTO account_mailbox_proofs(user_id,normalized_email,provenance)
+                    SELECT id,lower(btrim(email)),'WORKER_EMAIL' FROM users WHERE id=?
+                """, worker.getId());
         String request = body("  Lỗi thông báo  ").replace("}", ",\"createdBy\":\"" + UUID.randomUUID()
                 + "\",\"status\":\"CLOSED\",\"assignedAdminId\":\"" + UUID.randomUUID() + "\"}");
         MvcResult result = mvc.perform(createRequest(farm, worker, UUID.randomUUID().toString(), request))

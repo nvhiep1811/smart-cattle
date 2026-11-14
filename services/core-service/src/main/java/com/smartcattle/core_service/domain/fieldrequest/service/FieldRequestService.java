@@ -12,6 +12,7 @@ import com.smartcattle.core_service.domain.farm.entity.FarmRole;
 import com.smartcattle.core_service.domain.fieldrequest.dto.FieldRequestDtos.AssignRequest;
 import com.smartcattle.core_service.domain.fieldrequest.dto.FieldRequestDtos.CattleRef;
 import com.smartcattle.core_service.domain.fieldrequest.dto.FieldRequestDtos.CreateRequest;
+import com.smartcattle.core_service.domain.fieldrequest.dto.FieldRequestDtos.CloseRequest;
 import com.smartcattle.core_service.domain.fieldrequest.dto.FieldRequestDtos.Decision;
 import com.smartcattle.core_service.domain.fieldrequest.dto.FieldRequestDtos.FieldRequestView;
 import com.smartcattle.core_service.domain.fieldrequest.dto.FieldRequestDtos.Filter;
@@ -115,9 +116,10 @@ public class FieldRequestService {
             movable(v);
             state(v.status() == Status.PENDING || v.status() == Status.ASSIGNED, "Request is already closed");
             LocalDateTime movedAt = r.movedAt() != null ? r.movedAt() : v.alreadyMovedAt();
-            if (movedAt == null && v.status() == Status.ASSIGNED) {
-                movedAt = requests.taskCompletedAt(farm, v.workTaskId());
-                state(movedAt != null, "The assigned work is not completed yet");
+            if (v.status() == Status.ASSIGNED) {
+                LocalDateTime completedAt = requests.taskCompletedAt(farm, v.workTaskId());
+                state(completedAt != null, "The assigned work is not completed yet");
+                if (movedAt == null) movedAt = completedAt;
             }
             if (movedAt == null) movedAt = clock.now();
             invalid(movedAt.isAfter(clock.now()), "movedAt cannot be in the future");
@@ -164,6 +166,19 @@ public class FieldRequestService {
             if (!v.requestedBy().equals(actor)) throw new AppException(ErrorCode.RESOURCE_NOT_FOUND, "Field request not found");
             state(v.status() == Status.PENDING, "Only pending requests can be cancelled");
             requests.decide(farm, id, v.version(), Status.CANCELLED, Decision.CANCEL, null, actor, null, null);
+            return requests.get(farm, id);
+        });
+    }
+
+    /** Explicit owner reconciliation, never a movement or task-completion command. */
+    public FieldRequestView close(UUID farm, UUID id, String key, CloseRequest r) {
+        return guard.execute(farm, true, "POST", "/field-requests/" + id + "/close", key, r, FieldRequestView.class, () -> {
+            UUID actor = guard.authorize(farm, true);
+            FieldRequestView v = current(farm, id, r == null ? null : r.expectedVersion());
+            state(v.status() == Status.ASSIGNED, "Only assigned requests can be closed");
+            invalid(r.reason() == null || r.reason().isBlank() || r.reason().length() > 500,
+                    "reason (1..500) is required");
+            requests.closeAssigned(farm, id, v.version(), actor, r.reason().strip());
             return requests.get(farm, id);
         });
     }

@@ -14,6 +14,7 @@ import com.openai.errors.OpenAIInvalidDataException;
 import com.openai.models.completions.CompletionUsage;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.smartcattle.core_service.integration.ai.AiFailureEvidence;
+import com.smartcattle.core_service.integration.ai.credentials.FarmAiCredentialCipher;
 import io.micrometer.observation.ObservationRegistry;
 import okhttp3.Interceptor;
 import okhttp3.ConnectionPool;
@@ -127,6 +128,8 @@ public final class SpringAiProviderModels implements ProviderCall, AutoCloseable
     @SuppressWarnings("removal")
     private Entry create(Route route) {
         String key = credentials.apply(route.provider()), endpoint = endpoints.get(route.provider());
+        // Reject locally before any SDK/client construction; later SDK errors cannot prove no dispatch.
+        FarmAiCredentialCipher.requireValidSecret(key);
         if (endpoint == null) throw new IllegalArgumentException("Missing provider endpoint");
         var dispatcher = Executors.newVirtualThreadPerTaskExecutor();
         resources.add(dispatcher::shutdownNow);

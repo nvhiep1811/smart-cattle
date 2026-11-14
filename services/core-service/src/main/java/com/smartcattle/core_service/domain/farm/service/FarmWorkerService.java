@@ -131,7 +131,8 @@ public class FarmWorkerService {
         lifecycle.requireWriteAdmission(farmId);
         if (request.profile() != null) replaceProfile(farmId, membership, normalize(request.profile()));
         membership.setFarmDisplayName(request.farmDisplayName());
-        if (!aliasChanged) entities.lock(membership, LockModeType.OPTIMISTIC_FORCE_INCREMENT);
+        // Profile rows use JDBC: materialize their membership version before reading the response projection.
+        if (!aliasChanged) entities.lock(membership, LockModeType.PESSIMISTIC_FORCE_INCREMENT);
         memberships.saveAndFlush(membership);
         audit(farmId, actorId, membershipId, "UPDATE_PROFILE", aliasChanged
                 ? "farmDisplayName: [" + previous + "] -> [" + request.farmDisplayName() + "]" : "profile");
@@ -198,7 +199,7 @@ public class FarmWorkerService {
         if (membership.getStatus() == FarmMembership.Status.ACTIVE) {
             membership.setStatus(FarmMembership.Status.DISABLED);
             memberships.saveAndFlush(membership);
-        } else entities.lock(membership, LockModeType.OPTIMISTIC_FORCE_INCREMENT);
+        } else entities.lock(membership, LockModeType.PESSIMISTIC_FORCE_INCREMENT);
         scopes.touch(farmId, membershipId);
         audit(farmId, actorId, membershipId, "OFFBOARD", request.reason().name());
         return view(farmId, membershipId);

@@ -34,6 +34,7 @@ public enum ErrorCode {
     FORBIDDEN("FORBIDDEN", "Access denied for this role or farm", HttpStatus.FORBIDDEN),
     FARM_REAUTHENTICATION_REQUIRED("FARM_REAUTHENTICATION_REQUIRED", "Sign in again to access this farm", HttpStatus.FORBIDDEN),
     RESOURCE_NOT_FOUND("RESOURCE_NOT_FOUND", "Resource not found", HttpStatus.NOT_FOUND),
+    METHOD_NOT_ALLOWED("METHOD_NOT_ALLOWED", "HTTP method is not allowed for this resource", HttpStatus.METHOD_NOT_ALLOWED),
     AGENT_CONVERSATION_NOT_FOUND("AGENT_CONVERSATION_NOT_FOUND", "Agent conversation not found", HttpStatus.NOT_FOUND),
     CONFLICT("CONFLICT", "Data conflicts with an existing record", HttpStatus.CONFLICT),
     SUPPORT_TICKET_QUOTA_EXCEEDED("SUPPORT_TICKET_QUOTA_EXCEEDED", "Support ticket limit reached", HttpStatus.CONFLICT),

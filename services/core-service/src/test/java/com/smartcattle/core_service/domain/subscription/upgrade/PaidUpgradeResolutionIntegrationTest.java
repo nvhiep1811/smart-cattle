@@ -145,6 +145,54 @@ class PaidUpgradeResolutionIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM subscription_payment_resolution_choices WHERE resolution_id=?", Integer.class, first.resolutionId())).isEqualTo(2);
     }
 
+    @Test void expiredCoverageOnlyAllowsManualRefundAndDoesNotMintStrandedCredit() {
+        var paid = parked();
+        when(clock.instant()).thenReturn(at.plus(Duration.ofDays(40)));
+        assertThatThrownBy(() -> resolutions.request(farm, paid.orderId(), "expired-credit", choose(Choice.FARM_CREDIT, 0)))
+                .isInstanceOfSatisfying(AppException.class, e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.CONFLICT));
+        assertThat(resolutions.request(farm, paid.orderId(), "expired-refund", choose(Choice.MANUAL_REFUND, 0)).choice()).isEqualTo(Choice.MANUAL_REFUND);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM subscription_credit_journal WHERE farm_id=?", Integer.class, farm)).isZero();
+    }
+
+    @Test void lostCoverageBetweenChoiceAndConfirmationRejectsCreditButPreservesOriginalReceipt() {
+        var paid = parked();
+        var choice = choose(Choice.FARM_CREDIT, 0);
+        var originalReceipt = resolutions.request(farm, paid.orderId(), "before-expiry", choice);
+        when(clock.instant()).thenReturn(at.plus(Duration.ofDays(40)));
+        signInOperator();
+        assertThatThrownBy(() -> resolutions.confirm(farm, paid.orderId(), "after-expiry",
+                new Confirm(1L, Choice.FARM_CREDIT, true, "EXPIRED-COVERAGE", "Reviewed existing paid funds")))
+                .isInstanceOfSatisfying(AppException.class, e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.CONFLICT));
+        signInOwner();
+        assertThat(resolutions.request(farm, paid.orderId(), "before-expiry", choice)).isEqualTo(originalReceipt);
+        assertThat(resolutions.request(farm, paid.orderId(), "fallback-refund", choose(Choice.MANUAL_REFUND, 1)).version()).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM subscription_credit_journal WHERE farm_id=?", Integer.class, farm)).isZero();
+    }
+
+    @Test void noHigherOfferPreventsNewFarmCreditWithoutChangingTheExistingBalance() {
+        var paid = parked();
+        // A cheaper/equivalent policy is not an upgrade even if its price/name looks higher.
+        // This class owns a disposable schema; remove higher policies left by its earlier fixtures as well.
+        jdbc.update("UPDATE service_plans SET entitlement_policy=(SELECT entitlement_policy FROM service_plans WHERE id=?) WHERE is_default=false", original);
+        assertThatThrownBy(() -> resolutions.request(farm, paid.orderId(), "no-upgrade", choose(Choice.FARM_CREDIT, 0)))
+                .isInstanceOfSatisfying(AppException.class, e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.CONFLICT));
+        assertThat(resolutions.request(farm, paid.orderId(), "refund-instead", choose(Choice.MANUAL_REFUND, 0)).choice()).isEqualTo(Choice.MANUAL_REFUND);
+        assertThat(jdbc.queryForObject("SELECT balance_vnd FROM subscription_credit_accounts WHERE farm_id=?", Long.class, farm)).isZero();
+    }
+
+    @Test void disappearingHigherOfferBetweenChoiceAndConfirmationRequiresExplicitRefundAmendment() {
+        var paid = parked();
+        resolutions.request(farm, paid.orderId(), "had-offer", choose(Choice.FARM_CREDIT, 0));
+        jdbc.update("UPDATE service_plans SET entitlement_policy=(SELECT entitlement_policy FROM service_plans WHERE id=?) WHERE is_default=false", original);
+        signInOperator();
+        assertThatThrownBy(() -> resolutions.confirm(farm, paid.orderId(), "lost-offer",
+                new Confirm(1L, Choice.FARM_CREDIT, true, "OFFER-REMOVED", "Reviewed the current catalog")))
+                .isInstanceOfSatisfying(AppException.class, e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.CONFLICT));
+        signInOwner();
+        assertThat(resolutions.request(farm, paid.orderId(), "manual-amendment", choose(Choice.MANUAL_REFUND, 1)).version()).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT balance_vnd FROM subscription_credit_accounts WHERE farm_id=?", Long.class, farm)).isZero();
+    }
+
     @Test void changedReplayAndStaleVersionCannotReplaceCustomerChoice() {
         var paid = parked();
         resolutions.request(farm, paid.orderId(), "first", choose(PaidUpgradeResolutionDtos.Choice.FARM_CREDIT, 0));

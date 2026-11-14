@@ -37,8 +37,9 @@ public class PaymentRecoveryCoordinator {
                     var provider = gateways.require(ticket.channel());
                     var observation = provider.lookup(ticket.request().orderCode(), ticket.request().amount());
                     var evidence = observation != null && "PAID".equals(observation.status())
+                            && observation.reference() != null && !observation.reference().isBlank()
                             ? provider.recoveredEvidence(observation) : null;
-                    recorded = ledger.observed(claim, observation, evidence);
+                    recorded = ledger.observed(claim, observation, evidence, provider.recoveredTransfers(observation));
                 }
                 count(kind, recorded ? "recorded" : "stale");
             } catch (RuntimeException failure) {

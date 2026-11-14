@@ -1,18 +1,21 @@
 package com.smartcattle.core_service.integration.subscription;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smartcattle.core_service.domain.auth.api.AuthenticationOrigin;
 import com.smartcattle.core_service.domain.auth.entity.PlatformRole;
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
 import com.smartcattle.core_service.domain.auth.service.JwtService;
 import com.smartcattle.core_service.domain.subscription.dto.CreateServicePlanRequest;
 import com.smartcattle.core_service.domain.subscription.service.ServicePlanAdminService;
+import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import jakarta.persistence.EntityManager;
 import java.util.Map;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.AfterAll;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -22,6 +25,9 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.annotation.Propagation;
 
@@ -35,7 +41,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class ServicePlanAdminIntegrationTest {
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+    @DynamicPropertySource static void ownedSchema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+    @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
+
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
     @Autowired ObjectMapper json;
@@ -48,15 +59,25 @@ class ServicePlanAdminIntegrationTest {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     void auditFailureRollsBackPlanInsert() throws Exception {
         String code = "ROLLBACK_" + UUID.randomUUID().toString().replace("-", "").toUpperCase(Locale.ROOT);
-        // Nonexistent actor deliberately violates the audit FK after the plan insert.
-        User actor = User.builder().id(UUID.randomUUID()).platformRole(PlatformRole.SUPER_ADMIN).build();
-        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(actor, null,
-                List.of(new SimpleGrantedAuthority("ROLE_SUPER_ADMIN"))));
+        User actor = actor(true);
+        var authentication = new UsernamePasswordAuthenticationToken(actor, null,
+                List.of(new SimpleGrantedAuthority("ROLE_SUPER_ADMIN")));
+        authentication.setDetails(new AuthenticationOrigin(actor.getId(), actor.getTokenVersion(), 0));
+        SecurityContextHolder.getContext().setAuthentication(authentication);
+        // Fail only this valid actor's audit, after authorization and the real plan INSERT.
+        String schema = jdbc.queryForObject("SELECT current_schema()", String.class);
+        assertThat(schema).matches("agent_quota_it_[a-f0-9]{32}");
+        String constraint = "f03_insert_audit_" + UUID.randomUUID().toString().replace("-", "");
+        jdbc.execute("ALTER TABLE " + schema + ".service_plan_audit_logs ADD CONSTRAINT " + constraint
+                + " CHECK (actor_id <> '" + actor.getId() + "'::uuid) NOT VALID");
         try {
             CreateServicePlanRequest request = json.readValue(payload(code, 1000, 1), CreateServicePlanRequest.class);
             assertThatThrownBy(() -> service.createDraft(request)).isInstanceOf(DataIntegrityViolationException.class);
             assertThat(jdbc.queryForObject("SELECT count(*) FROM service_plans WHERE code=?", Integer.class, code)).isZero();
-        } finally { SecurityContextHolder.clearContext(); }
+        } finally {
+            SecurityContextHolder.clearContext();
+            jdbc.execute("ALTER TABLE " + schema + ".service_plan_audit_logs DROP CONSTRAINT " + constraint);
+        }
     }
 
     private User actor(boolean admin) {

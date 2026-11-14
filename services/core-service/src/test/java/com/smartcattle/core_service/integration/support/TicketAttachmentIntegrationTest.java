@@ -14,6 +14,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class TicketAttachmentIntegrationTest extends TicketAttachmentFixture {
     @Test void openingConsumesDraftAndReplaysWithoutSendingEmailAgain() throws Exception {
+        // A positive receipt/replay case requires current mailbox possession, not just an email string.
+        jdbc.update("UPDATE users SET email_verified=true WHERE id=?",actor.getId());
+        jdbc.update("INSERT INTO account_mailbox_proofs(user_id,normalized_email,provenance) "
+                +"SELECT id,lower(btrim(email)),'REGISTRATION' FROM users WHERE id=?",actor.getId());
         UUID draft=draft(Purpose.SUPPORT_TICKET_CREATE), file=ready(Purpose.SUPPORT_TICKET_CREATE,null,draft);
         var first=createTicket("opening"," Help ",draft,List.of(file));
         assertThat(first.getResponse().getStatus()).isEqualTo(201);

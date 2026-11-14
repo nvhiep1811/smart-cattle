@@ -162,12 +162,8 @@ public class AgentActionProposalService {
     }
 
     void requireToolRole(UUID farmId, ProposalSnapshot row) {
-        switch (row.toolName()) {
-            case "care_schedule.create", "feeding_schedule.create", "vaccination_schedule.create",
-                    "work_task.create", "sale_plan.create", "cattle_movement.create" -> owner(farmId);
-            case "feeding_log.create", "care_record.create", "vaccination_record.create", "growth_record.create" -> actor(farmId);
-            default -> throw new AppException(ErrorCode.INVALID_INPUT, "Unknown action tool");
-        }
+        if (AgentProposalToolRoles.ownerOnly(row.toolName())) owner(farmId);
+        else actor(farmId);
     }
 
     ProposalResponse response(ProposalSnapshot row) {

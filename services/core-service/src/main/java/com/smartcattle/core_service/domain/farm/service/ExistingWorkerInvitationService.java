@@ -29,6 +29,7 @@ import com.smartcattle.core_service.integration.email.EmailTemplate;
 import com.smartcattle.core_service.integration.email.EmailTemplateRequest;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -85,7 +86,8 @@ public class ExistingWorkerInvitationService {
         if (command.intent() == Intent.JOIN && previous != null) throw new AppException(ErrorCode.CONFLICT,
                 "This farm already has that membership; offboarded staff require an explicit rehire invitation");
         if (command.intent() == Intent.REHIRE) requireRehire(farm, command, previous);
-        Instant now = Instant.now();
+        // Return the same timestamp precision persisted by PostgreSQL and read by invitation discovery/replay.
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
         if (targetId != null) {
             invitations.expireTarget(farm, targetId, now).forEach(outbox::cancel);
             // A duplicate/unknown/ineligible target gets the same neutral, bounded reservation, never a second grant.
@@ -135,6 +137,8 @@ public class ExistingWorkerInvitationService {
         if (!invitations.validIssuer(current.id())) throw new AppException(ErrorCode.FORBIDDEN);
         if (channel == Channel.EMAIL && (actor.getEmail() == null || !actor.getEmail().equalsIgnoreCase(current.targetEmail())))
             throw new AppException(ErrorCode.FORBIDDEN);
+        // A reserved seat avoids another capacity increment, not lifecycle write admission.
+        lifecycle.requireWriteAdmission(current.farmId());
         Employment employment = json.readValue(current.employmentJson(), Employment.class);
         requireBarns(current.farmId(), employment.barnIds());
         capacity.requireIncrease(current.farmId(), 0); // This unexpired reservation already holds its seat.

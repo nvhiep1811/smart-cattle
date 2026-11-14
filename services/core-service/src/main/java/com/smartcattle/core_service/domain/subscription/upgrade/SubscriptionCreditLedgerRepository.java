@@ -91,10 +91,6 @@ class SubscriptionCreditLedgerRepository {
         return new Reservation(quote, fingerprint, amount, "HELD", expiry);
     }
 
-    UUID consume(UUID farm, UUID quote, String fingerprint) {
-        return consumeConverted(farm, quote, fingerprint, 0, null);
-    }
-
     boolean held(UUID farm,UUID quote,String fingerprint,long amount,Instant expiry) {
         balance(farm);
         Reservation current=reservation(farm,quote);

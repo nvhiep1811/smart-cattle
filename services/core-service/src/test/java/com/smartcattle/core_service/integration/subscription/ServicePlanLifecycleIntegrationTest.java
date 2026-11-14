@@ -8,9 +8,11 @@ import com.smartcattle.core_service.domain.subscription.dto.UpdateServicePlanReq
 import com.smartcattle.core_service.domain.subscription.dto.ChangeServicePlanStatusRequest;
 import com.smartcattle.core_service.domain.subscription.service.ServicePlanAdminService;
 import com.smartcattle.core_service.domain.auth.entity.PlatformRole;
+import com.smartcattle.core_service.domain.auth.api.AuthenticationOrigin;
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
 import com.smartcattle.core_service.domain.auth.service.JwtService;
+import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -23,6 +25,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.AfterAll;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -35,6 +38,9 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -48,7 +54,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class ServicePlanLifecycleIntegrationTest {
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+    @DynamicPropertySource static void ownedSchema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+    @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
+
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
     @Autowired ObjectMapper json;
@@ -58,8 +69,10 @@ class ServicePlanLifecycleIntegrationTest {
     @Autowired PlatformTransactionManager transactions;
 
     private void authenticate(User actor) {
-        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(actor, null,
-                List.of(new SimpleGrantedAuthority("ROLE_SUPER_ADMIN"))));
+        var authentication = new UsernamePasswordAuthenticationToken(actor, null,
+                List.of(new SimpleGrantedAuthority("ROLE_SUPER_ADMIN")));
+        authentication.setDetails(new AuthenticationOrigin(actor.getId(), actor.getTokenVersion(), 0));
+        SecurityContextHolder.getContext().setAuthentication(authentication);
     }
 
     @ParameterizedTest
@@ -67,11 +80,19 @@ class ServicePlanLifecycleIntegrationTest {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     void auditFailureRollsBackLifecycleMutation(boolean update) throws Exception {
         UUID id = UUID.randomUUID();
+        String name = "f03_audit_" + UUID.randomUUID().toString().replace("-", "");
+        User actor = users.saveAndFlush(User.builder().username(name).email(name + "@example.test")
+                .password("unused-test-hash").platformRole(PlatformRole.SUPER_ADMIN).build());
+        String schema = jdbc.queryForObject("SELECT current_schema()", String.class);
+        assertThat(schema).matches("agent_quota_it_[a-f0-9]{32}");
+        String constraint = "f03_lifecycle_audit_" + UUID.randomUUID().toString().replace("-", "");
+        jdbc.execute("ALTER TABLE " + schema + ".service_plan_audit_logs ADD CONSTRAINT " + constraint
+                + " CHECK (actor_id <> '" + actor.getId() + "'::uuid) NOT VALID");
         try {
             insertCommittedPlan(id);
             UpdateServicePlanRequest request = json.readValue(edit(id, 0), UpdateServicePlanRequest.class);
-            // Missing actor causes a real audit FK failure after the plan UPDATE.
-            authenticate(User.builder().id(UUID.randomUUID()).platformRole(PlatformRole.SUPER_ADMIN).build());
+            // The real administrator passes current authority; only its subsequent audit INSERT fails.
+            authenticate(actor);
             assertThatThrownBy(() -> {
                 if (update) service.update(id, request);
                 else service.changeStatus(id, new ChangeServicePlanStatusRequest(0L, "ACTIVE"));
@@ -79,8 +100,8 @@ class ServicePlanLifecycleIntegrationTest {
                 Throwable cause = exception;
                 while (cause.getCause() != null) cause = cause.getCause();
                 assertThat(cause).isInstanceOf(SQLException.class);
-                assertThat(((SQLException) cause).getSQLState()).isEqualTo("23503");
-                assertThat(cause.getMessage()).contains("service_plan_audit_logs_actor_id_fkey");
+                assertThat(((SQLException) cause).getSQLState()).isEqualTo("23514");
+                assertThat(cause.getMessage()).contains(constraint);
             });
             new TransactionTemplate(transactions).executeWithoutResult(tx -> {
                 assertThat(jdbc.queryForMap("SELECT name,price,status,version FROM service_plans WHERE id=?", id))
@@ -90,8 +111,10 @@ class ServicePlanLifecycleIntegrationTest {
             });
         } finally {
             SecurityContextHolder.clearContext();
+            jdbc.execute("ALTER TABLE " + schema + ".service_plan_audit_logs DROP CONSTRAINT " + constraint);
             jdbc.update("DELETE FROM service_plan_audit_logs WHERE plan_id=?", id);
             jdbc.update("DELETE FROM service_plans WHERE id=?", id);
+            jdbc.update("DELETE FROM users WHERE id=?", actor.getId());
         }
     }
 

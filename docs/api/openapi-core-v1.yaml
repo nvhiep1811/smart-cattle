@@ -246,6 +246,10 @@ paths:
     $ref: './openapi-paid-upgrade-resolution-v1.yaml#/paths/~1admin~1payments~1resolutions~1{farmId}~1{orderId}~1confirm'
   /admin/payments/resolutions/{farmId}/{orderId}/refund-record:
     $ref: './openapi-paid-upgrade-resolution-v1.yaml#/paths/~1admin~1payments~1resolutions~1{farmId}~1{orderId}~1refund-record'
+  /admin/payments/event-resolutions:
+    $ref: './openapi-payment-event-resolution-v1.yaml#/paths/~1admin~1payments~1event-resolutions'
+  /admin/payments/event-resolutions/{farmId}/{orderId}/{eventId}:
+    $ref: './openapi-payment-event-resolution-v1.yaml#/paths/~1admin~1payments~1event-resolutions~1{farmId}~1{orderId}~1{eventId}'
   /admin/service-plans:
     $ref: './openapi-service-plan-admin-v1.yaml#/paths/~1admin~1service-plans'
   /admin/service-plans/{id}:
@@ -280,6 +284,8 @@ paths:
                 $ref: '#/components/schemas/ProvinceListEnvelope'
   /farms/{farmId}/subscription/active:
     $ref: './openapi-subscription-read-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1active'
+  /farms/{farmId}/subscription/payments:
+    $ref: './openapi-payment-history-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1payments'
   /farms/{farmId}/subscription/lifecycle:
     $ref: './openapi-subscription-lifecycle-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1lifecycle'
   /farms/{farmId}/subscription/cancellation:
@@ -508,6 +514,47 @@ paths:
     $ref: './openapi-operations-v1.json#/paths/~1work-tasks~1{id}~1cancel'
   /daily-feed-logs/{id}/void:
     $ref: './openapi-operations-v1.json#/paths/~1daily-feed-logs~1{id}~1void'
+  /daily-feed-logs/{id}/replace:
+    post:
+      operationId: replaceCancelledFeedActual
+      summary: Owner replaces a VOIDED actual for an occurrence before a cancelled schedule's cutoff
+      description: |
+        Owner-only historical correction, not ordinary log creation. The predecessor must be VOIDED,
+        scheduled, unreplaced, and strictly before the CANCELLED schedule's known cancellation cutoff.
+        Copy farm, scope, schedule, occurrence and historical price/unit/conversion from the predecessor.
+        Preserve the predecessor and all work chronology; keep the schedule CANCELLED and create no future work.
+        Persist successor/link/reason, expense, confirmation invalidation, audit and receipt atomically.
+        One durable successor per predecessor; matching key/body replays after current Owner authorization.
+        A different key cannot fork the chain; to correct again, void and replace the latest successor.
+        Ordinary Worker createLog on a cancelled schedule remains forbidden.
+        fedAt may be corrected within [original occurrence, current business time]. No additional batch
+        start/expected-end or sale-period cutoff is imposed by this command or ordinary actual creation.
+        Invalidate confirmations in both original and corrected actual periods. Moving fedAt outside the
+        queried FCR period can leave INCOMPLETE_SCHEDULE_OCCURRENCES; correction never guarantees FCR readiness.
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - {in: path, name: id, required: true, schema: {type: string, format: uuid}, description: VOIDED predecessor actual ID.}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ReplaceRequest'}}}
+      responses:
+        '201':
+          description: Historical replacement actual created; the predecessor and cancelled schedule are unchanged.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: {$ref: '#/components/schemas/FeedLog'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
   /onboarding/farms:
     post:
       tags: [Farms]
@@ -2018,6 +2065,48 @@ components:
           schema:
             $ref: '#/components/schemas/ApiResponse'
   schemas:
+    ReplaceRequest:
+      type: object
+      required: [actualQuantity, fedAt, reason]
+      properties:
+        actualQuantity: {type: number, exclusiveMinimum: 0, description: Corrected quantity in the predecessor's recorded unit.}
+        fedAt:
+          type: string
+          description: Local business datetime without offset; not before the original occurrence or after now.
+          pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?$'
+        reason: {type: string, minLength: 1, maxLength: 1000, description: Nonblank correction reason; stored trimmed.}
+    FeedLog:
+      type: object
+      required: [id, farmId, feedTypeId, fedAt, quantity, unit, unitPrice, costAmount, status]
+      properties:
+        id: {type: string, format: uuid}
+        farmId: {type: string, format: uuid}
+        barnId: {type: [string, 'null'], format: uuid}
+        productionBatchId: {type: [string, 'null'], format: uuid}
+        feedTypeId: {type: string, format: uuid}
+        scheduleId: {type: [string, 'null'], format: uuid}
+        occurrenceAt:
+          type: [string, 'null']
+          description: Original local business occurrence, never moved by replacement.
+          pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?$'
+        fedAt:
+          type: string
+          description: Local business actual datetime without offset; may differ from the occurrence.
+          pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?$'
+        quantity: {type: number, exclusiveMinimum: 0}
+        unit: {type: string}
+        unitPrice: {type: number, minimum: 0}
+        quantityKg: {type: [number, 'null'], exclusiveMinimum: 0}
+        costAmount: {type: number, minimum: 0}
+        note: {type: [string, 'null']}
+        status: {type: string, enum: [ACTIVE, VOIDED]}
+        voidReason: {type: [string, 'null']}
+        voidedBy: {type: [string, 'null'], format: uuid}
+        voidedAt: {type: [string, 'null'], format: date-time}
+        createdBy: {type: string, format: uuid}
+        createdAt: {type: string, format: date-time}
+        predecessorId: {type: string, format: uuid, readOnly: true, description: Present only on replacements; immutable same-farm predecessor ID.}
+        replacementReason: {type: string, minLength: 1, maxLength: 1000, readOnly: true, description: Present only on replacements; original predecessor remains unchanged.}
     AiRequestConflictEnvelope:
       allOf:
         - $ref: '#/components/schemas/ApiResponse'
@@ -2633,8 +2722,22 @@ components:
         0.40 10, any gain 5, loss 0. Cases: worst record in 14 days, none 20, MILD 15, MODERATE 8, SEVERE 0.
         Vaccination: a pending dose past its date 0, else 15 (only for cattle in a vaccination plan or with a dose).
         Skin scan: latest AI scan in 30 days, HEALTHY 15, LSD 3. Thresholds are placeholders pending a veterinarian.
-      required: [score, factors, temperature, dailyGain, cases, vaccination, skinScan]
+      required: [score, factors, temperature, dailyGain, cases, vaccination, skinScan, assessment]
       properties:
+        assessment:
+          type: object
+          description: >-
+            Experimental heuristic only, not a clinical probability or veterinary assessment. A score of 100
+            can coexist with no recorded observations. Group counts describe available evidence, not its
+            quality or completeness of care. Clients should show the experimental notice and missing-data state.
+          required: [experimental, rulesVersion, recordedFactorCount, scoredFactorCount, totalFactorCount, noticeCode]
+          properties:
+            experimental: {type: boolean, const: true}
+            rulesVersion: {type: string, const: experimental-v1}
+            recordedFactorCount: {type: integer, minimum: 0, maximum: 5}
+            scoredFactorCount: {type: integer, minimum: 0, maximum: 5}
+            totalFactorCount: {type: integer, const: 5}
+            noticeCode: {type: string, const: EXPERIMENTAL_HEALTH_INDEX_NOT_CLINICAL}
         score: {type: [integer, 'null']}
         factors:
           type: array

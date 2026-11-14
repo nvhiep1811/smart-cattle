@@ -21,6 +21,8 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 @RequiredArgsConstructor
@@ -29,6 +31,12 @@ public class ServicePlanAdminRepository {
     private final ObjectMapper json;
     private final PlanPolicyRepository policies;
     private final EntitlementPolicyCodec policyCodec;
+
+    /** Serialize plan mutations before checking current administrator authority; retain both locks through commit. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lockForMutation(UUID id) {
+        lock(id);
+    }
 
     public List<AdminServicePlanDto> findAll() {
         return jdbc.query("""

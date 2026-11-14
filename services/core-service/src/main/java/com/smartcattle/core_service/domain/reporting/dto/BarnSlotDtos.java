@@ -40,9 +40,18 @@ public final class BarnSlotDtos {
      * Health index 0–100 from five groups (temperature 25, daily gain 25, health cases 20, vaccination 15,
      * skin scan 15), scaled over the groups with data. The readouts are the facts each group was scored on;
      * each is null without data (cases is never null: no case in the window is a fact).
+     * This is an experimental heuristic, not a veterinary assessment. See assessment for evidence coverage.
      */
     public record HealthIndex(Integer score, List<HealthFactor> factors, Temperature temperature, DailyGain dailyGain,
-            Cases cases, Vaccination vaccination, SkinScan skinScan) { }
+            Cases cases, Vaccination vaccination, SkinScan skinScan, HealthIndexAssessment assessment) { }
+
+    /**
+     * Counts describe groups, not diagnostic confidence. No recorded case can receive heuristic points
+     * without being a recorded observation; this distinction prevents a score of 100 from implying complete data.
+     * noticeCode is stable for client-side translation. Thresholds have not been clinically validated.
+     */
+    public record HealthIndexAssessment(boolean experimental, String rulesVersion, int recordedFactorCount,
+            int scoredFactorCount, int totalFactorCount, String noticeCode) { }
 
     /** Latest recorded temperature in the last 14 days. */
     public record Temperature(BigDecimal celsius, LocalDateTime observedAt) { }

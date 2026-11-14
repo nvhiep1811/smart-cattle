@@ -4,8 +4,10 @@ import com.smartcattle.core_service.domain.subscription.dto.PaymentProviderDtos.
 import com.smartcattle.core_service.domain.subscription.dto.PaymentProviderDtos.PaymentLink;
 import com.smartcattle.core_service.domain.subscription.dto.PaymentProviderDtos.Observation;
 import com.smartcattle.core_service.domain.subscription.dto.PaymentProviderDtos.VerifiedPaymentEvent;
+import com.smartcattle.core_service.domain.subscription.dto.PaymentProviderDtos.ObservedTransfer;
 import com.smartcattle.core_service.domain.subscription.gateway.PaymentGateway;
 import java.util.Objects;
+import java.util.List;
 
 /** Adapts the existing transport without changing retries, credentials or provider HTTP behavior. */
 public final class PayOsPaymentGateway implements PaymentGateway {
@@ -34,10 +36,15 @@ public final class PayOsPaymentGateway implements PaymentGateway {
     @Override public Observation lookup(long orderCode, long expectedAmount) {
         var result = queryClient.lookup(orderCode, expectedAmount);
         return result == null ? null : new Observation(result.orderCode(), result.amount(), result.paymentLinkId(),
-                result.status(), result.amountPaid(), result.amountRemaining(), result.reference());
+                result.status(), result.amountPaid(), result.amountRemaining(), result.reference(),
+                result.transfers().stream().map(item -> new ObservedTransfer(item.amount(), item.reference(), item.transactionDateTime())).toList());
     }
 
     @Override public VerifiedPaymentEvent recoveredEvidence(Observation observation) {
         return PayOsPaymentEvidence.recovered(observation);
+    }
+
+    @Override public List<VerifiedPaymentEvent> recoveredTransfers(Observation observation) {
+        return PayOsPaymentEvidence.recoveredTransfers(observation);
     }
 }

@@ -15,6 +15,7 @@ import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -143,13 +144,19 @@ class PaidUpgradeResolutionRepository {
 
     boolean record(OutcomeReceipt receipt, int step, UUID actor, String key, String fingerprint, String reference,
                    String reason, UUID creditEntry) {
-        return jdbc.update("""
+        try {
+            return jdbc.update("""
                 INSERT INTO subscription_payment_resolution_actions(resolution_id,farm_id,choice_version,choice,step,outcome,
                     paid_amount_vnd,actor_id,idempotency_key,request_fingerprint,evidence_reference,reason,credit_entry_id,recorded_at)
                 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING
                 """, receipt.resolutionId(), receipt.farmId(), receipt.version(), receipt.choice().name(), step,
                 receipt.outcome().name(), receipt.paidAmountVnd(), actor, key, fingerprint, reference, reason, creditEntry,
                 Timestamp.from(receipt.recordedAt())) == 1;
+        } catch (DuplicateKeyException reusedEvidence) {
+            // ON CONFLICT cannot suppress a conflict raised by the cross-workflow refund registry trigger.
+            // The caller immediately raises its existing domain conflict and rolls back the whole decision.
+            return false;
+        }
     }
 
     void transition(Parent parent, Outcome outcome) {

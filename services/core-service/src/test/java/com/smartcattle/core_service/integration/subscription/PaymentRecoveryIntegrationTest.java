@@ -4,6 +4,7 @@ import com.smartcattle.core_service.testsupport.subscription.EntitlementTestFixt
 
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.auth.entity.PlatformRole;
+import com.smartcattle.core_service.domain.auth.api.AuthenticationOrigin;
 import com.smartcattle.core_service.domain.auth.service.JwtService;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
@@ -27,6 +28,8 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,6 +43,8 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
@@ -65,6 +70,7 @@ class PaymentRecoveryIntegrationTest {
     @Autowired PaymentSettlementService settlements;
     @Autowired MockMvc mvc;
     @Autowired JwtService tokens;
+    @Autowired PlatformTransactionManager transactions;
     private UUID farm;
     private UUID plan;
     private UUID order;
@@ -221,8 +227,7 @@ class PaymentRecoveryIntegrationTest {
         assertThatThrownBy(() -> operators.requeue(Kind.SETTLEMENT, order, version, "Repair completed"))
                 .isInstanceOf(AccessDeniedException.class);
         jdbc.update("UPDATE users SET platform_role='SUPER_ADMIN' WHERE id=?", owner.getId());
-        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(owner, null,
-                List.of(new SimpleGrantedAuthority("ROLE_SUPER_ADMIN"))));
+        authenticateOperator();
         jdbc.update("UPDATE subscription_orders SET offer=jsonb_set(offer,'{billingPeriodMonths}','1'::jsonb) WHERE id=?", order);
         operators.requeue(Kind.SETTLEMENT, order, version, "Repair completed");
         assertThatThrownBy(() -> operators.requeue(Kind.SETTLEMENT, order, version, "Stale operator action"))
@@ -246,6 +251,78 @@ class PaymentRecoveryIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT state FROM subscription_payment_recovery WHERE subscription_order_id=?",
                 String.class, order)).isEqualTo("READY");
         assertThat(recovery.claim(reconcile())).isEmpty();
+    }
+
+    @Test void ambiguousPaidLookupIsStoredAndParkedWithoutFabricatingTransferEvidence() {
+        var first = settlements.accept("recovery-merchant", PaymentGatewayTestFixtures.recovered(code, 4000,
+                "recovery-link", "bank-A-" + order));
+        var coordinator = new PaymentRecoveryCoordinator(recovery, PaymentGatewayTestFixtures.querying("recovery-merchant",
+                (code, amount) -> new Observation(code, amount, "recovery-link", "PAID", 10000, 0, null)),
+                new SimpleMeterRegistry());
+        coordinator.scanReconciliations();
+        assertThat(jdbc.queryForObject("SELECT provider_observation->>'status' FROM subscription_orders WHERE id=?",
+                String.class, order)).isEqualTo("PAID");
+        assertThat(jdbc.queryForObject("SELECT state FROM subscription_payment_recovery WHERE subscription_order_id=?",
+                String.class, order)).isEqualTo("OPERATOR_NEEDED");
+        assertThat(jdbc.queryForObject("SELECT amount FROM subscription_payment_events WHERE id=?", Long.class, first.eventId())).isEqualTo(4000L);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM subscription_payment_events WHERE subscription_order_id=?", Integer.class, order)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM subscription_payment_settlements WHERE subscription_order_id=?", Integer.class, order)).isZero();
+    }
+
+    @Test void operatorRequeueReopensOnlyAnEligibleOrdinaryParkedSettlement() {
+        var accepted = settlements.accept("recovery-merchant", PaymentGatewayTestFixtures.recovered(code, 10000,
+                "recovery-link", "recovery-bank-" + order));
+        jdbc.update("UPDATE farms SET status='SUSPENDED' WHERE id=?", farm);
+        coordinator().scanSettlements();
+        assertThat(jdbc.queryForObject("SELECT status FROM subscription_payment_settlements WHERE id=?",
+                String.class, accepted.settlementId())).isEqualTo("REQUIRES_RECONCILIATION");
+        jdbc.update("UPDATE farms SET status='ACTIVE' WHERE id=?", farm);
+        jdbc.update("UPDATE users SET platform_role='SUPER_ADMIN' WHERE id=?", owner.getId());
+        authenticateOperator();
+        long version = jdbc.queryForObject("SELECT version FROM subscription_payment_recovery WHERE subscription_order_id=?",
+                Long.class, order);
+        operators.requeue(Kind.SETTLEMENT, order, version, "Farm restored; verified payment reviewed");
+        assertThat(recovery.candidates(Kind.SETTLEMENT)).contains(new Candidate(Kind.SETTLEMENT, farm, order, accepted.eventId()));
+        coordinator().scanSettlements();
+        coordinator().scanSettlements();
+        assertThat(jdbc.queryForObject("SELECT status FROM subscription_payment_settlements WHERE id=?",
+                String.class, accepted.settlementId())).isEqualTo("APPLIED");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM email_outbox WHERE idempotency_key=?",
+                Integer.class, "payment-settlement:" + accepted.settlementId())).isEqualTo(1);
+    }
+
+    @Test void operatorRequeueRevalidatesTokenEpochAfterWaitingForFarmLock() throws Exception {
+        var accepted = settlements.accept("recovery-merchant", PaymentGatewayTestFixtures.recovered(code, 10000,
+                "recovery-link", "epoch-bank-" + order));
+        var candidate = new Candidate(Kind.SETTLEMENT, farm, order, accepted.eventId());
+        var claim = recovery.claim(candidate).orElseThrow();
+        jdbc.update("UPDATE farms SET status='SUSPENDED' WHERE id=?", farm);
+        recovery.settle(claim);
+        jdbc.update("UPDATE farms SET status='ACTIVE' WHERE id=?", farm);
+        jdbc.update("UPDATE users SET platform_role='SUPER_ADMIN' WHERE id=?", owner.getId());
+        long version = jdbc.queryForObject("SELECT version FROM subscription_payment_recovery WHERE subscription_order_id=?",
+                Long.class, order);
+        String token = "Bearer " + tokens.generateToken(owner);
+        String address = "2001:db8:" + farm.toString().replace("-", "").substring(0, 24).replaceAll("(.{4})(?!$)", "$1:");
+        var result = new AtomicReference<Future<Integer>>();
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            new TransactionTemplate(transactions).executeWithoutResult(tx -> {
+                int blocker = jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class);
+                jdbc.queryForObject("SELECT id FROM farms WHERE id=? FOR UPDATE", UUID.class, farm);
+                result.set(executor.submit(() -> mvc.perform(post("/admin/payments/recovery/SETTLEMENT/" + order + "/retry")
+                        .with(request -> { request.setRemoteAddr(address); return request; })
+                        .header("Authorization", token).contentType("application/json")
+                        .content("{\"expectedVersion\":" + version + ",\"reason\":\"Reviewed restored farm\"}"))
+                        .andReturn().getResponse().getStatus()));
+                awaitFinancialLock(blocker, result.get());
+                // Role/enabled are unchanged: only the authenticated token origin becomes stale.
+                jdbc.update("UPDATE users SET token_version=token_version+1 WHERE id=?", owner.getId());
+            });
+            assertThat(result.get().get(15, TimeUnit.SECONDS)).isEqualTo(401);
+        }
+        assertThat(jdbc.queryForObject("SELECT state FROM subscription_payment_recovery WHERE subscription_order_id=?", String.class, order)).isEqualTo("OPERATOR_NEEDED");
+        assertThat(jdbc.queryForObject("SELECT version FROM subscription_payment_recovery WHERE subscription_order_id=?", Long.class, order)).isEqualTo(version);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM subscription_payment_recovery_audit WHERE subscription_order_id=?", Integer.class, order)).isZero();
     }
 
     @Test void abandonedFinalAttemptParksAfterLeaseExpiryRatherThanRetryingForever() {
@@ -384,6 +461,24 @@ class PaymentRecoveryIntegrationTest {
     }
 
     private Candidate reconcile() { return new Candidate(Kind.RECONCILIATION, farm, order, null); }
+    private void authenticateOperator() {
+        var authentication = new UsernamePasswordAuthenticationToken(owner, null, List.of(new SimpleGrantedAuthority("ROLE_SUPER_ADMIN")));
+        authentication.setDetails(new AuthenticationOrigin(owner.getId(), owner.getTokenVersion(), owner.getAuthenticationGeneration()));
+        SecurityContextHolder.getContext().setAuthentication(authentication);
+    }
+    private void awaitFinancialLock(int blocker, Future<?> request) {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8);
+        while (System.nanoTime() < deadline && !request.isDone()) {
+            jdbc.execute("SELECT pg_stat_clear_snapshot()");
+            if (Boolean.TRUE.equals(jdbc.queryForObject("""
+                    SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database()
+                        AND wait_event_type='Lock' AND ?=ANY(pg_blocking_pids(pid)))
+                    """, Boolean.class, blocker))) return;
+            try { Thread.sleep(20); }
+            catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); throw new IllegalStateException(interrupted); }
+        }
+        throw new AssertionError("Financial command did not reach the held farm lock");
+    }
     private void due() {
         jdbc.update("UPDATE subscription_payment_recovery SET next_attempt_at=now()-interval '1 second' "
                 + "WHERE subscription_order_id=?", order);

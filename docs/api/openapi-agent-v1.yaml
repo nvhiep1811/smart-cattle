@@ -158,6 +158,37 @@ paths:
         '429': {$ref: '#/components/responses/Error'}
         '503': {$ref: '#/components/responses/Error'}
   /agent/conversations/{id}/messages:
+    get:
+      tags: [Agent]
+      operationId: listAgentConversationMessages
+      summary: Page through own historical messages in the selected farm
+      description: |
+        Page 0 contains the newest messages; each page is returned chronologically.
+        Selection is createdAt DESC, id DESC before reversing the bounded page, including timestamp ties.
+        Default size 20, maximum 100 (the conversation capacity). Existing GET conversation keeps its latest-20 window.
+        Requires current active farm membership and creator ownership; another creator or unknown conversation is 404.
+        Every returned protected READ/ADVICE snapshot is reauthorized against current sources, exactly as GET conversation;
+        one inaccessible source makes the whole requested page 403. Existing read-data minimization is retained.
+        No model invocation, quota admission, write-admission or commercial capability check; no mutation.
+        Pagination describes the current read snapshot, not an immutable cursor across concurrent new exchanges.
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/ConversationId'
+        - $ref: './openapi-core-v1.yaml#/components/parameters/Page'
+        - name: size
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        '200':
+          description: Bounded message page; an owned empty conversation returns an empty page.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MessagePageEnvelope'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
     post:
       tags: [Agent]
       operationId: sendAgentMessage
@@ -923,6 +954,20 @@ components:
               required: [items, page]
               properties:
                 items: {type: array, items: {$ref: '#/components/schemas/ProposalSummary'}}
+                page: {$ref: '#/components/schemas/PageMetadata'}
+    MessagePageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [items, page]
+              properties:
+                items:
+                  type: array
+                  maxItems: 100
+                  items: {$ref: '#/components/schemas/Message'}
                 page: {$ref: '#/components/schemas/PageMetadata'}
     MessageEnvelope:
       allOf:

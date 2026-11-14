@@ -81,6 +81,17 @@ public class AgentConversationService {
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public PageResponse<Message> messages(UUID farmId, UUID id, int page, int size) {
+        UUID actor = user(farmId);
+        // Conversation capacity is 100; keep the shared 50-item paging policy unchanged elsewhere.
+        if (page < 0 || size < 1 || size > 100) throw new AppException(ErrorCode.INVALID_INPUT);
+        conversations.requireOwned(farmId, actor, id);
+        List<Message> rows = conversations.listMessages(farmId, actor, id, size, (long) page * size);
+        adviceSources.requireHistoryVisible(farmId, actor, rows);
+        return PageResponse.of(rows, page, size, conversations.countMessages(farmId, actor, id));
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PageResponse<ConversationSummary> list(UUID farmId, int page, int size) {
         UUID actor = user(farmId);
         PageResponse.validate(page, size);

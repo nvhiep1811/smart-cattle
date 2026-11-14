@@ -134,13 +134,6 @@ public class FarmWorkerProfileRepository {
                 """, Date.valueOf(leftOn), reason.name(), note, membershipId);
     }
 
-    public void clearLeft(UUID membershipId) {
-        jdbc.update("""
-                UPDATE farm_worker_profiles SET left_on=NULL,leave_reason=NULL,leave_note=NULL,updated_at=now()
-                WHERE membership_id=?
-                """, membershipId);
-    }
-
     public boolean hasLeft(UUID membershipId) {
         return Boolean.TRUE.equals(jdbc.queryForObject("""
                 SELECT EXISTS(SELECT 1 FROM farm_worker_profiles WHERE membership_id=? AND left_on IS NOT NULL)
@@ -168,12 +161,6 @@ public class FarmWorkerProfileRepository {
                 UPDATE sync_devices SET status='REVOKED',updated_at=CURRENT_TIMESTAMP
                 WHERE farm_membership_id=? AND status='ACTIVE'
                 """, membershipId);
-    }
-
-    public boolean hasOtherActiveMembership(UUID userId, UUID membershipId) {
-        return Boolean.TRUE.equals(jdbc.queryForObject("""
-                SELECT EXISTS(SELECT 1 FROM farm_memberships WHERE user_id=? AND id<>? AND status='ACTIVE')
-                """, Boolean.class, userId, membershipId));
     }
 
     /** Open standalone tasks, oldest first, as (id, version). */

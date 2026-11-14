@@ -197,6 +197,27 @@ public class FeedService {
             var row=repo.getFeedLog(farm,id);sync.feedLog(actor,row);return row;
         });
     }
+    /** Owner-only historical correction. The cancelled source and all work chronology stay untouched. */
+    @Transactional public FeedLog replaceLog(UUID farm,UUID predecessor,String key,ReplaceRequest r) {
+        return guard.execute(farm,true,"POST","/daily-feed-logs/"+predecessor+"/replace",key,r,FeedLog.class,()->{
+            UUID actor=guard.authorize(farm,true);
+            var old=repo.getFeedLog(farm,predecessor);
+            valid(r!=null&&r.actualQuantity()!=null&&r.actualQuantity().signum()>0,"Positive actualQuantity is required");
+            valid(r.reason()!=null&&!r.reason().isBlank()&&r.reason().length()<=1000,"reason (1..1000) is required");
+            available(old.status().equals("VOIDED")&&old.scheduleId()!=null&&old.occurrenceAt()!=null,
+                    "Only a voided scheduled actual can be replaced");
+            policy.actual(r.fedAt());
+            valid(!r.fedAt().isBefore(old.occurrenceAt()),"Result cannot precede occurrence");
+            UUID id=UUID.randomUUID();
+            feeds.insertReplacement(farm,predecessor,id,actor,r);
+            repo.audit(farm,actor,"REPLACE",FEED_LOG,id,"Replaces "+predecessor+": "+r.reason().strip());
+            expenses.feed(farm,id,actor);
+            confirmations.invalidate(farm,old.productionBatchId(),old.fedAt());
+            if(!old.fedAt().equals(r.fedAt()))confirmations.invalidate(farm,old.productionBatchId(),r.fedAt());
+            var row=repo.getFeedLog(farm,id);sync.feedLog(actor,row);return row;
+        });
+    }
+
     @Transactional(readOnly=true) public PageResponse<FeedType> types(UUID farm,int page,int size) {
         guard.authorize(farm,false);return repo.listFeedTypes(farm,page,size);
     }
