@@ -35,7 +35,7 @@ The history endpoint itself adds no table. Its integrated query depends on the e
 
 V155 event-resolution records are included explicitly: only `REFUND_RECORDED` creates a refund row; latest resolution state is metadata on its provider-event row. This includes partial-transfer refunds without combining incoming transfers into a fabricated full payment. The API does not create refund/credit policy or expand credit to PURCHASE/RENEW.
 
-## Verification handoff to main
+## Verification and FE handoff
 
 Owned files (relative to this isolated worktree):
 
@@ -79,6 +79,8 @@ Contract class: `com.smartcattle.core_service.contract.PaymentHistoryOpenApiCont
 1. `historyIsIndexedAuthenticatedReadOnlyAndDocumentsAllFilters`
 2. `historySchemaMatchesNarrowDtoWithoutProviderOrInternalPayloads`
 
-Tests were written before production, use real HTTP/JWT/SQL with the existing `AgentQuotaTestSchema` dedicated-database guard, and synthetic financial evidence only. Main's `tmp/audit-behavioral-red.log` confirms RED: 12 tests, 12 assertion failures (missing route returned 404), zero errors. Production was added after that run. `tmp/audit-batch-5.log` confirms all 12 history integration tests passed; both OpenAPI tests passed in `tmp/audit-role-metadata-red.log` (that batch intentionally failed on a separate pre-implementation role-table regression). Full Core, provider/FE acceptance and production-scale query performance remain unverified.
+Tests were written before production, use real HTTP/JWT/SQL with the existing `AgentQuotaTestSchema` dedicated-database guard, and synthetic financial evidence only. The initial RED run had 12 assertion failures for the missing route and zero errors. Final integrated acceptance on 2026-11-14 passed: 4,634 Core tests, zero failures/errors, 20 conditional skips; packaging passed, and the packaged attachment-validator test subsequently passed separately. The remaining 19 conditional skips are not acceptance evidence for live providers, production restore, workload or FE integration. Detailed local evidence is retained in `tmp/audit-full-core-acceptance.log` and is intentionally not part of the contract deliverable.
+
+For FE integration, apply the complete migrations through V157 and rebuild the matching Core version. Read the paginated history route directly; no per-order fan-out is needed. Keep open orders on the existing orders endpoint. Use the kind/status enums in the OpenAPI rather than guessing financial success from a positive amount. This release does not issue invoices. FE end-to-end acceptance and production query performance remain separate checks.
 
 GitNexus limitation: the registered `smart-cattle` index points at canonical commit `6a65fdd`, not this worktree's `f21714d`. Query/context/impact were requested; `FarmBillingAccess` was not found and impact returned UNKNOWN, not a safety proof. No existing Java production symbols are edited. Source callers used as patterns: `SubscriptionReadService.active` and `SubscriptionOrderService.list` call FarmBillingAccess; the new dedicated service/controller do not alter settlement, lock order, audit, idempotency or Sync paths. Canonical index was not rebuilt or modified.
