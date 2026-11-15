@@ -162,6 +162,8 @@ public final class RoutingAiGateway implements AiGateway, AutoCloseable {
         try {
             workers.execute(() -> {
                 PreparedCall call = null;
+                T decoded = null;
+                Throwable failure = null;
                 try {
                     call = provider.prepare(context, selected, request); prepared.set(call);
                     var finished = logical.get();
@@ -172,11 +174,20 @@ public final class RoutingAiGateway implements AiGateway, AutoCloseable {
                     catch (RuntimeException ignored) { /* Telemetry never controls provider dispatch. */ }
                     GenerationOutput result = Objects.requireNonNull(call.callBefore(physicalDeadline));
                     output.set(result);
-                    future.complete(Objects.requireNonNull(decode.apply(result)));
-                } catch (RuntimeException error) {
-                    future.completeExceptionally(error);
+                    decoded = Objects.requireNonNull(decode.apply(result));
+                } catch (RuntimeException | Error error) {
+                    failure = error;
                 } finally {
-                    try { if (call != null) call.close(); } finally { guard.bulkhead().onComplete(); }
+                    try {
+                        if (call != null) call.close();
+                    } catch (RuntimeException | Error closeError) {
+                        if (failure == null) failure = closeError;
+                    } finally {
+                        // Release bulkhead slot before waking caller so immediate back-to-back retries do not race.
+                        guard.bulkhead().onComplete();
+                        if (failure != null) future.completeExceptionally(failure);
+                        else future.complete(decoded);
+                    }
                 }
             });
         } catch (RejectedExecutionException error) {

@@ -3,6 +3,7 @@ package com.smartcattle.core_service.integration.fieldrequest;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartcattle.core_service.domain.fieldrequest.service.FieldRequestNotificationPublisher;
+import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -37,6 +38,7 @@ class FieldRequestIntegrationTest {
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
     @Autowired FieldRequestNotificationPublisher notifications;
+    @Autowired OperationsClock clock;
 
     record Actor(UUID user, UUID farm, UUID member, String token) { }
 
@@ -178,8 +180,8 @@ class FieldRequestIntegrationTest {
         assertThat(send(other, get("/field-requests"), Map.of(), 200).at("/page/totalElements").asLong()).isZero();
         send(other, get("/field-requests/" + id), Map.of(), 404);
 
-        String start = LocalDateTime.now().plusDays(1).truncatedTo(ChronoUnit.HOURS).toString();
-        String end = LocalDateTime.now().plusDays(1).truncatedTo(ChronoUnit.HOURS).plusMinutes(30).toString();
+        String start = clock.now().plusDays(1).truncatedTo(ChronoUnit.HOURS).toString();
+        String end = clock.now().plusDays(1).truncatedTo(ChronoUnit.HOURS).plusMinutes(30).toString();
         Map<String, Object> assign = Map.of("expectedVersion", 0, "assignedMembershipId", worker.member(), "scheduledAt", start, "busyUntil", end, "note", "Để gần máng");
         send(worker, post("/field-requests/" + id + "/assign"), assign, 403);
         send(owner, post("/field-requests/" + id + "/assign"), Map.of("expectedVersion", 7, "assignedMembershipId", worker.member(), "scheduledAt", start, "busyUntil", end), 409);
@@ -211,7 +213,7 @@ class FieldRequestIntegrationTest {
         var worker = worker(owner);
         UUID a = barn(owner, "A"), b = barn(owner, "B"), cow = cow(owner, a);
         UUID id = UUID.fromString(send(worker, post("/field-requests"), move("CATTLE_MOVE", cow, b), 201).path("id").asText());
-        LocalDateTime start = LocalDateTime.now().plusDays(1).truncatedTo(ChronoUnit.HOURS);
+        LocalDateTime start = clock.now().plusDays(1).truncatedTo(ChronoUnit.HOURS);
         JsonNode assigned = send(owner, post("/field-requests/" + id + "/assign"), Map.of("expectedVersion", 0,
                 "assignedMembershipId", worker.member(), "scheduledAt", start.toString(), "busyUntil", start.plusHours(1).toString()), 200);
         UUID task = UUID.fromString(assigned.path("workTaskId").asText());
@@ -221,7 +223,7 @@ class FieldRequestIntegrationTest {
         int noticesBefore = notices(worker.user());
         int auditsBefore = jdbc.queryForObject("select count(*) from cattle_audit_logs where farm_id=?", Integer.class, owner.farm());
         Map<String, Object> record = new HashMap<>(Map.of("expectedVersion", 1));
-        if (explicitTime) record.put("movedAt", LocalDateTime.now().minusHours(1).truncatedTo(ChronoUnit.SECONDS).toString());
+        if (explicitTime) record.put("movedAt", clock.now().minusHours(1).truncatedTo(ChronoUnit.SECONDS).toString());
 
         send(owner, post("/field-requests/" + id + "/record"), record, 409);
 
@@ -241,13 +243,13 @@ class FieldRequestIntegrationTest {
         var worker = worker(owner);
         UUID a = barn(owner, "A"), b = barn(owner, "B"), cow = cow(owner, a);
         UUID id = UUID.fromString(send(worker, post("/field-requests"), move("CATTLE_MOVE", cow, b), 201).path("id").asText());
-        LocalDateTime start = LocalDateTime.now().plusDays(1).truncatedTo(ChronoUnit.HOURS);
+        LocalDateTime start = clock.now().plusDays(1).truncatedTo(ChronoUnit.HOURS);
         JsonNode assigned = send(owner, post("/field-requests/" + id + "/assign"), Map.of("expectedVersion", 0,
                 "assignedMembershipId", worker.member(), "scheduledAt", start.toString(), "busyUntil", start.plusHours(1).toString()), 200);
         UUID task = UUID.fromString(assigned.path("workTaskId").asText());
         send(worker, post("/work-tasks/" + task + "/start"), Map.of("expectedVersion", 0), 200);
         send(worker, post("/work-tasks/" + task + "/complete"), Map.of("expectedVersion", 1, "result", "Moved"), 200);
-        LocalDateTime movedAt = LocalDateTime.now().minusHours(1).truncatedTo(ChronoUnit.SECONDS);
+        LocalDateTime movedAt = clock.now().minusHours(1).truncatedTo(ChronoUnit.SECONDS);
         String key = UUID.randomUUID().toString();
         JsonNode first = null;
         for (int attempt = 0; attempt < 2; attempt++) {
@@ -275,15 +277,15 @@ class FieldRequestIntegrationTest {
         var foreign = owner();
         UUID a = barn(owner, "A"), iso = barn(owner, "Cách ly"), cow = cow(owner, a);
 
-        LocalDateTime movedAt = LocalDateTime.now().minusHours(2).truncatedTo(ChronoUnit.MINUTES);
+        LocalDateTime movedAt = clock.now().minusHours(2).truncatedTo(ChronoUnit.MINUTES);
         Map<String, Object> emergency = move("ISOLATION", cow, iso);
         emergency.put("urgency", "URGENT");
-        emergency.put("alreadyMovedAt", LocalDateTime.now().plusHours(1).toString());
+        emergency.put("alreadyMovedAt", clock.now().plusHours(1).toString());
         send(worker, post("/field-requests"), emergency, 400);
         emergency.put("alreadyMovedAt", movedAt.toString());
         UUID id = UUID.fromString(send(worker, post("/field-requests"), emergency, 201).path("id").asText());
         send(owner, post("/field-requests/" + id + "/assign"), Map.of("expectedVersion", 0, "assignedMembershipId", worker.member(),
-                "scheduledAt", LocalDateTime.now().plusDays(1).toString(), "busyUntil", LocalDateTime.now().plusDays(1).plusHours(1).toString()), 409);
+                "scheduledAt", clock.now().plusDays(1).toString(), "busyUntil", clock.now().plusDays(1).plusHours(1).toString()), 409);
         JsonNode confirmed = send(owner, post("/field-requests/" + id + "/record"), Map.of("expectedVersion", 0), 200);
         assertThat(confirmed.path("decision").asText()).isEqualTo("RECORD");
         assertThat(jdbc.queryForObject("select moved_at from cattle_movement_records where cattle_id=?", java.sql.Timestamp.class, cow).toLocalDateTime())

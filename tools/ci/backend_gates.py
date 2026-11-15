@@ -1,10 +1,57 @@
 """Repeatable, provider-free backend gates. No .env loading or Docker provisioning."""
 
 import argparse
+import hashlib
+import heapq
+import json
 import os
 from pathlib import Path
+import re
+import shutil
+import struct
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
+
+
+SUREFIRE_TEST_CLASS_PATTERN = re.compile(r'^(Test.*|.*Test|.*Tests|.*TestCase)\.class$')
+CLASS_ACC_NON_CONCRETE = 0x0200 | 0x0400 | 0x2000 | 0x4000 | 0x8000
+INTEGRATION_PREFIX = 'com/smartcattle/core_service/integration/'
+PACKAGE_ESTIMATED_SECONDS = {
+    'com/smartcattle/core_service/integration/agent/': 19.0,
+    'com/smartcattle/core_service/integration/ai_settings/': 22.0,
+    'com/smartcattle/core_service/integration/subscription/': 12.5,
+    'com/smartcattle/core_service/integration/business_tool/': 16.5,
+    'com/smartcattle/core_service/integration/fieldrequest/': 14.0,
+    'com/smartcattle/core_service/integration/sales/': 15.5,
+    'com/smartcattle/core_service/integration/farm/': 13.5,
+    'com/smartcattle/core_service/integration/mcp/': 12.0,
+    'com/smartcattle/core_service/integration/diagnosis/': 11.5,
+    'com/smartcattle/core_service/integration/notifications/': 10.0,
+    'com/smartcattle/core_service/integration/operations/': 7.0,
+    'com/smartcattle/core_service/integration/auth/': 8.5,
+    'com/smartcattle/core_service/integration/cattle/': 7.5,
+    'com/smartcattle/core_service/integration/attachment/': 6.0,
+    'com/smartcattle/core_service/integration/reporting/': 6.0,
+    'com/smartcattle/core_service/integration/foundation/': 5.8,
+    'com/smartcattle/core_service/integration/communication/': 5.5,
+    'com/smartcattle/core_service/integration/catalog/': 4.8,
+    'com/smartcattle/core_service/integration/retention/': 4.2,
+    'com/smartcattle/core_service/integration/support/': 3.9,
+    'com/smartcattle/core_service/integration/sync/': 3.5,
+    'com/smartcattle/core_service/integration/ai/': 3.3,
+    'com/smartcattle/core_service/integration/platform/': 2.9,
+    'com/smartcattle/core_service/integration/email/': 1.7,
+}
+CLASS_ESTIMATED_SECONDS = {
+    'com/smartcattle/core_service/integration/subscription/LegacyEntitlementCoverageIntegrationTest.class': 158.0,
+    'com/smartcattle/core_service/integration/agent/AgentDelegatedDraftIntegrationTest.class': 103.0,
+    'com/smartcattle/core_service/integration/mcp/McpSessionHttpsSdkIntegrationTest.class': 63.0,
+    'com/smartcattle/core_service/integration/subscription/AiMonthlyPolicyIntegrationTest.class': 57.0,
+    'com/smartcattle/core_service/integration/ai_settings/FarmAiCredentialRewrapIntegrationTest.class': 56.0,
+    'com/smartcattle/core_service/integration/operations/work/WorkTimeAvailabilityBatchIntegrationTest.class': 52.0,
+    'com/smartcattle/core_service/integration/attachment/AttachmentCrashRecoveryIntegrationTest.class': 52.0,
+}
 
 
 def test_environment(inherited, postgres_port=55432, test_credentials=None):
@@ -48,15 +95,440 @@ def test_environment(inherited, postgres_port=55432, test_credentials=None):
     return environment
 
 
-def plan(gate, root):
+def core_maven_command(core):
+    """Return base Maven wrapper command with live provider opt-ins disabled."""
+    maven = ([str(core / 'mvnw.cmd')] if os.name == 'nt' else ['sh', './mvnw'])
+    return maven + [
+        '-B', '-ntp', '-Dspring.config.import=',
+        '-Dgemini.smoke.enabled=false', '-Dai.provider.e2e.enabled=false',
+        '-Dfarm.workload.enabled=false', '-Dattachments.live=false',
+        '-Dattachments.gateway.live=false', '-Dvision.scope.live=false',
+        '-Dphase1c.demo=false', '-Dsync.retention.benchmark=false',
+    ]
+
+
+def _read_class_access_flags(class_path):
+    """Parse JVM access_flags from a compiled .class file using stdlib only."""
+    data = class_path.read_bytes()
+    if len(data) < 10 or data[:4] != b'\xca\xfe\xba\xbe':
+        raise ValueError(f'Invalid classfile magic in {class_path}')
+    cp_count = struct.unpack_from('>H', data, 8)[0]
+    offset = 10
+    index = 1
+    while index < cp_count:
+        tag = data[offset]
+        offset += 1
+        if tag == 1:  # CONSTANT_Utf8
+            length = struct.unpack_from('>H', data, offset)[0]
+            offset += 2 + length
+        elif tag in (3, 4, 9, 10, 11, 12, 17, 18):
+            offset += 4
+        elif tag in (5, 6):  # Long / Double occupy two constant-pool slots
+            offset += 8
+            index += 1
+        elif tag in (7, 8, 16, 19, 20):
+            offset += 2
+        elif tag == 15:
+            offset += 3
+        else:
+            raise ValueError(f'Unsupported constant pool tag {tag} in {class_path}')
+        index += 1
+    if offset + 2 > len(data):
+        raise ValueError(f'Truncated classfile header in {class_path}')
+    return struct.unpack_from('>H', data, offset)[0]
+
+
+def class_path_to_fqcn(relative_class_path):
+    """Convert POSIX relative .class path to Java binary FQCN."""
+    if not relative_class_path.endswith('.class'):
+        raise ValueError(f'Expected .class entry, got: {relative_class_path}')
+    return relative_class_path[:-6].replace('/', '.')
+
+
+def discover_compiled_test_classes(test_classes_dir):
+    """Discover all concrete top-level compiled Surefire test classes under test-classes."""
+    root = Path(test_classes_dir)
+    if not root.is_dir():
+        raise ValueError(f'Missing compiled test-classes directory: {root}')
+    discovered = []
+    for path in root.rglob('*.class'):
+        if '$' in path.name or not SUREFIRE_TEST_CLASS_PATTERN.match(path.name):
+            continue
+        flags = _read_class_access_flags(path)
+        if flags & CLASS_ACC_NON_CONCRETE:
+            continue
+        discovered.append(path.relative_to(root).as_posix())
+    discovered.sort()
+    if not discovered:
+        raise ValueError(f'No concrete Surefire test classes compiled under {root}')
+    return discovered
+
+
+def _estimated_class_seconds(relative_class_path):
+    if relative_class_path in CLASS_ESTIMATED_SECONDS:
+        return CLASS_ESTIMATED_SECONDS[relative_class_path]
+    for prefix, weight in PACKAGE_ESTIMATED_SECONDS.items():
+        if relative_class_path.startswith(prefix):
+            return weight
+    return 10.0
+
+
+def compute_universe_sha256(compiled_classes):
+    """Return stable SHA-256 digest of the sorted compiled test class universe."""
+    payload = '\n'.join(sorted(compiled_classes)).encode('utf-8')
+    return hashlib.sha256(payload).hexdigest()
+
+
+def partition_core_classes(compiled_classes, integration_shards=4, require_non_empty=True):
+    """Partition compiled concrete test classes into fast lane + balanced integration shards."""
+    if integration_shards < 1:
+        raise ValueError('integration_shards must be >= 1')
+    normalized = sorted(compiled_classes)
+    if len(set(normalized)) != len(normalized):
+        raise ValueError('Duplicate class entries in compiled universe')
+    for entry in normalized:
+        if not entry.endswith('.class') or not entry.strip():
+            raise ValueError(f'Invalid compiled class entry: {entry!r}')
+
+    fast = [entry for entry in normalized if not entry.startswith(INTEGRATION_PREFIX)]
+    integration = [entry for entry in normalized if entry.startswith(INTEGRATION_PREFIX)]
+
+    heap = [(0.0, shard_idx) for shard_idx in range(1, integration_shards + 1)]
+    heapq.heapify(heap)
+    buckets = {f'shard-{shard_idx}': [] for shard_idx in range(1, integration_shards + 1)}
+    weighted = sorted(integration, key=lambda item: (-_estimated_class_seconds(item), item))
+    for entry in weighted:
+        load, shard_idx = heapq.heappop(heap)
+        buckets[f'shard-{shard_idx}'].append(entry)
+        heapq.heappush(heap, (load + _estimated_class_seconds(entry), shard_idx))
+
+    partition = {'fast': sorted(fast)}
+    for shard_idx in range(1, integration_shards + 1):
+        key = f'shard-{shard_idx}'
+        partition[key] = sorted(buckets[key])
+
+    if require_non_empty:
+        empty_lanes = [lane for lane, items in partition.items() if not items]
+        if empty_lanes:
+            raise ValueError(f'Empty core test partition lane(s): {empty_lanes}')
+    return partition
+
+
+def validate_manifest_file(manifest_path, test_classes_dir):
+    """Validate manifest existence, uniqueness, non-emptiness, and compiled class targets."""
+    manifest = Path(manifest_path)
+    root = Path(test_classes_dir)
+    if not manifest.is_file():
+        raise ValueError(f'Missing Surefire manifest file: {manifest}')
+    raw_lines = manifest.read_text(encoding='utf-8').splitlines()
+    entries = [line.strip() for line in raw_lines if line.strip() and not line.strip().startswith('#')]
+    if not entries:
+        raise ValueError(f'Surefire manifest is empty: {manifest}')
+    if len(entries) != len(raw_lines):
+        raise ValueError(f'Unexpected blank or comment line in generated manifest: {manifest}')
+    if len(set(entries)) != len(entries):
+        raise ValueError(f'Duplicate entries in manifest: {manifest}')
+    for entry in entries:
+        if '*' in entry or '?' in entry or not entry.endswith('.class'):
+            raise ValueError(f'Invalid manifest pattern (must be explicit .class path): {entry!r}')
+        target_class = root / entry
+        if not target_class.is_file():
+            raise ValueError(f'Manifest entry missing from {root}: {entry}')
+        if _read_class_access_flags(target_class) & CLASS_ACC_NON_CONCRETE:
+            raise ValueError(f'Manifest entry is not a concrete class: {entry}')
+    return entries
+
+
+def prepare_lane_manifest(test_classes_dir, output_dir, lane, integration_shards=4):
+    """Discover compiled classes, partition deterministically, and write validated manifest."""
+    expected_lanes = ['fast', *(f'shard-{idx}' for idx in range(1, integration_shards + 1))]
+    if lane not in expected_lanes:
+        raise ValueError(f'Unknown lane {lane!r}; expected one of {expected_lanes}')
+
+    universe = discover_compiled_test_classes(test_classes_dir)
+    partition = partition_core_classes(universe, integration_shards=integration_shards, require_non_empty=True)
+    lane_classes = partition[lane]
+
+    out = Path(output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    receipt_path = out / f'receipt-{lane}.json'
+    if receipt_path.exists():
+        receipt_path.unlink()
+
+    manifest_path = out / f'manifest-{lane}.txt'
+    manifest_text = '\n'.join(lane_classes) + '\n'
+    manifest_path.write_text(manifest_text, encoding='utf-8')
+    validated = validate_manifest_file(manifest_path, test_classes_dir)
+    if validated != lane_classes:
+        raise ValueError('Manifest roundtrip mismatch')
+
+    return {
+        'lane': lane,
+        'integration_shards': integration_shards,
+        'manifest_path': manifest_path,
+        'manifest_sha256': hashlib.sha256(manifest_text.encode('utf-8')).hexdigest(),
+        'universe_classes': universe,
+        'universe_sha256': compute_universe_sha256(universe),
+        'expected_classes': lane_classes,
+    }
+
+
+def parse_surefire_reports(reports_dir):
+    """Parse all TEST-*.xml reports into a class-keyed summary dict."""
+    reports = Path(reports_dir)
+    if not reports.is_dir():
+        raise ValueError(f'Missing Surefire reports directory: {reports}')
+    xml_files = sorted(reports.glob('TEST-*.xml'))
+    if not xml_files:
+        raise ValueError(f'No Surefire XML reports produced in {reports}')
+    suites = {}
+    for xml_file in xml_files:
+        root = ET.parse(xml_file).getroot()
+        name = root.attrib.get('name', '').strip()
+        if not name:
+            raise ValueError(f'Missing testsuite name in {xml_file}')
+        if name in suites:
+            raise ValueError(f'Duplicate testsuite report for {name}')
+        tests = int(root.attrib['tests'])
+        errors = int(root.attrib['errors'])
+        failures = int(root.attrib['failures'])
+        skipped = int(root.attrib.get('skipped', '0'))
+        suites[name] = {
+            'xml_file': xml_file.name,
+            'tests': tests,
+            'errors': errors,
+            'failures': failures,
+            'skipped': skipped,
+        }
+    return suites
+
+
+def verify_lane_reports(reports_dir, prepared, output_dir, maven_exit_code=0, git_sha=None):
+    """Verify executed Surefire XML reports match manifest exactly and write receipt JSON."""
+    expected_fqcns = [class_path_to_fqcn(item) for item in prepared['expected_classes']]
+    expected_set = set(expected_fqcns)
+    suites = {}
+    parse_error = None
+    try:
+        suites = parse_surefire_reports(reports_dir)
+    except (ValueError, ET.ParseError, KeyError) as exc:
+        parse_error = str(exc)
+
+    actual_set = set(suites)
+    missing = sorted(expected_set - actual_set)
+    extra = sorted(actual_set - expected_set)
+    zero_test_suites = sorted(name for name, meta in suites.items() if meta['tests'] <= 0)
+    failing_suites = sorted(
+        name for name, meta in suites.items() if meta['errors'] > 0 or meta['failures'] > 0
+    )
+    tests_total = sum(meta['tests'] for meta in suites.values())
+    errors_total = sum(meta['errors'] for meta in suites.values())
+    failures_total = sum(meta['failures'] for meta in suites.values())
+    skipped_total = sum(meta['skipped'] for meta in suites.values())
+
+    verified_complete = (
+        parse_error is None
+        and maven_exit_code == 0
+        and not missing
+        and not extra
+        and not zero_test_suites
+        and not failing_suites
+        and tests_total > 0
+    )
+
+    receipt = {
+        'schema_version': 1,
+        'lane': prepared['lane'],
+        'integration_shards': prepared['integration_shards'],
+        'git_sha': git_sha or '',
+        'maven_exit_code': maven_exit_code,
+        'universe_sha256': prepared['universe_sha256'],
+        'universe_classes_count': len(prepared['universe_classes']),
+        'universe_classes': prepared['universe_classes'],
+        'manifest_sha256': prepared['manifest_sha256'],
+        'expected_fqcns': expected_fqcns,
+        'actual_fqcns': sorted(actual_set),
+        'missing_fqcns': missing,
+        'extra_fqcns': extra,
+        'zero_test_suites': zero_test_suites,
+        'failing_suites': failing_suites,
+        'tests_total': tests_total,
+        'errors_total': errors_total,
+        'failures_total': failures_total,
+        'skipped_total': skipped_total,
+        'parse_error': parse_error,
+        'verified_complete': verified_complete,
+    }
+    out = Path(output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    receipt_path = out / f"receipt-{prepared['lane']}.json"
+    receipt_path.write_text(json.dumps(receipt, indent=2) + '\n', encoding='utf-8')
+    return receipt
+
+
+def _locate_lane_evidence(evidence_root, lane):
+    """Locate receipt JSON, manifest TXT, and surefire XML directory for one lane."""
+    root = Path(evidence_root)
+    receipt_name = f'receipt-{lane}.json'
+    manifest_name = f'manifest-{lane}.txt'
+    receipt_matches = sorted(root.rglob(receipt_name))
+    manifest_matches = sorted(root.rglob(manifest_name))
+    if len(receipt_matches) != 1:
+        raise ValueError(f'Expected exactly 1 {receipt_name} under {root}, found {len(receipt_matches)}')
+    if len(manifest_matches) != 1:
+        raise ValueError(f'Expected exactly 1 {manifest_name} under {root}, found {len(manifest_matches)}')
+    receipt_path = receipt_matches[0]
+    manifest_path = manifest_matches[0]
+    # Artifact upload stores ci-sharding/ and surefire-reports/ as siblings under the lane folder
+    # (or directly in evidence_root/target during local runs).
+    lane_root = receipt_path.parent
+    candidate_reports = [
+        lane_root / 'surefire-reports',
+        lane_root.parent / 'surefire-reports',
+        receipt_path.parents[1] / 'surefire-reports' if len(receipt_path.parents) > 1 else lane_root / 'surefire-reports',
+    ]
+    reports_dir = next((path for path in candidate_reports if path.is_dir() and any(path.glob('TEST-*.xml'))), None)
+    if reports_dir is None:
+        raise ValueError(f'Missing Surefire XML reports for lane {lane} near {receipt_path}')
+    return receipt_path, manifest_path, reports_dir
+
+
+def verify_core_evidence(evidence_dir, integration_shards=4, require_git_sha=None):
+    """Cross-verify all lane receipts, manifests, and raw Surefire XMLs for 100% class completeness."""
+    expected_lanes = ['fast', *(f'shard-{idx}' for idx in range(1, integration_shards + 1))]
+    universe_sha = None
+    expected_universe = None
+    seen_fqcns = {}
+    total_tests = 0
+    total_skipped = 0
+    lane_summaries = {}
+
+    for lane in expected_lanes:
+        receipt_path, manifest_path, reports_dir = _locate_lane_evidence(evidence_dir, lane)
+        receipt = json.loads(receipt_path.read_text(encoding='utf-8'))
+        if receipt.get('lane') != lane or not receipt.get('verified_complete'):
+            raise ValueError(f'Lane {lane} did not complete verification cleanly: {receipt.get("parse_error") or receipt.get("failing_suites")}')
+        if require_git_sha and receipt.get('git_sha') != require_git_sha:
+            raise ValueError(f'Lane {lane} git_sha mismatch: expected {require_git_sha}, got {receipt.get("git_sha")!r}')
+
+        manifest_text = manifest_path.read_text(encoding='utf-8')
+        manifest_sha = hashlib.sha256(manifest_text.encode('utf-8')).hexdigest()
+        if manifest_sha != receipt.get('manifest_sha256'):
+            raise ValueError(f'Manifest digest mismatch for lane {lane}')
+        manifest_entries = [line.strip() for line in manifest_text.splitlines() if line.strip()]
+        manifest_fqcns = [class_path_to_fqcn(item) for item in manifest_entries]
+        if not manifest_fqcns or len(set(manifest_fqcns)) != len(manifest_fqcns):
+            raise ValueError(f'Invalid or duplicate entries in manifest for lane {lane}')
+
+        suites = parse_surefire_reports(reports_dir)
+        xml_fqcns = set(suites)
+        if xml_fqcns != set(manifest_fqcns):
+            missing = sorted(set(manifest_fqcns) - xml_fqcns)
+            extra = sorted(xml_fqcns - set(manifest_fqcns))
+            raise ValueError(f'Lane {lane} XML mismatch against manifest (missing={missing}, extra={extra})')
+        for suite_name, meta in suites.items():
+            if meta['tests'] <= 0 or meta['errors'] != 0 or meta['failures'] != 0:
+                raise ValueError(f'Lane {lane} suite {suite_name} failed or ran 0 tests: {meta}')
+
+        lane_universe = sorted(receipt.get('universe_classes', []))
+        if not lane_universe or compute_universe_sha256(lane_universe) != receipt.get('universe_sha256'):
+            raise ValueError(f'Corrupt universe digest in receipt for lane {lane}')
+        if universe_sha is None:
+            universe_sha = receipt['universe_sha256']
+            expected_universe = {class_path_to_fqcn(item) for item in lane_universe}
+        elif receipt['universe_sha256'] != universe_sha or {class_path_to_fqcn(item) for item in lane_universe} != expected_universe:
+            raise ValueError(f'Lane {lane} compiled a different test universe than earlier lanes')
+
+        for fqcn in manifest_fqcns:
+            if fqcn in seen_fqcns:
+                raise ValueError(f'Duplicate test execution for {fqcn} in lanes {seen_fqcns[fqcn]} and {lane}')
+            seen_fqcns[fqcn] = lane
+
+        lane_tests = sum(meta['tests'] for meta in suites.values())
+        lane_skipped = sum(meta['skipped'] for meta in suites.values())
+        total_tests += lane_tests
+        total_skipped += lane_skipped
+        lane_summaries[lane] = {
+            'classes': len(manifest_fqcns),
+            'tests': lane_tests,
+            'skipped': lane_skipped,
+        }
+
+    actual_universe = set(seen_fqcns)
+    if actual_universe != expected_universe:
+        missing = sorted(expected_universe - actual_universe)
+        extra = sorted(actual_universe - expected_universe)
+        raise ValueError(f'Aggregated lanes do not match compiled universe (missing={missing}, extra={extra})')
+
+    return {
+        'status': 'PASS',
+        'git_sha': require_git_sha or '',
+        'universe_sha256': universe_sha,
+        'total_classes': len(actual_universe),
+        'total_tests': total_tests,
+        'total_skipped': total_skipped,
+        'lanes': lane_summaries,
+    }
+
+
+def run_core_lane(core_dir, environment, lane, integration_shards=4, git_sha=None):
+    """Compile cleanly, partition compiled classes, execute Surefire with includesFile, and verify XML reports."""
+    core = Path(core_dir)
+    target = core / 'target'
+    shutil.rmtree(target / 'surefire-reports', ignore_errors=True)
+    ci_dir = target / 'ci-sharding'
+    shutil.rmtree(ci_dir, ignore_errors=True)
+    maven = core_maven_command(core)
+
+    compile_cmd = maven + ['clean', 'test-compile']
+    print(f'Gate: Clean test-compile core-service for lane {lane}', flush=True)
+    compile_res = subprocess.run(compile_cmd, cwd=core, env=environment, check=False)
+    if compile_res.returncode:
+        return compile_res.returncode
+
+    prepared = prepare_lane_manifest(
+        target / 'test-classes', ci_dir, lane, integration_shards=integration_shards
+    )
+    manifest_abs = str(prepared['manifest_path'].resolve())
+    test_cmd = maven + [
+        f'-Dsurefire.includesFile={manifest_abs}',
+        '-DfailIfNoTests=true',
+        'test',
+    ]
+    print(
+        f'Gate: Execute Surefire lane {lane} ({len(prepared["expected_classes"])} classes)',
+        flush=True,
+    )
+    test_res = subprocess.run(test_cmd, cwd=core, env=environment, check=False)
+    receipt = verify_lane_reports(
+        target / 'surefire-reports',
+        prepared,
+        ci_dir,
+        maven_exit_code=test_res.returncode,
+        git_sha=git_sha,
+    )
+    print(
+        f'Lane {lane} receipt: verified={receipt["verified_complete"]} '
+        f'classes={len(receipt["actual_fqcns"])}/{len(receipt["expected_fqcns"])} '
+        f'tests={receipt["tests_total"]} skipped={receipt["skipped_total"]}',
+        flush=True,
+    )
+    if test_res.returncode:
+        return test_res.returncode
+    if not receipt['verified_complete']:
+        print(
+            f'Lane {lane} completeness failure: missing={receipt["missing_fqcns"]} '
+            f'extra={receipt["extra_fqcns"]} parse_error={receipt["parse_error"]}',
+            file=sys.stderr,
+        )
+        return 1
+    return 0
+
+
+def plan(gate, root, shard_index=None, shard_count=4):
     core, ai = root / 'services/core-service', root / 'services/ai-service'
     python = ai / '.venv' / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
-    maven = ([str(core / 'mvnw.cmd')] if os.name == 'nt' else ['sh', './mvnw'])
-    maven += ['-B', '-ntp', '-Dspring.config.import=',
-              '-Dgemini.smoke.enabled=false', '-Dai.provider.e2e.enabled=false',
-              '-Dfarm.workload.enabled=false', '-Dattachments.live=false',
-              '-Dattachments.gateway.live=false', '-Dvision.scope.live=false',
-              '-Dphase1c.demo=false', '-Dsync.retention.benchmark=false']
+    maven = core_maven_command(core)
     steps = []
 
     def add(name, command, cwd, **environment):
@@ -93,6 +565,22 @@ def plan(gate, root):
             maven + ['test'], core)
         add('Core executable and standalone attachment-validator artifacts',
             maven + ['-DskipTests', 'package'], core)
+    if gate == 'core-fast':
+        add('Core fast lane (clean test-compile, non-integration compiled classes with Surefire includesFile)',
+            maven + ['clean', 'test-compile', '&&', 'surefire(manifest-fast, -DfailIfNoTests=true)'], core)
+    if gate == 'core-shard':
+        lane = f'shard-{shard_index}'
+        add(f'Core integration {lane}/{shard_count} (clean test-compile, compiled classes with Surefire includesFile)',
+            maven + ['clean', 'test-compile', '&&', f'surefire(manifest-{lane}, -DfailIfNoTests=true)'], core)
+    if gate == 'core-package':
+        add('Core executable and standalone attachment-validator artifacts',
+            maven + ['-DskipTests', 'package'], core)
+        add('Verify Core bootable JAR and standalone attachment-validator JAR',
+            [sys.executable, '-c',
+             'import pathlib, sys; target = pathlib.Path("target"); '
+             'jars = ["core-service-0.0.1-SNAPSHOT.jar", "core-service-0.0.1-SNAPSHOT-attachment-validator.jar"]; '
+             'missing = [j for j in jars if not (target / j).is_file() or (target / j).stat().st_size == 0]; '
+             'sys.exit(f"Missing or empty JAR(s): {missing}" if missing else 0)'], core)
     if gate in ('ai', 'all'):
         add('AI locked test install', ['uv', 'sync', '--locked', '--no-dev', '--group', 'test', '--no-editable'], ai)
         add('AI full test suite including real ONNX and NumPy/Pillow quality checks',
@@ -132,11 +620,8 @@ def plan(gate, root):
             ['docker', 'build', '--file', str(gateway_dockerfile), '--target', 'gateway',
              '--tag', 'smartcattle-ci-gateway', str(root)], root)
         add('Gateway built-image nginx syntax and non-empty compiled assets (no external network)',
-            ['docker', 'run', '--rm', '--network', 'none', '--entrypoint', 'sh',
-             'smartcattle-ci-gateway', '-ec',
-             'nginx -t && test -s /usr/share/nginx/html/index.html && '
-             "test -n \"$(find /usr/share/nginx/html/assets -type f -name '*.js' -size +0c -print -quit)\" && "
-             "test -n \"$(find /usr/share/nginx/html/assets -type f -name '*.css' -size +0c -print -quit)\""], root)
+            [sys.executable, 'infrastructure/nginx/tests/gateway_smoke.py',
+             '--release-image', 'smartcattle-ci-gateway'], root)
         # The runtime harness deliberately never pulls; cache its pinned fixture
         # explicitly on the disposable hosted runner before owned-container tests.
         add('Pinned Nginx fixture image for provider-free gateway runtime tests',
@@ -170,31 +655,66 @@ def require_no_dotenv(root):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('gate', choices=('provider-free', 'mcp-ui', 'ml', 'api-contract', 'core', 'ai', 'contract', 'docker', 'all'))
+    parser.add_argument(
+        'gate',
+        choices=(
+            'provider-free', 'mcp-ui', 'ml', 'api-contract',
+            'core', 'core-fast', 'core-shard', 'core-package', 'verify-core-evidence',
+            'ai', 'contract', 'docker', 'all',
+        ),
+    )
     parser.add_argument('--dry-run', action='store_true', help='Print commands; execute nothing')
     parser.add_argument('--isolated-services', action='store_true',
                         help='Confirm dedicated loopback smartcattle_test and Redis :16379 are disposable')
     parser.add_argument('--postgres-port', type=int, choices=(55432, 15432), default=55432)
     parser.add_argument('--test-credentials-from-env', action='store_true',
                         help='Use only SMARTCATTLE_TEST_DB_USERNAME/PASSWORD with isolated-services acknowledgement')
+    parser.add_argument('--shard-index', type=int, default=None, help='1-based shard index for core-shard')
+    parser.add_argument('--shard-count', type=int, default=4, help='Total integration shard count')
+    parser.add_argument('--evidence-dir', type=Path, default=None, help='Artifact directory for verify-core-evidence')
+    parser.add_argument('--git-sha', default=None, help='Expected git SHA recorded in lane receipts')
     options = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
+    if options.shard_count < 1:
+        parser.error('--shard-count must be >= 1')
+    if options.gate == 'core-shard':
+        if options.shard_index is None or not (1 <= options.shard_index <= options.shard_count):
+            parser.error('--shard-index must be between 1 and --shard-count for core-shard')
+    if options.gate == 'verify-core-evidence' and options.evidence_dir is None:
+        parser.error('--evidence-dir is required for verify-core-evidence')
     if options.test_credentials_from_env and not options.isolated_services:
         parser.error('--test-credentials-from-env requires --isolated-services')
     if not options.dry_run:
-        if options.gate in ('core', 'all') and not options.isolated_services:
+        if options.gate in ('core', 'core-fast', 'core-shard', 'all') and not options.isolated_services:
             parser.error('Core writes test fixtures: --isolated-services is required. Never use devDB.')
         if options.gate in ('docker', 'all') and not (
             os.environ.get('GITHUB_ACTIONS') == 'true'
             and os.environ.get('RUNNER_ENVIRONMENT') == 'github-hosted'
         ):
             parser.error('Docker gates require a disposable GitHub-hosted runner; no local daemon mutations.')
-        if options.gate in ('core', 'contract', 'all'):
+        if options.gate in ('core', 'core-fast', 'core-shard', 'core-package', 'contract', 'all'):
             try:
                 require_no_dotenv(root)
             except ValueError as error:
                 parser.error(str(error))
-    steps = plan(options.gate, root)
+
+    if options.gate == 'verify-core-evidence':
+        if options.dry_run:
+            print(f'Verify core evidence in {options.evidence_dir} (shards={options.shard_count})')
+            return 0
+        try:
+            summary = verify_core_evidence(
+                options.evidence_dir,
+                integration_shards=options.shard_count,
+                require_git_sha=options.git_sha,
+            )
+        except ValueError as error:
+            print(f'Core completeness verification failed: {error}', file=sys.stderr)
+            return 1
+        print(json.dumps(summary, indent=2))
+        return 0
+
+    steps = plan(options.gate, root, shard_index=options.shard_index, shard_count=options.shard_count)
     if options.dry_run:
         for step in steps:
             print(f'{step["name"]}\n  cwd: {step["cwd"]}\n  command: {step["command"]}')
@@ -207,6 +727,16 @@ def main():
         environment = test_environment(os.environ, options.postgres_port, credentials)
     except ValueError as error:
         parser.error(str(error))
+
+    if options.gate in ('core-fast', 'core-shard'):
+        lane = 'fast' if options.gate == 'core-fast' else f'shard-{options.shard_index}'
+        return run_core_lane(
+            root / 'services/core-service',
+            environment,
+            lane,
+            integration_shards=options.shard_count,
+            git_sha=options.git_sha or os.environ.get('GITHUB_SHA'),
+        )
     return execute(steps, environment)
 
 

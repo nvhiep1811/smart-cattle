@@ -1,8 +1,10 @@
 """Safety and execution contracts for the backend gate runner (stdlib only)."""
 
 import importlib.util
+import json
 import os
 from pathlib import Path
+import struct
 import subprocess
 import sys
 import tempfile
@@ -222,17 +224,76 @@ class BackendGatesTest(unittest.TestCase):
                  '--target', 'gateway', '--tag', 'smartcattle-ci-gateway', str(root)]
         self.assertIn(build, commands)
         smoke = next((command for command in commands
-                      if command[:2] == ['docker', 'run']
-                      and 'smartcattle-ci-gateway' in command), None)
+                      if command[:2] == [sys.executable, 'infrastructure/nginx/tests/gateway_smoke.py']
+                      and '--release-image' in command), None)
         self.assertIsNotNone(smoke, 'Missing gateway release-artifact smoke')
-        self.assertEqual(smoke[:8], ['docker', 'run', '--rm', '--network', 'none',
-                                    '--entrypoint', 'sh', 'smartcattle-ci-gateway'])
-        self.assertIn('nginx -t', smoke[-1])
-        self.assertIn('test -s /usr/share/nginx/html/index.html', smoke[-1])
-        self.assertIn('/usr/share/nginx/html/assets', smoke[-1])
-        self.assertIn("-name '*.js'", smoke[-1])
-        self.assertIn("-name '*.css'", smoke[-1])
+        self.assertEqual(smoke, [sys.executable, 'infrastructure/nginx/tests/gateway_smoke.py',
+                                 '--release-image', 'smartcattle-ci-gateway'])
         self.assertLess(commands.index(build), commands.index(smoke))
+
+    def test_gateway_release_image_smoke_mounts_ephemeral_tls_certs_and_cleans_up(self):
+        smoke_path = Path(__file__).resolve().parents[3] / 'infrastructure/nginx/tests/gateway_smoke.py'
+        spec = importlib.util.spec_from_file_location('gateway_smoke', smoke_path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+
+        observed = []
+        created_cert_dirs = []
+        original_docker = module.docker
+        original_create = module.create_ephemeral_tls_material
+        try:
+            def capturing_create():
+                tls_dir, material, ca_file = original_create()
+                created_cert_dirs.append(material)
+                self.assertTrue((material / 'fullchain.pem').is_file())
+                self.assertTrue((material / 'privkey.pem').is_file())
+                return tls_dir, material, ca_file
+
+            module.create_ephemeral_tls_material = capturing_create
+            module.docker = lambda *args, check=True: observed.append(args)
+            module.smoke_release_image('smartcattle-ci-gateway')
+        finally:
+            module.docker = original_docker
+            module.create_ephemeral_tls_material = original_create
+
+        self.assertEqual(len(observed), 1)
+        args = observed[0]
+        self.assertEqual(args[:4], ('run', '--rm', '--network', 'none'))
+        self.assertEqual(args[4], '--mount')
+        self.assertTrue(args[5].endswith(',target=/run/gateway-certs,readonly'))
+        self.assertEqual(args[6:9], ('--entrypoint', 'sh', 'smartcattle-ci-gateway'))
+        self.assertIn('nginx -t', args[-1])
+        self.assertIn('test -s /usr/share/nginx/html/index.html', args[-1])
+        self.assertIn('/usr/share/nginx/html/assets', args[-1])
+        self.assertIn("-name '*.js'", args[-1])
+        self.assertIn("-name '*.css'", args[-1])
+        self.assertEqual(len(created_cert_dirs), 1)
+        self.assertFalse(created_cert_dirs[0].exists())
+
+    def test_gateway_smoke_chooses_non_overlapping_explicit_subnet(self):
+        smoke_path = Path(__file__).resolve().parents[3] / 'infrastructure/nginx/tests/gateway_smoke.py'
+        spec = importlib.util.spec_from_file_location('gateway_smoke_subnet', smoke_path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+
+        original_docker = module.docker
+        try:
+            def fake_docker(*args, check=True):
+                class Result:
+                    def __init__(self, stdout):
+                        self.stdout = stdout
+                if args[:2] == ('network', 'ls'):
+                    return Result('net1\n')
+                if args[:2] == ('network', 'inspect'):
+                    return Result(json.dumps([{'IPAM': {'Config': [{'Subnet': '172.30.0.0/24'}]}}]))
+                raise AssertionError(f'Unexpected docker call: {args}')
+
+            module.docker = fake_docker
+            chosen = module.choose_isolated_subnet()
+        finally:
+            module.docker = original_docker
+
+        self.assertEqual(str(chosen), '172.30.1.0/24')
 
     def test_docker_pulls_pinned_nginx_before_running_owned_gateway_fixtures(self):
         root = Path('repo').resolve()
@@ -259,6 +320,164 @@ class BackendGatesTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('VisionFastApiSmokeTest', result.stdout)
         self.assertIn('docker', result.stdout)
+
+    def _write_synthetic_classfile(self, root, rel_path, access_flags=0x0021):
+        # Minimal valid JVM classfile with 1 CONSTANT_Utf8 + 1 CONSTANT_Long (2 slots) + access_flags
+        utf8_bytes = b'Fixture'
+        payload = (
+            b'\xca\xfe\xba\xbe'
+            + struct.pack('>HHH', 0, 69, 4)  # minor=0, major=69, cp_count=4 (slots 1..3)
+            + b'\x01' + struct.pack('>H', len(utf8_bytes)) + utf8_bytes  # slot 1
+            + b'\x05' + struct.pack('>q', 42)  # slot 2..3 (Long takes 2 cp slots)
+            + struct.pack('>H', access_flags)
+        )
+        target = root / rel_path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(payload)
+
+    def _write_surefire_xml(self, reports_dir, fqcn, tests=1, errors=0, failures=0, skipped=0):
+        reports_dir.mkdir(parents=True, exist_ok=True)
+        xml = (
+            '<?xml version="1.0" encoding="UTF-8"?>\n'
+            f'<testsuite name="{fqcn}" time="0.1" tests="{tests}" errors="{errors}" '
+            f'skipped="{skipped}" failures="{failures}"/>\n'
+        )
+        (reports_dir / f'TEST-{fqcn}.xml').write_text(xml, encoding='utf-8')
+
+    def test_discovery_skips_abstract_interface_enum_and_nested_classes(self):
+        with tempfile.TemporaryDirectory(prefix='sc-class-disc-', dir=Path(__file__).parent) as tmp:
+            tc = Path(tmp) / 'test-classes'
+            self._write_synthetic_classfile(tc, 'com/smartcattle/core_service/domain/FastTest.class', 0x0021)
+            self._write_synthetic_classfile(tc, 'com/smartcattle/core_service/CoreServiceApplicationTests.class', 0x0021)
+            self._write_synthetic_classfile(tc, 'com/smartcattle/core_service/integration/agent/ModeOffIntegrationTest.class', 0x0000)
+            self._write_synthetic_classfile(tc, 'com/smartcattle/core_service/integration/agent/ModeOffIntegrationTest$NestedCase.class', 0x0021)
+            self._write_synthetic_classfile(tc, 'com/smartcattle/core_service/integration/agent/AbstractBaseTest.class', 0x0421)
+            self._write_synthetic_classfile(tc, 'com/smartcattle/core_service/integration/agent/MarkerTest.class', 0x0601)  # interface
+            self._write_synthetic_classfile(tc, 'com/smartcattle/core_service/integration/agent/KindTest.class', 0x4011)    # enum
+            self._write_synthetic_classfile(tc, 'com/smartcattle/core_service/integration/agent/HelperFixture.class', 0x0021)
+
+            discovered = self.runner.discover_compiled_test_classes(tc)
+            self.assertEqual(discovered, [
+                'com/smartcattle/core_service/CoreServiceApplicationTests.class',
+                'com/smartcattle/core_service/domain/FastTest.class',
+                'com/smartcattle/core_service/integration/agent/ModeOffIntegrationTest.class',
+            ])
+
+    def test_sharding_cli_guards_and_dry_run(self):
+        missing_idx = subprocess.run([sys.executable, str(RUNNER), 'core-shard'], capture_output=True, text=True)
+        self.assertEqual(missing_idx.returncode, 2)
+        bad_idx = subprocess.run([sys.executable, str(RUNNER), 'core-shard', '--shard-index', '5', '--shard-count', '4'],
+                                 capture_output=True, text=True)
+        self.assertEqual(bad_idx.returncode, 2)
+        unisolated = subprocess.run([sys.executable, str(RUNNER), 'core-fast'], capture_output=True, text=True)
+        self.assertEqual(unisolated.returncode, 2)
+        self.assertIn('--isolated-services', unisolated.stderr)
+        dry = subprocess.run([sys.executable, str(RUNNER), 'core-shard', '--shard-index', '2', '--shard-count', '4', '--dry-run'],
+                             capture_output=True, text=True)
+        self.assertEqual(dry.returncode, 0, dry.stderr)
+        self.assertIn('shard-2/4', dry.stdout)
+
+    def test_manifest_partition_and_cross_lane_evidence_verification(self):
+        classes = [
+            'com/smartcattle/core_service/CoreServiceApplicationTests.class',
+            'com/smartcattle/core_service/domain/DomainIntegrationTest.class',
+            'com/smartcattle/core_service/integration/agent/AlphaIntegrationTest.class',
+            'com/smartcattle/core_service/integration/agent/BetaIntegrationTest.class',
+            'com/smartcattle/core_service/integration/subscription/GammaIntegrationTest.class',
+            'com/smartcattle/core_service/integration/operations/DeltaIntegrationTest.class',
+        ]
+        with tempfile.TemporaryDirectory(prefix='sc-evidence-', dir=Path(__file__).parent) as tmp:
+            root = Path(tmp)
+            tc = root / 'test-classes'
+            for rel in classes:
+                self._write_synthetic_classfile(tc, rel, 0x0021)
+
+            evidence_dir = root / 'evidence'
+            partition = self.runner.partition_core_classes(classes, integration_shards=2)
+            self.assertEqual(set(partition), {'fast', 'shard-1', 'shard-2'})
+            combined = [item for items in partition.values() for item in items]
+            self.assertEqual(len(combined), len(classes))
+            self.assertEqual(set(combined), set(classes))
+
+            for lane in ('fast', 'shard-1', 'shard-2'):
+                lane_root = evidence_dir / f'core-lane-evidence-{lane}'
+                ci_dir = lane_root / 'ci-sharding'
+                reports_dir = lane_root / 'surefire-reports'
+                prepared = self.runner.prepare_lane_manifest(tc, ci_dir, lane, integration_shards=2)
+                for rel in prepared['expected_classes']:
+                    self._write_surefire_xml(reports_dir, self.runner.class_path_to_fqcn(rel), tests=2)
+                receipt = self.runner.verify_lane_reports(reports_dir, prepared, ci_dir, maven_exit_code=0, git_sha='abc123')
+                self.assertTrue(receipt['verified_complete'])
+
+            summary = self.runner.verify_core_evidence(evidence_dir, integration_shards=2, require_git_sha='abc123')
+            self.assertEqual(summary['status'], 'PASS')
+            self.assertEqual(summary['total_classes'], len(classes))
+            self.assertEqual(summary['total_tests'], len(classes) * 2)
+
+            # Negative 1: wrong git SHA must fail
+            with self.assertRaisesRegex(ValueError, 'git_sha mismatch'):
+                self.runner.verify_core_evidence(evidence_dir, integration_shards=2, require_git_sha='deadbeef')
+
+            # Negative 2: missing XML report in one shard must fail
+            shard2_xml = next((evidence_dir / 'core-lane-evidence-shard-2' / 'surefire-reports').glob('TEST-*.xml'))
+            saved_name = shard2_xml
+            saved_bytes = shard2_xml.read_bytes()
+            shard2_xml.unlink()
+            with self.assertRaisesRegex(ValueError, 'XML mismatch'):
+                self.runner.verify_core_evidence(evidence_dir, integration_shards=2, require_git_sha='abc123')
+            saved_name.write_bytes(saved_bytes)
+
+            # Negative 3: universe drift on one lane receipt must fail
+            receipt_file = evidence_dir / 'core-lane-evidence-shard-1' / 'ci-sharding' / 'receipt-shard-1.json'
+            receipt_data = json.loads(receipt_file.read_text(encoding='utf-8'))
+            receipt_data['universe_sha256'] = '0' * 64
+            receipt_file.write_text(json.dumps(receipt_data), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'Corrupt universe digest|different test universe'):
+                self.runner.verify_core_evidence(evidence_dir, integration_shards=2, require_git_sha='abc123')
+
+    def test_validate_manifest_rejects_empty_duplicate_wildcard_and_abstract(self):
+        with tempfile.TemporaryDirectory(prefix='sc-manifest-val-', dir=Path(__file__).parent) as tmp:
+            root = Path(tmp)
+            tc = root / 'test-classes'
+            self._write_synthetic_classfile(tc, 'com/smartcattle/core_service/domain/ConcreteTest.class', 0x0021)
+            self._write_synthetic_classfile(tc, 'com/smartcattle/core_service/domain/AbstractBaseTest.class', 0x0421)
+
+            manifest = root / 'manifest.txt'
+            manifest.write_text('', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'empty'):
+                self.runner.validate_manifest_file(manifest, tc)
+
+            entry = 'com/smartcattle/core_service/domain/ConcreteTest.class'
+            manifest.write_text(f'{entry}\n{entry}\n', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'Duplicate'):
+                self.runner.validate_manifest_file(manifest, tc)
+
+            manifest.write_text('com/smartcattle/**\n', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'Invalid manifest pattern'):
+                self.runner.validate_manifest_file(manifest, tc)
+
+            manifest.write_text('com/smartcattle/core_service/domain/AbstractBaseTest.class\n', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'not a concrete class'):
+                self.runner.validate_manifest_file(manifest, tc)
+
+    def test_backend_ci_workflow_sharding_and_sha_pinning_contract(self):
+        workflow_path = Path(__file__).resolve().parents[3] / '.github/workflows/backend-ci.yml'
+        workflow = workflow_path.read_text(encoding='utf-8')
+        import re
+        uses_lines = re.findall(r'uses:\s*(\S+)', workflow)
+        self.assertTrue(uses_lines)
+        for target in uses_lines:
+            self.assertRegex(
+                target, r'^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+@[0-9a-f]{40}$',
+                f'Action reference must be pinned to a 40-char commit SHA: {target}',
+            )
+        self.assertIn('fail-fast: false', workflow)
+        self.assertIn('shard: [1, 2, 3, 4]', workflow)
+        self.assertIn('name: Core tests, isolated migrations and package', workflow)
+        self.assertIn('verify-core-evidence', workflow)
+        self.assertIn('core-package', workflow)
+        self.assertIn('name: Backend required gate', workflow)
+        self.assertIn('needs: [provider-free, tooling, backup-boundary, core-fast, core-integration, core, ai-contract, docker]', workflow)
 
 
 if __name__ == '__main__':

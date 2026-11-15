@@ -116,7 +116,13 @@ class GatewayComposeContract(unittest.TestCase):
         self.assertEqual(mounts[0]['type'], 'bind')
         self.assertEqual(mounts[0]['target'], '/run/gateway-certs')
         self.assertTrue(mounts[0]['read_only'])
-        self.assertFalse(mounts[0]['bind']['create_host_path'])
+        # Compose versions differ on whether false create_host_path is emitted in JSON.
+        self.assertFalse(mounts[0].get('bind', {}).get('create_host_path', False))
+        prod_compose = (ROOT / "infrastructure/docker/docker-compose.prod.yml").read_text(encoding="utf-8")
+        self.assertRegex(
+            prod_compose,
+            r"target:\s*/run/gateway-certs\s+read_only:\s*true\s+bind:\s+create_host_path:\s*false",
+        )
 
     def test_production_requires_explicit_certificate_directory_and_publishes_https(self):
         missing = render('docker-compose.prod.yml', overrides={'GATEWAY_TLS_CERT_DIR': ''})

@@ -251,12 +251,17 @@ class ExternalCollectionTest(unittest.TestCase):
         self.assertLessEqual(sizes[0], 65536)
 
     def test_phash_matches_original_kaggle_audit_not_preview_hash(self):
-        pixels = np.fromfunction(lambda y, x, c: (x * 7 + y * 13 + c * 61) % 256,
-                                 (900, 1200, 3)).astype('uint8')
+        # Asymmetric pattern keeps all DCT coefficients far from median across OS libm/BLAS builds.
+        y, x, c = np.ogrid[:900, :1200, :3]
+        pixels = np.clip(
+            x * 0.19 + y * 0.27 + (x > 512) * 110 + (y > 380) * 80 + ((x % 3) == 0) * 45 + c * 17,
+            0,
+            255,
+        ).astype('uint8')
         path = self.root / 'pattern.png'
         Image.fromarray(pixels).save(path)
         row = module.audit_photo(path, self.root, dict(image_id='fixture'))
-        self.assertEqual(row['phash'], 'd5aa55aa55aa54a8')
+        self.assertEqual(row['phash'], '981819f9e30f1d3b')
 
     def test_resume_does_not_overwrite_partial_evidence(self):
         for name in ('range-receipt.json', 'collection-failures.csv',

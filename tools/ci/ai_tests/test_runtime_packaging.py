@@ -1,10 +1,11 @@
 """Run after a non-editable install: exercise wheel metadata and bundled artifacts."""
 
 import hashlib
-from importlib import metadata
+from importlib import metadata, util
 from pathlib import Path
 import re
 import sys
+import tomllib
 import unittest
 
 import ai_service
@@ -23,14 +24,30 @@ class RuntimePackagingTest(unittest.TestCase):
         fastapi_requirement = next(item for item in requirements if item.startswith('fastapi'))
         self.assertNotIn('[', fastapi_requirement, 'FastAPI extras pull unused CLI/cloud dependencies')
 
-    def test_uvicorn_and_watchfiles_are_explicit_for_compose_reload(self):
+    def test_uvicorn_runtime_and_dev_watchfiles_contract(self):
         requirements = metadata.requires('ai-service') or []
         names = {re.split(r'[\s\[<>=!~;]', item, maxsplit=1)[0].lower()
                  for item in requirements}
-        self.assertTrue({'uvicorn', 'watchfiles'} <= names)
+        self.assertIn('uvicorn', names)
+        self.assertNotIn('watchfiles', names)
+
+        pyproject = tomllib.loads(
+            (Path(__file__).resolve().parents[3] / 'services' / 'ai-service' / 'pyproject.toml')
+            .read_text(encoding='utf-8')
+        )
+        dev_deps = {
+            re.split(r'[\s\[<>=!~;]', item, maxsplit=1)[0].lower()
+            for item in pyproject.get('dependency-groups', {}).get('dev', [])
+        }
+        self.assertIn('watchfiles', dev_deps)
+
         from uvicorn.supervisors import ChangeReload
-        from uvicorn.supervisors.watchfilesreload import WatchFilesReload
-        self.assertIs(ChangeReload, WatchFilesReload)
+        if util.find_spec('watchfiles') is not None:
+            from uvicorn.supervisors.watchfilesreload import WatchFilesReload
+            self.assertIs(ChangeReload, WatchFilesReload)
+        else:
+            from uvicorn.supervisors.statreload import StatReload
+            self.assertIs(ChangeReload, StatReload)
 
     def test_installed_wheel_contains_both_distinct_loadable_models(self):
         package = Path(ai_service.__file__).resolve().parent
