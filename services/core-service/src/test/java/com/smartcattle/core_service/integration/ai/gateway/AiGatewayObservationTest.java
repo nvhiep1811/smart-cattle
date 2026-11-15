@@ -199,6 +199,28 @@ class AiGatewayObservationTest {
     @ConfigurationPropertiesScan(basePackages = "com.smartcattle.core_service.integration.ai.gateway")
     static class ScannedPricing { }
 
+    @Test void terminalFailureMetricsRecordClosedTagsWithoutIdentityOrSecrets() {
+        var registry = new SimpleMeterRegistry();
+        try {
+            var observer = observer(registry);
+            observer.terminalFailure(Capability.INTENT,
+                    com.smartcattle.core_service.common.exception.ErrorCode.AI_PROVIDER_RATE_LIMITED,
+                    AiFailureEvidence.COMPLETE_NO_RESULT);
+            observer.terminalFailure(CredentialSource.FARM, Capability.ACTION_DRAFT,
+                    com.smartcattle.core_service.common.exception.ErrorCode.AI_PROVIDER_CIRCUIT_OPEN,
+                    AiFailureEvidence.NO_DISPATCH);
+            assertThat(registry.get("smartcattle.ai.provider.terminal.failures")
+                    .tags("capability", "INTENT", "error_code", "AI_PROVIDER_RATE_LIMITED", "evidence", "COMPLETE_NO_RESULT")
+                    .counter().count()).isEqualTo(1);
+            assertThat(registry.get("smartcattle.ai.provider.terminal.failures")
+                    .tags("capability", "ACTION_DRAFT", "error_code", "AI_PROVIDER_CIRCUIT_OPEN",
+                            "evidence", "NO_DISPATCH", "credential_source", "FARM")
+                    .counter().count()).isEqualTo(1);
+            assertThat(registry.getMeters()).allSatisfy(meter -> assertThat(meter.getId().getTags()).allSatisfy(tag ->
+                    assertThat(tag.getKey()).isNotIn("farm_id", "user_id", "credential_id", "key", "prompt", "user", "farm", "client")));
+        } finally { registry.close(); }
+    }
+
     @Test void disabledGatewayDoesNotBindPricingOrRequireKeys() {
         new ApplicationContextRunner().withUserConfiguration(ScannedPricing.class, AiGatewayConfiguration.class)
                 .withPropertyValues("app.ai.gateway.enabled=false", "app.ai.gateway.pricing.prices[0].input-usd-per-million=-1")

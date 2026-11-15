@@ -59,6 +59,8 @@ public enum ErrorCode {
     AI_REQUEST_IN_PROGRESS("AI_REQUEST_IN_PROGRESS", "AI request is still being resolved", HttpStatus.CONFLICT),
     AI_REQUEST_EXPIRED("AI_REQUEST_EXPIRED", "AI request has expired or is no longer usable", HttpStatus.CONFLICT),
     SERVICE_UNAVAILABLE("SERVICE_UNAVAILABLE", "Service temporarily unavailable", HttpStatus.SERVICE_UNAVAILABLE),
+    AI_PROVIDER_RATE_LIMITED("AI_PROVIDER_RATE_LIMITED", "AI service is temporarily busy. Please try again later.", HttpStatus.SERVICE_UNAVAILABLE),
+    AI_PROVIDER_CIRCUIT_OPEN("AI_PROVIDER_CIRCUIT_OPEN", "AI service is temporarily unavailable while recovering. Please try again shortly.", HttpStatus.SERVICE_UNAVAILABLE),
     USER_NOT_FOUND("USER_NOT_FOUND", "User not found", HttpStatus.NOT_FOUND),
     USERNAME_ALREADY_EXISTS("USERNAME_ALREADY_EXISTS", "Username is already taken", HttpStatus.CONFLICT),
     EMAIL_ALREADY_EXISTS("EMAIL_ALREADY_EXISTS", "Email is already registered", HttpStatus.CONFLICT),
