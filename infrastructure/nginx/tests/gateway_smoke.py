@@ -31,6 +31,82 @@ def docker(*args, check=True):
     return result
 
 
+def create_ephemeral_tls_material():
+    """Generate short-lived self-signed TLS certs for isolated nginx syntax/runtime smoke."""
+    executable = shutil.which('openssl')
+    if not executable:
+        git = shutil.which('git')
+        candidate = Path(git).parent.parent / 'usr/bin/openssl.exe' if git else None
+        if candidate and candidate.is_file():
+            executable = str(candidate)
+    if not executable:
+        raise AssertionError('Local OpenSSL required for dummy TLS fixture; no downloads')
+    (ROOT / 'tmp').mkdir(exist_ok=True)
+    tls_material = tempfile.TemporaryDirectory(prefix='sc-gateway-tls-', dir=ROOT / 'tmp')
+    material = Path(tls_material.name)
+    ca_file = material / 'fullchain.pem'
+    key = material / 'privkey.pem'
+    try:
+        subprocess.run([executable, 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-sha256',
+                        '-days', '1', '-subj', '/CN=127.0.0.1', '-addext',
+                        'subjectAltName=IP:127.0.0.1,DNS:127.0.0.1,DNS:localhost',
+                        '-keyout', str(key), '-out', str(ca_file)], check=True, timeout=20,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except BaseException:
+        cleanup_tls_material(tls_material)
+        raise
+    return tls_material, material, ca_file
+
+
+def cleanup_tls_material(tls_material):
+    """Remove only repo-local sc-gateway-tls-* temporary cert directories."""
+    if not tls_material:
+        return
+    material = Path(tls_material.name).resolve()
+    if material.parent != (ROOT / 'tmp').resolve() or not material.name.startswith('sc-gateway-tls-'):
+        raise AssertionError('Unexpected TLS fixture cleanup target')
+    tls_material.cleanup()
+
+
+def choose_isolated_subnet():
+    """Return an unused RFC1918 /24 subnet so Docker accepts explicit container --ip bindings."""
+    used = []
+    network_ids = docker("network", "ls", "-q").stdout.split()
+    if network_ids:
+        networks = json.loads(docker("network", "inspect", *network_ids).stdout)
+        for network in networks:
+            for entry in network.get("IPAM", {}).get("Config") or []:
+                cidr = entry.get("Subnet")
+                if cidr:
+                    network_cidr = ipaddress.ip_network(cidr, strict=False)
+                    if network_cidr.version == 4:
+                        used.append(network_cidr)
+    for prefix in ("172.30", "10.200"):
+        for third in range(256):
+            candidate = ipaddress.ip_network(f"{prefix}.{third}.0/24")
+            if not any(candidate.overlaps(existing) for existing in used):
+                return candidate
+    raise AssertionError("No isolated /24 test subnet available for gateway smoke network")
+
+
+def smoke_release_image(image='smartcattle-ci-gateway'):
+    """Validate built gateway nginx syntax with runtime TLS mounts and non-empty Web Admin assets."""
+    if not image or image.startswith('-'):
+        raise ValueError(f'Invalid gateway release image: {image!r}')
+    tls_material, material, _ = create_ephemeral_tls_material()
+    try:
+        docker(
+            "run", "--rm", "--network", "none",
+            "--mount", f"type=bind,source={material},target=/run/gateway-certs,readonly",
+            "--entrypoint", "sh", image, "-ec",
+            "nginx -t && test -s /usr/share/nginx/html/index.html && "
+            "test -n \"$(find /usr/share/nginx/html/assets -type f -name '*.js' -size +0c -print -quit)\" && "
+            "test -n \"$(find /usr/share/nginx/html/assets -type f -name '*.css' -size +0c -print -quit)\"",
+        )
+    finally:
+        cleanup_tls_material(tls_material)
+
+
 class GatewaySmoke(unittest.TestCase):
     config = None
     core_config = Path(__file__).parent / "fixtures/core.conf"
@@ -53,10 +129,10 @@ class GatewaySmoke(unittest.TestCase):
         try:
             if cls.main_tls:
                 cls.prepare_tls_material()
-            docker("network", "create", "--label", f"{LABEL}={cls.prefix}", cls.network)
+            subnet = choose_isolated_subnet()
+            docker("network", "create", "--subnet", str(subnet), "--label", f"{LABEL}={cls.prefix}", cls.network)
             cls.created_network = True
-            subnet = json.loads(docker("network", "inspect", cls.network).stdout)[0]["IPAM"]["Config"][0]["Subnet"]
-            cls.addresses = [str(ipaddress.ip_network(subnet).network_address + n) for n in (10, 11)]
+            cls.addresses = [str(subnet.network_address + n) for n in (10, 11)]
             cls.start_core(cls.addresses[0])
             cls.owned.append(cls.gateway)
             optional = []
@@ -99,24 +175,7 @@ class GatewaySmoke(unittest.TestCase):
 
     @classmethod
     def prepare_tls_material(cls):
-        executable = shutil.which('openssl')
-        if not executable:
-            git = shutil.which('git')
-            candidate = Path(git).parent.parent / 'usr/bin/openssl.exe' if git else None
-            if candidate and candidate.is_file():
-                executable = str(candidate)
-        if not executable:
-            raise AssertionError('Local OpenSSL required for dummy TLS fixture; no downloads')
-        (ROOT / 'tmp').mkdir(exist_ok=True)
-        cls.tls_material = tempfile.TemporaryDirectory(prefix='sc-gateway-tls-', dir=ROOT / 'tmp')
-        material = Path(cls.tls_material.name)
-        cls.ca_file = material / 'fullchain.pem'
-        key = material / 'privkey.pem'
-        subprocess.run([executable, 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-sha256',
-                        '-days', '1', '-subj', '/CN=127.0.0.1', '-addext',
-                        'subjectAltName=IP:127.0.0.1,DNS:127.0.0.1,DNS:localhost',
-                        '-keyout', str(key), '-out', str(cls.ca_file)], check=True, timeout=20,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        cls.tls_material, material, cls.ca_file = create_ephemeral_tls_material()
         cls.tls_context = ssl.create_default_context(cafile=str(cls.ca_file))
         cls.gateway_mounts = ((material, '/run/gateway-certs'),)
 
@@ -160,10 +219,7 @@ class GatewaySmoke(unittest.TestCase):
             else:
                 docker("network", "rm", cls.network)
         if cls.tls_material:
-            material = Path(cls.tls_material.name).resolve()
-            if material.parent != (ROOT / 'tmp').resolve() or not material.name.startswith('sc-gateway-tls-'):
-                raise AssertionError('Unexpected TLS fixture cleanup target')
-            cls.tls_material.cleanup()
+            cleanup_tls_material(cls.tls_material)
             cls.tls_material = None
         if failures:
             raise AssertionError("Cleanup failed: " + "; ".join(failures))
@@ -310,6 +366,12 @@ if __name__ == "__main__":
         sys.path.insert(0, str(ROOT / "tools/ci"))
         from gateway_security_smoke import main
         sys.exit(main())
+    if "--release-image" in sys.argv:
+        index = sys.argv.index("--release-image")
+        image = sys.argv[index + 1] if index + 1 < len(sys.argv) else "smartcattle-ci-gateway"
+        smoke_release_image(image)
+        print(f"Verified release gateway image nginx syntax and assets: {image}", flush=True)
+        sys.exit(0)
     suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(cls)
                                for cls in (DevelopmentGateway, ProductionGateway))
     result = unittest.TextTestRunner(verbosity=2).run(suite)

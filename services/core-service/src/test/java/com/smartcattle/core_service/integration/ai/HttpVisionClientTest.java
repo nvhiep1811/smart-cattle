@@ -257,11 +257,149 @@ class HttpVisionClientTest {
 
             client.close();
 
-            assertThatThrownBy(() -> futures.get(4).get(2, TimeUnit.SECONDS))
-                .isInstanceOfAny(ExecutionException.class, CancellationException.class);
+            for (CompletableFuture<VisionResult> future : futures) {
+                assertThatThrownBy(() -> future.get(2, TimeUnit.SECONDS))
+                    .isInstanceOfAny(ExecutionException.class, CancellationException.class);
+            }
+            release.countDown();
+            assertThat(calls.get()).isEqualTo(4);
         } finally {
             release.countDown();
             client.close();
+        }
+    }
+
+    @Test void diagnoseAsyncCompletionReleasesSlotBeforeCallerResumes() throws Exception {
+        try (var client = new HttpVisionClient(settings(true, 3000, 65536, 1))) {
+            for (int round = 0; round < 25; round++) {
+                CountDownLatch roundEntered = new CountDownLatch(1);
+                CountDownLatch roundRelease = new CountDownLatch(1);
+                entered = roundEntered;
+                release = roundRelease;
+
+                CompletableFuture<VisionResult> first = client.diagnoseAsync(new byte[]{1, 2, 3}, "image/png");
+                int baseDependents = first.getNumberOfDependents();
+                assertThat(roundEntered.await(2, TimeUnit.SECONDS)).isTrue();
+
+                Thread releaser = Thread.ofPlatform().start(() -> {
+                    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+                    while (first.getNumberOfDependents() <= baseDependents && System.nanoTime() < deadline) {
+                        Thread.onSpinWait();
+                    }
+                    roundRelease.countDown();
+                });
+                try {
+                    assertThat(first.get(5, TimeUnit.SECONDS).modelVersion()).isEqualTo("v1");
+                    // Immediate follow-up after caller resumes must see the bulkhead slot already released.
+                    entered = null;
+                    release = null;
+                    CompletableFuture<VisionResult> second = client.diagnoseAsync(new byte[]{1, 2, 3}, "image/png");
+                    assertThat(second.get(5, TimeUnit.SECONDS).modelVersion()).isEqualTo("v1");
+                } finally {
+                    roundRelease.countDown();
+                    releaser.join(2000);
+                }
+            }
+        }
+    }
+
+    @Test void diagnoseAsyncCancelWhileHttpInFlightKeepsBulkheadSlotUntilCallFinishes() throws Exception {
+        entered = new CountDownLatch(1);
+        release = new CountDownLatch(1);
+        try (var client = new HttpVisionClient(settings(true, 3000, 65536, 1))) {
+            CompletableFuture<VisionResult> first = client.diagnoseAsync(new byte[]{1, 2, 3}, "image/png");
+            assertThat(entered.await(2, TimeUnit.SECONDS)).isTrue();
+            assertThat(first.cancel(true)).isTrue();
+
+            CompletableFuture<VisionResult> whileInFlight = client.diagnoseAsync(new byte[]{1, 2, 3}, "image/png");
+            assertThatThrownBy(() -> whileInFlight.get(2, TimeUnit.SECONDS))
+                .isInstanceOf(ExecutionException.class)
+                .hasCauseInstanceOf(VisionClientException.class)
+                .satisfies(e -> {
+                    VisionClientException vce = (VisionClientException) e.getCause();
+                    assertThat(vce.reason()).isEqualTo(BUSY);
+                    assertThat(vce.evidence()).isEqualTo(AiFailureEvidence.NO_DISPATCH);
+                });
+            assertThat(calls.get()).isEqualTo(1);
+
+            entered = null;
+            release.countDown();
+
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+            while (true) {
+                try {
+                    VisionResult recovered = client.diagnoseAsync(new byte[]{1, 2, 3}, "image/png").get(2, TimeUnit.SECONDS);
+                    assertThat(recovered.modelVersion()).isEqualTo("v1");
+                    break;
+                } catch (ExecutionException e) {
+                    if (e.getCause() instanceof VisionClientException vce && vce.reason() == BUSY
+                        && System.nanoTime() < deadline) {
+                        Thread.onSpinWait();
+                        continue;
+                    }
+                    throw e;
+                }
+            }
+            assertThat(calls.get()).isEqualTo(2);
+        } finally {
+            if (release != null) {
+                release.countDown();
+            }
+        }
+    }
+
+    @Test void diagnoseAsyncCancellingQueuedTaskSkipsHttpAndReleasesBulkheadSlot() throws Exception {
+        entered = new CountDownLatch(4);
+        release = new CountDownLatch(1);
+        try (var client = new HttpVisionClient(settings(true, 3000, 65536, 5))) {
+            List<CompletableFuture<VisionResult>> initial = new ArrayList<>();
+            for (int i = 0; i < 5; i++) {
+                initial.add(client.diagnoseAsync(new byte[]{1, 2, 3}, "image/png"));
+            }
+            assertThat(entered.await(2, TimeUnit.SECONDS)).isTrue();
+            // Request 5 is queued on the 4-thread executor; cancelling it must skip HTTP and free its slot.
+            assertThat(initial.get(4).cancel(false)).isTrue();
+
+            release.countDown();
+            for (int i = 0; i < 4; i++) {
+                assertThat(initial.get(i).get(5, TimeUnit.SECONDS).modelVersion()).isEqualTo("v1");
+            }
+            assertThat(calls.get()).isEqualTo(4);
+
+            // Confirm all 5 concurrent slots are available again without leaking the cancelled queued permit.
+            entered = null;
+            release = null;
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+            while (true) {
+                CountDownLatch batchEntered = new CountDownLatch(4);
+                CountDownLatch batchRelease = new CountDownLatch(1);
+                entered = batchEntered;
+                release = batchRelease;
+                List<CompletableFuture<VisionResult>> batch = new ArrayList<>();
+                for (int i = 0; i < 5; i++) {
+                    batch.add(client.diagnoseAsync(new byte[]{1, 2, 3}, "image/png"));
+                }
+                batchRelease.countDown();
+                try {
+                    for (CompletableFuture<VisionResult> f : batch) {
+                        assertThat(f.get(5, TimeUnit.SECONDS).modelVersion()).isEqualTo("v1");
+                    }
+                    break;
+                } catch (ExecutionException e) {
+                    if (e.getCause() instanceof VisionClientException vce && vce.reason() == BUSY
+                        && System.nanoTime() < deadline) {
+                        for (CompletableFuture<VisionResult> f : batch) {
+                            f.handle((r, err) -> null).get(2, TimeUnit.SECONDS);
+                        }
+                        continue;
+                    }
+                    throw e;
+                }
+            }
+        } finally {
+            if (release != null) {
+                release.countDown();
+            }
         }
     }
 }

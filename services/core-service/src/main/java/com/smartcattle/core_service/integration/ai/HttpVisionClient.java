@@ -18,6 +18,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static com.smartcattle.core_service.integration.ai.VisionClientException.Reason.*;
 
@@ -103,32 +104,25 @@ public final class HttpVisionClient implements VisionClient, AutoCloseable {
 
         byte[] snapshot = image.clone();
         CompletableFuture<VisionResult> result = new CompletableFuture<>();
-        result.whenComplete((ignored, error) -> {
-            bulkhead.onComplete();
-            synchronized (lifecycle) { activeResults.remove(result); }
-        });
+        AtomicBoolean released = new AtomicBoolean();
+        Runnable releaseSlot = () -> {
+            if (released.compareAndSet(false, true)) {
+                bulkhead.onComplete();
+                synchronized (lifecycle) { activeResults.remove(result); }
+            }
+        };
+        QueuedVisionTask task = new QueuedVisionTask(result, snapshot, mediaType, releaseSlot);
         synchronized (lifecycle) {
             if (closed) {
+                releaseSlot.run();
                 result.completeExceptionally(failure(UNAVAILABLE, AiFailureEvidence.NO_DISPATCH));
                 return result;
             }
             activeResults.add(result);
             try {
-                executor.execute(() -> {
-                    try {
-                        VisionResult res = circuit.executeCallable(() -> exchange(snapshot, mediaType));
-                        result.complete(res);
-                    } catch (CallNotPermittedException e) {
-                        result.completeExceptionally(failure(CIRCUIT_OPEN, AiFailureEvidence.NO_DISPATCH));
-                    } catch (InvalidVisionInput e) {
-                        result.completeExceptionally(failure(e.reason, AiFailureEvidence.COMPLETE_NO_RESULT));
-                    } catch (VisionClientException e) {
-                        result.completeExceptionally(e);
-                    } catch (Exception e) {
-                        result.completeExceptionally(failure(UNAVAILABLE));
-                    }
-                });
+                executor.execute(task);
             } catch (RejectedExecutionException e) {
+                releaseSlot.run();
                 result.completeExceptionally(failure(closed ? UNAVAILABLE : BUSY, AiFailureEvidence.NO_DISPATCH));
             }
         }
@@ -247,10 +241,66 @@ public final class HttpVisionClient implements VisionClient, AutoCloseable {
             pendingResults = new HashSet<>(activeResults);
             pendingRequests = new HashSet<>(active);
         }
-        pendingResults.forEach(result -> result.completeExceptionally(failure(UNAVAILABLE)));
         pendingRequests.forEach(future -> future.cancel(true));
         http.shutdownNow();
-        executor.shutdownNow();
+        for (Runnable queued : executor.shutdownNow()) {
+            if (queued instanceof QueuedVisionTask task) {
+                task.cancelOnShutdown();
+            }
+        }
+        pendingResults.forEach(result -> result.completeExceptionally(failure(UNAVAILABLE)));
+    }
+
+    private final class QueuedVisionTask implements Runnable {
+        private final CompletableFuture<VisionResult> result;
+        private final byte[] snapshot;
+        private final String mediaType;
+        private final Runnable releaseSlot;
+
+        QueuedVisionTask(CompletableFuture<VisionResult> result, byte[] snapshot, String mediaType, Runnable releaseSlot) {
+            this.result = result;
+            this.snapshot = snapshot;
+            this.mediaType = mediaType;
+            this.releaseSlot = releaseSlot;
+        }
+
+        @Override public void run() {
+            VisionResult completed = null;
+            Throwable error = null;
+            try {
+                if (closed) {
+                    error = failure(UNAVAILABLE, AiFailureEvidence.NO_DISPATCH);
+                } else if (!result.isCancelled()) {
+                    completed = circuit.executeCallable(() -> exchange(snapshot, mediaType));
+                }
+            } catch (CallNotPermittedException e) {
+                error = failure(CIRCUIT_OPEN, AiFailureEvidence.NO_DISPATCH);
+            } catch (InvalidVisionInput e) {
+                error = failure(e.reason, AiFailureEvidence.COMPLETE_NO_RESULT);
+            } catch (VisionClientException e) {
+                error = e;
+            } catch (Exception e) {
+                error = failure(UNAVAILABLE);
+            } catch (Throwable t) {
+                error = failure(UNAVAILABLE);
+                if (t instanceof Error err) {
+                    throw err;
+                }
+            } finally {
+                // Release bulkhead capacity before publishing future completion so resumed callers never hit spurious BUSY.
+                releaseSlot.run();
+                if (error != null) {
+                    result.completeExceptionally(error);
+                } else if (completed != null) {
+                    result.complete(completed);
+                }
+            }
+        }
+
+        void cancelOnShutdown() {
+            releaseSlot.run();
+            result.completeExceptionally(failure(UNAVAILABLE, AiFailureEvidence.NO_DISPATCH));
+        }
     }
 
     private static VisionClientException failure(VisionClientException.Reason reason) {

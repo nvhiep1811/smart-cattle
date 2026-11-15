@@ -620,11 +620,8 @@ def plan(gate, root, shard_index=None, shard_count=4):
             ['docker', 'build', '--file', str(gateway_dockerfile), '--target', 'gateway',
              '--tag', 'smartcattle-ci-gateway', str(root)], root)
         add('Gateway built-image nginx syntax and non-empty compiled assets (no external network)',
-            ['docker', 'run', '--rm', '--network', 'none', '--entrypoint', 'sh',
-             'smartcattle-ci-gateway', '-ec',
-             'nginx -t && test -s /usr/share/nginx/html/index.html && '
-             "test -n \"$(find /usr/share/nginx/html/assets -type f -name '*.js' -size +0c -print -quit)\" && "
-             "test -n \"$(find /usr/share/nginx/html/assets -type f -name '*.css' -size +0c -print -quit)\""], root)
+            [sys.executable, 'infrastructure/nginx/tests/gateway_smoke.py',
+             '--release-image', 'smartcattle-ci-gateway'], root)
         # The runtime harness deliberately never pulls; cache its pinned fixture
         # explicitly on the disposable hosted runner before owned-container tests.
         add('Pinned Nginx fixture image for provider-free gateway runtime tests',

@@ -224,17 +224,76 @@ class BackendGatesTest(unittest.TestCase):
                  '--target', 'gateway', '--tag', 'smartcattle-ci-gateway', str(root)]
         self.assertIn(build, commands)
         smoke = next((command for command in commands
-                      if command[:2] == ['docker', 'run']
-                      and 'smartcattle-ci-gateway' in command), None)
+                      if command[:2] == [sys.executable, 'infrastructure/nginx/tests/gateway_smoke.py']
+                      and '--release-image' in command), None)
         self.assertIsNotNone(smoke, 'Missing gateway release-artifact smoke')
-        self.assertEqual(smoke[:8], ['docker', 'run', '--rm', '--network', 'none',
-                                    '--entrypoint', 'sh', 'smartcattle-ci-gateway'])
-        self.assertIn('nginx -t', smoke[-1])
-        self.assertIn('test -s /usr/share/nginx/html/index.html', smoke[-1])
-        self.assertIn('/usr/share/nginx/html/assets', smoke[-1])
-        self.assertIn("-name '*.js'", smoke[-1])
-        self.assertIn("-name '*.css'", smoke[-1])
+        self.assertEqual(smoke, [sys.executable, 'infrastructure/nginx/tests/gateway_smoke.py',
+                                 '--release-image', 'smartcattle-ci-gateway'])
         self.assertLess(commands.index(build), commands.index(smoke))
+
+    def test_gateway_release_image_smoke_mounts_ephemeral_tls_certs_and_cleans_up(self):
+        smoke_path = Path(__file__).resolve().parents[3] / 'infrastructure/nginx/tests/gateway_smoke.py'
+        spec = importlib.util.spec_from_file_location('gateway_smoke', smoke_path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+
+        observed = []
+        created_cert_dirs = []
+        original_docker = module.docker
+        original_create = module.create_ephemeral_tls_material
+        try:
+            def capturing_create():
+                tls_dir, material, ca_file = original_create()
+                created_cert_dirs.append(material)
+                self.assertTrue((material / 'fullchain.pem').is_file())
+                self.assertTrue((material / 'privkey.pem').is_file())
+                return tls_dir, material, ca_file
+
+            module.create_ephemeral_tls_material = capturing_create
+            module.docker = lambda *args, check=True: observed.append(args)
+            module.smoke_release_image('smartcattle-ci-gateway')
+        finally:
+            module.docker = original_docker
+            module.create_ephemeral_tls_material = original_create
+
+        self.assertEqual(len(observed), 1)
+        args = observed[0]
+        self.assertEqual(args[:4], ('run', '--rm', '--network', 'none'))
+        self.assertEqual(args[4], '--mount')
+        self.assertTrue(args[5].endswith(',target=/run/gateway-certs,readonly'))
+        self.assertEqual(args[6:9], ('--entrypoint', 'sh', 'smartcattle-ci-gateway'))
+        self.assertIn('nginx -t', args[-1])
+        self.assertIn('test -s /usr/share/nginx/html/index.html', args[-1])
+        self.assertIn('/usr/share/nginx/html/assets', args[-1])
+        self.assertIn("-name '*.js'", args[-1])
+        self.assertIn("-name '*.css'", args[-1])
+        self.assertEqual(len(created_cert_dirs), 1)
+        self.assertFalse(created_cert_dirs[0].exists())
+
+    def test_gateway_smoke_chooses_non_overlapping_explicit_subnet(self):
+        smoke_path = Path(__file__).resolve().parents[3] / 'infrastructure/nginx/tests/gateway_smoke.py'
+        spec = importlib.util.spec_from_file_location('gateway_smoke_subnet', smoke_path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+
+        original_docker = module.docker
+        try:
+            def fake_docker(*args, check=True):
+                class Result:
+                    def __init__(self, stdout):
+                        self.stdout = stdout
+                if args[:2] == ('network', 'ls'):
+                    return Result('net1\n')
+                if args[:2] == ('network', 'inspect'):
+                    return Result(json.dumps([{'IPAM': {'Config': [{'Subnet': '172.30.0.0/24'}]}}]))
+                raise AssertionError(f'Unexpected docker call: {args}')
+
+            module.docker = fake_docker
+            chosen = module.choose_isolated_subnet()
+        finally:
+            module.docker = original_docker
+
+        self.assertEqual(str(chosen), '172.30.1.0/24')
 
     def test_docker_pulls_pinned_nginx_before_running_owned_gateway_fixtures(self):
         root = Path('repo').resolve()
