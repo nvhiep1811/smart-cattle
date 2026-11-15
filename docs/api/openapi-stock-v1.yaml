@@ -1,0 +1,465 @@
+openapi: 3.1.0
+info:
+  title: SmartCattle Inventory Stock Ledger API
+  version: 1.0.0
+  description: >-
+    Opt-in farm inventory stock tracking for FEED and MEDICATION catalog items. Activation is
+    per-farm/per-item cutover without rewriting historical logs or treatment records. Daily feed
+    logs and medication treatments deduct tracked stock atomically inside FarmCommandGuard
+    (409 CONFLICT on insufficient balance); voiding or deleting logs does not auto-return stock
+    and requires an explicit physical-return or adjust command. All write commands require an
+    Idempotency-Key header and Farm Owner role; stock item list/get permit active farm
+    memberships, while the movement ledger is restricted to the Farm Owner. Endpoints enforce
+    actor-scoped Redis @RateLimit windows.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+tags:
+  - name: Stock
+    description: Physical stock balances, thresholds and immutable movement ledger.
+paths:
+  /stock-items/activate:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+    post:
+      tags: [Stock]
+      operationId: activateStockItem
+      summary: Activate physical stock tracking for a feed type or medication
+      description: >-
+        Owner-only command serialized by FarmCommandGuard. Creates the stock item balance row and
+        an initial OPENING ledger movement without altering pre-cutover feed logs or treatments.
+      parameters:
+        - $ref: './openapi-core-v1.yaml#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActivateStockRequest'
+      responses:
+        '201':
+          description: Stock tracking activated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockItemEnvelope'
+        '400':
+          $ref: './openapi-core-v1.yaml#/components/responses/InvalidInput'
+        '401':
+          $ref: './openapi-core-v1.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './openapi-core-v1.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './openapi-core-v1.yaml#/components/responses/NotFound'
+        '409':
+          $ref: './openapi-core-v1.yaml#/components/responses/Conflict'
+  /stock-items/{itemKind}/{itemId}/threshold:
+    parameters: &StockItemParams
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - name: itemKind
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/StockItemKind'
+      - name: itemId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    patch:
+      tags: [Stock]
+      operationId: updateStockThreshold
+      summary: Update or clear low-stock threshold
+      description: Owner-only command guarded by expectedVersion optimistic concurrency.
+      parameters:
+        - $ref: './openapi-core-v1.yaml#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ThresholdPatchRequest'
+      responses: &StockWriteResponses
+        '200':
+          description: Stock item updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockItemEnvelope'
+        '400':
+          $ref: './openapi-core-v1.yaml#/components/responses/InvalidInput'
+        '401':
+          $ref: './openapi-core-v1.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './openapi-core-v1.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './openapi-core-v1.yaml#/components/responses/NotFound'
+        '409':
+          $ref: './openapi-core-v1.yaml#/components/responses/Conflict'
+  /stock-items/{itemKind}/{itemId}/receipt:
+    parameters: *StockItemParams
+    post:
+      tags: [Stock]
+      operationId: recordStockReceipt
+      summary: Record stock receipt (positive quantity)
+      parameters:
+        - $ref: './openapi-core-v1.yaml#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockQuantityRequest'
+      responses: *StockWriteResponses
+  /stock-items/{itemKind}/{itemId}/adjust:
+    parameters: *StockItemParams
+    post:
+      tags: [Stock]
+      operationId: adjustStockBalance
+      summary: Record signed inventory adjustment (non-zero delta, reason required)
+      parameters:
+        - $ref: './openapi-core-v1.yaml#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockAdjustmentRequest'
+      responses: *StockWriteResponses
+  /stock-items/{itemKind}/{itemId}/wastage:
+    parameters: *StockItemParams
+    post:
+      tags: [Stock]
+      operationId: recordStockWastage
+      summary: Record stock spoilage/wastage deduction (reason required)
+      parameters:
+        - $ref: './openapi-core-v1.yaml#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockQuantityRequest'
+      responses: *StockWriteResponses
+  /stock-items/{itemKind}/{itemId}/physical-return:
+    parameters: *StockItemParams
+    post:
+      tags: [Stock]
+      operationId: recordStockPhysicalReturn
+      summary: Record explicit physical return back into stock (reason required)
+      parameters:
+        - $ref: './openapi-core-v1.yaml#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockQuantityRequest'
+      responses: *StockWriteResponses
+  /stock-items:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+    get:
+      tags: [Stock]
+      operationId: listStockItems
+      summary: List tracked inventory stock items
+      description: Accessible to active farm owners and workers. Supports LIKE-escaped substring filtering on current catalog item name or itemKind.
+      parameters:
+        - name: itemKind
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/StockItemKind'
+        - name: lowStockOnly
+          in: query
+          required: false
+          schema: {type: boolean}
+        - name: search
+          in: query
+          required: false
+          schema: {type: string}
+        - name: page
+          in: query
+          required: false
+          schema: {type: integer, minimum: 0, default: 0}
+        - name: size
+          in: query
+          required: false
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        '200':
+          description: Paged tracked stock items.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockItemPageEnvelope'
+        '400':
+          $ref: './openapi-core-v1.yaml#/components/responses/InvalidInput'
+        '401':
+          $ref: './openapi-core-v1.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './openapi-core-v1.yaml#/components/responses/Forbidden'
+  /stock-items/{itemKind}/{itemId}:
+    parameters: *StockItemParams
+    get:
+      tags: [Stock]
+      operationId: getStockItem
+      summary: Get tracked stock balance by itemKind and itemId
+      description: Accessible to active farm owners and workers.
+      responses:
+        '200':
+          description: Tracked stock item balance.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockItemEnvelope'
+        '400':
+          $ref: './openapi-core-v1.yaml#/components/responses/InvalidInput'
+        '401':
+          $ref: './openapi-core-v1.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './openapi-core-v1.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './openapi-core-v1.yaml#/components/responses/NotFound'
+  /stock-items/{idOrItemId}:
+    parameters: &StockAnyIdParams
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - name: idOrItemId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    get:
+      tags: [Stock]
+      operationId: getStockItemByAnyId
+      summary: Get tracked stock balance by stock item id or catalog itemId
+      description: Supports direct navigation from LOW_STOCK notification relatedResourceId values.
+      responses:
+        '200':
+          description: Tracked stock item balance.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockItemEnvelope'
+        '400':
+          $ref: './openapi-core-v1.yaml#/components/responses/InvalidInput'
+        '401':
+          $ref: './openapi-core-v1.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './openapi-core-v1.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './openapi-core-v1.yaml#/components/responses/NotFound'
+  /stock-items/{idOrItemId}/ledger:
+    parameters: *StockAnyIdParams
+    get:
+      tags: [Stock]
+      operationId: getStockLedgerByAnyId
+      summary: List immutable stock movement ledger entries by stock item id or catalog itemId
+      description: Owner-only read of append-only stock movement entries ordered newest-first.
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema: {type: integer, minimum: 0, default: 0}
+        - name: size
+          in: query
+          required: false
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        '200':
+          description: Paged stock movement ledger entries.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockLedgerPageEnvelope'
+        '400':
+          $ref: './openapi-core-v1.yaml#/components/responses/InvalidInput'
+        '401':
+          $ref: './openapi-core-v1.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './openapi-core-v1.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './openapi-core-v1.yaml#/components/responses/NotFound'
+  /stock-items/{itemKind}/{itemId}/ledger:
+    parameters: *StockItemParams
+    get:
+      tags: [Stock]
+      operationId: getStockLedger
+      summary: List immutable stock movement ledger entries
+      description: Owner-only read of append-only stock movement entries ordered newest-first.
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema: {type: integer, minimum: 0, default: 0}
+        - name: size
+          in: query
+          required: false
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        '200':
+          description: Paged stock movement ledger entries.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockLedgerPageEnvelope'
+        '400':
+          $ref: './openapi-core-v1.yaml#/components/responses/InvalidInput'
+        '401':
+          $ref: './openapi-core-v1.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './openapi-core-v1.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './openapi-core-v1.yaml#/components/responses/NotFound'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    StockItemKind:
+      type: string
+      enum: [FEED, MEDICATION]
+    MovementType:
+      type: string
+      enum: [OPENING, RECEIPT, ISSUE_FEED, ISSUE_TREATMENT, ADJUSTMENT, WASTAGE, PHYSICAL_RETURN]
+    ActivateStockRequest:
+      type: object
+      additionalProperties: false
+      required: [itemKind, itemId, openingBalance]
+      properties:
+        itemKind: {$ref: '#/components/schemas/StockItemKind'}
+        itemId: {type: string, format: uuid}
+        openingBalance: {type: number, minimum: 0}
+        lowStockThreshold: {type: [number, 'null'], minimum: 0}
+        reason: {type: [string, 'null'], maxLength: 1000}
+    ThresholdPatchRequest:
+      type: object
+      additionalProperties: false
+      required: [expectedVersion]
+      properties:
+        expectedVersion: {type: integer, format: int64}
+        lowStockThreshold: {type: [number, 'null'], minimum: 0}
+    StockQuantityRequest:
+      type: object
+      additionalProperties: false
+      required: [expectedVersion, quantity]
+      properties:
+        expectedVersion: {type: integer, format: int64}
+        quantity: {type: number, exclusiveMinimum: 0}
+        reason: {type: [string, 'null'], maxLength: 1000}
+        sourceType: {type: [string, 'null'], enum: [DAILY_FEED_LOG, TREATMENT_RECORD, null]}
+        sourceId: {type: [string, 'null'], format: uuid}
+    StockAdjustmentRequest:
+      type: object
+      additionalProperties: false
+      required: [expectedVersion, quantityDelta, reason]
+      properties:
+        expectedVersion: {type: integer, format: int64}
+        quantityDelta: {type: number, description: Must be non-zero.}
+        reason: {type: string, minLength: 1, maxLength: 1000}
+    StockItem:
+      type: object
+      required:
+        - id
+        - farmId
+        - itemKind
+        - itemId
+        - itemName
+        - catalogStatus
+        - unit
+        - onHandQuantity
+        - lowStockThreshold
+        - lowStock
+        - lowStockAlertActive
+        - lowStockAlertEpoch
+        - version
+        - activatedAt
+        - activatedBy
+        - updatedAt
+      properties:
+        id: {type: string, format: uuid}
+        farmId: {type: string, format: uuid}
+        itemKind: {$ref: '#/components/schemas/StockItemKind'}
+        itemId: {type: string, format: uuid}
+        itemName: {type: string}
+        catalogStatus: {type: string}
+        unit: {type: string}
+        onHandQuantity: {type: number, minimum: 0}
+        lowStockThreshold: {type: [number, 'null'], minimum: 0}
+        lowStock: {type: boolean}
+        lowStockAlertActive: {type: boolean}
+        lowStockAlertEpoch: {type: integer, format: int64, minimum: 0}
+        version: {type: integer, format: int64, minimum: 0}
+        activatedAt: {type: string, format: date-time}
+        activatedBy: {type: string, format: uuid}
+        updatedAt: {type: string, format: date-time}
+    StockLedgerEntry:
+      type: object
+      required:
+        - id
+        - farmId
+        - stockItemId
+        - itemKind
+        - itemId
+        - movementType
+        - quantityDelta
+        - balanceAfter
+        - unit
+        - reason
+        - sourceType
+        - sourceId
+        - actorId
+        - createdAt
+      properties:
+        id: {type: string, format: uuid}
+        farmId: {type: string, format: uuid}
+        stockItemId: {type: string, format: uuid}
+        itemKind: {$ref: '#/components/schemas/StockItemKind'}
+        itemId: {type: string, format: uuid}
+        movementType: {$ref: '#/components/schemas/MovementType'}
+        quantityDelta: {type: number}
+        balanceAfter: {type: number, minimum: 0}
+        unit: {type: string}
+        reason: {type: [string, 'null']}
+        sourceType: {type: string}
+        sourceId: {type: [string, 'null'], format: uuid}
+        actorId: {type: string, format: uuid}
+        createdAt: {type: string, format: date-time}
+    StockItemEnvelope:
+      allOf:
+        - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/StockItem'
+    StockItemPageEnvelope:
+      allOf:
+        - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [items, page]
+              properties:
+                items:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/StockItem'
+                page:
+                  $ref: './openapi-core-v1.yaml#/components/schemas/PageMetadata'
+    StockLedgerPageEnvelope:
+      allOf:
+        - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [items, page]
+              properties:
+                items:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/StockLedgerEntry'
+                page:
+                  $ref: './openapi-core-v1.yaml#/components/schemas/PageMetadata'

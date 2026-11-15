@@ -27,7 +27,8 @@ public record NotificationEvent(UUID farmId, UUID recipientUserId, UUID recipien
         DELEGATED_DECIDED(Type.WORK, "DELEGATED_PROPOSAL"), DELEGATED_SUCCEEDED(Type.WORK, "DELEGATED_PROPOSAL"),
         VACCINATION_REVIEW(Type.HEALTH, "VACCINATION_SESSION"), WORK_DUE(Type.SCHEDULE, "WORK_TASK"),
         UNASSIGNED_CARE_DUE(Type.SCHEDULE, "CARE_SCHEDULE"), UNASSIGNED_FEEDING_DUE(Type.SCHEDULE, "FEEDING_SCHEDULE"),
-        UNASSIGNED_VACCINATION_DUE(Type.SCHEDULE, "VACCINATION_SCHEDULE");
+        UNASSIGNED_VACCINATION_DUE(Type.SCHEDULE, "VACCINATION_SCHEDULE"),
+        LOW_STOCK(Type.SYSTEM, "STOCK_ITEM");
         private final Type type;
         private final String resourceType;
         Code(Type type, String resourceType) { this.type = type; this.resourceType = resourceType; }

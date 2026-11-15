@@ -66,6 +66,27 @@ public class ClinicalRecordRepository {
                 """, Boolean.class, farm, healthRecord));
     }
 
+    public boolean treatmentCattleSold(UUID farm, UUID treatmentId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS(
+                    SELECT 1 FROM treatment_records t
+                    JOIN cattle c ON c.farm_id=t.farm_id AND c.id=t.cattle_id
+                    WHERE t.farm_id=? AND t.id=?
+                      AND (c.status='SOLD' OR EXISTS(SELECT 1 FROM cattle_sale_items s WHERE s.farm_id=t.farm_id AND s.cattle_id=t.cattle_id))
+                )
+                """, Boolean.class, farm, treatmentId));
+    }
+
+    public boolean treatmentHasWithdrawalRisk(UUID farm, UUID treatmentId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS(
+                    SELECT 1 FROM treatment_records
+                    WHERE farm_id=? AND id=? AND medication_id IS NOT NULL
+                      AND (withdrawal_period_days IS NULL OR withdrawal_period_days > 0)
+                )
+                """, Boolean.class, farm, treatmentId));
+    }
+
     public TreatmentRecord lockTreatment(UUID farm, UUID id) {
         var rows = jdbc.query("SELECT id FROM treatment_records WHERE farm_id=? AND id=? FOR UPDATE",
                 (row, index) -> row.getObject(1, UUID.class), farm, id);

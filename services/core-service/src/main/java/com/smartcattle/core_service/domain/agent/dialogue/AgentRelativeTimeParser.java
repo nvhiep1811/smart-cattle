@@ -1,0 +1,389 @@
+package com.smartcattle.core_service.domain.agent.dialogue;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Deterministic VI/EN relative date and clock-time parser anchored to a captured OperationsClock time.
+ * Never guesses ambiguous spans such as "next week", partial dates without year, or day-parts without clock time.
+ */
+final class AgentRelativeTimeParser {
+    private static final DateTimeFormatter ISO_DATE_FMT = DateTimeFormatter.ofPattern("uuuu-MM-dd")
+            .withResolverStyle(ResolverStyle.STRICT);
+    private static final DateTimeFormatter VN_DATE_FMT = DateTimeFormatter.ofPattern("dd/MM/uuuu")
+            .withResolverStyle(ResolverStyle.STRICT);
+    private static final Pattern ISO_DT = Pattern.compile(
+            "(?<![0-9])([0-9]{4}-[0-9]{2}-[0-9]{2})[ T]([0-9]{2}:[0-9]{2}(?::[0-9]{2})?)(?![0-9:.+Z-])");
+    private static final Pattern VN_DT = Pattern.compile(
+            "(?<![0-9])([0-9]{2}/[0-9]{2}/[0-9]{4})\\s+(?:lúc\\s+)?([0-9]{2}:[0-9]{2}(?::[0-9]{2})?)(?![0-9:.+Z-])",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern ISO_DATE = Pattern.compile(
+            "(?<![A-Za-z0-9])([0-9]{4}-[0-9]{2}-[0-9]{2})(?![A-Za-z0-9])");
+    private static final Pattern VN_DATE = Pattern.compile(
+            "(?<![0-9/])([0-9]{2}/[0-9]{2}/[0-9]{4})(?![0-9/])");
+    private static final Pattern RELATIVE_DAY = Pattern.compile(
+            "(?<![\\p{L}\\p{N}_])("
+                    + "the\\s+day\\s+after\\s+tomorrow|day\\s+after\\s+tomorrow|"
+                    + "the\\s+day\\s+before\\s+yesterday|day\\s+before\\s+yesterday|"
+                    + "tomorrow\\s+(?:morning|afternoon|evening|night)|"
+                    + "yesterday\\s+(?:morning|afternoon|evening)|"
+                    + "this\\s+(?:morning|afternoon|evening)|tonight|last\\s+night|"
+                    + "today|tomorrow|yesterday|"
+                    + "ngày\\s+hôm\\s+nay|ngày\\s+hôm\\s+qua|ngày\\s+hôm\\s+kia|ngày\\s+mai|ngày\\s+mốt|ngày\\s+kia|"
+                    + "(?:sáng|trưa|chiều|tối|đêm)\\s+hôm\\s+(?:nay|qua)|"
+                    + "(?:sáng|trưa|chiều|tối|đêm)\\s+(?:nay|mai|qua)|"
+                    + "hôm\\s+nay|bữa\\s+nay|hôm\\s+qua|hôm\\s+kia|mai|mốt"
+                    + ")(?![\\p{L}\\p{N}_])",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern CLOCK_COLON = Pattern.compile(
+            "(?<![0-9:-])([01]?[0-9]|2[0-3]):([0-5][0-9])(?::([0-5][0-9]))?(?!:[0-9])\\s*(am|pm|sáng|trưa|chiều|tối|đêm)?(?![\\p{L}\\p{N}_])",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern CLOCK_VN_HOUR = Pattern.compile(
+            "(?<![\\p{L}\\p{N}_-])(\\d{1,2})\\s*(?:h|g|giờ)\\s*(?:(\\d{1,2})(?:\\s*phút)?)?\\s*(sáng|trưa|chiều|tối|đêm)?(?![\\p{L}\\p{N}_])",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern CLOCK_EN_MERIDIEM = Pattern.compile(
+            "(?<![0-9.])(1[0-2]|0?[1-9])(?::([0-5][0-9]))?\\s*(am|pm)(?![\\p{L}\\p{N}_])",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern DURATION_PREFIX = Pattern.compile(
+            "(?iu)(?:trong|mất|khoảng|kéo\\s+dài|for|duration|lasts?)\\s*$");
+    private static final Pattern AMBIGUOUS_TEMPORAL = Pattern.compile(
+            "(?<![\\p{L}\\p{N}_])("
+                    + "tuần\\s+(?:sau|tới|này|trước)|tháng\\s+(?:sau|tới|này|trước)|năm\\s+(?:sau|tới)|"
+                    + "cuối\\s+tuần|vài\\s+ngày(?:\\s+nữa)?|hôm\\s+nào|bữa\\s+nào|lát\\s+nữa|t[iíy]\\s+nữa|sau\\s+này|"
+                    + "(?:thứ\\s+(?:hai|ba|tư|năm|sáu|bảy|2|3|4|5|6|7)|chủ\\s+nhật)(?:\\s+(?:tuần\\s+)?(?:tới|sau|này))?|"
+                    + "next\\s+(?:week|month|year|weekend|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|"
+                    + "this\\s+(?:week|month|weekend)|last\\s+(?:week|month)|in\\s+a\\s+few\\s+days|"
+                    + "(?:later|soon|sometime)|"
+                    + "(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)"
+                    + ")(?![\\p{L}\\p{N}_])",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern PARTIAL_DATE = Pattern.compile("(?<![0-9/])\\d{1,2}/\\d{1,2}(?![0-9/])");
+    private static final Pattern PARTIAL_VN_DAY_MONTH = Pattern.compile(
+            "(?iu)(?<![\\p{L}\\p{N}_])ngày\\s+\\d{1,2}(?:\\s+tháng\\s+\\d{1,2})?(?![0-9/])(?!\\s+năm\\s+\\d{4})(?!\\s*/)");
+    private static final Pattern DAY_PART_WORD = Pattern.compile(
+            "(?<![\\p{L}\\p{N}_])(sáng|trưa|chiều|tối|đêm|morning|afternoon|evening|night|tonight)(?![\\p{L}\\p{N}_])",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern EXPLICIT_FINISH = Pattern.compile(
+            "(?<![\\p{L}\\p{N}_])(?:kết\\s+thúc|hoàn\\s+tất|xong|finish(?:es)?|end(?:s)?|busy\\s*until)\\s*(?:lúc|at)?\\s*[:=]?\\s*$",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern RANGE_FINISH = Pattern.compile(
+            "(?<![\\p{L}\\p{N}_])(?:đến|until|to)\\s*(?:lúc|at)?\\s*[:=]?\\s*$",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern DEADLINE_LABEL = Pattern.compile("hạn|deadline|due", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+
+    private AgentRelativeTimeParser() { }
+
+    record ParsedTurnTime(
+            LocalDate anchorDate,
+            List<DateMention> dates,
+            List<TimeMention> times,
+            List<DateTimeMention> dateTimes,
+            Set<String> dayParts,
+            boolean ambiguous,
+            boolean contradiction) {
+        boolean hasAnyDate() { return !dates.isEmpty() || !dateTimes.isEmpty(); }
+        boolean hasAnyTime() { return !times.isEmpty() || !dateTimes.isEmpty(); }
+    }
+
+    record DateMention(LocalDate date, int start, int end, boolean explicit, String dayPart, String raw) { }
+    record TimeMention(LocalTime time, int start, int end, boolean hasSeconds, String dayPart, boolean finishCue,
+                       boolean rangeCue, String prefixWindow, String raw) { }
+    record DateTimeMention(LocalDateTime dateTime, int start, int end, boolean explicit, boolean finishCue, boolean rangeCue, String prefixWindow) { }
+
+    static String stripDateTimeMentions(String text, LocalDateTime anchorNow) {
+        if (text == null || text.isBlank()) return "";
+        ParsedTurnTime parsed = parse(text, anchorNow);
+        char[] chars = text.toCharArray();
+        for (DateTimeMention dt : parsed.dateTimes()) blankRange(chars, dt.start(), dt.end());
+        for (DateMention d : parsed.dates()) blankRange(chars, d.start(), d.end());
+        for (TimeMention t : parsed.times()) blankRange(chars, t.start(), t.end());
+        return new String(chars);
+    }
+
+    private static void blankRange(char[] chars, int start, int end) {
+        int hi = Math.min(chars.length, end);
+        for (int i = Math.max(0, start); i < hi; i++) {
+            chars[i] = ' ';
+        }
+    }
+
+    static ParsedTurnTime parse(String text, LocalDateTime anchorNow) {
+        LocalDate anchorDate = anchorNow == null ? LocalDate.now() : anchorNow.toLocalDate();
+        if (text == null || text.isBlank()) {
+            return new ParsedTurnTime(anchorDate, List.of(), List.of(), List.of(), Set.of(), false, false);
+        }
+        List<int[]> claimed = new ArrayList<>();
+        List<DateTimeMention> dateTimes = new ArrayList<>();
+        List<DateMention> dates = new ArrayList<>();
+        List<TimeMention> times = new ArrayList<>();
+        Set<String> dayParts = new LinkedHashSet<>();
+        boolean ambiguous = PARTIAL_DATE.matcher(text).find() || PARTIAL_VN_DAY_MONTH.matcher(text).find();
+
+        parseDateTimePattern(text, ISO_DT, true, claimed, dateTimes, dates, times);
+        parseDateTimePattern(text, VN_DT, false, claimed, dateTimes, dates, times);
+
+        Matcher isoDate = ISO_DATE.matcher(text);
+        while (isoDate.find()) {
+            if (overlaps(claimed, isoDate.start(), isoDate.end())) continue;
+            LocalDate parsed = parseStrictDate(isoDate.group(1), true);
+            if (parsed == null) { ambiguous = true; continue; }
+            dates.add(new DateMention(parsed, isoDate.start(), isoDate.end(), true, null, isoDate.group()));
+            claimed.add(new int[]{isoDate.start(), isoDate.end()});
+        }
+        Matcher vnDate = VN_DATE.matcher(text);
+        while (vnDate.find()) {
+            if (overlaps(claimed, vnDate.start(), vnDate.end())) continue;
+            LocalDate parsed = parseStrictDate(vnDate.group(1), false);
+            if (parsed == null) { ambiguous = true; continue; }
+            dates.add(new DateMention(parsed, vnDate.start(), vnDate.end(), true, null, vnDate.group()));
+            claimed.add(new int[]{vnDate.start(), vnDate.end()});
+        }
+        Matcher rel = RELATIVE_DAY.matcher(text);
+        while (rel.find()) {
+            if (overlaps(claimed, rel.start(), rel.end())) continue;
+            RelativeMatch rm = interpretRelativeDay(rel.group(1), anchorDate);
+            if (rm != null) {
+                dates.add(new DateMention(rm.date(), rel.start(), rel.end(), false, rm.dayPart(), rel.group()));
+                if (rm.dayPart() != null) dayParts.add(rm.dayPart());
+                claimed.add(new int[]{rel.start(), rel.end()});
+            }
+        }
+
+        if (AMBIGUOUS_TEMPORAL.matcher(text).find()) {
+            // Standalone weekday combined with an exact date in the same turn (e.g. "thứ 6 ngày 03/10/2026") is allowed.
+            boolean hasExplicitCalendarDate = dates.stream().anyMatch(DateMention::explicit);
+            if (!hasExplicitCalendarDate || nonWeekdayAmbiguity(text)) {
+                ambiguous = true;
+            }
+        }
+
+        Matcher colonTime = CLOCK_COLON.matcher(text);
+        while (colonTime.find()) {
+            if (overlaps(claimed, colonTime.start(), colonTime.end())) continue;
+            String before = text.substring(Math.max(0, colonTime.start() - 32), colonTime.start());
+            if (Pattern.compile("(?iu)(?<![\\p{L}\\p{N}_])(?:bò|con|mã|thẻ|cattle|cow|tag)\\s+$").matcher(before).find()) {
+                continue;
+            }
+            int hour = Integer.parseInt(colonTime.group(1));
+            int minute = Integer.parseInt(colonTime.group(2));
+            int second = colonTime.group(3) == null ? 0 : Integer.parseInt(colonTime.group(3));
+            String meridiem = colonTime.group(4);
+            Integer adjusted = adjustHourWithMeridiem(hour, meridiem);
+            if (adjusted == null) { ambiguous = true; continue; }
+            LocalTime t = LocalTime.of(adjusted, minute, second);
+            String dp = normalizeDayPart(meridiem);
+            if (dp != null && !"PM".equals(dp)) dayParts.add(dp);
+            String cueWindow = before;
+            times.add(new TimeMention(t, colonTime.start(), colonTime.end(), colonTime.group(3) != null, dp,
+                    EXPLICIT_FINISH.matcher(cueWindow).find(),
+                    !DEADLINE_LABEL.matcher(cueWindow).find() && RANGE_FINISH.matcher(cueWindow).find(),
+                    cueWindow, colonTime.group()));
+            claimed.add(new int[]{colonTime.start(), colonTime.end()});
+        }
+        Matcher enMeridiem = CLOCK_EN_MERIDIEM.matcher(text);
+        while (enMeridiem.find()) {
+            if (overlaps(claimed, enMeridiem.start(), enMeridiem.end())) continue;
+            int hour = Integer.parseInt(enMeridiem.group(1));
+            int minute = enMeridiem.group(2) == null ? 0 : Integer.parseInt(enMeridiem.group(2));
+            Integer adjusted = adjustHourWithMeridiem(hour, enMeridiem.group(3));
+            if (adjusted == null) { ambiguous = true; continue; }
+            LocalTime t = LocalTime.of(adjusted, minute);
+            String before = text.substring(Math.max(0, enMeridiem.start() - 32), enMeridiem.start());
+            times.add(new TimeMention(t, enMeridiem.start(), enMeridiem.end(), false,
+                    normalizeDayPart(enMeridiem.group(3)),
+                    EXPLICIT_FINISH.matcher(before).find(),
+                    !DEADLINE_LABEL.matcher(before).find() && RANGE_FINISH.matcher(before).find(),
+                    before, enMeridiem.group()));
+            claimed.add(new int[]{enMeridiem.start(), enMeridiem.end()});
+        }
+        Matcher vnHour = CLOCK_VN_HOUR.matcher(text);
+        while (vnHour.find()) {
+            if (overlaps(claimed, vnHour.start(), vnHour.end())) continue;
+            String before = text.substring(Math.max(0, vnHour.start() - 24), vnHour.start());
+            if (DURATION_PREFIX.matcher(before).find()) continue;
+            int hour = Integer.parseInt(vnHour.group(1));
+            int minute = vnHour.group(2) == null ? 0 : Integer.parseInt(vnHour.group(2));
+            if (hour < 0 || hour > 23 || minute < 0 || minute > 59) { ambiguous = true; continue; }
+            String meridiem = vnHour.group(3);
+            Integer adjusted = adjustHourWithMeridiem(hour, meridiem);
+            if (adjusted == null) { ambiguous = true; continue; }
+            String dp = normalizeDayPart(meridiem);
+            if (dp != null && !"PM".equals(dp)) dayParts.add(dp);
+            String cueWindow = text.substring(Math.max(0, vnHour.start() - 32), vnHour.start());
+            times.add(new TimeMention(LocalTime.of(adjusted, minute), vnHour.start(), vnHour.end(), false, dp,
+                    EXPLICIT_FINISH.matcher(cueWindow).find(),
+                    !DEADLINE_LABEL.matcher(cueWindow).find() && RANGE_FINISH.matcher(cueWindow).find(),
+                    cueWindow, vnHour.group()));
+            claimed.add(new int[]{vnHour.start(), vnHour.end()});
+        }
+
+        Matcher dpMatcher = DAY_PART_WORD.matcher(text);
+        while (dpMatcher.find()) {
+            String dp = normalizeDayPart(dpMatcher.group(1));
+            if (dp != null) dayParts.add(dp);
+        }
+
+        dates.sort(Comparator.comparingInt(DateMention::start));
+        times.sort(Comparator.comparingInt(TimeMention::start));
+        dateTimes.sort(Comparator.comparingInt(DateTimeMention::start));
+
+        boolean contradiction = hasDayPartTimeConflict(dayParts, times);
+        return new ParsedTurnTime(anchorDate, List.copyOf(dates), List.copyOf(times), List.copyOf(dateTimes),
+                Set.copyOf(dayParts), ambiguous, contradiction);
+    }
+
+    private static boolean nonWeekdayAmbiguity(String text) {
+        String lower = text.toLowerCase(Locale.ROOT);
+        return lower.contains("tuần ") || lower.contains("tháng ") || lower.contains("năm ")
+                || lower.contains("cuối tuần") || lower.contains("vài ngày")
+                || lower.contains("next week") || lower.contains("next month") || lower.contains("next year")
+                || lower.contains("this week") || lower.contains("this month") || lower.contains("later")
+                || lower.contains("soon") || lower.contains("sometime");
+    }
+
+    static boolean hasDayPartTimeConflict(Set<String> dayParts, List<TimeMention> times) {
+        if (times.isEmpty() || dayParts.isEmpty()) {
+            return false;
+        }
+        if (times.size() == 1) {
+            TimeMention single = times.getFirst();
+            return dayParts.stream().anyMatch(dp -> conflictsWithDayPart(dp, single));
+        }
+        if (dayParts.size() == 1) {
+            String dp = dayParts.iterator().next();
+            return times.stream().anyMatch(tm -> conflictsWithDayPart(dp, tm));
+        }
+        return false;
+    }
+
+    private static boolean conflictsWithDayPart(String dp, TimeMention tm) {
+        if (tm.dayPart() != null && !"PM".equals(tm.dayPart()) && !tm.dayPart().equals(dp)) return true;
+        if (tm.dayPart() != null && "PM".equals(tm.dayPart()) && "AM".equals(dp)) return true;
+        int h = tm.time().getHour();
+        if ("AM".equals(dp) && h >= 13) return true;
+        if ("PM_AFTERNOON".equals(dp) && h < 12) return true;
+        return "PM_EVENING".equals(dp) && h < 17 && h != 0;
+    }
+
+    private static void parseDateTimePattern(String text, Pattern pattern, boolean iso, List<int[]> claimed,
+                                             List<DateTimeMention> dateTimes, List<DateMention> dates, List<TimeMention> times) {
+        Matcher m = pattern.matcher(text);
+        while (m.find()) {
+            if (overlaps(claimed, m.start(), m.end())) continue;
+            LocalDate date = parseStrictDate(m.group(1), iso);
+            LocalTime time = parseStrictTime(m.group(2));
+            if (date == null || time == null) continue;
+            LocalDateTime dt = LocalDateTime.of(date, time);
+            String before = text.substring(Math.max(0, m.start() - 32), m.start());
+            boolean finishCue = EXPLICIT_FINISH.matcher(before).find();
+            boolean rangeCue = !DEADLINE_LABEL.matcher(before).find() && RANGE_FINISH.matcher(before).find();
+            dateTimes.add(new DateTimeMention(dt, m.start(), m.end(), true, finishCue, rangeCue, before));
+            dates.add(new DateMention(date, m.start(), m.end(), true, null, m.group(1)));
+            times.add(new TimeMention(time, m.start(), m.end(), m.group(2).length() == 8, null, finishCue, rangeCue, before, m.group(2)));
+            claimed.add(new int[]{m.start(), m.end()});
+        }
+    }
+
+    private static LocalDate parseStrictDate(String raw, boolean iso) {
+        try {
+            return LocalDate.parse(raw, iso ? ISO_DATE_FMT : VN_DATE_FMT);
+        } catch (DateTimeParseException invalid) {
+            return null;
+        }
+    }
+
+    private static LocalTime parseStrictTime(String raw) {
+        try {
+            return LocalTime.parse(raw);
+        } catch (DateTimeParseException invalid) {
+            return null;
+        }
+    }
+
+    private static boolean overlaps(List<int[]> claimed, int start, int end) {
+        for (int[] range : claimed) {
+            if (start < range[1] && end > range[0]) return true;
+        }
+        return false;
+    }
+
+    private record RelativeMatch(LocalDate date, String dayPart) { }
+
+    private static RelativeMatch interpretRelativeDay(String raw, LocalDate anchor) {
+        String lower = raw.toLowerCase(Locale.ROOT).replaceAll("\\s+", " ").trim();
+        String dp = null;
+        if (lower.contains("morning") || lower.contains("sáng")) dp = "AM";
+        else if (lower.contains("afternoon") || lower.contains("chiều")) dp = "PM_AFTERNOON";
+        else if (lower.contains("evening") || lower.contains("night") || lower.contains("tối") || lower.contains("đêm")) dp = "PM_EVENING";
+
+        if (lower.contains("day after tomorrow") || lower.equals("ngày mốt") || lower.equals("mốt") || lower.equals("ngày kia")) {
+            return new RelativeMatch(anchor.plusDays(2), dp);
+        }
+        if (lower.contains("day before yesterday") || lower.equals("hôm kia") || lower.equals("ngày hôm kia")) {
+            return new RelativeMatch(anchor.minusDays(2), dp);
+        }
+        if (lower.contains("tomorrow") || lower.contains("mai")) {
+            return new RelativeMatch(anchor.plusDays(1), dp);
+        }
+        if (lower.contains("yesterday") || lower.contains("qua") || lower.equals("last night")) {
+            return new RelativeMatch(anchor.minusDays(1), dp);
+        }
+        if (lower.contains("today") || lower.contains("tonight") || lower.contains("this ")
+                || lower.contains("nay")) {
+            return new RelativeMatch(anchor, dp);
+        }
+        return null;
+    }
+
+    private static Integer adjustHourWithMeridiem(int hour, String meridiem) {
+        if (hour < 0 || hour > 23) return null;
+        if (meridiem == null || meridiem.isBlank()) return hour;
+        String m = meridiem.toLowerCase(Locale.ROOT).trim();
+        return switch (m) {
+            case "am", "sáng" -> {
+                if (hour > 12) yield null;
+                yield hour == 12 && m.equals("am") ? 0 : (hour == 12 ? 12 : hour);
+            }
+            case "trưa" -> (hour >= 11 && hour <= 13) ? hour : null;
+            case "chiều" -> {
+                if (hour >= 1 && hour <= 6) yield hour + 12;
+                if (hour >= 13 && hour <= 18) yield hour;
+                yield null;
+            }
+            case "tối", "đêm" -> {
+                if (hour >= 6 && hour <= 11) yield hour + 12;
+                if (hour >= 18 && hour <= 23) yield hour;
+                if (hour == 12 && m.equals("đêm")) yield 0;
+                yield null;
+            }
+            case "pm" -> {
+                if (hour > 12 || hour == 0) yield null;
+                yield hour == 12 ? 12 : hour + 12;
+            }
+            default -> hour;
+        };
+    }
+
+    private static String normalizeDayPart(String token) {
+        if (token == null || token.isBlank()) return null;
+        return switch (token.toLowerCase(Locale.ROOT).trim()) {
+            case "am", "sáng", "morning" -> "AM";
+            case "chiều", "afternoon" -> "PM_AFTERNOON";
+            case "pm" -> "PM";
+            case "tối", "đêm", "evening", "night", "tonight" -> "PM_EVENING";
+            default -> null;
+        };
+    }
+}

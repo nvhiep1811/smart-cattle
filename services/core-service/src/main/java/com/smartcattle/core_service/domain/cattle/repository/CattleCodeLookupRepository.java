@@ -23,4 +23,29 @@ public class CattleCodeLookupRepository implements CattleCodeLookup {
                 """, (row, number) -> new Candidate(row.getObject("id", UUID.class), row.getString("code")),
                 farmId, evidence);
     }
+
+    @Override
+    public List<Candidate> exactReadCandidates(UUID farmId, String code) {
+        if (farmId == null || code == null || code.isBlank()) {
+            return List.of();
+        }
+        String trimmed = code.trim();
+        // Exact case-sensitive match wins; UNIQUE(farm_id, code) is case-sensitive so SC-1 and sc-1 can coexist.
+        List<Candidate> exact = jdbc.query("""
+                SELECT id,code FROM cattle
+                WHERE farm_id=? AND deleted_at IS NULL AND code=?
+                LIMIT 2
+                """, (row, number) -> new Candidate(row.getObject("id", UUID.class), row.getString("code")),
+                farmId, trimmed);
+        if (!exact.isEmpty()) {
+            return exact;
+        }
+        // Fallback to case-insensitive equality only when no exact match exists, bounded to 2 rows to detect ambiguity.
+        return jdbc.query("""
+                SELECT id,code FROM cattle
+                WHERE farm_id=? AND deleted_at IS NULL AND lower(btrim(code))=lower(?)
+                LIMIT 2
+                """, (row, number) -> new Candidate(row.getObject("id", UUID.class), row.getString("code")),
+                farmId, trimmed);
+    }
 }

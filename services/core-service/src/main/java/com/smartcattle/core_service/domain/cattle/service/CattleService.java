@@ -143,6 +143,9 @@ public class CattleService implements CattleIsolation, CattleWeighIns {
     public PageResponse<GrowthResponse> growth(UUID farm,UUID id,int page,int size) {
         guard.authorize(farm,false); PageResponse.validate(page,size); repo.get(farm,id); return repo.growth(farm,id,page,size);
     }
+    public PageResponse<GrowthResponse> latestGrowth(UUID farm, UUID id, int page, int size) {
+        guard.authorize(farm, false); PageResponse.validate(page, size); repo.get(farm, id); return repo.latestGrowth(farm, id, page, size);
+    }
     public PageResponse<HistoryResponse> history(UUID farm,UUID id,HistoryType type,int page,int size) {
         guard.authorize(farm,false); PageResponse.validate(page,size); repo.get(farm,id); return repo.history(farm,id,type,page,size);
     }

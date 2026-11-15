@@ -63,6 +63,14 @@ public class NotificationPresentation {
                     content = "REJECTED".equals(status) && params.get("decisionNote") instanceof String note && !note.isBlank()
                             ? note : text(key + "." + variant + ".content", locale);
                 }
+                case "LOW_STOCK" -> {
+                    String itemName = required(params, "itemName");
+                    String onHand = required(params, "onHand");
+                    String threshold = required(params, "threshold");
+                    String unit = required(params, "unit");
+                    title = text(key + ".title", locale);
+                    content = text(key + ".content", locale, itemName, onHand, threshold, unit);
+                }
                 default -> { return value; }
             }
         } catch (IllegalArgumentException | DateTimeException invalidMetadata) {

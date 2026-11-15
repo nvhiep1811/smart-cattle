@@ -25,7 +25,7 @@ public class AgentReadTools {
         if (farmId == null || intent == null || intent.kind() != ReplyKind.READ || intent.toolName() == null)
             throw new AppException(ErrorCode.INVALID_INPUT, "Invalid agent tool request");
         var query = ToolQueryPolicy.parse(new ReadArguments(intent.toolName(), intent.resourceId(), intent.search(),
-                intent.from(), intent.to(), intent.unreadOnly(), intent.missingField()));
+                intent.from(), intent.to(), intent.unreadOnly(), intent.missingField(), intent.cattleCode()));
         return projection.project(reads.read(farmId, query));
     }
 }

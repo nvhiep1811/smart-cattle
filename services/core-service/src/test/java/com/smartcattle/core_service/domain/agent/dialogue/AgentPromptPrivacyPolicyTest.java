@@ -30,4 +30,12 @@ class AgentPromptPrivacyPolicyTest {
         assertTrue(AgentPromptPrivacyPolicy.containsSensitiveData(
                 "card: 41111111-1111-1111-1111-111111111111"));
     }
+
+    @Test
+    void cattleTagFollowedByIsoDateAndTimeIsNotMistakenForCardNumber() {
+        assertFalse(AgentPromptPrivacyPolicy.containsSensitiveData(
+                "Vệ sinh chuồng bò DL-11b457 2026-11-16 08:00 trong 30 phút"));
+        assertFalse(AgentPromptPrivacyPolicy.containsSensitiveData(
+                "Vệ sinh chuồng bò DL-112457 2026-11-16 08:00 trong 30 phút"));
+    }
 }

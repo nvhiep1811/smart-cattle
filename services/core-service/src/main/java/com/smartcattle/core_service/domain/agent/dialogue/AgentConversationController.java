@@ -2,6 +2,7 @@ package com.smartcattle.core_service.domain.agent.dialogue;
 
 import com.smartcattle.core_service.common.ApiResponse;
 import com.smartcattle.core_service.common.annotation.RateLimit;
+import com.smartcattle.core_service.common.i18n.UiLocale;
 import com.smartcattle.core_service.common.paging.PageResponse;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.ConversationSummary;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.Conversation;
@@ -61,7 +62,9 @@ public class AgentConversationController {
     @RateLimit(limit = 60, keyPrefix = "agent_conversation_read:")
     public ApiResponse<Conversation> get(@RequestHeader(value = "X-Farm-Id", required = false) UUID farmId,
                                           @PathVariable UUID id, HttpServletRequest request) {
-        return ApiResponse.success("SUCCESS", "Agent conversation", presentation.present(service.get(farmId, id), request));
+        var locale = UiLocale.from(request);
+        return ApiResponse.success("SUCCESS", "Agent conversation",
+                presentation.present(service.get(farmId, id, locale), locale));
     }
 
     @GetMapping("/{id}/messages")
@@ -69,8 +72,9 @@ public class AgentConversationController {
     public ApiResponse<PageResponse<Message>> messages(
             @RequestHeader(value = "X-Farm-Id", required = false) UUID farmId,
             @PathVariable UUID id, @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
-        PageResponse<Message> history = service.messages(farmId, id, page, size);
+            @RequestParam(defaultValue = "20") int size, HttpServletRequest request) {
+        var locale = UiLocale.from(request);
+        PageResponse<Message> history = service.messages(farmId, id, page, size, locale);
         return ApiResponse.success("SUCCESS", "Agent message history", new PageResponse<>(
                 history.items().stream().map(presentation::present).toList(), history.page()));
     }
@@ -80,7 +84,9 @@ public class AgentConversationController {
     @RateLimit(limit = 20, keyPrefix = "agent_conversation_message:", actorScoped = true)
     public ApiResponse<Message> send(@RequestHeader(value = "X-Farm-Id", required = false) UUID farmId,
                                      @PathVariable UUID id, @Valid @RequestBody MessageRequest request,
-                                     @RequestHeader("Idempotency-Key") String requestKey) {
-        return ApiResponse.success("SUCCESS", "Agent response", presentation.present(service.send(farmId, id, request, requestKey)));
+                                     @RequestHeader("Idempotency-Key") String requestKey,
+                                     HttpServletRequest httpRequest) {
+        return ApiResponse.success("SUCCESS", "Agent response",
+                presentation.present(service.send(farmId, id, request, requestKey, UiLocale.from(httpRequest))));
     }
 }

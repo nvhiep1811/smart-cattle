@@ -22,6 +22,7 @@ import java.time.Duration;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -209,6 +210,109 @@ class SpringAiProviderAdapterTest {
             }
         } finally { logger.detachAppender(captured); captured.stop(); }
     }
+    @ParameterizedTest @EnumSource(Provider.class)
+    void defaultOptionsArePreservedWithAndWithoutToolDeclarations(Provider provider) throws Exception {
+        for (boolean draft : List.of(false, true)) {
+            try (Fixture fixture = new Fixture(200, success(provider, draft, "stop"))) {
+                Route route = new Route(provider, "fixture-model", Duration.ofSeconds(2), 1);
+                try (var models = new SpringAiProviderModels(credentials(), List.of(route), fixture.endpoints())) {
+                    models.call(route, request(draft));
+                    var body = JSON.readTree(fixture.request.get());
+                    switch (provider) {
+                        case OPENAI -> {
+                            assertThat(body.path("model").asString()).isEqualTo("fixture-model");
+                            assertThat(body.path("temperature").asDouble()).isEqualTo(0.1);
+                            assertThat(body.path("store").asBoolean()).isFalse();
+                            assertThat(body.path("parallel_tool_calls").asBoolean()).isFalse();
+                            assertThat(body.has("max_tokens") ? body.path("max_tokens").asInt()
+                                    : body.path("max_completion_tokens").asInt()).isEqualTo(2048);
+                            if (draft) assertThat(body.path("tool_choice").asString()).isEqualTo("required");
+                            else assertThat(body.at("/response_format/type").asString()).isEqualTo("json_object");
+                        }
+                        case ANTHROPIC -> {
+                            assertThat(body.path("model").asString()).isEqualTo("fixture-model");
+                            assertThat(body.path("max_tokens").asInt()).isEqualTo(2048);
+                            assertThat(body.path("temperature").asDouble()).isEqualTo(0.1);
+                            if (draft) assertThat(body.at("/tool_choice/disable_parallel_tool_use").asBoolean()).isTrue();
+                        }
+                        case GEMINI -> {
+                            assertThat(fixture.path.get()).contains("fixture-model");
+                            assertThat(body.at("/generationConfig/maxOutputTokens").asInt()).isEqualTo(2048);
+                            assertThat(body.at("/generationConfig/temperature").asDouble()).isEqualTo(0.1);
+                            assertThat(body.at("/generationConfig/candidateCount").asInt()).isEqualTo(1);
+                            assertThat(body.at("/generationConfig/thinkingConfig/includeThoughts").asBoolean()).isFalse();
+                            if (!draft) assertThat(body.at("/generationConfig/responseMimeType").asString()).isEqualTo("application/json");
+                        }
+                        case DEEPSEEK -> {
+                            assertThat(body.path("model").asString()).isEqualTo("fixture-model");
+                            assertThat(body.path("max_tokens").asInt()).isEqualTo(2048);
+                            assertThat(body.path("temperature").asDouble()).isEqualTo(0.1);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @ParameterizedTest @EnumSource(Provider.class)
+    void crossHostRedirectsAreRejectedWithoutFollowingOrRelabelingEvidence(Provider provider) throws Exception {
+        for (int redirectCode : List.of(301, 302, 307, 308)) {
+            AtomicInteger targetCalls = new AtomicInteger();
+            HttpServer redirectTarget = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+            redirectTarget.createContext("/", exchange -> {
+                targetCalls.incrementAndGet();
+                exchange.sendResponseHeaders(200, 0);
+                exchange.close();
+            });
+            redirectTarget.start();
+            try (AutoCloseable targetServer = () -> redirectTarget.stop(0);
+                 Fixture fixture = new Fixture(redirectCode, "redirect",
+                         Map.of("Location", "http://127.0.0.1:" + redirectTarget.getAddress().getPort() + "/steal"))) {
+                Route route = new Route(provider, "fixture-model", Duration.ofSeconds(2), 1);
+                try (var models = new SpringAiProviderModels(credentials(), List.of(route), fixture.endpoints())) {
+                    assertThatThrownBy(() -> models.call(route, request(false)))
+                            .isInstanceOfSatisfying(GatewayAttemptFailure.class, error -> {
+                                assertThat(error.kind()).isEqualTo(FailureKind.NETWORK);
+                                assertThat(error.evidence()).isEqualTo(AiFailureEvidence.COMPLETE_NO_RESULT);
+                                assertThat(error.retryAfterSeconds()).isNull();
+                            });
+                    assertThat(fixture.calls).hasValue(1);
+                    assertThat(targetCalls).hasValue(0);
+                }
+            }
+        }
+    }
+
+    @ParameterizedTest @EnumSource(Provider.class)
+    void rateLimitRetryAfterHeaderIsParsedClampedOrOmitted(Provider provider) throws Exception {
+        Clock fixed = Clock.fixed(Instant.parse("2026-10-14T00:00:00Z"), ZoneOffset.UTC);
+        String futureDate = DateTimeFormatter.RFC_1123_DATE_TIME.format(fixed.instant().plusSeconds(17).atZone(ZoneOffset.UTC));
+        String pastDate = DateTimeFormatter.RFC_1123_DATE_TIME.format(fixed.instant().minusSeconds(10).atZone(ZoneOffset.UTC));
+        record Case(Map<String, String> headers, Integer expected) { }
+        for (Case c : List.of(
+                new Case(Map.of("Retry-After", "42"), 42),
+                new Case(Map.of("Retry-After", "9999"), 300),
+                new Case(Map.of("Retry-After", futureDate), 17),
+                new Case(Map.of("Retry-After", "0"), null),
+                new Case(Map.of("Retry-After", "-5"), null),
+                new Case(Map.of("Retry-After", pastDate), null),
+                new Case(Map.of("Retry-After", "not-a-delay"), null),
+                new Case(Map.of(), null))) {
+            try (Fixture fixture = new Fixture(429, "{\"error\":\"" + FAKE_KEY + "\"}", c.headers())) {
+                Route route = new Route(provider, "fixture-model", Duration.ofSeconds(2), 1);
+                try (var models = new SpringAiProviderModels(p -> FAKE_KEY, List.of(route), fixture.endpoints(), fixed)) {
+                    assertThatThrownBy(() -> models.call(route, request(false)))
+                            .isInstanceOfSatisfying(GatewayAttemptFailure.class, error -> {
+                                assertThat(error.kind()).isEqualTo(FailureKind.RATE_LIMIT);
+                                assertThat(error.evidence()).isEqualTo(AiFailureEvidence.COMPLETE_NO_RESULT);
+                                assertThat(error.retryAfterSeconds()).isEqualTo(c.expected());
+                                assertThat(error.getMessage()).doesNotContain(FAKE_KEY);
+                            });
+                }
+            }
+        }
+    }
+
     private void status(Provider provider, int status, FailureKind expected) throws Exception {
         String body = "{\"error\":{\"code\":" + status + ",\"type\":\"fixture_error\",\"message\":\"" + FAKE_KEY + " private farm data\"}}";
         try (Fixture fixture = new Fixture(status, body)) {
@@ -245,18 +349,23 @@ class SpringAiProviderAdapterTest {
     private static final class Fixture implements AutoCloseable {
         final HttpServer server;
         final AtomicInteger calls = new AtomicInteger();
+        final AtomicReference<String> path = new AtomicReference<>();
         final AtomicReference<String> request = new AtomicReference<>();
         final AtomicReference<String> credential = new AtomicReference<>();
-        Fixture(int status, String body) throws Exception {
+        Fixture(int status, String body) throws Exception { this(status, body, Map.of()); }
+        Fixture(int status, String body, Map<String, String> headers) throws Exception {
             server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
             server.createContext("/", exchange -> {
-                calls.incrementAndGet(); request.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+                calls.incrementAndGet();
+                path.set(exchange.getRequestURI().toString());
+                request.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
                 String key = exchange.getRequestHeaders().getFirst("Authorization");
                 if (key == null) key = exchange.getRequestHeaders().getFirst("x-api-key");
                 if (key == null) key = exchange.getRequestHeaders().getFirst("x-goog-api-key");
                 credential.set(key);
                 byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
                 exchange.getResponseHeaders().set("Content-Type", "application/json");
+                headers.forEach((name, value) -> exchange.getResponseHeaders().set(name, value));
                 exchange.sendResponseHeaders(status, bytes.length);
                 try (var output = exchange.getResponseBody()) { output.write(bytes); }
                 exchange.close();

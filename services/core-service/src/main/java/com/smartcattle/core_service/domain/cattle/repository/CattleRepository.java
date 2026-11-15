@@ -161,6 +161,14 @@ public class CattleRepository {
         return PageResponse.of(jdbc.query(GROWTH_SELECT+" WHERE g.farm_id=? AND g.cattle_id=? ORDER BY g.measured_at,g.id LIMIT ? OFFSET ?",
                 growthMapper,farm,id,size,(long)page*size),page,size,total);
     }
+    /** Latest growth measurements (measuredAt DESC, id DESC) for Agent/MCP reads; REST ASC order stays unchanged. */
+    public PageResponse<GrowthResponse> latestGrowth(UUID farm, UUID id, int page, int size) {
+        long total = jdbc.queryForObject("SELECT count(*) FROM growth_records WHERE farm_id=? AND cattle_id=?", Long.class, farm, id);
+        return PageResponse.of(jdbc.query(
+                        GROWTH_SELECT + " WHERE g.farm_id=? AND g.cattle_id=? ORDER BY g.measured_at DESC,g.id DESC LIMIT ? OFFSET ?",
+                        growthMapper, farm, id, size, (long) page * size),
+                page, size, total);
+    }
     public PageResponse<GrowthResponse> growthReport(UUID farm, UUID cattleId, LocalDate from, LocalDate to,
                                                      int page, int size) {
         String where = """

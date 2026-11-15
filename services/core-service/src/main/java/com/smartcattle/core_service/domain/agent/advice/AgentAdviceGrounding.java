@@ -88,6 +88,14 @@ public class AgentAdviceGrounding {
             case "care.record.list", "care.record.get" -> b.projectRows(data, "CARE_RECORD", "performedAt");
             case "vaccination.record.list", "vaccination.record.get" -> b.projectRows(data, "VACCINATION_RECORD", "vaccinatedAt");
             case "work.list", "work.get" -> b.projectRows(data, "WORK_TASK", "scheduledAt", "dueAt", "progressPercent", "status", "sourceType");
+            case "stock.list", "stock.get" -> b.projectRows(data, "STOCK_ITEM", "itemKind", "itemId", "catalogStatus", "unit", "onHandQuantity", "lowStockThreshold", "lowStock");
+            case "stock.ledger" -> {
+                for (Object item : b.rows(data)) {
+                    Map<?, ?> row = map(item);
+                    SourceRef source = new SourceRef("STOCK_ITEM", uuid(row.get("stockItemId")));
+                    b.fields(row, source, "itemKind", "itemId", "movementType", "quantityDelta", "balanceAfter", "unit", "sourceType", "createdAt");
+                }
+            }
             case "notifications.list" -> b.projectRows(data, "NOTIFICATION", "type", "priority", "sentAt", "readAt");
             case "expense.list", "expense.get" -> b.projectRows(data, "EXPENSE_RECORD", "amount", "incurredDate", "status");
             case "sale.plan.list", "sale.plan.get" -> {
@@ -126,6 +134,29 @@ public class AgentAdviceGrounding {
                         b.add("reason", code, source);
                     }
                 }
+            }
+            case "fattening.summary" -> {
+                Map<?, ?> row = map(data);
+                SourceRef source = new SourceRef("PRODUCTION_BATCH", uuid(intent.resourceId()));
+                b.limitations.add("EXPERIMENTAL_HEALTH_INDEX_NOT_CLINICAL");
+                b.add("from", intent.from(), source); b.add("to", intent.to(), source);
+                b.fields(map(row.get("herd")), source, "currentActiveHeadcount", "windowMemberCount", "soldInWindowCount", "denominatorRule");
+                Map<?, ?> fcrMap = map(row.get("fcr"));
+                b.fields(fcrMap, source, "fcr", "totalFeedKg", "totalGainKg");
+                if (fcrMap.get("reasons") instanceof List<?> values) {
+                    if (values.size() > FcrPolicy.Reason.values().length) throw invalid();
+                    for (Object reason : values) {
+                        String code = reason instanceof FcrPolicy.Reason typed ? typed.name() : String.valueOf(reason);
+                        try { FcrPolicy.Reason.valueOf(code); }
+                        catch (IllegalArgumentException invalidReason) { throw invalid(); }
+                        b.add("reason", code, source);
+                    }
+                }
+                b.fields(map(row.get("feeding")), source, "activeLogCount", "unconvertedLogCount", "knownQuantityKg", "recordedFeedCost");
+                b.fields(map(row.get("health")), source, "observationCount", "severeObservationCount", "treatmentCount",
+                        "recordedTreatmentCost", "unknownPriceTreatmentCount", "experimentalHealthLimitation");
+                b.fields(map(row.get("financial")), source, "currency", "revenue", "identifiedExpenses",
+                        "periodDifference", "unresolvedExpenseGroups", "unresolvedSaleGroups");
             }
             case "herd.report" -> {
                 Map<?, ?> row = map(data); SourceRef source = new SourceRef("FARM", farmId);

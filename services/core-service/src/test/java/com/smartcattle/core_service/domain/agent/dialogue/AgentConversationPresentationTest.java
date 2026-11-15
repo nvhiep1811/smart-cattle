@@ -10,6 +10,8 @@ import java.util.UUID;
 import java.util.Map;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.Message;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.ReplyKind;
+import com.smartcattle.core_service.domain.agent.api.AgentDtos.SuggestedAction;
+import com.smartcattle.core_service.domain.agent.dialogue.AgentConversationRepository.StoredMessage;
 import tools.jackson.databind.json.JsonMapper;
 import com.smartcattle.core_service.domain.business_tool.service.BusinessToolOutputPolicy;
 import org.junit.jupiter.api.Test;
@@ -96,6 +98,35 @@ class AgentConversationPresentationTest {
 
     @Test void baseBundleUsesEnglishWithoutALocaleSpecificTranslation() {
         assertThat(messages.getMessage("agent.conversation.default-title", null, Locale.ROOT)).isEqualTo("Conversation");
+    }
+
+    @Test void presentStoredReformatsVersionedReadInViewerLocaleAndPreservesLegacyAndAdvice() {
+        UUID sourceId = UUID.randomUUID();
+        var versionedRead = new StoredMessage(new Message(
+                UUID.randomUUID(), "ASSISTANT", "Retrieved cattle profile (COW-9). Please review the returned details.",
+                "cattle.get", Map.of("id", UUID.randomUUID().toString(), "code", "COW-9"),
+                ReplyKind.READ, List.of(), Instant.EPOCH, new SuggestedAction("work_task.create", sourceId)),
+                "en", 1);
+        var legacyRead = new StoredMessage(new Message(
+                UUID.randomUUID(), "ASSISTANT", "Legacy read intro",
+                "cattle.get", Map.of("id", UUID.randomUUID().toString(), "code", "COW-OLD"),
+                ReplyKind.READ, List.of(), Instant.EPOCH),
+                null, null);
+        var advice = new StoredMessage(new Message(
+                UUID.randomUUID(), "ASSISTANT", "Original advice text",
+                null, Map.of("generation", "GENERATED"), ReplyKind.ADVICE, List.of(), Instant.EPOCH),
+                "vi", 1);
+
+        var viOwner = presentation.presentStored(versionedRead, Locale.forLanguageTag("vi"), true);
+        var viWorker = presentation.presentStored(versionedRead, Locale.forLanguageTag("vi"), false);
+        assertThat(viOwner.content()).isEqualTo("Đã tra cứu hồ sơ bò (COW-9). Vui lòng xem chi tiết trả về.");
+        assertThat(viOwner.suggestedAction()).isEqualTo(new SuggestedAction("work_task.create", sourceId));
+        assertThat(viWorker.suggestedAction()).isNull();
+
+        assertThat(presentation.presentStored(legacyRead, Locale.forLanguageTag("vi"), true).content())
+                .isEqualTo("Legacy read intro");
+        assertThat(presentation.presentStored(advice, Locale.ENGLISH, true).content())
+                .isEqualTo("Original advice text");
     }
 
     private static ResourceBundleMessageSource messages() {

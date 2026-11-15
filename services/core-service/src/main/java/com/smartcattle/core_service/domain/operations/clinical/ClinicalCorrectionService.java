@@ -9,6 +9,7 @@ import com.smartcattle.core_service.domain.operations.health.HealthDtos.HealthRe
 import com.smartcattle.core_service.domain.operations.health.HealthDtos.TreatmentRecord;
 import com.smartcattle.core_service.domain.operations.health.HealthRepository;
 import com.smartcattle.core_service.domain.operations.shared.OperationsRepository;
+import com.smartcattle.core_service.domain.operations.stock.StockService;
 import com.smartcattle.core_service.domain.operations.vaccination.VaccinationDtos.VaccinationRecord;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -32,6 +33,7 @@ public class ClinicalCorrectionService {
     private final ClinicalRecordEffects effects;
     private final HealthRepository health;
     private final ObjectMapper json;
+    private final StockService stock;
 
     @Transactional public CareRecord care(UUID farm, UUID id, String key, CareCorrection request) {
         var values = request.values();
@@ -51,18 +53,28 @@ public class ClinicalCorrectionService {
                 values.quantityUsed(), values.unitPrice());
         return correct(farm, id, ClinicalRecordKind.TREATMENT, key, request, TreatmentRecord.class,
                 () -> operations.getTreatmentRecord(farm, id), before -> {
+                    available(!repository.treatmentCattleSold(farm, id), "Clinical treatments on sold cattle cannot be modified after sale");
                     BigDecimal cost = null;
+                    TreatmentValues persisted = clean;
                     if (before.medicationId() == null) valid(clean.quantityUsed() == null && clean.unitPrice() == null, "No medication cost without medication");
                     else {
-                        valid(clean.quantityUsed() != null && clean.unitPrice() != null, "Supply both quantity and price from the corrected snapshot");
-                        cost = clean.quantityUsed().multiply(clean.unitPrice()).setScale(2, RoundingMode.HALF_UP);
+                        valid(clean.quantityUsed() != null, "Supply quantityUsed from the corrected snapshot");
+                        BigDecimal effectivePrice = clean.unitPrice() != null ? clean.unitPrice() : before.unitPrice();
+                        valid(effectivePrice != null, "Supply unitPrice when treatment has no existing unit price");
+                        if (stock.hasTreatmentConsumptionPosting(farm, id)) {
+                            available(before.quantityUsed() != null && clean.quantityUsed().compareTo(before.quantityUsed()) == 0,
+                                    "Cannot alter quantityUsed after physical stock debit; use explicit stock adjustment or physical-return");
+                        }
+                        cost = clean.quantityUsed().multiply(effectivePrice).setScale(2, RoundingMode.HALF_UP);
+                        persisted = new TreatmentValues(clean.conditionDescription(), clean.dosage(), clean.endedAt(),
+                                clean.result(), clean.quantityUsed(), effectivePrice);
                     }
                     var end = clean.endedAt() == null ? before.endedAt() : clean.endedAt();
                     if (clean.endedAt() != null && !Objects.equals(clean.endedAt(), before.endedAt())) {
                         health.actualCattle(farm, before.cattleId(), end);
                         valid(!end.isBefore(before.startedAt()), "Treatment end precedes start");
                     }
-                    repository.correctTreatment(farm, id, clean, end, cost);
+                    repository.correctTreatment(farm, id, persisted, end, cost);
                 });
     }
     @Transactional public VaccinationRecord vaccination(UUID farm, UUID id, String key, VaccinationCorrection request) {
@@ -97,6 +109,11 @@ public class ClinicalCorrectionService {
             requireCurrent(state, request);
             if (kind == ClinicalRecordKind.HEALTH)
                 available(!repository.hasActiveTreatment(farm, id), "Void linked active treatments explicitly before voiding this observation");
+            if (kind == ClinicalRecordKind.TREATMENT) {
+                available(!repository.treatmentCattleSold(farm, id), "Clinical treatments on sold cattle cannot be modified after sale");
+                available(!(stock.hasTreatmentConsumptionPosting(farm, id) && repository.treatmentHasWithdrawalRisk(farm, id)),
+                        "Cannot void treatment with physical medication consumption and active or unknown withdrawal period; use clinical corrections instead");
+            }
             Object before = current(farm, kind, id);
             available(repository.finishChange(kind, farm, id, state.version(), true), "Clinical record version changed");
             UUID actor = guard.authorize(farm, true);

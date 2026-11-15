@@ -2,9 +2,9 @@ package com.smartcattle.core_service.domain.agent.dialogue;
 
 import com.smartcattle.core_service.common.ApiResponse;
 import com.smartcattle.core_service.common.annotation.RateLimit;
-import com.smartcattle.core_service.common.exception.AppException;
-import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.agent.api.AgentActionDraftDtos.DraftResponse;
+import com.smartcattle.core_service.domain.agent.dialogue.AgentActionDraftInputs.Content;
+import com.smartcattle.core_service.domain.agent.dialogue.AgentActionDraftInputs.SourceMessage;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -30,11 +30,10 @@ public class AgentActionDraftController {
     public ApiResponse<DraftResponse> draft(@RequestHeader(value = "X-Farm-Id", required = false) UUID farmId,
                                             @PathVariable UUID conversationId, @RequestBody JsonNode body,
                                             @RequestHeader("Idempotency-Key") String requestKey) {
-        if (body == null || !body.isObject() || body.size() != 1
-                || !body.has("content") || !body.path("content").isString()) {
-            throw new AppException(ErrorCode.INVALID_INPUT, "Invalid action draft request");
-        }
-        return ApiResponse.success("SUCCESS", "Agent action draft", service.draft(
-                farmId, conversationId, body.path("content").asString(), requestKey));
+        DraftResponse response = switch (AgentActionDraftInputs.parse(body)) {
+            case Content c -> service.draft(farmId, conversationId, c.content(), requestKey);
+            case SourceMessage s -> service.draft(farmId, conversationId, s.sourceMessageId(), requestKey);
+        };
+        return ApiResponse.success("SUCCESS", "Agent action draft", response);
     }
 }

@@ -24,6 +24,12 @@ import org.springframework.stereotype.Component;
 class AgentUsageFailures {
     private final AiUsageService usage;
 
+    static boolean isProviderUnavailable(ErrorCode code) {
+        return code == ErrorCode.SERVICE_UNAVAILABLE
+                || code == ErrorCode.AI_PROVIDER_RATE_LIMITED
+                || code == ErrorCode.AI_PROVIDER_CIRCUIT_OPEN;
+    }
+
     static AiAdmissionHandle accepted(AiAdmission admission) {
         if (admission instanceof Accepted accepted) return accepted.handle();
         if (admission instanceof Pending pending) throw new AiUsageException(pending.operationId(), pending.deadline());
@@ -32,6 +38,9 @@ class AgentUsageFailures {
             try { code = ErrorCode.valueOf(terminal.errorCode()); }
             catch (IllegalArgumentException | NullPointerException invalid) { code = ErrorCode.SERVICE_UNAVAILABLE; }
             if (!code.getHttpStatus().isError()) code = ErrorCode.SERVICE_UNAVAILABLE;
+            if (isProviderUnavailable(code)) {
+                throw new AiProviderFailure(code, AiFailureEvidence.NO_DISPATCH);
+            }
             throw new AppException(code);
         }
         throw new AppException(ErrorCode.CONFLICT);
@@ -46,9 +55,8 @@ class AgentUsageFailures {
                 ? ErrorCode.RESOURCE_NOT_FOUND
                 : error instanceof AgentConversationNotFoundException ? ErrorCode.AGENT_CONVERSATION_NOT_FOUND
                 : ErrorCode.INTERNAL_SERVER_ERROR;
-        RuntimeException response = error instanceof AppException && code == ErrorCode.SERVICE_UNAVAILABLE
-                ? new AppException(code) : error;
-        if (failureHistory != null && code == ErrorCode.SERVICE_UNAVAILABLE) {
+        RuntimeException response = sanitizeResponse(error, code, evidence);
+        if (failureHistory != null && isProviderUnavailable(code)) {
             try { usage.failWithHistory(handle, evidence, code, failureHistory); }
             catch (RuntimeException historyError) {
                 if (historyError instanceof AgentConversationNotFoundException
@@ -64,5 +72,13 @@ class AgentUsageFailures {
             log.warn("Could not reconcile Agent failure accounting");
         }
         return response;
+    }
+
+    private static RuntimeException sanitizeResponse(RuntimeException error, ErrorCode code, AiFailureEvidence evidence) {
+        if (error instanceof AppException && isProviderUnavailable(code)) {
+            Integer retryAfter = error instanceof AiProviderFailure provider ? provider.retryAfterSeconds() : null;
+            return new AiProviderFailure(code, evidence, retryAfter);
+        }
+        return error;
     }
 }

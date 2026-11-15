@@ -56,7 +56,8 @@ public class NotificationEventService implements NotificationEvents {
         var id = inserted.orElseThrow();
         if (selected.channels().contains(Channel.IN_APP)) {
             boolean high = (event.code() == Code.HEALTH_RECORDED && "SEVERE".equals(event.params().get("severity")))
-                    || (event.code() == Code.FIELD_REQUEST_CREATED && "URGENT".equals(event.params().get("urgency")));
+                    || (event.code() == Code.FIELD_REQUEST_CREATED && "URGENT".equals(event.params().get("urgency")))
+                    || event.code() == Code.LOW_STOCK;
             String priority = high ? "HIGH" : "NORMAL";
             var view = presentation.present(new NotificationView(id, event.farmId(), event.code().type().name(),
                     "New notification", "Open the app to view this update.", priority, at, null,

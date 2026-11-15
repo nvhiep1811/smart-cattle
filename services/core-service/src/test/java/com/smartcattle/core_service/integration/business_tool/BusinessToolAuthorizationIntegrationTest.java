@@ -103,6 +103,10 @@ class BusinessToolAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDat
         var definitions = call(as(post("/test/business-tool/read"), worker), Map.of("list", true), 200);
         assertThat(definitions.toString()).doesNotContain("herd.report", "health.report", "feeding.report", "propose_create");
         read(worker, "herd.report", Map.of(), 403);
+        read(worker, "herd.report", Map.of("unexpected", "bad"), 403);
+        read(worker, "feeding.report", Map.of(), 403);
+        read(worker, "feeding.report", Map.of("from", "not-a-date", "to", "2026-01-10"), 403);
+        read(worker, "growth.report", Map.of("resourceId", "not-a-uuid"), 403);
         jdbc.update("UPDATE farm_memberships SET status='DISABLED' WHERE farm_id=? AND user_id=?", actor.farm(), account.user());
         read(worker, "barn.list", Map.of(), 403);
         verifyNoInteractions(planner, drafts, generator);

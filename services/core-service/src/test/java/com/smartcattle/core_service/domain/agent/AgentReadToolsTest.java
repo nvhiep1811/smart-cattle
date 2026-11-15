@@ -114,7 +114,7 @@ class AgentReadToolsTest {
         when(cattle.get(farm, id)).thenReturn(response);
         when(cattle.list(eq(farm), any(CattleFilter.class), eq(0), eq(10)))
                 .thenReturn(PageResponse.of(List.of(response), 0, 10, 1));
-        when(cattle.growth(farm, id, 0, 10)).thenReturn(PageResponse.of(
+        when(cattle.latestGrowth(farm, id, 0, 10)).thenReturn(PageResponse.of(
                 List.of(new GrowthResponse(growthId, id, null, null, null, null, null)), 0, 10, 1));
         assertThat(tools.execute(farm, new AgentIntent("cattle.get", id.toString(), null)).sources())
                 .containsExactly(new SourceRef("CATTLE", id));

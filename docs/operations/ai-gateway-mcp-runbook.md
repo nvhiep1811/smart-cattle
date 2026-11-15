@@ -33,6 +33,8 @@ Templates: `infrastructure/mcp/mcp-operator.yaml.example`, `infrastructure/nginx
 ## Provider degradation
 
 - Inspect low-cardinality attempt/outcome/latency metrics, not prompts or provider response bodies. A 429/5xx/network timeout, busy circuit or invalid structured output may use the next configured route within the same overall deadline.
+- Monitor upstream 429 ratio via `smartcattle.ai.provider.attempts{outcome="RATE_LIMIT"}` divided by total `smartcattle.ai.provider.attempts` per `provider`/`model`/`capability`, alongside `smartcattle.ai.provider.latency` p95/p99 and `smartcattle.ai.provider.terminal.failures{error_code=...}`.
+- Distinguish local caller admission budgets from upstream provider quota: caller `AGENT` quota or MCP rate-limit throttling returns HTTP `429`; upstream provider exhaustion/open-circuit returns sanitized HTTP `503` (`AI_PROVIDER_RATE_LIMITED`, `AI_PROVIDER_CIRCUIT_OPEN`, or `SERVICE_UNAVAILABLE`) with optional bounded `Retry-After` (`1..300` seconds) only when a trustworthy provider/cooldown hint exists.
 - Authentication/configuration/input/authorization/business failures must not silently fall through to another provider. Correct the selected configuration or permission; do not disable validation.
 - Timeout can mean the provider received and billed the request. A still-running physical call retains its concurrency slot. Do not classify timeout as guaranteed no dispatch or compensate business quota manually.
 - Routes are limited to four distinct providers per capability. Each call has an output-token ceiling; deadline/concurrency/attempt limits are operational bounds, not an exact USD spending guarantee.
@@ -105,6 +107,7 @@ For percentiles across replicas, use histogram-capable collection and aggregatio
 | `invocations` | Adapter entry. Neither successful HTTP dispatch nor billing is guaranteed. |
 | `fallbacks` | A fallback route was reached for evaluation; it may still be rejected by admission. |
 | `circuit.state` | CLOSED=0, OPEN=1, HALF_OPEN=2, DISABLED=3, FORCED_OPEN=4, METRICS_ONLY=5. |
+| `terminal.failures` | Terminal gateway failure counter after failover, tagged by `capability`, `error_code`, `evidence`, and closed `credential_source` when contextual. |
 | `usage`, `tokens.input`, `tokens.output` | Closed direction/status counters; token sums only for reported nonnegative counts. Missing counts stay UNKNOWN. |
 | `cost.estimates`, `cost.usd` | KNOWN/UNKNOWN estimate counts with reason/revision, plus known reported-token USD totals only. |
 

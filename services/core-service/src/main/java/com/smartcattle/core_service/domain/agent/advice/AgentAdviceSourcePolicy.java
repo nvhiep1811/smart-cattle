@@ -5,8 +5,8 @@ import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.agent.api.AgentAdviceDtos.AdviceData;
 import com.smartcattle.core_service.domain.agent.advice.AgentAdviceSourceRepository.Actor;
 import com.smartcattle.core_service.domain.agent.api.AgentAdviceDtos.ContextStatus;
+import com.smartcattle.core_service.domain.business_tool.api.ReadToolAccessPolicy;
 import com.smartcattle.core_service.domain.business_tool.api.SourceRef;
-import com.smartcattle.core_service.domain.business_tool.read.ToolQueryPolicy;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.Message;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.ReplyKind;
 import lombok.RequiredArgsConstructor;
@@ -29,11 +29,9 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class AgentAdviceSourcePolicy {
     private static final JsonMapper JSON = JsonMapper.builder().enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
-    private static final Set<String> OWNER_TOOLS = Set.of("finance.summary", "growth.report", "herd.report",
-            "health.report", "feeding.report", "sale.plan.list", "sale.plan.get", "sale.transaction.list", "sale.transaction.get", "work.availability");
     private static final Set<String> LIMITATIONS = Set.of("REFERENCE_ONLY", "USER_INPUT_UNVERIFIED", "DATA_TRUNCATED",
             "NO_RECORDED_DATA", "GENERATION_UNAVAILABLE", "VISION_PRELIMINARY", "CONFIDENCE_NOT_CLINICAL",
-            "VISION_NEEDS_REVIEW", "VISION_NOT_ASSESSED");
+            "VISION_NEEDS_REVIEW", "VISION_NOT_ASSESSED", "EXPERIMENTAL_HEALTH_INDEX_NOT_CLINICAL");
     private final AgentAdviceSourceRepository repository;
 
     public AdviceData decode(Object stored) {
@@ -144,12 +142,12 @@ public class AgentAdviceSourcePolicy {
         if (farm == null || actor == null) throw forbidden();
         if (tool != null) requireTool(tool);
         Actor current = repository.lockActor(farm, actor);
-        if (tool != null && OWNER_TOOLS.contains(tool) && !current.owner()) throw forbidden();
+        if (tool != null && ReadToolAccessPolicy.isOwnerOnly(tool) && !current.owner()) throw forbidden();
         return current;
     }
 
     private static void requireTool(String tool) {
-        if (!ToolQueryPolicy.supports(tool)) throw forbidden();
+        if (!ReadToolAccessPolicy.isKnownReadTool(tool)) throw forbidden();
     }
     private static AppException forbidden() { return new AppException(ErrorCode.FORBIDDEN); }
 }

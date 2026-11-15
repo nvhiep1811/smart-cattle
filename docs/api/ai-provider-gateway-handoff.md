@@ -42,7 +42,10 @@ Quay lui bằng flag OFF và restart/redeploy cấu hình ứng dụng theo quy 
 
 ## Lỗi, quota và dữ liệu
 
+- Các adapter luôn tắt HTTP redirect (`followRedirects(false)` / `Redirect.NEVER`), không retry ngầm và bảo toàn tùy chọn model/token/privacy mặc định qua `defaults.mutate()` trên mọi lượt gọi. Response 3xx bị từ chối như lỗi `NETWORK` (`COMPLETE_NO_RESULT`) với 0 request sang host đích.
 - 429, 5xx, timeout/network, busy, circuit open và output sai có thể thử route kế tiếp trong cùng deadline.
+- Khi hết fallback hoặc lỗi không cho phép fallback trong lượt gọi route, phản hồi HTTP `503` được chuẩn hóa bản địa hóa (`vi`/`en`) không lộ body/endpoint/key: `AI_PROVIDER_RATE_LIMITED` cho route cuối gặp 429, `AI_PROVIDER_CIRCUIT_OPEN` cho route cuối bị circuit `OPEN` chặn (`NO_DISPATCH`), và `SERVICE_UNAVAILABLE` cho các nguyên nhân còn lại (kể cả khi `overall-timeout` hết trước route kế tiếp, đồng thời vẫn giữ `evidence` đã dispatch trước đó).
+- Header HTTP `Retry-After` (delta seconds, kẹp `[1..300]` giây) chỉ phát khi có gợi ý hợp lệ từ 429 (`delta-seconds` hoặc `HTTP-date` tương lai chưa hết hạn) hoặc thời gian chờ còn lại `[1..30]` giây của circuit đang `OPEN` (tính theo đồng hồ breaker, không phát khi `HALF_OPEN`/đã hết hạn/thiếu trạng thái, không phát trên `SERVICE_UNAVAILABLE`, và không phát lại deadline cũ khi terminal replay).
 - 401/403, key/model/config không hợp lệ, input sai và lỗi phân quyền/nghiệp vụ không được che bằng fallback.
 - Một yêu cầu nghiệp vụ vẫn chỉ một admission quota `AGENT`; provider attempts được đo riêng. Replay không gọi provider lần nữa. UNKNOWN không biến thành NO_DISPATCH và không được hoàn reservation như một lỗi đã biết chắc chưa dispatch.
 - Caller timeout không trả bulkhead slot trước khi physical call kết thúc. Circuit ghi nhận logical timeout/strict decoding failure; late success không đảo kết quả.
@@ -51,7 +54,7 @@ Quay lui bằng flag OFF và restart/redeploy cấu hình ứng dụng theo quy 
 
 ## Quan sát
 
-Metrics chỉ gắn provider/model/capability đã cấu hình, outcome đóng và metadata giới hạn. Không có user/farm/client/prompt trong tag. `attempts` đếm đánh giá route; `invocations` đếm lúc vào adapter, không chứng minh HTTP đã gửi hoặc được tính phí; `fallbacks` đếm route dự phòng được xét, kể cả khi bị circuit/bulkhead chặn. `latency` có histogram; `circuit.state` phản ánh trạng thái circuit.
+Metrics chỉ gắn provider/model/capability đã cấu hình, outcome đóng và metadata giới hạn. Không có user/farm/client/prompt trong tag. `attempts` đếm đánh giá route; `invocations` đếm lúc vào adapter, không chứng minh HTTP đã gửi hoặc được tính phí; `fallbacks` đếm route dự phòng được xét, kể cả khi bị circuit/bulkhead chặn; `terminal.failures` đếm thất bại cuối cùng sau failover theo `capability`, `error_code` (`SERVICE_UNAVAILABLE`/`AI_PROVIDER_RATE_LIMITED`/`AI_PROVIDER_CIRCUIT_OPEN`/`INVALID_INPUT`), `evidence` và `credential_source` (khi có context). `latency` có histogram; `circuit.state` phản ánh trạng thái circuit.
 
 `usage` phân biệt KNOWN/UNKNOWN cho input/output. Chỉ cộng `tokens.input`/`.output` khi provider thực sự trả token hợp lệ. `cost.estimates` phân biệt usage thiếu, giá thiếu/hết hiệu lực và ước tính có căn cứ; `cost.usd` chỉ cộng giá đã kiểm chứng đúng provider/model. Giá mặc định rỗng, không lấy tự động hoặc suy từ tên model. Operator cấu hình `app.ai.gateway.pricing.prices` trong file bảo vệ; hướng dẫn và các trường bắt buộc ở runbook. Đây là ước tính theo token được báo cáo, không phải hóa đơn, quota thương mại hay trần chi phí chắc chắn.
 

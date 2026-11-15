@@ -2,6 +2,7 @@ package com.smartcattle.core_service.domain.sales.service;
 
 import com.smartcattle.core_service.domain.catalog.api.LotCompletion;
 import com.smartcattle.core_service.domain.sales.policy.SaleChronologyPolicy;
+import com.smartcattle.core_service.domain.sales.policy.SaleWithdrawalPolicy;
 import com.smartcattle.core_service.domain.sales.repository.SalePlanRepository;
 import com.smartcattle.core_service.domain.sales.repository.SaleTransactionRepository;
 import com.smartcattle.core_service.domain.sales.repository.SaleTransactionRepository.LinkedPlanItem;
@@ -32,6 +33,7 @@ public class SaleTransactionService {
     private final FarmCommandGuard guard;
     private final SaleTransactionRepository repo;
     private final SaleChronologyPolicy chronology;
+    private final SaleWithdrawalPolicy withdrawal;
     private final SalePlanRepository plans;
     private final Validator validator;
     private final LotCompletion lots;
@@ -45,6 +47,7 @@ public class SaleTransactionService {
             var codes=new HashMap<UUID,String>();
             var checks=chronology.prepareChecks(farm,seen,request.soldAt());
             seen.stream().sorted().forEach(c->codes.put(c,checks.check(c)));
+            withdrawal.requireClearForSale(farm,seen,request.soldAt());
             var linked=repo.linkedPlanItems(farm,request.items().stream().map(LineRequest::salePlanItemId).toList());
             var lines=new ArrayList<Line>();BigDecimal weight=BigDecimal.ZERO,total=new BigDecimal("0.00");
             for(var row:request.items()) {
@@ -65,12 +68,14 @@ public class SaleTransactionService {
             if(stored.saleId()!=null)return repo.get(farm,stored.saleId());
             available(!stored.expired(),"Sale preview expired; create a new preview");
             var p=stored.preview();
-            var checks=chronology.prepareChecks(farm,p.items().stream().map(Line::cattleId).toList(),p.soldAt());
+            var cattleIds=p.items().stream().map(Line::cattleId).toList();
+            var checks=chronology.prepareChecks(farm,cattleIds,p.soldAt());
             var linked=repo.linkedPlanItems(farm,p.items().stream().map(Line::salePlanItemId).toList());
             for(var row:p.items().stream().sorted(Comparator.comparing(line->line.cattleId())).toList()) {
                 checks.check(row.cattleId());
                 available(Objects.equals(planVersion(linked,row.cattleId(),row.salePlanItemId()),row.planVersion()),"Linked plan changed; preview again");
             }
+            withdrawal.requireClearForSale(farm,cattleIds,p.soldAt());
             UUID sale=UUID.randomUUID();repo.insert(farm,actor,sale,p);
             var affected=new TreeSet<UUID>();var left=new TreeSet<UUID>();
             for(var row:p.items()) {

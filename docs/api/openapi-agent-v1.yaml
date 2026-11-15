@@ -244,7 +244,7 @@ paths:
         - in: header
           name: Accept-Language
           required: false
-          description: 'Send vi or en explicitly. New system replies use weighted supported preferences with fallback en; ADVICE retains its existing policy (unsupported languages normalize to vi; omission uses the application/MVC locale). Saved replay/history is not translated.'
+          description: 'Send vi or en (regional or weighted preferences supported, fallback en). Used for server-authored replies and for ADVICE unless overridden by requestBody.locale (which takes precedence for that ADVICE request and falls back deterministically to en for valid unsupported BCP-47 tags). Saved replay/history is not translated.'
           schema: {type: string}
           example: vi
       requestBody:
@@ -264,7 +264,7 @@ paths:
         '404': {$ref: '#/components/responses/Error'}
         '409': {$ref: './openapi-core-v1.yaml#/components/responses/AiRequestConflict'}
         '429': {$ref: '#/components/responses/Error'}
-        '503': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/ProviderUnavailable'}
   /agent/conversations/{conversationId}/action-drafts:
     post:
       tags: [Agent]
@@ -315,7 +315,7 @@ paths:
         '404': {$ref: '#/components/responses/Error'}
         '409': {$ref: './openapi-core-v1.yaml#/components/responses/AiRequestConflict'}
         '429': {$ref: '#/components/responses/Error'}
-        '503': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/ProviderUnavailable'}
   /agent/conversations/{conversationId}/action-proposals:
     post:
       tags: [Agent]
@@ -475,7 +475,7 @@ components:
       name: Accept-Language
       in: header
       required: false
-      description: New server-authored system/draft copy supports vi/en, regional and weighted preferences, with fallback en. Stored history and replay retain their original text. This does not change the existing ADVICE language policy.
+      description: New server-authored system/draft copy and ADVICE default fallback support vi/en, regional and weighted preferences, with deterministic fallback en. An explicit validated requestBody.locale on POST /messages takes precedence for ADVICE on that request. Stored history and replay retain their original text.
       schema: {type: string}
       example: vi
     ConversationLanguage:
@@ -518,6 +518,21 @@ components:
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Envelope'}
+    ProviderUnavailable:
+      description: |
+        Sanitized upstream-provider unavailability (HTTP 503). Never exposes provider body, endpoint, key or exact quota.
+        Machine code is AI_PROVIDER_RATE_LIMITED (upstream 429 on final attempted route),
+        AI_PROVIDER_CIRCUIT_OPEN (local circuit open on final attempted route),
+        or SERVICE_UNAVAILABLE (timeout, 5xx, network, structured output or configuration failure).
+        Terminal replay keeps the stored failure outcome/code and never replays an old Retry-After deadline.
+      headers:
+        Retry-After:
+          required: false
+          description: Emitted only when a valid bounded upstream 429 hint or open circuit cooldown exists (1 to 300 seconds); omitted otherwise and never emitted on SERVICE_UNAVAILABLE or terminal replay.
+          schema: {type: integer, minimum: 1, maximum: 300}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Envelope'}
   schemas:
     Envelope:
       type: object
@@ -532,12 +547,37 @@ components:
       required: [content]
       properties:
         content: {type: string, minLength: 1, maxLength: 2000}
+        locale:
+          type: [string, 'null']
+          minLength: 1
+          maxLength: 64
+          description: Optional valid BCP-47 tag taking precedence over Accept-Language for ADVICE generation on this request; valid unsupported tags resolve deterministically to en. Malformed or oversized tags are rejected with 400.
+        includeActionSuggestion:
+          type: [boolean, 'null']
+          default: false
+          description: Optional opt-in to include a bounded read-to-action suggestion on an eligible READ reply, omitting any owner-only suggestion when the caller lacks permission. Replay preserves the captured request choice and filters by current permission.
     ActionDraftRequest:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [content]
+          properties:
+            content: {type: string, minLength: 1, maxLength: 2000}
+        - type: object
+          additionalProperties: false
+          required: [sourceMessageId]
+          properties:
+            sourceMessageId:
+              type: string
+              format: uuid
+              description: UUID of the caller's persisted USER message in the target conversation to draft from.
+    SuggestedAction:
       type: object
       additionalProperties: false
-      required: [content]
+      required: [toolName, sourceMessageId]
       properties:
-        content: {type: string, minLength: 1, maxLength: 2000}
+        toolName: {type: string}
+        sourceMessageId: {type: string, format: uuid}
     ActionDraft:
       type: object
       required: [kind, message, proposal]
@@ -807,6 +847,9 @@ components:
           maxItems: 10
           description: Null on legacy and FAILURE messages; empty or bounded source references on other new turns.
           items: {$ref: '#/components/schemas/AgentSourceRef'}
+        suggestedAction:
+          $ref: '#/components/schemas/SuggestedAction'
+          description: Present only on eligible READ assistant replies when includeActionSuggestion=true was requested and the caller currently holds permission for the suggested tool; omitted otherwise.
         createdAt: {type: string, format: date-time}
     AgentAdviceFact:
       type: object

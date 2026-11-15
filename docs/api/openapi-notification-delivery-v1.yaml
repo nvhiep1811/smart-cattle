@@ -150,7 +150,7 @@ components:
         farmId: {type: string, format: uuid}
         destination:
           type: string
-          enum: [WORK_TASK, HEALTH_RECORD, SUPPORT_TICKET, FIELD_REQUEST, DELEGATED_PROPOSAL, VACCINATION_SESSION, CARE_SCHEDULE, FEEDING_SCHEDULE, VACCINATION_SCHEDULE]
+          enum: [WORK_TASK, HEALTH_RECORD, SUPPORT_TICKET, FIELD_REQUEST, DELEGATED_PROPOSAL, VACCINATION_SESSION, CARE_SCHEDULE, FEEDING_SCHEDULE, VACCINATION_SCHEDULE, STOCK_ITEM]
         resourceId: {type: string, format: uuid}
     Register:
       type: object

@@ -6,6 +6,7 @@ import com.smartcattle.core_service.common.paging.PageResponse;
 import com.smartcattle.core_service.domain.business_tool.api.SourceRef;
 import com.smartcattle.core_service.domain.business_tool.api.ReadArguments;
 import com.smartcattle.core_service.domain.business_tool.api.BusinessReadOperations.Result;
+import com.smartcattle.core_service.domain.cattle.api.CattleCodeLookup;
 import com.smartcattle.core_service.domain.notifications.service.NotificationInboxService;
 import com.smartcattle.core_service.domain.notifications.dto.NotificationView;
 import com.smartcattle.core_service.domain.operations.care.CareDtos.CareSchedule;
@@ -14,6 +15,9 @@ import com.smartcattle.core_service.domain.operations.care.CareService;
 import com.smartcattle.core_service.domain.operations.feed.FeedDtos.FeedSchedule;
 import com.smartcattle.core_service.domain.operations.feed.FeedDtos.FeedLog;
 import com.smartcattle.core_service.domain.operations.feed.FeedService;
+import com.smartcattle.core_service.domain.operations.stock.StockDtos.StockItem;
+import com.smartcattle.core_service.domain.operations.stock.StockDtos.StockLedgerEntry;
+import com.smartcattle.core_service.domain.operations.stock.StockService;
 import com.smartcattle.core_service.domain.operations.vaccination.VaccinationDtos.VaccinationSchedule;
 import com.smartcattle.core_service.domain.operations.vaccination.VaccinationDtos.VaccinationRecord;
 import com.smartcattle.core_service.domain.operations.vaccination.VaccinationService;
@@ -22,7 +26,7 @@ import com.smartcattle.core_service.domain.operations.work.WorkTask;
 import com.smartcattle.core_service.domain.operations.work.WorkTimeAvailabilityService;
 import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.AvailabilityQuery;
 import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.MemberAvailability;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.LinkedHashMap;
@@ -33,7 +37,6 @@ import java.util.UUID;
 import java.time.LocalDateTime;
 
 @Component("agentOperationsReadTools")
-@RequiredArgsConstructor
 public class OperationsReadTools {
     private static final Set<String> TOOLS = Set.of(
             "feeding.schedule.list", "feeding.schedule.get",
@@ -42,7 +45,8 @@ public class OperationsReadTools {
             "feeding.log.list", "feeding.log.get",
             "care.record.list", "care.record.get",
             "vaccination.record.list", "vaccination.record.get",
-            "work.list", "work.get", "work.availability", "notifications.list");
+            "work.list", "work.get", "work.availability", "notifications.list",
+            "stock.list", "stock.get", "stock.ledger");
 
     private final FeedService feed;
     private final CareService care;
@@ -50,6 +54,34 @@ public class OperationsReadTools {
     private final WorkService work;
     private final NotificationInboxService inbox;
     private final WorkTimeAvailabilityService availability;
+    private final CattleCodeLookup cattleCodes;
+    private final StockService stock;
+
+    public OperationsReadTools(FeedService feed, CareService care, VaccinationService vaccination,
+                               WorkService work, NotificationInboxService inbox, WorkTimeAvailabilityService availability) {
+        this(feed, care, vaccination, work, inbox, availability, null, null);
+    }
+
+    public OperationsReadTools(FeedService feed, CareService care, VaccinationService vaccination,
+                               WorkService work, NotificationInboxService inbox,
+                               WorkTimeAvailabilityService availability, CattleCodeLookup cattleCodes) {
+        this(feed, care, vaccination, work, inbox, availability, cattleCodes, null);
+    }
+
+    @Autowired
+    public OperationsReadTools(FeedService feed, CareService care, VaccinationService vaccination,
+                               WorkService work, NotificationInboxService inbox,
+                               WorkTimeAvailabilityService availability, CattleCodeLookup cattleCodes,
+                               StockService stock) {
+        this.feed = feed;
+        this.care = care;
+        this.vaccination = vaccination;
+        this.work = work;
+        this.inbox = inbox;
+        this.availability = availability;
+        this.cattleCodes = cattleCodes;
+        this.stock = stock;
+    }
 
     public static boolean supports(String name) {
         return TOOLS.contains(name);
@@ -75,6 +107,9 @@ public class OperationsReadTools {
             case "work.get" -> getWork(farmId, intent);
             case "work.availability" -> workAvailability(farmId, intent);
             case "notifications.list" -> listNotifications(farmId, intent);
+            case "stock.list" -> listStock(farmId, intent);
+            case "stock.get" -> getStock(farmId, intent);
+            case "stock.ledger" -> listStockLedger(farmId, intent);
             default -> throw invalid();
         };
     }
@@ -194,9 +229,16 @@ public class OperationsReadTools {
     }
 
     private Result listVaccinationRecords(UUID farmId, ReadArguments intent) {
-        requireList(intent, false);
-        PageResponse<VaccinationRecord> page = vaccination.records(farmId, 0, 10);
-        return new Result(intent.toolName(), "Vaccination records retrieved.",
+        if (intent.search() != null || intent.from() != null || intent.to() != null
+                || intent.unreadOnly() != null || intent.missingField() != null) {
+            throw invalid();
+        }
+        UUID cattleId = CattleReadIdentifiers.optional(cattleCodes, farmId, intent, true);
+        PageResponse<VaccinationRecord> page = vaccination.activeRecords(farmId, cattleId, 0, 10);
+        String summary = cattleId == null
+                ? "Farm-wide active vaccination records retrieved."
+                : "Active vaccination records for the selected animal retrieved.";
+        return new Result(intent.toolName(), summary,
                 PageResponse.of(page.items().stream().map(this::vaccinationRecord).toList(), 0, 10,
                         page.page().totalElements()),
                 page.items().stream().map(item -> new SourceRef("VACCINATION_RECORD", item.id())).toList());
@@ -219,13 +261,13 @@ public class OperationsReadTools {
     }
 
     private static void requireList(ReadArguments intent, boolean allowUnread) {
-        if (intent.resourceId() != null || intent.search() != null || intent.from() != null
+        if (intent.resourceId() != null || intent.cattleCode() != null || intent.search() != null || intent.from() != null
                 || intent.to() != null || intent.missingField() != null
                 || (!allowUnread && intent.unreadOnly() != null)) throw invalid();
     }
 
     private static UUID requireGetId(ReadArguments intent) {
-        if (intent.resourceId() == null || intent.search() != null || intent.from() != null
+        if (intent.resourceId() == null || intent.cattleCode() != null || intent.search() != null || intent.from() != null
                 || intent.to() != null || intent.unreadOnly() != null || intent.missingField() != null) throw invalid();
         try {
             UUID id = UUID.fromString(intent.resourceId());
@@ -357,6 +399,80 @@ public class OperationsReadTools {
         value.put("readAt", item.readAt());
         value.put("relatedResourceType", item.relatedResourceType());
         value.put("relatedResourceId", item.relatedResourceId());
+        return value;
+    }
+
+    private Result listStock(UUID farmId, ReadArguments intent) {
+        if (stock == null || intent.resourceId() != null || intent.cattleCode() != null
+                || intent.from() != null || intent.to() != null || intent.unreadOnly() != null) {
+            throw invalid();
+        }
+        String search = intent.search();
+        if (search != null && (search.isBlank() || search.length() > 80)) {
+            throw invalid();
+        }
+        PageResponse<StockItem> page = stock.list(farmId, null, null, search, 0, 10);
+        List<Map<String, Object>> items = page.items().stream().map(this::stockItem).toList();
+        List<SourceRef> sources = page.items().stream()
+                .map(item -> new SourceRef("STOCK_ITEM", item.id())).toList();
+        return new Result(intent.toolName(), "Tracked stock balances retrieved.",
+                PageResponse.of(items, 0, 10, page.page().totalElements()), sources);
+    }
+
+    private Result getStock(UUID farmId, ReadArguments intent) {
+        if (stock == null) {
+            throw invalid();
+        }
+        StockItem item = stock.getByAnyId(farmId, requireGetId(intent));
+        return new Result(intent.toolName(), "Tracked stock item retrieved.",
+                stockItem(item), List.of(new SourceRef("STOCK_ITEM", item.id())));
+    }
+
+    private Result listStockLedger(UUID farmId, ReadArguments intent) {
+        if (stock == null) {
+            throw invalid();
+        }
+        UUID id = requireGetId(intent);
+        PageResponse<StockLedgerEntry> page = stock.ledgerByAnyId(farmId, id, 0, 10);
+        List<Map<String, Object>> items = page.items().stream().map(this::stockLedgerEntry).toList();
+        UUID stockItemId = page.items().isEmpty()
+                ? stock.getByAnyId(farmId, id).id()
+                : page.items().getFirst().stockItemId();
+        List<SourceRef> sources = List.of(new SourceRef("STOCK_ITEM", stockItemId));
+        return new Result(intent.toolName(), "Stock movement ledger entries retrieved.",
+                PageResponse.of(items, 0, 10, page.page().totalElements()), sources);
+    }
+
+    private Map<String, Object> stockItem(StockItem item) {
+        Map<String, Object> value = new LinkedHashMap<>();
+        value.put("id", item.id());
+        value.put("itemKind", item.itemKind().name());
+        value.put("itemId", item.itemId());
+        value.put("itemName", clipped(item.itemName()));
+        value.put("catalogStatus", item.catalogStatus());
+        value.put("unit", item.unit());
+        value.put("onHandQuantity", item.onHandQuantity());
+        value.put("lowStockThreshold", item.lowStockThreshold());
+        value.put("lowStock", item.lowStock());
+        value.put("version", item.version());
+        value.put("updatedAt", item.updatedAt());
+        return value;
+    }
+
+    private Map<String, Object> stockLedgerEntry(StockLedgerEntry item) {
+        Map<String, Object> value = new LinkedHashMap<>();
+        value.put("id", item.id());
+        value.put("stockItemId", item.stockItemId());
+        value.put("itemKind", item.itemKind().name());
+        value.put("itemId", item.itemId());
+        value.put("movementType", item.movementType().name());
+        value.put("quantityDelta", item.quantityDelta());
+        value.put("balanceAfter", item.balanceAfter());
+        value.put("unit", item.unit());
+        value.put("reason", clipped(item.reason()));
+        value.put("sourceType", item.sourceType());
+        value.put("sourceId", item.sourceId());
+        value.put("createdAt", item.createdAt());
         return value;
     }
 

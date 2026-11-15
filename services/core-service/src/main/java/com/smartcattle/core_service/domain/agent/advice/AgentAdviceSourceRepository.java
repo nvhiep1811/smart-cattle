@@ -66,11 +66,12 @@ public class AgentAdviceSourceRepository {
             case "cattle.growth", "growth.report" -> source.equals("GROWTH_RECORD") ? new Rule("growth_records", LIVE_CATTLE, false)
                     : tool.equals("growth.report") && source.equals("FARM") ? new Rule("farms") : null;
             case "barn.list", "barn.get" -> source.equals("BARN") ? new Rule("barns") : null;
-            case "production_batch.list", "production_batch.get", "fcr.summary" -> source.equals("PRODUCTION_BATCH") ? new Rule("production_batches") : null;
+            case "production_batch.list", "production_batch.get", "fcr.summary", "fattening.summary" -> source.equals("PRODUCTION_BATCH") ? new Rule("production_batches") : null;
             case "feeding.schedule.list", "feeding.schedule.get" -> source.equals("FEEDING_SCHEDULE") ? new Rule("feeding_schedules", "", true) : null;
             case "care.schedule.list", "care.schedule.get" -> source.equals("CARE_SCHEDULE") ? new Rule("care_schedules", "", true) : null;
             case "vaccination.schedule.list", "vaccination.schedule.get" -> source.equals("VACCINATION_SCHEDULE") ? new Rule("vaccination_schedules", "", true) : null;
             case "work.list", "work.get" -> source.equals("WORK_TASK") ? new Rule("work_tasks", "", true) : null;
+            case "stock.list", "stock.get", "stock.ledger" -> source.equals("STOCK_ITEM") ? new Rule("inventory_stock_items") : null;
             case "feeding.log.list", "feeding.log.get" -> source.equals("FEEDING_LOG") ? new Rule("daily_feed_logs") : null;
             case "care.record.list", "care.record.get" -> source.equals("CARE_RECORD") ? new Rule("care_records") : null;
             case "vaccination.record.list", "vaccination.record.get" -> source.equals("VACCINATION_RECORD") ? new Rule("vaccination_records") : null;

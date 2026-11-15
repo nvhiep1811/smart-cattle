@@ -244,7 +244,7 @@ public class GeminiActionDraftDecoder {
 
     private Integer duration(JsonNode args) {
         JsonNode value=args.get("durationMinutes");
-        if (value==null) return null; // Missing evidence becomes clarification at the domain boundary.
+        if (value==null || value.isNull()) return null; // Missing evidence becomes clarification at the domain boundary.
         if (!value.isIntegralNumber() || !value.canConvertToInt() || value.intValue()<1 || value.intValue()>1440) throw invalid();
         return value.intValue();
     }
@@ -263,7 +263,7 @@ public class GeminiActionDraftDecoder {
 
     private String optionalText(JsonNode node, String field, int limit) {
         JsonNode value = node.get(field);
-        if (value == null) return null;
+        if (value == null || value.isNull()) return null;
         if (!value.isTextual() || value.textValue().length() > limit) throw invalid();
         return value.textValue();
     }
