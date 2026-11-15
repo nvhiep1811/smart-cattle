@@ -114,6 +114,50 @@ class AgentMessageHistoryIntegrationTest extends FarmWorkerProfileTestFixture {
         read(owner, "/agent/conversations/" + conversation + "/messages?page=2").andExpect(status().isForbidden());
     }
 
+    @Test
+    void viewerLocaleReformatsVersionedReadHistoryWhilePreservingLegacyReadsAndAdviceText() throws Exception {
+        Actor owner = owner();
+        UUID conversation = conversation(owner, 0);
+        UUID versionedReadId = messageId(conversation, 1);
+        UUID legacyReadId = messageId(conversation, 2);
+        UUID adviceId = messageId(conversation, 3);
+
+        jdbc.update("""
+                INSERT INTO agent_messages(id,conversation_id,farm_id,role,content,tool_name,reply_kind,
+                    tool_result,source_refs,reply_locale,presentation_version,created_at)
+                VALUES (?,?,?,'ASSISTANT',?,'herd.report','READ',?::jsonb,'[]'::jsonb,'en',1,?)
+                """, versionedReadId, conversation, owner.farm(),
+                "Retrieved herd report. Please review the bounded summary below.",
+                "{\"totalActiveCattle\":5,\"byBarn\":[],\"byProductionBatch\":[],\"byBarnTruncated\":false}",
+                Timestamp.from(Instant.parse("2026-11-01T00:00:01Z")));
+        jdbc.update("""
+                INSERT INTO agent_messages(id,conversation_id,farm_id,role,content,tool_name,reply_kind,
+                    tool_result,source_refs,created_at)
+                VALUES (?,?,?,'ASSISTANT','Legacy herd snapshot','herd.report','READ',?::jsonb,'[]'::jsonb,?)
+                """, legacyReadId, conversation, owner.farm(),
+                "{\"totalActiveCattle\":5,\"byBarn\":[],\"byProductionBatch\":[],\"byBarnTruncated\":false}",
+                Timestamp.from(Instant.parse("2026-11-01T00:00:02Z")));
+        jdbc.update("""
+                INSERT INTO agent_messages(id,conversation_id,farm_id,role,content,reply_kind,reply_locale,created_at)
+                VALUES (?,?,?,'ASSISTANT','Lời khuyên gốc','ADVICE','vi',?)
+                """, adviceId, conversation, owner.farm(),
+                Timestamp.from(Instant.parse("2026-11-01T00:00:03Z")));
+
+        JsonNode viConversation = data(read(owner, "/agent/conversations/" + conversation, "vi").andExpect(status().isOk()))
+                .path("messages");
+        assertThat(viConversation.get(0).path("content").asString())
+                .isEqualTo("Đã tổng hợp báo cáo tổng hợp đàn bò. Vui lòng xem các chỉ số trong phạm vi giới hạn.");
+        assertThat(viConversation.get(1).path("content").asString()).isEqualTo("Legacy herd snapshot");
+        assertThat(viConversation.get(2).path("content").asString()).isEqualTo("Lời khuyên gốc");
+
+        JsonNode enPaged = data(read(owner, "/agent/conversations/" + conversation + "/messages?page=0", "en")
+                .andExpect(status().isOk())).path("items");
+        assertThat(enPaged.get(0).path("content").asString())
+                .isEqualTo("Retrieved herd report. Please review the bounded summary below.");
+        assertThat(enPaged.get(1).path("content").asString()).isEqualTo("Legacy herd snapshot");
+        assertThat(enPaged.get(2).path("content").asString()).isEqualTo("Lời khuyên gốc");
+    }
+
     private UUID conversation(Actor actor, int count) {
         UUID id = UUID.randomUUID();
         jdbc.update("INSERT INTO agent_conversations(id,farm_id,created_by) VALUES (?,?,?)", id, actor.farm(), actor.user());
@@ -143,8 +187,16 @@ class AgentMessageHistoryIntegrationTest extends FarmWorkerProfileTestFixture {
     }
 
     private ResultActions read(Actor actor, String route) throws Exception {
-        return mvc.perform(get(route).with(request -> { request.setRemoteAddr(actor.user().toString()); return request; })
-                .header("Authorization", actor.bearer()).header("X-Farm-Id", actor.farm()));
+        return read(actor, route, null);
+    }
+
+    private ResultActions read(Actor actor, String route, String acceptLanguage) throws Exception {
+        var request = get(route).with(servlet -> { servlet.setRemoteAddr(actor.user().toString()); return servlet; })
+                .header("Authorization", actor.bearer()).header("X-Farm-Id", actor.farm());
+        if (acceptLanguage != null) {
+            request.header("Accept-Language", acceptLanguage);
+        }
+        return mvc.perform(request);
     }
 
     private JsonNode data(ResultActions result) throws Exception {

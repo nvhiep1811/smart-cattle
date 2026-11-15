@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.domain.agent.api;
 
+import com.smartcattle.core_service.common.i18n.UiLocale;
 import com.smartcattle.core_service.domain.business_tool.api.SourceRef;
 import java.time.Instant;
 import java.util.List;
@@ -43,7 +44,11 @@ public final class AgentAdviceDtos {
     public record AdviceRequest(String prompt, String locale, Grounding grounding) {
         public AdviceRequest {
             if (prompt == null || prompt.isBlank() || prompt.length() > 2000 || prompt.indexOf('\0') >= 0) throw invalid();
-            locale = "en".equals(locale) ? "en" : "vi";
+            if (locale == null || locale.isBlank()) {
+                locale = UiLocale.DEFAULT_FALLBACK.getLanguage();
+            } else {
+                locale = UiLocale.generationLanguage(UiLocale.parseBcp47Tag(locale).orElseThrow(AgentAdviceDtos::invalid));
+            }
             Objects.requireNonNull(grounding);
         }
     }

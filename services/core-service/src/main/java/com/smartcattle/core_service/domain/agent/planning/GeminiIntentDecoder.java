@@ -11,6 +11,7 @@ import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.ReplyKind;
 import com.smartcattle.core_service.domain.business_tool.api.ReadArguments;
+import com.smartcattle.core_service.domain.business_tool.api.ReadToolAccessPolicy;
 import com.smartcattle.core_service.domain.business_tool.read.ToolQueryPolicy;
 import org.springframework.stereotype.Component;
 
@@ -21,7 +22,7 @@ import java.util.Set;
 public class GeminiIntentDecoder {
     private static final Set<String> LEGACY_KEYS = Set.of("toolName", "cattleId", "search");
     private static final Set<String> NEW_KEYS = Set.of("kind", "toolName", "arguments");
-    private static final Set<String> ARG_KEYS = Set.of("resourceId", "search", "from", "to", "unreadOnly", "missingField");
+    private static final Set<String> ARG_KEYS = Set.of("resourceId", "cattleCode", "search", "from", "to", "unreadOnly", "missingField");
     private static final Set<String> LEGACY_READ_TOOLS = Set.of("cattle.get", "cattle.list", "cattle.growth");
     private static final Set<String> MISSING_FIELDS = Set.of("OBJECT", "DATE", "TIME", "SCOPE", "QUANTITY", "RESULT");
     private final ObjectMapper json;
@@ -87,24 +88,36 @@ public class GeminiIntentDecoder {
         var argFields = args.fieldNames();
         while (argFields.hasNext()) if (!ARG_KEYS.contains(argFields.next())) throw invalid();
         String resourceId = text(args, "resourceId");
+        String cattleCode = text(args, "cattleCode");
         String search = text(args, "search");
         String from = text(args, "from");
         String to = text(args, "to");
         String missingField = text(args, "missingField");
         JsonNode unread = args.get("unreadOnly");
-        if (unread != null && !unread.isBoolean()) throw invalid();
-        Boolean unreadOnly = unread == null ? null : unread.booleanValue();
+        if (unread != null && !unread.isNull() && !unread.isBoolean()) throw invalid();
+        Boolean unreadOnly = (unread == null || unread.isNull()) ? null : unread.booleanValue();
 
-        AgentIntent decoded = new AgentIntent(kind, name, resourceId, search, from, to, unreadOnly, missingField);
+        AgentIntent decoded = new AgentIntent(kind, name, resourceId, search, from, to, unreadOnly, missingField, cattleCode);
         if (kind == ReplyKind.READ || (kind == ReplyKind.ADVICE && !"none".equals(name))) {
             validateRead(decoded);
-            if (("barn.list".equals(name) || "production_batch.list".equals(name)) && !args.isEmpty()) throw invalid();
+            if (("barn.list".equals(name) || "production_batch.list".equals(name))
+                    && (resourceId != null || cattleCode != null || search != null
+                    || from != null || to != null || unreadOnly != null || missingField != null)) {
+                throw invalid();
+            }
+        } else if (kind == ReplyKind.CLARIFICATION) {
+            if (!MISSING_FIELDS.contains(missingField)) throw invalid();
+            if ("none".equals(name)) {
+                if (resourceId != null || cattleCode != null || search != null || from != null || to != null || unreadOnly != null) throw invalid();
+            } else if (ReadToolAccessPolicy.isAgentReadTool(name)) {
+                ToolQueryPolicy.validatePartialClarification(new ReadArguments(
+                        name, resourceId, search, from, to, unreadOnly, missingField, cattleCode));
+            } else {
+                throw invalid();
+            }
         } else {
-            if (!"none".equals(name) || resourceId != null || search != null
-                    || from != null || to != null || unreadOnly != null) throw invalid();
-            if (kind == ReplyKind.CLARIFICATION) {
-                if (!MISSING_FIELDS.contains(missingField)) throw invalid();
-            } else if (missingField != null || (kind == ReplyKind.ADVICE && !args.isEmpty())) {
+            if (!"none".equals(name) || resourceId != null || cattleCode != null || search != null
+                    || from != null || to != null || unreadOnly != null || missingField != null) {
                 throw invalid();
             }
         }
@@ -114,7 +127,7 @@ public class GeminiIntentDecoder {
     /** Common authority-free validation for typed READ and scoped ADVICE. */
     static void validateRead(AgentIntent intent) {
         ToolQueryPolicy.validateRead(new ReadArguments(intent.toolName(), intent.resourceId(), intent.search(),
-                intent.from(), intent.to(), intent.unreadOnly(), intent.missingField()));
+                intent.from(), intent.to(), intent.unreadOnly(), intent.missingField(), intent.cattleCode()));
     }
 
     private static String text(JsonNode node, String field) {

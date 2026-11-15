@@ -30,12 +30,15 @@ public final class BusinessToolInputPolicy {
         if (!properties.propertyNames().containsAll(arguments.propertyNames())) throw invalid();
         for (JsonNode required : schema.path("required")) if (!arguments.has(required.asString())) throw invalid();
         try {
-            String resource = value(arguments, "resourceId"), search = value(arguments, "search");
+            String resource = value(arguments, "resourceId"), cattleCode = value(arguments, "cattleCode"),
+                    search = value(arguments, "search");
             String from = value(arguments, "from"), to = value(arguments, "to");
             if (resource != null && !UUID.fromString(resource).toString().equalsIgnoreCase(resource)) throw invalid();
+            if (cattleCode != null && cattleCode.trim().length() > 64) throw invalid();
             if (search != null && (search.isBlank() || search.length() > 80)) throw invalid();
             if (from != null) {
-                if ("work.availability".equals(definition.name()) || "fcr.summary".equals(definition.name())) {
+                if ("work.availability".equals(definition.name()) || "fcr.summary".equals(definition.name())
+                        || "fattening.summary".equals(definition.name())) {
                     LocalDateTime start = timestamp(from), end = timestamp(to);
                     Duration length = Duration.between(start, end);
                     boolean availability = "work.availability".equals(definition.name());
@@ -46,7 +49,7 @@ public final class BusinessToolInputPolicy {
                     if (days < 1 || days > 366) throw invalid();
                 }
             }
-            return ToolQueryPolicy.parse(new ReadArguments(definition.name(), resource, search, from, to, null, null));
+            return ToolQueryPolicy.parse(new ReadArguments(definition.name(), resource, search, from, to, null, null, cattleCode));
         } catch (IllegalArgumentException | DateTimeException exception) { throw invalid(); }
     }
     private LocalDateTime timestamp(String value) {

@@ -60,6 +60,11 @@ class AgentDraftSourcePolicyTest {
     void rejectsMultipleRoutineActionsInOneDraft() {
         rejects("Vệ sinh và chăm sóc BO-01 ngày 03/10/2026 lúc 08:30 trong 30 phút",
                 choice("BO-01", "Vệ sinh và chăm sóc", "2026-10-03T08:30", null));
+        var compound = policy.validate(
+                "Tạo lịch chăm sóc vệ sinh móng cho bò BO-01 lúc 09:00 ngày 03/10/2026, khoảng 30 phút.",
+                choice("BO-01", "chăm sóc vệ sinh móng", "2026-10-03T09:00", null));
+        assertThat(compound.cattleCode()).isEqualTo("BO-01");
+        assertThat(compound.scheduledAt()).hasToString("2026-10-03T09:00");
     }
 
     @Test

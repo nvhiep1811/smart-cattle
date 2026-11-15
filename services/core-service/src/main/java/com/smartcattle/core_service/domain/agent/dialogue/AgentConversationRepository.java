@@ -10,6 +10,7 @@ import com.smartcattle.core_service.domain.agent.api.AgentDtos.ConversationSumma
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.AgentTurn;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.Message;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.ReplyKind;
+import com.smartcattle.core_service.domain.agent.api.AgentDtos.SuggestedAction;
 import com.smartcattle.core_service.domain.business_tool.api.SourceRef;
 import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.CattleResponse;
 import lombok.RequiredArgsConstructor;
@@ -60,19 +61,42 @@ public class AgentConversationRepository {
         if (!Boolean.TRUE.equals(owned)) throw new AgentConversationNotFoundException();
     }
 
+    private static final String SAFE_SUGGESTED_ACTION_SQL = """
+            CASE WHEN m.suggested_action IS NOT NULL AND EXISTS (
+                SELECT 1 FROM agent_messages u
+                WHERE u.id = (m.suggested_action->>'sourceMessageId')::uuid
+                  AND u.conversation_id = m.conversation_id
+                  AND u.farm_id = m.farm_id
+                  AND u.role = 'USER'
+            ) THEN m.suggested_action::text ELSE NULL END AS suggested_action
+            """;
+
+    record StoredMessage(Message message, String replyLocale, Integer presentationVersion) { }
+    record StoredConversation(Conversation conversation, List<StoredMessage> messages) { }
+    record StoredReplay(StoredMessage stored, boolean activeOwner) { }
+
     /** Newest pages first, but chronological messages inside each bounded page. */
     public List<Message> listMessages(UUID farmId, UUID userId, UUID conversationId, int size, long offset) {
-        List<Message> newest = jdbc.query("""
+        return listStoredMessages(farmId, userId, conversationId, size, offset).stream()
+                .map(StoredMessage::message).toList();
+    }
+
+    List<StoredMessage> listStoredMessages(UUID farmId, UUID userId, UUID conversationId, int size, long offset) {
+        List<StoredMessage> newest = jdbc.query("""
                 SELECT m.id,m.role,m.content,m.tool_name,m.tool_result::text AS tool_result,
-                       m.reply_kind,m.source_refs::text AS source_refs,m.created_at
+                       m.reply_kind,m.source_refs::text AS source_refs,m.created_at,
+                       m.reply_locale,m.presentation_version,
+                """ + SAFE_SUGGESTED_ACTION_SQL + """
                 FROM agent_messages m
                 JOIN agent_conversations c ON c.id=m.conversation_id AND c.farm_id=m.farm_id
                 WHERE c.id=? AND c.farm_id=? AND c.created_by=?
                 ORDER BY m.created_at DESC,m.id DESC LIMIT ? OFFSET ?
-                """, (row, number) -> new Message(row.getObject("id", UUID.class), row.getString("role"),
-                row.getString("content"), row.getString("tool_name"), decode(row.getString("tool_result")),
-                decodeKind(row.getString("reply_kind")), decodeSources(row.getString("source_refs")),
-                row.getTimestamp("created_at").toInstant()), conversationId, farmId, userId, size, offset);
+                """, (row, number) -> mapStoredMessage(row.getObject("id", UUID.class), row.getString("role"),
+                row.getString("content"), row.getString("tool_name"), row.getString("tool_result"),
+                row.getString("reply_kind"), row.getString("source_refs"),
+                row.getTimestamp("created_at").toInstant(), row.getString("reply_locale"),
+                row.getObject("presentation_version", Integer.class), row.getString("suggested_action")),
+                conversationId, farmId, userId, size, offset);
         Collections.reverse(newest);
         return newest;
     }
@@ -86,6 +110,11 @@ public class AgentConversationRepository {
     }
 
     public Conversation get(UUID farmId, UUID userId, UUID id) {
+        StoredConversation stored = getStored(farmId, userId, id);
+        return stored.conversation();
+    }
+
+    StoredConversation getStored(UUID farmId, UUID userId, UUID id) {
         List<Conversation> rows = jdbc.query("""
                         SELECT id,farm_id,created_at,updated_at,title FROM agent_conversations
                         WHERE id=? AND farm_id=? AND created_by=?
@@ -95,10 +124,12 @@ public class AgentConversationRepository {
                         result.getObject("updated_at", Timestamp.class).toInstant(), List.of(),
                         result.getString("title")),
                 id, farmId, userId);
-        Conversation conversation = rows.stream().findFirst().orElseThrow(AgentConversationNotFoundException::new);
+        Conversation header = rows.stream().findFirst().orElseThrow(AgentConversationNotFoundException::new);
         // Finish the header query before loading messages; a nested row-mapper query can exhaust the pool.
-        return new Conversation(conversation.id(), conversation.farmId(), conversation.createdAt(),
-                conversation.updatedAt(), messages(id, farmId), conversation.title());
+        List<StoredMessage> storedMessages = messagesStored(id, farmId);
+        Conversation conversation = new Conversation(header.id(), header.farmId(), header.createdAt(),
+                header.updatedAt(), storedMessages.stream().map(StoredMessage::message).toList(), header.title());
+        return new StoredConversation(conversation, storedMessages);
     }
 
     public ConversationSummary rename(UUID farmId, UUID userId, UUID id, String title) {
@@ -165,20 +196,54 @@ public class AgentConversationRepository {
         }
         String serialized = encode(turn.data());
         String sourceRefs = encodeSources(sources);
+        String replyLocale = normalizeReplyLocale(turn.replyLocale());
+        Integer presentationVersion = turn.presentationVersion();
+        if (presentationVersion != null && presentationVersion < 1) {
+            throw new AppException(ErrorCode.INVALID_INPUT, "Invalid presentation version");
+        }
         lockForTwoMessages(farmId, userId, conversationId);
         touch(farmId, userId, conversationId, prompt);
+        UUID userMessageId = UUID.randomUUID();
         UUID assistantId = UUID.randomUUID();
+        String suggestedAction = resolveSuggestedActionInTransaction(farmId, userId, userMessageId, turn);
         jdbc.update("""
                 INSERT INTO agent_messages(id,conversation_id,farm_id,role,content,created_at)
                 VALUES (?,?,?,'USER',?,clock_timestamp())
-                """, UUID.randomUUID(), conversationId, farmId, prompt);
+                """, userMessageId, conversationId, farmId, prompt);
         jdbc.update("""
                 INSERT INTO agent_messages(id,conversation_id,farm_id,role,content,tool_name,tool_result,
-                                           reply_kind,source_refs,created_at)
-                VALUES (?,?,?,'ASSISTANT',?,?,?::jsonb,?,?::jsonb,clock_timestamp())
+                                           reply_kind,source_refs,reply_locale,presentation_version,suggested_action,created_at)
+                VALUES (?,?,?,'ASSISTANT',?,?,?::jsonb,?,?::jsonb,?,?,?::jsonb,clock_timestamp())
                 """, assistantId, conversationId, farmId, turn.reply(), turn.toolName(), serialized,
-                turn.kind().name(), sourceRefs);
+                turn.kind().name(), sourceRefs, replyLocale, presentationVersion, suggestedAction);
         return message(assistantId, conversationId);
+    }
+
+    @Transactional(readOnly = true)
+    public String requireSourceUserMessage(UUID farmId, UUID userId, UUID conversationId, UUID sourceMessageId) {
+        if (sourceMessageId == null) {
+            throw new AppException(ErrorCode.INVALID_INPUT, "Invalid source message");
+        }
+        requireOwned(farmId, userId, conversationId);
+        record Row(String role, String content) { }
+        List<Row> rows = jdbc.query("""
+                SELECT m.role,m.content
+                FROM agent_messages m
+                JOIN agent_conversations c ON c.id=m.conversation_id AND c.farm_id=m.farm_id
+                JOIN farms f ON f.id=c.farm_id
+                JOIN farm_memberships fm ON fm.farm_id=f.id AND fm.user_id=c.created_by
+                JOIN users u ON u.id=fm.user_id
+                WHERE m.id=? AND c.id=? AND c.farm_id=? AND c.created_by=?
+                  AND f.status='ACTIVE' AND fm.status='ACTIVE'
+                  AND fm.farm_role IN ('FARM_OWNER','FIELD_WORKER')
+                  AND u.enabled=true AND u.platform_role IS NULL
+                """, (row, number) -> new Row(row.getString("role"), row.getString("content")),
+                sourceMessageId, conversationId, farmId, userId);
+        Row found = rows.stream().findFirst().orElseThrow(AgentConversationNotFoundException::new);
+        if (!"USER".equals(found.role())) {
+            throw new AppException(ErrorCode.INVALID_INPUT, "Source message must be a user message");
+        }
+        return found.content();
     }
 
     @Transactional
@@ -226,37 +291,51 @@ public class AgentConversationRepository {
         }
     }
 
-    private List<Message> messages(UUID conversationId, UUID farmId) {
-        List<Message> newest = jdbc.query("""
-                SELECT id,role,content,tool_name,tool_result::text AS tool_result,
-                       reply_kind,source_refs::text AS source_refs,created_at
-                FROM agent_messages WHERE conversation_id=? AND farm_id=?
-                ORDER BY created_at DESC,id DESC LIMIT 20
-                """, (row, number) -> new Message(row.getObject("id", UUID.class), row.getString("role"),
-                row.getString("content"), row.getString("tool_name"), decode(row.getString("tool_result")),
-                decodeKind(row.getString("reply_kind")), decodeSources(row.getString("source_refs")),
-                row.getObject("created_at", Timestamp.class).toInstant()), conversationId, farmId);
+    private List<StoredMessage> messagesStored(UUID conversationId, UUID farmId) {
+        List<StoredMessage> newest = jdbc.query("""
+                SELECT m.id,m.role,m.content,m.tool_name,m.tool_result::text AS tool_result,
+                       m.reply_kind,m.source_refs::text AS source_refs,m.created_at,
+                       m.reply_locale,m.presentation_version,
+                """ + SAFE_SUGGESTED_ACTION_SQL + """
+                FROM agent_messages m WHERE m.conversation_id=? AND m.farm_id=?
+                ORDER BY m.created_at DESC,m.id DESC LIMIT 20
+                """, (row, number) -> mapStoredMessage(row.getObject("id", UUID.class), row.getString("role"),
+                row.getString("content"), row.getString("tool_name"), row.getString("tool_result"),
+                row.getString("reply_kind"), row.getString("source_refs"),
+                row.getObject("created_at", Timestamp.class).toInstant(), row.getString("reply_locale"),
+                row.getObject("presentation_version"), row.getString("suggested_action")), conversationId, farmId);
         Collections.reverse(newest);
         return newest;
     }
 
     private Message message(UUID id, UUID conversationId) {
         return jdbc.query("""
-                SELECT id,role,content,tool_name,tool_result::text AS tool_result,
-                       reply_kind,source_refs::text AS source_refs,created_at
-                FROM agent_messages WHERE id=? AND conversation_id=?
-                """, (row, number) -> new Message(row.getObject("id", UUID.class), row.getString("role"),
-                row.getString("content"), row.getString("tool_name"), decode(row.getString("tool_result")),
-                decodeKind(row.getString("reply_kind")), decodeSources(row.getString("source_refs")),
-                row.getObject("created_at", Timestamp.class).toInstant()), id, conversationId).getFirst();
+                SELECT m.id,m.role,m.content,m.tool_name,m.tool_result::text AS tool_result,
+                       m.reply_kind,m.source_refs::text AS source_refs,m.created_at,
+                       m.reply_locale,m.presentation_version,
+                """ + SAFE_SUGGESTED_ACTION_SQL + """
+                FROM agent_messages m WHERE m.id=? AND m.conversation_id=?
+                """, (row, number) -> mapStoredMessage(row.getObject("id", UUID.class), row.getString("role"),
+                row.getString("content"), row.getString("tool_name"), row.getString("tool_result"),
+                row.getString("reply_kind"), row.getString("source_refs"),
+                row.getObject("created_at", Timestamp.class).toInstant(), row.getString("reply_locale"),
+                row.getObject("presentation_version"), row.getString("suggested_action")).message(),
+                id, conversationId).getFirst();
     }
 
     /** Exact saved result lookup, not the conversation's bounded recent-history window. */
     @Transactional(readOnly = true)
     public Message getMessage(UUID farmId, UUID actorId, UUID conversationId, UUID messageId) {
+        return getStoredReplay(farmId, actorId, conversationId, messageId).stored().message();
+    }
+
+    @Transactional(readOnly = true)
+    StoredReplay getStoredReplay(UUID farmId, UUID actorId, UUID conversationId, UUID messageId) {
         return jdbc.query("""
                 SELECT m.id,m.role,m.content,m.tool_name,m.tool_result::text AS tool_result,
-                       m.reply_kind,m.source_refs::text AS source_refs,m.created_at
+                       m.reply_kind,m.source_refs::text AS source_refs,m.created_at,
+                       m.reply_locale,m.presentation_version,membership.farm_role,
+                """ + SAFE_SUGGESTED_ACTION_SQL + """
                 FROM agent_messages m
                 JOIN agent_conversations c ON c.id=m.conversation_id AND c.farm_id=m.farm_id
                 JOIN farms f ON f.id=c.farm_id
@@ -267,11 +346,86 @@ public class AgentConversationRepository {
                   AND f.status='ACTIVE' AND membership.status='ACTIVE'
                   AND membership.farm_role IN ('FARM_OWNER','FIELD_WORKER')
                   AND u.enabled=true AND u.platform_role IS NULL
-                """, (row, number) -> new Message(row.getObject("id", UUID.class), row.getString("role"),
-                row.getString("content"), row.getString("tool_name"), decode(row.getString("tool_result")),
-                decodeKind(row.getString("reply_kind")), decodeSources(row.getString("source_refs")),
-                row.getObject("created_at", Timestamp.class).toInstant()), messageId, conversationId, farmId, actorId)
+                """, (row, number) -> new StoredReplay(mapStoredMessage(row.getObject("id", UUID.class), row.getString("role"),
+                row.getString("content"), row.getString("tool_name"), row.getString("tool_result"),
+                row.getString("reply_kind"), row.getString("source_refs"),
+                row.getObject("created_at", Timestamp.class).toInstant(), row.getString("reply_locale"),
+                row.getObject("presentation_version"), row.getString("suggested_action")),
+                "FARM_OWNER".equals(row.getString("farm_role"))),
+                messageId, conversationId, farmId, actorId)
                 .stream().findFirst().orElseThrow(AgentConversationNotFoundException::new);
+    }
+
+    private StoredMessage mapStoredMessage(UUID id, String role, String content, String toolName,
+                                         String toolResult, String replyKind, String sourceRefs,
+                                         java.time.Instant createdAt, String replyLocale,
+                                         Object presentationVersionRaw, String suggestedActionRaw) {
+        Integer presentationVersion = presentationVersionRaw instanceof Number n ? n.intValue() : null;
+        SuggestedAction suggestedAction = decodeSuggestedAction(suggestedActionRaw);
+        return new StoredMessage(new Message(id, role, content, toolName, decode(toolResult),
+                decodeKind(replyKind), decodeSources(sourceRefs), createdAt, suggestedAction),
+                replyLocale, presentationVersion);
+    }
+
+    private String resolveSuggestedActionInTransaction(UUID farmId, UUID userId, UUID userMessageId, AgentTurn turn) {
+        if (turn.suggestedToolName() == null) {
+            return null;
+        }
+        if (turn.kind() != ReplyKind.READ) {
+            throw new AppException(ErrorCode.INVALID_INPUT, "Action suggestion requires a READ reply");
+        }
+        boolean ownerOnly = AgentProposalToolRoles.ownerOnly(turn.suggestedToolName());
+        List<String> roles = jdbc.query("""
+                SELECT fm.farm_role
+                FROM farm_memberships fm
+                JOIN farms f ON f.id=fm.farm_id
+                JOIN users u ON u.id=fm.user_id
+                WHERE fm.farm_id=? AND fm.user_id=? AND fm.status='ACTIVE'
+                  AND f.status='ACTIVE' AND fm.farm_role IN ('FARM_OWNER','FIELD_WORKER')
+                  AND u.enabled=true AND u.platform_role IS NULL
+                """, (row, number) -> row.getString("farm_role"), farmId, userId);
+        if (roles.isEmpty()) {
+            throw new AppException(ErrorCode.FORBIDDEN);
+        }
+        if (ownerOnly && !"FARM_OWNER".equals(roles.getFirst())) {
+            return null;
+        }
+        return encodeSuggestedAction(new SuggestedAction(turn.suggestedToolName(), userMessageId));
+    }
+
+    private static String normalizeReplyLocale(String replyLocale) {
+        if (replyLocale == null) return null;
+        String trimmed = replyLocale.strip();
+        if (trimmed.isEmpty() || trimmed.length() > 64
+                || trimmed.chars().anyMatch(ch -> ch < 0x20 || ch == 0x7F)) {
+            throw new AppException(ErrorCode.INVALID_INPUT, "Invalid reply locale");
+        }
+        return trimmed;
+    }
+
+    private String encodeSuggestedAction(SuggestedAction action) {
+        if (action == null) return null;
+        if (action.sourceMessageId() == null || action.toolName() == null || action.toolName().isBlank()) {
+            throw new AppException(ErrorCode.INVALID_INPUT, "Invalid suggested action");
+        }
+        try {
+            byte[] bytes = json.writeValueAsBytes(action);
+            if (bytes.length > 2048) {
+                throw new AppException(ErrorCode.INVALID_INPUT, "Suggested action is too large");
+            }
+            return new String(bytes, StandardCharsets.UTF_8);
+        } catch (JsonProcessingException exception) {
+            throw new IllegalStateException("Cannot encode suggested action", exception);
+        }
+    }
+
+    private SuggestedAction decodeSuggestedAction(String value) {
+        if (value == null) return null;
+        try {
+            return json.readValue(value, SuggestedAction.class);
+        } catch (JsonProcessingException exception) {
+            throw new IllegalStateException("Cannot decode suggested action", exception);
+        }
     }
 
     private static ReplyKind decodeKind(String value) {

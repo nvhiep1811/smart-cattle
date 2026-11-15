@@ -14,6 +14,7 @@ import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.common.tenant.TenantAccessPolicy;
 import com.smartcattle.core_service.common.command.FarmCommandGuard;
+import com.smartcattle.core_service.domain.farm.entity.FarmRole;
 import com.smartcattle.core_service.domain.farm.spi.FarmSubscriptionAccess;
 import com.smartcattle.core_service.domain.business_tool.api.BusinessActionPayloads.CreateRequest;
 import com.smartcattle.core_service.domain.business_tool.api.BusinessActionPayloads.ExecutionResult;
@@ -159,6 +160,12 @@ public class AgentActionProposalService {
         ensureEnabled();
         if (farmId == null) throw new AppException(ErrorCode.INVALID_INPUT, "X-Farm-Id is required");
         return access.require(farmId, false).getUser().getId();
+    }
+
+    boolean isOwner(UUID farmId) {
+        ensureEnabled();
+        if (farmId == null) throw new AppException(ErrorCode.INVALID_INPUT, "X-Farm-Id is required");
+        return access.require(farmId, false).getFarmRole() == FarmRole.FARM_OWNER;
     }
 
     void requireToolRole(UUID farmId, ProposalSnapshot row) {

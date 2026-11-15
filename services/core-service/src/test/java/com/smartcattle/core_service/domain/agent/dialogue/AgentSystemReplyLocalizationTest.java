@@ -8,9 +8,12 @@ import com.smartcattle.core_service.domain.agent.api.AgentDtos.*;
 import com.smartcattle.core_service.domain.agent.api.AgentIntent;
 import com.smartcattle.core_service.domain.agent.planning.AgentIntentPlanner;
 import com.smartcattle.core_service.domain.business_tool.api.BusinessReadOperations;
+import com.smartcattle.core_service.domain.business_tool.api.BusinessReadProjection;
+import com.smartcattle.core_service.domain.business_tool.service.BusinessReadAuthorization;
 import com.smartcattle.core_service.domain.ai_settings.service.AiInvocationCoordinator;
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.farm.entity.FarmMembership;
+import com.smartcattle.core_service.domain.farm.spi.FarmSubscriptionAccess;
 import com.smartcattle.core_service.domain.subscription.entitlement.SubscriptionFeatureGuard;
 import com.smartcattle.core_service.domain.subscription.usage.AiAdmissionHandle;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.Accepted;
@@ -21,11 +24,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
@@ -49,8 +51,20 @@ class AgentSystemReplyLocalizationTest {
     @Mock AgentAdviceSourcePolicy adviceSources;
     @Mock AiInvocationCoordinator invocations;
     @Mock FarmCommandGuard commandGuard;
-    @Spy MessageSource messages = bundle();
-    @InjectMocks AgentConversationService service;
+    private final MessageSource messages = bundle();
+    private AgentConversationService service;
+
+    @BeforeEach
+    void setupService() {
+        BusinessReadProjection projection = result -> result;
+        var readPresentation = new AgentReadPresentation(messages, projection);
+        var presentation = new AgentConversationPresentation(messages, projection, readPresentation);
+        service = new AgentConversationService(
+                messages, access, conversations, planner, tools,
+                mock(BusinessReadAuthorization.class), features, usage, persistence, failures,
+                advice, adviceSources, invocations, commandGuard, mock(FarmSubscriptionAccess.class),
+                readPresentation, presentation);
+    }
 
     @AfterEach void clearLocale() { LocaleContextHolder.resetLocaleContext(); }
 
@@ -66,7 +80,7 @@ class AgentSystemReplyLocalizationTest {
 
     @Test void vietnameseReadIntroDoesNotTranslateReturnedBusinessContent() {
         var message = ask(ReplyKind.READ, null, Locale.forLanguageTag("vi"));
-        assertThat(message.content()).isEqualTo("Đã tra cứu thông tin theo yêu cầu. Vui lòng xem chi tiết và giới hạn kết quả trả về.");
+        assertThat(message.content()).isEqualTo("Đã tra cứu hồ sơ bò (Cattle 01 - Bò 01). Vui lòng xem chi tiết trả về.");
         assertThat(message.data()).isEqualTo(Map.of("code", "Cattle 01 - Bò 01"));
     }
 

@@ -325,9 +325,9 @@ class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabas
                         "feeding.schedule.list", "feeding.schedule.get", "care.schedule.list", "care.schedule.get",
                         "vaccination.schedule.list", "vaccination.schedule.get", "work.list", "work.get",
                         "care.record.list", "care.record.get", "feeding.log.list", "feeding.log.get",
-                        "vaccination.record.list", "vaccination.record.get", "fcr.summary");
+                        "vaccination.record.list", "vaccination.record.get", "fcr.summary", "stock.list", "stock.get");
         assertThat(result.toString()).doesNotContain("herd.report", "feeding.report", "health.report", "growth.report",
-                "work.availability", "propose", "execute", "approve");
+                "work.availability", "fattening.summary", "stock.ledger", "propose", "execute", "approve");
         assertThat(counter("used")).isZero(); verifyNoInteractions(planner, drafts, generator);
     }
     @Test void nativeMcpReadUsesOnlyTheGrantedFarmAndDoesNotAcceptScopeFromArguments() throws Exception {

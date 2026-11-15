@@ -181,6 +181,14 @@ class GeminiActionDraftDecoderTest {
                 """))).isEqualTo(new AgentActionDraftChoice.NoAction(
                 AgentActionDraftChoice.Reason.MISSING_DETAILS,
                 AgentActionDraftChoice.MissingField.SCHEDULED_AT));
+        assertThat(decoder.decode(wrap("no_action", """
+                {"reason":"UNSUPPORTED","missingField":null}
+                """))).isEqualTo(new AgentActionDraftChoice.NoAction(
+                AgentActionDraftChoice.Reason.UNSUPPORTED, null));
+        assertThat(decoder.decode(wrap("propose_care_schedule", """
+                {"cattleCode":"BO-01","taskContent":"Vệ sinh","scheduledAt":"2026-10-03T08:30","priority":null,"durationMinutes":null}
+                """))).isEqualTo(new AgentActionDraftChoice.Propose(
+                "BO-01", "Vệ sinh", "2026-10-03T08:30", null, null));
     }
 
     @Test

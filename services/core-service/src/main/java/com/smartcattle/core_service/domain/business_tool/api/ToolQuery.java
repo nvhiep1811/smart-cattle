@@ -6,7 +6,10 @@ import java.time.format.DateTimeFormatter;
 import java.util.UUID;
 
 /** Parsed query values; identity and authorization always come from the authenticated caller. */
-public record ToolQuery(String toolName, UUID resourceId, String search, Window window, Boolean unreadOnly) {
+public record ToolQuery(String toolName, UUID resourceId, String search, Window window, Boolean unreadOnly, String cattleCode) {
+    public ToolQuery(String toolName, UUID resourceId, String search, Window window, Boolean unreadOnly) {
+        this(toolName, resourceId, search, window, unreadOnly, null);
+    }
     public sealed interface Window permits Dates, Times {
         String fromText();
         String toText();
@@ -23,6 +26,6 @@ public record ToolQuery(String toolName, UUID resourceId, String search, Window 
 
     public ReadArguments arguments() {
         return new ReadArguments(toolName, resourceId == null ? null : resourceId.toString(), search,
-                window == null ? null : window.fromText(), window == null ? null : window.toText(), unreadOnly, null);
+                window == null ? null : window.fromText(), window == null ? null : window.toText(), unreadOnly, null, cattleCode);
     }
 }

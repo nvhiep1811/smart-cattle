@@ -30,6 +30,10 @@ final class AgentProposalToolRoles {
         return owner;
     }
 
+    static boolean delegatedForbidden(String tool) {
+        return "growth_record.create".equals(tool) || "cattle_movement.create".equals(tool);
+    }
+
     static Set<String> toolsFor(boolean owner) {
         return owner ? OWNER_ONLY.keySet() : MEMBER_TOOLS;
     }

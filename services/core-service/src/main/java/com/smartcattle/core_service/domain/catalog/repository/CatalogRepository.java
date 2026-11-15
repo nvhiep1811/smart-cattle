@@ -87,4 +87,34 @@ public class CatalogRepository {
     public long activeBatchOccupancy(UUID farm,UUID id) {
         return jdbc.queryForObject("SELECT count(*) FROM cattle WHERE farm_id=? AND production_batch_id=? AND status='ACTIVE' AND deleted_at IS NULL",Long.class,farm,id);
     }
+
+    public java.util.List<com.smartcattle.core_service.domain.catalog.api.CatalogLookup.NamedCandidate> matchingActiveBarns(UUID farm, String evidence) {
+        if (farm == null || evidence == null || evidence.isBlank()) {
+            return java.util.List.of();
+        }
+        return jdbc.query("""
+                SELECT id, name FROM barns
+                WHERE farm_id=? AND status='ACTIVE'
+                  AND length(btrim(name)) >= 2
+                  AND position(lower(btrim(name)) in lower(?)) > 0
+                ORDER BY length(btrim(name)) DESC, id
+                LIMIT 51
+                """, (row, number) -> new com.smartcattle.core_service.domain.catalog.api.CatalogLookup.NamedCandidate(
+                row.getObject("id", UUID.class), row.getString("name")), farm, evidence);
+    }
+
+    public java.util.List<com.smartcattle.core_service.domain.catalog.api.CatalogLookup.NamedCandidate> matchingActiveBatches(UUID farm, String evidence) {
+        if (farm == null || evidence == null || evidence.isBlank()) {
+            return java.util.List.of();
+        }
+        return jdbc.query("""
+                SELECT id, name FROM production_batches
+                WHERE farm_id=? AND status='ACTIVE'
+                  AND length(btrim(name)) >= 2
+                  AND position(lower(btrim(name)) in lower(?)) > 0
+                ORDER BY length(btrim(name)) DESC, id
+                LIMIT 51
+                """, (row, number) -> new com.smartcattle.core_service.domain.catalog.api.CatalogLookup.NamedCandidate(
+                row.getObject("id", UUID.class), row.getString("name")), farm, evidence);
+    }
 }

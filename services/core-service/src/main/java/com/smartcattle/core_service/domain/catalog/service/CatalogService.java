@@ -32,6 +32,14 @@ public class CatalogService implements CatalogLookup {
     public BatchResponse batch(UUID farm,UUID id) { guard.authorize(farm,false); return repo.batch(farm,id); }
     @Override public BarnResponse requireBarn(UUID farm,UUID id) { return barn(farm,id); }
     @Override public BatchResponse requireBatch(UUID farm,UUID id) { return batch(farm,id); }
+    @Override public List<NamedCandidate> matchingActiveBarns(UUID farm, String evidence) {
+        guard.authorize(farm, false);
+        return repo.matchingActiveBarns(farm, evidence);
+    }
+    @Override public List<NamedCandidate> matchingActiveBatches(UUID farm, String evidence) {
+        guard.authorize(farm, false);
+        return repo.matchingActiveBatches(farm, evidence);
+    }
     public PageResponse<BarnResponse> barns(UUID farm,int page,int size) {
         guard.authorize(farm,false); PageResponse.validate(page,size); return repo.barns(farm,page,size);
     }

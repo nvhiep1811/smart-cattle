@@ -26,7 +26,8 @@ class BusinessToolCatalogTest {
                 "work.list", "herd.report", "feeding.report", "health.report", "work.get", "care.schedule.get",
                 "feeding.schedule.get", "vaccination.schedule.get", "care.record.get", "care.record.list",
                 "feeding.log.get", "feeding.log.list", "vaccination.record.get", "vaccination.record.list",
-                "cattle.history", "growth.report", "fcr.summary", "work.availability");
+                "cattle.history", "growth.report", "fcr.summary", "fattening.summary", "work.availability",
+                "stock.list", "stock.get", "stock.ledger");
         assertThatThrownBy(() -> catalog.read("finance.summary")).isInstanceOf(AppException.class);
         assertThatThrownBy(() -> catalog.read("diagnosis.history")).isInstanceOf(AppException.class);
         assertThatThrownBy(() -> catalog.read("execute")).isInstanceOf(AppException.class);
@@ -91,5 +92,39 @@ class BusinessToolCatalogTest {
         var data = json.valueToTree(result.data());
         assertThat(data.path("code").asString()).isEqualTo("C001");
         assertThat(data.toString()).doesNotContain("purchasePrice", "private", "supplier");
+    }
+
+    @Test void animalReadSchemasAndInputPolicySupportExclusiveCattleCodeOrResourceId() {
+        String id = "00000000-0000-0000-0000-000000000001";
+        for (String required : List.of("cattle.get", "cattle.growth", "cattle.history")) {
+            var def = catalog.read(required);
+            var schema = json.readTree(def.inputSchema());
+            assertThat(schema.at("/properties/cattleCode/type").asString()).isEqualTo("string");
+            assertThat(schema.path("oneOf").size()).isEqualTo(2);
+            assertThat(inputs.read(def, json.readTree("{\"cattleCode\":\"SC-001\"}")).cattleCode()).isEqualTo("SC-001");
+            assertThat(inputs.read(def, json.readTree("{\"resourceId\":\"" + id + "\"}")).resourceId().toString()).isEqualTo(id);
+            assertThatThrownBy(() -> inputs.read(def, json.readTree("{\"resourceId\":\"" + id + "\",\"cattleCode\":\"SC-001\"}")))
+                    .isInstanceOf(AppException.class);
+            assertThatThrownBy(() -> inputs.read(def, json.readTree("{}"))).isInstanceOf(AppException.class);
+        }
+        var vac = catalog.read("vaccination.record.list");
+        assertThat(json.readTree(vac.inputSchema()).at("/properties/cattleCode/type").asString()).isEqualTo("string");
+        assertThat(inputs.read(vac, json.readTree("{\"cattleCode\":\"SC-001\"}")).cattleCode()).isEqualTo("SC-001");
+        assertThat(inputs.read(vac, json.readTree("{}")).cattleCode()).isNull();
+        assertThatThrownBy(() -> inputs.read(vac, json.readTree("{\"resourceId\":\"" + id + "\",\"cattleCode\":\"SC-001\"}")))
+                .isInstanceOf(AppException.class);
+
+        var growthReport = catalog.read("growth.report");
+        assertThat(json.readTree(growthReport.inputSchema()).at("/properties/cattleCode/type").asString()).isEqualTo("string");
+        assertThat(inputs.read(growthReport, json.readTree("{\"cattleCode\":\"SC-001\",\"from\":\"2026-09-01\",\"to\":\"2026-10-01\"}"))
+                .cattleCode()).isEqualTo("SC-001");
+        assertThatThrownBy(() -> inputs.read(growthReport, json.readTree("{\"resourceId\":\"" + id + "\",\"cattleCode\":\"SC-001\"}")))
+                .isInstanceOf(AppException.class);
+
+        for (String nonAnimal : List.of("barn.get", "care.record.list")) {
+            var def = catalog.read(nonAnimal);
+            assertThatThrownBy(() -> inputs.read(def, json.readTree("{\"cattleCode\":\"SC-001\"}")))
+                    .isInstanceOf(AppException.class);
+        }
     }
 }

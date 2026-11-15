@@ -18,13 +18,24 @@ public final class GatewayActionDraftPlanner implements AgentActionDraftPlanner 
         return plan(null, message);
     }
     @Override public AgentActionDraftChoice plan(AiInvocationContext context, String message) {
+        return executePlan(context, message, AgentDraftPromptContext.empty());
+    }
+    @Override public AgentActionDraftChoice plan(AiInvocationContext context, String message, AgentDraftPromptContext draftContext) {
+        if (draftContext == null || draftContext.isEmpty()) {
+            return plan(context, message);
+        }
+        return executePlan(context, message, draftContext);
+    }
+    private AgentActionDraftChoice executePlan(AiInvocationContext context, String message, AgentDraftPromptContext draftContext) {
         Function<GenerationOutput, AgentActionDraftChoice> decode = output -> {
             if (output.functions().size() != 1 || (output.text() != null && !output.text().isBlank())) throw invalid();
             var draft = output.functions().getFirst();
             try { return decoder.decodeFunction(draft.name(), draft.arguments()); }
             catch (AppException error) { throw invalid(); }
         };
-        var request = AgentModelPrompts.draft(message);
+        var request = (draftContext == null || draftContext.isEmpty())
+                ? AgentModelPrompts.draft(message)
+                : AgentModelPrompts.draft(message, draftContext);
         return context == null ? gateway.generate(request, decode) : gateway.generate(context, request, decode);
     }
     private static GatewayAttemptFailure invalid() {
