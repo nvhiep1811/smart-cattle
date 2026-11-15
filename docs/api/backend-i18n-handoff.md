@@ -66,3 +66,17 @@ Unknown parameter keys and explicit JSON `null` values remain readable for forwa
   changing tenant/domain logic or translating machine-readable codes.
 - FE must verify language switching and actual web/mobile rendering. This backend change does not
   certify browser navigation language, email inbox rendering or external MCP-client acceptance.
+
+## Agent READ presentation and optional action hints (V158)
+
+V158 adds nullable `reply_locale`, `presentation_version`, and `suggested_action` JSONB columns to `agent_messages`. Legacy rows keep `NULL` values and remain readable in their original stored text/shape.
+
+- **History vs replay locale**:
+  - `POST /agent/conversations/{id}/messages` renders new `READ` replies in the negotiated `Accept-Language` (`vi`/`en`, fallback `en`) and persists `reply_locale` + `presentation_version = 1`.
+  - An idempotent replay of that `POST` renders with the original captured `reply_locale` (never silently translated when the caller's `Accept-Language` changes), while rechecking current source/role permissions. Legacy send receipts without `reply_locale` retain their original neutral stored text.
+  - `GET /agent/conversations/{id}` and `GET /agent/conversations/{id}/messages` re-render versioned `READ` summaries (`presentation_version >= 1`) in the viewer's current `Accept-Language` from currently authorized/projected data. Stored `ADVICE` text and legacy `READ` rows (`presentation_version IS NULL`) stay in their original text.
+- **Optional `includeActionSuggestion` & `sourceMessageId`**:
+  - `MessageRequest` accepts optional `includeActionSuggestion` (default `false`). Legacy clients omitting it never receive `suggestedAction` on the wire.
+  - When `includeActionSuggestion: true` is sent for an eligible `READ` turn and the caller holds current permission for the mapped action tool, the reply includes bounded `suggestedAction: { "toolName": "...", "sourceMessageId": "<uuid>" }` (no `draftPrompt`). Replay preserves the captured `includeActionSuggestion` choice while still suppressing owner-only hints if a member's role was downgraded.
+  - `/action-drafts` and `/delegated-action-drafts` accept either `content` OR `sourceMessageId` (never both). When `sourceMessageId` is sent, the server re-reads the caller's persisted `USER` message from that same farm/conversation and drafts against that original text.
+  - Safe rollback: rolling back the application keeps V158 columns nullable; old readers/writers ignore or leave them `NULL`.
