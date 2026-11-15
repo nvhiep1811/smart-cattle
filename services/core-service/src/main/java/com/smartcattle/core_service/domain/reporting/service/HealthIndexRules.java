@@ -5,6 +5,7 @@ import com.smartcattle.core_service.domain.reporting.dto.BarnSlotDtos.DailyGain;
 import com.smartcattle.core_service.domain.reporting.dto.BarnSlotDtos.FactorKind;
 import com.smartcattle.core_service.domain.reporting.dto.BarnSlotDtos.HealthFactor;
 import com.smartcattle.core_service.domain.reporting.dto.BarnSlotDtos.HealthIndex;
+import com.smartcattle.core_service.domain.reporting.dto.BarnSlotDtos.HealthIndexAssessment;
 import com.smartcattle.core_service.domain.reporting.dto.BarnSlotDtos.SkinScan;
 import com.smartcattle.core_service.domain.reporting.dto.BarnSlotDtos.Temperature;
 import com.smartcattle.core_service.domain.reporting.dto.BarnSlotDtos.Vaccination;
@@ -44,7 +45,15 @@ public final class HealthIndexRules {
             max += f.maxPoints();
         }
         Integer score = max == 0 ? null : Math.round(100f * points / max);
-        return new HealthIndex(score, factors, temperature, gain, cases, vaccination, skin);
+        int recorded = (temperature != null ? 1 : 0) + (gain != null ? 1 : 0)
+                + (cases != null && cases.observedAt() != null ? 1 : 0)
+                + (vaccination != null && (vaccination.overdue() > 0 || vaccination.nextDate() != null
+                        || vaccination.lastVaccinatedAt() != null) ? 1 : 0)
+                + (skin != null ? 1 : 0);
+        int scored = (int) factors.stream().filter(f -> f.points() != null).count();
+        return new HealthIndex(score, factors, temperature, gain, cases, vaccination, skin,
+                new HealthIndexAssessment(true, "experimental-v1", recorded, scored, factors.size(),
+                        "EXPERIMENTAL_HEALTH_INDEX_NOT_CLINICAL"));
     }
 
     /** Normal 38.0–39.3 °C; slightly warm or cold loses 10 points; fever above 39.8 keeps 5. */

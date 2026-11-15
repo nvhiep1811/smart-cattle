@@ -16,6 +16,7 @@ import com.smartcattle.core_service.domain.subscription.upgrade.UpgradeCheckoutS
 import com.smartcattle.core_service.domain.subscription.upgrade.SubscriptionUpgradeProperties;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.List;
+import java.util.HashSet;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -72,6 +73,12 @@ public class PaymentRecoveryService {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW, timeout = 10)
     public boolean observed(Claim claim, Observation observation, VerifiedPaymentEvent evidence) {
+        return observed(claim, observation, evidence, List.of());
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW, timeout = 10)
+    public boolean observed(Claim claim, Observation observation, VerifiedPaymentEvent evidence,
+                            List<VerifiedPaymentEvent> transfers) {
         var candidate = claim.candidate();
         recovery.lockOrder(candidate);
         recovery.lockAttempt(candidate);
@@ -83,7 +90,16 @@ public class PaymentRecoveryService {
             return false;
         }
         validate(stored, observation, evidence);
+        validateTransfers(observation, transfers);
         dispatches.recordObservation(stored, observation);
+        if ("PAID".equals(observation.status()) && evidence == null) {
+            // Each authenticated individual fact retains its own amount/reference and existing duplicate guards.
+            // Partial amounts remain REJECTED by exact-order settlement and are available for manual refund;
+            // never turn the link's aggregate amount into one bank event.
+            for (var transfer : transfers) settlements.accept(stored.channel(), transfer);
+            park(candidate, "Paid provider aggregate does not prove one transfer; reconcile individual evidence and manual refunds");
+            return true;
+        }
         upgrades.releaseResolved(candidate.farmId(), candidate.orderId());
         if (evidence != null) {
             var result = settlements.accept(stored.channel(), evidence);
@@ -101,6 +117,22 @@ public class PaymentRecoveryService {
             defer(claim, "Payment is not yet fully settled");
         }
         return true;
+    }
+
+    private void validateTransfers(Observation observation, List<VerifiedPaymentEvent> transfers) {
+        if (transfers == null) throw new AppException(ErrorCode.CONFLICT);
+        var references = new HashSet<String>();
+        for (var transfer : transfers) {
+            if (transfer == null || !"PAID".equals(observation.status()) || !transfer.success()
+                    || !"00".equals(transfer.providerCode()) || !"VND".equals(transfer.currency())
+                    || transfer.orderCode() != observation.orderCode() || transfer.amount() < 1
+                    || transfer.amount() > 9_007_199_254_740_991L
+                    || !Objects.equals(transfer.paymentLinkId(), observation.paymentLinkId())
+                    || transfer.reference() == null || transfer.reference().isBlank()
+                    || transfer.reference().length() > 128 || !references.add(transfer.reference())) {
+                throw new AppException(ErrorCode.CONFLICT, "Lookup transfer does not match its authenticated observation");
+            }
+        }
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW, timeout = 10)
@@ -152,6 +184,8 @@ public class PaymentRecoveryService {
             throw new AppException(ErrorCode.CONFLICT, "Provider observation does not match stored payment identity");
         }
         if ("PAID".equals(observation.status())) {
+            // A signed aggregate may be retained for an operator, never promoted to an individual bank transfer.
+            if (evidence == null && (observation.reference() == null || observation.reference().isBlank())) return;
             if (evidence == null || !evidence.success() || !"VND".equals(evidence.currency())
                     || observation.amountPaid() != observation.amount() || observation.amountRemaining() != 0
                     || evidence.orderCode() != observation.orderCode() || evidence.amount() != observation.amount()

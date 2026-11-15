@@ -5,6 +5,7 @@ import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.auth.dto.AuthResponse;
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.auth.api.AuthRegistrationAccounts;
+import com.smartcattle.core_service.domain.auth.api.RegistrationEmailThrottle;
 import com.smartcattle.core_service.domain.auth.api.VerifiedAccountSessions;
 import com.smartcattle.core_service.domain.farm.dto.OnboardingPendingResponse;
 import com.smartcattle.core_service.domain.farm.dto.OnboardingRequest;
@@ -24,7 +25,6 @@ import com.smartcattle.core_service.integration.email.EmailTemplate;
 import com.smartcattle.core_service.integration.email.EmailTemplateRequest;
 import com.smartcattle.core_service.integration.email.RequestLanguage;
 import lombok.RequiredArgsConstructor;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -64,6 +64,7 @@ public class FarmEmailVerificationService {
     private final VerifiedAccountSessions sessions;
     private final EmailOutboxService outbox;
     private final EmailProperties email;
+    private final RegistrationEmailThrottle throttle;
 
     @Transactional
     public OnboardingPendingResponse register(OnboardingRequest request) {
@@ -82,23 +83,22 @@ public class FarmEmailVerificationService {
         String provinceCode = provinces.requireKnown(request.provinceCode());
         if (provinceCode != null && !"VN".equals(countryCode))
             throw new AppException(ErrorCode.INVALID_INPUT, "Province requires country VN");
-        if (accounts.usernameExists(username)) throw new AppException(ErrorCode.USERNAME_ALREADY_EXISTS);
-        if (accounts.emailExists(emailAddress)) throw new AppException(ErrorCode.EMAIL_ALREADY_EXISTS);
+        throttle.requireAllowed(emailAddress);
+        // Keep validation/hashing on both branches; never mutate an existing account or reveal its identity.
+        String passwordHash = accounts.passwordHash(request.password());
+        if (accounts.usernameExists(username) || accounts.emailExists(emailAddress))
+            return OnboardingPendingResponse.emailVerificationRequired();
         String origin = requirePublicOrigin();
         String token = token();
         UUID id = UUID.randomUUID();
         String emailKey = emailKey(username);
         FarmRegistrationDraftRepository.Draft draft = new FarmRegistrationDraftRepository.Draft(id,
-                username, emailAddress, accounts.passwordHash(request.password()),
+                username, emailAddress, passwordHash,
                 request.displayName() == null ? username : request.displayName().trim(),
                 request.farmName().trim(), address, countryCode, provinceCode, hash(token),
                 now.plus(TOKEN_TTL), now.plus(DRAFT_TTL), emailKey, now, profile);
-        try {
-            drafts.insert(draft);
-        } catch (DataIntegrityViolationException conflict) {
-            throw new AppException(ErrorCode.INVALID_INPUT, "Registration is already pending");
-        }
-        queueVerification(draft, token, origin);
+        // An identity collision preserves the pending draft, its capability and outbox; real DB errors still propagate.
+        if (drafts.insert(draft)) queueVerification(draft, token, origin);
         return OnboardingPendingResponse.emailVerificationRequired();
     }
 
@@ -137,7 +137,9 @@ public class FarmEmailVerificationService {
     @Transactional
     public void resend(String emailAddress) {
         if (emailAddress == null || emailAddress.length() > 150) return;
-        FarmRegistrationDraftRepository.Draft draft = drafts.lockByEmail(normalizeEmail(emailAddress));
+        String address = normalizeEmail(emailAddress);
+        throttle.requireAllowed(address);
+        FarmRegistrationDraftRepository.Draft draft = drafts.lockByEmail(address);
         if (draft == null) return;
         Instant now = Instant.now();
         if (!draft.expiresAt().isAfter(now)) {

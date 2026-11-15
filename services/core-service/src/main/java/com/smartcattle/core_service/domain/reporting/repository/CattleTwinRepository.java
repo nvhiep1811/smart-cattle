@@ -79,11 +79,16 @@ public class CattleTwinRepository {
         return n == null ? 0 : n;
     }
 
-    /** Active (not voided) feed logged for the barn per day in [from, to]. */
+    /**
+     * Active (not voided) feed logged for the barn per day in [from, to].
+     * A missing date has no logs; a null value means at least one log lacks kilograms, even in a mixed-unit day.
+     */
     public Map<LocalDate, BigDecimal> barnFeed(UUID farm, UUID barn, LocalDate from, LocalDate to) {
         Map<LocalDate, BigDecimal> out = new HashMap<>();
         jdbc.query("""
-                SELECT fed_at::date d,sum(quantity_kg) kg FROM daily_feed_logs
+                SELECT fed_at::date d,
+                  CASE WHEN count(quantity_kg)=count(*) THEN sum(quantity_kg) END kg
+                FROM daily_feed_logs
                 WHERE farm_id=? AND barn_id=? AND status='ACTIVE' AND fed_at>=? AND fed_at<?
                 GROUP BY 1
                 """, r -> {

@@ -53,8 +53,19 @@ public final class FeedDtos {
     public record LogRequest(UUID barnId,UUID productionBatchId,@NotNull UUID feedTypeId,UUID scheduleId,LocalDateTime occurrenceAt,
             @NotNull @Positive BigDecimal actualQuantity,@NotNull LocalDateTime fedAt,@Size(max=2000) String note) {}
     public record VoidRequest(@NotBlank @Size(max=1000) String reason) {}
+    public record ReplaceRequest(@NotNull @Positive BigDecimal actualQuantity, @NotNull LocalDateTime fedAt,
+                                 @NotBlank @Size(max=1000) String reason) {}
     @JsonIgnoreProperties(ignoreUnknown=true)
     public record FeedLog(UUID id,UUID farmId,UUID barnId,UUID productionBatchId,UUID feedTypeId,UUID scheduleId,LocalDateTime occurrenceAt,
             LocalDateTime fedAt,BigDecimal quantity,String unit,BigDecimal unitPrice,BigDecimal quantityKg,BigDecimal costAmount,String note,
-            String status,String voidReason,UUID voidedBy,Instant voidedAt,UUID createdBy,Instant createdAt) {}
+            String status,String voidReason,UUID voidedBy,Instant voidedAt,UUID createdBy,Instant createdAt,
+            @JsonInclude(JsonInclude.Include.NON_NULL) UUID predecessorId,
+            @JsonInclude(JsonInclude.Include.NON_NULL) String replacementReason) {
+        public FeedLog(UUID id,UUID farmId,UUID barnId,UUID productionBatchId,UUID feedTypeId,UUID scheduleId,LocalDateTime occurrenceAt,
+                LocalDateTime fedAt,BigDecimal quantity,String unit,BigDecimal unitPrice,BigDecimal quantityKg,BigDecimal costAmount,String note,
+                String status,String voidReason,UUID voidedBy,Instant voidedAt,UUID createdBy,Instant createdAt) {
+            this(id,farmId,barnId,productionBatchId,feedTypeId,scheduleId,occurrenceAt,fedAt,quantity,unit,unitPrice,
+                    quantityKg,costAmount,note,status,voidReason,voidedBy,voidedAt,createdBy,createdAt,null,null);
+        }
+    }
 }

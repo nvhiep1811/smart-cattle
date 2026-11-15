@@ -24,6 +24,8 @@ public class PaymentReceiptEmailPublisher {
     @Transactional(propagation = Propagation.MANDATORY)
     public void publish(PendingSettlement settlement) {
         var delivery = repository.receipt(settlement.farmId(), settlement.orderId(), settlement.settlementId());
+        // Email is an optional delivery channel, never a prerequisite for applying verified funds.
+        if (delivery.recipient() == null || delivery.recipient().isBlank()) return;
         outbox.enqueue("payment-settlement:" + settlement.settlementId(), new EmailTemplateRequest(
                 EmailTemplate.PAYMENT_RECEIPT, delivery.recipient(), Locale.forLanguageTag(email.defaultLocale()),
                 Map.of("planName", settlement.offer().name(),

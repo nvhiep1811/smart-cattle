@@ -79,8 +79,8 @@ class SubscriptionCreditLedgerIntegrationTest extends AiUsageTestDatabase {
         Instant expiry = Instant.now().plusSeconds(900);
         tx(() -> ledger.reserve(farm, quote, FINGERPRINT, 80, expiry));
         tx(() -> ledger.reserve(farm, quote, FINGERPRINT, 80, expiry));
-        UUID entry = tx(() -> ledger.consume(farm, quote, FINGERPRINT));
-        assertThat(tx(() -> ledger.consume(farm, quote, FINGERPRINT))).isEqualTo(entry);
+        UUID entry = tx(() -> ledger.consumeConverted(farm, quote, FINGERPRINT, 0, null));
+        assertThat(tx(() -> ledger.consumeConverted(farm, quote, FINGERPRINT, 0, null))).isEqualTo(entry);
         assertBalance(20, 0);
         assertThat(journalCount()).isEqualTo(2);
         assertThatThrownBy(() -> tx(() -> { ledger.release(farm, quote, FINGERPRINT); return null; }))
@@ -95,7 +95,7 @@ class SubscriptionCreditLedgerIntegrationTest extends AiUsageTestDatabase {
         tx(() -> { ledger.release(farm, quote, FINGERPRINT); return null; });
         assertBalance(100, 0);
         assertThat(journalCount()).isEqualTo(1);
-        assertThatThrownBy(() -> tx(() -> ledger.consume(farm, quote, FINGERPRINT)))
+        assertThatThrownBy(() -> tx(() -> ledger.consumeConverted(farm, quote, FINGERPRINT, 0, null)))
                 .isInstanceOf(AppException.class);
     }
 
@@ -103,7 +103,7 @@ class SubscriptionCreditLedgerIntegrationTest extends AiUsageTestDatabase {
         fund(100);
         UUID quote = UUID.randomUUID();
         tx(() -> ledger.reserve(farm, quote, FINGERPRINT, 80, Instant.now().plusSeconds(900)));
-        UUID debit = tx(() -> ledger.consume(farm, quote, FINGERPRINT));
+        UUID debit = tx(() -> ledger.consumeConverted(farm, quote, FINGERPRINT, 0, null));
         UUID reversal = tx(() -> ledger.reverse(farm, "reverse", FINGERPRINT, debit));
         assertThat(tx(() -> ledger.reverse(farm, "reverse", FINGERPRINT, debit))).isEqualTo(reversal);
         assertBalance(100, 0);
@@ -144,8 +144,8 @@ class SubscriptionCreditLedgerIntegrationTest extends AiUsageTestDatabase {
     @Test void zeroCreditConsumptionCreatesNoExternalPaymentAndReplaysExactly() {
         UUID quote = UUID.randomUUID();
         tx(() -> ledger.reserve(farm, quote, FINGERPRINT, 0, Instant.now().plusSeconds(900)));
-        UUID debit = tx(() -> ledger.consume(farm, quote, FINGERPRINT));
-        assertThat(tx(() -> ledger.consume(farm, quote, FINGERPRINT))).isEqualTo(debit);
+        UUID debit = tx(() -> ledger.consumeConverted(farm, quote, FINGERPRINT, 0, null));
+        assertThat(tx(() -> ledger.consumeConverted(farm, quote, FINGERPRINT, 0, null))).isEqualTo(debit);
         assertBalance(0, 0);
         assertThat(journalCount()).isEqualTo(1);
         assertThat(jdbc.queryForObject("""
@@ -188,7 +188,7 @@ class SubscriptionCreditLedgerIntegrationTest extends AiUsageTestDatabase {
                 .isInstanceOf(AppException.class);
         assertThatThrownBy(() -> tx(() -> ledger.reserve(farm, quote, FINGERPRINT, 80, expiry.plusSeconds(1))))
                 .isInstanceOf(AppException.class);
-        assertThatThrownBy(() -> tx(() -> ledger.consume(farm, quote, "b".repeat(64))))
+        assertThatThrownBy(() -> tx(() -> ledger.consumeConverted(farm, quote, "b".repeat(64), 0, null)))
                 .isInstanceOf(AppException.class);
         assertBalance(100, 80);
     }
@@ -199,7 +199,7 @@ class SubscriptionCreditLedgerIntegrationTest extends AiUsageTestDatabase {
         tx(() -> ledger.reserve(farm, quote, FINGERPRINT, 80, Instant.now().plusSeconds(900)));
         UUID foreign = UUID.randomUUID();
         jdbc.update("INSERT INTO farms(id,name) VALUES (?,'Other ledger farm')", foreign);
-        assertThatThrownBy(() -> tx(() -> ledger.consume(foreign, quote, FINGERPRINT))).isInstanceOf(AppException.class);
+        assertThatThrownBy(() -> tx(() -> ledger.consumeConverted(foreign, quote, FINGERPRINT, 0, null))).isInstanceOf(AppException.class);
         assertThatThrownBy(() -> tx(() -> { ledger.release(foreign, quote, FINGERPRINT); return null; }))
                 .isInstanceOf(AppException.class);
         assertBalance(100, 80);
@@ -219,12 +219,12 @@ class SubscriptionCreditLedgerIntegrationTest extends AiUsageTestDatabase {
         UUID quote = UUID.randomUUID();
         tx(() -> ledger.reserve(farm, quote, FINGERPRINT, 80, Instant.now().plusSeconds(900)));
         transactions.executeWithoutResult(status -> {
-            ledger.consume(farm, quote, FINGERPRINT);
+            ledger.consumeConverted(farm, quote, FINGERPRINT, 0, null);
             status.setRollbackOnly();
         });
         assertBalance(100, 80);
         assertThat(journalCount()).isEqualTo(1);
-        tx(() -> ledger.consume(farm, quote, FINGERPRINT));
+        tx(() -> ledger.consumeConverted(farm, quote, FINGERPRINT, 0, null));
         assertBalance(20, 0);
     }
 
@@ -238,7 +238,7 @@ class SubscriptionCreditLedgerIntegrationTest extends AiUsageTestDatabase {
                     expires_at=CURRENT_TIMESTAMP-INTERVAL '1 day' WHERE id=? AND farm_id=?
                 """, quote, farm);
         assertBalance(100, 80);
-        tx(() -> ledger.consume(farm, quote, FINGERPRINT));
+        tx(() -> ledger.consumeConverted(farm, quote, FINGERPRINT, 0, null));
         assertBalance(20, 0);
     }
 

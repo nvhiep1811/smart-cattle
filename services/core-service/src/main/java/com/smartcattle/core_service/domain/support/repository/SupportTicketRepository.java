@@ -53,11 +53,11 @@ public class SupportTicketRepository {
     private final JdbcTemplate jdbc;
     private final SupportTicketPolicy policy;
 
-    public String findEligibleCreatorEmail(UUID ticketId) {
+    public Optional<UUID> findEnabledCreatorId(UUID ticketId) {
         return jdbc.query("""
-                SELECT u.email FROM support_tickets t JOIN users u ON u.id=t.created_by
-                WHERE t.id=? AND u.enabled=true AND u.email_verified=true
-                """, (rs, row) -> rs.getString(1), ticketId).stream().findFirst().orElse(null);
+                SELECT u.id FROM support_tickets t JOIN users u ON u.id=t.created_by
+                WHERE t.id=? AND u.enabled=true
+                """, (rs, row) -> rs.getObject(1, UUID.class), ticketId).stream().findFirst();
     }
 
     public Detail create(UUID farm, UUID creator, CreateRequest request) {

@@ -124,6 +124,19 @@ public class FieldRequestRepository {
         return rows.isEmpty() || rows.getFirst() == null ? null : rows.getFirst().toLocalDateTime();
     }
 
+    /** Caller holds the farm and request locks. Assignment evidence remains immutable. */
+    public void closeAssigned(UUID farm, UUID id, long expectedVersion, UUID actor, String reason) {
+        int changed = jdbc.update("""
+                UPDATE field_requests r SET status='CANCELLED', close_reason=?, closed_by=?,
+                    closed_at=clock_timestamp(), updated_at=clock_timestamp(), version=version+1
+                WHERE r.farm_id=? AND r.id=? AND r.version=? AND r.status='ASSIGNED'
+                    AND EXISTS(SELECT 1 FROM work_tasks t WHERE t.farm_id=r.farm_id
+                        AND t.id=r.work_task_id AND t.status='CANCELLED')
+                """, reason, actor, farm, id, expectedVersion);
+        if (changed != 1) throw new AppException(ErrorCode.CONFLICT,
+                "Only an assigned request with cancelled work can be closed; reload and try again");
+    }
+
     private List<FieldRequestView> withCattle(List<FieldRequestView> rows) {
         if (rows.isEmpty()) return rows;
         UUID[] ids = rows.stream().map(FieldRequestView::id).toArray(UUID[]::new);
@@ -140,12 +153,13 @@ public class FieldRequestRepository {
                 links.stream().filter(l -> l.request().equals(r.id())).map(Link::cattle).toList(),
                 r.toBarnId(), r.toBarnName(), r.alreadyMovedAt(), r.supplyName(), r.supplyQuantity(), r.supplyUnit(),
                 r.decision(), r.decisionNote(), r.decidedBy(), r.decidedAt(), r.workTaskId(), r.recordedMovedAt(),
-                r.createdAt(), r.updatedAt(), r.version())).toList();
+                r.createdAt(), r.updatedAt(), r.version(), r.closeReason(), r.closedBy(), r.closedAt())).toList();
     }
 
     private FieldRequestView map(ResultSet rs, int n) throws SQLException {
         String decision = rs.getString("decision");
         Timestamp decidedAt = rs.getTimestamp("decided_at");
+        Timestamp closedAt = rs.getTimestamp("closed_at");
         return new FieldRequestView(rs.getObject("id", UUID.class), rs.getObject("farm_id", UUID.class),
                 Type.valueOf(rs.getString("request_type")), Status.valueOf(rs.getString("status")),
                 Urgency.valueOf(rs.getString("urgency")), rs.getString("reason"), rs.getObject("requested_by", UUID.class),
@@ -155,7 +169,8 @@ public class FieldRequestRepository {
                 decision == null ? null : Decision.valueOf(decision), rs.getString("decision_note"),
                 rs.getObject("decided_by", UUID.class), decidedAt == null ? null : decidedAt.toInstant(),
                 rs.getObject("work_task_id", UUID.class), local(rs, "recorded_moved_at"),
-                rs.getTimestamp("created_at").toInstant(), rs.getTimestamp("updated_at").toInstant(), rs.getLong("version"));
+                rs.getTimestamp("created_at").toInstant(), rs.getTimestamp("updated_at").toInstant(), rs.getLong("version"),
+                rs.getString("close_reason"), rs.getObject("closed_by", UUID.class), closedAt == null ? null : closedAt.toInstant());
     }
 
     private static LocalDateTime local(ResultSet rs, String column) throws SQLException {

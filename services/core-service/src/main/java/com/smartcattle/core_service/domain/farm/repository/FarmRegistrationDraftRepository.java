@@ -16,19 +16,20 @@ import java.util.UUID;
 public class FarmRegistrationDraftRepository {
     private final JdbcTemplate jdbc;
 
-    public void insert(Draft draft) {
-        jdbc.update("""
+    public boolean insert(Draft draft) {
+        return jdbc.update("""
                 INSERT INTO farm_registration_drafts
                 (id,username,email,password_hash,display_name,farm_name,address,country_code,province_code,
                  token_hash,token_expires_at,expires_at,email_key,created_at,updated_at,
                  phone,herd_size,terms_version,terms_accepted_at)
                 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                ON CONFLICT DO NOTHING
                 """, draft.id(), draft.username(), draft.email(), draft.passwordHash(), draft.displayName(),
                 draft.farmName(), draft.address(), draft.countryCode(), draft.provinceCode(), draft.tokenHash(),
                 Timestamp.from(draft.tokenExpiresAt()), Timestamp.from(draft.expiresAt()), draft.emailKey(),
                 Timestamp.from(draft.createdAt()), Timestamp.from(draft.createdAt()),
                 draft.profile().phone(), draft.profile().herdSize(), draft.profile().termsVersion(),
-                timestamp(draft.profile().termsAcceptedAt()));
+                timestamp(draft.profile().termsAcceptedAt())) == 1;
     }
 
     /** Keeps the signup profile of a verified draft beside the farm it became. */

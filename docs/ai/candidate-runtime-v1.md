@@ -9,14 +9,20 @@ Dev và prod Compose nhận `AI_MODEL_PATH` + `AI_MODEL_METADATA_PATH`; khi đ�
 giữ bản `1.0.0`. `.env.example` đã ghi hai biến nhưng `.env` thật không bị sửa.
 Hai đường dẫn là đường dẫn **trong container**, không phải đường dẫn Windows.
 Nếu chạy Python native, dùng đường dẫn local tương ứng hoặc để mặc định.
+Từ loader F13, phải cấu hình cả hai đường dẫn hoặc bỏ cả hai; không còn fallback
+độc lập. Bộ artifact cần thêm companion `.release.json` ràng buộc SHA-256 cả
+weights và metadata, xem [bàn giao release classifier](classifier-release-manifest.md).
 
 `docker-compose.ai-candidate.yml` là override opt-in cho dev, chọn:
 
 - `/app/src/ai_service/models/smartcattle_skin_1.1.0-candidate.onnx`
 - `/app/src/ai_service/models/smartcattle_skin_1.1.0-candidate.json`
 
-Không cần `.pth` cho inference. Giữ hai file `1.0.0` để rollback. Không sửa loader,
-threshold hoặc contract; candidate lấy threshold **0.5785523056983948** từ metadata.
+Không cần `.pth` cho inference. Giữ bộ v1 (weights, metadata, release manifest)
+để rollback. Không sửa threshold hoặc contract; candidate lấy threshold
+**0.5785523056983948** từ metadata. Đặt companion
+`smartcattle_skin_1.1.0-candidate.release.json` cạnh metadata trong image/mount;
+thiếu hoặc sai hash sẽ không ready, không quay lại threshold v1.
 
 ## Bật candidate dev
 
@@ -30,7 +36,7 @@ docker compose --env-file .env -p docker `
 ```
 
 Dev đã bind-mount `services/ai-service/src` vào `/app/src`, nên không cần rebuild
-chỉ để nạp hai artifact đã copy. Đổi environment cần recreate, không chỉ `restart`.
+chỉ để nạp bộ artifact đã copy (bao gồm release manifest). Đổi environment cần recreate, không chỉ `restart`.
 Lệnh chỉ cập nhật AI; không recreate Core/PostgreSQL/Redis. AI gián đoạn ngắn khi khởi động lại.
 Nếu project name khác, dùng tên hiện có, không tạo thêm project cạnh tranh container/port.
 

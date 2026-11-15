@@ -41,13 +41,13 @@ public class AttachmentRecoveryService {
         if (TransactionSynchronizationManager.isActualTransactionActive()) throw new IllegalStateException("Recovery cannot hold a database transaction");
         int claimed=0;
         for (var id:journal.due(now)) {
-            Work work=journal.claimWork(id,now);
+            Work work=journal.claimWork(id,currentTime(now));
             if (work==null) continue;
             claimed++;
             var read=new ReadScope(System.nanoTime()+deadline.toNanos());
             try { concurrency.recover(() -> { reconcile(work,now,read); return null; },deadline,read::abort); }
             catch (RuntimeException exception) {
-                try { journal.retry(work,now,"STORAGE_UNAVAILABLE"); }
+                try { journal.retry(work,currentTime(now),"STORAGE_UNAVAILABLE"); }
                 catch (RuntimeException databaseUnavailable) { log.warn("Attachment recovery lease retained; database retry pending"); }
             }
         }
@@ -58,23 +58,23 @@ public class AttachmentRecoveryService {
         var attempt=work.attempt();
         if (work.manifest().state()==State.DELETE_PENDING) {
             if (attempt!=null && attempt.closedAt()==null) {
-                journal.retry(work,now,"UNKNOWN_WRITER");
+                journal.retry(work,currentTime(now),"UNKNOWN_WRITER");
                 log.warn("Attachment cleanup retained: writer outcome unknown"); return;
             }
             if (attempt!=null && !attempt.status().equals("FENCED")) {
                 storage.delete(attempt.farmId(),attempt.attachmentId(),attempt.id());
                 if (storage.head(attempt.farmId(),attempt.attachmentId(),attempt.id()).isPresent()) {
-                    journal.retry(work,now,"DELETE_UNCONFIRMED"); return;
+                    journal.retry(work,currentTime(now),"DELETE_UNCONFIRMED"); return;
                 }
             }
-            journal.deleted(work,now); return;
+            journal.deleted(work,currentTime(now)); return;
         }
-        if (attempt==null) { journal.retry(work,now,"MISSING_ATTEMPT"); return; }
+        if (attempt==null) { journal.retry(work,currentTime(now),"MISSING_ATTEMPT"); return; }
         var object=storage.head(attempt.farmId(),attempt.attachmentId(),attempt.id());
         if (object.isEmpty()) {
-            journal.retry(work,now,attempt.closedAt()==null ? "UNKNOWN_WRITER" : "OBJECT_ABSENT"); return;
+            journal.retry(work,currentTime(now),attempt.closedAt()==null ? "UNKNOWN_WRITER" : "OBJECT_ABSENT"); return;
         }
-        if (object.get().bytes()!=attempt.bytes()) { journal.reconciled(work,false,now); return; }
+        if (object.get().bytes()!=attempt.bytes()) { journal.reconciled(work,false,currentTime(now)); return; }
         // Stream and compute digest: neither HEAD metadata nor ETag proves expected content.
         MessageDigest hash=digest(); long bytes=0;
         try (var input=storage.open(attempt.farmId(),attempt.attachmentId(),attempt.id())) {
@@ -86,12 +86,17 @@ public class AttachmentRecoveryService {
                 readScope.check();
                 if (read==-1) break;
                 bytes+=read;
-                if (bytes>attempt.bytes()) { journal.reconciled(work,false,now); return; }
+                if (bytes>attempt.bytes()) { journal.reconciled(work,false,currentTime(now)); return; }
                 hash.update(buffer,0,read);
             }
         } finally { readScope.detach(); }
         boolean valid=bytes==attempt.bytes() && HexFormat.of().formatHex(hash.digest()).equals(attempt.hash());
-        journal.reconciled(work,valid,now);
+        journal.reconciled(work,valid,currentTime(now));
+    }
+    /** A scan timestamp selects the batch; it must not become the clock for later network work. */
+    private static Instant currentTime(Instant floor) {
+        Instant now=Instant.now();
+        return now.isAfter(floor) ? now : floor;
     }
     private MessageDigest digest() {
         try { return MessageDigest.getInstance("SHA-256"); }

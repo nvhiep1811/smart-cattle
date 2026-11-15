@@ -1,7 +1,5 @@
 package com.smartcattle.core_service.domain.agent.dialogue;
 
-import com.smartcattle.core_service.domain.business_tool.api.BusinessReadOperations;
-
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -53,6 +51,38 @@ public class AgentConversationRepository {
     public long count(UUID farmId, UUID userId) {
         return jdbc.queryForObject("SELECT count(*) FROM agent_conversations WHERE farm_id=? AND created_by=?",
                 Long.class, farmId, userId);
+    }
+
+    public void requireOwned(UUID farmId, UUID userId, UUID conversationId) {
+        Boolean owned = jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM agent_conversations WHERE id=? AND farm_id=? AND created_by=?)
+                """, Boolean.class, conversationId, farmId, userId);
+        if (!Boolean.TRUE.equals(owned)) throw new AgentConversationNotFoundException();
+    }
+
+    /** Newest pages first, but chronological messages inside each bounded page. */
+    public List<Message> listMessages(UUID farmId, UUID userId, UUID conversationId, int size, long offset) {
+        List<Message> newest = jdbc.query("""
+                SELECT m.id,m.role,m.content,m.tool_name,m.tool_result::text AS tool_result,
+                       m.reply_kind,m.source_refs::text AS source_refs,m.created_at
+                FROM agent_messages m
+                JOIN agent_conversations c ON c.id=m.conversation_id AND c.farm_id=m.farm_id
+                WHERE c.id=? AND c.farm_id=? AND c.created_by=?
+                ORDER BY m.created_at DESC,m.id DESC LIMIT ? OFFSET ?
+                """, (row, number) -> new Message(row.getObject("id", UUID.class), row.getString("role"),
+                row.getString("content"), row.getString("tool_name"), decode(row.getString("tool_result")),
+                decodeKind(row.getString("reply_kind")), decodeSources(row.getString("source_refs")),
+                row.getTimestamp("created_at").toInstant()), conversationId, farmId, userId, size, offset);
+        Collections.reverse(newest);
+        return newest;
+    }
+
+    public long countMessages(UUID farmId, UUID userId, UUID conversationId) {
+        return jdbc.queryForObject("""
+                SELECT count(*) FROM agent_messages m
+                JOIN agent_conversations c ON c.id=m.conversation_id AND c.farm_id=m.farm_id
+                WHERE c.id=? AND c.farm_id=? AND c.created_by=?
+                """, Long.class, conversationId, farmId, userId);
     }
 
     public Conversation get(UUID farmId, UUID userId, UUID id) {
@@ -120,18 +150,6 @@ public class AgentConversationRepository {
         if (counts.getFirst() > 98) {
             throw new AppException(ErrorCode.CONFLICT, "Agent conversation is full");
         }
-    }
-
-    @Transactional
-    public Message saveExchange(UUID farmId, UUID userId, UUID conversationId,
-                                String prompt, BusinessReadOperations.Result result) {
-        List<SourceRef> sources = result.sources().isEmpty()
-                && result.data() instanceof CattleResponse cattle
-                && "cattle.get".equals(result.toolName())
-                ? List.of(new SourceRef("CATTLE", cattle.id())) : result.sources();
-        return saveExchange(farmId, userId, conversationId, prompt,
-                new AgentTurn(result.toolName() == null ? ReplyKind.UNSUPPORTED : ReplyKind.READ,
-                        result.toolName(), result.reply(), result.data(), sources));
     }
 
     @Transactional

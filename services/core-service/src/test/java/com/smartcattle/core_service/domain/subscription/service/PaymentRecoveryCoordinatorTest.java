@@ -54,7 +54,7 @@ class PaymentRecoveryCoordinatorTest {
 
         assertThat(calls.get()).isEqualTo(2);
         verify(ledger).failed(eq(claim(first)), any(String.class));
-        verify(ledger).observed(eq(claim(second)), eq(observed), eq(null));
+        verify(ledger).observed(eq(claim(second)), eq(observed), eq(null), eq(List.of()));
         assertThat(metrics.get("smartcattle.payment.recovery").tag("outcome", "deferred").counter().count()).isEqualTo(1);
     }
 

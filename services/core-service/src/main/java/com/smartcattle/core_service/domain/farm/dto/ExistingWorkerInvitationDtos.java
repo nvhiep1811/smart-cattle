@@ -42,6 +42,8 @@ public final class ExistingWorkerInvitationDtos {
         @Override public String toString() { return "ExistingWorkerInvitationIssued[id=" + id + ", redacted]"; }
     }
     public record Accepted(UUID farmId, UUID membershipId) { }
+    /** Same public shape for real and decoy targets; never a source of invitation capabilities. */
+    public record Outgoing(UUID id, Channel channel, String status, Instant expiresAt) { }
     public record Employment(String farmDisplayName, EmploymentType employmentType, LocalDate startDate,
                              LocalDate endDate, List<UUID> barnIds) { }
     public record Inbox(UUID id, UUID farmId, String farmName, Channel channel, Intent intent, Instant expiresAt,

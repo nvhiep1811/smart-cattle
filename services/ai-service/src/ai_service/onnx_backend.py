@@ -18,6 +18,30 @@ from .assessment_policy import load_policy
 logger = logging.getLogger(__name__)
 
 
+def _unique_release_fields(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError('Duplicate model release field')
+        result[key] = value
+    return result
+
+
+def _validate_release(path: Path, *, model_sha256: str, metadata_sha256: str) -> None:
+    """A release binds exact weights and metadata bytes, not their filenames."""
+    with path.open('rb') as source:
+        contents = source.read(16385)
+    if not contents or len(contents) > 16384:
+        raise ValueError('Invalid model release manifest size')
+    release = json.loads(contents, object_pairs_hook=_unique_release_fields)
+    if (not isinstance(release, dict)
+            or set(release) != {'schema_version', 'model_sha256', 'metadata_sha256'}
+            or type(release['schema_version']) is not int or release['schema_version'] != 1
+            or release['model_sha256'] != model_sha256
+            or release['metadata_sha256'] != metadata_sha256):
+        raise ValueError('Unsupported model release or artifact checksum mismatch')
+
+
 class OnnxInferenceBackend:
     """InferenceBackend implementation using ONNX Runtime CPU execution."""
 
@@ -75,33 +99,39 @@ class OnnxInferenceBackend:
             raise ValueError("Model tensors do not match preprocessing and class metadata")
 
     @classmethod
-    def from_files(cls, model_path: Path | str, metadata_path: Path | str) -> "OnnxInferenceBackend":
+    def from_files(cls, model_path: Path | str, metadata_path: Path | str, *,
+                   release_manifest_path: Path | str | None = None) -> "OnnxInferenceBackend":
+        """Load a verified release; custom releases require their own companion manifest."""
         model_p = Path(model_path)
         meta_p = Path(metadata_path)
+        release_p = (Path(release_manifest_path) if release_manifest_path is not None
+                     else meta_p.with_suffix('.release.json'))
 
         if not model_p.is_file():
             raise FileNotFoundError(f"ONNX model file not found: {model_p}")
         if not meta_p.is_file():
             raise FileNotFoundError(f"Model metadata file not found: {meta_p}")
 
-        with open(meta_p, "r", encoding="utf-8") as f:
-            metadata = json.load(f)
+        model_bytes = model_p.read_bytes()
+        metadata_bytes = meta_p.read_bytes()
+        model_hash = hashlib.sha256(model_bytes).hexdigest()
+        metadata_hash = hashlib.sha256(metadata_bytes).hexdigest()
+        _validate_release(release_p, model_sha256=model_hash, metadata_sha256=metadata_hash)
+        metadata = json.loads(metadata_bytes)
 
         session_opts = ort.SessionOptions()
         session_opts.intra_op_num_threads = int(os.getenv("AI_ONNX_THREADS", "1"))
         session_opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
 
         session = ort.InferenceSession(
-            str(model_p),
+            model_bytes,
             sess_options=session_opts,
             providers=["CPUExecutionProvider"],
         )
         backend = cls(session=session, metadata=metadata,
                       max_resize_pixels=int(os.getenv("AI_MAX_IMAGE_PIXELS", "20000000")))
-        with model_p.open('rb') as source:
-            model_hash = hashlib.file_digest(source, 'sha256').hexdigest()
         backend.assessment_policy = load_policy(meta_p.with_suffix('.assessment.json'), model_sha256=model_hash,
-            metadata_sha256=hashlib.sha256(meta_p.read_bytes()).hexdigest())
+            metadata_sha256=metadata_hash)
         return backend
 
     def preprocess(self, image: Image.Image) -> np.ndarray:
@@ -187,6 +217,12 @@ def create_default_backend() -> OnnxInferenceBackend | None:
 
     model_env = os.getenv("AI_MODEL_PATH")
     meta_env = os.getenv("AI_MODEL_METADATA_PATH")
+    release_env = os.getenv("AI_MODEL_RELEASE_MANIFEST_PATH")
+
+    if (model_env or meta_env or release_env) and not (model_env and meta_env):
+        logger.error("Explicit model selection requires both AI_MODEL_PATH and AI_MODEL_METADATA_PATH; "
+                     "backend remains unavailable.")
+        return None
 
     model_path = Path(model_env) if model_env else Path(__file__).parent / "models" / "smartcattle_skin_1.0.0.onnx"
     meta_path = Path(meta_env) if meta_env else Path(__file__).parent / "models" / "smartcattle_skin_1.0.0.json"
@@ -200,7 +236,7 @@ def create_default_backend() -> OnnxInferenceBackend | None:
         return None
 
     try:
-        backend = OnnxInferenceBackend.from_files(model_path, meta_path)
+        backend = OnnxInferenceBackend.from_files(model_path, meta_path, release_manifest_path=release_env or None)
         logger.info("Initialized ONNX inference backend (model=%s, version=%s)", model_path.name, backend.model_version)
         return backend
     except Exception:

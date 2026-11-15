@@ -9,6 +9,7 @@ import com.smartcattle.core_service.domain.subscription.dto.PaymentRecoveryDtos.
 import com.smartcattle.core_service.domain.subscription.dto.PaymentRecoveryDtos.EventException;
 import com.smartcattle.core_service.domain.subscription.repository.PaymentRecoveryRepository;
 import com.smartcattle.core_service.domain.subscription.repository.PaymentSettlementRepository;
+import com.smartcattle.core_service.domain.auth.api.PlatformAdministratorAuthority;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +26,7 @@ public class PaymentRecoveryOperatorService {
     private final PaymentRecoveryRepository recovery;
     private final PlatformAccountRepository accounts;
     private final PaymentSettlementRepository payments;
+    private final PlatformAdministratorAuthority authority;
 
     @Transactional(readOnly = true)
     public List<EventException> events(int limit,int offset) {
@@ -50,6 +52,9 @@ public class PaymentRecoveryOperatorService {
         var attempt = recovery.lockAttempt(candidate);
         // Keep farm -> order -> ordered user lock ordering used by platform administration.
         UUID actor = requireCurrentOperator(true);
+        if (kind == Kind.SETTLEMENT && !payments.resumeOrdinaryReconciliation(candidate.eventId())) {
+            throw new AppException(ErrorCode.CONFLICT, "Payment requires an explicit resolution or is not eligible for reapplication");
+        }
         if (!"OPERATOR_NEEDED".equals(attempt.state()) || attempt.version() != expectedVersion
                 || !recovery.requeue(candidate, expectedVersion, attempt.count(), actor, reason.strip())) {
             throw new AppException(ErrorCode.CONFLICT, "Payment recovery state changed; reload before retrying");
@@ -57,12 +62,12 @@ public class PaymentRecoveryOperatorService {
     }
 
     private UUID requireCurrentOperator(boolean lock) {
+        if (lock) return authority.lockCurrentAdministrator();
         var authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !(authentication.getPrincipal() instanceof User actor) || !actor.isEnabled()) {
             throw new AppException(ErrorCode.FORBIDDEN);
         }
-        var current = lock ? accounts.lockActorAndTarget(actor.getId(), actor.getId()).stream().findFirst().orElseThrow(
-                () -> new AppException(ErrorCode.FORBIDDEN)) : accounts.get(actor.getId());
+        var current = accounts.get(actor.getId());
         if (!current.enabled() || !"SUPER_ADMIN".equals(current.platformRole())) throw new AppException(ErrorCode.FORBIDDEN);
         return actor.getId();
     }

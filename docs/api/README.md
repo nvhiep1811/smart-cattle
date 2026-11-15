@@ -1,5 +1,13 @@
 # Hướng dẫn bàn giao API cho Web/Mobile
 
+[Lịch sử giao dịch thanh toán Owner](payment-history-handoff.md) và
+[OpenAPI riêng](openapi-payment-history-v1.yaml): timeline chỉ đọc theo trại,
+từng provider event/hoàn tiền đã ghi nhận/biến động credit tách biệt; không cộng gộp cash với credit.
+
+[Đối soát và ghi nhận hoàn tiền theo giao dịch](payment-event-resolution-handoff.md),
+[OpenAPI operator](openapi-payment-event-resolution-v1.yaml): SUPER_ADMIN kiểm lại chứng cứ,
+áp dụng khoản đủ điều kiện hoặc ghi nhận hoàn thủ công; API không tự chuyển tiền.
+
 [Bàn giao thông báo đa kênh](notification-delivery-handoff.md) và [runbook](../operations/notification-delivery.md):
 sự kiện/kênh độc lập cho bảy nhóm nghiệp vụ; [registry thiết bị](openapi-notification-delivery-v1.yaml)
 có đăng ký/chuyển tài khoản và phục hồi secret, mặc định tắt; chưa nghiệm thu gửi push/email.
@@ -230,6 +238,10 @@ AI Service có test và container smoke riêng, nhưng các kết quả đó kh�
 - [Queue telemetry contract](openapi-operations-health-v1.yaml): SUPER_ADMIN aggregate-only endpoint.
 - [Monitoring and approved retention](../operations/backend-operations-monitoring.md): 30-day email payload minimization; 90-day business replay window and `IDEMPOTENCY_REPLAY_EXPIRED` (409). FE must reconcile through read APIs, not silently resend with a new key.
 - [Production PostgreSQL roles](../operations/postgresql-roles.md): explicit existing-volume migration; no automatic reset.
+## Support flows
+
+- [Hai luồng hỗ trợ](support-flows-handoff.md): ticket có quy trình xử lý và hội thoại trao đổi; giữ quyền riêng, không tự đồng bộ hai luồng.
+
 # Worker → Owner delegated approval
 
 - [Contract](openapi-delegated-proposals-v1.yaml) — JWT source/read routes and separate native human forms.

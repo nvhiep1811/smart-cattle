@@ -38,6 +38,7 @@ public class PaidUpgradeResolutionService {
     private final PaymentResolutionOperatorAuthority operators;
     private final SubscriptionCreditLedgerRepository credits;
     private final UpgradeQuoteRepository quotes;
+    private final CreditResolutionEligibility creditEligibility;
 
     private static final int CONFIRM_CHOICE = 1;
     private static final int RECORD_EXTERNAL_REFUND = 2;
@@ -57,6 +58,7 @@ public class PaidUpgradeResolutionService {
         }
         if (!properties.enabled()) throw new AppException(ErrorCode.SERVICE_UNAVAILABLE);
         var source = repository.lockSource(farm, order).orElseThrow(PaidUpgradeResolutionService::conflict);
+        Instant usableUntil = request.choice() == Choice.FARM_CREDIT ? creditEligibility.requireUsable(farm) : null;
         String sourceFingerprint = sourceFingerprint(farm, source);
         var parent = repository.parent(farm, order).orElse(null);
         Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
@@ -75,6 +77,7 @@ public class PaidUpgradeResolutionService {
         repository.choice(receipt, actor, key, fingerprint, reason);
         repository.fenceRecovery(order);
         access.requireForPaymentResolution(farm);
+        if (usableUntil != null) creditEligibility.requireNotExpired(usableUntil);
         return receipt;
     }
 
@@ -127,6 +130,8 @@ public class PaidUpgradeResolutionService {
         var parent = repository.parent(farm, order).orElse(null);
         var previous = repository.action(farm, order, step).orElse(null);
         var source = previous == null && parent != null ? repository.lockSource(farm, order).orElse(null) : null;
+        Instant usableUntil = previous == null && outcome == Outcome.CREDITED && source != null
+                ? creditEligibility.requireUsable(farm) : null;
         UUID actor = operators.lockCurrentOperator();
         String fingerprint = hash(actor + ":" + hash(key) + ":" + version + ":" + outcome + ":"
                 + hash(reference) + ":" + hash(reason == null ? "" : reason));
@@ -141,13 +146,18 @@ public class PaidUpgradeResolutionService {
             throw conflict();
         }
         UUID creditEntry = outcome == Outcome.CREDITED
-                ? credits.creditResolvedPayment(farm, parent.id(), parent.fingerprint(), source.paidVnd()) : null;
+                ? creditResolvedPayment(farm, parent, source, usableUntil) : null;
         var receipt = new OutcomeReceipt(parent.id(), farm, order, parent.version(), choice, outcome, source.paidVnd(),
                 Instant.now().truncatedTo(ChronoUnit.MICROS));
         if (!repository.record(receipt, step, actor, key, fingerprint, reference, reason, creditEntry)) throw conflict();
         repository.transition(parent, outcome);
         if (outcome != Outcome.REFUND_APPROVED) finishWithoutApplication(farm, parent, source);
         return receipt;
+    }
+
+    private UUID creditResolvedPayment(UUID farm, Parent parent, Source source, Instant usableUntil) {
+        creditEligibility.requireNotExpired(usableUntil);
+        return credits.creditResolvedPayment(farm, parent.id(), parent.fingerprint(), source.paidVnd());
     }
 
     private void finishWithoutApplication(UUID farm, Parent parent, Source source) {

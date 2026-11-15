@@ -5,6 +5,7 @@ import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.auth.api.AuthRegistrationAccounts;
+import com.smartcattle.core_service.domain.auth.api.RegistrationEmailThrottle;
 import com.smartcattle.core_service.domain.auth.api.AuthWorkerAccounts;
 import com.smartcattle.core_service.domain.auth.api.VerifiedAccountSessions;
 import com.smartcattle.core_service.domain.auth.entity.User;
@@ -102,9 +103,11 @@ class FarmEmailOriginTest {
     }
 
     private FarmEmailVerificationService verification(String origin) {
+        when(drafts.insert(any(Draft.class))).thenReturn(true);
         return new FarmEmailVerificationService(drafts, accounts, mock(FarmRepository.class),
                 mock(FarmMembershipRepository.class), mock(FarmSubscriptionEnrollment.class), mock(FarmFreeEligibility.class), countries,
-                mock(ProvinceService.class), mock(VerifiedAccountSessions.class), outbox, properties(origin));
+                mock(ProvinceService.class), mock(VerifiedAccountSessions.class), outbox, properties(origin),
+                mock(RegistrationEmailThrottle.class));
     }
 
     private FarmWorkerInvitationService invitation(String origin) {

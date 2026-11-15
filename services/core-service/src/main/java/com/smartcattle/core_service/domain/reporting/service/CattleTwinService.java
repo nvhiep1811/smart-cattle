@@ -94,9 +94,10 @@ public class CattleTwinService {
 
     private Integer ageMonths(CattleTwinRepository.Base base, LocalDate today) {
         if (base.birthDate() != null) return (int) Period.between(base.birthDate(), today).toTotalMonths();
-        if (base.estimatedAgeMonths() == null) return null;
-        LocalDate created = base.createdAt().atZone(clock.clock().getZone()).toLocalDate();
-        return base.estimatedAgeMonths() + (int) Math.max(0, Period.between(created, today).toTotalMonths());
+        if (base.estimatedAgeMonths() == null || base.entryDate() == null) return null;
+        // Match the cattle filter: estimated age is anchored at intake, not profile creation.
+        LocalDate estimatedBirth = base.entryDate().minusMonths(base.estimatedAgeMonths());
+        return (int) Period.between(estimatedBirth, today).toTotalMonths();
     }
 
     private Feed feed(UUID farm, UUID barn, int headcount, LocalDate today) {
@@ -105,12 +106,15 @@ public class CattleTwinService {
         BigDecimal heads = BigDecimal.valueOf(headcount);
         List<FeedDay> days = new ArrayList<>();
         BigDecimal total = BigDecimal.ZERO;
+        boolean complete = true;
         for (LocalDate d = from; !d.isAfter(today); d = d.plusDays(1)) {
             BigDecimal day = kg.getOrDefault(d, BigDecimal.ZERO);
-            total = total.add(day);
-            days.add(new FeedDay(d, day.divide(heads, 2, RoundingMode.HALF_UP)));
+            if (day == null) complete = false;
+            else total = total.add(day);
+            days.add(new FeedDay(d, day == null ? null : day.divide(heads, 2, RoundingMode.HALF_UP)));
         }
-        return new Feed(headcount, total.divide(heads.multiply(BigDecimal.valueOf(FEED_DAYS)), 2, RoundingMode.HALF_UP), days);
+        return new Feed(headcount, complete
+                ? total.divide(heads.multiply(BigDecimal.valueOf(FEED_DAYS)), 2, RoundingMode.HALF_UP) : null, days);
     }
 
     /** Group placed scans (latest first) by side and region; the most recently scanned lesion is number 1. */

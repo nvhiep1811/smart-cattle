@@ -9,11 +9,12 @@ byte khi checkout trên Windows/Linux; không sửa hash trong policy chỉ đ�
 ## Trạng thái triển khai
 
 Entrypoint `ai_service.main:app` của Docker và `ai_service.main:start` của CLI đã tích hợp đầy đủ backend suy luận `OnnxInferenceBackend` qua `create_default_backend` nạp mô hình thật:
-- Artifact: `smartcattle_skin_1.0.0.onnx` (16MB) và metadata `smartcattle_skin_1.0.0.json`.
+- Artifact: `smartcattle_skin_1.0.0.onnx` (16MB), metadata `smartcattle_skin_1.0.0.json` và companion `smartcattle_skin_1.0.0.release.json`.
 - Tiền xử lý: Resize shorter edge 256 + Center Crop 224x224 + ImageNet normalization thuần Pillow + NumPy (siêu nhẹ, không bloat PyTorch runtime).
 - Phân loại: Ngưỡng quyết định `lsd_probability_threshold = 0.47` tối ưu từ validation.
 - An toàn: Khi thiếu model hoặc chưa cấu hình token, `/api/v1/ai/ready` từ chối an toàn (503). Khi cấu hình đầy đủ, trả `200 READY` và chẩn đoán trả về kết quả chuẩn schema `DiagnosisResponse`.
 - Khi nạp model, tensor float32 và metadata phải khớp ba kênh, crop/size và hai nhãn `HEALTHY` (0), `LSD` (1). Metadata sai hoặc model không tương thích không được xem là sẵn sàng. Logits sai shape hoặc chứa NaN/Infinity trả `500 INFERENCE_FAILED`, không chuyển thành kết quả có confidence 100%.
+- Trước khi tạo ONNX session, loader xác minh SHA-256 của **cả weights và metadata bytes** với release manifest. Thiếu/sai manifest hoặc trộn hai release làm backend unavailable; không dùng threshold cũ thay thế. Session nhận chính weights bytes đã xác minh.
 - `AI_MAX_IMAGE_PIXELS` giới hạn cả ảnh nguồn và ảnh trung gian sau resize (mặc định 20 triệu pixel). Ảnh quá hẹp/dài có thể trả `413 IMAGE_TOO_LARGE` dù file nhỏ; ảnh bình thường vẫn dùng đúng transform đã huấn luyện.
 
 Core sẽ chịu trách nhiệm xác thực người dùng, phạm vi trang trại và lưu dữ liệu. Factory AI nhận trực tiếp file, không tải URL hoặc truy cập R2, database, LLM.
@@ -91,5 +92,22 @@ Xem [hợp đồng API và giới hạn](../../docs/api/phase1e-vision-foundatio
 Biến môi trường mô hình:
 - `AI_MODEL_PATH`: Đường dẫn file `.onnx` (mặc định nằm trong package đã cài: `ai_service/models/smartcattle_skin_1.0.0.onnx`; Compose giữ `/app/src/ai_service/models/smartcattle_skin_1.0.0.onnx`).
 - `AI_MODEL_METADATA_PATH`: Đường dẫn file `.json` tương ứng (mặc định nằm trong package đã cài: `ai_service/models/smartcattle_skin_1.0.0.json`; Compose giữ `/app/src/ai_service/models/smartcattle_skin_1.0.0.json`).
+- Hai đường dẫn trên phải cùng được chỉ định hoặc cùng bỏ trống; không tự lấy metadata/weights v1 để bù một nửa cấu hình. Cùng bỏ trống vẫn chọn v1, không tự nâng candidate.
+- `AI_MODEL_RELEASE_MANIFEST_PATH`: Tùy chọn đường dẫn release manifest riêng, chỉ dùng cùng cặp đường dẫn explicit trên. Nếu bỏ trống, loader lấy companion bằng `metadata_path.with_suffix('.release.json')`. Manifest explicit thiếu/sai không fallback sang companion khác. Compose hiện không forward biến mới này; với mount hiện có, đặt companion cạnh metadata hoặc tự cấu hình environment container qua cơ chế triển khai của bạn.
 - `AI_DISABLE_MODEL`: Đặt `true` nếu muốn vô hiệu hóa mô hình tạm thời (readiness sẽ trả `503 MODEL_NOT_READY`).
 - `AI_ONNX_THREADS`: Số luồng CPU cho intra-op ONNX (mặc định: 1).
+
+Xem [bàn giao release classifier và migration](../../docs/ai/classifier-release-manifest.md)
+cho schema, SHA-256 bundled, custom release và rollback. Không sửa metadata,
+assessment policy hoặc weights cũ để thêm hash; manifest là artifact riêng.
+
+Unittest tập trung cho loader, không khởi động ASGI/TestClient (từ `services/ai-service`,
+dùng virtualenv đã có, không cần sync/cài thêm):
+
+```powershell
+$env:PYTHONPATH = "$PWD\src;$PWD\tests"
+& .\.venv\Scripts\python.exe -B -m unittest test_model_release -v
+```
+
+Nếu đang ở linked worktree không có `.venv`, dùng interpreter của checkout chính
+nhưng vẫn trỏ `PYTHONPATH` tới `src` và `tests` của worktree đang kiểm thử.

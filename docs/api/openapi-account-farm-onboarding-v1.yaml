@@ -142,6 +142,44 @@ paths:
         '413': {$ref: './openapi-core-v1.yaml#/components/responses/RequestTooLarge'}
         '429': {$ref: './openapi-core-v1.yaml#/components/responses/TooManyRequests'}
   /farms/{farmId}/worker-invitations:
+    get:
+      tags: [Farm workers]
+      operationId: listOutgoingWorkerInvitations
+      summary: Recover farm-local invitation IDs without disclosing capabilities or target eligibility
+      description: |
+        Opt-in FARM_EXISTING_WORKER_INVITATIONS_ENABLED. Current active farm Owner only; X-Farm-Id must match.
+        Lists real and decoy requests with the identical four-field projection, including terminal history.
+        Does not expose recipients, target identity, activation codes, tokens/hashes, email keys, or request receipts.
+        Ordered by createdAt DESC, id DESC. PENDING past expiresAt reads as EXPIRED without any write.
+        Lost initial response/key can be recovered by listing IDs and then using the existing revoke command.
+        This read does not allocate seats or require write admission; another farm's records are never returned.
+      parameters:
+        - {$ref: '#/components/parameters/FarmId'}
+        - {$ref: '#/components/parameters/FarmHeader'}
+        - {$ref: './openapi-core-v1.yaml#/components/parameters/Page'}
+        - {$ref: './openapi-core-v1.yaml#/components/parameters/Size'}
+      responses:
+        '200':
+          description: Bounded outgoing invitation page; default 20, maximum 50.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, code, message, data]
+                properties:
+                  success: {type: boolean, const: true}
+                  code: {type: string}
+                  message: {type: string}
+                  data:
+                    type: object
+                    required: [items, page]
+                    properties:
+                      items: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/MembershipInvitationOutgoing'}}
+                      page: {$ref: './openapi-core-v1.yaml#/components/schemas/PageMetadata'}
+        '400': {$ref: './openapi-core-v1.yaml#/components/responses/InvalidInput'}
+        '401': {$ref: './openapi-core-v1.yaml#/components/responses/Unauthorized'}
+        '403': {description: FORBIDDEN or FARM_REAUTHENTICATION_REQUIRED; no cross-farm or worker listing}
+        '429': {$ref: './openapi-core-v1.yaml#/components/responses/TooManyRequests'}
     post:
       tags: [Farm workers]
       operationId: inviteExistingWorkerAccount
@@ -385,6 +423,15 @@ components:
               startDate: {type: string}
           else:
             properties: {membershipId: {type: 'null'}, expectedVersion: {type: 'null'}, reason: {type: 'null'}}
+    MembershipInvitationOutgoing:
+      type: object
+      additionalProperties: false
+      required: [id, channel, status, expiresAt]
+      properties:
+        id: {type: string, format: uuid}
+        channel: {type: string, enum: [EMAIL, CODE]}
+        status: {type: string, enum: [PENDING, ACCEPTED, REVOKED, EXPIRED, DECLINED]}
+        expiresAt: {type: string, format: date-time}
     MembershipInvitationAccept:
       type: object
       additionalProperties: false

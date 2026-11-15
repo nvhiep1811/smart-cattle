@@ -23,6 +23,8 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -357,6 +359,73 @@ class CattleTwinIntegrationTest {
         assertThat(response.getContentType()).isEqualTo("image/jpeg");
         assertThat(response.getHeader("Cache-Control")).isEqualTo("no-store");
         assertThat(response.getContentAsByteArray()).isEqualTo(jpeg(key(a, id)));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"true,false", "false,true", "true,true"})
+    void feedTotalsDistinguishKnownUnknownAndMixedUnits(boolean known, boolean unknown) throws Exception {
+        Actor a = owner();
+        String barn = pen(a, "Feed completeness");
+        String cow = cattle(a, "FEED-01", barn);
+        cattle(a, "FEED-02", barn);
+        UUID feed = UUID.randomUUID();
+        jdbc.update("insert into feed_types(id,farm_id,name,unit,reference_price,status) values (?,?,'Hay','kg',2000,'ACTIVE')",
+                feed, a.farm());
+        if (known) feedLog(a, barn, feed, "2026-09-30T07:00:00", 44, false);
+        if (unknown) unknownFeedLog(a, barn, feed, "2026-09-30T08:00:00", false);
+        // Neither voided logs, other barns/farms nor dates outside [24th, 30th] affect completeness.
+        unknownFeedLog(a, barn, feed, "2026-09-29T08:00:00", true);
+        unknownFeedLog(a, barn, feed, "2026-09-23T23:59:59", false);
+        unknownFeedLog(a, barn, feed, "2026-10-01T00:00:00", false);
+        unknownFeedLog(a, pen(a, "Other barn"), feed, "2026-09-30T08:00:00", false);
+        Actor foreign = owner();
+        UUID foreignFeed = UUID.randomUUID();
+        jdbc.update("insert into feed_types(id,farm_id,name,unit,reference_price,status) values (?,?,'Hay','bao',2000,'ACTIVE')",
+                foreignFeed, foreign.farm());
+        unknownFeedLog(foreign, pen(foreign, "Foreign barn"), foreignFeed, "2026-09-30T08:00:00", false);
+
+        JsonNode result = read(a, "/cattle/" + cow + "/twin").path("feed");
+        assertThat(result.path("headcount").asInt()).isEqualTo(2);
+        assertThat(result.path("days")).hasSize(7);
+        assertThat(result.path("complete").isBoolean()).isTrue();
+        assertThat(result.path("complete").asBoolean()).isEqualTo(!unknown);
+        JsonNode today = result.path("days").get(6);
+        assertThat(today.path("complete").isBoolean()).isTrue();
+        assertThat(today.path("complete").asBoolean()).isEqualTo(!unknown);
+        if (unknown) {
+            assertThat(today.path("kgPerHead").isNull()).isTrue();
+            assertThat(result.path("averageKgPerHead").isNull()).isTrue();
+        } else {
+            assertThat(today.path("kgPerHead").decimalValue()).isEqualByComparingTo("22");
+            assertThat(result.path("averageKgPerHead").decimalValue()).isEqualByComparingTo("3.14");
+        }
+        JsonNode yesterday = result.path("days").get(5);
+        assertThat(yesterday.path("kgPerHead").decimalValue()).isEqualByComparingTo("0");
+        assertThat(yesterday.path("complete").asBoolean()).isTrue();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"2026-01-01,12,20", "2026-05-31,3,7"})
+    void twinAgesBackdatedIntakeFromTheEstimatedBirthDate(String entry, int estimate, int expected) throws Exception {
+        Actor a = owner();
+        JsonNode created = call(as(post("/cattle"), a), Map.of("code", "AGE-01", "breed", "Brahman", "sex", "MALE",
+                "estimatedAgeMonths", estimate, "source", "Purchased", "entryDate", entry, "purchasePrice", 1000,
+                "initialWeightKg", 200, "initialHealthStatus", "HEALTHY"), 201);
+
+        JsonNode twin = read(a, "/cattle/" + created.path("id").asText() + "/twin");
+
+        assertThat(twin.path("ageMonths").asInt()).isEqualTo(expected);
+        assertThat(twin.path("intake").path("entryDate").asText()).isEqualTo(entry);
+    }
+
+    void unknownFeedLog(Actor a, String barn, UUID feed, String at, boolean voided) {
+        jdbc.update("""
+                insert into daily_feed_logs(id,farm_id,barn_id,feed_type_id,fed_at,quantity,unit,unit_price,quantity_kg,cost_amount,
+                  status,void_reason,voided_by,voided_at,created_by)
+                values (?,?,?::uuid,?,?::timestamp,2,'bao',2000,null,4000,?,?,?,?,?)""",
+                UUID.randomUUID(), a.farm(), barn, feed, at, voided ? "VOIDED" : "ACTIVE",
+                voided ? "Fixture entered in error" : null, voided ? a.user() : null,
+                voided ? java.sql.Timestamp.from(Instant.now()) : null, a.user());
     }
 
     // ---------------------------------------------------------------- helpers

@@ -24,6 +24,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -330,5 +331,97 @@ class ExistingWorkerInvitationIntegrationTest extends FarmWorkerProfileTestFixtu
     private int countMembership(UUID farm, UUID user) {
         return jdbc.queryForObject("SELECT count(*) FROM farm_memberships WHERE farm_id=? AND user_id=?",
                 Integer.class, farm, user);
+    }
+
+    @Test @Transactional
+    void readOnlyFarmCannotConsumeReservedJoinSeatAndLeavesInvitationAndAuditUnchanged() throws Exception {
+        Actor a = owner(), b = owner(), worker = worker(a);
+        var issued = issueCode(b, username(worker), UUID.randomUUID().toString());
+        UUID invitation = UUID.fromString(issued.path("id").asString());
+        var before = jdbc.queryForMap("SELECT * FROM farm_membership_invitations WHERE id=?", invitation);
+        long auditBefore = jdbc.queryForObject("SELECT count(*) FROM operations_audit_logs WHERE farm_id=?", Long.class, b.farm());
+        activateReadOnlyPolicy();
+
+        accept(worker.bearer(), Map.of("code", issued.path("code").asString()), 403);
+
+        assertThat(countMembership(b.farm(), worker.user())).isZero();
+        assertThat(jdbc.queryForMap("SELECT * FROM farm_membership_invitations WHERE id=?", invitation)).isEqualTo(before);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM operations_audit_logs WHERE farm_id=?", Long.class, b.farm()))
+                .isEqualTo(auditBefore);
+        assertThat(usage.count(b.farm(), Instant.now()).workerSeats()).isEqualTo(1);
+    }
+
+    @Test @Transactional
+    void readOnlyFarmCannotConsumeRehireReservationOrChangeEmployment() throws Exception {
+        Actor a = owner(), worker = worker(a);
+        mvc.perform(post("/farms/{farm}/workers/{member}/offboard", a.farm(), worker.membership())
+                        .header("Authorization", a.bearer()).header("X-Farm-Id", a.farm())
+                        .contentType("application/json").content(json.writeValueAsString(Map.of(
+                                "expectedVersion", 0, "leftOn", LocalDate.now().toString(), "reason", "RESIGNED"))))
+                .andExpect(status().isOk());
+        long version = ((Number) memberRow(worker.membership()).get("version")).longValue();
+        var issued = issue(a, Map.of("channel", "CODE", "intent", "REHIRE", "username", username(worker),
+                "membershipId", worker.membership(), "expectedVersion", version, "reason", "New season",
+                "startDate", LocalDate.now().toString()), UUID.randomUUID().toString());
+        // Use a genuinely fresh login: an old membership origin would fail even before this fix.
+        var account = users.findById(worker.user()).orElseThrow();
+        account.setPassword(passwords.encode("FixturePrivatePass123!")); users.saveAndFlush(account);
+        var login = new PasswordLoginRequest(); login.setUsernameOrEmail(account.getUsername());
+        login.setPassword("FixturePrivatePass123!");
+        String fresh = "Bearer " + auth.passwordLogin(login).getToken();
+        users.flush();
+        var membershipBefore = memberRow(worker.membership());
+        var employmentBefore = jdbc.queryForMap("SELECT * FROM farm_worker_profiles WHERE membership_id=?", worker.membership());
+        var invitationBefore = jdbc.queryForMap("SELECT * FROM farm_membership_invitations WHERE id=?",
+                UUID.fromString(issued.path("id").asString()));
+        activateReadOnlyPolicy();
+
+        accept(fresh, Map.of("code", issued.path("code").asString()), 403);
+
+        assertThat(memberRow(worker.membership())).isEqualTo(membershipBefore);
+        assertThat(jdbc.queryForMap("SELECT * FROM farm_worker_profiles WHERE membership_id=?", worker.membership()))
+                .isEqualTo(employmentBefore);
+        assertThat(jdbc.queryForMap("SELECT * FROM farm_membership_invitations WHERE id=?",
+                UUID.fromString(issued.path("id").asString()))).isEqualTo(invitationBefore);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM operations_audit_logs WHERE source_id=? AND action='REHIRE_ACCEPTED'",
+                Integer.class, worker.membership())).isZero();
+        assertThat(usage.count(a.farm(), Instant.now()).workerSeats()).isEqualTo(1);
+    }
+
+    @Test @Transactional
+    void acceptedReplayStillWorksAfterReadOnlyTransitionWithoutAnotherSeatOrAudit() throws Exception {
+        Actor a = owner(), b = owner(), worker = worker(a);
+        var issued = issueCode(b, username(worker), UUID.randomUUID().toString());
+        var payload = Map.of("code", issued.path("code").asString());
+        var accepted = accept(worker.bearer(), payload, 200);
+        assertThat(usage.count(b.farm(), Instant.now()).workerSeats()).isEqualTo(1);
+        activateReadOnlyPolicy();
+
+        assertThat(accept(worker.bearer(), payload, 200)).isEqualTo(accepted);
+
+        assertThat(usage.count(b.farm(), Instant.now()).workerSeats()).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM operations_audit_logs WHERE source_id=? AND action='JOIN_ACCEPTED'",
+                Integer.class, UUID.fromString(accepted.path("membershipId").asString()))).isEqualTo(1);
+    }
+
+    @Test @Transactional
+    void readOnlyOwnerCanStillRevokePendingInvitationAndReleaseItsSeat() throws Exception {
+        Actor a = owner(), b = owner(), worker = worker(a);
+        var issued = issueCode(b, username(worker), UUID.randomUUID().toString());
+        activateReadOnlyPolicy();
+        mvc.perform(delete("/farms/{farm}/worker-invitations/{id}", b.farm(), issued.path("id").asString())
+                        .header("Authorization", b.bearer()).header("X-Farm-Id", b.farm()))
+                .andExpect(status().isOk());
+        assertThat(jdbc.queryForObject("SELECT status FROM farm_membership_invitations WHERE id=?", String.class,
+                UUID.fromString(issued.path("id").asString()))).isEqualTo("REVOKED");
+        assertThat(usage.count(b.farm(), Instant.now()).workerSeats()).isZero();
+    }
+
+    private void activateReadOnlyPolicy() {
+        jdbc.update("""
+                UPDATE onboarding_policy_cutovers SET phase='ACTIVE',cutoff_at=CURRENT_TIMESTAMP,
+                    manifest_sha256=?,captured_farm_count=0,activated_at=CURRENT_TIMESTAMP
+                WHERE singleton AND phase='LEGACY'
+                """, "b".repeat(64));
     }
 }

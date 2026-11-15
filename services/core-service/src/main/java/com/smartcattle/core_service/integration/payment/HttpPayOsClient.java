@@ -182,15 +182,33 @@ public final class HttpPayOsClient implements PayOsClient, PayOsQueryClient, Aut
         // No currency field in the GET model: bind to the persisted VND request amount upstream.
         // Observation is deliberately not a settlement decision, including PAID and partial cancellation.
         String reference = null;
-        if (data.path("transactions").isArray() && !data.path("transactions").isEmpty()) {
+        // A bank reference identifies one transfer, not the payment link's aggregate amount.
+        // Split payments retain individual facts for operator reconciliation; never manufacture one full transfer.
+        if (data.path("transactions").isArray() && data.path("transactions").size() == 1) {
             JsonNode first = data.path("transactions").get(0);
             JsonNode transactionReference = first.get("reference");
-            if (transactionReference != null && transactionReference.isTextual() && !transactionReference.textValue().isBlank()) {
+            JsonNode transactionAmount = first.get("amount");
+            if (transactionReference != null && transactionReference.isTextual() && !transactionReference.textValue().isBlank()
+                    && transactionAmount != null && transactionAmount.isIntegralNumber() && transactionAmount.canConvertToLong()
+                    && transactionAmount.longValue() == safeAmount(data, "amountPaid")) {
                 reference = transactionReference.textValue();
             }
         }
+        List<Transfer> transfers = new ArrayList<>();
+        // Parse only after authenticating the whole body, including the original transaction array order.
+        // The existing response byte/deadline limits bound this list; do not truncate financial facts.
+        for (JsonNode transaction : data.path("transactions")) {
+            long amount = safeAmount(transaction, "amount");
+            String transferReference = text(transaction, "reference");
+            JsonNode rawTime = transaction.get("transactionDateTime");
+            if (amount == 0 || transferReference.length() > 128
+                    || (rawTime != null && !rawTime.isNull() && !rawTime.isTextual())) throw unknown();
+            String time = rawTime == null || rawTime.isNull() ? null : rawTime.textValue();
+            if (time != null && time.length() > 64) throw unknown();
+            transfers.add(new Transfer(amount, transferReference, time));
+        }
         return new Observation(orderCode, expectedAmount, text(data, "id"), status,
-                safeAmount(data, "amountPaid"), safeAmount(data, "amountRemaining"), reference);
+                safeAmount(data, "amountPaid"), safeAmount(data, "amountRemaining"), reference, transfers);
     }
 
     private long safeAmount(JsonNode data, String key) {
