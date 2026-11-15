@@ -177,4 +177,7 @@ public class VaccinationService {
     @Transactional(readOnly=true) public PageResponse<VaccinationRecord> records(UUID farm,int page,int size) {
         guard.authorize(farm,false);return repo.listVaccinationRecords(farm,page,size);
     }
+    @Transactional(readOnly=true) public PageResponse<VaccinationRecord> activeRecords(UUID farm,UUID cattleId,int page,int size) {
+        guard.authorize(farm,false);return repo.listActiveVaccinationRecords(farm,cattleId,page,size);
+    }
 }

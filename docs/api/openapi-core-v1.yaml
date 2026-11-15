@@ -63,6 +63,8 @@ tags:
     description: Private execution cohorts, exact declared material balances and independent review; clinical completion is separate.
   - name: Reports
     description: Farm-owner-only reports and PDF/XLSX exports; the separate nonfinancial operational FCR GET permits farm owners/workers.
+  - name: Stock
+    description: Opt-in farm inventory stock tracking and immutable movement ledger.
   - name: Subscription
     description: Farm-owner subscription orders, PayOS checkout and payment reconciliation.
   - name: Communication
@@ -426,6 +428,30 @@ paths:
     $ref: './openapi-fcr-v1.json#/paths/~1production-batches~1{batchId}~1feed-completeness-confirmations'
   /production-batches/{batchId}/fcr:
     $ref: './openapi-fcr-v1.json#/paths/~1production-batches~1{batchId}~1fcr'
+  /production-batches/{batchId}/fattening:
+    $ref: './openapi-farm-reports-v1.yaml#/paths/~1production-batches~1{batchId}~1fattening'
+  /stock-items/activate:
+    $ref: './openapi-stock-v1.yaml#/paths/~1stock-items~1activate'
+  /stock-items/{itemKind}/{itemId}/threshold:
+    $ref: './openapi-stock-v1.yaml#/paths/~1stock-items~1{itemKind}~1{itemId}~1threshold'
+  /stock-items/{itemKind}/{itemId}/receipt:
+    $ref: './openapi-stock-v1.yaml#/paths/~1stock-items~1{itemKind}~1{itemId}~1receipt'
+  /stock-items/{itemKind}/{itemId}/adjust:
+    $ref: './openapi-stock-v1.yaml#/paths/~1stock-items~1{itemKind}~1{itemId}~1adjust'
+  /stock-items/{itemKind}/{itemId}/wastage:
+    $ref: './openapi-stock-v1.yaml#/paths/~1stock-items~1{itemKind}~1{itemId}~1wastage'
+  /stock-items/{itemKind}/{itemId}/physical-return:
+    $ref: './openapi-stock-v1.yaml#/paths/~1stock-items~1{itemKind}~1{itemId}~1physical-return'
+  /stock-items:
+    $ref: './openapi-stock-v1.yaml#/paths/~1stock-items'
+  /stock-items/{itemKind}/{itemId}:
+    $ref: './openapi-stock-v1.yaml#/paths/~1stock-items~1{itemKind}~1{itemId}'
+  /stock-items/{itemKind}/{itemId}/ledger:
+    $ref: './openapi-stock-v1.yaml#/paths/~1stock-items~1{itemKind}~1{itemId}~1ledger'
+  /stock-items/{idOrItemId}:
+    $ref: './openapi-stock-v1.yaml#/paths/~1stock-items~1{idOrItemId}'
+  /stock-items/{idOrItemId}/ledger:
+    $ref: './openapi-stock-v1.yaml#/paths/~1stock-items~1{idOrItemId}~1ledger'
   /medications:
     $ref: './openapi-health-v1.json#/paths/~1medications'
   /medications/{id}:

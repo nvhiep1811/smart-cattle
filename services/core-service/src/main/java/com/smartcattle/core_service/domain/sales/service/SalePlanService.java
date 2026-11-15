@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.domain.sales.service;
 
+import com.smartcattle.core_service.domain.sales.policy.SaleWithdrawalPolicy;
 import com.smartcattle.core_service.domain.sales.repository.SalePlanRepository;
 
 import com.smartcattle.core_service.common.paging.PageResponse;
@@ -19,12 +20,14 @@ import static com.smartcattle.core_service.domain.operations.shared.OperationsPo
 public class SalePlanService {
     private final FarmCommandGuard guard;
     private final SalePlanRepository repo;
+    private final SaleWithdrawalPolicy withdrawal;
     private final Validator validator;
 
     @Transactional
     public Plan create(UUID farm,String key,CreateRequest request) {
         return guard.execute(farm,true,"POST","/sale-plans",key,request,Plan.class,()->{
             validate(request);validateItems(farm,request.items());
+            withdrawal.requireReadyClearance(farm,readyCattle(request.items()),request.expectedSaleDate());
             UUID id=UUID.randomUUID(),actor=guard.authorize(farm,true);
             repo.create(farm,id,actor,request);repo.replaceItems(farm,id,request.items());
             repo.audit(farm,id,actor,"CREATE",null);
@@ -40,7 +43,12 @@ public class SalePlanService {
     @Transactional
     public Plan update(UUID farm,UUID id,String key,UpdateRequest request) {
         return guard.execute(farm,true,"PUT","/sale-plans/"+id,key,request,Plan.class,()->{
-            validate(request);editable(farm,id,request.expectedVersion());repo.update(farm,id,request);
+            validate(request);editable(farm,id,request.expectedVersion());
+            List<UUID> readyIds=repo.items(farm,id).stream()
+                    .filter(item->"READY".equals(item.preparationStatus()))
+                    .map(Item::cattleId).toList();
+            withdrawal.requireReadyClearance(farm,readyIds,request.expectedSaleDate());
+            repo.update(farm,id,request);
             repo.audit(farm,id,guard.authorize(farm,true),"UPDATE","previousVersion="+request.expectedVersion());
             return load(farm,id);
         });
@@ -49,6 +57,8 @@ public class SalePlanService {
     public Plan replaceItems(UUID farm,UUID id,String key,ReplaceItemsRequest request) {
         return guard.execute(farm,true,"PUT","/sale-plans/"+id+"/items",key,request,Plan.class,()->{
             validate(request);editable(farm,id,request.expectedVersion());validateItems(farm,request.items());
+            var header=repo.get(farm,id);
+            withdrawal.requireReadyClearance(farm,readyCattle(request.items()),header.expectedSaleDate());
             repo.replaceItems(farm,id,request.items());repo.incrementVersion(farm,id);
             repo.audit(farm,id,guard.authorize(farm,true),"REPLACE_ITEMS","previousVersion="+request.expectedVersion());
             return load(farm,id);
@@ -92,9 +102,17 @@ public class SalePlanService {
             if(item.expectedPricePerKg()==null)reasons.add(new Reason("MISSING_PRICE",item.cattleId()));
             if(item.expectedAmount()!=null)revenue=revenue.add(item.expectedAmount());
         }
+        List<UUID> pendingIds=items.stream()
+                .filter(item->!"SOLD".equals(item.preparationStatus()))
+                .map(Item::cattleId).toList();
+        reasons.addAll(withdrawal.planReasons(farm,pendingIds,h.expectedSaleDate()));
         var estimate=new Estimate("VND",items.size(),missingWeight||items.isEmpty()?null:weight,
                 reasons.isEmpty()?revenue:null,List.copyOf(reasons));
         return new Plan(h.id(),h.farmId(),h.name(),h.expectedSaleDate(),h.selectionCriteria(),h.note(),h.status(),h.version(),
                 h.createdBy(),h.createdAt(),h.updatedAt(),h.cancelReason(),h.cancelledBy(),h.cancelledAt(),List.copyOf(items),estimate);
+    }
+
+    private static List<UUID> readyCattle(List<ItemRequest> items) {
+        return items.stream().filter(i->i.preparationStatus()==PreparationStatus.READY).map(ItemRequest::cattleId).toList();
     }
 }

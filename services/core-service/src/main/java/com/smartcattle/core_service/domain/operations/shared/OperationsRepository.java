@@ -127,6 +127,26 @@ public class OperationsRepository {
     public PageResponse<TreatmentRecord> listTreatmentRecords(UUID farm,int page,int size) { return list(Table.TREATMENT_RECORD,farm,page,size,null,TreatmentRecord.class); }
     public PageResponse<VaccinationSchedule> listVaccinationSchedules(UUID farm,int page,int size,UUID assignee) { return list(Table.VACCINATION_SCHEDULE,farm,page,size,assignee,VaccinationSchedule.class); }
     public PageResponse<VaccinationRecord> listVaccinationRecords(UUID farm,int page,int size) { return list(Table.VACCINATION_RECORD,farm,page,size,null,VaccinationRecord.class); }
+    /** Effective vaccination history for Agent/MCP: active rows on nondeleted cattle, ordered vaccinated_at DESC, id DESC. */
+    public PageResponse<VaccinationRecord> listActiveVaccinationRecords(UUID farm, UUID cattleId, int page, int size) {
+        PageResponse.validate(page, size);
+        String where = """
+                 WHERE t.farm_id=? AND t.record_status='ACTIVE'
+                   AND EXISTS (SELECT 1 FROM cattle c WHERE c.farm_id=t.farm_id AND c.id=t.cattle_id AND c.deleted_at IS NULL)
+                """ + (cattleId == null ? "" : " AND t.cattle_id=?");
+        var args = new ArrayList<Object>();
+        args.add(farm);
+        if (cattleId != null) {
+            args.add(cattleId);
+        }
+        long total = jdbc.queryForObject("SELECT count(*) FROM vaccination_records t" + where, Long.class, args.toArray());
+        args.add(size);
+        args.add((long) page * size);
+        return PageResponse.of(jdbc.query("SELECT " + rowExpression(Table.VACCINATION_RECORD)
+                        + " FROM vaccination_records t" + where + " ORDER BY t.vaccinated_at DESC,t.id DESC LIMIT ? OFFSET ?",
+                (r, n) -> decode(r.getString(1), VaccinationRecord.class), args.toArray()),
+                page, size, total);
+    }
 
     public void insertFeedType(UUID farm,UUID id,FeedTypeWrite write) {
         var fields=feedTypeFields(write);fields.putAll(values("id",id,"farm_id",farm));insert(Table.FEED_TYPE,fields);

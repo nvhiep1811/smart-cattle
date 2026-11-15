@@ -7,6 +7,8 @@ import com.smartcattle.core_service.domain.operations.health.HealthDtos.*;
 import com.smartcattle.core_service.domain.operations.expense.SourceExpenseService;
 import com.smartcattle.core_service.domain.notifications.api.HealthNotifications;
 import com.smartcattle.core_service.domain.operations.shared.OperationsWrites.*;
+import com.smartcattle.core_service.domain.operations.stock.StockDtos.StockItemKind;
+import com.smartcattle.core_service.domain.operations.stock.StockService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,6 +24,7 @@ public class HealthService {
     private final FarmCommandGuard guard;
     private final SourceExpenseService expenses;
     private final HealthNotifications notifications;
+    private final StockService stock;
     @Transactional public Medication createMedication(UUID farm,String key,MedicationRequest r) {
         return guard.execute(farm,true,"POST","/medications",key,r,Medication.class,()->{
             UUID id=UUID.randomUUID();
@@ -33,7 +36,11 @@ public class HealthService {
     @Transactional public Medication patchMedication(UUID farm,UUID id,String key,MedicationPatch r) {
         return guard.execute(farm,true,"PATCH","/medications/"+id,key,r,Medication.class,()->{
             var old=repo.getMedication(farm,id);
-            repo.updateMedication(farm,id,new MedicationWrite(text(r.name(),old.name()),text(r.dosageForm(),old.dosageForm()),text(r.unit(),old.unit()),text(r.basicInstructions(),old.basicInstructions()),r.withdrawalPeriodDays()==null?old.withdrawalPeriodDays():r.withdrawalPeriodDays(),r.referencePrice()==null?old.referencePrice():r.referencePrice(),r.status()==null?old.status():r.status()));
+            String unit=text(r.unit(),old.unit());
+            if(!unit.equals(old.unit())) {
+                available(!stock.isTracked(farm,StockItemKind.MEDICATION,id),"Tracked medication cannot change unit");
+            }
+            repo.updateMedication(farm,id,new MedicationWrite(text(r.name(),old.name()),text(r.dosageForm(),old.dosageForm()),unit,text(r.basicInstructions(),old.basicInstructions()),r.withdrawalPeriodDays()==null?old.withdrawalPeriodDays():r.withdrawalPeriodDays(),r.referencePrice()==null?old.referencePrice():r.referencePrice(),r.status()==null?old.status():r.status()));
             repo.audit(farm,guard.authorize(farm,true),"UPDATE",MEDICATION,id,null);return repo.getMedication(farm,id);
         });
     }
@@ -65,6 +72,7 @@ public class HealthService {
             var cost=price==null?null:r.quantityUsed().multiply(price).setScale(2,RoundingMode.HALF_UP);
             UUID id=UUID.randomUUID(),actor=guard.authorize(farm,false);
             repo.insertTreatment(farm,id,actor,new TreatmentWrite(r.cattleId(),r.healthRecordId(),r.medicationId(),r.conditionDescription().trim(),r.dosage().trim(),r.startedAt(),r.endedAt(),r.result(),r.quantityUsed(),price,cost,med==null?null:med.name(),med==null?null:med.unit(),med==null?null:med.dosageForm(),med==null?null:med.basicInstructions(),med==null?null:med.withdrawalPeriodDays()));
+            stock.recordTreatmentIssue(farm,r.medicationId(),r.quantityUsed(),id,actor);
             repo.audit(farm,actor,"CREATE",TREATMENT_RECORD,id,null);
             expenses.treatment(farm,id,actor);
             return repo.getTreatmentRecord(farm,id);

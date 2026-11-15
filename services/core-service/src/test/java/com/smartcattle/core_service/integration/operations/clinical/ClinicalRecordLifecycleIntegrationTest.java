@@ -339,6 +339,26 @@ class ClinicalRecordLifecycleIntegrationTest {
         assertThat(call(actor,get("/treatment-records/"+id+"/corrections"),null,200).path("items")).hasSize(1);
     }
 
+    @Test void treatmentAllowsDosageCorrectionWithoutResupplyingUnitPriceAndAllowsSubsequentRepricing() throws Exception {
+        Actor actor = owner();
+        String cattle = cattle(actor);
+        String medication = write(actor, "/medications", Map.of("name", "Clinical medicine", "dosageForm", "Liquid",
+                "unit", "ml", "basicInstructions", "Fixture only", "withdrawalPeriodDays", 0, "referencePrice", 5), 201).path("id").asText();
+        String id = write(actor, "/treatment-records", Map.of("cattleId", cattle, "medicationId", medication,
+                "quantityUsed", 2, "conditionDescription", "Observed", "dosage", "Initial dose",
+                "startedAt", "2026-10-20T09:00:00"), 201).path("id").asText();
+        JsonNode preservedPrice = write(actor, "/treatment-records/" + id + "/corrections", Map.of("expectedVersion", 0,
+                "reason", "Clarify dosage without re-entering price", "values", Map.of("conditionDescription", "Observed",
+                        "dosage", "Updated dose", "quantityUsed", 3)), 200);
+        assertThat(preservedPrice.path("unitPrice").decimalValue()).isEqualByComparingTo("5");
+        assertThat(preservedPrice.path("costAmount").decimalValue()).isEqualByComparingTo("15");
+        JsonNode repriced = write(actor, "/treatment-records/" + id + "/corrections", Map.of("expectedVersion", 1,
+                "reason", "Supplier invoice received", "values", Map.of("conditionDescription", "Observed",
+                        "dosage", "Updated dose", "quantityUsed", 3, "unitPrice", 7)), 200);
+        assertThat(repriced.path("unitPrice").decimalValue()).isEqualByComparingTo("7");
+        assertThat(repriced.path("costAmount").decimalValue()).isEqualByComparingTo("21");
+    }
+
     @Test @Transactional(propagation=Propagation.NOT_SUPPORTED)
     void syncKeepsOldSnapshotButPublishesVoidAndNewBootstrapWithoutPrivateHistory() throws Exception {
         Actor actor=owner();
