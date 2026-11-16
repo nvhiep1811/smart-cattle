@@ -24,6 +24,10 @@ COPY packages/support-core ./packages/support-core
 # Re-link the workspace package after the full manifest is present
 RUN pnpm install --offline --frozen-lockfile --filter web-admin...
 
+# Default to same-origin /api/v1 so the gateway container works across custom domains without rebuilding
+ARG VITE_API_URL=/api/v1
+ENV VITE_API_URL=${VITE_API_URL}
+
 # Build the web application
 RUN pnpm --filter web-admin build
 
@@ -45,4 +49,8 @@ CMD ["nginx", "-g", "daemon off;"]
 # ==================================================
 FROM runner AS gateway
 COPY infrastructure/nginx/nginx.prod.conf /etc/nginx/nginx.conf
+COPY infrastructure/nginx/docker-entrypoint.d/15-render-gateway-domains.sh /docker-entrypoint.d/15-render-gateway-domains.sh
+COPY infrastructure/nginx/docker-entrypoint.d/16-cloudflare-realip.sh /docker-entrypoint.d/16-cloudflare-realip.sh
+RUN sed -i 's/\r$//' /docker-entrypoint.d/15-render-gateway-domains.sh /docker-entrypoint.d/16-cloudflare-realip.sh \
+    && chmod +x /docker-entrypoint.d/15-render-gateway-domains.sh /docker-entrypoint.d/16-cloudflare-realip.sh
 EXPOSE 443

@@ -1,0 +1,16 @@
+# Registry pull-only override for CD / VPS deployments.
+# Usage: docker compose --env-file .env.prod -f docker-compose.prod.yml -f docker-compose.prod.images.yml up -d
+services:
+  core-service:
+    image: ${IMAGE_REGISTRY:-ghcr.io}/${IMAGE_NAMESPACE:?IMAGE_NAMESPACE must identify the registry owner}/smartcattle-core:${RELEASE_TAG:?RELEASE_TAG must identify an immutable release}
+    pull_policy: always
+
+  ai-service:
+    image: ${IMAGE_REGISTRY:-ghcr.io}/${IMAGE_NAMESPACE:?IMAGE_NAMESPACE must identify the registry owner}/smartcattle-ai:${RELEASE_TAG:?RELEASE_TAG must identify an immutable release}
+    pull_policy: always
+    # Release images embed verified ONNX assets inside the container; drop the repo source bind mount on VPS.
+    volumes: !reset []
+
+  gateway:
+    image: ${IMAGE_REGISTRY:-ghcr.io}/${IMAGE_NAMESPACE:?IMAGE_NAMESPACE must identify the registry owner}/smartcattle-gateway:${RELEASE_TAG:?RELEASE_TAG must identify an immutable release}
+    pull_policy: always

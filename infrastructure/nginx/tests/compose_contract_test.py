@@ -10,19 +10,23 @@ import unittest
 ROOT = Path(__file__).resolve().parents[3]
 
 
-def render(name, release=True, overrides=None):
-    path = ROOT / "infrastructure/docker" / name
+def render(name, release=True, overrides=None, extra_files=()):
+    paths = [ROOT / "infrastructure/docker" / item for item in (name, *extra_files)]
     # Pass only OS execution prerequisites, not user/project environment secrets.
     env = {key: value for key, value in os.environ.items()
            if key.upper() in {"PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "COMSPEC", "PROGRAMFILES", "PROGRAMDATA", "USERPROFILE"}}
-    for key in re.findall(r"\$\{([A-Z][A-Z0-9_]*)(?::\?[^}]*)?\}", path.read_text(encoding="utf-8")):
-        env[key] = "synthetic-not-a-secret"
+    for path in paths:
+        for key in re.findall(r"\$\{([A-Z][A-Z0-9_]*)(?::\?[^}]*)?\}", path.read_text(encoding="utf-8")):
+            env[key] = "synthetic-not-a-secret"
     env["GATEWAY_IMAGE_TAG"] = "architecture-smoke-v1"
     if not release:
         env.pop("GATEWAY_IMAGE_TAG", None)
     env.update(overrides or {})
+    compose_args = []
+    for path in paths:
+        compose_args += ["-f", str(path)]
     result = subprocess.run(["docker", "compose", "--env-file", os.devnull,
-                             "-f", str(path), "config", "--format", "json"],
+                             *compose_args, "config", "--format", "json"],
                             env=env, capture_output=True, text=True, timeout=30)
     return result
 
@@ -152,6 +156,36 @@ class GatewayComposeContract(unittest.TestCase):
         self.assertIn("proxy_pass https://mcp_tls_core", tls)
         self.assertIn("proxy_ssl_verify on", tls)
         self.assertIn("access_log off", tls)
+
+    def test_production_images_override_uses_registry_tags_and_drops_ai_source_mount(self):
+        result = render(
+            "docker-compose.prod.yml",
+            extra_files=("docker-compose.prod.images.yml",),
+            overrides={
+                "IMAGE_REGISTRY": "ghcr.io",
+                "IMAGE_NAMESPACE": "nvhiep1811",
+                "RELEASE_TAG": "deadbeef1234",
+                "GATEWAY_IMAGE_TAG": "deadbeef1234",
+                "GATEWAY_API_DOMAIN": "api.smartcattle.com",
+                "GATEWAY_ADMIN_DOMAIN": "admin.smartcattle.com",
+                "GATEWAY_APP_DOMAIN": "app.smartcattle.com",
+                "GATEWAY_TRUST_CLOUDFLARE_REALIP": "true",
+            },
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        services = json.loads(result.stdout)["services"]
+        self.assertEqual(services["core-service"]["image"], "ghcr.io/nvhiep1811/smartcattle-core:deadbeef1234")
+        self.assertEqual(services["ai-service"]["image"], "ghcr.io/nvhiep1811/smartcattle-ai:deadbeef1234")
+        self.assertEqual(services["gateway"]["image"], "ghcr.io/nvhiep1811/smartcattle-gateway:deadbeef1234")
+        self.assertEqual(services["ai-service"].get("volumes", []), [])
+        self.assertEqual(services["gateway"]["environment"].get("GATEWAY_API_DOMAIN"), "api.smartcattle.com")
+        self.assertEqual(services["gateway"]["environment"].get("GATEWAY_ADMIN_DOMAIN"), "admin.smartcattle.com")
+        self.assertEqual(services["gateway"]["environment"].get("GATEWAY_APP_DOMAIN"), "app.smartcattle.com")
+        self.assertEqual(services["gateway"]["environment"].get("GATEWAY_TRUST_CLOUDFLARE_REALIP"), "true")
+        self.assertEqual(services["gateway"]["volumes"][0]["target"], "/run/gateway-certs")
+        core_env = services["core-service"]["environment"]
+        for var in ("AI_GATEWAY_ENABLED", "OPENAI_API_KEY", "DELEGATED_PROPOSALS_CREATION_ENABLED", "SUPPORT_ZONE"):
+            self.assertIn(var, core_env)
 
 
 if __name__ == "__main__":
