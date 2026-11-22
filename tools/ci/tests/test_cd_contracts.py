@@ -189,7 +189,7 @@ class CdContractsTest(unittest.TestCase):
             self.skipTest('Bash unavailable on this host')
         for scenario in ('healthy', 'first-install', 'rollback', 'public-failure', 'rollback-failed', 'bad-config', 'ps-error',
                          'stopped-db', 'orphan-volume', 'corrupt-dump',
-                         'unverified', 'interrupted', 'locked'):
+                         'unverified', 'interrupted', 'locked', 'staging-healthy', 'staging-reject-prod'):
             with self.subTest(scenario=scenario):
                 result = subprocess.run([bash, 'tools/ci/tests/deploy_vps_fixture.sh',
                                          'tools/ci/deploy_vps.sh', scenario], cwd=ROOT,

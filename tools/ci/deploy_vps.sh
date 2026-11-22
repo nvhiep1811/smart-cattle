@@ -10,6 +10,16 @@ IMAGE_NAMESPACE="${IMAGE_NAMESPACE:?IMAGE_NAMESPACE must identify the GHCR owner
 PRODUCTION_API_URL="${PRODUCTION_API_URL:?PRODUCTION_API_URL must be the public API origin}"
 PRODUCTION_URL="${PRODUCTION_URL:?PRODUCTION_URL must be the public web origin}"
 DEPLOY_TIMEOUT_SECONDS="${DEPLOY_TIMEOUT_SECONDS:-300}"
+RELEASE_TARGET="${RELEASE_TARGET:-production}"
+case "$RELEASE_TARGET" in
+    production) IMAGE_SUFFIX="" ;;
+    staging)
+        [[ "$PRODUCTION_URL" == https://staging.smartcattle.test &&
+           "$PRODUCTION_API_URL" == "$PRODUCTION_URL" ]] || fail "Invalid staging origin"
+        IMAGE_SUFFIX="-staging"
+        ;;
+    *) fail "Invalid release target" ;;
+esac
 
 [[ "$RELEASE_TAG" =~ ^[0-9a-f]{40}$ && "$IMAGE_NAMESPACE" =~ ^[a-z0-9][a-z0-9-]*$ ]] ||
     fail "Invalid release SHA or registry owner"
@@ -58,14 +68,14 @@ import json, re, sys
 cfg = json.load(sys.stdin)
 for service, component in (("core-service", "core"), ("ai-service", "ai"), ("gateway", "gateway")):
     spec = cfg["services"][service]
-    expected = r"ghcr[.]io/" + re.escape(sys.argv[1]) + "/smartcattle-" + component + r"@sha256:[0-9a-f]{64}"
+    expected = r"ghcr[.]io/" + re.escape(sys.argv[1]) + "/smartcattle-" + component + re.escape(sys.argv[2]) + r"@sha256:[0-9a-f]{64}"
     if spec.get("build") or spec.get("pull_policy") != "never" or not re.fullmatch(expected, spec.get("image", "")):
         sys.exit("Unexpected build, pull policy or digest for " + service)
 db = [v for v in cfg["services"]["postgres"]["volumes"] if v["target"] == "/var/lib/postgresql/data"]
 if len(db) != 1 or db[0].get("type") != "volume":
     sys.exit("PostgreSQL must use the expected named data volume")
 print(cfg["name"], cfg["volumes"][db[0]["source"]]["name"])
-' "$IMAGE_NAMESPACE"
+' "$IMAGE_NAMESPACE" "$IMAGE_SUFFIX"
 }
 
 probe_public() {

@@ -10,6 +10,12 @@ export FIXTURE_OLD="$(printf 'a%.0s' {1..40})" FIXTURE_NEW="$(printf 'b%.0s' {1.
 export PATH="$root/bin:$PATH"
 export DEPLOY_DIR="$root/deploy" RELEASE_TAG="$FIXTURE_NEW" IMAGE_NAMESPACE=fixture
 export PRODUCTION_URL=https://web.example.invalid PRODUCTION_API_URL=https://api.example.invalid
+unset RELEASE_TARGET
+export FIXTURE_IMAGE_SUFFIX=""
+if [[ "$scenario" == staging-* ]]; then
+    export RELEASE_TARGET=staging PRODUCTION_URL=https://staging.smartcattle.test PRODUCTION_API_URL=https://staging.smartcattle.test
+    if [[ "$scenario" == staging-healthy ]]; then export FIXTURE_IMAGE_SUFFIX=-staging; fi
+fi
 export RELEASE_BUNDLE="$root/incoming"
 old="$DEPLOY_DIR/releases/$FIXTURE_OLD"
 new="$DEPLOY_DIR/releases/$FIXTURE_NEW"
@@ -42,9 +48,9 @@ case "$1" in
         cat <<JSON
 {"name":"docker","volumes":{"postgres_data":{"name":"docker_postgres_data"}},"services":{
 "postgres":{"volumes":[{"target":"/var/lib/postgresql/data","type":"volume","source":"postgres_data"}]},
-"core-service":{"image":"ghcr.io/fixture/smartcattle-core@sha256:$digest","pull_policy":"never"},
-"ai-service":{"image":"ghcr.io/fixture/smartcattle-ai@sha256:$digest","pull_policy":"never"},
-"gateway":{"image":"ghcr.io/fixture/smartcattle-gateway@sha256:$digest","pull_policy":"never"}}}
+"core-service":{"image":"ghcr.io/fixture/smartcattle-core${FIXTURE_IMAGE_SUFFIX}@sha256:$digest","pull_policy":"never"},
+"ai-service":{"image":"ghcr.io/fixture/smartcattle-ai${FIXTURE_IMAGE_SUFFIX}@sha256:$digest","pull_policy":"never"},
+"gateway":{"image":"ghcr.io/fixture/smartcattle-gateway${FIXTURE_IMAGE_SUFFIX}@sha256:$digest","pull_policy":"never"}}}
 JSON
         ;;
       ps)
@@ -115,11 +121,11 @@ esac
 status=0
 bash "$script" || status=$?
 case "$scenario" in
-    healthy|first-install)
+    healthy|first-install|staging-healthy)
         [[ "$status" == 0 && "$(cat "$DEPLOY_DIR/.release-state")" == "$FIXTURE_NEW" ]]
         [[ -f "$DEPLOY_DIR/verified-releases/$FIXTURE_NEW" && ! -e "$DEPLOY_DIR/.release-pending" ]]
         grep -Fxq "$FIXTURE_NEW up up -d --no-build --pull never --wait --wait-timeout 300" "$root/docker.log"
-        grep -Fxq 'https://api.example.invalid/health' "$root/probes.log"
+        grep -Fxq "$PRODUCTION_API_URL/health" "$root/probes.log"
         if [[ "$scenario" == "healthy" ]]; then [[ "$(find "$DEPLOY_DIR/backups" -name '*.dump' | wc -l)" == 1 ]]; fi
         ;;
     rollback|public-failure|rollback-failed)
