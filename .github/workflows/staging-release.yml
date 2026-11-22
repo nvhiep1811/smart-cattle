@@ -171,6 +171,7 @@ jobs:
           GHCR_TOKEN: ${{ github.token }}
           GHCR_USER: ${{ github.actor }}
           GHCR_OWNER: ${{ github.repository_owner }}
+          ROLLBACK_DRILL: ${{ github.event_name == 'push' && github.event.head_commit.message == 'test(staging): rehearse unhealthy gateway rollback' }}
         run: |
           : "${STAGING_SSH_KNOWN_HOSTS:?Missing staging host key}"
           : "${STAGING_SSH_PRIVATE_KEY:?Missing staging SSH key}"
@@ -213,6 +214,53 @@ jobs:
               sort > "$incoming/backups.before"
           fi
 
+          if [[ "$4" == true ]]; then
+            [[ "$(hostname -s)" == vm-smartcattle-staging &&
+               -n "$previous" && "$previous" != "$RELEASE_TAG" &&
+               ! -e "$base/.release-pending" && ! -e "$base/releases/$RELEASE_TAG" ]]
+            python3 - "$RELEASE_BUNDLE/infrastructure/docker/docker-compose.prod.images.yml" <<'PY'
+          import pathlib
+          import sys
+
+          override = pathlib.Path(sys.argv[1])
+          text = override.read_text()
+          marker = "\n  gateway:\n"
+          if text.count(marker) != 1:
+              raise SystemExit("Expected one candidate Gateway service")
+          check = ('    healthcheck:\n'
+                   '      test: ["CMD", "false"]\n'
+                   '      interval: 2s\n'
+                   '      timeout: 2s\n'
+                   '      retries: 1\n'
+                   '      start_period: 0s\n')
+          override.write_text(text.replace(marker, marker + check, 1))
+          PY
+            echo "Rollback drill: forcing only the candidate Gateway health check to fail."
+            if bash "$incoming/deploy_vps.sh" > "$incoming/drill.log" 2>&1; then
+              cat "$incoming/drill.log"
+              echo "Unexpected result: the unhealthy candidate was accepted." >&2
+              exit 1
+            fi
+            cat "$incoming/drill.log"
+            grep -Eiq 'smartcattle-gateway.*unhealthy' "$incoming/drill.log"
+            grep -Fq "Restored images and manifests of $previous; PostgreSQL was not restored" "$incoming/drill.log"
+            [[ "$(<"$base/.release-state")" == "$previous" &&
+               "$(<"$base/.release-identity")" == "$before_identity" &&
+               ! -e "$base/.release-pending" && ! -e "$base/verified-releases/$RELEASE_TAG" ]]
+            read -r project expected_volume < "$base/.release-identity"
+            actual_volume="$(docker inspect smartcattle-db --format '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/data"}}{{.Name}}{{end}}{{end}}')"
+            [[ -n "$project" && -n "$expected_volume" && "$actual_volume" == "$expected_volume" ]]
+            [[ "$(docker inspect smartcattle-gateway --format '{{.State.Health.Status}}')" == healthy ]]
+            for pair in CORE:core AI:ai GATEWAY:gateway; do
+              expected="$(sed -n "s/^${pair%%:*}_RELEASE_IMAGE=//p" "$base/releases/$previous/release.env")"
+              actual="$(docker inspect "smartcattle-${pair#*:}" --format '{{.Config.Image}}')"
+              [[ -n "$expected" && "$actual" == "$expected" ]]
+            done
+            printf 'Staging rollback verified: %s restored; PostgreSQL volume unchanged: %s. Candidate rejected as expected.\n' \
+              "$previous" "$actual_volume"
+            exit 1
+          fi
+
           bash "$incoming/deploy_vps.sh"
           [[ "$(<"$base/.release-state")" == "$RELEASE_TAG" &&
              -f "$base/verified-releases/$RELEASE_TAG" && ! -e "$base/.release-pending" ]]
@@ -230,7 +278,7 @@ jobs:
           fi
           REMOTE
           )"
-          printf -v command 'bash -c %q -- %q %q %q' "$remote_script" "$GHCR_USER" "$GITHUB_SHA" "${GHCR_OWNER,,}"
+          printf -v command 'bash -c %q -- %q %q %q %q' "$remote_script" "$GHCR_USER" "$GITHUB_SHA" "${GHCR_OWNER,,}" "$ROLLBACK_DRILL"
           tar -C "$ssh_dir/payload" -czf - . |
             ssh -T -i "$ssh_dir/key" \
               -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=10 \
