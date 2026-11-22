@@ -171,7 +171,8 @@ jobs:
           GHCR_TOKEN: ${{ github.token }}
           GHCR_USER: ${{ github.actor }}
           GHCR_OWNER: ${{ github.repository_owner }}
-          ROLLBACK_DRILL: ${{ github.event_name == 'push' && github.event.head_commit.message == 'test(staging): rehearse unhealthy gateway rollback' }}
+          ROLLBACK_DRILL: >-
+            ${{ github.event_name == 'push' && github.event.head_commit.message == 'test(staging): rehearse unhealthy gateway rollback' }}
         run: |
           : "${STAGING_SSH_KNOWN_HOSTS:?Missing staging host key}"
           : "${STAGING_SSH_PRIVATE_KEY:?Missing staging SSH key}"
