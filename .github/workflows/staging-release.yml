@@ -202,7 +202,32 @@ jobs:
           export RELEASE_TARGET=staging RELEASE_BUNDLE="$incoming/release"
           export CURL_CA_BUNDLE=/etc/smartcattle/staging-tls/fullchain.pem
           export PRODUCTION_URL=https://staging.smartcattle.test PRODUCTION_API_URL=https://staging.smartcattle.test
+
+          previous=""
+          before_identity=""
+          if [[ -f "$base/.release-state" ]]; then
+            previous="$(<"$base/.release-state")"
+            [[ "$previous" =~ ^[a-f0-9]{40}$ && -f "$base/verified-releases/$previous" ]]
+            before_identity="$(<"$base/.release-identity")"
+            find "$base" -maxdepth 2 -path "$base/backups/pre-deploy-$previous.*.dump" -type f -print |
+              sort > "$incoming/backups.before"
+          fi
+
           bash "$incoming/deploy_vps.sh"
+          [[ "$(<"$base/.release-state")" == "$RELEASE_TAG" &&
+             -f "$base/verified-releases/$RELEASE_TAG" && ! -e "$base/.release-pending" ]]
+          read -r project expected_volume < "$base/.release-identity"
+          actual_volume="$(docker inspect smartcattle-db --format '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/data"}}{{.Name}}{{end}}{{end}}')"
+          [[ -n "$project" && -n "$expected_volume" && "$actual_volume" == "$expected_volume" ]]
+          if [[ -n "$previous" ]]; then
+            [[ "$(<"$base/.release-identity")" == "$before_identity" ]]
+            find "$base/backups" -maxdepth 1 -name "pre-deploy-$previous.*.dump" -type f -size +0c -print |
+              sort > "$incoming/backups.after"
+            comm -13 "$incoming/backups.before" "$incoming/backups.after" > "$incoming/backups.new"
+            [[ -s "$incoming/backups.new" ]]
+            printf 'Staging update verified: %s -> %s; PostgreSQL volume unchanged: %s; new backup recorded.\n' \
+              "$previous" "$RELEASE_TAG" "$actual_volume"
+          fi
           REMOTE
           )"
           printf -v command 'bash -c %q -- %q %q %q' "$remote_script" "$GHCR_USER" "$GITHUB_SHA" "${GHCR_OWNER,,}"
