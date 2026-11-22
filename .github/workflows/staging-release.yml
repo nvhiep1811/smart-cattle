@@ -4,7 +4,7 @@ on:
   # The first rehearsal can run before the workflow exists on the default branch.
   push:
     branches: [ci/production-cd-pipeline]
-    paths: [.github/workflows/staging-release.yml]
+    paths: [.github/workflows/staging-release.yml, tools/ci/deploy_vps.sh]
   workflow_dispatch:
 
 permissions: {}

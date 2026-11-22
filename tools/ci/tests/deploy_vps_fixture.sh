@@ -28,7 +28,19 @@ for bundle in "$old" "$RELEASE_BUNDLE"; do
         printf '%s\n' "$bundle" > "$bundle/infrastructure/docker/$compose"
     done
     touch "$bundle/release.env"
+    mkdir -p "$bundle/infrastructure/"{postgres,clamav}
+    for asset in postgres/{init.sql,initialize-roles.sh,roles.sql} \
+                 clamav/{clamd.conf,freshclam.conf,healthcheck.sh}; do
+        (umask 077; touch "$bundle/infrastructure/$asset")
+    done
 done
+
+export FIXTURE_CHMOD="$(command -v chmod)"
+cat > "$root/bin/chmod" <<'FAKE_CHMOD'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$FIXTURE_ROOT/chmod.log"
+exec "$FIXTURE_CHMOD" "$@"
+FAKE_CHMOD
 
 cat > "$root/bin/docker" <<'FAKE_DOCKER'
 #!/usr/bin/env bash
@@ -126,6 +138,11 @@ case "$scenario" in
         [[ -f "$DEPLOY_DIR/verified-releases/$FIXTURE_NEW" && ! -e "$DEPLOY_DIR/.release-pending" ]]
         grep -Fxq "$FIXTURE_NEW up up -d --no-build --pull never --wait --wait-timeout 300" "$root/docker.log"
         grep -Fxq "$PRODUCTION_API_URL/health" "$root/probes.log"
+        for asset in postgres/{init.sql,initialize-roles.sh,roles.sql} \
+                     clamav/{clamd.conf,freshclam.conf,healthcheck.sh}; do
+            grep -Fxq "0644 -- $new/infrastructure/$asset" "$root/chmod.log"
+        done
+        [[ "$(grep -c '^0644 -- ' "$root/chmod.log")" == 6 ]]
         if [[ "$scenario" == "healthy" ]]; then [[ "$(find "$DEPLOY_DIR/backups" -name '*.dump' | wc -l)" == 1 ]]; fi
         ;;
     rollback|public-failure|rollback-failed)

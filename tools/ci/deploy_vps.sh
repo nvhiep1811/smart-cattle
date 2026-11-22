@@ -167,6 +167,16 @@ else
     [[ -f "$VERIFIED/$RELEASE_TAG" ]] || fail "Rollback target has not previously passed verification on this VPS"
 fi
 
+# Tar extracts under umask 077. Only allowlisted, non-secret bind mounts need
+# to be readable by the PostgreSQL/ClamAV UIDs inside their containers.
+for relative in infrastructure/postgres/{init.sql,initialize-roles.sh,roles.sql} \
+                infrastructure/clamav/{clamd.conf,freshclam.conf,healthcheck.sh}; do
+    asset="$CANDIDATE/$relative"
+    [[ -f "$asset" && ! -L "$asset" && "$(realpath -- "$asset")" == "$asset" ]] ||
+        fail "Missing or unsafe release asset: $relative"
+    chmod 0644 -- "$asset" || fail "Cannot set release asset permissions: $relative"
+done
+
 candidate_identity="$(validate_bundle "$CANDIDATE")" || fail "Saved release bundle failed preflight"
 read -r candidate_project candidate_volume <<< "$candidate_identity"
 [[ -n "$candidate_project" && -n "$candidate_volume" ]] || fail "Missing Compose project or PostgreSQL volume identity"
