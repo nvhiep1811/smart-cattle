@@ -1,16 +1,18 @@
-# Registry pull-only override for CD / VPS deployments.
-# Usage: docker compose --env-file .env.prod -f docker-compose.prod.yml -f docker-compose.prod.images.yml up -d
+# Release-only override. deploy_vps.sh validates and pre-pulls the exact digests.
 services:
   core-service:
-    image: ${IMAGE_REGISTRY:-ghcr.io}/${IMAGE_NAMESPACE:?IMAGE_NAMESPACE must identify the registry owner}/smartcattle-core:${RELEASE_TAG:?RELEASE_TAG must identify an immutable release}
-    pull_policy: always
+    image: ${CORE_RELEASE_IMAGE:?Core release image digest is required}
+    build: !reset null
+    pull_policy: never
 
   ai-service:
-    image: ${IMAGE_REGISTRY:-ghcr.io}/${IMAGE_NAMESPACE:?IMAGE_NAMESPACE must identify the registry owner}/smartcattle-ai:${RELEASE_TAG:?RELEASE_TAG must identify an immutable release}
-    pull_policy: always
+    image: ${AI_RELEASE_IMAGE:?AI release image digest is required}
+    build: !reset null
+    pull_policy: never
     # Release images embed verified ONNX assets inside the container; drop the repo source bind mount on VPS.
     volumes: !reset []
 
   gateway:
-    image: ${IMAGE_REGISTRY:-ghcr.io}/${IMAGE_NAMESPACE:?IMAGE_NAMESPACE must identify the registry owner}/smartcattle-gateway:${RELEASE_TAG:?RELEASE_TAG must identify an immutable release}
-    pull_policy: always
+    image: ${GATEWAY_RELEASE_IMAGE:?Gateway release image digest is required}
+    build: !reset null
+    pull_policy: never

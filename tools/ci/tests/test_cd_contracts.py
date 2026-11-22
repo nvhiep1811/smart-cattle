@@ -39,7 +39,10 @@ class CdContractsTest(unittest.TestCase):
                 f'CD action reference must be pinned to a 40-char commit SHA: {target}',
             )
 
-        self.assertIn('branches: [main]', workflow)
+        self.assertNotRegex(workflow, r'(?m)^  push:')
+        self.assertIn("github.ref == 'refs/heads/main'", workflow)
+        self.assertIn('check_release_gate.py', workflow)
+        self.assertIn('actions: read', workflow)
         self.assertIn('workflow_dispatch:', workflow)
         self.assertIn('cancel-in-progress: false', workflow)
         self.assertIn('packages: write', workflow)
@@ -49,7 +52,41 @@ class CdContractsTest(unittest.TestCase):
         self.assertNotIn(':latest', workflow)
         self.assertIn('ai_smoke.py', workflow)
         self.assertIn('--release-image', workflow)
-        self.assertIn('.incoming-sync', workflow)
+        self.assertNotIn('.incoming-sync', workflow)
+
+    def test_cd_checks_and_pushes_the_same_three_local_images(self):
+        workflow = (ROOT / '.github/workflows/cd.yml').read_text(encoding='utf-8')
+        smoke = workflow.split('- name: Smoke-test all three built images', 1)[1]
+        smoke, publish = smoke.split('- name: Publish verified images and capture digests', 1)
+        publish = publish.split('  deploy-production:', 1)[0]
+        self.assertIn('docker create "$CORE_IMAGE"', smoke)
+        self.assertIn(':/app/app.jar', smoke)
+        self.assertIn(':/app/attachment-validator.jar', smoke)
+        self.assertIn('tools/ci/check_core_artifacts.py', smoke)
+        for component in ('core', 'ai', 'gateway'):
+            self.assertIn(f'smartcattle-{component}', publish)
+        self.assertIn('docker push', publish)
+        self.assertIn('GITHUB_RUN_ID', publish)
+        self.assertIn('GITHUB_RUN_ATTEMPT', publish)
+        self.assertIn('sha256:', publish)
+        self.assertNotIn('docker/build-push-action', publish)
+        self.assertIn('upload-artifact', publish)
+
+    def test_release_gate_requires_latest_main_push_for_exact_sha_and_required_job(self):
+        import runpy
+        gate = runpy.run_path(str(ROOT / 'tools/ci/check_release_gate.py'))
+        sha = 'a' * 40
+        entry = {'id': 123, 'head_branch': 'main', 'head_sha': sha, 'event': 'push',
+                 'status': 'completed', 'conclusion': 'success'}
+        jobs = {'jobs': [{'name': 'Backend required gate', 'conclusion': 'success'}]}
+        check = gate['verify_release_gate']
+        self.assertEqual(check({'workflow_runs': [entry]}, jobs, sha), 123)
+        for overrides in ({'head_sha': 'b' * 40}, {'head_branch': 'develop'}, {'event': 'pull_request'},
+                          {'conclusion': 'failure'}, {'status': 'in_progress'}):
+            with self.subTest(overrides=overrides), self.assertRaises(ValueError):
+                check({'workflow_runs': [dict(entry, **overrides), entry]}, jobs, sha)
+        with self.assertRaises(ValueError):
+            check({'workflow_runs': [entry]}, {'jobs': []}, sha)
 
     def test_gateway_domain_renderer_handles_default_custom_and_injection_inputs(self):
         sh = find_posix_shell('sh')
@@ -134,17 +171,31 @@ class CdContractsTest(unittest.TestCase):
         script_path = ROOT / 'tools/ci/deploy_vps.sh'
         content = script_path.read_text(encoding='utf-8')
         self.assertIn('.env.prod', content)
-        self.assertIn('.env.release', content)
+        self.assertIn('release.env', content)
         self.assertIn('pg_dump', content)
-        self.assertIn('rollback_release', content)
-        self.assertIn('wait_for_stack_healthy', content)
-        self.assertIn('prune_stale_release_images', content)
+        self.assertIn('activate "$PREVIOUS"', content)
+        self.assertIn('probe_public', content)
+        self.assertNotIn('docker image prune', content)
         self.assertIn('LAST_BACKUP_FILE', content)
 
         bash = find_posix_shell('bash')
         if bash:
             syntax = subprocess.run([bash, '-n', 'tools/ci/deploy_vps.sh'], cwd=ROOT, capture_output=True, text=True, timeout=15)
             self.assertEqual(syntax.returncode, 0, syntax.stderr)
+
+    def test_real_deploy_script_handles_owned_fixture_failure_and_recovery(self):
+        bash = find_posix_shell('bash')
+        if not bash:
+            self.skipTest('Bash unavailable on this host')
+        for scenario in ('healthy', 'first-install', 'rollback', 'public-failure', 'rollback-failed', 'bad-config', 'ps-error',
+                         'stopped-db', 'orphan-volume', 'corrupt-dump',
+                         'unverified', 'interrupted', 'locked'):
+            with self.subTest(scenario=scenario):
+                result = subprocess.run([bash, 'tools/ci/tests/deploy_vps_fixture.sh',
+                                         'tools/ci/deploy_vps.sh', scenario], cwd=ROOT,
+                                        capture_output=True, text=True, timeout=40)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn(f'Fixture passed: {scenario}', result.stdout)
 
 
 if __name__ == '__main__':

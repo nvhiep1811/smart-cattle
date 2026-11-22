@@ -157,14 +157,14 @@ class GatewayComposeContract(unittest.TestCase):
         self.assertIn("proxy_ssl_verify on", tls)
         self.assertIn("access_log off", tls)
 
-    def test_production_images_override_uses_registry_tags_and_drops_ai_source_mount(self):
+    def test_production_images_override_uses_digests_without_build_or_ai_source_mount(self):
         result = render(
             "docker-compose.prod.yml",
             extra_files=("docker-compose.prod.images.yml",),
             overrides={
-                "IMAGE_REGISTRY": "ghcr.io",
-                "IMAGE_NAMESPACE": "nvhiep1811",
-                "RELEASE_TAG": "deadbeef1234",
+                "CORE_RELEASE_IMAGE": "ghcr.io/example/core@sha256:" + "a" * 64,
+                "AI_RELEASE_IMAGE": "ghcr.io/example/ai@sha256:" + "b" * 64,
+                "GATEWAY_RELEASE_IMAGE": "ghcr.io/example/gateway@sha256:" + "c" * 64,
                 "GATEWAY_IMAGE_TAG": "deadbeef1234",
                 "GATEWAY_API_DOMAIN": "api.smartcattle.com",
                 "GATEWAY_ADMIN_DOMAIN": "admin.smartcattle.com",
@@ -174,9 +174,11 @@ class GatewayComposeContract(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         services = json.loads(result.stdout)["services"]
-        self.assertEqual(services["core-service"]["image"], "ghcr.io/nvhiep1811/smartcattle-core:deadbeef1234")
-        self.assertEqual(services["ai-service"]["image"], "ghcr.io/nvhiep1811/smartcattle-ai:deadbeef1234")
-        self.assertEqual(services["gateway"]["image"], "ghcr.io/nvhiep1811/smartcattle-gateway:deadbeef1234")
+        for service, component, digest_byte in (("core-service", "core", "a"), ("ai-service", "ai", "b"),
+                                                 ("gateway", "gateway", "c")):
+            self.assertEqual(services[service]["image"], f"ghcr.io/example/{component}@sha256:" + digest_byte * 64)
+            self.assertNotIn("build", services[service])
+            self.assertEqual(services[service]["pull_policy"], "never")
         self.assertEqual(services["ai-service"].get("volumes", []), [])
         self.assertEqual(services["gateway"]["environment"].get("GATEWAY_API_DOMAIN"), "api.smartcattle.com")
         self.assertEqual(services["gateway"]["environment"].get("GATEWAY_ADMIN_DOMAIN"), "admin.smartcattle.com")

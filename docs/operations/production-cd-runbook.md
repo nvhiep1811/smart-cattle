@@ -8,16 +8,17 @@ This guide documents the one-time setup for SmartCattle production CD (`.github/
 
 1. Enable **`Backend required gate`** in **GitHub → Settings → Rules → Rulesets → `main-rules` → Require status checks to pass before merging**.
 2. Keep `Require a pull request before merging` and `Block force pushes` enabled so `main` only advances through CI-verified PRs.
-3. On merge to `main`, `.github/workflows/cd.yml` builds, smoke-tests, and publishes three immutable images tagged strictly with `${{ github.sha }}` (never `:latest`):
-   - `ghcr.io/<owner>/smartcattle-core:<sha>`
-   - `ghcr.io/<owner>/smartcattle-ai:<sha>`
-   - `ghcr.io/<owner>/smartcattle-gateway:<sha>` (bundles `apps/web-admin/dist` with `VITE_API_URL=/api/v1` + `nginx.prod.conf`)
+3. A merge to `main` runs CI, not CD. In **Actions → Backend & Gateway CD → Run workflow**, select `main` and leave `release_tag` blank. CD requires the latest **push** run of `backend-ci.yml` for the exact selected SHA to have succeeded, including `Backend required gate`. A green PR or a green run for another SHA is not enough.
+4. CD builds and smoke-tests three application images, pushes those exact local images and saves their registry digests with the infrastructure files in the release bundle. The registry tag uses `<sha>-<run-id>-<attempt>` so a retry does not overwrite another attempt's tag. Compose on the VPS uses the recorded digests:
+   - `ghcr.io/<owner>/smartcattle-core@sha256:<digest>`
+   - `ghcr.io/<owner>/smartcattle-ai@sha256:<digest>`
+   - `ghcr.io/<owner>/smartcattle-gateway@sha256:<digest>` (bundles `apps/web-admin/dist` with `VITE_API_URL=/api/v1` + `nginx.prod.conf`)
 
 ---
 
 ## 2. GitHub Environment (`production`) Setup
 
-Create **Settings → Environments → `production`** and enable **Required reviewers** (add yourself) so every deployment pauses for manual approval.
+In **Settings → Environments → `production`**, restrict deploys to `main`. Add a separate required reviewer and prevent self-approval if the repository plan supports it. Private repositories may not have reviewer protection on the current plan; in that case, limit who can dispatch releases and record the approver in the release checklist. Workflow dispatch is manual regardless of environment settings.
 
 Configure these **Environment Secrets** and **Environment Variables**:
 
@@ -27,11 +28,12 @@ Configure these **Environment Secrets** and **Environment Variables**:
 | Secret | `VPS_USER` | `deploy` (non-root user in `docker` group) |
 | Secret | `SSH_PRIVATE_KEY` | Dedicated Ed25519 private key for CI deploys |
 | Secret | `GHCR_READ_TOKEN` | Fine-grained/classic PAT with `read:packages` (required if GHCR packages are private) |
-| Variable | `VPS_SSH_KNOWN_HOSTS` | Output of `ssh-keyscan -p 22 -H <VPS_IP>` (pinned against MITM) |
+| Variable | `VPS_SSH_KNOWN_HOSTS` | Pin the SSH host key after checking the fingerprint through the VPS console or a separate trusted channel. Do not trust unverified `ssh-keyscan` output. |
 | Variable | `VPS_PORT` | `22` |
 | Variable | `VPS_DEPLOY_DIR` | `/opt/smartcattle` |
 | Variable | `GHCR_READ_USER` | GitHub username owning `GHCR_READ_TOKEN` |
 | Variable | `PRODUCTION_URL` | `https://smartcattle.id.vn` (landing page; customer workspace runs on `app.<domain>`, Super Admin on `admin.<domain>`) |
+| Variable | `PRODUCTION_API_URL` | `https://api.smartcattle.id.vn`; CD requires a public HTTPS 200 on this origin's `/health`. Both public origin variables omit trailing slashes and paths. |
 
 ---
 
@@ -47,7 +49,7 @@ Configure these **Environment Secrets** and **Environment Variables**:
    - Allow TCP `443` **only from Cloudflare IPv4/IPv6 ranges** (`https://www.cloudflare.com/ips-v4` and `/ips-v6`) so direct IP traffic cannot bypass Cloudflare WAF/DDoS or forge `CF-Connecting-IP`. (Port `80` may remain closed or Cloudflare-only with Always Use HTTPS enabled.)
    - Never expose `5432`, `6379`, `8000`, or `8080`.
 2. **Enable 2 GB swap on 4 GB VPS** (`fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile` and persist in `/etc/fstab`).
-3. **Install Docker Engine & Compose plugin** (`docker-ce`, `docker-compose-plugin`). *(No Certbot needed when using Cloudflare Origin CA.)*
+3. **Install Docker Engine & Compose plugin**, Python 3, Bash, curl, coreutils and util-linux (`flock`). Use a Compose release that passes the checked-in production Compose contract, including `!reset` and `up --wait`. *(No Certbot needed when using Cloudflare Origin CA.)*
 4. **Create deploy user & directories:**
    ```bash
    sudo adduser --disabled-password --gecos "" deploy
@@ -82,12 +84,24 @@ Because `apps/web-admin/Dockerfile` defaults `VITE_API_URL=/api/v1` and `/docker
    - `GATEWAY_WEB_DOMAIN`, `GATEWAY_APP_DOMAIN`, `GATEWAY_ADMIN_DOMAIN`, `GATEWAY_API_DOMAIN`
    - `APP_PUBLIC_WEB_ORIGIN`, `CORS_ALLOWED_ORIGINS`, `PASSWORD_RESET_URL`
    - `WEBAUTHN_RP_ID`, `WEBAUTHN_RP_ORIGIN` *(Note: changing `WEBAUTHN_RP_ID` invalidates existing Passkeys on the old domain; users register new Passkeys on the new domain.)*
-4. Update `PRODUCTION_URL` in GitHub Environment `production`, then restart gateway/core (`docker compose --env-file .env.prod --env-file .env.release -f infrastructure/docker/docker-compose.prod.yml -f infrastructure/docker/docker-compose.prod.images.yml up -d`).
+4. Update both production origin variables, then redeploy the verified release via CD. The persisted release bundle owns the manifests; `.env.prod` and certificates are protected operator-owned inputs. Treat their changes as a separate change with a known rollback.
 
 ---
 
 ## 5. Rollback Procedure
 
-- **Automatic:** `tools/ci/deploy_vps.sh` creates a compressed `pg_dump` in `/opt/smartcattle/backups/` (retaining the latest 5 dumps) before updating containers and automatically rolls back container tags to `.release-state` if startup or `/ready` healthchecks fail.
-- **Manual:** Run **Actions → Backend & Gateway CD → Run workflow**, enter the previous working commit SHA in `release_tag`, and approve the `production` environment prompt.
-- **Schema warning:** Keep Flyway migrations backward-compatible (expand-and-contract). If a failed release ran a breaking Flyway migration before failing healthchecks, restore the pre-deploy `.dump` printed in the failed CD log using `pg_restore` before restarting the older release tag.
+- **Release state:** `releases/<sha>/` contains the saved infrastructure and app digests; `verified-releases/<sha>` is written only after container readiness and public HTTPS checks pass. `.release-state` points to the active verified SHA; `.release-identity` records the Compose project and PostgreSQL volume. CD does not overwrite an existing bundle with different contents. A local `flock` serializes deployments.
+- **Backup gate:** an existing DB must be running and healthy. An error, stopped container, or known volume without a container blocks deploy. Only a confirmed fresh installation skips backup. Existing deployments without a verified baseline are intentionally blocked; inventory the live Compose project, volume, image digests and backup first, then rehearse a separate adoption before enabling this script on that host. Do not create a fake marker or switch projects to bypass the guard.
+- **Automatic rollback:** the previous release's images are cached before activation. Failed startup or HTTPS checks reapply its matching manifests and images without a registry pull. A failed deployment still exits nonzero; if rollback also fails or the process is interrupted, `.release-pending` blocks new attempts. A first-install failure has no previous release; keep the instance out of service and inspect with the same Compose project. Never remove its volume as part of routine retry.
+- **Manual rollback:** dispatch from `main` with a full SHA already marked verified on this VPS. An old GHCR tag alone is not accepted. If `.release-pending` exists, stop and reconcile the actual containers, last good bundle and DB state under the deploy lock. Clear the marker only after verifying recovery or recording a reviewed new baseline; do not just delete it and retry.
+- **Data recovery:** the local pre-deploy dump is private (not an encrypted offsite backup). CD validates the archive by decoding it without a database connection, but does not restore it. Retain the active/last-good bundles, images and pre-migration backups; rotate with an explicit operator policy, not global pruning. Use an encrypted volume or equivalent protection for local dumps and the [encrypted offsite backup and restore runbook](postgresql-backup-restore-runbook.md) for disaster recovery.
+- **Flyway:** rehearse new migrations on an isolated DB populated from a representative restored snapshot. Verify prior Core can still work with the upgraded schema for rollback, or plan a maintenance window and a forward fix. Restore into a **separate DB** first and reconcile writes after the backup, including external payment/object state, before approving any cutover. Never run an automatic restore over live data.
+
+## 6. Staging and first-production acceptance
+
+This single-host rollout can briefly interrupt service; it is not a zero-downtime deployment.
+
+1. On staging with isolated volumes and synthetic credentials, record the SHA, three application digests, feature flags and a known-good bundle. Exercise first install, successful update, rejected preflight/backup, and a candidate that fails health checks. Verify previous manifests/images return, the DB volume is unchanged, and rollback does not silently report release success. Separately exercise a clean restore and record recovery time.
+2. Before production dispatch, confirm the VPS project's volume identity, free disk, registry pull access, enabled profiles/model, Cloudflare Full (strict), SSH fingerprint, and that only intended listeners are reachable. Keep the saved staging evidence and a named release/rollback owner. Do not use a staging success as proof of production data recovery.
+3. After CD is green, probe DNS and HTTPS from an independent network; exercise login and a representative farm workflow using approved test data, plus AI/attachments if enabled. Gateway `/health` is only liveness; use private Core readiness and a real application check as well. Do not expose Core or readiness publicly for monitoring.
+4. Have the release owner watch the first 30–60 minutes for availability, 5xx, container restarts/OOMs, disk space and stuck outbox/jobs. Configure recurring HTTPS/private readiness checks, alerts for restart/disk/job failures and backup freshness with a named recipient; test alert delivery before calling production accepted. See [backend operations monitoring](backend-operations-monitoring.md). Keep the last good release and record a follow-up review and restore drill. Compose restart policies alone are not alerting or recovery.

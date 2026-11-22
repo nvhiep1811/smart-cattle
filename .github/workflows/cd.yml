@@ -1,12 +1,10 @@
 name: Backend & Gateway CD
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
     inputs:
       release_tag:
-        description: Optional existing immutable release tag (git SHA) to deploy or rollback without rebuilding
+        description: Full SHA of a verified release already saved on the VPS; leave blank to release main
         required: false
         type: string
 
@@ -23,30 +21,39 @@ env:
 jobs:
   resolve-release:
     name: Resolve immutable release tag
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
     outputs:
       release_tag: ${{ steps.resolve.outputs.release_tag }}
       needs_build: ${{ steps.resolve.outputs.needs_build }}
       image_namespace: ${{ steps.resolve.outputs.image_namespace }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - name: Compute release tag and normalized GHCR namespace
         id: resolve
         env:
-          EVENT_NAME: ${{ github.event_name }}
           INPUT_TAG: ${{ inputs.release_tag }}
           GIT_SHA: ${{ github.sha }}
           REPO_OWNER: ${{ github.repository_owner }}
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
         run: |
           namespace="$(printf '%s' "$REPO_OWNER" | tr '[:upper:]' '[:lower:]')"
-          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ -n "$INPUT_TAG" ]; then
-            if ! printf '%s' "$INPUT_TAG" | grep -Eq '^[A-Za-z0-9._-]+$'; then
-              echo "Invalid release_tag input: $INPUT_TAG" >&2
+          if [ -n "$INPUT_TAG" ]; then
+            if ! [[ "$INPUT_TAG" =~ ^[0-9a-f]{40}$ ]]; then
+              echo "release_tag must be a full lowercase Git SHA" >&2
               exit 1
             fi
             echo "release_tag=$INPUT_TAG" >> "$GITHUB_OUTPUT"
             echo "needs_build=false" >> "$GITHUB_OUTPUT"
           else
+            python3 tools/ci/check_release_gate.py "$REPOSITORY" "$GIT_SHA"
             echo "release_tag=$GIT_SHA" >> "$GITHUB_OUTPUT"
             echo "needs_build=true" >> "$GITHUB_OUTPUT"
           fi
@@ -123,48 +130,60 @@ jobs:
 
           docker run --rm --network none --entrypoint sh "$CORE_IMAGE" \
             -c 'test "$(id -u)" != 0 && test -s /app/app.jar && test -s /app/attachment-validator.jar'
+          artifact_dir="$(mktemp -d "$RUNNER_TEMP/smartcattle-core-jars.XXXXXX")"
+          core_container="$(docker create "$CORE_IMAGE")"
+          trap 'docker rm "$core_container" >/dev/null' EXIT
+          docker cp "$core_container:/app/app.jar" "$artifact_dir/app.jar"
+          docker cp "$core_container:/app/attachment-validator.jar" "$artifact_dir/attachment-validator.jar"
+          python3 tools/ci/check_core_artifacts.py "$artifact_dir/app.jar" "$artifact_dir/attachment-validator.jar"
           docker run --rm --network none --entrypoint python \
             --mount "type=bind,source=$PWD/tools/ci,target=/ci-tools,readonly" \
             "$AI_IMAGE" /ci-tools/ai_smoke.py
           python3 infrastructure/nginx/tests/gateway_smoke.py --release-image "$GATEWAY_IMAGE"
           python3 -m unittest discover -s infrastructure/nginx/tests -p compose_contract_test.py -v
 
-      - name: Push verified immutable Core image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      - name: Publish verified images and capture digests
+        shell: bash
+        env:
+          IMAGE_NAMESPACE: ${{ needs.resolve-release.outputs.image_namespace }}
+          RELEASE_TAG: ${{ needs.resolve-release.outputs.release_tag }}
+        run: |
+          mkdir -p release-bundle/infrastructure/docker
+          cp infrastructure/docker/docker-compose.prod{,.images}.yml release-bundle/infrastructure/docker/
+          cp -R infrastructure/clamav infrastructure/postgres release-bundle/infrastructure/
+          printf 'GATEWAY_IMAGE_TAG=%s\n' "$RELEASE_TAG" > release-bundle/release.env
+          publish_tag="$RELEASE_TAG-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          for entry in CORE:smartcattle-core AI:smartcattle-ai GATEWAY:smartcattle-gateway; do
+            repo="${IMAGE_REGISTRY}/${IMAGE_NAMESPACE}/${entry#*:}"
+            docker image tag "$repo:$RELEASE_TAG" "$repo:$publish_tag"
+            output="$(docker push "$repo:$publish_tag")"
+            digest="$(printf '%s\n' "$output" | awk '$2 == "digest:" {print $3}')"
+            if ! [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              echo "Cannot establish the published digest for $repo" >&2
+              exit 1
+            fi
+            printf '%s_RELEASE_IMAGE=%s@%s\n' "${entry%%:*}" "$repo" "$digest" >> release-bundle/release.env
+          done
+          tar -C release-bundle -czf release-bundle.tar.gz .
+      - name: Retain the release bundle from this workflow run
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          context: services/core-service
-          file: services/core-service/Dockerfile
-          push: true
-          tags: ${{ env.IMAGE_REGISTRY }}/${{ needs.resolve-release.outputs.image_namespace }}/smartcattle-core:${{ needs.resolve-release.outputs.release_tag }}
-          cache-from: type=gha,scope=core
-
-      - name: Push verified immutable AI image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: services/ai-service
-          file: services/ai-service/Dockerfile
-          push: true
-          tags: ${{ env.IMAGE_REGISTRY }}/${{ needs.resolve-release.outputs.image_namespace }}/smartcattle-ai:${{ needs.resolve-release.outputs.release_tag }}
-          cache-from: type=gha,scope=ai
-
-      - name: Push verified immutable Gateway image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: apps/web-admin/Dockerfile
-          target: gateway
-          push: true
-          build-args: |
-            VITE_API_URL=/api/v1
-          tags: ${{ env.IMAGE_REGISTRY }}/${{ needs.resolve-release.outputs.image_namespace }}/smartcattle-gateway:${{ needs.resolve-release.outputs.release_tag }}
-          cache-from: type=gha,scope=gateway
+          name: release-${{ needs.resolve-release.outputs.release_tag }}
+          path: release-bundle.tar.gz
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
 
   deploy-production:
     name: Deploy to VPS (Production)
     needs: [resolve-release, build-and-publish]
-    if: always() && needs.resolve-release.result == 'success' && (needs.build-and-publish.result == 'success' || needs.build-and-publish.result == 'skipped')
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/main' &&
+          needs.resolve-release.result == 'success' &&
+          ((needs.resolve-release.outputs.needs_build == 'true' && needs.build-and-publish.result == 'success') ||
+           (needs.resolve-release.outputs.needs_build == 'false' && needs.build-and-publish.result == 'skipped')) }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 40
     environment:
       name: production
       url: ${{ vars.PRODUCTION_URL != '' && vars.PRODUCTION_URL || 'https://smartcattle.id.vn' }}
@@ -172,6 +191,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+
+      - name: Retrieve the exact bundle from this workflow run
+        if: needs.resolve-release.outputs.needs_build == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-${{ needs.resolve-release.outputs.release_tag }}
+          path: downloaded-release
 
       - name: Verify required VPS deployment environment configuration
         env:
@@ -201,7 +227,8 @@ jobs:
           echo "SSH_AGENT_PID=$SSH_AGENT_PID" >> "$GITHUB_ENV"
           printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' | ssh-add -
 
-      - name: Clean-sync runtime infrastructure manifests and execute VPS release
+      - name: Stage a release bundle and execute VPS release
+        shell: bash
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
@@ -209,42 +236,53 @@ jobs:
           VPS_DEPLOY_DIR: ${{ vars.VPS_DEPLOY_DIR != '' && vars.VPS_DEPLOY_DIR || '/opt/smartcattle' }}
           IMAGE_NAMESPACE: ${{ needs.resolve-release.outputs.image_namespace }}
           RELEASE_TAG: ${{ needs.resolve-release.outputs.release_tag }}
+          NEEDS_BUILD: ${{ needs.resolve-release.outputs.needs_build }}
+          PRODUCTION_API_URL: ${{ vars.PRODUCTION_API_URL != '' && vars.PRODUCTION_API_URL || 'https://api.smartcattle.id.vn' }}
+          PRODUCTION_URL: ${{ vars.PRODUCTION_URL != '' && vars.PRODUCTION_URL || 'https://smartcattle.id.vn' }}
           GHCR_READ_USER: ${{ vars.GHCR_READ_USER != '' && vars.GHCR_READ_USER || github.actor }}
           GHCR_READ_TOKEN: ${{ secrets.GHCR_READ_TOKEN }}
         run: |
-          SSH_OPTS=(-p "$VPS_PORT" -o BatchMode=yes -o ConnectTimeout=15)
+          if ! [[ "$VPS_DEPLOY_DIR" =~ ^/[a-zA-Z0-9._/-]+$ ]] ||
+             [[ "$VPS_DEPLOY_DIR" =~ (^|/)[.]{1,2}(/|$) || "$VPS_DEPLOY_DIR" =~ ^/+$ ]]; then
+            echo "VPS_DEPLOY_DIR must be a safe absolute directory" >&2
+            exit 1
+          fi
+          if ! [[ "$VPS_PORT" =~ ^[0-9]{1,5}$ && "$VPS_USER" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_-]*$ &&
+                  "$VPS_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ && "$GHCR_READ_USER" =~ ^[a-zA-Z0-9_-]+$ ]]; then
+            echo "Invalid SSH/registry account settings" >&2
+            exit 1
+          fi
+          for origin in "$PRODUCTION_API_URL" "$PRODUCTION_URL"; do
+            if ! [[ "$origin" =~ ^https://[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]]; then
+              echo "Production probes require HTTPS origins without paths" >&2
+              exit 1
+            fi
+          done
+          SSH_OPTS=(-p "$VPS_PORT" -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=3)
           REMOTE="${VPS_USER}@${VPS_HOST}"
-          tar -czf - \
-            infrastructure/docker/docker-compose.prod.yml \
-            infrastructure/docker/docker-compose.prod.images.yml \
-            infrastructure/clamav \
-            infrastructure/nginx \
-            infrastructure/postgres \
-            tools/ci/deploy_vps.sh \
-            | ssh "${SSH_OPTS[@]}" "$REMOTE" "
-                set -euo pipefail
-                mkdir -p '$VPS_DEPLOY_DIR'
-                rm -rf '$VPS_DEPLOY_DIR/.incoming-sync'
-                mkdir -p '$VPS_DEPLOY_DIR/.incoming-sync'
-                tar -xzf - -C '$VPS_DEPLOY_DIR/.incoming-sync'
-                for sub in docker clamav nginx postgres; do
-                  rm -rf '$VPS_DEPLOY_DIR/infrastructure/'\"\$sub\"
-                  mkdir -p '$VPS_DEPLOY_DIR/infrastructure'
-                  mv '$VPS_DEPLOY_DIR/.incoming-sync/infrastructure/'\"\$sub\" '$VPS_DEPLOY_DIR/infrastructure/'\"\$sub\"
-                done
-                mkdir -p '$VPS_DEPLOY_DIR/tools/ci'
-                mv '$VPS_DEPLOY_DIR/.incoming-sync/tools/ci/deploy_vps.sh' '$VPS_DEPLOY_DIR/tools/ci/deploy_vps.sh'
-                chmod +x '$VPS_DEPLOY_DIR/tools/ci/deploy_vps.sh'
-                rm -rf '$VPS_DEPLOY_DIR/.incoming-sync'
-              "
-
           if [ -n "${GHCR_READ_TOKEN:-}" ]; then
             printf '%s' "$GHCR_READ_TOKEN" | ssh "${SSH_OPTS[@]}" "$REMOTE" \
               "docker login '${IMAGE_REGISTRY}' -u '$GHCR_READ_USER' --password-stdin"
           fi
-
-          ssh "${SSH_OPTS[@]}" "$REMOTE" \
-            "DEPLOY_DIR='$VPS_DEPLOY_DIR' IMAGE_REGISTRY='${IMAGE_REGISTRY}' IMAGE_NAMESPACE='$IMAGE_NAMESPACE' RELEASE_TAG='$RELEASE_TAG' bash '$VPS_DEPLOY_DIR/tools/ci/deploy_vps.sh'"
+          mkdir -p deploy-payload
+          if [[ "$NEEDS_BUILD" == "true" ]]; then
+            mkdir -p deploy-payload/release
+            tar -xzf downloaded-release/release-bundle.tar.gz -C deploy-payload/release
+          fi
+          cp tools/ci/deploy_vps.sh deploy-payload/
+          remote_script="$(cat <<'REMOTE_SCRIPT'
+          set -euo pipefail
+          umask 077
+          deploy_dir="$1"
+          staging="$(mktemp -d "$deploy_dir/.incoming.XXXXXX")"
+          trap "rm -rf -- \"$staging\"" EXIT
+          tar -xzf - -C "$staging"
+          if [[ "$2" == true ]]; then export RELEASE_BUNDLE="$staging/release"; fi
+          DEPLOY_DIR="$deploy_dir" RELEASE_TAG="$3" IMAGE_NAMESPACE="$4" PRODUCTION_API_URL="$5" PRODUCTION_URL="$6" bash "$staging/deploy_vps.sh"
+          REMOTE_SCRIPT
+          )"
+          tar -C deploy-payload -czf - . | ssh "${SSH_OPTS[@]}" "$REMOTE" \
+            "bash -c '$remote_script' -- '$VPS_DEPLOY_DIR' '$NEEDS_BUILD' '$RELEASE_TAG' '$IMAGE_NAMESPACE' '$PRODUCTION_API_URL' '$PRODUCTION_URL'"
 
       - name: Stop SSH agent
         if: always()

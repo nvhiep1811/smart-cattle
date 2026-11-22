@@ -9,7 +9,7 @@ Status, 2026-10-30: HTTPS-only production configuration implemented; real-certif
 | `nginx.prod.conf`, port 80 | Only exact `/health` and private `/ready` remain available; all other paths return 426 before upstream forwarding | Returns 426, even with forged forwarding headers |
 | `nginx.prod.conf`, port 443 | TLS 1.2/1.3; existing REST/upload/CORS/body limits retained; forwards to private Core HTTP connector | Returns 426; must use the separately configured native TLS vhost |
 | `mcp-tls-server.conf.example`, opt-in port 443 | Not a general REST virtual host; unmatched requests return 404 | Uses HTTPS to Core with CA and hostname verification |
-| Default production Compose | Publishes 80/443; requires a read-only certificate-directory mount and an explicit release tag | Does not automatically enable MCP or its additional Core TLS connector |
+| Production CD Compose | Publishes 80/443; requires a read-only certificate directory and the verified image digests from the release bundle | Does not automatically enable MCP or its additional Core TLS connector |
 
 The offline Gateway fixture verifies these routing rules, not exposure of an actual production credential. Do not infer a deployed vulnerability or production acceptance solely from this table. The MCP TLS template remains a separate native-protocol vhost; configure its canonical hostname/origin distinctly from the REST vhost. Do not install two vhosts with the same hostname and port. Default production REST uses `api.smartcattle.id.vn`; operator changes require another reviewed release configuration.
 
@@ -18,9 +18,9 @@ The shared REST server checks native `$scheme` before selecting a route; it neve
 ## Operator setup — not executed automatically
 
 1. Store the certificate chain as `fullchain.pem` and matching key as `privkey.pem` in a protected directory outside the repository/build context. Restrict key ACLs; NGINX's master must be able to read it. See [NGINX certificate/key requirements](https://nginx.org/en/docs/http/configuring_https_servers.html).
-2. In the protected production environment file, set `GATEWAY_TLS_CERT_DIR` to that directory and `GATEWAY_IMAGE_TAG` to a new immutable release tag. Dev Compose does not require either TLS material or a new port.
+2. In the protected production environment file, set `GATEWAY_TLS_CERT_DIR` to that absolute directory. CD supplies `GATEWAY_IMAGE_TAG` and the three image digests via the saved release bundle. Dev Compose does not require either TLS material or a new port.
 3. Production Compose binds that directory read-only at `/run/gateway-certs` with `create_host_path: false`. A missing/blank variable fails Compose validation; a missing/invalid certificate or key fails NGINX startup. There is no generated self-signed certificate or HTTP API fallback.
-4. Validate the chosen production inputs without printing the rendered secrets: `docker compose --env-file "<protected-env>" -f infrastructure/docker/docker-compose.prod.yml config --quiet`. Then verify the release artifact with `nginx -t` and fake-certificate staging tests before separately approving activation.
+4. Validate the proposed production configuration using both Compose files and the saved `release.env` (see the [production CD runbook](production-cd-runbook.md)); do not print the rendered secrets. Verify the release artifact with `nginx -t` and fake-certificate staging tests before separately approving activation.
 5. Configure Cloudflare Full (strict), origin protection and HTTPS-only clients. These external operations and real certificate renewal remain operator tasks. A default HTTP connection from Cloudflare to this gateway cannot unlock REST; it receives 426.
 
 For rollback, select a previously verified **HTTPS-capable** immutable release/configuration while retaining the protected certificate mount. Do not roll back to the old plaintext production API configuration or enable HTTP to work around a certificate failure. Replacing mounted certificate files requires a controlled NGINX reload/replacement and renewal validation; it is not performed by this application.

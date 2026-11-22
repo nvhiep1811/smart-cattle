@@ -575,12 +575,10 @@ def plan(gate, root, shard_index=None, shard_count=4):
     if gate == 'core-package':
         add('Core executable and standalone attachment-validator artifacts',
             maven + ['-DskipTests', 'package'], core)
-        add('Verify Core bootable JAR and standalone attachment-validator JAR',
-            [sys.executable, '-c',
-             'import pathlib, sys; target = pathlib.Path("target"); '
-             'jars = ["core-service-0.0.1-SNAPSHOT.jar", "core-service-0.0.1-SNAPSHOT-attachment-validator.jar"]; '
-             'missing = [j for j in jars if not (target / j).is_file() or (target / j).stat().st_size == 0]; '
-             'sys.exit(f"Missing or empty JAR(s): {missing}" if missing else 0)'], core)
+        add('Verify production Core JARs exclude test-only evaluation classes',
+            [sys.executable, str(root / 'tools' / 'ci' / 'check_core_artifacts.py'),
+             'target/core-service-0.0.1-SNAPSHOT.jar',
+             'target/core-service-0.0.1-SNAPSHOT-attachment-validator.jar'], core)
     if gate in ('ai', 'all'):
         add('AI locked test install', ['uv', 'sync', '--locked', '--no-dev', '--group', 'test', '--no-editable'], ai)
         add('AI full test suite including real ONNX and NumPy/Pillow quality checks',

@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from zipfile import ZipFile
 
 
 RUNNER = Path(__file__).resolve().parents[1] / 'backend_gates.py'
@@ -120,6 +121,39 @@ class BackendGatesTest(unittest.TestCase):
         self.assertIn('package', package['command'])
         self.assertIn('-DskipTests', package['command'])
         self.assertIn('-Dspring.config.import=', tests['command'])
+
+    def test_package_check_rejects_evaluation_classes_in_either_production_jar(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            artifact_dir = root / 'target'
+            artifact_dir.mkdir()
+            boot = artifact_dir / 'core-service-0.0.1-SNAPSHOT.jar'
+            validator = artifact_dir / 'core-service-0.0.1-SNAPSHOT-attachment-validator.jar'
+            check = self.runner.plan('core-package', RUNNER.parents[2])[-1]['command']
+
+            def write_jar(path, entry):
+                with ZipFile(path, 'w') as jar:
+                    jar.writestr(entry, b'synthetic fixture')
+
+            def run_check():
+                return subprocess.run(check, cwd=root, capture_output=True, text=True)
+
+            write_jar(boot, 'BOOT-INF/classes/com/smartcattle/core_service/CoreServiceApplication.class')
+            write_jar(validator, 'com/smartcattle/core_service/validation/Validator.class')
+            clean = run_check()
+            self.assertEqual(clean.returncode, 0, clean.stderr)
+
+            for path, entry in (
+                (boot, 'BOOT-INF/classes/com/smartcattle/core_service/integration/ai/gateway/CoArenaGatewayTestConfig.class'),
+                (validator, 'com/smartcattle/core_service/integration/ai/gateway/CoArenaLiveEvaluationIntegrationTest$Harness.class'),
+            ):
+                with self.subTest(artifact=path.name):
+                    with ZipFile(path, 'a') as jar:
+                        jar.writestr(entry, b'synthetic test-only fixture')
+                    rejected = run_check()
+                    self.assertNotEqual(rejected.returncode, 0)
+                    self.assertIn(entry, rejected.stderr)
+                    write_jar(path, 'META-INF/MANIFEST.MF')
 
     def test_contract_starts_real_loopback_ai_without_a_model(self):
         step, = self.runner.plan('contract', Path('repo').resolve())
