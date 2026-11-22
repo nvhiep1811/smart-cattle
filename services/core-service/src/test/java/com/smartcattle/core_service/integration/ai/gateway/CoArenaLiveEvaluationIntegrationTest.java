@@ -112,10 +112,7 @@ class CoArenaLiveEvaluationIntegrationTest {
     @DynamicPropertySource
     static void configureLiveGateway(DynamicPropertyRegistry registry) {
         SCHEMA.bind(registry);
-        String apiKey = firstNonBlank(System.getenv("COARENA_API_KEY"), System.getenv("OPENAI_API_KEY"));
-        if (apiKey == null) {
-            throw new IllegalStateException("COARENA_API_KEY or OPENAI_API_KEY must be set when ai.evaluation.live.enabled=true");
-        }
+        String apiKey = CoArenaGatewayTestConfig.requireDedicatedApiKey(System::getenv);
         String model = firstNonBlank(
                 System.getProperty("ai.evaluation.model"),
                 System.getenv("AI_EVAL_MODEL"),

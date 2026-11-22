@@ -15,13 +15,22 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** Opt-in test configuration pointing the package-private gateway test seam at CoArena. */
 @TestConfiguration(proxyBeanMethods = false)
 public class CoArenaGatewayTestConfig {
-    static final String DEFAULT_BASE_URL = "https://coarena.ai/api/v1";
+    private static final String COARENA_ENDPOINT = "https://coarena.ai/api/v1";
+
+    static String requireDedicatedApiKey(Function<String, String> environment) {
+        String key = environment.apply("COARENA_API_KEY");
+        if (key == null || key.isBlank()) {
+            throw new IllegalStateException("COARENA_API_KEY is required for the opt-in CoArena evaluation");
+        }
+        return key.strip();
+    }
 
     @Bean
     FlywayMigrationStrategy coArenaEvalReadiness() {
@@ -44,22 +53,16 @@ public class CoArenaGatewayTestConfig {
     @Bean(destroyMethod = "close")
     @Primary
     SpringAiProviderModels coArenaProviderModels(PlatformCredentialResolver credentials, AiGatewayProperties properties) {
-        String baseUrl = resolveBaseUrl();
         List<Route> distinctRoutes = properties.getRoutes().values().stream()
                 .flatMap(List::stream)
                 .distinct()
                 .toList();
-        return new SpringAiProviderModels(credentials, distinctRoutes, Map.of(Provider.OPENAI, baseUrl));
+        return new SpringAiProviderModels(credentials, distinctRoutes, Map.of(Provider.OPENAI, COARENA_ENDPOINT));
     }
 
     @Bean(destroyMethod = "close")
     @Primary
     AiProviderModelRegistry coArenaModelRegistry(AiCredentialResolver credentials, SpringAiProviderModels models) {
-        return new AiProviderModelRegistry(credentials, models, Map.of(Provider.OPENAI, resolveBaseUrl()));
-    }
-
-    private static String resolveBaseUrl() {
-        String rawBaseUrl = System.getenv("AI_EVAL_BASE_URL");
-        return (rawBaseUrl == null || rawBaseUrl.isBlank()) ? DEFAULT_BASE_URL : rawBaseUrl.trim();
+        return new AiProviderModelRegistry(credentials, models, Map.of(Provider.OPENAI, COARENA_ENDPOINT));
     }
 }

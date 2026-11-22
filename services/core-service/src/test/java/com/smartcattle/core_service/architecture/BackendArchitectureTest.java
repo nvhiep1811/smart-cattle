@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
@@ -83,6 +84,33 @@ class BackendArchitectureTest {
                         .contains(type.getSimpleName())).toList()).isEmpty();
         noClasses().that().haveFullyQualifiedName(ROOT + "common.command.FarmCommandGuard")
                 .should().dependOnClassesThat().resideInAnyPackage(ROOT + "integration..", "java.net..", "org.springframework.web.client..")
+                .check(APPLICATION);
+    }
+
+    @Test void productionAiGatewayKeepsTestEndpointOverridesOutOfItsWiring() {
+        String models = ROOT + "integration.ai.gateway.SpringAiProviderModels";
+        String registry = ROOT + "integration.ai.gateway.AiProviderModelRegistry";
+        var violations = APPLICATION.stream()
+                .flatMap(type -> type.getCodeUnitAccessesFromSelf().stream())
+                .filter(access -> access.getTarget().getName().equals("<init>"))
+                .filter(access -> access.getTarget().getRawParameterTypes().stream()
+                        .anyMatch(type -> type.getName().equals(Map.class.getName())))
+                .filter(access -> {
+                    String owner = access.getTarget().getOwner().getName();
+                    String caller = access.getOriginOwner().getName();
+                    boolean internalConstructor = access.getOrigin().getName().equals("<init>");
+                    return owner.equals(models) && !(internalConstructor && (caller.equals(models) || caller.equals(registry)))
+                            || owner.equals(registry) && !(internalConstructor && caller.equals(registry));
+                })
+                .map(access -> access.getDescription()).sorted().toList();
+        assertThat(violations).as("Production callers must use the constructors with fixed provider endpoints").isEmpty();
+
+        noClasses().that().doNotHaveFullyQualifiedName(models)
+                .and().haveNameNotMatching(Pattern.quote(models) + "\\$.*")
+                .should().dependOnClassesThat().resideInAnyPackage(
+                        "com.openai..", "com.anthropic..", "com.google.genai..",
+                        "org.springframework.ai.openai..", "org.springframework.ai.anthropic..",
+                        "org.springframework.ai.deepseek..", "org.springframework.ai.google.genai..")
                 .check(APPLICATION);
     }
 

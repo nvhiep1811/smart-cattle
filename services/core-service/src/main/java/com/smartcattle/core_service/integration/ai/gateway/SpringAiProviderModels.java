@@ -61,6 +61,10 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.Proxy;
+import java.net.Socket;
 import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
@@ -88,6 +92,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.web.client.ResponseErrorHandler;
 import org.springframework.http.client.ClientHttpResponse;
+import javax.net.SocketFactory;
 
 import static com.smartcattle.core_service.integration.ai.gateway.AiGatewayDtos.*;
 
@@ -102,6 +107,38 @@ public final class SpringAiProviderModels implements ProviderCall, AutoCloseable
     private static final Map<Provider, String> ENDPOINTS = Map.of(Provider.OPENAI, "https://api.openai.com/v1",
             Provider.ANTHROPIC, "https://api.anthropic.com", Provider.GEMINI, "https://generativelanguage.googleapis.com",
             Provider.DEEPSEEK, "https://api.deepseek.com");
+    // Even on an OkHttp DIRECT route, the default JDK socket can select a SOCKS proxy.
+    private static final SocketFactory DIRECT_SOCKETS = new SocketFactory() {
+        @Override public Socket createSocket() { return new Socket(Proxy.NO_PROXY); }
+
+        @Override public Socket createSocket(String host, int port) throws IOException {
+            return connect(new InetSocketAddress(host, port), null);
+        }
+
+        @Override public Socket createSocket(InetAddress host, int port) throws IOException {
+            return connect(new InetSocketAddress(host, port), null);
+        }
+
+        @Override public Socket createSocket(String host, int port, InetAddress local, int localPort) throws IOException {
+            return connect(new InetSocketAddress(host, port), new InetSocketAddress(local, localPort));
+        }
+
+        @Override public Socket createSocket(InetAddress host, int port, InetAddress local, int localPort) throws IOException {
+            return connect(new InetSocketAddress(host, port), new InetSocketAddress(local, localPort));
+        }
+
+        private Socket connect(InetSocketAddress remote, InetSocketAddress local) throws IOException {
+            Socket socket = createSocket();
+            try {
+                if (local != null) socket.bind(local);
+                socket.connect(remote);
+                return socket;
+            } catch (IOException | RuntimeException failure) {
+                try { socket.close(); } catch (IOException closeFailure) { failure.addSuppressed(closeFailure); }
+                throw failure;
+            }
+        }
+    };
     private static final ToolCallingManager DECLARATIONS_ONLY = new ToolCallingManager() {
         @Override public List<ToolDefinition> resolveToolDefinitions(ToolCallingChatOptions options) {
             return options.getToolCallbacks().stream().map(ToolCallback::getToolDefinition).toList();
@@ -218,6 +255,7 @@ public final class SpringAiProviderModels implements ProviderCall, AutoCloseable
             }
             case DEEPSEEK -> {
                 HttpClient http = HttpClient.newBuilder().connectTimeout(route.timeout())
+                        .proxy(HttpClient.Builder.NO_PROXY)
                         .followRedirects(HttpClient.Redirect.NEVER).build();
                 resources.add(http);
                 var factory = new JdkClientHttpRequestFactory(http); factory.setReadTimeout(route.timeout());
@@ -261,6 +299,8 @@ public final class SpringAiProviderModels implements ProviderCall, AutoCloseable
 
     private static OkHttpClient noRedirectOkHttp(Duration timeout, ExecutorService dispatcher, Interceptor bodyGuard) {
         return new OkHttpClient.Builder()
+                .proxy(Proxy.NO_PROXY)
+                .socketFactory(DIRECT_SOCKETS)
                 .dispatcher(new Dispatcher(dispatcher))
                 .connectionPool(new ConnectionPool(0, 1, TimeUnit.SECONDS))
                 .callTimeout(timeout).connectTimeout(timeout).readTimeout(timeout).writeTimeout(timeout)

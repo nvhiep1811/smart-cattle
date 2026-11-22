@@ -41,7 +41,7 @@ This document summarizes the contracts, runtime flags, invariants, and verificat
 ## 3. Live Gateway Evaluation & Offline Scorer
 
 - **Live Harness (`CoArenaLiveEvaluationIntegrationTest`):**
-  - Enabled only with `-Dai.evaluation.live.enabled=true` and configured gateway credentials.
+  - Enabled only with `-Dai.evaluation.live.enabled=true` and a dedicated `COARENA_API_KEY`. The test targets the fixed CoArena HTTPS endpoint; neither an endpoint override nor an OpenAI key fallback is supported. Use synthetic fixtures only, never production data or credentials.
   - Cleans Redis rate-limit keys exclusively for test actor UUIDs and test client IPs via cursor `SCAN` (no global wildcard `KEYS` deletion).
   - Classifies HTTP `>= 400` responses into `RATE_LIMITED`, `CIRCUIT_OPEN`, `UNAVAILABLE`, or `CLIENT_REJECTED`.
 - **Offline Validator & Scorer (`tools/ai-evaluation/evaluator.py`):**

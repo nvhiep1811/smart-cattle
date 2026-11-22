@@ -7,6 +7,7 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import org.slf4j.LoggerFactory;
+import org.junit.jupiter.api.parallel.Isolated;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -15,7 +16,11 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.net.InetSocketAddress;
+import java.net.Proxy;
+import java.net.ProxySelector;
+import java.net.SocketAddress;
 import java.net.URI;
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -32,6 +37,7 @@ import static com.smartcattle.core_service.integration.ai.gateway.AiGatewayDtos.
 import static org.assertj.core.api.Assertions.*;
 
 /** Every official adapter hits a loopback HTTP fixture; no real credential/provider is used. */
+@Isolated("Tests temporarily change the JVM default proxy selector")
 class SpringAiProviderAdapterTest {
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final String FAKE_KEY = "fixture-only-never-a-live-key";
@@ -70,6 +76,31 @@ class SpringAiProviderAdapterTest {
                 assertThat(fixture.calls).hasValue(1);
                 var body = JSON.readTree(fixture.request.get());
                 assertThat(body.toString()).contains("question").doesNotContain(FAKE_KEY);
+            }
+        }
+    }
+
+    @ParameterizedTest @EnumSource(Provider.class)
+    void providerClientsDoNotConsultTheJvmDefaultProxySelector(Provider provider) throws Exception {
+        try (Fixture fixture = new Fixture(200, success(provider, false, "stop"))) {
+            var selected = new AtomicInteger();
+            ProxySelector previous = ProxySelector.getDefault();
+            ProxySelector.setDefault(new ProxySelector() {
+                @Override public List<Proxy> select(URI uri) {
+                    selected.incrementAndGet();
+                    return List.of(Proxy.NO_PROXY);
+                }
+                @Override public void connectFailed(URI uri, SocketAddress address, IOException error) { }
+            });
+            try {
+                var route = new Route(provider, "fixture-model", Duration.ofSeconds(2), 1);
+                try (var models = new SpringAiProviderModels(credentials(), List.of(route), fixture.endpoints())) {
+                    assertThat(models.call(route, request(false)).promptTokens()).isEqualTo(7);
+                }
+                assertThat(fixture.calls).hasValue(1);
+                assertThat(selected).hasValue(0);
+            } finally {
+                ProxySelector.setDefault(previous);
             }
         }
     }
