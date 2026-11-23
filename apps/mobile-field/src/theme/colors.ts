@@ -20,6 +20,8 @@ export const colors = {
   mint: '#5fd3a0',
   amber: '#c98a3b',
   warning: '#b45309',
+  /** Sent and waiting for the owner (Chờ duyệt). */
+  waiting: '#1d4ed8',
   line: '#e6e8e6',
   lineStrong: '#d5d9d6',
   danger: '#be123c',

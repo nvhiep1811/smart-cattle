@@ -1,16 +1,11 @@
-import { invariant } from '../lib/invariants.ts';
+import { invariant } from '../../lib/invariants.ts';
+import type { KeyValueStorage } from '../storage/types';
 import type { EntityType, SnapshotItem } from './api';
 
 const STORAGE_KEY_PREFIX = 'smartcattle_sync_store_';
 
 export type EntityMap = Map<string, Record<string, unknown>>;
 export type StoreData = Map<EntityType, EntityMap>;
-
-export interface KeyValueStorage {
-  getItem(key: string): Promise<string | null> | string | null;
-  setItem(key: string, value: string): Promise<void> | void;
-  removeItem(key: string): Promise<void> | void;
-}
 
 const memoryFallbackStorage: KeyValueStorage = (() => {
   const map = new Map<string, string>();
