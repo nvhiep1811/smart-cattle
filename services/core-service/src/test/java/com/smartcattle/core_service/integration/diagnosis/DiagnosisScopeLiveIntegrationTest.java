@@ -75,7 +75,7 @@ class DiagnosisScopeLiveIntegrationTest extends DiagnosisAssessmentTestFixture {
             String acceptedKey = key();
             JsonNode first = livePreview(accepted, acceptedKey, 201).path("data");
             assertThat(first.at("/result/inputAssessment/status").asString()).isEqualTo("ACCEPTED");
-            assertThat(first.at("/result/modelVersion").asString()).isEqualTo("1.1.0-candidate");
+            assertThat(first.at("/result/modelVersion").asString()).isEqualTo("1.1.0");
             assertThat(livePreview(accepted, acceptedKey, 201).path("data")).isEqualTo(first);
             assertThat(dispatches.get()).isEqualTo(1);
             assertThat(uploads.get()).isEqualTo(1);

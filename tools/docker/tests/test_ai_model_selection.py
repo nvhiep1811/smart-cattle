@@ -83,8 +83,8 @@ class AiModelSelectionTest(unittest.TestCase):
 
     def test_candidate_requires_opt_in_dev_override(self):
         env = self.render('infrastructure/docker/docker-compose.dev.yml', candidate=True)
-        self.assertEqual(env.get('AI_MODEL_PATH'), '/app/src/ai_service/models/smartcattle_skin_1.1.0-candidate.onnx')
-        self.assertEqual(env.get('AI_MODEL_METADATA_PATH'), '/app/src/ai_service/models/smartcattle_skin_1.1.0-candidate.json')
+        self.assertEqual(env.get('AI_MODEL_PATH'), '/app/src/ai_service/models/smartcattle_skin_1.1.0.onnx')
+        self.assertEqual(env.get('AI_MODEL_METADATA_PATH'), '/app/src/ai_service/models/smartcattle_skin_1.1.0.json')
 
 
 if __name__ == '__main__':

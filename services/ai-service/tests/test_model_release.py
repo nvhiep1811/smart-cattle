@@ -17,7 +17,7 @@ from ai_service.onnx_backend import OnnxInferenceBackend, create_default_backend
 
 MODELS = Path(__file__).parents[1] / 'src/ai_service/models'
 V1 = 'smartcattle_skin_1.0.0'
-CANDIDATE = 'smartcattle_skin_1.1.0-candidate'
+CANDIDATE = 'smartcattle_skin_1.1.0'
 
 
 class ContractSession:
@@ -146,7 +146,7 @@ class ModelReleaseTest(unittest.TestCase):
     def test_matching_bundled_manifests_load_real_onnx_and_keep_policies(self):
         for name, version, threshold, has_policy in (
             (V1, '1.0.0', 0.4700000000000001, False),
-            (CANDIDATE, '1.1.0-candidate', 0.5785523056983948, True),
+            (CANDIDATE, '1.1.0', 0.5785523056983948, True),
         ):
             with self.subTest(name=name):
                 backend = OnnxInferenceBackend.from_files(MODELS / f'{name}.onnx', MODELS / f'{name}.json')
@@ -189,7 +189,7 @@ class ModelReleaseTest(unittest.TestCase):
             ({}, '1.0.0'),
             ({'AI_MODEL_PATH': '', 'AI_MODEL_METADATA_PATH': ''}, '1.0.0'),
             ({'AI_MODEL_PATH': str(MODELS / f'{CANDIDATE}.onnx'),
-              'AI_MODEL_METADATA_PATH': str(MODELS / f'{CANDIDATE}.json')}, '1.1.0-candidate'),
+              'AI_MODEL_METADATA_PATH': str(MODELS / f'{CANDIDATE}.json')}, '1.1.0'),
         ):
             with self.subTest(selection=selection), patch.dict(os.environ, selection, clear=True):
                 backend = create_default_backend()

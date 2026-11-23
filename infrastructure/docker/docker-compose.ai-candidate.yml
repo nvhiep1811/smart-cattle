@@ -3,5 +3,5 @@
 services:
   ai-service:
     environment:
-      AI_MODEL_PATH: /app/src/ai_service/models/smartcattle_skin_1.1.0-candidate.onnx
-      AI_MODEL_METADATA_PATH: /app/src/ai_service/models/smartcattle_skin_1.1.0-candidate.json
+      AI_MODEL_PATH: /app/src/ai_service/models/smartcattle_skin_1.1.0.onnx
+      AI_MODEL_METADATA_PATH: /app/src/ai_service/models/smartcattle_skin_1.1.0.json

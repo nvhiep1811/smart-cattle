@@ -1,5 +1,5 @@
 {
-  "model_version": "1.1.0-candidate",
+  "model_version": "1.1.0",
   "architecture": "efficientnet_b0",
   "task": "binary_skin_disease_classification",
   "classes": [
@@ -41,7 +41,7 @@
     "validation_target_met": true,
     "confidence_note": "Uncalibrated softmax. Not a clinical probability or OOD detector."
   },
-  "release_status": "CANDIDATE_NOT_APPROVED_FOR_DEPLOYMENT",
+  "release_status": "SELECTED_FOR_THESIS_DEFENSE_NOT_CLINICALLY_VALIDATED",
   "provenance": {
     "dataset_lock": {
       "manifest_hash": "8134342972d348391f7924113597c75fccafe186b1cf7a9747ccc773e7bbe606",

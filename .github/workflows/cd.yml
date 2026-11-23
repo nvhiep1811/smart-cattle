@@ -160,7 +160,7 @@ jobs:
           python3 tools/ci/check_core_artifacts.py "$artifact_dir/app.jar" "$artifact_dir/attachment-validator.jar"
           docker run --rm --network none --entrypoint python \
             --mount "type=bind,source=$PWD/tools/ci,target=/ci-tools,readonly" \
-            "$AI_IMAGE" /ci-tools/ai_smoke.py
+            "$AI_IMAGE" /ci-tools/ai_smoke.py --release-config
           python3 infrastructure/nginx/tests/gateway_smoke.py --release-image "$GATEWAY_IMAGE"
           python3 -m unittest discover -s infrastructure/nginx/tests -p compose_contract_test.py -v
 

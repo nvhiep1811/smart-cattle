@@ -22,13 +22,13 @@ class AssessmentRuntimeTest(unittest.TestCase):
 
     def test_candidate_loads_only_matching_policy_and_warns_flat_input(self):
         root=Path(__file__).parents[1]/'src/ai_service/models'
-        backend=OnnxInferenceBackend.from_files(root/'smartcattle_skin_1.1.0-candidate.onnx',root/'smartcattle_skin_1.1.0-candidate.json')
+        backend=OnnxInferenceBackend.from_files(root/'smartcattle_skin_1.1.0.onnx',root/'smartcattle_skin_1.1.0.json')
         self.assertIsNotNone(backend.assessment_policy)
         with TestClient(create_app(Settings(service_token=TOKEN),backend_factory=lambda:backend)) as client:
             response=diagnose(client)
         self.assertEqual(response.status_code,200)
         data=response.json()['data']
-        self.assertEqual(data['model_version'],'1.1.0-candidate')
+        self.assertEqual(data['model_version'],'1.1.0')
         self.assertEqual(data['assessment']['policy_version'],'uc10-candidate-assessment-v1')
         self.assertIn('BLUR_SUSPECTED',data['assessment']['reason_codes'])
         self.assertTrue(data['disclaimer'])

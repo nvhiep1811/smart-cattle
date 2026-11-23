@@ -39,7 +39,7 @@ Metadata, weights, assessment và scope policies có sẵn **không đổi byte*
 | Release / companion | Model SHA-256 | Metadata SHA-256 |
 | --- | --- | --- |
 | `smartcattle_skin_1.0.0.release.json` | `58e18f04115b703c4171e9ffc98551d1739cee0606efe5c226ff4f7a399da031` | `48394cf41db29c5fd830acbd0fc7beee848fa4f16d28ad0c78267f072e69e272` |
-| `smartcattle_skin_1.1.0-candidate.release.json` | `1ec52ad60c9b63308e0c9bc17f7a638705e7f173c9749b584ef6d6ab04f3cda3` | `19764a3b0bb6f9162b117ef82a479f3b3fd282d6b085bf7ed92fb08acda9e901` |
+| `smartcattle_skin_1.1.0.release.json` | `1ec52ad60c9b63308e0c9bc17f7a638705e7f173c9749b584ef6d6ab04f3cda3` | `d200fd5aea0d7d53a5d376955761c91c2b1aedd0d5fdde40e5bce0a6dc319973` |
 
 Không có lựa chọn explicit: vẫn nạp `1.0.0`, threshold `0.4700000000000001`.
 Cặp candidate explicit: threshold `0.5785523056983948`, assessment policy cũ

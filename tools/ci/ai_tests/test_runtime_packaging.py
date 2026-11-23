@@ -55,7 +55,7 @@ class RuntimePackagingTest(unittest.TestCase):
                         f'Gate must import the installed wheel, not checkout source: {package}')
         expected = {
             'smartcattle_skin_1.0.0': '58e18f04115b703c4171e9ffc98551d1739cee0606efe5c226ff4f7a399da031',
-            'smartcattle_skin_1.1.0-candidate': '1ec52ad60c9b63308e0c9bc17f7a638705e7f173c9749b584ef6d6ab04f3cda3',
+            'smartcattle_skin_1.1.0': '1ec52ad60c9b63308e0c9bc17f7a638705e7f173c9749b584ef6d6ab04f3cda3',
         }
         for stem, digest in expected.items():
             with self.subTest(model=stem):
@@ -68,7 +68,7 @@ class RuntimePackagingTest(unittest.TestCase):
                         prediction = backend.predict(image)
                     self.assertIn(prediction['predicted_label'], ('LSD', 'HEALTHY'))
                     self.assertEqual(backend.assessment_policy is not None,
-                                     stem == 'smartcattle_skin_1.1.0-candidate')
+                                     stem == 'smartcattle_skin_1.1.0')
                 finally:
                     backend.close()
 
