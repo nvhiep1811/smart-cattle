@@ -1,0 +1,199 @@
+/* Tổng quan: glass islands over the farm photo. Always dark, whatever the app theme: the photo is the ground. */
+.ov {
+  --ov-ink: #f4f7f5;
+  --ov-muted: rgba(232, 240, 235, 0.68);
+  --ov-faint: rgba(232, 240, 235, 0.46);
+  --ov-line: rgba(255, 255, 255, 0.08);
+  --ov-line2: rgba(255, 255, 255, 0.14);
+  --ov-lime: #a3e635;
+  --ov-rose: #fb7185;
+  --ov-amber: #fbbf24;
+  --ov-track: rgba(255, 255, 255, 0.08);
+  height: 100%;
+  overflow-y: auto;
+  scrollbar-width: none;
+  box-sizing: border-box;
+  /* The clear top bar (56px) lies over the photo. */
+  padding: 72px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  color: var(--ov-ink);
+  background-color: #050a07;
+  background-position: center 32%;
+  background-size: cover;
+  background-repeat: no-repeat;
+  font-size: 13.5px;
+  line-height: 20px;
+}
+.ov::-webkit-scrollbar {
+  display: none;
+}
+.ov a {
+  color: inherit;
+  text-decoration: none;
+}
+.ov button {
+  font: inherit;
+  color: inherit;
+}
+.ov :focus-visible {
+  outline: 2px solid var(--ov-lime);
+  outline-offset: 2px;
+}
+.ov-n {
+  font-variant-numeric: tabular-nums;
+}
+.ov-h {
+  margin: 0;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.ov-k {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ov-muted);
+}
+.ov-island {
+  position: relative;
+  box-sizing: border-box;
+  min-width: 0;
+  /* A lighter blur with a deeper tint: about the same frosted look for half the GPU sampling. */
+  background: rgba(14, 22, 18, 0.56);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+  border-radius: 20px;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.09),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 28px 64px -32px rgba(0, 0, 0, 0.75);
+}
+/* By day the photo is bright, so the glass takes a deeper tint to keep its white type readable. */
+.ov-day .ov-island {
+  background: rgba(12, 20, 16, 0.64);
+}
+/* The hovered day's capsule, next to its point: solid glass (no backdrop blur, so it costs nothing to move). */
+.ov-cap {
+  z-index: 2;
+  max-width: 340px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--ov-ink);
+  background: rgba(10, 16, 13, 0.9);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.14),
+    0 8px 20px -8px rgba(0, 0, 0, 0.6);
+  font-variant-numeric: tabular-nums;
+}
+.ov-cap b {
+  font-weight: 600;
+}
+.ov-cap-what {
+  display: -webkit-box;
+  margin-top: 1px;
+  overflow: hidden;
+  color: var(--ov-muted);
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.ov-btn {
+  border: 0;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+.ov-btn:disabled {
+  cursor: default;
+  opacity: 0.35;
+}
+.ov-row {
+  transition: background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.ov-row:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+.ov-scroll {
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.ov-scroll::-webkit-scrollbar {
+  display: none;
+}
+.ov-ellipsis {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ov-r1,
+.ov-r2,
+.ov-r3 {
+  display: flex;
+  gap: 14px;
+  flex-shrink: 0;
+}
+.ov-r1 {
+  height: 244px;
+}
+.ov-r2 {
+  flex: 1 1 0;
+  min-height: 300px;
+}
+.ov-r3 {
+  height: 214px;
+}
+.ov-r3 > * {
+  flex: 1;
+}
+/* Rows and islands never grow past the page; long lines wrap or truncate inside. */
+.ov > *,
+.ov-r1 > *,
+.ov-r2 > *,
+.ov-r3 > * {
+  min-width: 0;
+}
+.ov-side {
+  flex: 0 0 400px;
+}
+.ov-aside {
+  flex: 0 0 372px;
+}
+.ov-grow {
+  flex: 1;
+}
+
+@media (max-width: 1279px) {
+  .ov-r1,
+  .ov-r2,
+  .ov-r3 {
+    flex-direction: column;
+    height: auto;
+  }
+  .ov-r2,
+  .ov-side,
+  .ov-aside {
+    flex: none;
+  }
+  .ov-aside {
+    max-height: 520px;
+  }
+  .ov-r1 > *,
+  .ov-r3 > * {
+    min-height: 220px;
+  }
+}
+@media (max-width: 640px) {
+  .ov {
+    padding: 68px 16px 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ov-row {
+    transition: none;
+  }
+}
