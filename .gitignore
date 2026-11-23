@@ -202,3 +202,10 @@ temp/
 *.swp
 *.swo
 *~
+
+# ==================================================
+# Local working notes (kept on this machine, never pushed)
+# ==================================================
+.remember/
+CHECKLIST_KIEM_THU_FE_v2.md
+scripts/recommit.sh

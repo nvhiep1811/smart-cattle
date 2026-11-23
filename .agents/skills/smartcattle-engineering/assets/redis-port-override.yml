@@ -1,0 +1,6 @@
+# Dev Redis on host port 6380: 6379 belongs to another project on this machine. Core reaches it as redis:6379 inside
+# the compose network either way.
+services:
+  redis:
+    ports: !override
+      - "127.0.0.1:6380:6379"
