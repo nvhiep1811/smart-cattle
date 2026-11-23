@@ -1058,7 +1058,7 @@ msgstr "{length} min"
 msgid "{look} cần xem"
 msgstr "{look} to check"
 
-#: src/modules/tenant/assistant/components/MessageItem.tsx:228
+#: src/modules/tenant/assistant/components/MessageItem.tsx:232
 #: src/modules/tenant/lots/components/PlanTaskSheet.tsx:131
 #: src/modules/tenant/staff/components/WorkerPanel.tsx:60
 #: src/modules/tenant/tasks/taskLabels.ts:146
@@ -2893,7 +2893,7 @@ msgstr "View"
 msgid "Chênh"
 msgstr "Change"
 
-#: src/modules/tenant/dashboard/components/CashIsland.tsx:128
+#: src/modules/tenant/dashboard/components/CashIsland.tsx:125
 msgid "Chênh lệch"
 msgstr "Difference"
 
@@ -2916,7 +2916,7 @@ msgstr "Died, culled"
 msgid "Chết, loại, chuyển lô"
 msgstr "Deaths, culls, lot transfers"
 
-#: src/modules/tenant/dashboard/components/CashIsland.tsx:119
+#: src/modules/tenant/dashboard/components/CashIsland.tsx:116
 msgid "Chi"
 msgstr "Out"
 
@@ -3392,8 +3392,8 @@ msgstr "Choose a request to view"
 msgid "Chọn ngày kết thúc"
 msgstr "Choose an end date"
 
-#: src/modules/tenant/assistant/components/MessageItem.tsx:207
-#: src/modules/tenant/assistant/components/MessageItem.tsx:210
+#: src/modules/tenant/assistant/components/MessageItem.tsx:211
+#: src/modules/tenant/assistant/components/MessageItem.tsx:214
 msgid "Chọn ngày khác"
 msgstr "Choose another day"
 
@@ -3425,12 +3425,12 @@ msgstr "Choose who does it"
 msgid "Chọn nhân viên"
 msgstr "Choose a staff member"
 
-#: src/modules/tenant/assistant/components/MessageItem.tsx:230
+#: src/modules/tenant/assistant/components/MessageItem.tsx:234
 #: src/modules/tenant/lots/pages/CareMethodsPage.tsx:138
 msgid "Chọn nhanh"
 msgstr "Quick pick"
 
-#: src/modules/tenant/assistant/components/MessageItem.tsx:200
+#: src/modules/tenant/assistant/components/MessageItem.tsx:204
 msgid "Chọn nhanh ngày"
 msgstr "Quick date pick"
 
@@ -5869,7 +5869,7 @@ msgstr "Loading farm…"
 #: src/modules/tenant/dashboard/components/BottomIslands.tsx:37
 #: src/modules/tenant/dashboard/components/BottomIslands.tsx:172
 #: src/modules/tenant/dashboard/components/BottomIslands.tsx:313
-#: src/modules/tenant/dashboard/components/CashIsland.tsx:344
+#: src/modules/tenant/dashboard/components/CashIsland.tsx:143
 #: src/modules/tenant/dashboard/components/LotsIsland.tsx:55
 #: src/modules/tenant/dashboard/components/TodayIsland.tsx:65
 #: src/modules/tenant/dashboard/components/TodayIsland.tsx:113
@@ -8124,7 +8124,7 @@ msgstr "Hologram of cow {0}, left side, {1} lesion spots"
 
 #: src/modules/platform/tickets/pages/FarmTicketsPage.tsx:42
 #: src/modules/tenant/barns/barnLabels.ts:141
-#: src/modules/tenant/dashboard/components/CashIsland.tsx:273
+#: src/modules/tenant/dashboard/components/CashIsland.tsx:307
 msgid "hôm nay"
 msgstr "today"
 
@@ -8705,7 +8705,7 @@ msgstr "No requests match the filters"
 msgid "Không có đơn nào ở đây"
 msgstr "No requests here"
 
-#: src/modules/tenant/assistant/components/MessageItem.tsx:142
+#: src/modules/tenant/assistant/components/MessageItem.tsx:146
 msgid "Không có dữ liệu nào khớp."
 msgstr "No data matches."
 
@@ -9004,8 +9004,8 @@ msgstr "No lumps"
 msgid "Không nốt {pct}%"
 msgstr "No nodules {pct}%"
 
-#: src/modules/tenant/dashboard/components/CashIsland.tsx:103
-#: src/modules/tenant/dashboard/components/CashIsland.tsx:315
+#: src/modules/tenant/dashboard/components/CashIsland.tsx:342
+#: src/modules/tenant/dashboard/components/CashIsland.tsx:385
 msgid "không phát sinh"
 msgstr "nothing recorded"
 
@@ -9977,12 +9977,12 @@ msgstr "Save to the method"
 msgid "Lưu việc"
 msgstr "Save task"
 
-#: src/modules/tenant/dashboard/components/CashIsland.tsx:103
-#: src/modules/tenant/dashboard/components/CashIsland.tsx:315
+#: src/modules/tenant/dashboard/components/CashIsland.tsx:342
+#: src/modules/tenant/dashboard/components/CashIsland.tsx:452
 msgid "lũy kế"
 msgstr "running total"
 
-#: src/modules/tenant/dashboard/components/CashIsland.tsx:104
+#: src/modules/tenant/dashboard/components/CashIsland.tsx:101
 msgid "Lũy kế theo ngày · di chuột để xem từng ngày"
 msgstr "Running total by day · hover to see each day"
 
@@ -13021,7 +13021,7 @@ msgstr "{monthNo}/{year}"
 msgid "Tháng này"
 msgstr "This month"
 
-#: src/modules/tenant/dashboard/components/CashIsland.tsx:344
+#: src/modules/tenant/dashboard/components/CashIsland.tsx:143
 msgid "Tháng này chưa có thu chi."
 msgstr "No money recorded this month."
 
@@ -13029,12 +13029,12 @@ msgstr "No money recorded this month."
 msgid "Tháng này chưa có ticket nào"
 msgstr "No tickets this month"
 
-#: src/modules/tenant/dashboard/components/CashIsland.tsx:91
+#: src/modules/tenant/dashboard/components/CashIsland.tsx:93
 #: src/modules/tenant/staff/components/PerformanceTab.tsx:98
 msgid "Tháng sau"
 msgstr "Next month"
 
-#: src/modules/tenant/dashboard/components/CashIsland.tsx:83
+#: src/modules/tenant/dashboard/components/CashIsland.tsx:85
 #: src/modules/tenant/staff/components/PerformanceTab.tsx:87
 msgid "Tháng trước"
 msgstr "Previous month"
@@ -13562,7 +13562,7 @@ msgstr "The details just changed and were reloaded. Try again."
 msgid "Thông tin yêu cầu"
 msgstr "Request details"
 
-#: src/modules/tenant/dashboard/components/CashIsland.tsx:110
+#: src/modules/tenant/dashboard/components/CashIsland.tsx:107
 msgid "Thu"
 msgstr "In"
 
@@ -13599,11 +13599,11 @@ msgstr "Friday"
 msgid "Thứ 7"
 msgstr "Saturday"
 
-#: src/modules/tenant/dashboard/components/CashIsland.tsx:74
+#: src/modules/tenant/dashboard/components/CashIsland.tsx:76
 msgid "Thu chi tháng {monthNo}"
 msgstr "Money in month {monthNo}"
 
-#: src/modules/tenant/dashboard/components/CashIsland.tsx:79
+#: src/modules/tenant/dashboard/components/CashIsland.tsx:81
 msgid "Thu chi tháng {monthNo}/{year}"
 msgstr "Money in {monthNo}/{year}"
 
@@ -14160,14 +14160,14 @@ msgid "Tốt"
 msgstr "Good"
 
 #: src/modules/tenant/approvals/components/IntakeReview.tsx:104
-#: src/modules/tenant/dashboard/components/CashIsland.tsx:103
-#: src/modules/tenant/dashboard/components/CashIsland.tsx:115
-#: src/modules/tenant/dashboard/components/CashIsland.tsx:124
-#: src/modules/tenant/dashboard/components/CashIsland.tsx:315
+#: src/modules/tenant/dashboard/components/CashIsland.tsx:112
+#: src/modules/tenant/dashboard/components/CashIsland.tsx:121
+#: src/modules/tenant/dashboard/components/CashIsland.tsx:342
+#: src/modules/tenant/dashboard/components/CashIsland.tsx:452
 msgid "tr"
 msgstr "M"
 
-#: src/modules/tenant/dashboard/components/CashIsland.tsx:135
+#: src/modules/tenant/dashboard/components/CashIsland.tsx:132
 msgid "tr ₫"
 msgstr "M ₫"
 
