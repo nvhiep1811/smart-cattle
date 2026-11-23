@@ -11,12 +11,13 @@ PRODUCTION_API_URL="${PRODUCTION_API_URL:?PRODUCTION_API_URL must be the public 
 PRODUCTION_URL="${PRODUCTION_URL:?PRODUCTION_URL must be the public web origin}"
 DEPLOY_TIMEOUT_SECONDS="${DEPLOY_TIMEOUT_SECONDS:-300}"
 RELEASE_TARGET="${RELEASE_TARGET:-production}"
+IMAGE_SUFFIX=""
 case "$RELEASE_TARGET" in
-    production) IMAGE_SUFFIX="" ;;
-    staging)
+    production) ;;
+    staging|staging-candidate)
         [[ "$PRODUCTION_URL" == https://staging.smartcattle.test &&
            "$PRODUCTION_API_URL" == "$PRODUCTION_URL" ]] || fail "Invalid staging origin"
-        IMAGE_SUFFIX="-staging"
+        if [[ "$RELEASE_TARGET" == staging ]]; then IMAGE_SUFFIX="-staging"; fi
         ;;
     *) fail "Invalid release target" ;;
 esac
@@ -59,7 +60,7 @@ compose() {
 }
 
 validate_bundle() {
-    local bundle="$1" manifests="$1/infrastructure/docker"
+    local bundle="$1" manifests="$1/infrastructure/docker" suffix="${2-$IMAGE_SUFFIX}"
     [[ -f "$bundle/release.env" && -f "$manifests/docker-compose.prod.yml" &&
        -f "$manifests/docker-compose.prod.images.yml" ]] || return 1
     # Emit only the effective project name and persistent DB volume, never rendered secrets.
@@ -75,7 +76,7 @@ db = [v for v in cfg["services"]["postgres"]["volumes"] if v["target"] == "/var/
 if len(db) != 1 or db[0].get("type") != "volume":
     sys.exit("PostgreSQL must use the expected named data volume")
 print(cfg["name"], cfg["volumes"][db[0]["source"]]["name"])
-' "$IMAGE_NAMESPACE" "$IMAGE_SUFFIX"
+' "$IMAGE_NAMESPACE" "$suffix"
 }
 
 probe_public() {
@@ -181,7 +182,15 @@ candidate_identity="$(validate_bundle "$CANDIDATE")" || fail "Saved release bund
 read -r candidate_project candidate_volume <<< "$candidate_identity"
 [[ -n "$candidate_project" && -n "$candidate_volume" ]] || fail "Missing Compose project or PostgreSQL volume identity"
 if [[ -n "$PREVIOUS" ]]; then
-    previous_identity="$(validate_bundle "$PREVIOUS")" || fail "Cannot validate the previous release bundle"
+    if ! previous_identity="$(validate_bundle "$PREVIOUS")"; then
+        # A verified staging baseline can predate the switch to shared packages.
+        # Incoming candidates and production never receive this fallback.
+        [[ "$RELEASE_TARGET" != production ]] || fail "Cannot validate the previous release bundle"
+        previous_suffix="-staging"
+        if [[ "$IMAGE_SUFFIX" == "-staging" ]]; then previous_suffix=""; fi
+        previous_identity="$(validate_bundle "$PREVIOUS" "$previous_suffix")" ||
+            fail "Cannot validate the previous staging release bundle"
+    fi
     [[ -f "$IDENTITY_FILE" && "$previous_identity" == "$(<"$IDENTITY_FILE")" &&
        "$candidate_identity" == "$previous_identity" ]] || fail "Release changes the recorded Compose project or PostgreSQL volume identity"
     # Retain the previous image locally so automatic rollback does not depend on the registry.

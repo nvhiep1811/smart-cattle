@@ -30,9 +30,12 @@ class CdContractsTest(unittest.TestCase):
         self.assertTrue(workflow_path.is_file(), 'Missing .github/workflows/cd.yml')
         workflow = workflow_path.read_text(encoding='utf-8')
 
-        uses_lines = re.findall(r'uses:\s*(\S+)', workflow)
+        staging = (ROOT / '.github/workflows/deploy-staging-vps.yml').read_text(encoding='utf-8')
+        uses_lines = re.findall(r'uses:\s*(\S+)', workflow + staging)
         self.assertTrue(uses_lines)
         for target in uses_lines:
+            if target == './.github/workflows/deploy-staging-vps.yml':
+                continue
             self.assertRegex(
                 target,
                 r'^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+@[0-9a-f]{40}$',
@@ -53,6 +56,25 @@ class CdContractsTest(unittest.TestCase):
         self.assertIn('ai_smoke.py', workflow)
         self.assertIn('--release-image', workflow)
         self.assertNotIn('.incoming-sync', workflow)
+
+    def test_staging_promotion_does_not_rebuild_or_consume_a_drill_bundle(self):
+        workflow = (ROOT / '.github/workflows/cd.yml').read_text(encoding='utf-8')
+        staging = (ROOT / '.github/workflows/deploy-staging-vps.yml').read_text(encoding='utf-8')
+        rehearsal = (ROOT / '.github/workflows/staging-release.yml').read_text(encoding='utf-8')
+        production = workflow.split('  deploy-production:', 1)[1]
+        self.assertIn("if: inputs.operation == 'stage'", workflow)
+        self.assertIn("needs.build-and-publish.result == 'skipped'", production)
+        self.assertNotIn('packages: write', production)
+        self.assertNotIn('docker/build-push-action', production)
+        self.assertIn('check_staging_promotion.py', workflow)
+        self.assertIn('artifact-ids: ${{ needs.resolve-release.outputs.artifact_id }}', production)
+        self.assertIn('run-id: ${{ inputs.staging_run_id }}', production)
+        self.assertIn('inputs.candidate_release && !inputs.rollback_drill', staging)
+        self.assertIn('verify_running_images "$base/releases/$RELEASE_TAG/release.env"', staging)
+        self.assertIn('if: inputs.candidate_release\n        uses: actions/upload-artifact@', staging)
+        self.assertIn('candidate_release: false', rehearsal)
+        self.assertIn('rollback_drill: ${{ inputs.rollback_drill }}', rehearsal)
+        self.assertNotIn('head_commit.message', rehearsal + staging)
 
     def test_cd_checks_and_pushes_the_same_three_local_images(self):
         workflow = (ROOT / '.github/workflows/cd.yml').read_text(encoding='utf-8')
@@ -189,7 +211,9 @@ class CdContractsTest(unittest.TestCase):
             self.skipTest('Bash unavailable on this host')
         for scenario in ('healthy', 'first-install', 'rollback', 'public-failure', 'rollback-failed', 'bad-config', 'ps-error',
                          'stopped-db', 'orphan-volume', 'corrupt-dump',
-                         'unverified', 'interrupted', 'locked', 'staging-healthy', 'staging-reject-prod'):
+                         'unverified', 'interrupted', 'locked', 'staging-healthy', 'staging-reject-prod',
+                         'staging-candidate-update', 'staging-candidate-rollback',
+                         'production-reject-staging-baseline'):
             with self.subTest(scenario=scenario):
                 result = subprocess.run([bash, 'tools/ci/tests/deploy_vps_fixture.sh',
                                          'tools/ci/deploy_vps.sh', scenario], cwd=ROOT,

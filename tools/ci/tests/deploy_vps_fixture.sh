@@ -15,6 +15,7 @@ export FIXTURE_IMAGE_SUFFIX=""
 if [[ "$scenario" == staging-* ]]; then
     export RELEASE_TARGET=staging PRODUCTION_URL=https://staging.smartcattle.test PRODUCTION_API_URL=https://staging.smartcattle.test
     if [[ "$scenario" == staging-healthy ]]; then export FIXTURE_IMAGE_SUFFIX=-staging; fi
+    if [[ "$scenario" == staging-candidate-* ]]; then export RELEASE_TARGET=staging-candidate; fi
 fi
 export RELEASE_BUNDLE="$root/incoming"
 old="$DEPLOY_DIR/releases/$FIXTURE_OLD"
@@ -57,6 +58,10 @@ case "$1" in
         if [[ "$2" == "--images" ]]; then printf 'postgres:fixture\n'; exit; fi
         if [[ "$FIXTURE_SCENARIO" == "bad-config" && "$release" == "incoming" ]]; then exit 1; fi
         digest="$(printf 'a%.0s' {1..64})"
+        if [[ "$release" == "$FIXTURE_OLD" &&
+              ("$FIXTURE_SCENARIO" == staging-candidate-* || "$FIXTURE_SCENARIO" == production-reject-staging-baseline) ]]; then
+            FIXTURE_IMAGE_SUFFIX=-staging
+        fi
         cat <<JSON
 {"name":"docker","volumes":{"postgres_data":{"name":"docker_postgres_data"}},"services":{
 "postgres":{"volumes":[{"target":"/var/lib/postgresql/data","type":"volume","source":"postgres_data"}]},
@@ -72,7 +77,8 @@ JSON
         ;;
       up)
         if [[ "$FIXTURE_SCENARIO" == "rollback-failed" ||
-              ("$release" == "$FIXTURE_NEW" && "$FIXTURE_SCENARIO" == "rollback") ]]; then exit 1; fi
+              ("$release" == "$FIXTURE_NEW" &&
+               ("$FIXTURE_SCENARIO" == rollback || "$FIXTURE_SCENARIO" == staging-candidate-rollback)) ]]; then exit 1; fi
         ;;
       *) exit 91 ;;
     esac
@@ -133,7 +139,7 @@ esac
 status=0
 bash "$script" || status=$?
 case "$scenario" in
-    healthy|first-install|staging-healthy)
+    healthy|first-install|staging-healthy|staging-candidate-update)
         [[ "$status" == 0 && "$(cat "$DEPLOY_DIR/.release-state")" == "$FIXTURE_NEW" ]]
         [[ -f "$DEPLOY_DIR/verified-releases/$FIXTURE_NEW" && ! -e "$DEPLOY_DIR/.release-pending" ]]
         grep -Fxq "$FIXTURE_NEW up up -d --no-build --pull never --wait --wait-timeout 300" "$root/docker.log"
@@ -145,7 +151,7 @@ case "$scenario" in
         [[ "$(grep -c '^0644 -- ' "$root/chmod.log")" == 6 ]]
         if [[ "$scenario" == "healthy" ]]; then [[ "$(find "$DEPLOY_DIR/backups" -name '*.dump' | wc -l)" == 1 ]]; fi
         ;;
-    rollback|public-failure|rollback-failed)
+    rollback|public-failure|rollback-failed|staging-candidate-rollback)
         [[ "$status" != 0 && "$(cat "$DEPLOY_DIR/.release-state")" == "$FIXTURE_OLD" ]]
         [[ ! -e "$DEPLOY_DIR/verified-releases/$FIXTURE_NEW" ]]
         if [[ "$scenario" == "rollback-failed" ]]; then
