@@ -355,7 +355,7 @@ components:
         cattleCount: {type: integer, format: int64, minimum: 0, description: Count of active, non-deleted cattle.}
     FatteningSummary:
       type: object
-      required: [farmId, batchId, batchName, batchStatus, from, to, herd, fcr, feeding, health, financial]
+      required: [farmId, batchId, batchName, batchStatus, from, to, herd, fcr, feeding, health, financial, fcrBasis]
       properties:
         farmId: {type: string, format: uuid}
         batchId: {type: string, format: uuid}
@@ -368,6 +368,29 @@ components:
         feeding: {$ref: '#/components/schemas/FatteningFeedingSection'}
         health: {$ref: '#/components/schemas/FatteningHealthSection'}
         financial: {$ref: '#/components/schemas/FatteningFinancialSection'}
+        fcrBasis: {$ref: '#/components/schemas/FatteningFcrBasis'}
+    FatteningFcrBasis:
+      type: object
+      description: >-
+        What the FCR was computed over. A weighing counts for its business day (the round's day, not 00:00). Animals
+        may join (intake weight or a weighing on the day they joined) or leave inside the period (sale weight; last
+        weighing before death or cull, else no gain; a weighing on the day moved out); their feed stays in the ratio.
+      required: [animals, joined, sold, exited, movedOut, exitedWithoutWeighing, missingWeights]
+      properties:
+        animals: {type: integer, format: int64, minimum: 0}
+        joined: {type: integer, format: int64, minimum: 0}
+        sold: {type: integer, format: int64, minimum: 0}
+        exited: {type: integer, format: int64, minimum: 0}
+        movedOut: {type: integer, format: int64, minimum: 0}
+        exitedWithoutWeighing: {type: integer, format: int64, minimum: 0}
+        missingWeights:
+          type: array
+          items:
+            type: object
+            required: [cattleId, side]
+            properties:
+              cattleId: {type: string, format: uuid}
+              side: {type: string, enum: [FROM, TO]}
     FatteningHerdScope:
       type: object
       required: [currentActiveHeadcount, windowMemberCount, soldInWindowCount, denominatorRule]

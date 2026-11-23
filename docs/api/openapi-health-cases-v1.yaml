@@ -42,9 +42,9 @@ paths:
       tags: [HealthCases]
       summary: The signs a report can pick, with their points (any member)
       description: >-
-        Triage of a report (server-side, also shown by the field app before sending): a contagious or urgent sign,
-        40 °C or more, or 3 points → PULL out now (may be separated at once); 2 points or 39.5–39.9 °C (1 point) →
-        WATCH; the rest → NOTE.
+        The built-in signs, then the farm's own (codes F_XXXXXXXX, one point, or contagious and urgent). Triage of a
+        report (server-side, also shown by the field app before sending): a contagious or urgent sign, 40 °C or more,
+        or 3 points → PULL out now (may be separated at once); 2 points or 39.5–39.9 °C (1 point) → WATCH; the rest → NOTE.
       responses:
         '200':
           description: Signs in display order
@@ -55,6 +55,36 @@ paths:
                   - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
                   - type: object
                     properties: {data: {type: array, items: {$ref: '#/components/schemas/Sign'}}}
+    post:
+      operationId: addHealthSign
+      tags: [HealthCases]
+      summary: Owner puts a sign on the farm's list (one a worker typed at an intake)
+      description: >-
+        The same words as a sign on the list give that sign back. With intakeTaskId, the cows of that intake (not yet in
+        the herd) that showed the typed sign show the listed one instead.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [label]
+              properties:
+                label: {type: string, maxLength: 60}
+                contagious: {type: boolean, default: false, description: Spreads, so it pulls the cow out}
+                intakeTaskId: {type: [string, 'null'], format: uuid}
+      responses:
+        '200':
+          description: The sign
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {$ref: '#/components/schemas/Sign'}}
+        '403': {description: Not the farm owner}
+        '404': {description: No cow of that intake shows this sign}
   /health-cases/states:
     parameters:
       - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
@@ -242,8 +272,8 @@ paths:
         Only for a CLOSED case that ended RECOVERED or NOT_SICK (or was closed before the book, no outcome) whose cow
         stands in an isolation barn. The cow goes back
         to its lot's barn (homeBarnId) when it has one, else to any barn not for isolation. A "move" work task (ear tag as
-        evidence) goes to the person; the cow is moved only when that task is handed in, and not if its case reopened
-        meanwhile. The case's log gets RETURN, then RETURNED.
+        evidence) goes to the person; the cow is moved only when the owner accepts the handed-in task (at the time it was
+        handed in), and not if its case reopened meanwhile. The case's log gets RETURN, then RETURNED.
       parameters:
         - $ref: './openapi-core-v1.yaml#/components/parameters/IdempotencyKey'
       requestBody:
@@ -270,6 +300,43 @@ paths:
         '400': {description: 'An isolation barn, or not the lot''s barn'}
         '403': {description: Not the farm's owner}
         '409': {description: 'The case is open or ended otherwise, the cow is not in isolation, the barn is not in use, or it is handed out already'}
+  /health-cases/{id}/cull:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: giveCaseCull
+      tags: [HealthCases]
+      summary: Hand out culling the cow of a case closed as culled (owner)
+      description: >-
+        Only for a CLOSED case with outcome CULLED whose cow is still on the farm. A "cull" work task (strict review: the
+        vet's record and photos) goes to the person. The cow stays on the farm until the owner accepts the handed-in
+        work; it then leaves (exit type CULL, out of its barn and lot) at the time the work was handed in. A returned
+        task changes nothing. The case's log gets CULL, then EXITED.
+      parameters:
+        - $ref: './openapi-core-v1.yaml#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [at, membershipId]
+              properties:
+                at: {type: string, description: Local date-time without offset, example: '2026-11-10T14:00:00'}
+                membershipId: {type: string, format: uuid}
+      responses:
+        '200':
+          description: The case with its culling task
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {$ref: '#/components/schemas/CaseDetail'}}
+        '403': {description: Not the farm's owner}
+        '409': {description: 'The case is not closed as culled, the cow has left, or culling is handed out already'}
   /health-cases/{id}/decision:
     parameters:
       - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
@@ -310,7 +377,7 @@ components:
     CaseSummary:
       type: object
       required: [id, cattleId, cattleCode, isolated, status, source, openedAt, reports, treatments, relapseCount, version,
-        contagious, separatedInPlace]
+        contagious, separatedInPlace, awaiting, awaitingTaskId, awaitingHeld]
       properties:
         id: {type: string, format: uuid}
         cattleId: {type: string, format: uuid}
@@ -347,6 +414,26 @@ components:
         returnStatus: {type: [string, 'null'], enum: [PLANNED, IN_PROGRESS, COMPLETED, null]}
         returnAt: {type: [string, 'null'], description: Local date-time the walk back is planned}
         returnAssignee: {type: [string, 'null']}
+        returnReview: {type: [string, 'null'], enum: [OPEN, SUBMITTED, RETURNED, ACCEPTED, null], description: The walk back's review state; SUBMITTED waits for the owner}
+        cullTaskId: {type: [string, 'null'], format: uuid, description: The latest live task culling the cow of a case closed as CULLED}
+        cullStatus: {type: [string, 'null'], enum: [PLANNED, IN_PROGRESS, COMPLETED, null]}
+        cullAt: {type: [string, 'null'], description: Local date-time the culling is planned}
+        cullAssignee: {type: [string, 'null']}
+        cullReview: {type: [string, 'null'], enum: [OPEN, SUBMITTED, RETURNED, ACCEPTED, null]}
+        exited: {type: boolean, description: The cow has left the farm (culled, dead or exited otherwise)}
+        awaiting:
+          type: boolean
+          description: >-
+            "Cập nhật thông số" showing any sign of illness (strong or weak, sent at once, held or plain) opened or joined
+            the case and the owner has not decided it yet; the book marks it until then. Accepting it moves the case on to
+            MONITORING (đang xử lý), except held readings the owner agrees were a false alarm, which close it as NOT_SICK;
+            refused plain readings close it as NOT_SICK with the owner's note. Before anything is in the record, lastAt,
+            lastTemperature and lastSymptoms are those of the readings waiting.
+            Taking the case up (WATCH, TREAT) accepts the readings waiting, as Đạt; any other decision is refused (409)
+            while they wait, and every decision while the worker held one (awaitingHeld): those are answered on the
+            readings.
+        awaitingTaskId: {type: [string, 'null'], format: uuid, description: The latest readings waiting on the case.}
+        awaitingHeld: {type: boolean, description: One of the readings waiting was held by the worker (Không gửi).}
     PlanItem:
       type: object
       required: [slot, day, lengthDays, title, type, time, durationMinutes]
@@ -433,7 +520,8 @@ components:
         kind:
           type: string
           enum: [REPORT, TREATMENT, OPENED, REOPENED, WATCH, TREAT, REVIEW, RECOVERED, NOT_SICK, DIED, CULLED, DIAGNOSIS, SEPARATED,
-            RETURN, RETURNED]
+            RETURN, RETURNED, CULL, EXITED, READINGS]
+          description: 'READINGS: "Cập nhật thông số" waiting for the owner put in the case; its note says what was seen.'
         title: {type: [string, 'null'], description: 'REPORT: symptoms; TREATMENT: drug or condition'}
         detail: {type: [string, 'null'], description: 'REPORT: follow-up and note; TREATMENT: dosage and result; events: note'}
         temperature: {type: [number, 'null']}
@@ -443,10 +531,16 @@ components:
         photos: {type: integer, description: 'REPORT: photos the reporter bound (GET /health-records/{recordId}/photos); else 0'}
     CaseDetail:
       type: object
-      required: [summary, log]
+      required: [summary, log, readings]
       properties:
         summary: {$ref: '#/components/schemas/CaseSummary'}
         log: {type: array, items: {$ref: '#/components/schemas/Entry'}}
+        readings:
+          type: array
+          items: {type: string, format: uuid}
+          description: >-
+            The case's "Cập nhật thông số" work, newest first: those that put it in the book or joined it, and those taken
+            of the cow while it was open; not refused ones. GET /work-tasks/{id}/readings reads each whole.
     CaseDetailEnvelope:
       allOf:
         - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'

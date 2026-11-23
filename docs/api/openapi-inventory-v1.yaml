@@ -101,10 +101,158 @@ paths:
           $ref: './openapi-core-v1.yaml#/components/responses/NotFound'
         '409':
           $ref: './openapi-core-v1.yaml#/components/responses/Conflict'
+  /ear-tags:
+    get:
+      operationId: listEarTags
+      tags: [Inventory]
+      summary: The ear-tag stock (kho thẻ tai), all or of one status, with the count of each status
+      description: >-
+        A tag's status is read from the herd by code. FREE: bought in, not handed out. ISSUING: held by an intake still to
+        be accepted (intakeStep WAITING before its cow is recorded, RECORDED once recorded, REVIEW while the handed-in
+        intake waits for the owner). ON_CATTLE: a cow in the herd wears it. NEEDS_REPLACEMENT: it fell off or broke on a cow
+        still in the herd, to be put back with the same number. LEFT: its cow was sold or died; the tag went with it and is
+        never handed out again. LOST: a tag of the stock lost or broken before any cow wore it. Every cow's code is in the
+        stock: a new cow, or a cow given a new code, adds its tag if the stock lacks it; a tag a cow arrives with by an
+        intake joins the stock when the intake is accepted.
+      parameters:
+        - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+        - {name: status, in: query, required: false, schema: {type: string, enum: [FREE, ISSUING, ON_CATTLE, NEEDS_REPLACEMENT, LEFT, LOST]}}
+      responses:
+        '200':
+          description: The tags by code and the counts
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {$ref: '#/components/schemas/EarTagStock'}}
+    post:
+      operationId: addEarTags
+      tags: [Inventory]
+      summary: Owner adds tags bought in; a code already in the stock is left as it is
+      parameters:
+        - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [codes]
+              properties:
+                codes: {type: array, minItems: 1, maxItems: 500, items: {type: string, maxLength: 80, pattern: '^\s*[A-Za-z0-9][A-Za-z0-9-]*\s*$', description: 'Letters, digits and dashes; stored in capitals'}}
+      responses:
+        '200':
+          description: How many were new
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {type: object, required: [added], properties: {added: {type: integer}}}}
+        '403': {description: Not the farm owner}
+  /ear-tags/{id}/lost:
+    post:
+      operationId: writeOffEarTag
+      tags: [Inventory]
+      summary: Owner writes a free tag off as lost or damaged
+      parameters:
+        - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {note: {type: [string, 'null'], maxLength: 300}}}
+      responses:
+        '200':
+          description: The tag, now LOST
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {$ref: '#/components/schemas/EarTag'}}
+        '404': {description: Not a tag of the farm}
+        '409': {description: The tag is not free}
+  /ear-tags/{id}/fell:
+    post:
+      operationId: reportFallenEarTag
+      tags: [Inventory]
+      summary: Owner reports that the tag of a cow still in the herd fell off or broke
+      parameters:
+        - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {note: {type: [string, 'null'], maxLength: 300}}}
+      responses:
+        '200':
+          description: The tag, now NEEDS_REPLACEMENT
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {$ref: '#/components/schemas/EarTag'}}
+        '404': {description: Not a tag of the farm}
+        '409': {description: No cow in the herd wears the tag}
+  /ear-tags/{id}/retagged:
+    post:
+      operationId: retagEarTag
+      tags: [Inventory]
+      summary: Owner records that the cow wears the same number again
+      parameters:
+        - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The tag, ON_CATTLE again
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {$ref: '#/components/schemas/EarTag'}}
+        '404': {description: Not a tag of the farm}
+        '409': {description: The tag is not waiting to be put back}
 components:
   securitySchemes:
     bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
   schemas:
+    EarTag:
+      type: object
+      required: [id, code, status, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: string}
+        status: {type: string, enum: [FREE, ISSUING, ON_CATTLE, NEEDS_REPLACEMENT, LEFT, LOST]}
+        intakeStep: {type: [string, 'null'], enum: [WAITING, RECORDED, REVIEW, null], description: Where the intake holding an ISSUING tag stands}
+        cattleId: {type: [string, 'null'], format: uuid}
+        barnName: {type: [string, 'null']}
+        lotName: {type: [string, 'null'], description: The lot of the cow that wears or wore the tag}
+        createdAt: {type: string, format: date-time}
+        lostAt: {type: [string, 'null'], format: date-time}
+        lostNote: {type: [string, 'null']}
+        fellAt: {type: [string, 'null'], format: date-time, description: When it fell off or broke on its cow (NEEDS_REPLACEMENT)}
+        fellNote: {type: [string, 'null']}
+        intakeTaskId: {type: [string, 'null'], format: uuid, description: The intake holding the tag}
+        intakeTitle: {type: [string, 'null']}
+        weightKg: {type: [number, 'null'], description: Recorded for its cow on the intake}
+        healthy: {type: [boolean, 'null'], description: Recorded for its cow on the intake}
+    EarTagStock:
+      type: object
+      required: [items, counts]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/EarTag'}}
+        counts: {type: object, additionalProperties: {type: integer}}
     ItemKind: {type: string, enum: [FEED, MEDICATION]}
     Movement: {type: string, enum: [RECEIPT, ISSUE, LOSS]}
     MovementRequest:

@@ -37,6 +37,35 @@ paths:
                   - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
                   - type: object
                     properties: {data: {$ref: '#/components/schemas/Catalog'}}
+  /work-task-links:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+    get:
+      operationId: listWorkTaskLinks
+      tags: [TaskAcceptance]
+      summary: Where each task belongs, for the day's lists
+      description: >-
+        For each task the caller may see (a worker, only work given to them or that they help with): the work it is a
+        cow's part of (partOfTaskId: a readings ticket of a run done cow by cow, shown inside that run, not on its own),
+        and its lot (lotId: the lot plan's, the sale ticket's, the one lot of its cows, or its cow's; null for work of no
+        lot). 400 over 50 ids.
+      parameters:
+        - name: taskIds
+          in: query
+          required: true
+          style: form
+          explode: false
+          schema: {type: array, maxItems: 50, items: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: One link per visible task
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {type: array, items: {$ref: '#/components/schemas/WorkLink'}}}
   /work-task-specs:
     parameters:
       - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
@@ -61,6 +90,26 @@ paths:
                   - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
                   - type: object
                     properties: {data: {type: array, items: {$ref: '#/components/schemas/Spec'}}}
+  /work-tasks/pending-moves:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+    get:
+      operationId: listPendingMoves
+      tags: [TaskAcceptance]
+      summary: Cows walked to another barn whose move waits for the owner (owner and workers)
+      description: >-
+        Handed-in move tasks (SUBMITTED): their named cows, or a case's cow walked back from isolation, with where the
+        record has them and where they were walked. Empty once accepted (the cows have moved) or returned (they stay).
+      responses:
+        '200':
+          description: Pending moves, oldest first
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {type: array, items: {$ref: '#/components/schemas/PendingMove'}}}
   /work-tasks/{id}/spec:
     parameters:
       - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
@@ -69,6 +118,9 @@ paths:
       operationId: putWorkTaskSpec
       tags: [TaskAcceptance]
       summary: Owner sets the task's type; review level and evidence default to the type's. Clears what was turned in.
+      description: >-
+        cull (Tiêu huỷ) is never set here or in a plan (400): only a cow of the case book is culled, by POST
+        /health-cases/{id}/cull once its case closed CULLED with the reason (Bò đã chết, Bệnh nặng theo thú y, ...).
       requestBody:
         required: true
         content:
@@ -80,6 +132,18 @@ paths:
                 taskType: {type: string}
                 reviewLevel: {$ref: '#/components/schemas/ReviewLevel'}
                 evidence: {type: array, maxItems: 12, items: {$ref: '#/components/schemas/Evidence'}}
+                toBarnId:
+                  type: [string, 'null']
+                  format: uuid
+                  description: >-
+                    A move only: the barn the task's named cows (PUT /work-tasks/{id}/targets) go to. They move when the
+                    owner accepts the handed-in work, at the time it was handed in; a returned task moves nothing.
+                medicationId:
+                  type: [string, 'null']
+                  format: uuid
+                  description: >-
+                    Tiêm phòng (vacc) / Tẩy giun (deworm) only: the farm's drug in use that is given. When the work is
+                    handed in, each of its cows gets a dose with the drug's withdrawal days, which a sale checks.
       responses:
         '200':
           description: The spec
@@ -129,8 +193,8 @@ paths:
         Any member. It becomes the worker's own STANDALONE task, IN_PROGRESS from doneAt - durationMinutes, holding no
         time on the schedule (UNSCHEDULED), with the type's evidence list; an automatic type is reviewed at least light.
         Typed items are checked like /evidence. cattleIds names the cows of per-animal work (see targets). Photos are
-        bound with /evidence-files, then it is handed in with /hand-in. Only water, clean, groom, temp, weigh, skin,
-        exam, headcount, repair, sanit, stockcount and other; work that moves, sells, ends or medicates cattle, takes
+        bound with /evidence-files, then it is handed in with /hand-in. Only water, clean, bath, hoof, exam, repair, sanit,
+        stockcount and other (a cow's readings go by POST /work-tasks/readings); work that moves, sells, ends or medicates cattle, takes
         stock in or feeds a lot is asked for first (400). doneAt must be within the last 24 hours. Idempotent by
         Idempotency-Key. The review log gets a SELF_REPORT event.
       parameters:
@@ -146,6 +210,208 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/SpecEnvelope'}
+  /work-tasks/readings:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+    post:
+      operationId: sendReadingsForReview
+      tags: [TaskAcceptance]
+      summary: A worker sends what they measured of one cow ("Cập nhật thông số", done first then reviewed)
+      description: >-
+        Any member, for an active cow of the farm; a full check every time: temperature, weightKg, the condition (healthy
+        true, or signs/otherSigns) and the cow's skin set (V200): sidePhotoIds, the caller's own photos of its four sides
+        sent before (POST /work-tasks/readings/side-photos; 404 for another's or another cow's), and closeUps, two AI
+        scans of the skin up close; one the AI suspects of LSD (any confidence) placed on a side photo, one it reads
+        healthy not placed (V201: 400 when a part is missing, a suspect unplaced or a pin off its photo; 409 for a
+        healthy one placed; 400 for an unknown sign or for Khoẻ with signs). The scans are the caller's own of that cow (403 for someone else's,
+        400 for another cow's): saved but held. Sent again with the same side photos, the work they went with comes back
+        (a retry after a lost answer). The
+        readings become the caller's own work "Cập nhật thông số · <tag>", type readings (one optional photo step for
+        plain photos), reviewed light. The server triages them (POST /work-tasks/readings/triage): one strong signal or
+        two weak ones make them URGENT, and urgent readings need choice (400 without). SEND separates the cow now (into
+        an isolation barn with room, else in place), opens its case and writes the temperature and signs to the health
+        log; HOLD needs a reason (400 without) and does nothing to the cow. Normal readings are held: nothing enters the
+        cow's record until ACCEPT (then health log, growth record, scans, as the worker's, +1 point once per cow a day).
+        ACCEPT of SEND adds the weight and scans (+2); of HOLD (a false alarm) the weight and scans only (0). RETURN of
+        normal readings lets the worker send them again with taskId; RETURN of SEND moves the cow home and closes the
+        case as not sick, RETURN of HOLD costs the worker 2 points; both hand out a re-check ("Kiểm tra lại · <tag>",
+        URGENT, due in two hours) to another keeper of the cow's lot, else an owner, and are never sent again (409).
+        The re-check's assignee sends readings with its taskId (no choice); once accepted it settles the work: sick
+        gives the SEND worker +2 and separates the cow; healthy gives the HOLD worker their 2 points back. Sent again
+        (taskId), the skin set taken before is kept as replaced. photos 1: the photo of where the cow was separated
+        still comes; the work is not handed in yet; the caller binds it to step 1 (POST /work-tasks/{id}/evidence-files)
+        and hands it in (POST /work-tasks/{id}/hand-in). Step 0 takes no photos (400): the skin set goes with the
+        readings. Urgent work rings the owners (HIGH) with a SICK check; normal
+        readings with a weak signal carry a WATCH check. Idempotent by Idempotency-Key; a retry with the same scans
+        answers the same work.
+      parameters:
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, maxLength: 128}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReadingsRequest'}
+      responses:
+        '201':
+          description: The work's spec, review state SUBMITTED
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SpecEnvelope'}
+  /work-tasks/readings/side-photos:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+    post:
+      operationId: photographSideForReadings
+      tags: [TaskAcceptance]
+      summary: A photo of one side of a cow, sent before its readings (they carry its id)
+      description: >-
+        Kept for a day for the readings that carry it, else let go with its file. Only its taker sees it until sent.
+        The same Idempotency-Key gives back the photo a retried request kept.
+      parameters:
+        - {name: Idempotency-Key, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image, cattleId, angle]
+              properties:
+                image: {type: string, format: binary, description: PNG or JPEG up to 5 MB}
+                cattleId: {type: string, format: uuid}
+                angle: {type: string, enum: [LEFT, FRONT, RIGHT, REAR]}
+      responses:
+        '201':
+          description: The side photo
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {$ref: '#/components/schemas/SidePhoto'}}
+        '400': {description: Not a PNG or JPEG, too large, or not a side}
+        '404': {description: No such active cow in the farm}
+        '503': {description: Image storage is unavailable}
+  /work-tasks/readings/side-photos/{id}:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    delete:
+      operationId: dropSidePhoto
+      tags: [TaskAcceptance]
+      summary: A side photo taken again before the readings are sent; its file is let go
+      responses:
+        '200': {description: Gone}
+        '404': {description: Not the caller's photo}
+        '409': {description: Sent with readings, it stays with them}
+  /reading-side-photos/{id}/image:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: w, in: query, required: false, schema: {type: integer, enum: [160, 480]}, description: A thumbnail of this long edge}
+    get:
+      operationId: sidePhotoImage
+      tags: [TaskAcceptance]
+      summary: A sent side photo, whole or as a thumbnail, for the owner and the people of its work
+      responses:
+        '200': {description: The image, content: {image/jpeg: {}, image/png: {}}}
+        '400': {description: An edge other than 160 or 480}
+        '404': {description: Not sent, or not the caller's to see}
+  /work-tasks/readings/triage:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+    post:
+      operationId: triageReadings
+      tags: [TaskAcceptance]
+      summary: What the server makes of readings before they are sent (nothing is saved)
+      description: >-
+        Same body as POST /work-tasks/readings. Strong signals: FEVER (from 39.5 °C), AI (LSD at 80% or more on the
+        surest photo), SIGN (a sign that pulls a cow out or is worth two points). Weak: WARM (39.2–39.4 °C), AI under
+        80%, SIGN (a light sign), OTHER_SIGN (typed signs, once), WEIGHT_DROP (more than 10 kg below the last weigh-in).
+        One strong or two weak make URGENT. Rate limited (60 a minute per member).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReadingsRequest'}
+      responses:
+        '200':
+          description: The urgency and its signals
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: {$ref: '#/components/schemas/ReadingsTriageResult'}
+  /worker-points:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+    get:
+      operationId: getWorkerPoints
+      tags: [TaskAcceptance]
+      summary: A month of the workers' points book
+      description: >-
+        An owner sees every active worker (zero when they have no line) and anyone with a line that month; a worker
+        sees only themselves. Lines are written by the owner's decisions and the late scan (−2 urgent work, −1 other
+        work past its time, once per work) and never changed; a correction is a line that reverses another.
+      parameters:
+        - {name: month, in: query, required: true, schema: {type: string, pattern: '^\d{4}-\d{2}$'}, description: 'yyyy-MM (400 otherwise)'}
+      responses:
+        '200':
+          description: The members and their lines, newest first
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: {type: array, items: {$ref: '#/components/schemas/MemberPoints'}}
+  /work-tasks/{id}/readings:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getWorkTaskReadings
+      tags: [TaskAcceptance]
+      summary: The readings (and skin scan) a work was handed in with, and where they stand
+      description: Any member of the farm. 404 when the work holds no readings.
+      responses:
+        '200':
+          description: The readings; a scan's image is GET /diagnoses/{id}/image
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {$ref: '#/components/schemas/Readings'}}
+  /cattle/{cattleId}/last-check:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - {name: cattleId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getCattleLastCheck
+      tags: [TaskAcceptance]
+      summary: A cow's last full check in its record, with its skin set
+      description: >-
+        Any member. The newest of the cow's accepted readings (READINGS) and the intake it came in by (INTAKE): when,
+        what was measured and its skin set. Readings not yet accepted are not the cow's (held), so they are not shown;
+        a side photo of accepted readings may be read by anyone of the farm. Null when the cow has no check in its
+        record, or is not of the farm.
+      responses:
+        '200':
+          description: The last check, or null
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {oneOf: [{$ref: '#/components/schemas/LastCheck'}, {type: 'null'}]}}
   /work-tasks/{id}/targets:
     parameters:
       - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
@@ -155,8 +421,8 @@ paths:
       tags: [TaskAcceptance]
       summary: The cows of work done animal by animal, in order, with what was recorded
       description: >-
-        Owner or assignee. When nobody named them, per-animal work (type target "Con") from a lot's plan lists the
-        lot's active cattle, and work from a case its cow, on first read. Empty for other work.
+        Owner or assignee. When nobody named them, per-animal work (type target "Con", and readings or herdcheck) from
+        a lot's plan lists the lot's active cattle, and work from a case its cow, on first read. Empty for other work.
       responses:
         '200':
           description: Cows in order
@@ -182,6 +448,39 @@ paths:
               properties: {cattleIds: {type: array, minItems: 1, maxItems: 500, items: {type: string, format: uuid}}}
       responses:
         '200': {description: Cows in order}
+  /work-tasks/{id}/targets/{cattleId}/photos:
+    post:
+      operationId: photographTarget
+      tags: [TaskAcceptance]
+      summary: The assignee photographs one cow of Tắm / Cắt móng (bath, hoof); the photos are that cow's and the cow is done
+      description: >-
+        Scanned photos (READY) of the task, taken now, bound to the task's photo step as this cow's. A cow is
+        photographed once (409 after); recording "ok" without a photo is refused (400). A cow that cannot be done is
+        skipped with why (POST …/targets/{cattleId}); skipped NOT_FOUND cows reach the owner as a MISSING warning.
+        The work is reviewed as its type says.
+      parameters:
+        - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: cattleId, in: path, required: true, schema: {type: string, format: uuid}}
+        - $ref: './openapi-core-v1.yaml#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [attachmentIds]
+              properties:
+                attachmentIds: {type: array, minItems: 1, maxItems: 3, items: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The task's spec, the photo step listing every photo so far
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SpecEnvelope'}
+        '400': {$ref: './openapi-core-v1.yaml#/components/responses/InvalidInput'}
+        '404': {$ref: './openapi-core-v1.yaml#/components/responses/NotFound'}
+        '409': {$ref: './openapi-core-v1.yaml#/components/responses/Conflict'}
   /work-tasks/{id}/targets/{cattleId}:
     parameters:
       - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
@@ -192,10 +491,12 @@ paths:
       tags: [TaskAcceptance]
       summary: The assignee records one cow, once, while the work is IN_PROGRESS and not handed in
       description: >-
-        Either items (one number per per-animal evidence index: temp, kg, num) or skipped (NOT_FOUND, SICK, OTHER).
-        A temperature becomes a health record of the cow at once (a fever opens its case like a report); a weight a
-        growth record. The task's per-animal evidence becomes the recorded values in cow order. 409 when the cow was
-        recorded already or the work is not under way; 404 for a cow not on the task.
+        Values work (target "Con", e.g. a sale's weigh slips): either items (one number per per-animal evidence index:
+        kg, num) or skipped (NOT_FOUND, SICK, OTHER); a weight becomes a growth record, and the task's per-animal
+        evidence becomes the recorded values in cow order. Work done cow by cow with each cow's own readings (readings,
+        herdcheck): no items; exactly ok (herdcheck only: looked over and fine) or skipped with a note (required); a
+        cow showing signs, or each cow of a lot's readings, is recorded by POST /work-tasks/readings with forTaskId
+        instead. 409 when the cow was recorded already or the work is not under way; 404 for a cow not on the task.
       parameters:
         - {name: Idempotency-Key, in: header, required: true, schema: {type: string, maxLength: 128}}
       requestBody:
@@ -207,6 +508,8 @@ paths:
               properties:
                 items: {type: array, maxItems: 12, items: {$ref: '#/components/schemas/Submitted'}}
                 skipped: {type: string, enum: [NOT_FOUND, SICK, OTHER]}
+                ok: {type: [boolean, 'null'], description: Kiểm tra đàn only - the cow looked over and fine}
+                note: {type: [string, 'null'], maxLength: 300, description: Why the cow was skipped (required with skipped on readings and herdcheck)}
       responses:
         '200':
           description: The task's spec
@@ -302,6 +605,33 @@ paths:
         '400': {$ref: './openapi-core-v1.yaml#/components/responses/InvalidInput'}
         '404': {$ref: './openapi-core-v1.yaml#/components/responses/NotFound'}
         '409': {description: The work is finished, cancelled or handed in}
+  /work-tasks/{id}/late-excuse:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: excuseWorkTaskLateness
+      tags: [TaskAcceptance]
+      summary: The owner excuses a work's lateness, with why
+      description: >-
+        Owner only, once per work (a storm, a cow calving, an emergency, earlier work that ran long, or another reason
+        written in the note). A late line already charged is given back by a LATE_EXCUSED line reversing it, counted on
+        the same day; the late scan no longer charges the work.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LateExcuseRequest'}
+      responses:
+        '200':
+          description: The spec with the excuse (review.lateExcuseReason/lateExcuseNote)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SpecEnvelope'}
+        '400': {$ref: './openapi-core-v1.yaml#/components/responses/InvalidInput'}
+        '403': {$ref: './openapi-core-v1.yaml#/components/responses/Forbidden'}
+        '404': {$ref: './openapi-core-v1.yaml#/components/responses/NotFound'}
+        '409': {description: The work's lateness is already excused}
   /work-tasks/{id}/evidence-files:
     parameters:
       - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
@@ -313,8 +643,8 @@ paths:
       description: >-
         Photos are WORK_TASK_EVIDENCE uploads for this task (see openapi-attachments-v1.yaml) that the scan marked
         READY. Only the assignee, only while PLANNED or IN_PROGRESS and not handed in, only on a 'cam' step. The
-        step's submitted value becomes the ids of every photo bound to it, so it counts towards requiredDone; a bound
-        photo cannot be removed.
+        step's submitted value becomes the ids of every photo bound to it, so it counts towards requiredDone; a photo
+        is taken off with DELETE /work-tasks/{id}/evidence-files/{attachmentId} while the work is open.
       parameters:
         - $ref: './openapi-core-v1.yaml#/components/parameters/IdempotencyKey'
       requestBody:
@@ -346,6 +676,28 @@ paths:
                   - type: object
                     properties: {data: {type: array, items: {$ref: '#/components/schemas/StepPhotos'}}}
         '404': {$ref: './openapi-core-v1.yaml#/components/responses/NotFound'}
+  /work-tasks/{id}/evidence-files/{attachmentId}:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: attachmentId, in: path, required: true, schema: {type: string, format: uuid}}
+    delete:
+      operationId: unbindWorkTaskPhoto
+      tags: [TaskAcceptance]
+      summary: The assignee takes a photo off its step while the work is open
+      description: >-
+        Only the assignee, only while PLANNED or IN_PROGRESS and not handed in (SUBMITTED or ACCEPTED). The step keeps
+        its other photos; with none left it is not turned in. The file is let go (DELETE_PENDING; the attachment worker
+        deletes the object and frees its capacity). A cow's photo on work done cow by cow (bath, hoof) puts that cow
+        back to do.
+      responses:
+        '200':
+          description: The spec without the photo
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SpecEnvelope'}
+        '404': {$ref: './openapi-core-v1.yaml#/components/responses/NotFound'}
+        '409': {description: The work is finished, cancelled or handed in}
   /work-task-reviews:
     parameters:
       - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
@@ -386,6 +738,571 @@ paths:
                   - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
                   - type: object
                     properties: {data: {$ref: '#/components/schemas/Day'}}
+  /care-plans/hand-out:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+    post:
+      operationId: handOutCarePlans
+      tags: [TaskAcceptance]
+      summary: Owner hands the lots' plans out to their keepers for the coming days
+      description: >-
+        Each plan item of a lot with keepers on its day becomes one work task for the primary keeper, shared with the
+        other (the other leads when the primary is busy then). Items already handed out, called off, or whose time has
+        passed are left alone; an item neither keeper is free for stays for the owner. The web asks when the day's
+        work opens; naming keepers and applying a plan hand out the next week by themselves.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [from, days]
+              properties:
+                from: {type: string, format: date}
+                days: {type: integer, minimum: 1, maximum: 14}
+      responses:
+        '200':
+          description: How many items were handed out, and how many are left for the owner
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {$ref: '#/components/schemas/HandOut'}}
+        '403': {description: Not the farm owner}
+  /production-batches/{id}/keepers:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: listLotKeepers
+      tags: [TaskAcceptance]
+      summary: A lot's keepers over time (người phụ trách), oldest first
+      responses:
+        '200':
+          description: Every keeper row, each with its days
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {type: array, items: {$ref: '#/components/schemas/Keeper'}}}
+        '404': {description: No such lot in the farm}
+    put:
+      operationId: setLotKeepers
+      tags: [TaskAcceptance]
+      summary: Owner names the lot's one or two keepers from a date (today or later)
+      description: >-
+        The first is the primary. Rows from that date on are replaced and the earlier ones end the day before. The lot's
+        handed-out work from that date, not started yet, moves to the new keepers, and the next week is handed out.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [membershipIds, fromDate]
+              properties:
+                membershipIds: {type: array, minItems: 1, maxItems: 2, items: {type: string, format: uuid}, description: The farm's active field workers; the primary first}
+                fromDate: {type: string, format: date}
+      responses:
+        '200':
+          description: The lot's keepers after the change
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {type: array, items: {$ref: '#/components/schemas/Keeper'}}}
+        '400': {description: More than two, not the farm's active field workers, a name twice, or a day gone by}
+        '403': {description: Not the farm owner}
+        '404': {description: No such lot in the farm}
+  /intake-orders:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - $ref: './openapi-core-v1.yaml#/components/parameters/IdempotencyKey'
+    post:
+      operationId: giveIntakeOrder
+      tags: [TaskAcceptance]
+      summary: Owner gives an intake (nhập bò) as one work task, one line per cow
+      description: >-
+        The task "Nhập N bò <breed>" (type intake, review verify) goes to the assignee, shared with an optional second
+        field worker. One line per cow, 1 to 50 in all: earTagCodes are free tags of the stock, held for it (ISSUING) until
+        its cows join the herd or it is called off; ownTagCodes are tags cows arrive with whose numbers are known (stored in
+        capitals; 409 when the farm already has the number as a tag or a cow, or another open intake brings it);
+        ownTagsUnknown counts cows whose tags are read off them on arrival (earTagCode null until then; the work cannot be
+        handed in while one is missing). A cow's own tag joins the stock when the intake is accepted. The cows go into the barn named (not an isolation barn; it needs a free place for each): into its
+        running lot, or a new lot "<breed> · dd/MM" when it stands empty. The people doing it record each cow (PUT
+        lines/{position}) and scan its skin; accepting the handed-in work brings the cows into the herd.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [breed, ageMonths, barnId, pricePerHead, scheduledAt, busyUntil, assignedMembershipId]
+              properties:
+                breed: {type: string, maxLength: 100}
+                careTemplateId: {type: [string, 'null'], format: uuid, description: A LOT care method; started on a new lot}
+                ageMonths: {type: integer, minimum: 0, maximum: 240, description: About how old the cows are}
+                earTagCodes: {type: array, maxItems: 50, items: {type: string, maxLength: 80}, description: Free tags of the stock}
+                ownTagCodes: {type: array, maxItems: 50, items: {type: string, maxLength: 80, pattern: '^\s*[A-Za-z0-9][A-Za-z0-9-]*\s*$'}, description: Tags cows arrive with, numbers known}
+                ownTagsUnknown: {type: integer, minimum: 0, maximum: 50, description: Cows arriving with tags read on arrival}
+                barnId: {type: string, format: uuid, description: The barn the cows go into (a lot's barn, not isolation)}
+                source: {type: [string, 'null'], maxLength: 200}
+                pricePerHead: {type: number, minimum: 0, maximum: 999999999999.99, description: "What one cow costs, 0 for cows given free: each cow's purchase price, counted in the lot's profit"}
+                sex: {type: [string, 'null'], enum: [MALE, FEMALE, null]}
+                scheduledAt: {type: string, description: Local business date-time}
+                busyUntil: {type: string, description: Local business date-time}
+                dueAt: {type: [string, 'null'], description: Local business date-time; busyUntil when absent}
+                assignedMembershipId: {type: string, format: uuid}
+                helperMembershipIds: {type: array, maxItems: 1, items: {type: string, format: uuid}}
+                note: {type: [string, 'null'], maxLength: 500}
+      responses:
+        '201':
+          description: The intake with its lines
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {$ref: '#/components/schemas/IntakeOrder'}}
+        '400': {description: A tag twice, an unknown method, an isolation or unknown barn, or the second person not another field worker}
+        '403': {description: Not the farm owner}
+        '409': {description: A tag that is not free in the stock, the barn without room for them, or the assignee is busy then}
+  /work-tasks/{id}/intake:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getTaskIntake
+      tags: [TaskAcceptance]
+      summary: The intake of a task (the owner, or the people doing it)
+      responses:
+        '200':
+          description: The intake with its lines
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {$ref: '#/components/schemas/IntakeOrder'}}
+        '404': {description: Not an intake, or not this person's task}
+  /work-tasks/{id}/intake/documents:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: listIntakeDocuments
+      tags: [TaskAcceptance]
+      summary: The intake's purchase papers still kept (the people doing it, or an owner)
+      responses:
+        '200':
+          description: Papers, in the order kept
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {type: array, items: {$ref: '#/components/schemas/LotDocument'}}}
+        '404': {description: Not an intake, or not this person's}
+    post:
+      operationId: keepIntakeDocument
+      tags: [TaskAcceptance]
+      summary: One doing a started intake keeps a purchase paper whole (tủ hồ sơ của lô)
+      description: >-
+        A name, its kind and its pages in order: LOT_DOCUMENT uploads for this task the scan marked READY (see
+        openapi-attachments-v1.yaml), 1 to 20, each kept once and never changed. An intake keeps 20 papers at most. Once
+        the owner accepts the intake its papers are the lot's (GET /production-batches/{lot}/documents).
+      parameters:
+        - {name: Idempotency-Key, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LotDocumentRequest'}
+      responses:
+        '201':
+          description: The paper kept
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {$ref: '#/components/schemas/LotDocument'}}
+        '400': {description: No page, more than 20, a page twice, a blank name or an unknown kind}
+        '404': {description: Not an intake, or the caller is not doing it}
+        '409': {description: Not started or handed in, a page not scanned or kept already, or 20 papers kept}
+  /work-tasks/{id}/intake/documents/{documentId}/pages:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: documentId, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: addIntakeDocumentPages
+      tags: [TaskAcceptance]
+      summary: Pages forgotten, put after the paper's others (20 pages at most)
+      parameters:
+        - {name: Idempotency-Key, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [attachmentIds]
+              properties:
+                attachmentIds: {type: array, minItems: 1, maxItems: 20, items: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The paper with its pages
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {$ref: '#/components/schemas/LotDocument'}}
+        '404': {description: No such paper kept with this intake, or the caller is not doing it}
+  /work-tasks/{id}/intake/documents/{documentId}:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: documentId, in: path, required: true, schema: {type: string, format: uuid}}
+    delete:
+      operationId: setAsideIntakeDocument
+      tags: [TaskAcceptance]
+      summary: A paper set aside while the intake is open
+      description: Kept for the record (who, when), out of the intake's papers and never the lot's; its pages stay as kept.
+      responses:
+        '200':
+          description: The papers still kept
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {type: array, items: {$ref: '#/components/schemas/LotDocument'}}}
+        '404': {description: No such paper kept with this intake, or the caller is not doing it}
+        '409': {description: Not started or handed in}
+  /production-batches/{lot}/documents:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - {name: lot, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: listLotDocuments
+      tags: [TaskAcceptance]
+      summary: Owner, the lot's papers (tủ hồ sơ), from the intakes accepted into it
+      responses:
+        '200':
+          description: Papers, in the order kept
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {type: array, items: {$ref: '#/components/schemas/LotDocument'}}}
+        '403': {description: Not the farm's owner}
+  /lot-documents/{documentId}:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - {name: documentId, in: path, required: true, schema: {type: string, format: uuid}}
+    patch:
+      operationId: renameLotDocument
+      tags: [TaskAcceptance]
+      summary: Owner, a paper renamed (who and when are kept)
+      parameters:
+        - {name: Idempotency-Key, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: {type: string, minLength: 1, maxLength: 120}
+      responses:
+        '200':
+          description: The paper renamed
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {$ref: '#/components/schemas/LotDocument'}}
+        '403': {description: Not the farm's owner}
+        '404': {description: No such paper kept}
+  /work-tasks/{id}/intake/lines/{position}:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: position, in: path, required: true, schema: {type: integer, minimum: 0}}
+    put:
+      operationId: recordIntakeLine
+      tags: [TaskAcceptance]
+      summary: The people doing a started intake record one cow (again, until it is handed in)
+      description: >-
+        Its weight and temperature, healthy or the signs it shows (codes of GET /health-signs and up to five typed ones the
+        list lacks), and its barn: the order's (barnId omitted) or an isolation barn for a cow that is not well.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/IntakeLineRecord'}
+      responses:
+        '200':
+          description: The line as recorded
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {$ref: '#/components/schemas/IntakeLine'}}
+        '400': {description: Signs on a healthy cow, none on one that is not, an unknown sign, or a barn other than the order's or isolation}
+        '404': {description: Not this person's intake, or no such line}
+        '409': {description: The work is not started, or handed in}
+  /work-tasks/{id}/intake/lines/{position}/scans:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: position, in: path, required: true, schema: {type: integer, minimum: 0}}
+    post:
+      operationId: scanIntakeCow
+      tags: [TaskAcceptance]
+      summary: An AI close-up of the cow's skin (its skin set has two; every cow needs its whole set before handing in)
+      description: >-
+        Taken from the farm's vision allowance like a diagnosis preview; two close-ups a cow (409). One the AI suspects
+        of LSD (any confidence) is then placed on a side photo (PUT …/scans/{scanId}/place) before the work is handed
+        in; one it reads healthy is a sign of health and is never placed (V201). Idempotency-Key "YYYY-MM:uuid" (a bare
+        uuid is taken as this month's) gives back the scan a retried request made.
+      parameters:
+        - {name: Idempotency-Key, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image: {type: string, format: binary, description: PNG or JPEG up to 5 MB}
+      responses:
+        '201':
+          description: The scan
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {$ref: '#/components/schemas/IntakeScan'}}
+        '400': {description: Not a PNG or JPEG, too large, or not an image the model reads}
+        '404': {description: Not this person's intake, or no such line}
+        '403': {description: The farm's plan has no AI vision (FEATURE_NOT_INCLUDED)}
+        '409': {description: The work is not started or handed in, the cow has two close-ups, or the month's vision allowance is used up (AI_USAGE_LIMIT_EXCEEDED)}
+        '503': {description: The image model or storage is unavailable}
+  /work-tasks/{id}/intake/lines/{position}/scans/{scanId}/place:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: position, in: path, required: true, schema: {type: integer, minimum: 0}}
+      - {name: scanId, in: path, required: true, schema: {type: string, format: uuid}}
+    put:
+      operationId: placeIntakeCloseUp
+      tags: [TaskAcceptance]
+      summary: Where on the cow a close-up the AI suspects was taken (again, while the work is open)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [side, pinX, pinY]
+              properties:
+                side: {type: string, enum: [LEFT, FRONT, RIGHT, REAR], description: A side already photographed}
+                pinX: {type: number, minimum: 0, maximum: 1, description: Where on that photo, from its left edge}
+                pinY: {type: number, minimum: 0, maximum: 1, description: Where on that photo, from its top edge}
+      responses:
+        '200':
+          description: The close-up, placed
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {$ref: '#/components/schemas/IntakeScan'}}
+        '400': {description: Not a side, a side not photographed, or a spot off the photo}
+        '404': {description: Not this person's intake, no such line, or no such close-up on it}
+        '409': {description: The AI read it healthy (never placed), or the work is not started or handed in}
+  /work-tasks/{id}/intake/lines/{position}/photos:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: position, in: path, required: true, schema: {type: integer, minimum: 0}}
+    post:
+      operationId: photographIntakeCow
+      tags: [TaskAcceptance]
+      summary: A plain photo of one side of the whole cow, kept as taken (not scanned, not metered), once a side
+      description: >-
+        The same Idempotency-Key gives back the photo a retried request kept. A side photo holding a close-up is taken
+        off only after its close-ups (DELETE …/scans/{scanId} answers 409).
+      parameters:
+        - {name: Idempotency-Key, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image, angle]
+              properties:
+                image: {type: string, format: binary, description: PNG or JPEG up to 5 MB}
+                angle: {type: string, enum: [LEFT, FRONT, RIGHT, REAR]}
+      responses:
+        '201':
+          description: The photo (kind PHOTO)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {$ref: '#/components/schemas/IntakeScan'}}
+        '400': {description: Not a PNG or JPEG, too large, or not a side}
+        '404': {description: Not this person's intake, or no such line}
+        '409': {description: The work is not started or handed in, or that side is photographed}
+        '503': {description: Image storage is unavailable}
+  /work-tasks/{id}/intake/lines/{position}/triage:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: position, in: path, required: true, schema: {type: integer, minimum: 0}}
+    post:
+      operationId: triageIntakeCow
+      tags: [TaskAcceptance]
+      summary: The signs of illness the server sees in a cow of the intake as the worker types; nothing is saved
+      description: >-
+        Judged as "Cập nhật thông số" is (POST /work-tasks/readings/triage), with the cow's AI scans and no weight before
+        its intake: fever or warm, an AI scan suspecting LSD, a sign. Any signal locks Khoẻ (PUT …/lines/{position}).
+        The people doing the work, while it is started and open (409 otherwise); 400 for an unknown sign.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                temperature: {type: [number, 'null'], minimum: 30, maximum: 45}
+                signs: {type: array, maxItems: 12, items: {type: string}}
+                otherSigns: {type: array, maxItems: 5, items: {type: string, maxLength: 60}}
+      responses:
+        '200':
+          description: What the server sees
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: {type: boolean}
+                  code: {type: string}
+                  message: {type: string}
+                  data: {$ref: '#/components/schemas/ReadingsTriageResult'}
+  /work-tasks/{id}/intake/lines/{position}/tag:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: position, in: path, required: true, schema: {type: integer, minimum: 0}}
+    put:
+      operationId: setIntakeCowTag
+      tags: [TaskAcceptance]
+      summary: The tag of a cow left to arrive with its own (tagOpen), while the work is open
+      description: >-
+        ON_COW: the number read off the cow, stored in capitals, new to the farm (not a tag of its stock nor a cow it has or
+        had) and to the intakes; STOCK: a free tag of the stock given to a cow that came without one.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source, code]
+              properties:
+                source: {type: string, enum: [ON_COW, STOCK]}
+                code: {type: string, maxLength: 80, pattern: '^\s*[A-Za-z0-9][A-Za-z0-9-]*\s*$'}
+      responses:
+        '200':
+          description: The cow's line
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {$ref: '#/components/schemas/IntakeLine'}}
+        '400': {description: Not a tag code}
+        '404': {description: Not this person's intake, or no such line}
+        '409': {description: The owner gave this cow its tag, the work is not open, or the tag is taken (farm, intake or stock)}
+  /work-tasks/{id}/intake/lines/{position}/scans/{scanId}:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: position, in: path, required: true, schema: {type: integer, minimum: 0}}
+      - {name: scanId, in: path, required: true, schema: {type: string, format: uuid}}
+    delete:
+      operationId: removeIntakeScan
+      tags: [TaskAcceptance]
+      summary: A skin photo (AI scan or plain) taken by mistake, while the work is open
+      responses:
+        '200': {description: Removed}
+        '404': {description: No such scan of this cow}
+        '409': {description: The work is not started, or handed in}
+  /intake-scans/{id}/image:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: intakeScanImage
+      tags: [TaskAcceptance]
+      summary: A scan's photo (the owner and the people doing the intake; anyone of the farm once the cow is in the herd)
+      responses:
+        '200':
+          description: The image
+          content:
+            image/jpeg: {schema: {type: string, format: binary}}
+            image/png: {schema: {type: string, format: binary}}
+        '404': {description: No such scan, or not visible to this person}
+  /cattle/{id}/intake-record:
+    parameters:
+      - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: cattleIntakeRecord
+      tags: [TaskAcceptance]
+      summary: How a cow came into the herd by an intake, with its skin scans
+      responses:
+        '200':
+          description: Its intake record
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {$ref: '#/components/schemas/CattleIntake'}}
+        '404': {description: The cow did not come in by an intake}
   /care-plans/day/assign:
     parameters:
       - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
@@ -496,7 +1413,7 @@ components:
         ids: {type: array, minItems: 1, maxItems: 50, items: {type: string, format: uuid}}
         membershipId: {type: string, format: uuid}
         at: {type: string, format: date-time, example: '2026-11-14T09:00:00'}
-    EvidenceKind: {type: string, enum: [cam, vid, doc, num, kg, temp, tag, ok]}
+    EvidenceKind: {type: string, enum: [cam, vid, doc, num, kg, temp, tag, ok, trough], description: 'trough: the feeding trough, value LEFT (Còn, feed left) or EMPTY (Hết, eaten up)'}
     ReviewLevel: {type: string, enum: [auto, light, verify, strict], description: 'auto tự qua, light duyệt nhanh, verify đối soát, strict bắt buộc duyệt'}
     Evidence:
       type: object
@@ -514,7 +1431,7 @@ components:
         color: {type: string}
     TaskType:
       type: object
-      required: [key, group, name, target, reviewLevel, evidence]
+      required: [key, group, name, target, reviewLevel, evidence, subject]
       properties:
         key: {type: string}
         group: {type: string}
@@ -522,6 +1439,12 @@ components:
         target: {type: string, description: What it is done to (Chuồng, Con, Lô / con…)}
         reviewLevel: {$ref: '#/components/schemas/ReviewLevel'}
         evidence: {type: array, items: {$ref: '#/components/schemas/Evidence'}}
+        subject:
+          type: string
+          enum: [cow, site, stock]
+          description: >-
+            The task sheet's group. cow — work on the lot's cows, counted by them (Bò); site — a barn or area checklist that
+            never counts cows (Cơ sở vật chất); stock — the store, outside a lot's plan.
     Catalog:
       type: object
       required: [groups, types, evidenceKinds, reviewLevels]
@@ -541,6 +1464,157 @@ components:
         durationMinutes: {type: integer, minimum: 5, maximum: 480}
         items: {type: array, maxItems: 12, items: {$ref: '#/components/schemas/Submitted'}}
         cattleIds: {type: array, maxItems: 500, items: {type: string, format: uuid}}
+    ReadingsRequest:
+      type: object
+      description: A full check of the cow (V197); POST /work-tasks/readings/triage takes the same body partly filled.
+      required: [cattleId, temperature, weightKg, closeUps, sidePhotoIds]
+      properties:
+        cattleId: {type: string, format: uuid}
+        temperature: {type: [number, 'null'], minimum: 35, maximum: 42, description: '°C, one decimal'}
+        weightKg: {type: [number, 'null'], exclusiveMinimum: 0, maximum: 1999}
+        signs: {type: array, maxItems: 20, items: {type: string}, description: Codes from GET /health-signs}
+        otherSigns: {type: array, maxItems: 10, items: {type: string, maxLength: 80}, description: Signs typed by the worker}
+        healthy:
+          type: [boolean, 'null']
+          enum: [true, null]
+          description: "The worker's Khoẻ: true only when the server sees no sign of illness (POST /work-tasks/readings/triage answers no signals; 400 with any: fever or warm, a skin the AI suspects, weight lost, a sign). With signals it is left out and they are the condition (not healthy, V198). false is refused (400). Neither Khoẻ nor a signal: 400."
+        note: {type: [string, 'null'], maxLength: 500}
+        closeUps:
+          type: [array, 'null']
+          maxItems: 2
+          description: "The caller's two AI scans of this cow's skin up close; one the AI suspects placed on a side photo, one it reads healthy not (the triage reads the scans taken so far, places not needed)"
+          items: {$ref: '#/components/schemas/CloseUp'}
+        sidePhotoIds: {type: [array, 'null'], maxItems: 4, items: {type: string, format: uuid}, description: "The caller's photos of the cow's four sides (POST /work-tasks/readings/side-photos), one a side"}
+        taskId: {type: [string, 'null'], format: uuid, description: The returned readings work these are sent again for, or the re-check given}
+        forTaskId:
+          type: [string, 'null']
+          format: uuid
+          description: >-
+            Work given for some cows or a lot (readings, herdcheck), IN_PROGRESS and the caller's, that lists this cow
+            not yet recorded: the readings are a ticket of their own (reviewed on their own) and the cow's row of that
+            work points at it. Not with taskId (400); 409 when the work is not under way or the cow was recorded; 404
+            for a cow not on it.
+        choice: {type: [string, 'null'], enum: [SEND, HOLD, null], description: Required for urgent readings}
+        reason: {type: [string, 'null'], maxLength: 500, description: Why urgent readings are held (required with HOLD)}
+        photos: {type: [integer, 'null'], minimum: 0, maximum: 1, description: "1 when the photo of where the cow was separated still comes (step 1) before hand-in"}
+        separation:
+          description: >-
+            Required with SEND: where the worker took the cow before sending. MOVED into toBarnId (an isolation barn
+            with room, or an empty barn with no animal and no lot; the cow keeps its lot) or IN_PLACE. 400 for any other
+            barn or the one it stands in; 409 when the barn is full or inactive. Ignored when the cow stands in an
+            isolation barn already.
+          type: [object, 'null']
+          required: [mode]
+          properties:
+            mode: {type: string, enum: [MOVED, IN_PLACE]}
+            toBarnId: {type: [string, 'null'], format: uuid, description: Required with MOVED}
+    ReadingsTriageResult:
+      type: object
+      required: [urgency, signals]
+      properties:
+        urgency: {type: string, enum: [NORMAL, URGENT]}
+        signals: {type: array, items: {$ref: '#/components/schemas/ReadingSignal'}}
+    ReadingSignal:
+      type: object
+      required: [key, strength, value]
+      properties:
+        key: {type: string, enum: [FEVER, WARM, AI, SIGN, OTHER_SIGN, WEIGHT_DROP]}
+        strength: {type: string, enum: [STRONG, WEAK]}
+        value: {type: string, description: 'The temperature, the AI percent, the sign code, how many typed signs or the kg dropped'}
+    MemberPoints:
+      type: object
+      required: [membershipId, name, total, lines]
+      properties:
+        membershipId: {type: string, format: uuid}
+        name: {type: string}
+        total: {type: integer}
+        lines: {type: array, items: {$ref: '#/components/schemas/PointLine'}}
+    PointLine:
+      type: object
+      required: [id, kind, points, reason, workTaskId, taskTitle, day, at]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {type: string, enum: [READINGS_OK, URGENT_CONFIRMED, RECHECK_CONFIRMED, HELD_WRONG, HELD_REVERSED, LATE_URGENT, LATE_NORMAL, LATE_EXCUSED]}
+        points: {type: integer, minimum: -2, maximum: 2}
+        reason: {type: string}
+        workTaskId: {type: string, format: uuid}
+        taskTitle: {type: string}
+        cattleCode: {type: [string, 'null']}
+        day: {type: string, format: date}
+        at: {type: string, format: date-time}
+        reversesId: {type: [string, 'null'], format: uuid}
+    Readings:
+      type: object
+      required: [cattleId, cattleCode, signs, signLabels, otherSigns, state]
+      properties:
+        cattleId: {type: string, format: uuid}
+        cattleCode: {type: string}
+        temperature: {type: [number, 'null']}
+        weightKg: {type: [number, 'null']}
+        lastWeightKg: {type: [number, 'null'], description: The cow's weight before these readings (last weigh-in, else intake)}
+        healthy: {type: [boolean, 'null'], description: 'true Khoẻ (no sign of illness), false not healthy (signs ticked, or signals the server saw), null not assessed (readings before V197)'}
+        signs: {type: array, items: {type: string}}
+        signLabels: {type: array, items: {type: string}}
+        otherSigns: {type: array, items: {type: string}}
+        note: {type: [string, 'null']}
+        measuredAt: {type: [string, 'null'], description: Farm-local date-time the readings were sent}
+        state: {type: string, enum: [PENDING, ACCEPTED, REJECTED]}
+        scan:
+          oneOf:
+            - $ref: '#/components/schemas/SkinScan'
+            - type: 'null'
+        urgency: {type: string, enum: [NORMAL, URGENT]}
+        signals: {type: array, items: {$ref: '#/components/schemas/ReadingSignal'}}
+        choice: {type: [string, 'null'], enum: [SEND, HOLD, null]}
+        reason: {type: [string, 'null']}
+        scans: {type: array, items: {$ref: '#/components/schemas/SkinScan'}, description: Every scan handed in, sets replaced included; scan is the worst}
+        sides: {type: array, items: {$ref: '#/components/schemas/SidePhoto'}, description: 'The skin set as it stands: one photo a side, LEFT, FRONT, RIGHT, REAR (GET /reading-side-photos/{id}/image)'}
+        recheckOf: {type: [string, 'null'], format: uuid, description: The work this re-check settles}
+        recheckTaskId: {type: [string, 'null'], format: uuid, description: The re-check handed out for this work}
+        recheckOutcome: {type: [string, 'null'], enum: [SICK, HEALTHY, null]}
+        separated:
+          description: >-
+            Urgent readings sent at once: where the cow was taken, MOVED into barnName or IN_PLACE; null when it stayed
+            put (already in an isolation barn) or the readings were not sent at once. The photo of the cow there is the
+            readings' second photo step ("Ảnh tách bò").
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [mode, barnName]
+              properties:
+                mode: {type: string, enum: [MOVED, IN_PLACE]}
+                barnName: {type: [string, 'null']}
+    SkinScan:
+      type: object
+      required: [id, cattleId, cattleCode, label, diseaseName, confidence, analyzedAt, state]
+      properties:
+        id: {type: string, format: uuid, description: The diagnosis record}
+        cattleId: {type: string, format: uuid}
+        cattleCode: {type: string}
+        label: {type: string, enum: [LSD, HEALTHY]}
+        diseaseName: {type: string}
+        confidence: {type: number, description: Model confidence 0-100; not a clinical probability}
+        analyzedAt: {type: string, format: date-time}
+        state: {type: string, enum: [PENDING, ACCEPTED, REJECTED], description: 'PENDING: with the owner; ACCEPTED: in the cow''s record'}
+        side: {type: [string, 'null'], enum: [LEFT, FRONT, RIGHT, REAR, null], description: The side photo the close-up is pinned on; null for scans before sets}
+        pinX: {type: [number, 'null'], minimum: 0, maximum: 1}
+        pinY: {type: [number, 'null'], minimum: 0, maximum: 1}
+    CloseUp:
+      type: object
+      required: [previewId]
+      properties:
+        previewId: {type: string, format: uuid}
+        side: {type: [string, 'null'], enum: [LEFT, FRONT, RIGHT, REAR, null], description: Where a close-up the AI suspects was taken (required for it when the readings are sent; none for one read healthy)}
+        pinX: {type: [number, 'null'], minimum: 0, maximum: 1}
+        pinY: {type: [number, 'null'], minimum: 0, maximum: 1}
+    SidePhoto:
+      type: object
+      required: [id, cattleId, angle, takenAt]
+      properties:
+        id: {type: string, format: uuid}
+        cattleId: {type: string, format: uuid}
+        angle: {type: string, enum: [LEFT, FRONT, RIGHT, REAR]}
+        takenAt: {type: string, description: Local business date-time}
     Target:
       type: object
       required: [cattleId, code, position, results]
@@ -553,6 +1627,42 @@ components:
         doneAt: {type: [string, 'null']}
         lastWeightKg: {type: [number, 'null'], description: Latest weigh-in, else the intake weight}
         lastTemperature: {type: [number, 'null']}
+        barnId: {type: [string, 'null'], format: uuid, description: The barn the cow stands in now (a move's source until the owner accepts)}
+        barnName: {type: [string, 'null']}
+        ok: {type: boolean, description: Kiểm tra đàn - looked over and fine}
+        readingsTaskId: {type: [string, 'null'], format: uuid, description: The cow's own readings ticket sent for this work}
+        note: {type: [string, 'null'], description: Why the cow was skipped}
+        boardedAt: {type: [string, 'null'], description: "A sale run (Cân & giao bò) - when the cow went on the truck: its readings showed nothing wrong. A cow showing signs is held back (no time)."}
+    WorkLink:
+      type: object
+      required: [workTaskId]
+      properties:
+        workTaskId: {type: string, format: uuid}
+        partOfTaskId: {type: [string, 'null'], format: uuid}
+        lotId: {type: [string, 'null'], format: uuid}
+        taskType: {type: [string, 'null'], description: The work's type key (null for work without a spec)}
+    LastCheck:
+      type: object
+      required: [source, at, shots]
+      properties:
+        source: {type: string, enum: [READINGS, INTAKE]}
+        at: {type: string, description: Local business date-time of the check}
+        temperature: {type: [number, 'null']}
+        weightKg: {type: [number, 'null']}
+        shots:
+          type: array
+          description: The four sides (LEFT, FRONT, RIGHT, REAR) then the AI close-ups
+          items: {$ref: '#/components/schemas/Shot'}
+        healthy: {type: [boolean, 'null'], description: "Tình trạng of that check: healthy, else showing signs; null when not said"}
+    Shot:
+      type: object
+      required: [kind, imagePath]
+      properties:
+        kind: {type: string, enum: [SIDE, AI]}
+        angle: {type: [string, 'null'], enum: [LEFT, FRONT, RIGHT, REAR, null]}
+        label: {type: [string, 'null'], enum: [LSD, HEALTHY, null], description: What the AI read of a close-up}
+        confidence: {type: [number, 'null'], description: The AI's confidence in percent}
+        imagePath: {type: string, description: 'Read with the token: /reading-side-photos/{id}/image, /diagnoses/{id}/image or /intake-scans/{id}/image (w= for a thumbnail)'}
     Submitted:
       type: object
       required: [index, value]
@@ -584,6 +1694,25 @@ components:
             A feeding handed out from a lot's plan: its ration in bags, by half a bag (kg/con x head in the lot's barn /
             bag kg; a bag is the feed's own unit when it is counted in bags, else 25 kg). Null otherwise.
         planDate: {type: [string, 'null'], format: date, description: "The day of a lot's or a case's plan the task was handed out for; left undone it is missed on that day, not moved. Null for work given on its own"}
+        toBarnId: {type: [string, 'null'], format: uuid, description: A move's target barn}
+        helperMembershipIds: {type: array, items: {type: string, format: uuid}, description: 'The lot''s other keeper the task is shared with: they see it and may start, record and hand it in like the assignee; it is done once'}
+        medicationId: {type: [string, 'null'], format: uuid, description: "The drug a Tiêm phòng / Tẩy giun given on its own names; null for other work and for a lot plan's (its drug is the plan item's)"}
+    PendingMove:
+      type: object
+      required: [workTaskId, cattleId, cattleCode, toBarnId, toBarnName]
+      description: >-
+        A cow walked to another barn by handed-in work that waits for the owner. The worker's app shows it in toBarn;
+        the herd record keeps it in fromBarn until the owner accepts, and a refusal leaves it there.
+      properties:
+        workTaskId: {type: string, format: uuid}
+        cattleId: {type: string, format: uuid}
+        cattleCode: {type: string}
+        fromBarnId: {type: [string, 'null'], format: uuid}
+        fromBarnName: {type: [string, 'null']}
+        toBarnId: {type: string, format: uuid}
+        toBarnName: {type: string}
+        handedInAt: {type: [string, 'null'], description: Local business date-time}
+        handedInBy: {type: [string, 'null'], description: The assignee as the farm names them}
     Review:
       type: object
       required: [state]
@@ -600,6 +1729,18 @@ components:
         blockedReason: {type: [string, 'null'], enum: [MISSING_SUPPLY, NO_CATTLE, EQUIPMENT, OTHER, null]}
         blockedNote: {type: [string, 'null']}
         blockedAt: {type: [string, 'null'], format: date-time}
+        lateExcuseReason:
+          type: [string, 'null']
+          enum: [WEATHER, CALVING, EMERGENCY, EARLIER_WORK, OTHER, null]
+          description: The owner excused the work's lateness (POST /work-tasks/{id}/late-excuse).
+        lateExcuseNote: {type: [string, 'null']}
+    LateExcuseRequest:
+      type: object
+      required: [reason]
+      additionalProperties: false
+      properties:
+        reason: {type: string, enum: [WEATHER, CALVING, EMERGENCY, EARLIER_WORK, OTHER]}
+        note: {type: [string, 'null'], maxLength: 300, description: Required when the reason is OTHER}
     BlockedRequest:
       type: object
       required: [reason]
@@ -616,10 +1757,14 @@ components:
         attachmentIds: {type: array, minItems: 1, maxItems: 5, items: {type: string, format: uuid}}
     StepPhotos:
       type: object
-      required: [index, files]
+      required: [index, files, cows]
       properties:
         index: {type: integer}
         files: {type: array, items: {$ref: './openapi-attachments-v1.yaml#/components/schemas/FileSummary'}}
+        cows:
+          type: object
+          description: Work done cow by cow (bath, hoof) - each photo's attachment id to the ear tag of the cow it was taken of; empty otherwise
+          additionalProperties: {type: string}
     ReviewRequest:
       type: object
       required: [decision]
@@ -662,13 +1807,14 @@ components:
       properties:
         key:
           type: string
-          enum: [BAGS, RATION, PHOTO_REUSE, PACE, RANDOM]
+          enum: [RATION, PHOTO_REUSE, RANDOM, SICK, WATCH]
           description: >-
-            BAGS open bags in the barn + bags taken - bags poured (below zero FAIL, over one bag WARN); RATION bags
-            poured against the lot's ration by half a bag (half off WARN, one or more FAIL); PHOTO_REUSE a photo
-            identical to an earlier one or the trough before identical to after (FAIL); PACE the after photo less than
-            2 minutes after the before photo (FAIL); RANDOM about one feeding in ten is kept for the owner (WARN).
-            BAGS and RATION need a feeding handed out from a lot's plan.
+            RATION the whole bags poured against the suggestion (the lot's ration × its cows, with the bags its appetite
+            added or took off): as suggested PASS, otherwise WARN with the worker's reason; PHOTO_REUSE the trough and
+            bags photos identical, or a photo sent before (FAIL); RANDOM about one feeding in ten is kept for the owner
+            (WARN); SICK urgent readings, with the worker's choice (WARN, the owners are rung); WATCH normal readings with
+            one weak signal (WARN).
+            RATION needs a feeding handed out from a lot's plan.
         result: {type: string, enum: [PASS, WARN, FAIL]}
         detail: {type: string, description: A line for the owner, in Vietnamese}
     SpecEnvelope:
@@ -676,6 +1822,152 @@ components:
         - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
         - type: object
           properties: {data: {$ref: '#/components/schemas/Spec'}}
+    LotDocumentRequest:
+      type: object
+      required: [name, kind, attachmentIds]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 120}
+        kind: {type: string, enum: [INVOICE, CONTRACT, QUARANTINE, OTHER]}
+        attachmentIds: {type: array, minItems: 1, maxItems: 20, items: {type: string, format: uuid}}
+    LotDocument:
+      type: object
+      description: >-
+        A purchase paper: kind INVOICE (hoá đơn), CONTRACT (hợp đồng), QUARANTINE (giấy kiểm dịch), OTHER. lotId is the lot
+        whose papers it is once the intake is accepted, null before. Its pages in order, each read at its downloadPath.
+      required: [id, name, kind, intakeTaskId, lotId, createdBy, createdAt, pages]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        kind: {type: string, enum: [INVOICE, CONTRACT, QUARANTINE, OTHER]}
+        intakeTaskId: {type: string, format: uuid}
+        lotId: {type: [string, 'null'], format: uuid}
+        createdBy: {type: string, description: Who kept it, by their name on the farm.}
+        createdAt: {type: string, format: date-time}
+        pages:
+          type: array
+          items:
+            type: object
+            required: [attachmentId, position, downloadPath]
+            properties:
+              attachmentId: {type: string, format: uuid}
+              position: {type: integer, minimum: 0, maximum: 19}
+              downloadPath: {type: string}
+    IntakeOrder:
+      type: object
+      required: [id, workTaskId, breed, createdAt, barns, lines]
+      properties:
+        id: {type: string, format: uuid}
+        workTaskId: {type: string, format: uuid}
+        breed: {type: string}
+        careTemplateId: {type: [string, 'null'], format: uuid}
+        careTemplateName: {type: [string, 'null']}
+        barnId: {type: [string, 'null'], format: uuid}
+        barnName: {type: [string, 'null']}
+        lotId: {type: [string, 'null'], format: uuid, description: The barn's running lot the cows join}
+        lotName: {type: [string, 'null']}
+        newLotName: {type: [string, 'null'], description: The lot accepting starts when the barn stands empty}
+        ageMonths: {type: [integer, 'null']}
+        source: {type: [string, 'null']}
+        pricePerHead: {type: [number, 'null']}
+        sex: {type: [string, 'null'], enum: [MALE, FEMALE, null]}
+        note: {type: [string, 'null']}
+        createdAt: {type: string, format: date-time}
+        barns: {type: array, description: The order's barn then the isolation barns a cow may go into, items: {$ref: '#/components/schemas/IntakeBarnOption'}}
+        lines: {type: array, items: {$ref: '#/components/schemas/IntakeLine'}}
+    IntakeBarnOption:
+      type: object
+      required: [id, name, isolation, free]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        isolation: {type: boolean}
+        free: {type: integer, description: Free places now}
+    IntakeLineRecord:
+      type: object
+      required: [weightKg, temperature, healthy]
+      properties:
+        weightKg: {type: number, minimum: 20, maximum: 2000}
+        temperature: {type: number, minimum: 30, maximum: 45}
+        healthy: {type: boolean, description: "true Khoẻ, only when the server sees no sign of illness (400 with any); false not healthy, with signs or with the signals the server sees (fever or warm, an AI scan suspecting LSD; V199). false with neither: 400"}
+        signs: {type: array, maxItems: 12, items: {type: string}, description: Codes of GET /health-signs; none when healthy}
+        otherSigns: {type: array, maxItems: 5, items: {type: string, maxLength: 60}, description: Signs the list lacks, typed}
+        barnId: {type: [string, 'null'], format: uuid, description: The order's barn when omitted, else an isolation barn}
+    IntakeScan:
+      type: object
+      description: "One photo of a cow's skin set (V200): a plain photo of one side (angle), or an AI close-up pinned on a side photo (side, pinX, pinY); photos taken before sets have neither"
+      required: [id, kind, reasons, takenAt]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {type: string, enum: [AI, PHOTO], description: 'AI: scanned by the model and metered; PHOTO: a plain photo kept as taken'}
+        label: {type: [string, 'null'], enum: [LSD, HEALTHY, null], description: "The image's label, not a diagnosis; HEALTHY rules out no other disease; null for a plain photo"}
+        confidence: {type: [number, 'null'], minimum: 0, maximum: 100, description: "The model's confidence in the image, not a probability of disease; null for a plain photo"}
+        needsReview: {type: [boolean, 'null'], description: null for a plain photo}
+        reasons:
+          type: array
+          description: Quality and screening reasons the comment is built from, in contract order
+          items: {type: string, enum: [LOW_CONFIDENCE, LOW_RESOLUTION, BLUR_SUSPECTED, UNDEREXPOSURE_SUSPECTED, OVEREXPOSURE_SUSPECTED, POLICY_UNAVAILABLE, INPUT_SCOPE_NOT_VERIFIED, IMAGE_QUALITY_REVIEW, RESULT_REQUIRES_REVIEW, SUSPECTED_LSD, OTHER_DISEASES_NOT_EXCLUDED]}
+        takenAt: {type: string, description: Local business date-time}
+        angle: {type: [string, 'null'], enum: [LEFT, FRONT, RIGHT, REAR, null], description: The side a plain photo shows}
+        side: {type: [string, 'null'], enum: [LEFT, FRONT, RIGHT, REAR, null], description: The side photo an AI close-up is pinned on}
+        pinX: {type: [number, 'null'], minimum: 0, maximum: 1}
+        pinY: {type: [number, 'null'], minimum: 0, maximum: 1}
+    IntakeLine:
+      type: object
+      required: [position, tagSource, tagOpen, signs, otherSigns, isolation, scans, signals]
+      properties:
+        position: {type: integer}
+        earTagCode: {type: [string, 'null'], description: null for a cow whose own tag is read on arrival}
+        tagSource: {type: string, enum: [STOCK, ON_COW], description: 'STOCK: a tag of the stock held for it; ON_COW: the tag it arrives with'}
+        tagOpen: {type: boolean, description: The owner left this cow to arrive with its own tag; the people receiving it set it (PUT …/tag)}
+        weightKg: {type: [number, 'null']}
+        temperature: {type: [number, 'null']}
+        healthy: {type: [boolean, 'null'], description: "null until recorded (and again once an AI scan added or removed no longer bears the condition out); false with the signs it shows or the signals"}
+        signs: {type: array, items: {type: string}}
+        otherSigns: {type: array, items: {type: string}}
+        barnId: {type: [string, 'null'], format: uuid}
+        barnName: {type: [string, 'null']}
+        isolation: {type: boolean, description: Recorded into an isolation barn}
+        recordedAt: {type: [string, 'null']}
+        recordedBy: {type: [string, 'null'], format: uuid}
+        recordedByName: {type: [string, 'null']}
+        cattleId: {type: [string, 'null'], format: uuid, description: The cow registered from this line once the owner accepts}
+        scans: {type: array, items: {$ref: '#/components/schemas/IntakeScan'}}
+        signals:
+          type: array
+          description: The signs of illness the server sees in the cow (V199), worked out again when its temperature, signs or AI scans change
+          items: {$ref: '#/components/schemas/ReadingSignal'}
+    CattleIntake:
+      type: object
+      required: [cattleId, workTaskId, breed, signs, otherSigns, scans]
+      properties:
+        cattleId: {type: string, format: uuid}
+        workTaskId: {type: string, format: uuid}
+        entryDate: {type: [string, 'null'], format: date}
+        breed: {type: string}
+        weightKg: {type: [number, 'null']}
+        temperature: {type: [number, 'null']}
+        healthy: {type: [boolean, 'null']}
+        signs: {type: array, items: {type: string}}
+        otherSigns: {type: array, items: {type: string}}
+        barnName: {type: [string, 'null']}
+        recordedAt: {type: [string, 'null']}
+        recordedByName: {type: [string, 'null']}
+        scans: {type: array, items: {$ref: '#/components/schemas/IntakeScan'}}
+    Keeper:
+      type: object
+      required: [membershipId, role, fromDate]
+      properties:
+        membershipId: {type: string, format: uuid}
+        role: {type: string, enum: [PRIMARY, HELPER]}
+        fromDate: {type: string, format: date}
+        toDate: {type: [string, 'null'], format: date, description: Last day; null while they keep the lot}
+    HandOut:
+      type: object
+      required: [handedOut, moved, leftForOwner]
+      properties:
+        handedOut: {type: integer}
+        moved: {type: integer}
+        leftForOwner: {type: integer}
     DayItem:
       type: object
       required: [productionBatchId, lotName, day, lengthDays, slot, kind, title, time, durationMinutes, heads, barnIds, taskType, reviewLevel, evidence]
@@ -703,6 +1995,7 @@ components:
         assignedMembershipId: {type: [string, 'null'], format: uuid}
         status: {type: [string, 'null'], enum: [PLANNED, IN_PROGRESS, COMPLETED, null]}
         heldCodes: {type: array, items: {type: string}, description: 'A vaccine: the lot''s cows left out because their case is open (they get it as a catch-up)'}
+        helperMembershipIds: {type: array, items: {type: string, format: uuid}, description: 'Handed out to a lot''s two keepers: the other keeper, who sees and may do the shared task (done once)'}
     Day:
       type: object
       required: [date, items]
