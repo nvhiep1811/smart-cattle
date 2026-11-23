@@ -61,6 +61,23 @@ export const giveCaseReturn = (
     idempotencyKey,
   });
 
+/**
+ * Owner: hand out culling the cow of a case closed as culled (strict: the vet's record and photos). The cow leaves the
+ * farm only when the owner accepts the handed-in work.
+ */
+export const giveCaseCull = (
+  farmId: string,
+  id: string,
+  body: { at: string; membershipId: string },
+  idempotencyKey: string,
+) =>
+  apiRequest<CaseDetail>(`/health-cases/${id}/cull`, {
+    method: 'POST',
+    farmId,
+    body,
+    idempotencyKey,
+  });
+
 /** The signs a report picks (and a treatment protocol fits), in display order. */
 /** Every treated cow's plan tasks on a date, for Việc hôm nay (owner). */
 export const listTreatmentWork = (farmId: string, date: string) =>
@@ -68,6 +85,12 @@ export const listTreatmentWork = (farmId: string, date: string) =>
 
 export const listHealthSigns = (farmId: string) =>
   apiRequest<HealthSign[]>('/health-signs', { farmId });
+
+/** Owner: a sign put on the farm's list; with an intake, its cows that showed the typed sign take the listed one. */
+export const addHealthSign = (
+  farmId: string,
+  body: { label: string; contagious: boolean; intakeTaskId?: string | null },
+) => apiRequest<HealthSign>('/health-signs', { method: 'POST', farmId, body });
 
 /** Open cases (waiting for a decision first) or the latest 100 closed ones. */
 export const listHealthCases = (farmId: string, view: CaseView) =>

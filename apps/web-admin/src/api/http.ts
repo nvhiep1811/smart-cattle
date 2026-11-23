@@ -12,13 +12,16 @@ export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
   readonly serverMessage: string;
+  /** What the server sent along with the error (a time clash names the work it clashes with). */
+  readonly data: unknown;
 
-  constructor(status: number, code: string, serverMessage: string) {
+  constructor(status: number, code: string, serverMessage: string, data?: unknown) {
     super(errorMessage(code, status));
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
     this.serverMessage = serverMessage;
+    this.data = data ?? null;
   }
 }
 
@@ -60,6 +63,7 @@ export const unwrapResponse = async <T>(response: Response): Promise<T> => {
       response.status,
       body?.code ?? 'UNKNOWN_ERROR',
       body?.message ?? response.statusText,
+      body?.data,
     );
   }
   return body.data;

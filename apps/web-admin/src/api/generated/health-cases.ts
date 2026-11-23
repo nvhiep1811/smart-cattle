@@ -36,11 +36,15 @@ export interface paths {
     };
     /**
      * The signs a report can pick, with their points (any member)
-     * @description Triage of a report (server-side, also shown by the field app before sending): a contagious or urgent sign, 40 °C or more, or 3 points → PULL out now (may be separated at once); 2 points or 39.5–39.9 °C (1 point) → WATCH; the rest → NOTE.
+     * @description The built-in signs, then the farm's own (codes F_XXXXXXXX, one point, or contagious and urgent). Triage of a report (server-side, also shown by the field app before sending): a contagious or urgent sign, 40 °C or more, or 3 points → PULL out now (may be separated at once); 2 points or 39.5–39.9 °C (1 point) → WATCH; the rest → NOTE.
      */
     get: operations['listHealthSigns'];
     put?: never;
-    post?: never;
+    /**
+     * Owner puts a sign on the farm's list (one a worker typed at an intake)
+     * @description The same words as a sign on the list give that sign back. With intakeTaskId, the cows of that intake (not yet in the herd) that showed the typed sign show the listed one instead.
+     */
+    post: operations['addHealthSign'];
     delete?: never;
     options?: never;
     head?: never;
@@ -229,9 +233,34 @@ export interface paths {
     put?: never;
     /**
      * Hand out walking a recovered cow back from isolation (owner)
-     * @description Only for a CLOSED case that ended RECOVERED or NOT_SICK (or was closed before the book, no outcome) whose cow stands in an isolation barn. The cow goes back to its lot's barn (homeBarnId) when it has one, else to any barn not for isolation. A "move" work task (ear tag as evidence) goes to the person; the cow is moved only when that task is handed in, and not if its case reopened meanwhile. The case's log gets RETURN, then RETURNED.
+     * @description Only for a CLOSED case that ended RECOVERED or NOT_SICK (or was closed before the book, no outcome) whose cow stands in an isolation barn. The cow goes back to its lot's barn (homeBarnId) when it has one, else to any barn not for isolation. A "move" work task (ear tag as evidence) goes to the person; the cow is moved only when the owner accepts the handed-in task (at the time it was handed in), and not if its case reopened meanwhile. The case's log gets RETURN, then RETURNED.
      */
     post: operations['giveCaseReturn'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/health-cases/{id}/cull': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Hand out culling the cow of a case closed as culled (owner)
+     * @description Only for a CLOSED case with outcome CULLED whose cow is still on the farm. A "cull" work task (strict review: the vet's record and photos) goes to the person. The cow stays on the farm until the owner accepts the handed-in work; it then leaves (exit type CULL, out of its barn and lot) at the time the work was handed in. A returned task changes nothing. The case's log gets CULL, then EXITED.
+     */
+    post: operations['giveCaseCull'];
     delete?: never;
     options?: never;
     head?: never;
@@ -333,6 +362,34 @@ export interface components {
       /** @description Local date-time the walk back is planned */
       returnAt?: string | null;
       returnAssignee?: string | null;
+      /**
+       * @description The walk back's review state; SUBMITTED waits for the owner
+       * @enum {string|null}
+       */
+      returnReview?: 'OPEN' | 'SUBMITTED' | 'RETURNED' | 'ACCEPTED' | null;
+      /**
+       * Format: uuid
+       * @description The latest live task culling the cow of a case closed as CULLED
+       */
+      cullTaskId?: string | null;
+      /** @enum {string|null} */
+      cullStatus?: 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED' | null;
+      /** @description Local date-time the culling is planned */
+      cullAt?: string | null;
+      cullAssignee?: string | null;
+      /** @enum {string|null} */
+      cullReview?: 'OPEN' | 'SUBMITTED' | 'RETURNED' | 'ACCEPTED' | null;
+      /** @description The cow has left the farm (culled */
+      exited?: boolean;
+      /** @description "Cập nhật thông số" showing any sign of illness (strong or weak, sent at once, held or plain) opened or joined the case and the owner has not decided it yet; the book marks it until then. Accepting it moves the case on to MONITORING (đang xử lý), except held readings the owner agrees were a false alarm, which close it as NOT_SICK; refused plain readings close it as NOT_SICK with the owner's note. Before anything is in the record, lastAt, lastTemperature and lastSymptoms are those of the readings waiting. Taking the case up (WATCH, TREAT) accepts the readings waiting, as Đạt; any other decision is refused (409) while they wait, and every decision while the worker held one (awaitingHeld): those are answered on the readings. */
+      awaiting: boolean;
+      /**
+       * Format: uuid
+       * @description The latest readings waiting on the case.
+       */
+      awaitingTaskId: string | null;
+      /** @description One of the readings waiting was held by the worker (Không gửi). */
+      awaitingHeld: boolean;
     };
     PlanItem: {
       slot: string;
@@ -427,7 +484,10 @@ export interface components {
     };
     Entry: {
       at: string;
-      /** @enum {string} */
+      /**
+       * @description READINGS: "Cập nhật thông số" waiting for the owner put in the case; its note says what was seen.
+       * @enum {string}
+       */
       kind:
         | 'REPORT'
         | 'TREATMENT'
@@ -443,7 +503,10 @@ export interface components {
         | 'DIAGNOSIS'
         | 'SEPARATED'
         | 'RETURN'
-        | 'RETURNED';
+        | 'RETURNED'
+        | 'CULL'
+        | 'EXITED'
+        | 'READINGS';
       /** @description REPORT: symptoms; TREATMENT: drug or condition */
       title?: string | null;
       /** @description REPORT: follow-up and note; TREATMENT: dosage and result; events: note */
@@ -464,6 +527,8 @@ export interface components {
     CaseDetail: {
       summary: components['schemas']['CaseSummary'];
       log: components['schemas']['Entry'][];
+      /** @description The case's "Cập nhật thông số" work, newest first: those that put it in the book or joined it, and those taken of the cow while it was open; not refused ones. GET /work-tasks/{id}/readings reads each whole. */
+      readings: string[];
     };
     CaseDetailEnvelope: components['schemas']['ApiResponse'] & {
       data?: components['schemas']['CaseDetail'];
@@ -596,6 +661,58 @@ export interface operations {
             data?: components['schemas']['Sign'][];
           };
         };
+      };
+    };
+  };
+  addHealthSign: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          label: string;
+          /**
+           * @description Spreads
+           * @default false
+           */
+          contagious?: boolean;
+          /** Format: uuid */
+          intakeTaskId?: string | null;
+        };
+      };
+    };
+    responses: {
+      /** @description The sign */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['Sign'];
+          };
+        };
+      };
+      /** @description Not the farm owner */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No cow of that intake shows this sign */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
     };
   };
@@ -912,6 +1029,61 @@ export interface operations {
         content?: never;
       };
       /** @description The case is open or ended otherwise, the cow is not in isolation, the barn is not in use, or it is handed out already */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  giveCaseCull: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /**
+           * @description Local date-time without offset
+           * @example 2026-11-10T14:00:00
+           */
+          at: string;
+          /** Format: uuid */
+          membershipId: string;
+        };
+      };
+    };
+    responses: {
+      /** @description The case with its culling task */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['CaseDetail'];
+          };
+        };
+      };
+      /** @description Not the farm's owner */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The case is not closed as culled, the cow has left, or culling is handed out already */
       409: {
         headers: {
           [name: string]: unknown;

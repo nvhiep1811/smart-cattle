@@ -36,12 +36,6 @@ export const listAllCattle = (farmId: string) => allPages<Cattle>('/cattle', far
 export const listProductionBatches = (farmId: string) =>
   allPages<ProductionBatch>('/production-batches', farmId);
 
-export type NewCattle = components['schemas']['CreateCattleRequest'];
-
-/** Owner only. Registers an animal with its intake (and optionally its barn and lot) in one command. */
-export const createCattle = (farmId: string, body: NewCattle, idempotencyKey: string) =>
-  apiRequest<Cattle>('/cattle', { method: 'POST', farmId, body, idempotencyKey });
-
 type HistoryPage = NonNullable<components['schemas']['HistoryPageEnvelope']['data']>;
 export type HistoryEvent = NonNullable<HistoryPage['items']>[number];
 export type IntakeRecord = components['schemas']['IntakeRecord'];

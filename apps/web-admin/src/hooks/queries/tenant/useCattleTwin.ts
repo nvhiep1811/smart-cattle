@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { usePhoto } from '@/hooks/usePhoto';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   fetchScanImage,
@@ -22,41 +22,15 @@ export const useCattleTwin = (id: string) => {
     queryKey: twinKeys.one(farmId, id),
     queryFn: () => getCattleTwin(farmId, id),
     enabled: !!farmId && !!id,
-    refetchInterval: 60_000,
+    refetchInterval: 15_000,
   });
 };
 
-/** Object URL of a scan photo; revoked when the scan changes or the view unmounts. */
-export const useScanImage = (scanId: string | null) => {
+/** A scan photo (whole, or a thumbnail of a long edge), kept for the session (hooks/usePhoto). */
+export const useScanImage = (scanId: string | null, edge?: 160 | 480) => {
   const farmId = useFarmId();
-  const [state, setState] = useState<{ id: string; url: string | null; failed: boolean } | null>(
-    null,
-  );
-  useEffect(() => {
-    if (!scanId || !farmId) return;
-    let live = true;
-    let url: string | null = null;
-    fetchScanImage(farmId, scanId).then(
-      (u) => {
-        url = u;
-        if (live) setState({ id: scanId, url: u, failed: false });
-        else URL.revokeObjectURL(u);
-      },
-      () => {
-        if (live) setState({ id: scanId, url: null, failed: true });
-      },
-    );
-    return () => {
-      live = false;
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [farmId, scanId]);
-  const current = state?.id === scanId ? state : null;
-  return {
-    url: current?.url ?? null,
-    failed: current?.failed ?? false,
-    loading: !!scanId && !current,
-  };
+  const key = scanId && farmId ? `${farmId}|diagnosis|${scanId}|${edge ?? 'full'}` : null;
+  return usePhoto(key, () => fetchScanImage(farmId!, scanId!, edge));
 };
 
 const useRefresh = (id: string) => {

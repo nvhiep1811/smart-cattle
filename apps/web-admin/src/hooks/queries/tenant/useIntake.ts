@@ -1,0 +1,68 @@
+import { usePhoto } from '@/hooks/usePhoto';
+import { useQuery } from '@tanstack/react-query';
+import { ApiError } from '@/api/http';
+import { fetchIntakeScanImage, getCattleIntake, getTaskIntake } from '@/api/tenant/intake';
+import { listProductionBatches } from '@/api/tenant/herd';
+import { useFarmSession } from '@/hooks/useFarmSession';
+
+// Keys start with 'tenant' so switching farm drops them (FarmSessionContext.selectFarm). The task's intake sits under
+// 'day-work' so a review decision refreshes it with the day.
+export const intakeKeys = {
+  task: (farmId: string, taskId: string) =>
+    ['tenant', 'day-work', farmId, 'intake', taskId] as const,
+  cattle: (farmId: string, cattleId: string) =>
+    ['tenant', 'cattle-intake', farmId, cattleId] as const,
+  lots: (farmId: string) => ['tenant', 'running-lots', farmId] as const,
+};
+
+const useFarmId = () => useFarmSession().currentFarmId ?? '';
+
+/** The intake of a task, with each cow's record and scans. */
+export const useTaskIntake = (taskId: string | null | undefined) => {
+  const farmId = useFarmId();
+  return useQuery({
+    queryKey: intakeKeys.task(farmId, taskId ?? ''),
+    queryFn: () => getTaskIntake(farmId, taskId!),
+    enabled: !!farmId && !!taskId,
+  });
+};
+
+/** How a cow came in: null when it came in another way (typed in, or before intakes). */
+export const useCattleIntake = (cattleId: string | null | undefined) => {
+  const farmId = useFarmId();
+  return useQuery({
+    queryKey: intakeKeys.cattle(farmId, cattleId ?? ''),
+    queryFn: async () => {
+      try {
+        return await getCattleIntake(farmId, cattleId!);
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 404) return null;
+        throw e;
+      }
+    },
+    enabled: !!farmId && !!cattleId,
+    staleTime: 60_000,
+  });
+};
+
+/** The running lot of each barn, by barn id (an intake into a barn joins its lot). */
+export const useRunningLots = () => {
+  const farmId = useFarmId();
+  return useQuery({
+    queryKey: intakeKeys.lots(farmId),
+    queryFn: async () =>
+      new Map(
+        (await listProductionBatches(farmId))
+          .filter((l) => l.status === 'ACTIVE' && l.barnId)
+          .map((l) => [l.barnId as string, l] as const),
+      ),
+    enabled: !!farmId,
+  });
+};
+
+/** An intake scan's photo (whole, or a thumbnail of a long edge), kept for the session (hooks/usePhoto). */
+export const useIntakeScanImage = (scanId: string | null, edge?: 160 | 480) => {
+  const farmId = useFarmId();
+  const key = scanId && farmId ? `${farmId}|intake|${scanId}|${edge ?? 'full'}` : null;
+  return usePhoto(key, () => fetchIntakeScanImage(farmId!, scanId!, edge));
+};

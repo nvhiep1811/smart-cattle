@@ -55,7 +55,7 @@ export interface paths {
       cookie?: never;
     };
     get?: never;
-    /** @description Replaces all selected items, preserving IDs for retained/re-added cattle. Empty array removes all selections. Omitted cattle are internally REMOVED. */
+    /** @description Replaces all selected items, preserving IDs for retained/re-added cattle. Empty array removes all selections. Omitted cattle are internally REMOVED. 409 while the ticket's Cân & giao bò is handed out (PLANNED or IN_PROGRESS): call it off first. */
     put: operations['replaceSalePlanItems'];
     post?: never;
     delete?: never;
@@ -77,7 +77,29 @@ export interface paths {
     };
     get?: never;
     put?: never;
+    /** @description Only while nothing is delivered (409 otherwise: close it). Its run not decided yet is called off with the reason, even when handed in; cows already on the truck keep their readings for the owner's usual review. */
     post: operations['cancelSalePlan'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/sale-plans/{id}/close': {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id': components['parameters']['Farm'];
+      };
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** @description Đóng phiếu, only when partly delivered: cows not delivered leave it, it completes, and its run not decided yet is called off as on cancel. */
+    post: operations['closeSalePlan'];
     delete?: never;
     options?: never;
     head?: never;
@@ -100,9 +122,98 @@ export interface paths {
     put?: never;
     /**
      * Owner hands the plan's weighing to a worker
-     * @description One work task (type sell) naming the plan's cows still to sell: the worker checks each ear tag and weighs it on the field app (one weight a cow, kept as a weigh-in too; a weigh-slip photo is optional). The owner then sells at those weights through /sale-transactions. One weighing at a time per plan (409); a cancelled one can be handed out again.
+     * @description Cân & giao bò: one work task (type sell) naming the ticket's cows still to sell, done cow by cow on the field app. Each cow gets its full readings (POST /work-tasks/readings with forTaskId). A cow whose readings show nothing goes on the truck at that time (Target.boardedAt). A cow showing signs is held back, its readings going the usual way. A cow may be kept back (skipped OTHER) or not found (NOT_FOUND). Once handed in, the run waits for the owner, who confirms the delivery (POST /sale-plans/{id}/deliveries) or sends it back to be done again (POST /work-tasks/{id}/review RETURN). Without a membershipId it goes to the lot's keeper on that day (400 when none). Without at, it starts at the ticket's pickupAt. A run whose buyer's day ends with it not done is excused on its own (lateExcuseReason BUYER_LATE, the owner told once). One run at a time per ticket (409); a cancelled one can be handed out again.
      */
     post: operations['giveSalePlanWeighTask'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/sale-plans/delivery': {
+    parameters: {
+      query: {
+        workTaskId: string;
+      };
+      header: {
+        'X-Farm-Id': components['parameters']['Farm'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    /** Owner finds the delivery a Cân & giao bò run belongs to (Duyệt kết quả); 404 when the task is no ticket's run */
+    get: operations['getSalePlanDeliveryOfTask'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/sale-plans/candidates': {
+    parameters: {
+      query: {
+        productionBatchId: string;
+        /** @description The buyer's time (local business time) */
+        at: string;
+      };
+      header: {
+        'X-Farm-Id': components['parameters']['Farm'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    /** Owner lists a lot's cows for a new ticket, each with its withdrawal clearance at the buyer's time */
+    get: operations['listSalePlanCandidates'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/sale-plans/{id}/delivery': {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id': components['parameters']['Farm'];
+      };
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    /** Owner sees the ticket's Cân & giao bò, each cow with its full readings and the tạm tính */
+    get: operations['getSalePlanDelivery'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/sale-plans/{id}/deliveries': {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id': components['parameters']['Farm'];
+      };
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Xác nhận đã giao
+     * @description One transaction, in this order. 1) Every boarded cow is checked for withdrawal at its boarding time; one blocked cow stops it all (409, nothing written). 2) Their readings are accepted into each cow's record, as the worker's, at the time measured, and the run completes. 3) One sale at each cow's accepted weight × its price (else the ticket's), each cow sold at the time it boarded (the sale's soldAt is the last of them), buyer = the ticket's. 4) Cows not delivered leave the ticket, which completes, unless keepRest keeps them for a later run. 409 when the run is not handed in or the version changed; 400 when no cow boarded or a boarded cow has no price.
+     */
+    post: operations['deliverSalePlan'];
     delete?: never;
     options?: never;
     head?: never;
@@ -114,13 +225,84 @@ export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
     WeighRequest: {
-      /** Format: uuid */
-      membershipId: string;
+      /**
+       * Format: uuid
+       * @description Who does it; left out
+       */
+      membershipId?: string | null;
       /**
        * Format: date-time
+       * @description When the weighing starts (local business time). Left out, it starts at the ticket's pickupAt; 400 when the ticket has none.
        * @example 2026-11-11T06:00:00
        */
-      at: string;
+      at?: string;
+    };
+    DeliverRequest: {
+      expectedVersion: number;
+      /** @description Keep the cows not delivered on the ticket for a later run */
+      keepRest?: boolean | null;
+      note?: string | null;
+    };
+    Clearance: {
+      safe: boolean;
+      /** @enum {string|null} */
+      reasonCode?:
+        | 'WITHDRAWAL_PERIOD_ACTIVE'
+        | 'WITHDRAWAL_PERIOD_UNKNOWN'
+        | 'ACTIVE_TREATMENT_INCOMPLETE'
+        | null;
+      /** @description When the withdrawal ends (local business time) */
+      clearAt?: string | null;
+    };
+    Candidate: {
+      /** Format: uuid */
+      cattleId: string;
+      code: string;
+      clearance: components['schemas']['Clearance'];
+    };
+    DeliveryCow: {
+      /** Format: uuid */
+      cattleId: string;
+      code: string;
+      /** Format: uuid */
+      salePlanItemId: string;
+      /** @enum {string} */
+      outcome: 'SOLD' | 'LEFT' | 'BOARDED' | 'HELD' | 'KEPT' | 'NOT_FOUND';
+      boardedAt?: string | null;
+      /** @description Why the cow was kept back or not found */
+      note?: string | null;
+      /** Format: uuid */
+      readingsTaskId?: string | null;
+      /** @description The cow's full readings as GET /work-tasks/{id}/readings gives them (task-acceptance Readings) */
+      readings?: {
+        [key: string]: unknown;
+      } | null;
+      pricePerKg?: number | null;
+      /** @description Tạm tính of a boarded cow - its readings' weight × price */
+      amount?: number | null;
+      clearance?: components['schemas']['Clearance'] | null;
+    };
+    Delivery: {
+      /** Format: uuid */
+      salePlanId: string;
+      /** @enum {string} */
+      planStatus: 'PLANNED' | 'PARTIALLY_SOLD' | 'COMPLETED' | 'CANCELLED';
+      planVersion: number;
+      buyer?: string | null;
+      pricePerKg?: number | null;
+      pickupAt?: string | null;
+      /** Format: uuid */
+      workTaskId?: string | null;
+      workStatus?: string | null;
+      /** @enum {string|null} */
+      reviewState?: 'OPEN' | 'SUBMITTED' | 'RETURNED' | 'ACCEPTED' | null;
+      handedInAt?: string | null;
+      /** @description Khách chưa tới - the buyer's day ended with the run not done */
+      buyerLate: boolean;
+      cows: components['schemas']['DeliveryCow'][];
+      boarded: number;
+      totalWeightKg: number;
+      totalAmount: number;
     };
     WeighTask: {
       /** Format: uuid */
@@ -154,8 +336,17 @@ export interface components {
       expectedSaleDate: string;
       selectionCriteria?: string | null;
       note?: string | null;
-      /** @description Cattle IDs must be unique within this array. */
+      /** @description Cattle IDs must be unique within this array. The cows must stand in one lot (400 otherwise); a lot has at most one open ticket (409 when another PLANNED / PARTIALLY_SOLD ticket is for it). */
       items: components['schemas']['ItemRequest'][];
+      /** @description Người mua (lái buôn). */
+      buyer?: string | null;
+      /** @description Giá/kg đã deal; a cow without its own expectedPricePerKg takes it. Money is only recorded. */
+      pricePerKg?: number | null;
+      /**
+       * Format: date-time
+       * @description Giờ khách tới lấy (local business time). On update, the weighing not started moves with it (409 while it is under way).
+       */
+      pickupAt?: string | null;
     };
     UpdateRequest: {
       /** Format: int64 */
@@ -165,14 +356,30 @@ export interface components {
       expectedSaleDate: string;
       selectionCriteria?: string | null;
       note?: string | null;
+      /** @description Người mua (lái buôn). */
+      buyer?: string | null;
+      /** @description Giá/kg đã deal; a cow without its own expectedPricePerKg takes it. Money is only recorded. */
+      pricePerKg?: number | null;
+      /**
+       * Format: date-time
+       * @description Giờ khách tới lấy (local business time). On update, the weighing not started moves with it (409 while it is under way).
+       */
+      pickupAt?: string | null;
     };
     ReplaceItemsRequest: {
       /** Format: int64 */
       expectedVersion: number;
-      /** @description Cattle IDs must be unique within this array. */
+      /** @description Cattle IDs must be unique within this array. The cows must stand in one lot (400 otherwise); a lot has at most one open ticket (409 when another PLANNED / PARTIALLY_SOLD ticket is for it). */
       items: components['schemas']['ItemRequest'][];
     };
+    /** @description Only a ticket with nothing delivered is cancelled (409 when PARTIALLY_SOLD: close it). Its weighing not handed in is called off. */
     CancelRequest: {
+      /** Format: int64 */
+      expectedVersion: number;
+      reason: string;
+    };
+    /** @description Đóng phiếu: a PARTIALLY_SOLD ticket ends (COMPLETED); its cows not delivered leave it and its weighing not handed in is called off. 409 for any other status. */
+    CloseRequest: {
       /** Format: int64 */
       expectedVersion: number;
       reason: string;
@@ -202,6 +409,20 @@ export interface components {
       cancelledBy?: string | null;
       /** Format: date-time */
       cancelledAt?: string | null;
+      /**
+       * Format: uuid
+       * @description The one lot the ticket's cows come from.
+       */
+      productionBatchId?: string | null;
+      /** @description Người mua (lái buôn). */
+      buyer?: string | null;
+      /** @description Giá/kg đã deal; a cow without its own expectedPricePerKg takes it. Money is only recorded. */
+      pricePerKg?: number | null;
+      /**
+       * Format: date-time
+       * @description Giờ khách tới lấy (local business time). On update, the weighing not started moves with it (409 while it is under way).
+       */
+      pickupAt?: string | null;
     };
     Item: {
       /** Format: uuid */
@@ -431,6 +652,29 @@ export interface operations {
       default: components['responses']['Error'];
     };
   };
+  closeSalePlan: {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id': components['parameters']['Farm'];
+        /** @description Same user/farm/method/path/key and body replays original snapshot after authorization; different body is 409. */
+        'Idempotency-Key': components['parameters']['Key'];
+      };
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CloseRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['Plan'];
+      default: components['responses']['Error'];
+    };
+  };
   getSalePlanWeighTask: {
     parameters: {
       query?: never;
@@ -491,6 +735,134 @@ export interface operations {
             code?: string;
             message?: string;
             data?: components['schemas']['WeighTask'];
+          };
+        };
+      };
+      default: components['responses']['Error'];
+    };
+  };
+  getSalePlanDeliveryOfTask: {
+    parameters: {
+      query: {
+        workTaskId: string;
+      };
+      header: {
+        'X-Farm-Id': components['parameters']['Farm'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The delivery as it stands */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            success?: boolean;
+            code?: string;
+            message?: string;
+            data?: components['schemas']['Delivery'];
+          };
+        };
+      };
+      default: components['responses']['Error'];
+    };
+  };
+  listSalePlanCandidates: {
+    parameters: {
+      query: {
+        productionBatchId: string;
+        /** @description The buyer's time (local business time) */
+        at: string;
+      };
+      header: {
+        'X-Farm-Id': components['parameters']['Farm'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The lot's active cows by ear tag */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            success?: boolean;
+            code?: string;
+            message?: string;
+            data?: components['schemas']['Candidate'][];
+          };
+        };
+      };
+      default: components['responses']['Error'];
+    };
+  };
+  getSalePlanDelivery: {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id': components['parameters']['Farm'];
+      };
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The delivery as it stands */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            success?: boolean;
+            code?: string;
+            message?: string;
+            data?: components['schemas']['Delivery'];
+          };
+        };
+      };
+      default: components['responses']['Error'];
+    };
+  };
+  deliverSalePlan: {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id': components['parameters']['Farm'];
+        /** @description Same user/farm/method/path/key and body replays original snapshot after authorization; different body is 409. */
+        'Idempotency-Key': components['parameters']['Key'];
+      };
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DeliverRequest'];
+      };
+    };
+    responses: {
+      /** @description The delivery after it */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            success?: boolean;
+            code?: string;
+            message?: string;
+            data?: components['schemas']['Delivery'];
           };
         };
       };

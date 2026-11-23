@@ -7,8 +7,10 @@ import {
   applyTreatmentPlan,
   assignTreatmentTask,
   getTreatmentDay,
+  giveCaseCull,
   giveCaseReturn,
   listHealthSigns,
+  addHealthSign,
   listHealthCases,
   listTreatmentWork,
   listReportPhotos,
@@ -17,6 +19,7 @@ import {
   type DecisionRequest,
 } from '@/api/tenant/healthCases';
 import { useFarmSession } from '@/hooks/useFarmSession';
+import { reviewKeys } from './useTaskReviews';
 
 // Keys start with 'tenant' so switching farm drops them (FarmSessionContext.selectFarm).
 export const healthCaseKeys = {
@@ -38,7 +41,7 @@ export const useHealthCases = (view: CaseView, enabled = true) => {
     queryKey: healthCaseKeys.list(farmId, view),
     queryFn: () => listHealthCases(farmId, view),
     enabled: !!farmId && enabled,
-    refetchInterval: view === 'OPEN' ? 60_000 : false,
+    refetchInterval: view === 'OPEN' ? 15_000 : false,
   });
 };
 
@@ -147,14 +150,29 @@ export const useGiveCaseReturn = () => {
   });
 };
 
-/** The report signs; they only change with a server release. */
+/** The report signs: the built-in list and the farm's own. */
 export const useHealthSigns = () => {
   const farmId = useFarmId();
   return useQuery({
     queryKey: [...healthCaseKeys.all(farmId), 'signs'] as const,
     queryFn: () => listHealthSigns(farmId),
     enabled: !!farmId,
-    staleTime: Infinity,
+    staleTime: 5 * 60_000,
+  });
+};
+
+/** Owner: a sign a worker typed at an intake put on the farm's list (that intake's cows take it). */
+export const useAddHealthSign = () => {
+  const farmId = useFarmId();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { label: string; contagious: boolean; intakeTaskId?: string | null }) =>
+      addHealthSign(farmId, body),
+    onSettled: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: [...healthCaseKeys.all(farmId), 'signs'] }),
+        client.invalidateQueries({ queryKey: ['tenant', 'day-work', farmId] }),
+      ]),
   });
 };
 
@@ -178,6 +196,11 @@ export const useDecideHealthCase = () => {
         client.invalidateQueries({ queryKey: healthCaseKeys.all(farmId) }),
         client.invalidateQueries({ queryKey: ['tenant', 'notifications', farmId] }),
         client.invalidateQueries({ queryKey: ['tenant', 'day-work', farmId] }),
+        // Taking up a case that waits on readings accepts them: they leave the review queue, enter the cow's record.
+        client.invalidateQueries({ queryKey: reviewKeys.all(farmId) }),
+        client.invalidateQueries({ queryKey: ['tenant', 'barns'] }),
+        client.invalidateQueries({ queryKey: ['tenant', 'cattle-twin', farmId] }),
+        client.invalidateQueries({ queryKey: ['tenant', 'worker-points', farmId] }),
       ]),
   });
 };
@@ -190,5 +213,21 @@ export const useReportPhotos = (recordId: string | null | undefined) => {
     queryFn: () => listReportPhotos(farmId, recordId ?? ''),
     enabled: !!farmId && !!recordId,
     staleTime: 60_000,
+  });
+};
+
+/** Owner: hand out culling a culled case's cow; the case refreshes with its task. */
+export const useGiveCaseCull = () => {
+  const farmId = useFarmId();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: { at: string; membershipId: string } }) =>
+      giveCaseCull(farmId, id, body, newIdempotencyKey()),
+    onSuccess: (detail, { id }) => client.setQueryData(healthCaseKeys.one(farmId, id), detail),
+    onSettled: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: healthCaseKeys.all(farmId) }),
+        client.invalidateQueries({ queryKey: ['tenant', 'day-work', farmId] }),
+      ]),
   });
 };

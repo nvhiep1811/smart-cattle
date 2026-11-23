@@ -81,6 +81,7 @@ export interface paths {
      */
     put: operations['applyCareTemplate'];
     post?: never;
+    /** @description The lot's handed-out work not started yet is cancelled with it (reason "Lịch lô đã bỏ"). */
     delete: operations['removeLotCarePlan'];
     options?: never;
     head?: never;
@@ -89,6 +90,33 @@ export interface paths {
      * @description Tasks starting after the new last day are dropped and the rest are cut to it; daily tasks that ran to the old last day run to the new one, a single-day milestone stays on its day. The template is not changed.
      */
     patch: operations['patchLotCarePlan'];
+    trace?: never;
+  };
+  '/production-batches/{id}/care-plan/edits': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Change one stretch of the lot's plan, from today on (owner only)
+     * @description Sửa lặp lại / Thêm việc on the lot's calendar. The days fromDay..toDay of the row named by slot ("HH:MM|title") take task from now on (no task: those days are taken out); without slot, task is added as a new row. The rest of a changed row keeps its days and step, so a stretch in the middle of a repeating row splits it in three. Days before today, barn chores past the plan's last day, and two rows of the same slot on one day are refused (400); an unknown slot is 404. A shared method is never changed by a lot. Work already handed out for the items changed, not started yet, is cancelled (reason "Lịch lô đã đổi") and the next week handed out again as the plan now has it.
+     */
+    post: operations['editLotCarePlan'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
     trace?: never;
   };
   '/production-batches/{id}/care-plan/check': {
@@ -177,14 +205,19 @@ export interface components {
       time: string;
       durationMinutes: number;
       fromDay: number;
+      /** @description Stored on the last day the task falls on (2–40 every 7 days is kept as 2–37) */
       toDay: number;
+      /** @description Days from one time to the next; null is every day. A lot's copy keeps it when its length changes */
+      everyDays?: number | null;
+      /** @description A feeding: whole bags a head each meal (unit bao/con, 400 otherwise); a medicine: its unit a head */
       quantity?: number | null;
+      /** @description bao/con for a feeding's ration */
       unit?: string | null;
       /** @description One of GET /task-types; without it the type is read from the title, then the kind */
       type?: string | null;
       /**
        * Format: uuid
-       * @description Feed tasks: the farm's feed; quantity is kg per head each time
+       * @description Feed tasks: the farm's feed, counted in bags (unit bao with its kgPerUnit; 400 otherwise)
        */
       feedTypeId?: string | null;
       /**
@@ -210,6 +243,8 @@ export interface components {
        */
       scope?: 'LOT' | 'CATTLE' | null;
       protocol?: components['schemas']['Protocol'] | null;
+      /** @description The breed the method is for (giống bò); null for any breed */
+      breed?: string | null;
     };
     Protocol: {
       disease: string;
@@ -240,6 +275,13 @@ export interface components {
       /** @enum {string} */
       scope: 'LOT' | 'CATTLE';
       protocol?: components['schemas']['Protocol'] | null;
+      /** @description The breed the method is for (giống bò); null for any breed */
+      breed?: string | null;
+      /**
+       * Format: uuid
+       * @description A lot's own method: the method it was split off from
+       */
+      forkedFrom?: string | null;
     };
     Plan: {
       /** Format: uuid */
@@ -259,6 +301,10 @@ export interface components {
       appliedBy: string;
       /** Format: date-time */
       appliedAt: string;
+      /** @description The lot runs on a method of its own; its changes write through to it */
+      ownMethod: boolean;
+      /** @description Name offered when a change first splits the lot off (<method> · <lot>) */
+      newMethodName: string;
     };
     TemplateEnvelope: components['schemas']['ApiResponse'] & {
       data: components['schemas']['Template'];
@@ -277,8 +323,11 @@ export interface components {
      * @enum {string}
      */
     ReviewLevel: 'auto' | 'light' | 'verify' | 'strict';
-    /** @enum {string} */
-    EvidenceKind: 'cam' | 'vid' | 'doc' | 'num' | 'kg' | 'temp' | 'tag' | 'ok';
+    /**
+     * @description trough: the feeding trough, value LEFT (Còn, feed left) or EMPTY (Hết, eaten up)
+     * @enum {string}
+     */
+    EvidenceKind: 'cam' | 'vid' | 'doc' | 'num' | 'kg' | 'temp' | 'tag' | 'ok' | 'trough';
     Evidence: {
       kind: components['schemas']['EvidenceKind'];
       label: string;
@@ -626,6 +675,55 @@ export interface operations {
       400: components['responses']['InvalidInput'];
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
+    };
+  };
+  editLotCarePlan: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @example 06:00|Cho ăn */
+          slot?: string | null;
+          fromDay: number;
+          toDay: number;
+          task?: components['schemas']['Task'] | null;
+          /** @description Name of the lot's own method, needed the first time its cow work changes */
+          newMethodName?: string | null;
+        };
+      };
+    };
+    responses: {
+      /** @description The lot's plan after the change */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PlanEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      /** @description CARE_PLAN_NEW_METHOD_NAME_REQUIRED — the change touches the cows' work (not a sale or a barn chore) and the lot still follows a shared method: send newMethodName (the plan's newMethodName is offered). The lot is then split off onto that method of its own; later changes write through to it and may reach past its last day. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
     };
   };
   checkCarePlanSupplies: {

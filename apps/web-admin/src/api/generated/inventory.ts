@@ -42,10 +42,126 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/ear-tags': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The ear-tag stock (kho thẻ tai), all or of one status, with the count of each status
+     * @description A tag's status is read from the herd by code. FREE: bought in, not handed out. ISSUING: held by an intake still to be accepted (intakeStep WAITING before its cow is recorded, RECORDED once recorded, REVIEW while the handed-in intake waits for the owner). ON_CATTLE: a cow in the herd wears it. NEEDS_REPLACEMENT: it fell off or broke on a cow still in the herd, to be put back with the same number. LEFT: its cow was sold or died; the tag went with it and is never handed out again. LOST: a tag of the stock lost or broken before any cow wore it. Every cow's code is in the stock: a new cow, or a cow given a new code, adds its tag if the stock lacks it; a tag a cow arrives with by an intake joins the stock when the intake is accepted.
+     */
+    get: operations['listEarTags'];
+    put?: never;
+    /** Owner adds tags bought in; a code already in the stock is left as it is */
+    post: operations['addEarTags'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/ear-tags/{id}/lost': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Owner writes a free tag off as lost or damaged */
+    post: operations['writeOffEarTag'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/ear-tags/{id}/fell': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Owner reports that the tag of a cow still in the herd fell off or broke */
+    post: operations['reportFallenEarTag'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/ear-tags/{id}/retagged': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Owner records that the cow wears the same number again */
+    post: operations['retagEarTag'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    EarTag: {
+      /** Format: uuid */
+      id: string;
+      code: string;
+      /** @enum {string} */
+      status: 'FREE' | 'ISSUING' | 'ON_CATTLE' | 'NEEDS_REPLACEMENT' | 'LEFT' | 'LOST';
+      /**
+       * @description Where the intake holding an ISSUING tag stands
+       * @enum {string|null}
+       */
+      intakeStep?: 'WAITING' | 'RECORDED' | 'REVIEW' | null;
+      /** Format: uuid */
+      cattleId?: string | null;
+      barnName?: string | null;
+      /** @description The lot of the cow that wears or wore the tag */
+      lotName?: string | null;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      lostAt?: string | null;
+      lostNote?: string | null;
+      /**
+       * Format: date-time
+       * @description When it fell off or broke on its cow (NEEDS_REPLACEMENT)
+       */
+      fellAt?: string | null;
+      fellNote?: string | null;
+      /**
+       * Format: uuid
+       * @description The intake holding the tag
+       */
+      intakeTaskId?: string | null;
+      intakeTitle?: string | null;
+      /** @description Recorded for its cow on the intake */
+      weightKg?: number | null;
+      /** @description Recorded for its cow on the intake */
+      healthy?: boolean | null;
+    };
+    EarTagStock: {
+      items: components['schemas']['EarTag'][];
+      counts: {
+        [key: string]: number;
+      };
+    };
     /** @enum {string} */
     ItemKind: 'FEED' | 'MEDICATION';
     /** @enum {string} */
@@ -309,6 +425,208 @@ export interface operations {
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
       409: components['responses']['Conflict'];
+    };
+  };
+  listEarTags: {
+    parameters: {
+      query?: {
+        status?: 'FREE' | 'ISSUING' | 'ON_CATTLE' | 'NEEDS_REPLACEMENT' | 'LEFT' | 'LOST';
+      };
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The tags by code and the counts */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['EarTagStock'];
+          };
+        };
+      };
+    };
+  };
+  addEarTags: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          codes: string[];
+        };
+      };
+    };
+    responses: {
+      /** @description How many were new */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: {
+              added: number;
+            };
+          };
+        };
+      };
+      /** @description Not the farm owner */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  writeOffEarTag: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          note?: string | null;
+        };
+      };
+    };
+    responses: {
+      /** @description The tag, now LOST */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['EarTag'];
+          };
+        };
+      };
+      /** @description Not a tag of the farm */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The tag is not free */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  reportFallenEarTag: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          note?: string | null;
+        };
+      };
+    };
+    responses: {
+      /** @description The tag, now NEEDS_REPLACEMENT */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['EarTag'];
+          };
+        };
+      };
+      /** @description Not a tag of the farm */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No cow in the herd wears the tag */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  retagEarTag: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The tag, ON_CATTLE again */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['EarTag'];
+          };
+        };
+      };
+      /** @description Not a tag of the farm */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The tag is not waiting to be put back */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
     };
   };
 }

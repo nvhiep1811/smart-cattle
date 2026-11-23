@@ -1,11 +1,17 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { usePhoto } from '@/hooks/usePhoto';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import { newIdempotencyKey } from '@/api/http';
 import {
+  excuseLate,
   fetchStepPhoto,
+  getTaskReadings,
+  getWorkerPoints,
   listReviews,
+  listTaskTargets,
   listStepPhotos,
   reviewTask,
+  type LateExcuseRequest,
   type ReviewRequest,
   type ReviewState,
 } from '@/api/tenant/taskAcceptance';
@@ -16,18 +22,45 @@ export const reviewKeys = {
   all: (farmId: string) => ['tenant', 'task-reviews', farmId] as const,
   list: (farmId: string, state: ReviewState) => [...reviewKeys.all(farmId), state] as const,
   photos: (farmId: string, taskId: string) => ['tenant', 'task-photos', farmId, taskId] as const,
+  readings: (farmId: string, taskId: string) =>
+    [...reviewKeys.all(farmId), 'readings', taskId] as const,
+  targets: (farmId: string, taskId: string) =>
+    [...reviewKeys.all(farmId), 'targets', taskId] as const,
+  points: (farmId: string, month: string) => ['tenant', 'worker-points', farmId, month] as const,
+};
+
+/** The farm's points book for a month (yyyy-MM). Decisions on work change it, so it is read fresh. */
+export const useWorkerPoints = (month: string) => {
+  const farmId = useFarmId();
+  return useQuery({
+    queryKey: reviewKeys.points(farmId, month),
+    queryFn: () => getWorkerPoints(farmId, month),
+    enabled: !!farmId,
+  });
+};
+
+/** Several months of the points book at once (yyyy-MM each), sharing the single-month cache. */
+export const useWorkerPointsMonths = (months: string[]) => {
+  const farmId = useFarmId();
+  return useQueries({
+    queries: months.map((month) => ({
+      queryKey: reviewKeys.points(farmId, month),
+      queryFn: () => getWorkerPoints(farmId, month),
+      enabled: !!farmId,
+    })),
+  });
 };
 
 const useFarmId = () => useFarmSession().currentFarmId ?? '';
 
-/** One review queue; waiting work is checked every 30 s so a fresh hand-in shows up. */
+/** One review queue; waiting work is checked every 15 s so a fresh hand-in (urgent readings above all) shows up. */
 export const useReviews = (state: ReviewState, enabled = true) => {
   const farmId = useFarmId();
   return useQuery({
     queryKey: reviewKeys.list(farmId, state),
     queryFn: () => listReviews(farmId, state),
     enabled: !!farmId && enabled,
-    refetchInterval: state === 'SUBMITTED' ? 30_000 : false,
+    refetchInterval: state === 'SUBMITTED' ? 15_000 : false,
   });
 };
 
@@ -42,31 +75,32 @@ export const useStepPhotos = (taskId: string) => {
   });
 };
 
-/** Object URL of one step photo; revoked when the photo changes or the view unmounts. */
+/** The readings (and skin scan) a worker sent for review; work holding none answers 404, read as none. */
+export const useTaskReadings = (taskId: string) => {
+  const farmId = useFarmId();
+  return useQuery({
+    queryKey: reviewKeys.readings(farmId, taskId),
+    queryFn: () => getTaskReadings(farmId, taskId),
+    enabled: !!farmId && !!taskId,
+    retry: false,
+  });
+};
+
+/** The cows of work done cow by cow (Kiểm tra đàn), each with what became of it. */
+export const useTaskTargets = (taskId: string) => {
+  const farmId = useFarmId();
+  return useQuery({
+    queryKey: reviewKeys.targets(farmId, taskId),
+    queryFn: () => listTaskTargets(farmId, taskId),
+    enabled: !!farmId && !!taskId,
+  });
+};
+
+/** One step photo, kept for the session (hooks/usePhoto). */
 export const usePhotoUrl = (downloadPath: string | null | undefined) => {
   const farmId = useFarmId();
-  const [state, setState] = useState<{ path: string; url: string | null } | null>(null);
-  useEffect(() => {
-    if (!downloadPath || !farmId) return;
-    let live = true;
-    let url: string | null = null;
-    fetchStepPhoto(farmId, downloadPath).then(
-      (u) => {
-        url = u;
-        if (live) setState({ path: downloadPath, url: u });
-        else URL.revokeObjectURL(u);
-      },
-      () => {
-        if (live) setState({ path: downloadPath, url: null });
-      },
-    );
-    return () => {
-      live = false;
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [farmId, downloadPath]);
-  const current = state?.path === downloadPath ? state : null;
-  return { url: current?.url ?? null, loading: !!downloadPath && !current };
+  const key = downloadPath && farmId ? `${farmId}|step|${downloadPath}` : null;
+  return usePhoto(key, () => fetchStepPhoto(farmId!, downloadPath!));
 };
 
 /** A decision refreshes the queues, the bell and the day's work (an accepted task completes). */
@@ -81,6 +115,32 @@ export const useReviewTask = () => {
         client.invalidateQueries({ queryKey: reviewKeys.all(farmId) }),
         client.invalidateQueries({ queryKey: ['tenant', 'notifications', farmId] }),
         client.invalidateQueries({ queryKey: ['tenant', 'day-work', farmId] }),
+        // An accepted move or culling changes where cows stand, or whether they are still on the farm.
+        client.invalidateQueries({ queryKey: ['tenant', 'pending-moves', farmId] }),
+        client.invalidateQueries({ queryKey: ['tenant', 'barns'] }),
+        client.invalidateQueries({ queryKey: ['tenant', 'health-cases'] }),
+        // Accepted readings and skin scans enter the cow's record.
+        client.invalidateQueries({ queryKey: ['tenant', 'cattle-twin', farmId] }),
+        client.invalidateQueries({ queryKey: ['tenant', 'worker-points', farmId] }),
+        // An accepted intake brings its cows into the herd (and a new lot), its tags onto them.
+        client.invalidateQueries({ queryKey: ['tenant', 'ear-tags', farmId] }),
+        client.invalidateQueries({ queryKey: ['tenant', 'running-lots', farmId] }),
+        client.invalidateQueries({ queryKey: ['tenant', 'lots'] }),
+      ]),
+  });
+};
+
+/** Owner: a late work excused refreshes the day's work (its specs) and the points book. */
+export const useExcuseLate = () => {
+  const farmId = useFarmId();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ taskId, body }: { taskId: string; body: LateExcuseRequest }) =>
+      excuseLate(farmId, taskId, body),
+    onSettled: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: ['tenant', 'day-work', farmId] }),
+        client.invalidateQueries({ queryKey: ['tenant', 'worker-points', farmId] }),
       ]),
   });
 };

@@ -4,6 +4,46 @@
  */
 
 export interface paths {
+  '/admin/stats/overview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Platform overview for the console dashboard
+     * @description SUPER_ADMIN only. Live counts of farms (all, ACTIVE, SUSPENDED, created in the window), accounts (all, created in the window, owners and workers with an ACTIVE membership, disabled), paying farms (ACTIVE unexpired subscription on a plan priced above zero) and free farms (the rest), MRR (sum of price / billing period of those subscriptions), farms per plan, pending and reconciliation-required orders, and the gross VND of APPLIED subscription settlements per Vietnam calendar month across [from, to). Not net accounting revenue; no farm sales or operational data.
+     */
+    get: operations['getPlatformOverview'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/payments': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Subscription orders across every farm, newest first
+     * @description SUPER_ADMIN only; read-only. state is APPLIED once the order's settlement was applied (or credit covered it), else the stored order status.
+     */
+    get: operations['listPlatformOrders'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/stats/regions': {
     parameters: {
       query?: never;
@@ -156,6 +196,23 @@ export interface components {
       totalPages: number;
     };
     PlatformFarm: {
+      /**
+       * Format: uuid
+       * @description The farm's ACTIVE FARM_OWNER account; null when it has none.
+       */
+      ownerId: string | null;
+      /** @description Owner display name */
+      ownerName: string | null;
+      ownerEmail: string | null;
+      /**
+       * Format: int64
+       * @description ACTIVE memberships of any role.
+       */
+      memberCount: number;
+      /** @description Plan of the farm's ACTIVE subscription; null without one. */
+      planName: string | null;
+      /** @description That plan's price is above zero. */
+      planPaid: boolean;
       /** Format: uuid */
       id: string;
       name: string;
@@ -172,6 +229,98 @@ export interface components {
       createdAt: string;
       /** Format: int64 */
       version: number;
+    };
+    PlatformOverview: {
+      /** Format: date */
+      from: string;
+      /** Format: date */
+      to: string;
+      /** Format: int64 */
+      totalFarms: number;
+      /** Format: int64 */
+      newFarms: number;
+      /** Format: int64 */
+      activeFarms: number;
+      /** Format: int64 */
+      suspendedFarms: number;
+      /** Format: int64 */
+      totalAccounts: number;
+      /** Format: int64 */
+      newAccounts: number;
+      /** Format: int64 */
+      ownerAccounts: number;
+      /** Format: int64 */
+      workerAccounts: number;
+      /** Format: int64 */
+      disabledAccounts: number;
+      /** Format: int64 */
+      payingFarms: number;
+      /** Format: int64 */
+      freeFarms: number;
+      /** Format: int64 */
+      mrrVnd: number;
+      /**
+       * Format: int64
+       * @description Gross VND of APPLIED settlements in the window.
+       */
+      revenueVnd: number;
+      /** @description Every Vietnam month of the window in order, zero when nothing was applied. */
+      revenueByMonth: {
+        /** @description yyyy-MM */
+        month: string;
+        /** Format: int64 */
+        amountVnd: number;
+      }[];
+      farmsByPlan: {
+        planCode: string;
+        planName: string;
+        paid: boolean;
+        /** Format: int64 */
+        farms: number;
+      }[];
+      /**
+       * Format: int64
+       * @description Orders CREATING or PENDING whose settlement is not applied.
+       */
+      pendingOrders: number;
+      /**
+       * Format: int64
+       * @description Orders in RECONCILIATION_REQUIRED.
+       */
+      reconciliationOrders: number;
+    };
+    PlatformOrder: {
+      /** Format: uuid */
+      id: string;
+      /**
+       * Format: int64
+       * @description Payment provider order code; null before dispatch.
+       */
+      orderCode: number | null;
+      /** Format: uuid */
+      farmId: string;
+      farmName: string;
+      planName: string | null;
+      /** @description PURCHASE, RENEW or UPGRADE. */
+      operation: string;
+      /**
+       * Format: int64
+       * @description Payable amount
+       */
+      amountVnd: number;
+      /** @enum {string} */
+      state:
+        | 'APPLIED'
+        | 'PREPARED'
+        | 'CREATING'
+        | 'PENDING'
+        | 'RECONCILIATION_REQUIRED'
+        | 'EXPIRED'
+        | 'PAYMENT_RESOLVED';
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      appliedAt: string | null;
     };
     RegionalStatsItem: {
       /** @description ISO 3166-1 alpha-2 country code for world scope */
@@ -329,6 +478,67 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+  getPlatformOverview: {
+    parameters: {
+      query?: {
+        /** @description ISO date (Vietnam calendar), inclusive; supply with to. Both omitted means the six months to the end of the current month. */
+        from?: string;
+        /** @description ISO date, exclusive; at most 366 days after from. */
+        to?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The overview */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['PlatformOverview'];
+          };
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+    };
+  };
+  listPlatformOrders: {
+    parameters: {
+      query?: {
+        page?: components['parameters']['Page'];
+        size?: components['parameters']['Size'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description A page of orders */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: {
+              items: components['schemas']['PlatformOrder'][];
+              page: components['schemas']['PageMetadata'];
+            };
+          };
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+    };
+  };
   getRegionalFarmCounts: {
     parameters: {
       query?: {

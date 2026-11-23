@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   applyCarePlan,
   checkCarePlanSupplies,
+  editCarePlan,
   createCareTemplate,
   deleteCareTemplate,
   listCarePlans,
@@ -10,6 +11,7 @@ import {
   removeCarePlan,
   replaceCareTemplate,
   type CarePhase,
+  type CarePlanEdit,
   type CareScope,
   type CareTemplateInput,
 } from '@/api/tenant/careTemplates';
@@ -89,11 +91,16 @@ export const useCarePlans = () => {
 export const useCarePlanMutations = () => {
   const farmId = useFarmId();
   const queryClient = useQueryClient();
+  const keyFor = useCommandKey();
+  // A plan change also calls off and hands out its work again (the day's work and the people's load follow).
   const refresh = () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: careTemplateKeys.plans(farmId) }),
       queryClient.invalidateQueries({ queryKey: careTemplateKeys.all(farmId) }),
       queryClient.invalidateQueries({ queryKey: ['tenant', 'inventory', farmId] }),
+      queryClient.invalidateQueries({ queryKey: ['tenant', 'day-work', farmId] }),
+      queryClient.invalidateQueries({ queryKey: ['tenant', 'plan-day', farmId] }),
+      queryClient.invalidateQueries({ queryKey: ['tenant', 'workers', farmId] }),
     ]);
   return {
     apply: useMutation({
@@ -114,6 +121,12 @@ export const useCarePlanMutations = () => {
     }),
     remove: useMutation({
       mutationFn: (lotId: string) => removeCarePlan(farmId, lotId),
+      onSuccess: refresh,
+    }),
+    /** One stretch of the lot's plan changed from today on (see editCarePlan). */
+    edit: useMutation({
+      mutationFn: ({ lotId, ...body }: CarePlanEdit & { lotId: string }) =>
+        editCarePlan(farmId, lotId, body, keyFor({ lotId, ...body })),
       onSuccess: refresh,
     }),
   };

@@ -4,10 +4,349 @@
  */
 
 export interface paths {
+  '/notifications/events/{id}/destination': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['EventId'];
+      };
+      cookie?: never;
+    };
+    /**
+     * Resolve a canonical event to safe navigation hints
+     * @description Use data.eventId from the generic push payload, not an optional inbox ID.
+     *     No X-Farm-Id is needed: the server derives the farm from the currently owned
+     *     event. Application JWT, current account/membership/farm, original login
+     *     cutoff, occurrence expiry and producer-owned resource authority are checked.
+     *     The farm then account are locked in the existing revocation order and checks
+     *     are repeated after waiting. A pre-revocation event does not revive after
+     *     signing in again. Missing, foreign, expired and no-longer-authorized events
+     *     all return 404 without routing metadata. New events after farm signout still
+     *     require a login generation strictly newer than that farm's cutoff.
+     *     Returns only an allowlisted destination kind, event, farm and resource IDs;
+     *     never a caller-controlled URL, private description or bearer link. The FE
+     *     selects the farm and loads the actual resource through its independently
+     *     authorized API. A resolved hint is not a read receipt or future access grant.
+     *     This read operation does not enable PUSH and is independent of registry's flag.
+     */
+    get: operations['resolveNotificationEventDestination'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/notification-installations/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['InstallationId'];
+      };
+      cookie?: never;
+    };
+    /**
+     * Read safe metadata of an installation owned by the current account
+     * @description No token, ciphertext, fingerprint, secret or secret hash is returned.
+     */
+    get: operations['getNotificationInstallation'];
+    /**
+     * Register, refresh or securely rebind an installation
+     * @description Persist a random installation UUID locally before the first request. Initial
+     *     expectedGeneration is 0 and installationSecret is omitted. Every subsequent
+     *     mutation needs the exact generation and current installation secret. A new
+     *     account may rebind only with that existing secret; token possession alone
+     *     cannot claim another installation. Project/environment must match operator
+     *     configuration; platform cannot change. Each success increments generation
+     *     and returns a newly rotated secret exactly once, with no replay cache.
+     *     Token collision or stale generation/secret returns generic 409. A token's
+     *     opaque format and claimed project ID are not device/project attestation.
+     */
+    put: operations['registerNotificationInstallation'];
+    post?: never;
+    /**
+     * Revoke the current account's exact installation generation
+     * @description Send the JSON body even for DELETE. Revocation removes stored destination
+     *     material, increments generation and fences older requests. Unrelated account
+     *     bindings are not revoked. Re-registering this ID requires its current secret
+     *     and generation. Stale requests do not revoke a newer binding.
+     */
+    delete: operations['revokeNotificationInstallation'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/notification-installations/{id}/secret-rotations': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['InstallationId'];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Recover from a lost registration response using the current account
+     * @description Only the currently bound account, with a current application JWT, can rotate.
+     *     Read safe metadata for the current generation, then request a new secret.
+     *     This never reveals an old secret. A former owner cannot recover a binding
+     *     after it has transferred to another account. Concurrent/stale requests fail
+     *     with 409. Persist the new generation and secret in platform-secure storage.
+     */
+    post: operations['rotateNotificationInstallationSecret'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/auth/registrations': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Request verification for an account without creating a farm
+     * @description ACCOUNT_ONBOARDING_ENABLED defaults false (route absent). Draft TTL 7 days; email token 24 hours.
+     *     Same neutral 202 for an existing or unavailable identity; never resets or attaches it.
+     *     No user, farm, membership, subscription or Free allocation before confirmation.
+     *     Body limit 16 KiB. IP and normalized-email throttles are cumulative.
+     */
+    post: operations['registerOwnerAccount'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/auth/registrations/verify': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Confirm the mailbox and issue a session with no farm membership
+     * @description Single-use account-registration token, not a Worker activation/join/reset token.
+     *     Creates REGISTRATION proof and account atomically, not a global Owner role or farm.
+     *     New user.memberships is an empty array; login, refresh and self-profile remain available.
+     */
+    post: operations['verifyOwnerAccountRegistration'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/auth/registrations/resend': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Rotate an unconsumed registration link without extending the draft lifetime */
+    post: operations['resendOwnerAccountVerification'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/account/onboarding': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Read memberships and durable farm-creation eligibility without a selected farm
+     * @description Hints only; subsequent commands recheck current authorization, ownership cap and allocation atomically.
+     */
+    get: operations['getOwnAccountOnboarding'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/farms/{farmId}/setup': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        farmId: components['parameters']['FarmId'];
+      };
+      cookie?: never;
+    };
+    /**
+     * Read owned farm setup, including PENDING_ACTIVATION
+     * @description Route identifies the farm; active Owner membership required. Does not grant business access. Stopped farms denied.
+     */
+    get: operations['getOwnFarmSetup'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Update only owned farm setup metadata with version and replay protection
+     * @description At least one metadata field is required. Omission keeps that field; explicit null clears nullable fields.
+     *     Cannot set status, Owner, subscription or allocation. Version checked after locking the farm.
+     *     Matching replay returns the original snapshot; after 90 days returns IDEMPOTENCY_REPLAY_EXPIRED.
+     *     Farm remains pending until verified paid settlement; body budget 16 KiB.
+     */
+    patch: operations['updateOwnFarmSetup'];
+    trace?: never;
+  };
+  '/farms/{farmId}/worker-invitations': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Recover farm-local invitation IDs without disclosing capabilities or target eligibility
+     * @description Opt-in FARM_EXISTING_WORKER_INVITATIONS_ENABLED. Current active farm Owner only; X-Farm-Id must match.
+     *     Lists real and decoy requests with the identical four-field projection, including terminal history.
+     *     Does not expose recipients, target identity, activation codes, tokens/hashes, email keys, or request receipts.
+     *     Ordered by createdAt DESC, id DESC. PENDING past expiresAt reads as EXPIRED without any write.
+     *     Lost initial response/key can be recovered by listing IDs and then using the existing revoke command.
+     *     This read does not allocate seats or require write admission; another farm's records are never returned.
+     */
+    get: operations['listOutgoingWorkerInvitations'];
+    put?: never;
+    /**
+     * Reserve a seat and ask an existing account to consent to employment
+     * @description Opt-in FARM_EXISTING_WORKER_INVITATIONS_ENABLED (default false). Owner only; X-Farm-Id must match.
+     *     EMAIL targets the current email; CODE targets the exact username and needs no email.
+     *     Neutral response for eligible, unknown, ineligible and duplicate pending targets; no identity lookup API.
+     *     Each new neutral request reserves one seat for 24 hours, including decoys; revoke mistakes or wait for expiry.
+     *     No membership, password reset, account enablement or global profile edit occurs at issuance.
+     *     Initial CODE is shown once as XXXX-XXXX. Replay returns metadata without code and never reserves twice.
+     *     Lost initial response requires revoke/reissue. Actor/IP 10 per 15 min plus target 3 per 15 min; replay still has actor/IP limits.
+     *     Same key/different body is CONFLICT; after 90 days IDEMPOTENCY_REPLAY_EXPIRED. Body limit 16 KiB.
+     */
+    post: operations['inviteExistingWorkerAccount'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/farms/{farmId}/worker-invitations/{invitationId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Revoke a pending farm-local request and release its reservation
+     * @description Owner only. Repeating a terminal request is a no-op; accepted membership is never offboarded by this endpoint.
+     */
+    delete: operations['revokeExistingWorkerInvitation'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/account/worker-invitations': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Read at most 100 own pending, valid employment invitations
+     * @description No selected farm required; no token/code or unrelated identity returned. Recheck authority at acceptance.
+     */
+    get: operations['listOwnWorkerInvitations'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/account/worker-invitations/accept': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Consent as the authenticated target using the email token or handed-over code
+     * @description Does not issue a new login token. Target, issuer, farm, reservation and current credentials rechecked under locks.
+     *     Role is always FIELD_WORKER. EMAIL also proves the bound mailbox; CODE never proves email or Owner eligibility.
+     *     Matching accepted replay returns the same membership only while access remains valid (90-day replay window).
+     *     REHIRE requires explicit prior membership/version/reason and fresh login after offboarding, not a global enable.
+     *     No password change or implicit farm switch. Body budget 16 KiB; actor/IP 10 per 15 minutes.
+     */
+    post: operations['acceptOwnWorkerInvitation'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/account/worker-invitations/{invitationId}/decline': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Decline one's own pending invitation without joining or changing credentials
+     * @description Target only. Releases the reservation even if the farm has since stopped; no farm access is granted.
+     *     Repeated terminal decline is a no-op; this is not a leave/offboard endpoint for an accepted membership.
+     */
+    post: operations['declineOwnWorkerInvitation'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/agent/conversations/{id}/delegated-action-drafts': {
     parameters: {
       query?: never;
       header: {
+        /**
+         * @description New server-authored system/draft copy and ADVICE default fallback support vi/en, regional and weighted preferences, with deterministic fallback en. An explicit validated requestBody.locale on POST /messages takes precedence for ADVICE on that request. Stored history and replay retain their original text.
+         * @example vi
+         */
+        'Accept-Language'?: components['parameters']['SystemReplyLanguage'];
         'X-Farm-Id': components['parameters']['parameters-FarmContext'];
         /**
          * @description YYYY-MM followed by a colon and UUID. The month must be the server's current UTC month for new work. Preserve key and original input on retries, including across month rollover; an unknown old-month key is CONFLICT, not new inference. Case-insensitive UUIDs are canonicalized. Missing/malformed key is INVALID_INPUT.
@@ -952,14 +1291,24 @@ export interface paths {
      * @description Requires current active membership in the selected active farm. Only conversations
      *     created by the authenticated actor in that farm are visible, including for owners;
      *     another creator's conversations are never included. Ordered by updatedAt DESC,
-     *     id DESC. Summaries contain only id, farmId, createdAt and updatedAt, never messages,
-     *     prompt/content, title, tool results, sources or previews. This read performs no
+     *     id DESC. Summaries contain id, farmId, createdAt, updatedAt and a plain-text title,
+     *     never messages, tool results, sources or previews. A new title is derived locally
+     *     from the first persisted USER prompt, clipped to 120 Unicode code points; no LLM.
+     *     Untitled conversations display "Cuộc trò chuyện" (vi) or "Conversation" (en)
+     *     according to Accept-Language, without mining old messages or persisting the label.
+     *     Missing/invalid/unsupported languages default to en. FE selects its UI language by
+     *     explicitly sending Accept-Language; real stored titles are never translated,
+     *     including older titles that happen to equal either default label.
+     *     A manually renamed title is never overwritten by later messages. This read performs no
      *     inference, quota admission, commercial capability check or mutation and remains
      *     available after downgrade. GET by id retains current history/source authorization.
      */
     get: operations['listAgentConversations'];
     put?: never;
-    /** Create a private conversation in the selected farm */
+    /**
+     * Create a private conversation in the selected farm
+     * @description The untitled conversation uses a localized display title; the stored title remains unset until a usable first prompt or manual rename.
+     */
     post: operations['createAgentConversation'];
     delete?: never;
     options?: never;
@@ -987,7 +1336,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/agent/conversations/{id}/messages': {
+  '/agent/conversations/{id}/title': {
     parameters: {
       query?: never;
       header?: never;
@@ -995,6 +1344,44 @@ export interface paths {
       cookie?: never;
     };
     get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Rename own AI conversation in the selected farm
+     * @description Requires active membership and creator ownership, including for owners.
+     *     Updates only title/updatedAt; returns metadata without loading protected messages.
+     *     No inference, quota admission or commercial capability check, including after downgrade.
+     *     Normalizes whitespace and removes control/format characters. Rejects blank titles,
+     *     over 120 Unicode code points or recognized credentials/payment details.
+     *     Last successful rename wins. Subsequent messages never replace the manual title.
+     *     Plain text only: clients must escape/render as text, never HTML.
+     *     Body limit 8192 bytes. Technical throttling 20/minute by IP and authenticated actor.
+     */
+    patch: operations['renameAgentConversation'];
+    trace?: never;
+  };
+  '/agent/conversations/{id}/messages': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Page through own historical messages in the selected farm
+     * @description Page 0 contains the newest messages; each page is returned chronologically.
+     *     Selection is createdAt DESC, id DESC before reversing the bounded page, including timestamp ties.
+     *     Default size 20, maximum 100 (the conversation capacity). Existing GET conversation keeps its latest-20 window.
+     *     Requires current active farm membership and creator ownership; another creator or unknown conversation is 404.
+     *     Every returned protected READ/ADVICE snapshot is reauthorized against current sources, exactly as GET conversation;
+     *     one inaccessible source makes the whole requested page 403. Existing read-data minimization is retained.
+     *     No model invocation, quota admission, write-admission or commercial capability check; no mutation.
+     *     Pagination describes the current read snapshot, not an immutable cursor across concurrent new exchanges.
+     */
+    get: operations['listAgentConversationMessages'];
     put?: never;
     /**
      * Ask a read-only question and store successful or safe failure turns
@@ -1362,6 +1749,159 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/farms/{farmId}/subscription/upgrade-quotes': {
+    parameters: {
+      query?: never;
+      header?: {
+        'X-Farm-Id'?: components['parameters']['Selector'];
+      };
+      path: {
+        farmId: components['parameters']['parameters-Farm'];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Prepare an immutable Owner-only upgrade quote
+     * @description Current FARM_OWNER application authentication is required. The server freezes the
+     *     offer, policy and proven paid coverage. A quote reserves only existing credit it
+     *     would use; it does not post conversion credit, spend credit or grant rights.
+     *     Only one open quote per farm. Same actor/key/payload replays its snapshot;
+     *     changed payload returns 409. Default TTL is 15 minutes, capped at service end
+     *     for KEEP_EXPIRY. Expired undispatched reservations can be released when replaced.
+     */
+    post: operations['prepareSubscriptionUpgradeQuote'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/farms/{farmId}/subscription/upgrade-quotes/{quoteId}': {
+    parameters: {
+      query?: never;
+      header?: {
+        'X-Farm-Id'?: components['parameters']['Selector'];
+      };
+      path: {
+        farmId: components['parameters']['parameters-Farm'];
+        quoteId: components['parameters']['Quote'];
+      };
+      cookie?: never;
+    };
+    /**
+     * Read a frozen quote in the current Owner's farm
+     * @description No provider call or write. An elapsed PREPARED quote is presented as EXPIRED.
+     */
+    get: operations['getSubscriptionUpgradeQuote'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/farms/{farmId}/subscription/upgrade-quotes/{quoteId}/accept': {
+    parameters: {
+      query?: never;
+      header?: {
+        'X-Farm-Id'?: components['parameters']['Selector'];
+      };
+      path: {
+        farmId: components['parameters']['parameters-Farm'];
+        quoteId: components['parameters']['Quote'];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Explicitly accept a zero-cash quote from the authenticated Owner application
+     * @description quoteId identifies the immutable acceptance version. No amount or payment proof
+     *     is accepted from the client; no request body is needed. A body, if sent, is bounded
+     *     to 16 KiB and is not financial input. This is not an MCP confirmation tool.
+     *     Requires the same current Owner who created the quote, a fresh session, unchanged
+     *     source coverage, the exact reserved credit and an unexpired PREPARED zero-cash quote.
+     *     Atomically converts proven unused sources, consumes credit, replaces temporal rights
+     *     and records an internal receipt without fabricating a provider payment.
+     *     KEEP_EXPIRY retains its end and original pricing anchor; NEW_TERM starts a full term
+     *     at actual application. Surplus/delay compensation remains nonwithdrawable farm credit.
+     *     Monthly AI usage and outstanding AI reservations are not reset.
+     *     Repeating an applied quote returns the original receipt after current authorization,
+     *     including when the feature is subsequently disabled; it never grants rights again.
+     */
+    post: operations['acceptCreditFundedSubscriptionUpgrade'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/farms/{farmId}/subscription/upgrade-quotes/{quoteId}/checkout': {
+    parameters: {
+      query?: never;
+      header?: {
+        'X-Farm-Id'?: components['parameters']['Selector'];
+      };
+      path: {
+        farmId: components['parameters']['parameters-Farm'];
+        quoteId: components['parameters']['Quote'];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Prepare or replay the one cash order bound to an Owner's quote
+     * @description Requires the same current Owner who created a positive-cash quote. The server
+     *     checks the frozen offer, source coverage, reservation, farm and payment deadline.
+     *     quoteId is the immutable intent/idempotency identifier; replay returns the same
+     *     order after current authorization, never another payment. No request body is
+     *     needed. A body, if supplied, is bounded to 16 KiB and cannot override any amount.
+     *     This step does not post credit, call a payment provider or grant rights.
+     *     Next call the existing POST /farms/{farmId}/subscription/orders/{orderId}/checkout
+     *     with its documented callback request. Dispatch rechecks the quote and charges
+     *     payableVnd, not offer.price. A canceled/expired intent needs a new quote, not a
+     *     replacement price or order on the old quote. Feature defaults OFF.
+     */
+    post: operations['prepareSubscriptionUpgradeCheckout'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/farms/{farmId}/subscription/upgrade-quotes/{quoteId}/application': {
+    parameters: {
+      query?: never;
+      header?: {
+        'X-Farm-Id'?: components['parameters']['Selector'];
+      };
+      path: {
+        farmId: components['parameters']['parameters-Farm'];
+        quoteId: components['parameters']['Quote'];
+      };
+      cookie?: never;
+    };
+    /**
+     * Read the immutable credit or cash application receipt as the current farm Owner
+     * @description No execution, provider call or new entitlement. A pending, unapplied or unavailable
+     *     receipt returns 409, never a fabricated success. Reading existing receipts remains
+     *     available when new upgrades are disabled. This is a historical financial snapshot,
+     *     not current credit balance or current entitlement; use the subscription summary
+     *     for live rights. An application receipt is not a tax invoice.
+     */
+    get: operations['getSubscriptionUpgradeApplication'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/farms/{farmId}/subscription/orders/{orderId}': {
     parameters: {
       query?: never;
@@ -1445,6 +1985,68 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/farms/{farmId}/subscription/orders/{orderId}/payment-resolution': {
+    parameters: {
+      query?: never;
+      header?: {
+        'X-Farm-Id'?: string;
+      };
+      path: {
+        farmId: components['parameters']['parameters-Farm'];
+        orderId: components['parameters']['Order'];
+      };
+      cookie?: never;
+    };
+    /**
+     * Read eligibility or the current resolution as the current farm Owner
+     * @description Version 0 and ELIGIBLE mean no choice has been recorded yet. Current
+     *     membership is checked even on stopped farms; this route does not reopen
+     *     purchases or business writes. Operator-only references are not returned.
+     */
+    get: operations['getPaidUpgradeResolution'];
+    put?: never;
+    /**
+     * Record or amend the Owner's choice without posting money
+     * @description Use expectedVersion=0 for the first choice, otherwise the exact version
+     *     returned by GET. The exact same actor, key and normalized body replay the
+     *     original request receipt; changed payload, stale version or an approved
+     *     decision returns 409. Selecting an option does not credit or refund.
+     */
+    post: operations['choosePaidUpgradeResolution'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/farms/{farmId}/subscription/orders/{orderId}/cancel': {
+    parameters: {
+      query?: never;
+      header?: {
+        'X-Farm-Id'?: components['parameters']['Selector'];
+      };
+      path: {
+        farmId: components['parameters']['parameters-Farm'];
+        orderId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Cancel an open order the owner no longer wants to pay
+     * @description FARM_OWNER access is required. A never-dispatched order ends at once (status EXPIRED). A dispatched order
+     *     asks PayOS to cancel its link outside the database transaction, then a signed PayOS GET decides: the order
+     *     ends (checkoutResolvedAt is set and the farm may order again) only when nothing was paid. A payment that
+     *     arrived meanwhile is recorded and settled as usual, never dropped. Ended orders replay without effect.
+     */
+    post: operations['cancelSubscriptionOrder'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/webhooks/payos': {
     parameters: {
       query?: never;
@@ -1489,6 +2091,29 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/payments/recovery/events': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Inspect distinct verified transfers requiring manual reconciliation
+     * @description Current enabled SUPER_ADMIN only; maximum30 reads/minute per IP and operator shared with recovery inspection.
+     *     Additional genuine transfers keep their own event/reference and never borrow the original settlement ID.
+     *     This read-only queue grants no rights/credit, triggers no bank transfer and cannot resolve a second payment
+     *     using the original payment-resolution receipt. Keep an operator case per event and reconcile separately.
+     */
+    get: operations['listPaymentEventExceptions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/payments/recovery/{kind}/{orderId}/retry': {
     parameters: {
       query?: never;
@@ -1508,6 +2133,118 @@ export interface paths {
      *     Maximum body 8192 bytes, including chunked requests. Maximum 5 requests/minute per IP and per operator.
      */
     post: operations['retryParkedPaymentRecovery'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/payments/resolutions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List requests and approved manual refunds awaiting operator action
+     * @description Requires a current SUPER_ADMIN with an application JWT. Results are ordered by choice time then ID.
+     */
+    get: operations['listPaidUpgradeResolutionsForOperator'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/payments/resolutions/{farmId}/{orderId}/confirm': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        farmId: components['parameters']['parameters-Farm'];
+        orderId: components['parameters']['Order'];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Confirm an exact current choice as SUPER_ADMIN
+     * @description Requires a current application JWT and an explicit reconciliation and
+     *     non-dispute attestation tied to an opaque case reference. FARM_CREDIT
+     *     credits only the verified cash once. MANUAL_REFUND freezes the choice and
+     *     records authorization only; no transfer is initiated by this API.
+     */
+    post: operations['confirmPaidUpgradeResolution'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/payments/resolutions/{farmId}/{orderId}/refund-record': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        farmId: components['parameters']['parameters-Farm'];
+        orderId: components['parameters']['Order'];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Record a completed external refund as SUPER_ADMIN
+     * @description Use only after REFUND_APPROVED and after verifying the completed transfer
+     *     externally. Requires the same choice version and a unique opaque transfer
+     *     reference (case-insensitive uniqueness). Does not call a bank or provider
+     *     and does not independently verify or initiate a transfer.
+     */
+    post: operations['recordExternalUpgradeRefund'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/payments/event-resolutions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Current SUPER_ADMIN queue for ordinary parked and additional/partial transfers
+     * @description Completed actions are excluded. Current application session/account authority is checked.
+     */
+    get: operations['listPaymentEventResolutionCases'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/admin/payments/event-resolutions/{farmId}/{orderId}/{eventId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Apply eligible ordinary funds or approve/record a manual refund
+     * @description Binds farm/order/event under row locks, revalidates current SUPER_ADMIN authority after waiting, and compares immutable source/request fingerprints and expected version. Exact replay returns its original receipt after authority revalidation. Additional/partial transfers are refund-only. APPLY uses normal purchased policy/basis checks. Approval fences primary automation but is not money-out. RECORD_REFUND requires a completed externally verified refund; normalized outbound reference uniqueness also covers existing upgrade refunds. No backend bank transfer occurs.
+     */
+    post: operations['decidePaymentEventResolution'];
     delete?: never;
     options?: never;
     head?: never;
@@ -1583,6 +2320,29 @@ export interface paths {
      *     status is an idempotent no-op.
      */
     patch: operations['changeServicePlanStatus'];
+    trace?: never;
+  };
+  '/admin/service-plans/{id}/name': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Rename a service plan
+     * @description Requires SUPER_ADMIN and an expectedVersion. Changes the display name only, on any plan: published, sold,
+     *     disabled or default. Price, period, code and limits are untouched; orders and paid subscriptions keep their own
+     *     snapshot of the offer. A rename increments version and writes a RENAME audit record; the current name is an
+     *     idempotent no-op.
+     */
+    patch: operations['renameServicePlan'];
     trace?: never;
   };
   '/admin/service-plans/{id}/policy': {
@@ -1681,7 +2441,11 @@ export interface paths {
     };
     /**
      * Read effective policy and aggregate capacity/monthly AI usage
-     * @description Requires an enabled account, ACTIVE membership and ACTIVE farm; OWNER and FIELD_WORKER are allowed.
+     * @description Requires enabled account and ACTIVE membership. ACTIVE farm permits OWNER/FIELD_WORKER;
+     *     PENDING_ACTIVATION permits only its Owner, SUSPENDED/CLOSED deny access.
+     *     accessState is FREE, PAID, PENDING_PAYMENT or READ_ONLY. The latter two return no effective
+     *     commercial policy or aiUsage; missing values never mean unlimited. READ_ONLY preserves authorized
+     *     history and support writes (including authorized attachments), not chat/AI/business writes.
      *     X-Farm-Id is optional but must equal farmId when supplied. No worker identities or payment details are returned.
      *     Policy and counts use the same read snapshot and server evaluation time. This read does not reserve capacity.
      *     UNCONFIGURED has a null snapshot, never implicit unlimited. LEGACY_COMPAT preserves reviewed, finite purchased
@@ -1799,6 +2563,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/farms/{farmId}/subscription/payments': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Owner payment and credit transaction history
+     * @description Requires the current active Owner membership through FarmBillingAccess. Business READ_ONLY entitlement does not prevent this billing read. Existing ACTIVE/PENDING_ACTIVATION farm rules remain unchanged; stopped farms are not newly admitted. Unknown events without a persisted order binding cannot be scoped and are omitted. Order/plan display comes from stored order or quote snapshots, never the current catalog. No payment/provider reconciliation, refund execution, credit posting, audit or Sync writes occur. Sort is recordedAt DESC, id DESC; offset pagination is stable for an unchanged dataset, not an immutable multi-request snapshot while new records arrive.
+     */
+    get: operations['listSubscriptionPayments'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/farms/{farmId}/subscription/lifecycle': {
     parameters: {
       query?: never;
@@ -1898,7 +2682,7 @@ export interface paths {
     head?: never;
     /**
      * Disable or reactivate a farm worker membership (FARM_OWNER only)
-     * @description Does not disable the global account or remove other farm memberships. Disabled membership immediately fails tenant authorization and sync binding; the worker's global login can still succeed. A successful transition bumps the sync scope version and writes a farm-scoped audit event. Stale version or unchanged state returns 409. FE should clear inaccessible offline farm data. A positive worker-seat delta in ENFORCE also requires available capacity (409 SUBSCRIPTION_LIMIT_EXCEEDED; unresolved policy is 503 SUBSCRIPTION_POLICY_UNAVAILABLE). Disabling or a capacity-neutral change is not gated.
+     * @description Does not disable the global account or remove other farm memberships. Disabling revokes that membership's activation invitations, devices and old login origins; enabling never resurrects an old bearer/refresh/MCP/browser origin. Fresh credential login is required. Disabled membership immediately fails tenant authorization and sync binding; the worker's global login can still succeed. A successful transition bumps the sync scope version and writes a farm-scoped audit event. Stale version or unchanged state returns 409. FE should clear inaccessible offline farm data. A positive worker-seat delta in ENFORCE also requires available capacity (409 SUBSCRIPTION_LIMIT_EXCEEDED; unresolved policy is 503 SUBSCRIPTION_POLICY_UNAVAILABLE). Disabling or a capacity-neutral change is not gated.
      */
     patch: operations['changeFarmWorkerStatus'];
     trace?: never;
@@ -1918,7 +2702,7 @@ export interface paths {
     head?: never;
     /**
      * Set the farm-local worker name and, optionally, replace the field-staff profile (FARM_OWNER only)
-     * @description farmDisplayName and expectedVersion are always required. With only those two keys it changes only this FIELD_WORKER membership's farmDisplayName, never the shared account displayName, credentials or role. Adding any profile key (displayName, phone, gender, birthDate, employmentType, startDate, endDate, barnIds, emergencyName, emergencyRelation, emergencyPhone) also replaces the whole profile and assigned barns: omitted profile keys are cleared, except displayName, which when present renames the account and when omitted keeps it. Unknown or foreign barns, or endDate before startDate, return 400; a phone already used by another worker of this farm returns 409; a worker who left cannot be assigned barns (409). A profile replace always increments the membership version and records UPDATE_PROFILE. Allowed for active, disabled and pending workers. Both fields are required; explicit null clears the alias, omission, duplicate or unknown properties and coerced values return 400. Non-null names are stripped, nonblank, at most 150 Java string units, without internal ISO controls. expectedVersion is checked before no-op: stale returns 409; an unchanged value at the current version returns 200 without audit/version changes. A real change increments membership version and records UPDATE_PROFILE atomically. Lost-response retries may return 409; GET the latest membership before retrying. The alias alone does not change invitation, seats, sync scope or offline feed. Online-only. Rate limit 30 requests per minute per actor. Display fallback is farmDisplayName ?? displayName ?? username; status edits share the same version.
+     * @description farmDisplayName and expectedVersion are always required. With only those two keys it changes only this FIELD_WORKER membership's farmDisplayName, never the shared account displayName, credentials or role. Adding any profile key (phone, gender, birthDate, employmentType, startDate, endDate, barnIds, emergencyName, emergencyRelation, emergencyPhone) also replaces the whole profile and assigned barns: omitted profile keys are cleared. displayName is rejected; use farmDisplayName for the local alias. Unknown or foreign barns, or endDate before startDate, return 400; a phone already used by another worker of this farm returns 409; a worker who left cannot be assigned barns (409). A profile replace always increments the membership version and records UPDATE_PROFILE. Allowed for active, disabled and pending workers. Both fields are required; explicit null clears the alias, omission, duplicate or unknown properties and coerced values return 400. Non-null names are stripped, nonblank, at most 150 Java string units, without internal ISO controls. expectedVersion is checked before no-op: stale returns 409; an unchanged value at the current version returns 200 without audit/version changes. A real change increments membership version and records UPDATE_PROFILE atomically. Lost-response retries may return 409; GET the latest membership before retrying. The alias alone does not change invitation, seats, sync scope or offline feed. Online-only. Rate limit 30 requests per minute per actor. Display fallback is farmDisplayName ?? displayName ?? username; status edits share the same version. READ_ONLY rejects actual alias/employment/barn mutations with SUBSCRIPTION_REQUIRED (403); a true current-version alias no-op is still readable without mutation.
      */
     patch: operations['updateFarmWorkerProfile'];
     trace?: never;
@@ -2014,7 +2798,7 @@ export interface paths {
       cookie?: never;
     };
     get?: never;
-    /** @description Replaces all selected items, preserving IDs for retained/re-added cattle. Empty array removes all selections. Omitted cattle are internally REMOVED. */
+    /** @description Replaces all selected items, preserving IDs for retained/re-added cattle. Empty array removes all selections. Omitted cattle are internally REMOVED. 409 while the ticket's Cân & giao bò is handed out (PLANNED or IN_PROGRESS): call it off first. */
     put: operations['replaceSalePlanItems'];
     post?: never;
     delete?: never;
@@ -2036,6 +2820,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
+    /** @description Only while nothing is delivered (409 otherwise: close it). Its run not decided yet is called off with the reason, even when handed in; cows already on the truck keep their readings for the owner's usual review. */
     post: operations['cancelSalePlan'];
     delete?: never;
     options?: never;
@@ -2059,7 +2844,7 @@ export interface paths {
     put?: never;
     /**
      * Owner hands the plan's weighing to a worker
-     * @description One work task (type sell) naming the plan's cows still to sell: the worker checks each ear tag and weighs it on the field app (one weight a cow, kept as a weigh-in too; a weigh-slip photo is optional). The owner then sells at those weights through /sale-transactions. One weighing at a time per plan (409); a cancelled one can be handed out again.
+     * @description Cân & giao bò: one work task (type sell) naming the ticket's cows still to sell, done cow by cow on the field app. Each cow gets its full readings (POST /work-tasks/readings with forTaskId). A cow whose readings show nothing goes on the truck at that time (Target.boardedAt). A cow showing signs is held back, its readings going the usual way. A cow may be kept back (skipped OTHER) or not found (NOT_FOUND). Once handed in, the run waits for the owner, who confirms the delivery (POST /sale-plans/{id}/deliveries) or sends it back to be done again (POST /work-tasks/{id}/review RETURN). Without a membershipId it goes to the lot's keeper on that day (400 when none). Without at, it starts at the ticket's pickupAt. A run whose buyer's day ends with it not done is excused on its own (lateExcuseReason BUYER_LATE, the owner told once). One run at a time per ticket (409); a cancelled one can be handed out again.
      */
     post: operations['giveSalePlanWeighTask'];
     delete?: never;
@@ -3370,6 +4155,7 @@ export interface paths {
      */
     put: operations['applyCareTemplate'];
     post?: never;
+    /** @description The lot's handed-out work not started yet is cancelled with it (reason "Lịch lô đã bỏ"). */
     delete: operations['removeLotCarePlan'];
     options?: never;
     head?: never;
@@ -3454,6 +4240,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
+    /** @description Names, targets and evidence labels follow Accept-Language (vi source, en); keys never change. */
     get: operations['getTaskTypes'];
     put?: never;
     post?: never;
@@ -3483,6 +4270,29 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/work-tasks/pending-moves': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Cows walked to another barn whose move waits for the owner (owner and workers)
+     * @description Handed-in move tasks (SUBMITTED): their named cows, or a case's cow walked back from isolation, with where the record has them and where they were walked. Empty once accepted (the cows have moved) or returned (they stay).
+     */
+    get: operations['listPendingMoves'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/work-tasks/{id}/spec': {
     parameters: {
       query?: never;
@@ -3496,7 +4306,10 @@ export interface paths {
       cookie?: never;
     };
     get?: never;
-    /** Owner sets the task's type; review level and evidence default to the type's. Clears what was turned in. */
+    /**
+     * Owner sets the task's type; review level and evidence default to the type's. Clears what was turned in.
+     * @description cull (Tiêu huỷ) is never set here or in a plan (400): only a cow of the case book is culled, by POST /health-cases/{id}/cull once its case closed CULLED with the reason (Bò đã chết, Bệnh nặng theo thú y, ...).
+     */
     put: operations['putWorkTaskSpec'];
     post?: never;
     delete?: never;
@@ -3562,6 +4375,292 @@ export interface paths {
      * @description Quantity is in the item's own unit. Only a RECEIPT may carry unitPrice. occurredAt is business-local and cannot be in the future. Replaying the same Idempotency-Key with the same body returns the same movement.
      */
     post: operations['bookInventoryMovement'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/production-batches/{batchId}/fattening': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Owner-only composite production-batch fattening summary
+     * @description Available to the selected farm owner only. Aggregates herd scope, operational FCR, feeding consumption/cost, active health observations & treatments (attributed strictly by batch membership at the exact event timestamp), and scoped financial summary over a closed historical datetime window [from, to) of at most 366 days. Because the financial ledger is day-scoped, financial metrics use [financialFromDate, financialToDate) where financialFromDate = from.toLocalDate() and financialToDate = to.toLocalDate() when to is midnight (00:00:00), or to.toLocalDate().plusDays(1) when to has a non-midnight time. Experimental healthIndex scores are always excluded (experimentalHealthIndexExcluded = true) and identified financial figures are NOT complete profit. Actor-scoped @RateLimit applies.
+     */
+    get: operations['getBatchFatteningSummary'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/stock-items/activate': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Activate physical stock tracking for a feed type or medication
+     * @description Owner-only command serialized by FarmCommandGuard. Creates the stock item balance row and an initial OPENING ledger movement without altering pre-cutover feed logs or treatments.
+     */
+    post: operations['activateStockItem'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/stock-items/{itemKind}/{itemId}/threshold': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        itemKind: components['schemas']['StockItemKind'];
+        itemId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Update or clear low-stock threshold
+     * @description Owner-only command guarded by expectedVersion optimistic concurrency.
+     */
+    patch: operations['updateStockThreshold'];
+    trace?: never;
+  };
+  '/stock-items/{itemKind}/{itemId}/receipt': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        itemKind: components['schemas']['StockItemKind'];
+        itemId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Record stock receipt (positive quantity) */
+    post: operations['recordStockReceipt'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/stock-items/{itemKind}/{itemId}/adjust': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        itemKind: components['schemas']['StockItemKind'];
+        itemId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Record signed inventory adjustment (non-zero delta, reason required) */
+    post: operations['adjustStockBalance'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/stock-items/{itemKind}/{itemId}/wastage': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        itemKind: components['schemas']['StockItemKind'];
+        itemId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Record stock spoilage/wastage deduction (reason required) */
+    post: operations['recordStockWastage'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/stock-items/{itemKind}/{itemId}/physical-return': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        itemKind: components['schemas']['StockItemKind'];
+        itemId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Record explicit physical return back into stock (reason required) */
+    post: operations['recordStockPhysicalReturn'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/stock-items': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List tracked inventory stock items
+     * @description Accessible to active farm owners and workers. Supports LIKE-escaped substring filtering on current catalog item name or itemKind.
+     */
+    get: operations['listStockItems'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/stock-items/{itemKind}/{itemId}': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        itemKind: components['schemas']['StockItemKind'];
+        itemId: string;
+      };
+      cookie?: never;
+    };
+    /**
+     * Get tracked stock balance by itemKind and itemId
+     * @description Accessible to active farm owners and workers.
+     */
+    get: operations['getStockItem'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/stock-items/{itemKind}/{itemId}/ledger': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        itemKind: components['schemas']['StockItemKind'];
+        itemId: string;
+      };
+      cookie?: never;
+    };
+    /**
+     * List immutable stock movement ledger entries
+     * @description Owner-only read of append-only stock movement entries ordered newest-first.
+     */
+    get: operations['getStockLedger'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/stock-items/{idOrItemId}': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        idOrItemId: string;
+      };
+      cookie?: never;
+    };
+    /**
+     * Get tracked stock balance by stock item id or catalog itemId
+     * @description Supports direct navigation from LOW_STOCK notification relatedResourceId values.
+     */
+    get: operations['getStockItemByAnyId'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/stock-items/{idOrItemId}/ledger': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        idOrItemId: string;
+      };
+      cookie?: never;
+    };
+    /**
+     * List immutable stock movement ledger entries by stock item id or catalog itemId
+     * @description Owner-only read of append-only stock movement entries ordered newest-first.
+     */
+    get: operations['getStockLedgerByAnyId'];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -4645,6 +5744,37 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/daily-feed-logs/{id}/replace': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Owner replaces a VOIDED actual for an occurrence before a cancelled schedule's cutoff
+     * @description Owner-only historical correction, not ordinary log creation. The predecessor must be VOIDED,
+     *     scheduled, unreplaced, and strictly before the CANCELLED schedule's known cancellation cutoff.
+     *     Copy farm, scope, schedule, occurrence and historical price/unit/conversion from the predecessor.
+     *     Preserve the predecessor and all work chronology; keep the schedule CANCELLED and create no future work.
+     *     Persist successor/link/reason, expense, confirmation invalidation, audit and receipt atomically.
+     *     One durable successor per predecessor; matching key/body replays after current Owner authorization.
+     *     A different key cannot fork the chain; to correct again, void and replace the latest successor.
+     *     Ordinary Worker createLog on a cancelled schedule remains forbidden.
+     *     fedAt may be corrected within [original occurrence, current business time]. No additional batch
+     *     start/expected-end or sale-period cutoff is imposed by this command or ordinary actual creation.
+     *     Invalidate confirmations in both original and corrected actual periods. Moving fedAt outside the
+     *     queried FCR period can leave INCOMPLETE_SCHEDULE_OCCURRENCES; correction never guarantees FCR readiness.
+     */
+    post: operations['replaceCancelledFeedActual'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/onboarding/farms': {
     parameters: {
       query?: never;
@@ -4655,8 +5785,8 @@ export interface paths {
     get?: never;
     put?: never;
     /**
-     * Start farm registration with email verification
-     * @description Stores a pending draft for up to 7 days and queues a 24-hour verification link. No user, farm, membership, subscription or session is created before verification. No paid-plan selection.
+     * Legacy combined farm registration adapter
+     * @description Stores a pending draft for up to 7 days with a 24-hour link. New FE uses /auth/registrations. Legacy confirmation retains the original consent and uses the same durable allocation policy after cutover, never a separate Free grant. No user/farm before verification.
      */
     post: operations['onboardFarm'];
     delete?: never;
@@ -4676,7 +5806,7 @@ export interface paths {
     put?: never;
     /**
      * Consume the single-use email token and complete farm registration
-     * @description Token expires after 24 hours. On success, the user, farm, owner membership and default subscription are committed together, then a session is returned.
+     * @description Legacy single-use link, 24-hour token. Creates the originally agreed account/farm under the shared allocation policy atomically. Does not attach to or reset an existing identity. New account-only registration uses /auth/registrations/verify.
      */
     post: operations['confirmFarmEmail'];
     delete?: never;
@@ -4812,7 +5942,7 @@ export interface paths {
     head?: never;
     /**
      * Update the authenticated user's personal profile (UC24)
-     * @description Updates only displayName. No X-Farm-Id is required. All authenticated roles can update their own profile. Username, email, password, privileges and memberships are not editable here; unknown fields are rejected. Names are trimmed and must contain 1–150 characters without control characters.
+     * @description Updates displayName and/or locale (at least one). No X-Farm-Id is required. All authenticated roles can update their own profile. Username, email, password, privileges and memberships are not editable here; unknown fields are rejected. Names are trimmed and must contain 1–150 characters without control characters. locale is the language the apps and the emails sent to this person use.
      */
     patch: operations['updateCurrentUser'];
     trace?: never;
@@ -4848,7 +5978,7 @@ export interface paths {
     put?: never;
     /**
      * Reset a password
-     * @description A successful reset invalidates existing sessions; client must log in again.
+     * @description A successful reset invalidates existing sessions; client must log in again. resetToken is either the token from the emailed link or a worker reset code an owner issued (XXXX-XXXX-XXXX; dashes, spaces and case are ignored). Rate limited to 10 attempts per 15 minutes per client (429).
      */
     post: operations['resetPassword'];
     delete?: never;
@@ -4990,22 +6120,27 @@ export interface paths {
     get: operations['listFarms'];
     put?: never;
     /**
-     * Create an isolated additional farm for an existing verified Owner
-     * @description Opt-in FARM_CREATION_ENABLED; disabled by default. X-Farm-Id identifies an existing
-     *     ACTIVE farm with the caller's ACTIVE FARM_OWNER membership, never the farm being created.
-     *     Enabled, email-verified ordinary accounts only; Worker and SUPER_ADMIN are denied.
+     * Create an isolated first or additional farm for an eligible account
+     * @description Opt-in FARM_CREATION_ENABLED; disabled by default. After reviewed cutover, also requires
+     *     ACCOUNT_ONBOARDING_ENABLED and verified REGISTRATION proof or frozen legacy Owner inventory.
+     *     No source farm is required. Optional X-Farm-Id must still be an owned selectable farm.
+     *     Worker-origin accounts (including EMAIL-activated ones) and SUPER_ADMIN cannot create owned farms.
+     *     Before cutover, the legacy adapter still requires an ACTIVE owned source farm and AUTO activation.
      *     Default ownership cap is 5, configurable; suspended/closed farms and disabled Owner
      *     memberships still count. Existing data above the cap remains accessible under normal rights.
-     *     Creates the farm, Owner membership, DEFAULT subscription and immutable receipt atomically.
+     *     Creates farm, Owner membership and immutable receipt atomically. AUTO chooses eligible Free,
+     *     otherwise PENDING_ACTIVATION/PENDING_PAYMENT. Explicit FREE with no allocation returns 409;
+     *     PAID preserves any unused Free allocation. Only a proved Free farm gets DEFAULT enrollment.
+     *     Pending paid farms have Owner setup/billing access only until verified settlement activates them.
      *     No source data, staff, paid subscription, AI credentials, usage, MCP grants or devices are copied.
      *     Canonical UUID Idempotency-Key is scoped to the account across source farms. Successful replay
-     *     returns the same IDs with 201 after checking current source/result farm rights, even at the cap.
+     *     returns the original IDs/state snapshot with 201 after checking current result/optional source rights, even at the cap.
      *     Same key with a different normalized body is CONFLICT; after 90 days the key remains consumed
      *     and returns IDEMPOTENCY_REPLAY_EXPIRED. Failed transactions do not consume the key.
      *     Default body limit 16 KiB; unknown properties, non-string field values and controls are rejected.
      *     Default actor/IP limit 5 requests per minute, including replay. No implicit AI/MCP creation tool.
      */
-    post: operations['createAdditionalFarm'];
+    post: operations['createFarmForAccount'];
     delete?: never;
     options?: never;
     head?: never;
@@ -5578,6 +6713,7 @@ export interface components {
         | 'LEAVE'
         | 'WEIGH'
         | 'TEMP'
+        | 'READINGS'
         | 'REPORT'
         | 'CASE'
         | 'TREAT'
@@ -5588,11 +6724,17 @@ export interface components {
       /** Format: date-time */
       at: string;
       title: string;
+      /** @description READINGS: temperature · weight · Khoẻ or the signs · the AI's surest skin read · note. INTAKE: weight · temperature · condition · vào lô <lot> · source · giá mua */
       detail?: string | null;
       by?: string | null;
       /** Format: uuid */
       cattleId?: string | null;
       cattleCode?: string | null;
+      /**
+       * Format: uuid
+       * @description READINGS: the accepted Cập nhật thông số work; its photos are GET /work-tasks/{id}/readings (scans) and GET /work-tasks/{id}/evidence-files (step 0). INTAKE: the intake's work (its cow's photos, GET /work-tasks/{id}/intake). The health, weight and first-lot lines they wrote are not listed apart; INTAKE is at the time the worker recorded the cow, by them.
+       */
+      taskId?: string | null;
     };
     CowEconomics: {
       /** Format: uuid */
@@ -5630,6 +6772,11 @@ export interface components {
       /** @description Its equal part of the lot's expenses on the days it was in it */
       sharedCost: number;
       healthCases: number;
+      /**
+       * Format: date
+       * @description Its birth date, else the one its intake age gives (entry date minus that age); for age at sale
+       */
+      bornOn?: string | null;
     };
     LotPricePoint: {
       /** Format: uuid */
@@ -5658,6 +6805,58 @@ export interface components {
       planFeedPerHeadDay?: number | null;
       cows: components['schemas']['CowEconomics'][];
       priceHistory: components['schemas']['LotPricePoint'][];
+      /** @description Feed logged for the lot, in kg (voided logs left out); for feed per kg gained */
+      feedKg: number;
+    };
+    ReplaceRequest: {
+      /** @description Corrected quantity in the predecessor's recorded unit. */
+      actualQuantity: number;
+      /** @description Local business datetime without offset; not before the original occurrence or after now. */
+      fedAt: string;
+      /** @description Nonblank correction reason; stored trimmed. */
+      reason: string;
+    };
+    FeedLog: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      farmId: string;
+      /** Format: uuid */
+      barnId?: string | null;
+      /** Format: uuid */
+      productionBatchId?: string | null;
+      /** Format: uuid */
+      feedTypeId: string;
+      /** Format: uuid */
+      scheduleId?: string | null;
+      /** @description Original local business occurrence, never moved by replacement. */
+      occurrenceAt?: string | null;
+      /** @description Local business actual datetime without offset; may differ from the occurrence. */
+      fedAt: string;
+      quantity: number;
+      unit: string;
+      unitPrice: number;
+      quantityKg?: number | null;
+      costAmount: number;
+      note?: string | null;
+      /** @enum {string} */
+      status: 'ACTIVE' | 'VOIDED';
+      voidReason?: string | null;
+      /** Format: uuid */
+      voidedBy?: string | null;
+      /** Format: date-time */
+      voidedAt?: string | null;
+      /** Format: uuid */
+      createdBy?: string;
+      /** Format: date-time */
+      createdAt?: string;
+      /**
+       * Format: uuid
+       * @description Present only on replacements; immutable same-farm predecessor ID.
+       */
+      readonly predecessorId?: string;
+      /** @description Present only on replacements; original predecessor remains unchanged. */
+      readonly replacementReason?: string;
     };
     AiRequestConflictEnvelope: components['schemas']['ApiResponse'] & {
       /** @constant */
@@ -5684,6 +6883,18 @@ export interface components {
     };
     OnboardingRequest: {
       username: string;
+      /**
+       * @description The owner accepted the Terms and Privacy Policy; the server records the version and time.
+       * @constant
+       */
+      acceptedTerms: true;
+      /** @description Optional. Any country sends E.164 (+<country code><number>); a VN farm may also send its local mobile form (0xxxxxxxxx or 84xxxxxxxxx). Spaces, dots, dashes and brackets are ignored; stored as E.164. */
+      phone?: string | null;
+      /**
+       * @description Optional herd size band used for plan guidance, never as a limit.
+       * @enum {string|null}
+       */
+      herdSize?: 'UNDER_50' | 'FROM_50_TO_200' | 'OVER_200' | null;
       /** Format: email */
       email: string;
       /**
@@ -5754,7 +6965,7 @@ export interface components {
       id: string;
       username: string;
       /** Format: email */
-      email: string;
+      email?: string | null;
       displayName?: string;
       /**
        * @description Platform administration only; farm authorization comes from active memberships.
@@ -5762,15 +6973,26 @@ export interface components {
        */
       platformRole: 'SUPER_ADMIN' | null;
       hasPasskey: boolean;
-      memberships?: components['schemas']['FarmMembershipSummary'][];
+      /**
+       * @description Language picked in the apps; absent until the person picks one (clients then use the device language).
+       * @enum {string}
+       */
+      locale?: 'vi' | 'en';
+      /** @description May be empty for a verified account still exploring; not an authentication failure. */
+      memberships: components['schemas']['FarmMembershipSummary'][];
     };
     FarmMembershipSummary: {
       /** Format: uuid */
+      id: string;
+      /** Format: uuid */
       farmId: string;
+      farmName: string;
       /** @enum {string} */
       role: 'FARM_OWNER' | 'FIELD_WORKER';
       /** @enum {string} */
       status: 'ACTIVE' | 'DISABLED';
+      /** @enum {string} */
+      farmStatus: 'ACTIVE' | 'PENDING_ACTIVATION' | 'SUSPENDED' | 'CLOSED';
     };
     Farm: {
       /** Format: uuid */
@@ -5784,7 +7006,7 @@ export interface components {
       /** Format: date-time */
       createdAt?: string;
       /** @enum {string} */
-      status: 'ACTIVE' | 'SUSPENDED' | 'CLOSED';
+      status: 'ACTIVE' | 'PENDING_ACTIVATION' | 'SUSPENDED' | 'CLOSED';
     };
     UpdateFarmRequest: {
       /** @description Optional replacement farm name; omitted to preserve the current value. */
@@ -6039,6 +7261,41 @@ export interface components {
       occupancy: number;
       layout: components['schemas']['BarnLayout'];
       cattle: components['schemas']['SlotCattle'][];
+      /**
+       * Format: int64
+       * @description How many of its cattle are kept apart; a barn not for isolation then shows "Đang cách ly".
+       */
+      isolated: number;
+    };
+    /**
+     * @description The cow kept apart (isolation is the cow's, not its barn's). MOVED while its case is open and it stands in the barn it was taken to (an isolation barn or an empty one), IN_PLACE kept apart where it stood, BARN in an isolation barn; null otherwise.
+     * @enum {string|null}
+     */
+    CowIsolation: 'MOVED' | 'IN_PLACE' | 'BARN' | null;
+    /** @description The readouts the cow's latest undecided readings (WaitingReadings) say are not well; screens blink them red until the owner decides. Empty otherwise. */
+    CowPending: ('TEMPERATURE' | 'WEIGHT' | 'SKIN' | 'SIGNS')[];
+    /** @description The readouts the cow's latest undecided readings hold, whatever they say (SIGNS is the condition, Khoẻ or the signs seen); screens show their values (WaitingReadings) in place of the record's and blink them until the owner accepts or refuses them, red those in pending. Empty otherwise. */
+    CowHeld: ('TEMPERATURE' | 'WEIGHT' | 'SKIN' | 'SIGNS')[];
+    /** @description The cow's latest "Cập nhật thông số" the owner has not decided yet, whatever it says: what it saw is the cow's state until the owner accepts or refuses it. Null when nothing waits. Null fields are readings not taken. */
+    WaitingReadings: null | {
+      /** Format: uuid */
+      taskId: string;
+      /** @description Local business time. */
+      measuredAt: string;
+      temperature: number | null;
+      weightKg: number | null;
+      /** @description True Khoẻ, false showing signs, null not assessed. */
+      healthy: boolean | null;
+      /** @description The signs seen */
+      signs: string | null;
+      /**
+       * Format: uuid
+       * @description The surest LSD photo
+       */
+      scanId: string | null;
+      /** @enum {string|null} */
+      scanLabel: 'LSD' | 'HEALTHY' | null;
+      scanConfidence: number | null;
     };
     SlotCattle: {
       /** Format: uuid */
@@ -6049,6 +7306,10 @@ export interface components {
       sex: 'MALE' | 'FEMALE';
       /** @description Null in group housing. */
       slotNo: number | null;
+      isolation: components['schemas']['CowIsolation'];
+      pending: components['schemas']['CowPending'];
+      held: components['schemas']['CowHeld'];
+      waiting: components['schemas']['WaitingReadings'];
       /** @description Latest weigh-in */
       latestWeightKg: number | null;
       /** @description Latest weigh-in (local time); intake is not a weigh-in. */
@@ -6065,9 +7326,40 @@ export interface components {
         temperature: number | null;
       };
       healthIndex: components['schemas']['HealthIndex'];
+      /** @description The latest AI skin scan whatever its age (the index counts one of the last 30 days only) */
+      lastSkinScan: null | {
+        /** @enum {string} */
+        label: 'LSD' | 'HEALTHY';
+        diseaseName: string;
+        confidence: number;
+        /** Format: date-time */
+        analyzedAt: string;
+        /** Format: uuid */
+        id: string;
+        /** @enum {string} */
+        source: 'DIAGNOSIS' | 'INTAKE';
+        /**
+         * Format: uuid
+         * @description The work whose photo set the scan belongs to: the Cập nhật thông số (DIAGNOSIS) or the intake (INTAKE); null for a scan sent on its own before readings held them
+         */
+        workTaskId: string | null;
+      };
     };
     /** @description 0–100 from five groups (TEMPERATURE 25, DAILY_GAIN 25, HEALTH_CASES 20, VACCINATION 15, SKIN_SCAN 15), scaled over the groups with data. Temperature: latest in 14 days, 38.0–39.3 °C 25, up to 39.8 or below 38.0 15, above 39.8 5. Daily gain: first to last weigh-in on different days in 30 days, from 0.80 kg/day 25, 0.60 18, 0.40 10, any gain 5, loss 0. Cases: worst record in 14 days, none 20, MILD 15, MODERATE 8, SEVERE 0. Vaccination: a pending dose past its date 0, else 15 (only for cattle in a vaccination plan or with a dose). Skin scan: latest AI scan in 30 days, HEALTHY 15, LSD 3. Thresholds are placeholders pending a veterinarian. */
     HealthIndex: {
+      /** @description Experimental heuristic only, not a clinical probability or veterinary assessment. A score of 100 can coexist with no recorded observations. Group counts describe available evidence, not its quality or completeness of care. Clients should show the experimental notice and missing-data state. */
+      assessment: {
+        /** @constant */
+        experimental: true;
+        /** @constant */
+        rulesVersion: 'experimental-v1';
+        recordedFactorCount: number;
+        scoredFactorCount: number;
+        /** @constant */
+        totalFactorCount: 5;
+        /** @constant */
+        noticeCode: 'EXPERIMENTAL_HEALTH_INDEX_NOT_CLINICAL';
+      };
       score: number | null;
       factors: {
         /** @enum {string} */
@@ -6104,9 +7396,22 @@ export interface components {
         /** @enum {string} */
         label: 'LSD' | 'HEALTHY';
         diseaseName: string;
+        /** @description The model's confidence in the image */
         confidence: number;
         /** Format: date-time */
         analyzedAt: string;
+        /**
+         * Format: uuid
+         * @description The scan; its photo at /diagnoses/{id}/image or /intake-scans/{id}/image by source
+         */
+        id: string;
+        /** @enum {string} */
+        source: 'DIAGNOSIS' | 'INTAKE';
+        /**
+         * Format: uuid
+         * @description The work whose photo set the scan belongs to: the Cập nhật thông số (DIAGNOSIS) or the intake (INTAKE); null for a scan sent on its own before readings held them
+         */
+        workTaskId: string | null;
       };
     };
     GrowthEnvelope: components['schemas']['ApiResponse'] & {
@@ -6531,6 +7836,20 @@ export interface components {
         priority?: 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT' | null;
         expectedWeightKg?: number | null;
       }[];
+      /** @description Other work a worker did for this cow on their own (Việc khác), accepted by the owner. */
+      works: {
+        /** Format: uuid */
+        taskId: string;
+        title: string;
+        note: string | null;
+        /** @description Local business time. */
+        doneAt: string | null;
+        doneBy: string | null;
+      }[];
+      isolation: components['schemas']['CowIsolation'];
+      pending: components['schemas']['CowPending'];
+      held: components['schemas']['CowHeld'];
+      waiting: components['schemas']['WaitingReadings'];
     };
     DiagnosisRecord: {
       /** Format: uuid */
@@ -6559,7 +7878,229 @@ export interface components {
         page: components['schemas']['PageMetadata'];
       };
     };
+    Destination: {
+      /** Format: uuid */
+      eventId: string;
+      /** Format: uuid */
+      farmId: string;
+      /** @enum {string} */
+      destination:
+        | 'WORK_TASK'
+        | 'HEALTH_RECORD'
+        | 'SUPPORT_TICKET'
+        | 'FIELD_REQUEST'
+        | 'DELEGATED_PROPOSAL'
+        | 'VACCINATION_SESSION'
+        | 'CARE_SCHEDULE'
+        | 'FEEDING_SCHEDULE'
+        | 'VACCINATION_SCHEDULE'
+        | 'STOCK_ITEM';
+      /** Format: uuid */
+      resourceId: string;
+    };
+    Error: {
+      code: string;
+      message: string;
+      data?: unknown;
+    };
+    Installation: {
+      /** Format: uuid */
+      id: string;
+      /** Format: int64 */
+      generation: number;
+      /** Format: uuid */
+      projectId: string;
+      environment: string;
+      /** @enum {string} */
+      platform: 'ANDROID' | 'IOS';
+      /** @enum {string} */
+      locale: 'vi' | 'en';
+      /** @enum {string} */
+      state: 'ACTIVE' | 'REVOKED' | 'DISABLED';
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    Register: {
+      /** Format: uuid */
+      projectId: string;
+      environment: string;
+      /** @enum {string} */
+      platform: 'ANDROID' | 'IOS';
+      /** @enum {string} */
+      locale: 'vi' | 'en';
+      pushToken: string;
+      /** Format: int64 */
+      expectedGeneration: number;
+      installationSecret?: string;
+    };
+    Registered: {
+      /** Format: uuid */
+      id: string;
+      /** Format: int64 */
+      generation: number;
+      readonly installationSecret: string;
+    };
+    Revoke: {
+      /** Format: int64 */
+      expectedGeneration: number;
+      installationSecret: string;
+    };
+    Rotate: {
+      /** Format: int64 */
+      expectedGeneration: number;
+    };
+    AccountRegistration: {
+      username: string;
+      /** Format: email */
+      email: string;
+      /** @description At most 72 UTF-8 bytes */
+      password: string;
+      displayName?: string | null;
+    };
     Envelope: {
+      code: string;
+      message: string;
+      data: unknown;
+    };
+    AccountOnboarding: {
+      memberships: components['schemas']['FarmMembershipSummary'][];
+      /** @description Current advisory result including cutover */
+      canCreateFarm: boolean;
+      /** @description One unused allocation and currently permitted to create; never derived from membership count */
+      freeAvailable: boolean;
+      /** Format: uuid */
+      allocatedFreeFarmId?: string | null;
+      /** @description Frozen legacy inventory */
+      legacyOwner: boolean;
+      /** Format: int64 */
+      ownedFarmCount: number;
+      /** @default 5 */
+      maxOwnedFarms: number;
+    };
+    FarmSetup: {
+      /** Format: uuid */
+      id: string;
+      name: string;
+      address?: string | null;
+      countryCode?: string | null;
+      provinceCode?: string | null;
+      /** @enum {string} */
+      status: 'ACTIVE' | 'PENDING_ACTIVATION' | 'SUSPENDED' | 'CLOSED';
+      /** Format: int64 */
+      version: number;
+    };
+    FarmSetupUpdate: {
+      /** Format: int64 */
+      expectedVersion: number;
+      name?: string;
+      address?: string | null;
+      countryCode?: string | null;
+      provinceCode?: string | null;
+    };
+    MembershipInvitationOutgoing: {
+      /** Format: uuid */
+      id: string;
+      /** @enum {string} */
+      channel: 'EMAIL' | 'CODE';
+      /** @enum {string} */
+      status: 'PENDING' | 'ACCEPTED' | 'REVOKED' | 'EXPIRED' | 'DECLINED';
+      /** Format: date-time */
+      expiresAt: string;
+    };
+    MembershipInvitationIssue: ({
+      /** @enum {string} */
+      channel: 'EMAIL' | 'CODE';
+      /** @enum {string} */
+      intent: 'JOIN' | 'REHIRE';
+      /** Format: email */
+      email?: string | null;
+      username?: string | null;
+      /** Format: uuid */
+      membershipId?: string | null;
+      /** Format: int64 */
+      expectedVersion?: number | null;
+      reason?: string | null;
+      farmDisplayName?: string | null;
+      /**
+       * @default PERMANENT
+       * @enum {string|null}
+       */
+      employmentType: 'PERMANENT' | 'SEASONAL' | 'PROBATION' | null;
+      /** Format: date */
+      startDate?: string | null;
+      /** Format: date */
+      endDate?: string | null;
+      barnIds?: string[] | null;
+    } & unknown) &
+      (
+        | {
+            /** @constant */
+            channel?: 'EMAIL';
+            email: string;
+            username?: null;
+          }
+        | {
+            /** @constant */
+            channel?: 'CODE';
+            username: string;
+            email?: null;
+          }
+      );
+    MembershipInvitationIssued: {
+      /** Format: uuid */
+      id: string;
+      /** @enum {string} */
+      channel: 'EMAIL' | 'CODE';
+      /** Format: date-time */
+      expiresAt: string;
+      /** @description Present only on initial CODE issuance; never available through replay or inbox */
+      code?: string | null;
+    };
+    MembershipEmployment: {
+      farmDisplayName?: string | null;
+      /** @enum {string} */
+      employmentType: 'PERMANENT' | 'SEASONAL' | 'PROBATION';
+      /** Format: date */
+      startDate?: string | null;
+      /** Format: date */
+      endDate?: string | null;
+      barnIds: string[];
+    };
+    MembershipInvitationInbox: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      farmId: string;
+      farmName: string;
+      /** @enum {string} */
+      channel: 'EMAIL' | 'CODE';
+      /** @enum {string} */
+      intent: 'JOIN' | 'REHIRE';
+      /** Format: date-time */
+      expiresAt: string;
+      employment: components['schemas']['MembershipEmployment'];
+    };
+    MembershipInvitationAccept: {
+      token?: string | null;
+      /** @description Eight case-insensitive characters; whitespace/hyphen normalization supported */
+      code?: string | null;
+    } & (
+      | {
+          token: string;
+          code?: null;
+        }
+      | {
+          code: string;
+          token?: null;
+        }
+    );
+    MembershipInvitationAccepted: {
+      /** Format: uuid */
+      farmId: string;
+      /** Format: uuid */
+      membershipId: string;
+    };
+    'schemas-Envelope': {
       success: boolean;
       code: string;
       message: string;
@@ -6642,7 +8183,7 @@ export interface components {
       recorderId?: string | null;
       reportedActualNotPhysicallyVerified?: boolean;
     };
-    'schemas-Envelope': {
+    'components-schemas-Envelope': {
       code: string;
       message: string;
       data?: unknown;
@@ -6671,10 +8212,10 @@ export interface components {
       supportedProviders: components['schemas']['Provider'][];
       credentials: components['schemas']['Credential'][];
     };
-    SettingsResponse: components['schemas']['schemas-Envelope'] & {
+    SettingsResponse: components['schemas']['components-schemas-Envelope'] & {
       data?: components['schemas']['Settings'];
     };
-    CredentialResponse: components['schemas']['schemas-Envelope'] & {
+    CredentialResponse: components['schemas']['components-schemas-Envelope'] & {
       data?: components['schemas']['Credential'];
     };
     Policy: {
@@ -7122,7 +8663,7 @@ export interface components {
       /** @enum {string} */
       purpose: 'SUPPORT_CONVERSATION_CREATE' | 'SUPPORT_TICKET_CREATE';
     };
-    'components-schemas-Envelope': {
+    'openapi-attachments-v1_components-schemas-Envelope': {
       success: boolean;
       code: string;
       message: string;
@@ -7133,17 +8674,17 @@ export interface components {
       /** Format: date-time */
       expiresAt: string;
     };
-    DraftEnvelope: components['schemas']['components-schemas-Envelope'] & {
+    DraftEnvelope: components['schemas']['openapi-attachments-v1_components-schemas-Envelope'] & {
       data?: components['schemas']['Draft'];
     };
-    'schemas-ErrorEnvelope': components['schemas']['components-schemas-Envelope'] & {
+    'schemas-ErrorEnvelope': components['schemas']['openapi-attachments-v1_components-schemas-Envelope'] & {
       /** @constant */
       success?: false;
       data?: null;
     };
     IntentRequest: ({
       /**
-       * @description VACCINATION_EVIDENCE requires a tenant-owned execution session as parentId and JPEG/PNG; no draft or platform-admin access. WORK_TASK_EVIDENCE requires the caller's own open work task (PLANNED or IN_PROGRESS, not handed in) as parentId and JPEG/PNG; it is bound with POST /work-tasks/{id}/evidence-files and read by the assignee or a farm owner.
+       * @description VACCINATION_EVIDENCE requires a tenant-owned execution session as parentId and JPEG/PNG; no draft or platform-admin access. WORK_TASK_EVIDENCE requires the caller's own open work task (PLANNED or IN_PROGRESS, not handed in) as parentId and JPEG/PNG; it is bound with POST /work-tasks/{id}/evidence-files and read by the assignee or a farm owner. LOT_DOCUMENT is a page of an intake's purchase papers: parentId is the intake's work task, started and not handed in, the caller one doing it; JPEG/PNG; bound with POST /work-tasks/{task}/intake/documents (openapi-task-acceptance-v1.yaml) and read by them or a farm owner.
        * @enum {string}
        */
       purpose:
@@ -7153,7 +8694,9 @@ export interface components {
         | 'SUPPORT_CONVERSATION_CREATE'
         | 'SUPPORT_TICKET_CREATE'
         | 'VACCINATION_EVIDENCE'
-        | 'WORK_TASK_EVIDENCE';
+        | 'WORK_TASK_EVIDENCE'
+        | 'HEALTH_RECORD_EVIDENCE'
+        | 'LOT_DOCUMENT';
       /** Format: uuid */
       parentId?: string | null;
       /** Format: uuid */
@@ -7209,7 +8752,7 @@ export interface components {
       /** @description Only BOUND and currently authorized files are downloadable. */
       downloadPath: string | null;
     };
-    MetadataEnvelope: components['schemas']['components-schemas-Envelope'] & {
+    MetadataEnvelope: components['schemas']['openapi-attachments-v1_components-schemas-Envelope'] & {
       data?: components['schemas']['Metadata'];
     };
     /** @enum {string} */
@@ -7225,7 +8768,7 @@ export interface components {
       /** Format: date-time */
       checkedAt: string;
     };
-    ReadinessEnvelope: components['schemas']['components-schemas-Envelope'] & {
+    ReadinessEnvelope: components['schemas']['openapi-attachments-v1_components-schemas-Envelope'] & {
       data?: components['schemas']['Readiness'];
     };
     ConversationSummary: {
@@ -7237,14 +8780,13 @@ export interface components {
       createdAt: string;
       /** Format: date-time */
       updatedAt: string;
-      /** @description The conversation's first question, cut to 120 characters; null before anything was asked. */
-      title?: string | null;
+      title: string;
     };
     ConversationPage: {
       items: components['schemas']['ConversationSummary'][];
       page: components['schemas']['PageMetadata'];
     };
-    ConversationPageEnvelope: components['schemas']['Envelope'] & {
+    ConversationPageEnvelope: components['schemas']['schemas-Envelope'] & {
       data?: components['schemas']['ConversationPage'];
     };
     AgentSourceRef: {
@@ -7341,6 +8883,11 @@ export interface components {
         | 'VISION_NOT_ASSESSED'
       )[];
     };
+    SuggestedAction: {
+      toolName: string;
+      /** Format: uuid */
+      sourceMessageId: string;
+    };
     Message: {
       /** Format: uuid */
       id: string;
@@ -7357,6 +8904,8 @@ export interface components {
       kind?: 'READ' | 'ADVICE' | 'CLARIFICATION' | 'UNSUPPORTED' | 'FAILURE' | null;
       /** @description Null on legacy and FAILURE messages; empty or bounded source references on other new turns. */
       sources?: components['schemas']['AgentSourceRef'][] | null;
+      /** @description Present only on eligible READ assistant replies when includeActionSuggestion=true was requested and the caller currently holds permission for the suggested tool; omitted otherwise. */
+      suggestedAction?: components['schemas']['SuggestedAction'];
       /** Format: date-time */
       createdAt: string;
     } & unknown;
@@ -7369,20 +8918,42 @@ export interface components {
       createdAt: string;
       /** Format: date-time */
       updatedAt: string;
+      title: string;
       messages: components['schemas']['Message'][];
     };
-    ConversationEnvelope: components['schemas']['Envelope'] & {
+    ConversationEnvelope: components['schemas']['schemas-Envelope'] & {
       data?: components['schemas']['Conversation'];
+    };
+    MessagePageEnvelope: components['schemas']['schemas-Envelope'] & {
+      data?: {
+        items: components['schemas']['Message'][];
+        page: components['schemas']['PageMetadata'];
+      };
     };
     MessageRequest: {
       content: string;
+      /** @description Optional valid BCP-47 tag taking precedence over Accept-Language for ADVICE generation on this request; valid unsupported tags resolve deterministically to en. Malformed or oversized tags are rejected with 400. */
+      locale?: string | null;
+      /**
+       * @description Optional opt-in to include a bounded read-to-action suggestion on an eligible READ reply, omitting any owner-only suggestion when the caller lacks permission. Replay preserves the captured request choice and filters by current permission.
+       * @default false
+       */
+      includeActionSuggestion: boolean | null;
     };
-    MessageEnvelope: components['schemas']['Envelope'] & {
+    MessageEnvelope: components['schemas']['schemas-Envelope'] & {
       data?: components['schemas']['Message'];
     };
-    ActionDraftRequest: {
-      content: string;
-    };
+    ActionDraftRequest:
+      | {
+          content: string;
+        }
+      | {
+          /**
+           * Format: uuid
+           * @description UUID of the caller's persisted USER message in the target conversation to draft from.
+           */
+          sourceMessageId: string;
+        };
     CareScheduleProposalChanges: {
       /** Format: uuid */
       barnId?: string | null;
@@ -7617,7 +9188,7 @@ export interface components {
       message: string;
       proposal: null | components['schemas']['Proposal'];
     };
-    ActionDraftEnvelope: components['schemas']['Envelope'] & {
+    ActionDraftEnvelope: components['schemas']['schemas-Envelope'] & {
       data?: components['schemas']['ActionDraft'];
     };
     /** @description scheduledAt must be in the future, as a business-local date/time without Z or offset (default zone Asia/Ho_Chi_Minh). Exactly one barnId/cattleId must be non-null. Explicit duration required; missing draft timing asks for clarification rather than guessing. Availability is checked again at confirm/execute. Old unexecuted proposals missing timing must be recreated; succeeded proposals replay the original result. */
@@ -7646,7 +9217,7 @@ export interface components {
           barnId?: null;
         }
     );
-    ProposalEnvelope: components['schemas']['Envelope'] & {
+    ProposalEnvelope: components['schemas']['schemas-Envelope'] & {
       data?: components['schemas']['Proposal'];
     };
     Change: {
@@ -7699,7 +9270,7 @@ export interface components {
       /** @description Explicit offline record allowlist in SyncCoreProjections and SyncOperationProjections. Does not contain purchasePrice, referencePrice, unitPrice, costAmount, occupancy or adgKgPerDay. Audit timestamps are UTC instants; business dates/times retain their LocalDate/LocalTime/LocalDateTime semantics. WORK_TASK records include sourceType, version and lifecycle fields described by openapi-operations-v1.json#/components/schemas/WorkTask. Older retained records can lack these fields; refetch before updates. New task records also capture timingState, timeSlotId, plannedStartsAt, plannedEndsAt, timePlanVersion and executionRoundId. Schedule projections add durationMinutes/timePlanVersion, feeding executionRoundId and vaccination scheduledTime. Legacy missing timing is unknown, not a default duration. Dynamic deadlineOverdue/executionOverrun/evaluatedAt exist only on online task reads, never in Sync. No planned schedule create/PATCH via offline push. New CARE_RECORD and VACCINATION_RECORD snapshots include recordStatus, recordVersion and updatedAt. VOIDED rows remain historical records, not current completed actuals. Already frozen snapshots are not rewritten; subsequent changes deliver the corrected/voided current projection. Private clinical reasons, before/after history and cost fields stay excluded. */
       data: Record<string, never>;
     };
-    Error: {
+    'schemas-Error': {
       /** @constant */
       success: false;
       code: string;
@@ -7884,8 +9455,13 @@ export interface components {
       policyState: components['schemas']['PolicyState'];
       /** @description Immutable purchased policy, independent of offer marketing metadata; null for legacy/unconfigured history, never implicit unlimited */
       policySnapshot: components['schemas']['NullableSnapshot'];
+      /**
+       * Format: date-time
+       * @description Set once PayOS confirmed the link ended unpaid (cancelled, expired or failed); the order no longer blocks a new one.
+       */
+      checkoutResolvedAt?: string | null;
       /** @enum {string} */
-      operation: 'PURCHASE' | 'RENEW' | 'CHANGE';
+      operation: 'PURCHASE' | 'RENEW' | 'CHANGE' | 'UPGRADE';
       offer: {
         /** Format: uuid */
         id: string;
@@ -7910,13 +9486,31 @@ export interface components {
       basisExpiresAt: string | null;
       /**
        * @description Remote dispatch states do not prove payment. Local expiresAt never automatically terminates a dispatched order.
+       *     PAYMENT_RESOLVED means verified cash was resolved separately without applying this upgrade; do not show a payment link.
        * @enum {string}
        */
-      status: 'PREPARED' | 'EXPIRED' | 'CREATING' | 'PENDING' | 'RECONCILIATION_REQUIRED';
+      status:
+        | 'PREPARED'
+        | 'EXPIRED'
+        | 'CREATING'
+        | 'PENDING'
+        | 'RECONCILIATION_REQUIRED'
+        | 'CREDIT_APPLIED'
+        | 'PAYMENT_RESOLVED';
       /** Format: date-time */
       createdAt: string;
       /** Format: date-time */
       expiresAt: string;
+      /**
+       * Format: int64
+       * @description Present for upgrade orders; distinct from offer.price, which retains the full catalog offer.
+       */
+      payableVnd?: number;
+      /**
+       * Format: uuid
+       * @description Present for source-bound upgrade history; not accepted by plain order preparation.
+       */
+      upgradeQuoteId?: string;
     };
     OrderPage: {
       items: components['schemas']['Order'][];
@@ -7929,6 +9523,132 @@ export interface components {
       code: 'SUCCESS';
       message: string;
       data: components['schemas']['OrderPage'];
+    };
+    QuoteRequest: {
+      /** Format: uuid */
+      targetPlanId: string;
+      /** Format: int64 */
+      expectedPlanVersion: number;
+    };
+    'openapi-subscription-upgrades-v1_components-schemas-Envelope': {
+      /** @constant */
+      success: true;
+      /** @constant */
+      code: 'SUCCESS';
+      message: string;
+    };
+    /**
+     * Format: int64
+     * @description Integral VND; exact public JSON integer. Not a commercial plan price recommendation.
+     */
+    Money: number;
+    SourceCredit: {
+      /** Format: uuid */
+      termId: string;
+      /** Format: uuid */
+      sourceOrderId: string;
+      /** Format: uuid */
+      planId: string;
+      /** Format: date-time */
+      startsAt: string;
+      /** Format: date-time */
+      endsAt: string;
+      recognizedVnd: components['schemas']['Money'];
+      unusedVnd: components['schemas']['Money'];
+      /**
+       * Format: date-time
+       * @description Original full-period pricing anchor; may precede actual replacement service startsAt.
+       */
+      pricingStartsAt: string;
+    };
+    UpgradeQuote: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      farmId: string;
+      /** Format: uuid */
+      targetPlanId: string;
+      /** Format: int64 */
+      planVersion: number;
+      /** Format: int64 */
+      policyRevision: number;
+      /** @enum {string} */
+      mode: 'KEEP_EXPIRY' | 'NEW_TERM';
+      targetCostVnd: components['schemas']['Money'];
+      generatedCreditVnd: components['schemas']['Money'];
+      existingCreditReservedVnd: components['schemas']['Money'];
+      cashDueVnd: components['schemas']['Money'];
+      creditBalanceAfterVnd: components['schemas']['Money'];
+      /** Format: date-time */
+      quotedAt: string;
+      /** Format: date-time */
+      paymentDeadline: string;
+      /** Format: date-time */
+      fixedTermEnd: string | null;
+      termMonths: number;
+      /** @enum {string} */
+      status:
+        | 'PREPARED'
+        | 'CHECKOUT'
+        | 'APPLIED'
+        | 'EXPIRED'
+        | 'CANCELLED'
+        | 'REQUIRES_RECONCILIATION'
+        | 'RESOLVED';
+      sources: components['schemas']['SourceCredit'][];
+    };
+    QuoteEnvelope: components['schemas']['openapi-subscription-upgrades-v1_components-schemas-Envelope'] & {
+      data?: components['schemas']['UpgradeQuote'];
+    };
+    UpgradeApplication: {
+      /** Format: uuid */
+      quoteId: string;
+      /** Format: uuid */
+      farmId: string;
+      /** Format: uuid */
+      orderId: string;
+      /** Format: uuid */
+      termId: string;
+      /** Format: uuid */
+      targetPlanId: string;
+      /** @constant */
+      state: 'APPLIED';
+      /** @enum {string} */
+      fundingKind: 'CREDIT' | 'CASH';
+      cashPaidVnd: components['schemas']['Money'];
+      creditChargedVnd: components['schemas']['Money'];
+      delayCreditVnd: components['schemas']['Money'];
+      recognizedServiceVnd: components['schemas']['Money'];
+      /** @description Immutable balance snapshot at application, not a live wallet balance query. */
+      creditBalanceVnd: components['schemas']['Money'];
+      /** Format: date-time */
+      effectiveAt: string;
+      /** Format: date-time */
+      expiresAt: string;
+    } & (
+      | {
+          /** @constant */
+          fundingKind?: 'CREDIT';
+          /** @constant */
+          cashPaidVnd?: 0;
+        }
+      | {
+          /** @constant */
+          fundingKind?: 'CASH';
+          cashPaidVnd?: unknown;
+        }
+    );
+    CreditApplication: components['schemas']['UpgradeApplication'] & {
+      /** @constant */
+      fundingKind?: 'CREDIT';
+      /** @constant */
+      cashPaidVnd?: 0;
+    };
+    ApplicationEnvelope: components['schemas']['openapi-subscription-upgrades-v1_components-schemas-Envelope'] & {
+      data?: components['schemas']['CreditApplication'];
+    };
+    ReceiptEnvelope: components['schemas']['openapi-subscription-upgrades-v1_components-schemas-Envelope'] & {
+      data?: components['schemas']['UpgradeApplication'];
     };
     Checkout: {
       /** Format: uuid */
@@ -7947,6 +9667,58 @@ export interface components {
       /** @enum {string|null} */
       providerStatus?:
         'PENDING' | 'PROCESSING' | 'UNDERPAID' | 'PAID' | 'CANCELLED' | 'EXPIRED' | 'FAILED' | null;
+    };
+    'openapi-paid-upgrade-resolution-v1_components-schemas-Envelope': {
+      /** @constant */
+      success: true;
+      code: string;
+      message: string;
+      data: unknown;
+    };
+    /** Format: int64 */
+    PaidVnd: number;
+    View: {
+      /** Format: uuid */
+      resolutionId?: string | null;
+      /** Format: uuid */
+      farmId: string;
+      /** Format: uuid */
+      orderId: string;
+      /** Format: int64 */
+      version: number;
+      /** @enum {string|null} */
+      choice?: 'FARM_CREDIT' | 'MANUAL_REFUND' | null;
+      /** @enum {string} */
+      state: 'ELIGIBLE' | 'REQUESTED' | 'CREDITED' | 'REFUND_APPROVED' | 'REFUND_RECORDED';
+      paidAmountVnd: components['schemas']['PaidVnd'];
+    };
+    ViewEnvelope: components['schemas']['openapi-paid-upgrade-resolution-v1_components-schemas-Envelope'] & {
+      data?: components['schemas']['View'];
+    };
+    /** @enum {string} */
+    Choice: 'FARM_CREDIT' | 'MANUAL_REFUND';
+    Choose: {
+      choice: components['schemas']['Choice'];
+      /** Format: int64 */
+      expectedVersion: number;
+      reason: string;
+    };
+    ChoiceReceipt: {
+      /** Format: uuid */
+      resolutionId: string;
+      /** Format: uuid */
+      farmId: string;
+      /** Format: uuid */
+      orderId: string;
+      /** Format: int64 */
+      version: number;
+      choice: components['schemas']['Choice'];
+      paidAmountVnd: components['schemas']['PaidVnd'];
+      /** Format: date-time */
+      requestedAt: string;
+    };
+    ChoiceEnvelope: components['schemas']['openapi-paid-upgrade-resolution-v1_components-schemas-Envelope'] & {
+      data?: components['schemas']['ChoiceReceipt'];
     };
     /** @enum {string} */
     Kind: 'RECONCILIATION' | 'SETTLEMENT';
@@ -7967,6 +9739,114 @@ export interface components {
       lastError: string | null;
       /** Format: date-time */
       updatedAt: string;
+    };
+    EventException: {
+      /** Format: uuid */
+      eventId: string;
+      /** Format: uuid */
+      orderId: string;
+      /** Format: uuid */
+      farmId: string;
+      /** Format: int64 */
+      amountVnd: number;
+      /** @constant */
+      currency: 'VND';
+      providerChannel: string;
+      /** @description Opaque verified transfer reference; not a credential */
+      providerReference: string;
+      /** @description Sanitized reconciliation reason */
+      reason: string;
+      /** Format: date-time */
+      receivedAt: string;
+    };
+    QueueEnvelope: components['schemas']['openapi-paid-upgrade-resolution-v1_components-schemas-Envelope'] & {
+      data?: components['schemas']['View'][];
+    };
+    /** @description Opaque reference only; no bank account or other personal details */
+    Reference: string;
+    Confirm: {
+      /** Format: int64 */
+      expectedVersion: number;
+      choice: components['schemas']['Choice'];
+      /** @constant */
+      reconciledAndUndisputed: true;
+      evidenceReference: components['schemas']['Reference'];
+      reason: string;
+    };
+    OutcomeReceipt: {
+      /** Format: uuid */
+      resolutionId: string;
+      /** Format: uuid */
+      farmId: string;
+      /** Format: uuid */
+      orderId: string;
+      /** Format: int64 */
+      version: number;
+      choice: components['schemas']['Choice'];
+      /** @enum {string} */
+      outcome: 'CREDITED' | 'REFUND_APPROVED' | 'REFUND_RECORDED';
+      paidAmountVnd: components['schemas']['PaidVnd'];
+      /** Format: date-time */
+      recordedAt: string;
+    };
+    OutcomeEnvelope: components['schemas']['openapi-paid-upgrade-resolution-v1_components-schemas-Envelope'] & {
+      data?: components['schemas']['OutcomeReceipt'];
+    };
+    RecordRefund: {
+      /** Format: int64 */
+      expectedVersion: number;
+      /** @constant */
+      transferVerified: true;
+      transferReference: components['schemas']['Reference'];
+    };
+    Case: {
+      /** Format: uuid */
+      farmId?: string;
+      /** Format: uuid */
+      orderId?: string;
+      /** Format: uuid */
+      eventId?: string;
+      /** Format: int64 */
+      amountVnd?: number;
+      eventState?: string;
+      settlementState?: string | null;
+      /** Format: int64 */
+      version?: number;
+      /** @enum {string|null} */
+      resolutionState?: 'REFUND_APPROVED' | null;
+      /** Format: date-time */
+      receivedAt?: string;
+    };
+    Command: {
+      /** @enum {string} */
+      action: 'APPLY' | 'APPROVE_REFUND' | 'RECORD_REFUND';
+      /** Format: int64 */
+      expectedVersion: number;
+      /** @constant */
+      reconciledAndUndisputed: true;
+      /** @description Must be true for RECORD_REFUND after the operator verifies a completed external transfer. */
+      transferVerified?: boolean;
+      evidenceReference: string;
+      /** @description Nonblank review reason */
+      reason: string;
+    };
+    Receipt: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      farmId: string;
+      /** Format: uuid */
+      orderId: string;
+      /** Format: uuid */
+      eventId: string;
+      /** Format: int64 */
+      version: number;
+      /** @enum {string} */
+      state: 'APPLIED' | 'REFUND_APPROVED' | 'REFUND_RECORDED';
+      /** Format: int64 */
+      amountVnd: number;
+      /** Format: date-time */
+      recordedAt: string;
     };
     'openapi-service-plan-admin-v1_components-schemas-Envelope': {
       /** @constant */
@@ -8028,6 +9908,11 @@ export interface components {
       expectedVersion: number;
       /** @enum {string} */
       status: 'ACTIVE' | 'DISABLED';
+    };
+    RenamePlan: {
+      /** Format: int64 */
+      expectedVersion: number;
+      name: string;
     };
     'openapi-subscription-entitlements-v1_components-schemas-Envelope': {
       /** @constant */
@@ -8140,10 +10025,12 @@ export interface components {
       }[];
     };
     EntitlementView: {
-      aiUsage: components['schemas']['AiUsageView'];
+      /** @enum {string} */
+      accessState: 'FREE' | 'PAID' | 'PENDING_PAYMENT' | 'READ_ONLY';
+      aiUsage?: components['schemas']['AiUsageView'] | null;
       /** @enum {string} */
       mode: 'OFF' | 'OBSERVE' | 'ENFORCE';
-      effective: {
+      effective?: {
         /** Format: uuid */
         farmId: string;
         /** Format: uuid */
@@ -8160,7 +10047,7 @@ export interface components {
          * @description Exclusive UTC paid-term end; null for default rights
          */
         expiresAt: string | null;
-      };
+      } | null;
       usage: {
         /**
          * Format: int64
@@ -8169,7 +10056,7 @@ export interface components {
         activeCattle: number;
         /**
          * Format: int64
-         * @description Unique ACTIVE FIELD_WORKER memberships with enabled account or valid pending invitation; owner excluded
+         * @description Eligible ACTIVE FIELD_WORKER memberships plus unexpired new/existing-account seat reservations; no double count on accept, Owner excluded. Neutral decoy requests also reserve a bounded seat.
          */
         workerSeats: number;
       };
@@ -8244,12 +10131,89 @@ export interface components {
       expiresAt: string | null;
       autoRenew: boolean;
     };
-    'schemas-Error': {
+    'components-schemas-Error': {
       /** @constant */
       success: false;
       code: string;
       message: string;
       data: null;
+    };
+    /** @enum {string} */
+    Status:
+      'UNMATCHED' | 'REJECTED' | 'VERIFIED' | 'APPLIED' | 'REQUIRES_RECONCILIATION' | 'RECORDED';
+    /** @enum {string} */
+    'schemas-Kind':
+      | 'PROVIDER_PAYMENT'
+      | 'MANUAL_REFUND'
+      | 'CREDIT_CONVERSION'
+      | 'CREDIT_CHARGE'
+      | 'CREDIT_REVERSAL'
+      | 'CREDIT_DELAY'
+      | 'CREDIT_PAID_RESOLUTION';
+    PaymentHistoryEntry: {
+      /**
+       * @description Stable unique namespaced source identity; independent of state or paging.
+       * @example payment:aa32e35c-cc4a-40be-bb8d-f89908ac39da
+       * @example refund:aa32e35c-cc4a-40be-bb8d-f89908ac39da:2
+       * @example credit:aa32e35c-cc4a-40be-bb8d-f89908ac39da
+       */
+      id: string;
+      kind: components['schemas']['schemas-Kind'];
+      status: components['schemas']['Status'];
+      /**
+       * @description Current resolution state on a provider event, if any. REFUND_APPROVED is intent/authorization only, never proof of a refund or a money-out row.
+       * @enum {string|null}
+       */
+      resolutionState?:
+        'REQUESTED' | 'CREDITED' | 'APPLIED' | 'REFUND_APPROVED' | 'REFUND_RECORDED' | null;
+      /**
+       * Format: date-time
+       * @description Server received_at (provider event), recorded_at (refund action) or created_at (credit journal); never provider-supplied raw time.
+       */
+      recordedAt: string;
+      /**
+       * Format: int64
+       * @description Provider event reported amount is positive, even when rejected (not proof of a successful receipt). Recorded refund is negative cash. Credit uses the signed journal delta, including zero entries. Never sum these kinds into cash/revenue totals or infer receipts from credit-funded orders.
+       */
+      amount: number;
+      /** @description Stored event currency; VND for recorded refunds/credit. */
+      currency: string;
+      /**
+       * Format: uuid
+       * @description Nullable for credit without a related order.
+       */
+      orderId?: string | null;
+      /** Format: uuid */
+      planId?: string | null;
+      /** Format: int64 */
+      planVersion?: number | null;
+      /** @description Stored snapshot code; null if unavailable, never reconstructed from the live catalog. */
+      planCode?: string | null;
+      /** @description Stored snapshot name; null if unavailable. */
+      planName?: string | null;
+      /** @enum {string|null} */
+      operation?: 'PURCHASE' | 'RENEW' | 'CHANGE' | 'UPGRADE' | null;
+      /** @description Safe local source reference, equal to id. No provider reference, operator evidence, hash, webhook body, link, secret or internal error text is exposed. */
+      reference: string;
+    };
+    PaymentHistoryPage: {
+      items: components['schemas']['PaymentHistoryEntry'][];
+      page: {
+        page: number;
+        size: number;
+        /** Format: int64 */
+        totalElements: number;
+        /** Format: int64 */
+        totalPages: number;
+      };
+    };
+    PaymentHistoryEnvelope: {
+      /** @constant */
+      success: true;
+      /** @example SUCCESS */
+      code: string;
+      message: string;
+      data: components['schemas']['PaymentHistoryPage'];
     };
     'openapi-subscription-lifecycle-v1_components-schemas-Envelope': {
       /** @constant */
@@ -8405,7 +10369,6 @@ export interface components {
       farmDisplayName: string | null;
       /** Format: int64 */
       expectedVersion: number;
-      displayName?: string | null;
       phone?: string | null;
       /** @enum {string|null} */
       gender?: 'MALE' | 'FEMALE' | 'OTHER' | null;
@@ -8421,6 +10384,11 @@ export interface components {
       emergencyName?: string | null;
       emergencyRelation?: string | null;
       emergencyPhone?: string | null;
+    };
+    'openapi-sale-plans-v1_components-schemas-Envelope': {
+      success: boolean;
+      code: string;
+      message: string;
     };
     Header: {
       /** Format: uuid */
@@ -8447,6 +10415,20 @@ export interface components {
       cancelledBy?: string | null;
       /** Format: date-time */
       cancelledAt?: string | null;
+      /**
+       * Format: uuid
+       * @description The one lot the ticket's cows come from.
+       */
+      productionBatchId?: string | null;
+      /** @description Người mua (lái buôn). */
+      buyer?: string | null;
+      /** @description Giá/kg đã deal; a cow without its own expectedPricePerKg takes it. Money is only recorded. */
+      pricePerKg?: number | null;
+      /**
+       * Format: date-time
+       * @description Giờ khách tới lấy (local business time). On update, the weighing not started moves with it (409 while it is under way).
+       */
+      pickupAt?: string | null;
     };
     ItemRequest: {
       /** Format: uuid */
@@ -8463,8 +10445,17 @@ export interface components {
       expectedSaleDate: string;
       selectionCriteria?: string | null;
       note?: string | null;
-      /** @description Cattle IDs must be unique within this array. */
+      /** @description Cattle IDs must be unique within this array. The cows must stand in one lot (400 otherwise); a lot has at most one open ticket (409 when another PLANNED / PARTIALLY_SOLD ticket is for it). */
       items: components['schemas']['ItemRequest'][];
+      /** @description Người mua (lái buôn). */
+      buyer?: string | null;
+      /** @description Giá/kg đã deal; a cow without its own expectedPricePerKg takes it. Money is only recorded. */
+      pricePerKg?: number | null;
+      /**
+       * Format: date-time
+       * @description Giờ khách tới lấy (local business time). On update, the weighing not started moves with it (409 while it is under way).
+       */
+      pickupAt?: string | null;
     };
     'schemas-Item': {
       /** Format: uuid */
@@ -8518,13 +10509,23 @@ export interface components {
       expectedSaleDate: string;
       selectionCriteria?: string | null;
       note?: string | null;
+      /** @description Người mua (lái buôn). */
+      buyer?: string | null;
+      /** @description Giá/kg đã deal; a cow without its own expectedPricePerKg takes it. Money is only recorded. */
+      pricePerKg?: number | null;
+      /**
+       * Format: date-time
+       * @description Giờ khách tới lấy (local business time). On update, the weighing not started moves with it (409 while it is under way).
+       */
+      pickupAt?: string | null;
     };
     ReplaceItemsRequest: {
       /** Format: int64 */
       expectedVersion: number;
-      /** @description Cattle IDs must be unique within this array. */
+      /** @description Cattle IDs must be unique within this array. The cows must stand in one lot (400 otherwise); a lot has at most one open ticket (409 when another PLANNED / PARTIALLY_SOLD ticket is for it). */
       items: components['schemas']['ItemRequest'][];
     };
+    /** @description Only a ticket with nothing delivered is cancelled (409 when PARTIALLY_SOLD: close it). Its weighing not handed in is called off. */
     CancelRequest: {
       /** Format: int64 */
       expectedVersion: number;
@@ -8543,13 +10544,17 @@ export interface components {
       scheduledAt?: string | null;
     };
     WeighRequest: {
-      /** Format: uuid */
-      membershipId: string;
+      /**
+       * Format: uuid
+       * @description Who does it; left out
+       */
+      membershipId?: string | null;
       /**
        * Format: date-time
+       * @description When the weighing starts (local business time). Left out, it starts at the ticket's pickupAt; 400 when the ticket has none.
        * @example 2026-11-11T06:00:00
        */
-      at: string;
+      at?: string;
     };
     /**
      * @description LocalDateTime in configured business zone (default Asia/Ho_Chi_Minh), no offset, maximum 6 fractional second digits. Must not be future or precede intake/current membership; later recorded individual activity blocks sale.
@@ -8648,6 +10653,23 @@ export interface components {
       note?: string | null;
     };
     PlatformFarm: {
+      /**
+       * Format: uuid
+       * @description The farm's ACTIVE FARM_OWNER account; null when it has none.
+       */
+      ownerId: string | null;
+      /** @description Owner display name */
+      ownerName: string | null;
+      ownerEmail: string | null;
+      /**
+       * Format: int64
+       * @description ACTIVE memberships of any role.
+       */
+      memberCount: number;
+      /** @description Plan of the farm's ACTIVE subscription; null without one. */
+      planName: string | null;
+      /** @description That plan's price is above zero. */
+      planPaid: boolean;
       /** Format: uuid */
       id: string;
       name: string;
@@ -8687,6 +10709,16 @@ export interface components {
       data: null;
     };
     Account: {
+      /**
+       * Format: int64
+       * @description ACTIVE memberships as FARM_OWNER.
+       */
+      ownedFarms: number;
+      /**
+       * Format: int64
+       * @description ACTIVE memberships as FIELD_WORKER.
+       */
+      workerFarms: number;
       /** Format: uuid */
       id: string;
       username: string;
@@ -9085,6 +11117,12 @@ export interface components {
       /** @description Resource used for navigation, not an authorization grant. Owner reminders use FEEDING_SCHEDULE, CARE_SCHEDULE or VACCINATION_SCHEDULE; saved health observations use HEALTH_RECORD. Vaccination verification notices use VACCINATION_SESSION with the execution session ID and live private tenant authorization. Existing WORK_TASK and support resource types remain supported. See uc29-owner-notifications.md and core-vaccination-verification-handoff.md. */
       relatedResourceType?: string | null;
       relatedResourceId?: string | null;
+      /** @description Stable server-owned presentation event code; null for legacy rows. Not an authorization grant. Unknown codes must fall back to title/content, not guessed translations. */
+      readonly eventCode?: string | null;
+      /** @description Server-owned event parameters, empty for legacy rows. Business local scheduledAt values have no implicit UTC conversion. User-authored decisionNote remains original plain text; escape it on display. */
+      readonly eventParams?: {
+        [key: string]: unknown;
+      };
     };
     Preferences: {
       enabledTypes: ('SCHEDULE' | 'HEALTH' | 'WORK' | 'SYSTEM')[];
@@ -9199,7 +11237,7 @@ export interface components {
       items: components['schemas']['schemas-Message'][];
       page: components['schemas']['openapi-farm-chat-v1_components-schemas-PageMetadata'];
     };
-    MessagePageEnvelope: components['schemas']['ApiResponseBase'] & {
+    'schemas-MessagePageEnvelope': components['schemas']['ApiResponseBase'] & {
       /** @constant */
       success?: true;
       data?: components['schemas']['MessagePage'];
@@ -9608,7 +11646,7 @@ export interface components {
       message: string;
       data: components['schemas']['Expenses'];
     };
-    'components-schemas-Error': {
+    'openapi-financial-details-v1_components-schemas-Error': {
       code: string;
       message: string;
     };
@@ -9746,8 +11784,11 @@ export interface components {
      * @enum {string}
      */
     ReviewLevel: 'auto' | 'light' | 'verify' | 'strict';
-    /** @enum {string} */
-    EvidenceKind: 'cam' | 'vid' | 'doc' | 'num' | 'kg' | 'temp' | 'tag' | 'ok';
+    /**
+     * @description trough: the feeding trough, value LEFT (Còn, feed left) or EMPTY (Hết, eaten up)
+     * @enum {string}
+     */
+    EvidenceKind: 'cam' | 'vid' | 'doc' | 'num' | 'kg' | 'temp' | 'tag' | 'ok' | 'trough';
     'schemas-Evidence': {
       kind: components['schemas']['EvidenceKind'];
       label: string;
@@ -9763,14 +11804,19 @@ export interface components {
       time: string;
       durationMinutes: number;
       fromDay: number;
+      /** @description Stored on the last day the task falls on (2–40 every 7 days is kept as 2–37) */
       toDay: number;
+      /** @description Days from one time to the next; null is every day. A lot's copy keeps it when its length changes */
+      everyDays?: number | null;
+      /** @description A feeding: whole bags a head each meal (unit bao/con, 400 otherwise); a medicine: its unit a head */
       quantity?: number | null;
+      /** @description bao/con for a feeding's ration */
       unit?: string | null;
       /** @description One of GET /task-types; without it the type is read from the title, then the kind */
       type?: string | null;
       /**
        * Format: uuid
-       * @description Feed tasks: the farm's feed; quantity is kg per head each time
+       * @description Feed tasks: the farm's feed, counted in bags (unit bao with its kgPerUnit; 400 otherwise)
        */
       feedTypeId?: string | null;
       /**
@@ -9812,6 +11858,13 @@ export interface components {
       /** @enum {string} */
       scope: 'LOT' | 'CATTLE';
       protocol?: components['schemas']['Protocol'] | null;
+      /** @description The breed the method is for (giống bò); null for any breed */
+      breed?: string | null;
+      /**
+       * Format: uuid
+       * @description A lot's own method: the method it was split off from
+       */
+      forkedFrom?: string | null;
     };
     TemplateRequest: {
       name: string;
@@ -9826,6 +11879,8 @@ export interface components {
        */
       scope?: 'LOT' | 'CATTLE' | null;
       protocol?: components['schemas']['Protocol'] | null;
+      /** @description The breed the method is for (giống bò); null for any breed */
+      breed?: string | null;
     };
     TemplateEnvelope: components['schemas']['ApiResponse'] & {
       data: components['schemas']['Template'];
@@ -9848,6 +11903,10 @@ export interface components {
       appliedBy: string;
       /** Format: date-time */
       appliedAt: string;
+      /** @description The lot runs on a method of its own; its changes write through to it */
+      ownMethod: boolean;
+      /** @description Name offered when a change first splits the lot off (<method> · <lot>) */
+      newMethodName: string;
     };
     PlanEnvelope: components['schemas']['ApiResponse'] & {
       data: components['schemas']['schemas-Plan'];
@@ -9927,6 +11986,8 @@ export interface components {
       status?: 'PLANNED' | 'IN_PROGRESS' | 'COMPLETED' | null;
       /** @description A vaccine: the lot's cows left out because their case is open (they get it as a catch-up) */
       heldCodes?: string[];
+      /** @description Handed out to a lot's two keepers: the other keeper, who sees and may do the shared task (done once) */
+      helperMembershipIds?: string[];
     };
     Day: {
       /** Format: date */
@@ -9946,6 +12007,11 @@ export interface components {
       target: string;
       reviewLevel: components['schemas']['ReviewLevel'];
       evidence: components['schemas']['schemas-Evidence'][];
+      /**
+       * @description The task sheet's group. cow — work on the lot's cows, counted by them (Bò); site — a barn or area checklist that never counts cows (Cơ sở vật chất); stock — the store, outside a lot's plan.
+       * @enum {string}
+       */
+      subject: 'cow' | 'site' | 'stock';
     };
     Catalog: {
       groups: components['schemas']['Group'][];
@@ -9982,6 +12048,12 @@ export interface components {
       blockedNote?: string | null;
       /** Format: date-time */
       blockedAt?: string | null;
+      /**
+       * @description The owner excused the work's lateness (POST /work-tasks/{id}/late-excuse).
+       * @enum {string|null}
+       */
+      lateExcuseReason?: 'WEATHER' | 'CALVING' | 'EMERGENCY' | 'EARLIER_WORK' | 'OTHER' | null;
+      lateExcuseNote?: string | null;
     };
     Spec: {
       /** Format: uuid */
@@ -10004,6 +12076,36 @@ export interface components {
        * @description The day of a lot's or a case's plan the task was handed out for; left undone it is missed on that day, not moved. Null for work given on its own
        */
       planDate?: string | null;
+      /**
+       * Format: uuid
+       * @description A move's target barn
+       */
+      toBarnId?: string | null;
+      /** @description The lot's other keeper the task is shared with: they see it and may start, record and hand it in like the assignee; it is done once */
+      helperMembershipIds?: string[];
+      /**
+       * Format: uuid
+       * @description The drug a Tiêm phòng / Tẩy giun given on its own names; null for other work and for a lot plan's (its drug is the plan item's)
+       */
+      medicationId?: string | null;
+    };
+    /** @description A cow walked to another barn by handed-in work that waits for the owner. The worker's app shows it in toBarn; the herd record keeps it in fromBarn until the owner accepts, and a refusal leaves it there. */
+    PendingMove: {
+      /** Format: uuid */
+      workTaskId: string;
+      /** Format: uuid */
+      cattleId: string;
+      cattleCode: string;
+      /** Format: uuid */
+      fromBarnId?: string | null;
+      fromBarnName?: string | null;
+      /** Format: uuid */
+      toBarnId: string;
+      toBarnName: string;
+      /** @description Local business date-time */
+      handedInAt?: string | null;
+      /** @description The assignee as the farm names them */
+      handedInBy?: string | null;
     };
     SpecEnvelope: components['schemas']['ApiResponse'] & {
       data?: components['schemas']['Spec'];
@@ -10107,6 +12209,197 @@ export interface components {
        */
       occurredAt: string;
       note?: string | null;
+    };
+    FatteningHerdScope: {
+      /** Format: int64 */
+      currentActiveHeadcount: number;
+      /** Format: int64 */
+      windowMemberCount: number;
+      /** Format: int64 */
+      soldInWindowCount: number;
+      /** @enum {string} */
+      denominatorRule: 'BATCH_MEMBERSHIPS_OVERLAPPING_WINDOW';
+    };
+    FatteningFcrSection: {
+      fcr: number | null;
+      totalFeedKg: number | null;
+      totalGainKg: number | null;
+      reasons: string[];
+    };
+    FatteningFeedingSection: {
+      /** Format: int64 */
+      activeLogCount: number;
+      /** Format: int64 */
+      convertedLogCount: number;
+      /** Format: int64 */
+      unconvertedLogCount: number;
+      knownQuantityKg: number;
+      recordedFeedCost: number;
+    };
+    FatteningHealthSection: {
+      /** Format: int64 */
+      observationCount: number;
+      /** Format: int64 */
+      severeObservationCount: number;
+      /** Format: int64 */
+      treatmentCount: number;
+      recordedTreatmentCost: number;
+      /** Format: int64 */
+      unknownPriceTreatmentCount: number;
+      /** @constant */
+      experimentalHealthIndexExcluded: true;
+      experimentalHealthPolicyVersion: string;
+      /** @enum {string} */
+      experimentalHealthLimitation: 'EXPERIMENTAL_HEALTH_INDEX_NOT_CLINICAL';
+    };
+    FatteningFinancialSection: {
+      /** @enum {string} */
+      currency: 'VND';
+      /**
+       * Format: date
+       * @description Inclusive start date (from.toLocalDate()).
+       */
+      financialFromDate: string;
+      /**
+       * Format: date
+       * @description Exclusive end date widened to cover non-midnight to timestamps.
+       */
+      financialToDate: string;
+      revenue: number;
+      directExpenses: number;
+      attributedCattleExpenses: number;
+      identifiedExpenses: number;
+      periodDifference: number;
+      /** Format: int64 */
+      unresolvedExpenseGroups: number;
+      /** Format: int64 */
+      unresolvedSaleGroups: number;
+      /** @enum {string} */
+      interpretation: 'IDENTIFIED_PERIOD_DIFFERENCE_NOT_PROFIT';
+      /** @enum {string} */
+      allocationPolicy: 'NO_AUTOMATIC_ALLOCATION';
+    };
+    FatteningSummary: {
+      /** Format: uuid */
+      farmId: string;
+      /** Format: uuid */
+      batchId: string;
+      batchName: string;
+      batchStatus: string;
+      /** @description Local business datetime without offset; ISO yyyy-MM-ddTHH:mm:ss. */
+      from: string;
+      /** @description Local business datetime without offset; ISO yyyy-MM-ddTHH:mm:ss. */
+      to: string;
+      herd: components['schemas']['FatteningHerdScope'];
+      fcr: components['schemas']['FatteningFcrSection'];
+      feeding: components['schemas']['FatteningFeedingSection'];
+      health: components['schemas']['FatteningHealthSection'];
+      financial: components['schemas']['FatteningFinancialSection'];
+    };
+    /** @enum {string} */
+    StockItemKind: 'FEED' | 'MEDICATION';
+    ActivateStockRequest: {
+      itemKind: components['schemas']['StockItemKind'];
+      /** Format: uuid */
+      itemId: string;
+      openingBalance: number;
+      lowStockThreshold?: number | null;
+      reason?: string | null;
+    };
+    'schemas-StockItem': {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      farmId: string;
+      itemKind: components['schemas']['StockItemKind'];
+      /** Format: uuid */
+      itemId: string;
+      itemName: string;
+      catalogStatus: string;
+      unit: string;
+      onHandQuantity: number;
+      lowStockThreshold: number | null;
+      lowStock: boolean;
+      lowStockAlertActive: boolean;
+      /** Format: int64 */
+      lowStockAlertEpoch: number;
+      /** Format: int64 */
+      version: number;
+      /** Format: date-time */
+      activatedAt: string;
+      /** Format: uuid */
+      activatedBy: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    StockItemEnvelope: components['schemas']['ApiResponse'] & {
+      data?: components['schemas']['schemas-StockItem'];
+    };
+    ThresholdPatchRequest: {
+      /** Format: int64 */
+      expectedVersion: number;
+      lowStockThreshold?: number | null;
+    };
+    StockQuantityRequest: {
+      /** Format: int64 */
+      expectedVersion: number;
+      quantity: number;
+      reason?: string | null;
+      /** @enum {string|null} */
+      sourceType?: 'DAILY_FEED_LOG' | 'TREATMENT_RECORD' | null;
+      /** Format: uuid */
+      sourceId?: string | null;
+    };
+    StockAdjustmentRequest: {
+      /** Format: int64 */
+      expectedVersion: number;
+      /** @description Must be non-zero. */
+      quantityDelta: number;
+      reason: string;
+    };
+    StockItemPageEnvelope: components['schemas']['ApiResponse'] & {
+      data?: {
+        items: components['schemas']['schemas-StockItem'][];
+        page: components['schemas']['PageMetadata'];
+      };
+    };
+    /** @enum {string} */
+    MovementType:
+      | 'OPENING'
+      | 'RECEIPT'
+      | 'ISSUE_FEED'
+      | 'ISSUE_TREATMENT'
+      | 'ADJUSTMENT'
+      | 'WASTAGE'
+      | 'PHYSICAL_RETURN';
+    StockLedgerEntry: {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      farmId: string;
+      /** Format: uuid */
+      stockItemId: string;
+      itemKind: components['schemas']['StockItemKind'];
+      /** Format: uuid */
+      itemId: string;
+      movementType: components['schemas']['MovementType'];
+      quantityDelta: number;
+      balanceAfter: number;
+      unit: string;
+      reason: string | null;
+      sourceType: string;
+      /** Format: uuid */
+      sourceId: string | null;
+      /** Format: uuid */
+      actorId: string;
+      /** Format: date-time */
+      createdAt: string;
+    };
+    StockLedgerPageEnvelope: components['schemas']['ApiResponse'] & {
+      data?: {
+        items: components['schemas']['StockLedgerEntry'][];
+        page: components['schemas']['PageMetadata'];
+      };
     };
     Medication: {
       name: string;
@@ -10701,7 +12994,7 @@ export interface components {
        */
       expectedTimePlanVersion?: number;
     };
-    FeedLog: {
+    'schemas-FeedLog': {
       /** Format: uuid */
       id: string;
       /** Format: uuid */
@@ -10732,7 +13025,7 @@ export interface components {
     };
     FeedLogPageEnvelope: components['schemas']['ApiResponse'] & {
       data?: {
-        items: components['schemas']['FeedLog'][];
+        items: components['schemas']['schemas-FeedLog'][];
         page: {
           page: number;
           size: number;
@@ -10742,7 +13035,7 @@ export interface components {
       };
     };
     FeedLogEnvelope: components['schemas']['ApiResponse'] & {
-      data?: components['schemas']['FeedLog'];
+      data?: components['schemas']['schemas-FeedLog'];
     };
     CareSchedule: {
       /** Format: uuid */
@@ -11118,6 +13411,12 @@ export interface components {
       countryCode: string | null;
       /** @description Optional known province code; only accepted with VN. Uses the existing province catalog. */
       provinceCode?: string | null;
+      /**
+       * @description AUTO uses an available allocation, otherwise pending paid. PAID preserves any unused Free allocation. FREE without eligibility returns 409.
+       * @default AUTO
+       * @enum {string}
+       */
+      activationMode: 'AUTO' | 'FREE' | 'PAID';
     };
     FarmCreationEnvelope: {
       /** @constant */
@@ -11128,6 +13427,13 @@ export interface components {
         farmId: string;
         /** Format: uuid */
         membershipId: string;
+        /** @enum {string} */
+        farmStatus: 'ACTIVE' | 'PENDING_ACTIVATION';
+        /**
+         * @description Creation snapshot only; current access is the subscription entitlements API
+         * @enum {string}
+         */
+        accessState: 'FREE' | 'PENDING_PAYMENT';
       };
     };
     CommercialError: {
@@ -11336,6 +13642,129 @@ export interface components {
         'application/json': components['schemas']['ApiResponse'];
       };
     };
+    /** @description UNAUTHORIZED; missing, revoked or non-application authentication */
+    Unauthenticated: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['Error'];
+      };
+    };
+    /** @description RESOURCE_NOT_FOUND; missing resource or not currently authorized for this account */
+    'responses-NotFound': {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['Error'];
+      };
+    };
+    /** @description TOO_MANY_REQUESTS; IP and authenticated-account sliding windows */
+    Throttled: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['Error'];
+      };
+    };
+    /** @description Safe installation metadata, without destination credentials */
+    Installation: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': {
+          /** @constant */
+          code: 'SUCCESS';
+          message: string;
+          data: components['schemas']['Installation'];
+        };
+      };
+    };
+    /** @description SERVICE_UNAVAILABLE; registry disabled or supporting service unavailable */
+    Unavailable: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['Error'];
+      };
+    };
+    /** @description Current generation and newly issued one-time installation secret */
+    Registered: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': {
+          /** @constant */
+          code: 'SUCCESS';
+          message: string;
+          data: components['schemas']['Registered'];
+        };
+      };
+    };
+    /** @description INVALID_INPUT; unsupported/mismatched project, environment, platform, locale or token */
+    Invalid: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['Error'];
+      };
+    };
+    /** @description CONFLICT; stale generation, wrong installation secret, token collision or immutable binding mismatch */
+    'responses-Conflict': {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['Error'];
+      };
+    };
+    /** @description REQUEST_TOO_LARGE; request body exceeds 16 KiB */
+    TooLarge: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['Error'];
+      };
+    };
+    /** @description Neutral registration/verification request receipt, no session or farm */
+    VerificationPending: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': {
+          /** @constant */
+          code: 'EMAIL_VERIFICATION_REQUESTED';
+          message: string;
+          data?: null;
+        };
+      };
+    };
+    /** @description Owner-only setup snapshot, not a subscription or business grant */
+    SetupSuccess: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['Envelope'] & {
+          data?: components['schemas']['FarmSetup'];
+        };
+      };
+    };
+    /** @description FORBIDDEN or FARM_REAUTHENTICATION_REQUIRED; no current farm/target authority. Global invalid authentication remains 401. */
+    PermissionDenied: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content?: never;
+    };
     /**
      * @description Normal ApiResponse error. 400 invalid closed input/selector; 401 unauthenticated;
      *     403 current role/source/object denied; 404 unknown or foreign proposal; 409 state/key conflict;
@@ -11347,7 +13776,7 @@ export interface components {
         [name: string]: unknown;
       };
       content: {
-        'application/json': components['schemas']['Envelope'];
+        'application/json': components['schemas']['schemas-Envelope'];
       };
     };
     /** @description Authorized delegated proposal in ApiResponse */
@@ -11356,7 +13785,7 @@ export interface components {
         [name: string]: unknown;
       };
       content: {
-        'application/json': components['schemas']['Envelope'] & {
+        'application/json': components['schemas']['schemas-Envelope'] & {
           data?: components['schemas']['DelegatedProposal'];
         };
       };
@@ -11383,7 +13812,7 @@ export interface components {
         [name: string]: unknown;
       };
       content: {
-        'application/json': components['schemas']['schemas-Envelope'];
+        'application/json': components['schemas']['components-schemas-Envelope'];
       };
     };
     /** @description Invalid shape, units, independent actor or observation input (400). */
@@ -11414,7 +13843,7 @@ export interface components {
       };
     };
     /** @description Missing or out-of-scope farm/session/record (404). */
-    'responses-NotFound': {
+    'components-responses-NotFound': {
       headers: {
         [name: string]: unknown;
       };
@@ -11423,7 +13852,7 @@ export interface components {
       };
     };
     /** @description Stale version/key conflict/state/evidence/material/review precondition (409). */
-    'responses-Conflict': {
+    'components-responses-Conflict': {
       headers: {
         [name: string]: unknown;
       };
@@ -11432,7 +13861,7 @@ export interface components {
       };
     };
     /** @description Verification JSON exceeds the pre-MVC 16 KiB bound (413). */
-    TooLarge: {
+    'responses-TooLarge': {
       headers: {
         [name: string]: unknown;
       };
@@ -11477,7 +13906,7 @@ export interface components {
       };
     };
     /** @description Object or readable parent is absent in this scope. */
-    'components-responses-NotFound': {
+    'openapi-attachments-v1_components-responses-NotFound': {
       headers: {
         [name: string]: unknown;
       };
@@ -11486,7 +13915,7 @@ export interface components {
       };
     };
     /** @description Idempotency mismatch, invalid state, unavailable draft or storage budget exceeded. */
-    'components-responses-Conflict': {
+    'openapi-attachments-v1_components-responses-Conflict': {
       headers: {
         [name: string]: unknown;
       };
@@ -11495,7 +13924,7 @@ export interface components {
       };
     };
     /** @description Image exceeds 5 MiB, PDF exceeds 10 MiB, or metadata JSON exceeds its body limit. */
-    'responses-TooLarge': {
+    'components-responses-TooLarge': {
       headers: {
         [name: string]: unknown;
       };
@@ -11522,7 +13951,7 @@ export interface components {
       };
     };
     /** @description Module disabled, dependency unavailable, or bounded processing/read slots exhausted. */
-    Unavailable: {
+    'responses-Unavailable': {
       headers: {
         [name: string]: unknown;
       };
@@ -11536,7 +13965,24 @@ export interface components {
         [name: string]: unknown;
       };
       content: {
-        'application/json': components['schemas']['Envelope'];
+        'application/json': components['schemas']['schemas-Envelope'];
+      };
+    };
+    /**
+     * @description Sanitized upstream-provider unavailability (HTTP 503). Never exposes provider body, endpoint, key or exact quota.
+     *     Machine code is AI_PROVIDER_RATE_LIMITED (upstream 429 on final attempted route),
+     *     AI_PROVIDER_CIRCUIT_OPEN (local circuit open on final attempted route),
+     *     or SERVICE_UNAVAILABLE (timeout, 5xx, network, structured output or configuration failure).
+     *     Terminal replay keeps the stored failure outcome/code and never replays an old Retry-After deadline.
+     */
+    ProviderUnavailable: {
+      headers: {
+        /** @description Emitted only when a valid bounded upstream 429 hint or open circuit cooldown exists (1 to 300 seconds); omitted otherwise and never emitted on SERVICE_UNAVAILABLE or terminal replay. */
+        'Retry-After'?: number;
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['schemas-Envelope'];
       };
     };
     /** @description Device state; registration is not a synchronization acknowledgment */
@@ -11600,6 +14046,15 @@ export interface components {
         };
       };
     };
+    /** @description Immutable operator action receipt; exact same operator/key/payload replays it */
+    Outcome: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['OutcomeEnvelope'];
+      };
+    };
     /** @description Typed policy state */
     PlanPolicy: {
       headers: {
@@ -11617,7 +14072,7 @@ export interface components {
         [name: string]: unknown;
       };
       content: {
-        'application/json': components['schemas']['schemas-Error'];
+        'application/json': components['schemas']['components-schemas-Error'];
       };
     };
     /** @description UNAUTHORIZED; missing or invalid authentication */
@@ -11626,7 +14081,7 @@ export interface components {
         [name: string]: unknown;
       };
       content: {
-        'application/json': components['schemas']['schemas-Error'];
+        'application/json': components['schemas']['components-schemas-Error'];
       };
     };
     /** @description FORBIDDEN; missing active Owner membership or inactive farm */
@@ -11635,7 +14090,7 @@ export interface components {
         [name: string]: unknown;
       };
       content: {
-        'application/json': components['schemas']['schemas-Error'];
+        'application/json': components['schemas']['components-schemas-Error'];
       };
     };
     /** @description Paged farm workers */
@@ -11676,7 +14131,7 @@ export interface components {
         [name: string]: unknown;
       };
       content: {
-        'application/json': components['schemas']['components-schemas-Envelope'] & {
+        'application/json': components['schemas']['openapi-sale-plans-v1_components-schemas-Envelope'] & {
           data?: {
             [key: string]: unknown;
           } | null;
@@ -11689,7 +14144,7 @@ export interface components {
         [name: string]: unknown;
       };
       content: {
-        'application/json': components['schemas']['components-schemas-Envelope'] & {
+        'application/json': components['schemas']['openapi-sale-plans-v1_components-schemas-Envelope'] & {
           data?: components['schemas']['Plan'];
         };
       };
@@ -11700,7 +14155,7 @@ export interface components {
         [name: string]: unknown;
       };
       content: {
-        'application/json': components['schemas']['schemas-Envelope'];
+        'application/json': components['schemas']['components-schemas-Envelope'];
       };
     };
     /** @description Confirmed immutable sale with lines. Reconfirming the same preview returns the original sale, subject to current permission. */
@@ -11709,7 +14164,7 @@ export interface components {
         [name: string]: unknown;
       };
       content: {
-        'application/json': components['schemas']['schemas-Envelope'] & {
+        'application/json': components['schemas']['components-schemas-Envelope'] & {
           data?: components['schemas']['Sale'];
         };
       };
@@ -11720,7 +14175,7 @@ export interface components {
         [name: string]: unknown;
       };
       content: {
-        'application/json': components['schemas']['schemas-Envelope'];
+        'application/json': components['schemas']['components-schemas-Envelope'];
       };
     };
     /** @description Confirmed exit. Same key/body replay returns original snapshot; new key for exited cattle conflicts. */
@@ -11729,7 +14184,7 @@ export interface components {
         [name: string]: unknown;
       };
       content: {
-        'application/json': components['schemas']['schemas-Envelope'] & {
+        'application/json': components['schemas']['components-schemas-Envelope'] & {
           data?: components['schemas']['Exit'];
         };
       };
@@ -11949,7 +14404,7 @@ export interface components {
         [name: string]: unknown;
       };
       content: {
-        'application/json': components['schemas']['MessagePageEnvelope'];
+        'application/json': components['schemas']['schemas-MessagePageEnvelope'];
       };
     };
     /** @description Message recorded; a retry may replay the same response. */
@@ -12034,7 +14489,7 @@ export interface components {
       };
     };
     /** @description Rate limit dependency unavailable; request fails closed. */
-    'responses-Unavailable': {
+    'components-responses-Unavailable': {
       headers: {
         [name: string]: unknown;
       };
@@ -12067,6 +14522,16 @@ export interface components {
     CredentialId: string;
     Page: number;
     Size: number;
+    EventId: string;
+    InstallationId: string;
+    'parameters-IdempotencyKey': string;
+    FarmHeader: string;
+    InvitationId: string;
+    /**
+     * @description New server-authored system/draft copy and ADVICE default fallback support vi/en, regional and weighted preferences, with deterministic fallback en. An explicit validated requestBody.locale on POST /messages takes precedence for ADVICE on that request. Stored history and replay retain their original text.
+     * @example vi
+     */
+    SystemReplyLanguage: string;
     id: string;
     'parameters-FarmContext': string;
     idempotencyKey: string;
@@ -12078,24 +14543,37 @@ export interface components {
     /** @description Selects tenant scope; never grants access. */
     'components-parameters-FarmContext': string;
     /** @description Same actor/farm/route/key + identical payload replays the original reply, only after live authorization. Keep key/payload on lost response; changed commands use a new key. */
-    'parameters-IdempotencyKey': string;
+    'components-parameters-IdempotencyKey': string;
     SessionId: string;
     MovementId: string;
     RecordIds: string[];
     /** @description Selects farm scope; never grants access. */
     'openapi-attachments-v1_components-parameters-FarmContext': string;
-    'components-parameters-IdempotencyKey': string;
     AttachmentId: string;
+    /**
+     * @description Localizes only the display fallback for an unset conversation title, never real titles
+     *     or message content. Supports vi and en, including regional tags such as vi-VN/en-US
+     *     and weighted language preferences. Missing/invalid/unsupported or wildcard-only
+     *     preferences default to en. FE should send its selected application language explicitly;
+     *     the browser/OS language may differ. Do not translate real titles or infer fallback status
+     *     by comparing a title with either display label.
+     *     Reading with a different language never changes stored title or updatedAt.
+     * @example en-US, en;q=0.9
+     */
+    ConversationLanguage: string;
     ConversationId: string;
     ActionConversationId: string;
     ProposalId: string;
     Farm: string;
     'parameters-Farm': string;
     Selector: string;
+    Quote: string;
+    Order: string;
+    'openapi-paid-upgrade-resolution-v1_components-parameters-IdempotencyKey': string;
     /** @description If supplied, must equal farmId. */
     'parameters-FarmSelector': string;
     /** @description Must equal path farmId; does not grant membership. */
-    FarmHeader: string;
+    'parameters-FarmHeader': string;
     MembershipId: string;
     /** @description Same user/farm/method/path/key and body replays original snapshot after authorization; different body is 409. */
     Key: string;
@@ -12111,6 +14589,11 @@ export interface components {
     ClosedFrom: string;
     /** @description Exclusive upper bound on closedAt. Must be after closedFrom when both are given. */
     ClosedTo: string;
+    /**
+     * @description VI/EN presentation for recognized server events. Regional and weighted preferences are supported; missing, malformed or unsupported preferences fall back to en. Historical/unknown events retain their original text; user-authored notes are never translated.
+     * @example vi
+     */
+    UiLanguage: string;
     /** @description Selected farm. The server validates active membership and farm status. */
     'openapi-farm-chat-v1_components-parameters-FarmContext': string;
     'parameters-Page': number;
@@ -12136,10 +14619,486 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+  resolveNotificationEventDestination: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['EventId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Current recipient's safe navigation hints */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            /** @constant */
+            code: 'SUCCESS';
+            message: string;
+            data: components['schemas']['Destination'];
+          };
+        };
+      };
+      401: components['responses']['Unauthenticated'];
+      404: components['responses']['responses-NotFound'];
+      429: components['responses']['Throttled'];
+    };
+  };
+  getNotificationInstallation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['InstallationId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['Installation'];
+      401: components['responses']['Unauthenticated'];
+      404: components['responses']['responses-NotFound'];
+      429: components['responses']['Throttled'];
+      503: components['responses']['Unavailable'];
+    };
+  };
+  registerNotificationInstallation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['InstallationId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['Register'];
+      };
+    };
+    responses: {
+      200: components['responses']['Registered'];
+      400: components['responses']['Invalid'];
+      401: components['responses']['Unauthenticated'];
+      409: components['responses']['responses-Conflict'];
+      413: components['responses']['TooLarge'];
+      429: components['responses']['Throttled'];
+      503: components['responses']['Unavailable'];
+    };
+  };
+  revokeNotificationInstallation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['InstallationId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['Revoke'];
+      };
+    };
+    responses: {
+      200: components['responses']['Installation'];
+      400: components['responses']['Invalid'];
+      401: components['responses']['Unauthenticated'];
+      404: components['responses']['responses-NotFound'];
+      409: components['responses']['responses-Conflict'];
+      413: components['responses']['TooLarge'];
+      429: components['responses']['Throttled'];
+      503: components['responses']['Unavailable'];
+    };
+  };
+  rotateNotificationInstallationSecret: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['InstallationId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['Rotate'];
+      };
+    };
+    responses: {
+      200: components['responses']['Registered'];
+      400: components['responses']['Invalid'];
+      401: components['responses']['Unauthenticated'];
+      404: components['responses']['responses-NotFound'];
+      409: components['responses']['responses-Conflict'];
+      413: components['responses']['TooLarge'];
+      429: components['responses']['Throttled'];
+      503: components['responses']['Unavailable'];
+    };
+  };
+  registerOwnerAccount: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AccountRegistration'];
+      };
+    };
+    responses: {
+      202: components['responses']['VerificationPending'];
+      400: components['responses']['InvalidInput'];
+      413: components['responses']['RequestTooLarge'];
+      429: components['responses']['TooManyRequests'];
+      503: components['responses']['ExternalUnavailable'];
+    };
+  };
+  verifyOwnerAccountRegistration: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          token: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Verified account and application session */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['AuthResponseEnvelope'];
+        };
+      };
+      /** @description INVALID_INPUT; expired */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      413: components['responses']['RequestTooLarge'];
+      429: components['responses']['TooManyRequests'];
+      503: components['responses']['ExternalUnavailable'];
+    };
+  };
+  resendOwnerAccountVerification: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** Format: email */
+          email: string;
+        };
+      };
+    };
+    responses: {
+      202: components['responses']['VerificationPending'];
+      400: components['responses']['InvalidInput'];
+      413: components['responses']['RequestTooLarge'];
+      429: components['responses']['TooManyRequests'];
+      503: components['responses']['ExternalUnavailable'];
+    };
+  };
+  getOwnAccountOnboarding: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Own onboarding state, including an empty memberships array */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Envelope'] & {
+            data?: components['schemas']['AccountOnboarding'];
+          };
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      429: components['responses']['TooManyRequests'];
+      503: components['responses']['ExternalUnavailable'];
+    };
+  };
+  getOwnFarmSetup: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        farmId: components['parameters']['FarmId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['SetupSuccess'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['PermissionDenied'];
+      429: components['responses']['TooManyRequests'];
+    };
+  };
+  updateOwnFarmSetup: {
+    parameters: {
+      query?: never;
+      header: {
+        'Idempotency-Key': components['parameters']['parameters-IdempotencyKey'];
+      };
+      path: {
+        farmId: components['parameters']['FarmId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FarmSetupUpdate'];
+      };
+    };
+    responses: {
+      200: components['responses']['SetupSuccess'];
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['PermissionDenied'];
+      /** @description CONFLICT or IDEMPOTENCY_REPLAY_EXPIRED; refetch instead of blindly retrying */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      413: components['responses']['RequestTooLarge'];
+      429: components['responses']['TooManyRequests'];
+    };
+  };
+  listOutgoingWorkerInvitations: {
+    parameters: {
+      query?: {
+        page?: components['parameters']['Page'];
+        size?: components['parameters']['Size'];
+      };
+      header: {
+        'X-Farm-Id': components['parameters']['FarmHeader'];
+      };
+      path: {
+        farmId: components['parameters']['FarmId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Bounded outgoing invitation page; default 20, maximum 50. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            /** @constant */
+            success: true;
+            code: string;
+            message: string;
+            data: {
+              items: components['schemas']['MembershipInvitationOutgoing'][];
+              page: components['schemas']['PageMetadata'];
+            };
+          };
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      /** @description FORBIDDEN or FARM_REAUTHENTICATION_REQUIRED; no cross-farm or worker listing */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      429: components['responses']['TooManyRequests'];
+    };
+  };
+  inviteExistingWorkerAccount: {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id': components['parameters']['FarmHeader'];
+        'Idempotency-Key': components['parameters']['parameters-IdempotencyKey'];
+      };
+      path: {
+        farmId: components['parameters']['FarmId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MembershipInvitationIssue'];
+      };
+    };
+    responses: {
+      /** @description Neutral request receipt; not evidence the target exists or will receive mail */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Envelope'] & {
+            data?: components['schemas']['MembershipInvitationIssued'];
+          };
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['PermissionDenied'];
+      /** @description CONFLICT */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      413: components['responses']['RequestTooLarge'];
+      429: components['responses']['TooManyRequests'];
+      503: components['responses']['ExternalUnavailable'];
+    };
+  };
+  revokeExistingWorkerInvitation: {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id': components['parameters']['FarmHeader'];
+      };
+      path: {
+        farmId: components['parameters']['FarmId'];
+        invitationId: components['parameters']['InvitationId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['SuccessEmpty'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['PermissionDenied'];
+      429: components['responses']['TooManyRequests'];
+    };
+  };
+  listOwnWorkerInvitations: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Own pending invitation inbox */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Envelope'] & {
+            data?: components['schemas']['MembershipInvitationInbox'][];
+          };
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      429: components['responses']['TooManyRequests'];
+    };
+  };
+  acceptOwnWorkerInvitation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MembershipInvitationAccept'];
+      };
+    };
+    responses: {
+      /** @description Membership consent accepted or authorized replay */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Envelope'] & {
+            data?: components['schemas']['MembershipInvitationAccepted'];
+          };
+        };
+      };
+      /** @description INVALID_INPUT; unknown */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['PermissionDenied'];
+      /** @description CONFLICT */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      413: components['responses']['RequestTooLarge'];
+      429: components['responses']['TooManyRequests'];
+      503: components['responses']['ExternalUnavailable'];
+    };
+  };
+  declineOwnWorkerInvitation: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        invitationId: components['parameters']['InvitationId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['SuccessEmpty'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['PermissionDenied'];
+      429: components['responses']['TooManyRequests'];
+    };
+  };
   draftDelegatedProposal: {
     parameters: {
       query?: never;
       header: {
+        /**
+         * @description New server-authored system/draft copy and ADVICE default fallback support vi/en, regional and weighted preferences, with deterministic fallback en. An explicit validated requestBody.locale on POST /messages takes precedence for ADVICE on that request. Stored history and replay retain their original text.
+         * @example vi
+         */
+        'Accept-Language'?: components['parameters']['SystemReplyLanguage'];
         'X-Farm-Id': components['parameters']['parameters-FarmContext'];
         /**
          * @description YYYY-MM followed by a colon and UUID. The month must be the server's current UTC month for new work. Preserve key and original input on retries, including across month rollover; an unknown old-month key is CONFLICT, not new inference. Case-insensitive UUIDs are canonicalized. Missing/malformed key is INVALID_INPUT.
@@ -12154,9 +15113,14 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': {
-          content: string;
-        };
+        'application/json':
+          | {
+              content: string;
+            }
+          | {
+              /** Format: uuid */
+              sourceMessageId: string;
+            };
       };
     };
     responses: {
@@ -12166,7 +15130,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['Envelope'] & {
+          'application/json': components['schemas']['schemas-Envelope'] & {
             data?: {
               /** @enum {string} */
               kind?: 'PROPOSAL' | 'CLARIFICATION' | 'UNSUPPORTED';
@@ -12239,7 +15203,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['Envelope'] & {
+          'application/json': components['schemas']['schemas-Envelope'] & {
             data?: {
               items?: components['schemas']['DelegatedProposalMetadata'][];
               page?: {
@@ -12628,9 +15592,9 @@ export interface operations {
       400: components['responses']['responses-InvalidInput'];
       401: components['responses']['responses-Unauthorized'];
       403: components['responses']['responses-Forbidden'];
-      404: components['responses']['responses-NotFound'];
-      409: components['responses']['responses-Conflict'];
-      413: components['responses']['TooLarge'];
+      404: components['responses']['components-responses-NotFound'];
+      409: components['responses']['components-responses-Conflict'];
+      413: components['responses']['responses-TooLarge'];
       429: components['responses']['RateLimited'];
     };
   };
@@ -12641,7 +15605,7 @@ export interface operations {
         /** @description Selects tenant scope; never grants access. */
         'X-Farm-Id': components['parameters']['components-parameters-FarmContext'];
         /** @description Same actor/farm/route/key + identical payload replays the original reply, only after live authorization. Keep key/payload on lost response; changed commands use a new key. */
-        'Idempotency-Key': components['parameters']['parameters-IdempotencyKey'];
+        'Idempotency-Key': components['parameters']['components-parameters-IdempotencyKey'];
       };
       path?: never;
       cookie?: never;
@@ -12664,9 +15628,9 @@ export interface operations {
       400: components['responses']['responses-InvalidInput'];
       401: components['responses']['responses-Unauthorized'];
       403: components['responses']['responses-Forbidden'];
-      404: components['responses']['responses-NotFound'];
-      409: components['responses']['responses-Conflict'];
-      413: components['responses']['TooLarge'];
+      404: components['responses']['components-responses-NotFound'];
+      409: components['responses']['components-responses-Conflict'];
+      413: components['responses']['responses-TooLarge'];
       429: components['responses']['RateLimited'];
     };
   };
@@ -12696,9 +15660,9 @@ export interface operations {
       400: components['responses']['responses-InvalidInput'];
       401: components['responses']['responses-Unauthorized'];
       403: components['responses']['responses-Forbidden'];
-      404: components['responses']['responses-NotFound'];
-      409: components['responses']['responses-Conflict'];
-      413: components['responses']['TooLarge'];
+      404: components['responses']['components-responses-NotFound'];
+      409: components['responses']['components-responses-Conflict'];
+      413: components['responses']['responses-TooLarge'];
       429: components['responses']['RateLimited'];
     };
   };
@@ -12709,7 +15673,7 @@ export interface operations {
         /** @description Selects tenant scope; never grants access. */
         'X-Farm-Id': components['parameters']['components-parameters-FarmContext'];
         /** @description Same actor/farm/route/key + identical payload replays the original reply, only after live authorization. Keep key/payload on lost response; changed commands use a new key. */
-        'Idempotency-Key': components['parameters']['parameters-IdempotencyKey'];
+        'Idempotency-Key': components['parameters']['components-parameters-IdempotencyKey'];
       };
       path: {
         id: components['parameters']['SessionId'];
@@ -12734,9 +15698,9 @@ export interface operations {
       400: components['responses']['responses-InvalidInput'];
       401: components['responses']['responses-Unauthorized'];
       403: components['responses']['responses-Forbidden'];
-      404: components['responses']['responses-NotFound'];
-      409: components['responses']['responses-Conflict'];
-      413: components['responses']['TooLarge'];
+      404: components['responses']['components-responses-NotFound'];
+      409: components['responses']['components-responses-Conflict'];
+      413: components['responses']['responses-TooLarge'];
       429: components['responses']['RateLimited'];
     };
   };
@@ -12767,9 +15731,9 @@ export interface operations {
       400: components['responses']['responses-InvalidInput'];
       401: components['responses']['responses-Unauthorized'];
       403: components['responses']['responses-Forbidden'];
-      404: components['responses']['responses-NotFound'];
-      409: components['responses']['responses-Conflict'];
-      413: components['responses']['TooLarge'];
+      404: components['responses']['components-responses-NotFound'];
+      409: components['responses']['components-responses-Conflict'];
+      413: components['responses']['responses-TooLarge'];
       429: components['responses']['RateLimited'];
     };
   };
@@ -12780,7 +15744,7 @@ export interface operations {
         /** @description Selects tenant scope; never grants access. */
         'X-Farm-Id': components['parameters']['components-parameters-FarmContext'];
         /** @description Same actor/farm/route/key + identical payload replays the original reply, only after live authorization. Keep key/payload on lost response; changed commands use a new key. */
-        'Idempotency-Key': components['parameters']['parameters-IdempotencyKey'];
+        'Idempotency-Key': components['parameters']['components-parameters-IdempotencyKey'];
       };
       path?: never;
       cookie?: never;
@@ -12803,9 +15767,9 @@ export interface operations {
       400: components['responses']['responses-InvalidInput'];
       401: components['responses']['responses-Unauthorized'];
       403: components['responses']['responses-Forbidden'];
-      404: components['responses']['responses-NotFound'];
-      409: components['responses']['responses-Conflict'];
-      413: components['responses']['TooLarge'];
+      404: components['responses']['components-responses-NotFound'];
+      409: components['responses']['components-responses-Conflict'];
+      413: components['responses']['responses-TooLarge'];
       429: components['responses']['RateLimited'];
     };
   };
@@ -12838,9 +15802,9 @@ export interface operations {
       400: components['responses']['responses-InvalidInput'];
       401: components['responses']['responses-Unauthorized'];
       403: components['responses']['responses-Forbidden'];
-      404: components['responses']['responses-NotFound'];
-      409: components['responses']['responses-Conflict'];
-      413: components['responses']['TooLarge'];
+      404: components['responses']['components-responses-NotFound'];
+      409: components['responses']['components-responses-Conflict'];
+      413: components['responses']['responses-TooLarge'];
       429: components['responses']['RateLimited'];
     };
   };
@@ -12851,7 +15815,7 @@ export interface operations {
         /** @description Selects tenant scope; never grants access. */
         'X-Farm-Id': components['parameters']['components-parameters-FarmContext'];
         /** @description Same actor/farm/route/key + identical payload replays the original reply, only after live authorization. Keep key/payload on lost response; changed commands use a new key. */
-        'Idempotency-Key': components['parameters']['parameters-IdempotencyKey'];
+        'Idempotency-Key': components['parameters']['components-parameters-IdempotencyKey'];
       };
       path: {
         id: components['parameters']['SessionId'];
@@ -12876,9 +15840,9 @@ export interface operations {
       400: components['responses']['responses-InvalidInput'];
       401: components['responses']['responses-Unauthorized'];
       403: components['responses']['responses-Forbidden'];
-      404: components['responses']['responses-NotFound'];
-      409: components['responses']['responses-Conflict'];
-      413: components['responses']['TooLarge'];
+      404: components['responses']['components-responses-NotFound'];
+      409: components['responses']['components-responses-Conflict'];
+      413: components['responses']['responses-TooLarge'];
       429: components['responses']['RateLimited'];
     };
   };
@@ -12889,7 +15853,7 @@ export interface operations {
         /** @description Selects tenant scope; never grants access. */
         'X-Farm-Id': components['parameters']['components-parameters-FarmContext'];
         /** @description Same actor/farm/route/key + identical payload replays the original reply, only after live authorization. Keep key/payload on lost response; changed commands use a new key. */
-        'Idempotency-Key': components['parameters']['parameters-IdempotencyKey'];
+        'Idempotency-Key': components['parameters']['components-parameters-IdempotencyKey'];
       };
       path: {
         id: components['parameters']['SessionId'];
@@ -12915,9 +15879,9 @@ export interface operations {
       400: components['responses']['responses-InvalidInput'];
       401: components['responses']['responses-Unauthorized'];
       403: components['responses']['responses-Forbidden'];
-      404: components['responses']['responses-NotFound'];
-      409: components['responses']['responses-Conflict'];
-      413: components['responses']['TooLarge'];
+      404: components['responses']['components-responses-NotFound'];
+      409: components['responses']['components-responses-Conflict'];
+      413: components['responses']['responses-TooLarge'];
       429: components['responses']['RateLimited'];
     };
   };
@@ -12928,7 +15892,7 @@ export interface operations {
         /** @description Selects tenant scope; never grants access. */
         'X-Farm-Id': components['parameters']['components-parameters-FarmContext'];
         /** @description Same actor/farm/route/key + identical payload replays the original reply, only after live authorization. Keep key/payload on lost response; changed commands use a new key. */
-        'Idempotency-Key': components['parameters']['parameters-IdempotencyKey'];
+        'Idempotency-Key': components['parameters']['components-parameters-IdempotencyKey'];
       };
       path: {
         id: components['parameters']['SessionId'];
@@ -12953,9 +15917,9 @@ export interface operations {
       400: components['responses']['responses-InvalidInput'];
       401: components['responses']['responses-Unauthorized'];
       403: components['responses']['responses-Forbidden'];
-      404: components['responses']['responses-NotFound'];
-      409: components['responses']['responses-Conflict'];
-      413: components['responses']['TooLarge'];
+      404: components['responses']['components-responses-NotFound'];
+      409: components['responses']['components-responses-Conflict'];
+      413: components['responses']['responses-TooLarge'];
       429: components['responses']['RateLimited'];
     };
   };
@@ -12985,9 +15949,9 @@ export interface operations {
       400: components['responses']['responses-InvalidInput'];
       401: components['responses']['responses-Unauthorized'];
       403: components['responses']['responses-Forbidden'];
-      404: components['responses']['responses-NotFound'];
-      409: components['responses']['responses-Conflict'];
-      413: components['responses']['TooLarge'];
+      404: components['responses']['components-responses-NotFound'];
+      409: components['responses']['components-responses-Conflict'];
+      413: components['responses']['responses-TooLarge'];
       429: components['responses']['RateLimited'];
     };
   };
@@ -12998,7 +15962,7 @@ export interface operations {
         /** @description Selects tenant scope; never grants access. */
         'X-Farm-Id': components['parameters']['components-parameters-FarmContext'];
         /** @description Same actor/farm/route/key + identical payload replays the original reply, only after live authorization. Keep key/payload on lost response; changed commands use a new key. */
-        'Idempotency-Key': components['parameters']['parameters-IdempotencyKey'];
+        'Idempotency-Key': components['parameters']['components-parameters-IdempotencyKey'];
       };
       path: {
         id: components['parameters']['SessionId'];
@@ -13023,9 +15987,9 @@ export interface operations {
       400: components['responses']['responses-InvalidInput'];
       401: components['responses']['responses-Unauthorized'];
       403: components['responses']['responses-Forbidden'];
-      404: components['responses']['responses-NotFound'];
-      409: components['responses']['responses-Conflict'];
-      413: components['responses']['TooLarge'];
+      404: components['responses']['components-responses-NotFound'];
+      409: components['responses']['components-responses-Conflict'];
+      413: components['responses']['responses-TooLarge'];
       429: components['responses']['RateLimited'];
     };
   };
@@ -13055,9 +16019,9 @@ export interface operations {
       400: components['responses']['responses-InvalidInput'];
       401: components['responses']['responses-Unauthorized'];
       403: components['responses']['responses-Forbidden'];
-      404: components['responses']['responses-NotFound'];
-      409: components['responses']['responses-Conflict'];
-      413: components['responses']['TooLarge'];
+      404: components['responses']['components-responses-NotFound'];
+      409: components['responses']['components-responses-Conflict'];
+      413: components['responses']['responses-TooLarge'];
       429: components['responses']['RateLimited'];
     };
   };
@@ -13090,9 +16054,9 @@ export interface operations {
       400: components['responses']['responses-InvalidInput'];
       401: components['responses']['responses-Unauthorized'];
       403: components['responses']['responses-Forbidden'];
-      404: components['responses']['responses-NotFound'];
-      409: components['responses']['responses-Conflict'];
-      413: components['responses']['TooLarge'];
+      404: components['responses']['components-responses-NotFound'];
+      409: components['responses']['components-responses-Conflict'];
+      413: components['responses']['responses-TooLarge'];
       429: components['responses']['RateLimited'];
     };
   };
@@ -13103,7 +16067,7 @@ export interface operations {
         /** @description Selects tenant scope; never grants access. */
         'X-Farm-Id': components['parameters']['components-parameters-FarmContext'];
         /** @description Same actor/farm/route/key + identical payload replays the original reply, only after live authorization. Keep key/payload on lost response; changed commands use a new key. */
-        'Idempotency-Key': components['parameters']['parameters-IdempotencyKey'];
+        'Idempotency-Key': components['parameters']['components-parameters-IdempotencyKey'];
       };
       path: {
         id: components['parameters']['SessionId'];
@@ -13128,9 +16092,9 @@ export interface operations {
       400: components['responses']['responses-InvalidInput'];
       401: components['responses']['responses-Unauthorized'];
       403: components['responses']['responses-Forbidden'];
-      404: components['responses']['responses-NotFound'];
-      409: components['responses']['responses-Conflict'];
-      413: components['responses']['TooLarge'];
+      404: components['responses']['components-responses-NotFound'];
+      409: components['responses']['components-responses-Conflict'];
+      413: components['responses']['responses-TooLarge'];
       429: components['responses']['RateLimited'];
     };
   };
@@ -13160,9 +16124,9 @@ export interface operations {
       400: components['responses']['responses-InvalidInput'];
       401: components['responses']['responses-Unauthorized'];
       403: components['responses']['responses-Forbidden'];
-      404: components['responses']['responses-NotFound'];
-      409: components['responses']['responses-Conflict'];
-      413: components['responses']['TooLarge'];
+      404: components['responses']['components-responses-NotFound'];
+      409: components['responses']['components-responses-Conflict'];
+      413: components['responses']['responses-TooLarge'];
       429: components['responses']['RateLimited'];
     };
   };
@@ -13173,7 +16137,7 @@ export interface operations {
         /** @description Selects tenant scope; never grants access. */
         'X-Farm-Id': components['parameters']['components-parameters-FarmContext'];
         /** @description Same actor/farm/route/key + identical payload replays the original reply, only after live authorization. Keep key/payload on lost response; changed commands use a new key. */
-        'Idempotency-Key': components['parameters']['parameters-IdempotencyKey'];
+        'Idempotency-Key': components['parameters']['components-parameters-IdempotencyKey'];
       };
       path: {
         id: components['parameters']['SessionId'];
@@ -13198,9 +16162,9 @@ export interface operations {
       400: components['responses']['responses-InvalidInput'];
       401: components['responses']['responses-Unauthorized'];
       403: components['responses']['responses-Forbidden'];
-      404: components['responses']['responses-NotFound'];
-      409: components['responses']['responses-Conflict'];
-      413: components['responses']['TooLarge'];
+      404: components['responses']['components-responses-NotFound'];
+      409: components['responses']['components-responses-Conflict'];
+      413: components['responses']['responses-TooLarge'];
       429: components['responses']['RateLimited'];
     };
   };
@@ -13233,9 +16197,9 @@ export interface operations {
       400: components['responses']['responses-InvalidInput'];
       401: components['responses']['responses-Unauthorized'];
       403: components['responses']['responses-Forbidden'];
-      404: components['responses']['responses-NotFound'];
-      409: components['responses']['responses-Conflict'];
-      413: components['responses']['TooLarge'];
+      404: components['responses']['components-responses-NotFound'];
+      409: components['responses']['components-responses-Conflict'];
+      413: components['responses']['responses-TooLarge'];
       429: components['responses']['RateLimited'];
     };
   };
@@ -13246,7 +16210,7 @@ export interface operations {
         /** @description Selects tenant scope; never grants access. */
         'X-Farm-Id': components['parameters']['components-parameters-FarmContext'];
         /** @description Same actor/farm/route/key + identical payload replays the original reply, only after live authorization. Keep key/payload on lost response; changed commands use a new key. */
-        'Idempotency-Key': components['parameters']['parameters-IdempotencyKey'];
+        'Idempotency-Key': components['parameters']['components-parameters-IdempotencyKey'];
       };
       path: {
         id: components['parameters']['SessionId'];
@@ -13271,9 +16235,9 @@ export interface operations {
       400: components['responses']['responses-InvalidInput'];
       401: components['responses']['responses-Unauthorized'];
       403: components['responses']['responses-Forbidden'];
-      404: components['responses']['responses-NotFound'];
-      409: components['responses']['responses-Conflict'];
-      413: components['responses']['TooLarge'];
+      404: components['responses']['components-responses-NotFound'];
+      409: components['responses']['components-responses-Conflict'];
+      413: components['responses']['responses-TooLarge'];
       429: components['responses']['RateLimited'];
     };
   };
@@ -13306,9 +16270,9 @@ export interface operations {
       400: components['responses']['responses-InvalidInput'];
       401: components['responses']['responses-Unauthorized'];
       403: components['responses']['responses-Forbidden'];
-      404: components['responses']['responses-NotFound'];
-      409: components['responses']['responses-Conflict'];
-      413: components['responses']['TooLarge'];
+      404: components['responses']['components-responses-NotFound'];
+      409: components['responses']['components-responses-Conflict'];
+      413: components['responses']['responses-TooLarge'];
       429: components['responses']['RateLimited'];
     };
   };
@@ -13319,7 +16283,7 @@ export interface operations {
         /** @description Selects tenant scope; never grants access. */
         'X-Farm-Id': components['parameters']['components-parameters-FarmContext'];
         /** @description Same actor/farm/route/key + identical payload replays the original reply, only after live authorization. Keep key/payload on lost response; changed commands use a new key. */
-        'Idempotency-Key': components['parameters']['parameters-IdempotencyKey'];
+        'Idempotency-Key': components['parameters']['components-parameters-IdempotencyKey'];
       };
       path: {
         id: components['parameters']['SessionId'];
@@ -13344,9 +16308,9 @@ export interface operations {
       400: components['responses']['responses-InvalidInput'];
       401: components['responses']['responses-Unauthorized'];
       403: components['responses']['responses-Forbidden'];
-      404: components['responses']['responses-NotFound'];
-      409: components['responses']['responses-Conflict'];
-      413: components['responses']['TooLarge'];
+      404: components['responses']['components-responses-NotFound'];
+      409: components['responses']['components-responses-Conflict'];
+      413: components['responses']['responses-TooLarge'];
       429: components['responses']['RateLimited'];
     };
   };
@@ -13357,7 +16321,7 @@ export interface operations {
         /** @description Selects tenant scope; never grants access. */
         'X-Farm-Id': components['parameters']['components-parameters-FarmContext'];
         /** @description Same actor/farm/route/key + identical payload replays the original reply, only after live authorization. Keep key/payload on lost response; changed commands use a new key. */
-        'Idempotency-Key': components['parameters']['parameters-IdempotencyKey'];
+        'Idempotency-Key': components['parameters']['components-parameters-IdempotencyKey'];
       };
       path: {
         id: components['parameters']['SessionId'];
@@ -13382,9 +16346,9 @@ export interface operations {
       400: components['responses']['responses-InvalidInput'];
       401: components['responses']['responses-Unauthorized'];
       403: components['responses']['responses-Forbidden'];
-      404: components['responses']['responses-NotFound'];
-      409: components['responses']['responses-Conflict'];
-      413: components['responses']['TooLarge'];
+      404: components['responses']['components-responses-NotFound'];
+      409: components['responses']['components-responses-Conflict'];
+      413: components['responses']['responses-TooLarge'];
       429: components['responses']['RateLimited'];
     };
   };
@@ -13414,9 +16378,9 @@ export interface operations {
       400: components['responses']['responses-InvalidInput'];
       401: components['responses']['responses-Unauthorized'];
       403: components['responses']['responses-Forbidden'];
-      404: components['responses']['responses-NotFound'];
-      409: components['responses']['responses-Conflict'];
-      413: components['responses']['TooLarge'];
+      404: components['responses']['components-responses-NotFound'];
+      409: components['responses']['components-responses-Conflict'];
+      413: components['responses']['responses-TooLarge'];
       429: components['responses']['RateLimited'];
     };
   };
@@ -13426,7 +16390,7 @@ export interface operations {
       header: {
         /** @description Selects farm scope; never grants access. */
         'X-Farm-Id': components['parameters']['openapi-attachments-v1_components-parameters-FarmContext'];
-        'Idempotency-Key': components['parameters']['components-parameters-IdempotencyKey'];
+        'Idempotency-Key': components['parameters']['parameters-IdempotencyKey'];
       };
       path?: never;
       cookie?: never;
@@ -13449,12 +16413,12 @@ export interface operations {
       400: components['responses']['components-responses-InvalidInput'];
       401: components['responses']['components-responses-Unauthorized'];
       403: components['responses']['components-responses-Forbidden'];
-      404: components['responses']['components-responses-NotFound'];
-      409: components['responses']['components-responses-Conflict'];
-      413: components['responses']['responses-TooLarge'];
+      404: components['responses']['openapi-attachments-v1_components-responses-NotFound'];
+      409: components['responses']['openapi-attachments-v1_components-responses-Conflict'];
+      413: components['responses']['components-responses-TooLarge'];
       415: components['responses']['UnsupportedType'];
       429: components['responses']['responses-RateLimited'];
-      503: components['responses']['Unavailable'];
+      503: components['responses']['responses-Unavailable'];
     };
   };
   createAttachmentIntent: {
@@ -13463,7 +16427,7 @@ export interface operations {
       header: {
         /** @description Selects farm scope; never grants access. */
         'X-Farm-Id': components['parameters']['openapi-attachments-v1_components-parameters-FarmContext'];
-        'Idempotency-Key': components['parameters']['components-parameters-IdempotencyKey'];
+        'Idempotency-Key': components['parameters']['parameters-IdempotencyKey'];
       };
       path?: never;
       cookie?: never;
@@ -13486,12 +16450,12 @@ export interface operations {
       400: components['responses']['components-responses-InvalidInput'];
       401: components['responses']['components-responses-Unauthorized'];
       403: components['responses']['components-responses-Forbidden'];
-      404: components['responses']['components-responses-NotFound'];
-      409: components['responses']['components-responses-Conflict'];
-      413: components['responses']['responses-TooLarge'];
+      404: components['responses']['openapi-attachments-v1_components-responses-NotFound'];
+      409: components['responses']['openapi-attachments-v1_components-responses-Conflict'];
+      413: components['responses']['components-responses-TooLarge'];
       415: components['responses']['UnsupportedType'];
       429: components['responses']['responses-RateLimited'];
-      503: components['responses']['Unavailable'];
+      503: components['responses']['responses-Unavailable'];
     };
   };
   getAttachment: {
@@ -13520,12 +16484,12 @@ export interface operations {
       400: components['responses']['components-responses-InvalidInput'];
       401: components['responses']['components-responses-Unauthorized'];
       403: components['responses']['components-responses-Forbidden'];
-      404: components['responses']['components-responses-NotFound'];
-      409: components['responses']['components-responses-Conflict'];
-      413: components['responses']['responses-TooLarge'];
+      404: components['responses']['openapi-attachments-v1_components-responses-NotFound'];
+      409: components['responses']['openapi-attachments-v1_components-responses-Conflict'];
+      413: components['responses']['components-responses-TooLarge'];
       415: components['responses']['UnsupportedType'];
       429: components['responses']['responses-RateLimited'];
-      503: components['responses']['Unavailable'];
+      503: components['responses']['responses-Unavailable'];
     };
   };
   cancelAttachment: {
@@ -13554,12 +16518,12 @@ export interface operations {
       400: components['responses']['components-responses-InvalidInput'];
       401: components['responses']['components-responses-Unauthorized'];
       403: components['responses']['components-responses-Forbidden'];
-      404: components['responses']['components-responses-NotFound'];
-      409: components['responses']['components-responses-Conflict'];
-      413: components['responses']['responses-TooLarge'];
+      404: components['responses']['openapi-attachments-v1_components-responses-NotFound'];
+      409: components['responses']['openapi-attachments-v1_components-responses-Conflict'];
+      413: components['responses']['components-responses-TooLarge'];
       415: components['responses']['UnsupportedType'];
       429: components['responses']['responses-RateLimited'];
-      503: components['responses']['Unavailable'];
+      503: components['responses']['responses-Unavailable'];
     };
   };
   downloadAttachmentContent: {
@@ -13594,12 +16558,12 @@ export interface operations {
       400: components['responses']['components-responses-InvalidInput'];
       401: components['responses']['components-responses-Unauthorized'];
       403: components['responses']['components-responses-Forbidden'];
-      404: components['responses']['components-responses-NotFound'];
-      409: components['responses']['components-responses-Conflict'];
-      413: components['responses']['responses-TooLarge'];
+      404: components['responses']['openapi-attachments-v1_components-responses-NotFound'];
+      409: components['responses']['openapi-attachments-v1_components-responses-Conflict'];
+      413: components['responses']['components-responses-TooLarge'];
       415: components['responses']['UnsupportedType'];
       429: components['responses']['responses-RateLimited'];
-      503: components['responses']['Unavailable'];
+      503: components['responses']['responses-Unavailable'];
     };
   };
   uploadAttachmentContent: {
@@ -13643,19 +16607,19 @@ export interface operations {
       400: components['responses']['components-responses-InvalidInput'];
       401: components['responses']['components-responses-Unauthorized'];
       403: components['responses']['components-responses-Forbidden'];
-      404: components['responses']['components-responses-NotFound'];
-      409: components['responses']['components-responses-Conflict'];
-      413: components['responses']['responses-TooLarge'];
+      404: components['responses']['openapi-attachments-v1_components-responses-NotFound'];
+      409: components['responses']['openapi-attachments-v1_components-responses-Conflict'];
+      413: components['responses']['components-responses-TooLarge'];
       415: components['responses']['UnsupportedType'];
       429: components['responses']['responses-RateLimited'];
-      503: components['responses']['Unavailable'];
+      503: components['responses']['responses-Unavailable'];
     };
   };
   adminCreateAttachmentIntent: {
     parameters: {
       query?: never;
       header: {
-        'Idempotency-Key': components['parameters']['components-parameters-IdempotencyKey'];
+        'Idempotency-Key': components['parameters']['parameters-IdempotencyKey'];
       };
       path?: never;
       cookie?: never;
@@ -13678,12 +16642,12 @@ export interface operations {
       400: components['responses']['components-responses-InvalidInput'];
       401: components['responses']['components-responses-Unauthorized'];
       403: components['responses']['components-responses-Forbidden'];
-      404: components['responses']['components-responses-NotFound'];
-      409: components['responses']['components-responses-Conflict'];
-      413: components['responses']['responses-TooLarge'];
+      404: components['responses']['openapi-attachments-v1_components-responses-NotFound'];
+      409: components['responses']['openapi-attachments-v1_components-responses-Conflict'];
+      413: components['responses']['components-responses-TooLarge'];
       415: components['responses']['UnsupportedType'];
       429: components['responses']['responses-RateLimited'];
-      503: components['responses']['Unavailable'];
+      503: components['responses']['responses-Unavailable'];
     };
   };
   adminGetAttachment: {
@@ -13709,12 +16673,12 @@ export interface operations {
       400: components['responses']['components-responses-InvalidInput'];
       401: components['responses']['components-responses-Unauthorized'];
       403: components['responses']['components-responses-Forbidden'];
-      404: components['responses']['components-responses-NotFound'];
-      409: components['responses']['components-responses-Conflict'];
-      413: components['responses']['responses-TooLarge'];
+      404: components['responses']['openapi-attachments-v1_components-responses-NotFound'];
+      409: components['responses']['openapi-attachments-v1_components-responses-Conflict'];
+      413: components['responses']['components-responses-TooLarge'];
       415: components['responses']['UnsupportedType'];
       429: components['responses']['responses-RateLimited'];
-      503: components['responses']['Unavailable'];
+      503: components['responses']['responses-Unavailable'];
     };
   };
   adminCancelAttachment: {
@@ -13740,12 +16704,12 @@ export interface operations {
       400: components['responses']['components-responses-InvalidInput'];
       401: components['responses']['components-responses-Unauthorized'];
       403: components['responses']['components-responses-Forbidden'];
-      404: components['responses']['components-responses-NotFound'];
-      409: components['responses']['components-responses-Conflict'];
-      413: components['responses']['responses-TooLarge'];
+      404: components['responses']['openapi-attachments-v1_components-responses-NotFound'];
+      409: components['responses']['openapi-attachments-v1_components-responses-Conflict'];
+      413: components['responses']['components-responses-TooLarge'];
       415: components['responses']['UnsupportedType'];
       429: components['responses']['responses-RateLimited'];
-      503: components['responses']['Unavailable'];
+      503: components['responses']['responses-Unavailable'];
     };
   };
   adminDownloadAttachmentContent: {
@@ -13777,12 +16741,12 @@ export interface operations {
       400: components['responses']['components-responses-InvalidInput'];
       401: components['responses']['components-responses-Unauthorized'];
       403: components['responses']['components-responses-Forbidden'];
-      404: components['responses']['components-responses-NotFound'];
-      409: components['responses']['components-responses-Conflict'];
-      413: components['responses']['responses-TooLarge'];
+      404: components['responses']['openapi-attachments-v1_components-responses-NotFound'];
+      409: components['responses']['openapi-attachments-v1_components-responses-Conflict'];
+      413: components['responses']['components-responses-TooLarge'];
       415: components['responses']['UnsupportedType'];
       429: components['responses']['responses-RateLimited'];
-      503: components['responses']['Unavailable'];
+      503: components['responses']['responses-Unavailable'];
     };
   };
   adminUploadAttachmentContent: {
@@ -13823,12 +16787,12 @@ export interface operations {
       400: components['responses']['components-responses-InvalidInput'];
       401: components['responses']['components-responses-Unauthorized'];
       403: components['responses']['components-responses-Forbidden'];
-      404: components['responses']['components-responses-NotFound'];
-      409: components['responses']['components-responses-Conflict'];
-      413: components['responses']['responses-TooLarge'];
+      404: components['responses']['openapi-attachments-v1_components-responses-NotFound'];
+      409: components['responses']['openapi-attachments-v1_components-responses-Conflict'];
+      413: components['responses']['components-responses-TooLarge'];
       415: components['responses']['UnsupportedType'];
       429: components['responses']['responses-RateLimited'];
-      503: components['responses']['Unavailable'];
+      503: components['responses']['responses-Unavailable'];
     };
   };
   getAttachmentDependencyReadiness: {
@@ -13871,6 +16835,17 @@ export interface operations {
       };
       header: {
         'X-Farm-Id': components['parameters']['parameters-FarmContext'];
+        /**
+         * @description Localizes only the display fallback for an unset conversation title, never real titles
+         *     or message content. Supports vi and en, including regional tags such as vi-VN/en-US
+         *     and weighted language preferences. Missing/invalid/unsupported or wildcard-only
+         *     preferences default to en. FE should send its selected application language explicitly;
+         *     the browser/OS language may differ. Do not translate real titles or infer fallback status
+         *     by comparing a title with either display label.
+         *     Reading with a different language never changes stored title or updatedAt.
+         * @example en-US, en;q=0.9
+         */
+        'Accept-Language'?: components['parameters']['ConversationLanguage'];
       };
       path?: never;
       cookie?: never;
@@ -13898,6 +16873,17 @@ export interface operations {
       query?: never;
       header: {
         'X-Farm-Id': components['parameters']['parameters-FarmContext'];
+        /**
+         * @description Localizes only the display fallback for an unset conversation title, never real titles
+         *     or message content. Supports vi and en, including regional tags such as vi-VN/en-US
+         *     and weighted language preferences. Missing/invalid/unsupported or wildcard-only
+         *     preferences default to en. FE should send its selected application language explicitly;
+         *     the browser/OS language may differ. Do not translate real titles or infer fallback status
+         *     by comparing a title with either display label.
+         *     Reading with a different language never changes stored title or updatedAt.
+         * @example en-US, en;q=0.9
+         */
+        'Accept-Language'?: components['parameters']['ConversationLanguage'];
       };
       path?: never;
       cookie?: never;
@@ -13925,6 +16911,17 @@ export interface operations {
       query?: never;
       header: {
         'X-Farm-Id': components['parameters']['parameters-FarmContext'];
+        /**
+         * @description Localizes only the display fallback for an unset conversation title, never real titles
+         *     or message content. Supports vi and en, including regional tags such as vi-VN/en-US
+         *     and weighted language preferences. Missing/invalid/unsupported or wildcard-only
+         *     preferences default to en. FE should send its selected application language explicitly;
+         *     the browser/OS language may differ. Do not translate real titles or infer fallback status
+         *     by comparing a title with either display label.
+         *     Reading with a different language never changes stored title or updatedAt.
+         * @example en-US, en;q=0.9
+         */
+        'Accept-Language'?: components['parameters']['ConversationLanguage'];
       };
       path: {
         id: components['parameters']['ConversationId'];
@@ -13949,6 +16946,82 @@ export interface operations {
       429: components['responses']['components-responses-Error'];
     };
   };
+  renameAgentConversation: {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id': components['parameters']['parameters-FarmContext'];
+      };
+      path: {
+        id: components['parameters']['ConversationId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        /**
+         * @example {
+         *       "title": "Theo dõi đàn bò"
+         *     }
+         */
+        'application/json': {
+          title: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Own conversation metadata with the saved title. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['schemas-Envelope'] & {
+            data?: components['schemas']['ConversationSummary'];
+          };
+        };
+      };
+      400: components['responses']['components-responses-Error'];
+      401: components['responses']['components-responses-Error'];
+      403: components['responses']['components-responses-Error'];
+      404: components['responses']['components-responses-Error'];
+      413: components['responses']['components-responses-Error'];
+      429: components['responses']['components-responses-Error'];
+      503: components['responses']['components-responses-Error'];
+    };
+  };
+  listAgentConversationMessages: {
+    parameters: {
+      query?: {
+        page?: components['parameters']['Page'];
+        size?: number;
+      };
+      header: {
+        'X-Farm-Id': components['parameters']['parameters-FarmContext'];
+      };
+      path: {
+        id: components['parameters']['ConversationId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Bounded message page; an owned empty conversation returns an empty page. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MessagePageEnvelope'];
+        };
+      };
+      400: components['responses']['components-responses-Error'];
+      401: components['responses']['components-responses-Error'];
+      403: components['responses']['components-responses-Error'];
+      404: components['responses']['components-responses-Error'];
+      429: components['responses']['components-responses-Error'];
+    };
+  };
   sendAgentMessage: {
     parameters: {
       query?: never;
@@ -13960,7 +17033,7 @@ export interface operations {
          */
         'Idempotency-Key': components['parameters']['AiRequestKey'];
         /**
-         * @description Use vi or en explicitly. Unsupported languages normalize to vi; an omitted header uses the application/MVC locale.
+         * @description Send vi or en (regional or weighted preferences supported, fallback en). Used for server-authored replies and for ADVICE unless overridden by requestBody.locale (which takes precedence for that ADVICE request and falls back deterministically to en for valid unsupported BCP-47 tags). Saved replay/history is not translated.
          * @example vi
          */
         'Accept-Language'?: string;
@@ -13991,7 +17064,7 @@ export interface operations {
       404: components['responses']['components-responses-Error'];
       409: components['responses']['AiRequestConflict'];
       429: components['responses']['components-responses-Error'];
-      503: components['responses']['components-responses-Error'];
+      503: components['responses']['ProviderUnavailable'];
     };
   };
   draftAgentAction: {
@@ -14004,6 +17077,11 @@ export interface operations {
          * @example 2026-10:11111111-1111-4111-8111-111111111111
          */
         'Idempotency-Key': components['parameters']['AiRequestKey'];
+        /**
+         * @description New server-authored system/draft copy and ADVICE default fallback support vi/en, regional and weighted preferences, with deterministic fallback en. An explicit validated requestBody.locale on POST /messages takes precedence for ADVICE on that request. Stored history and replay retain their original text.
+         * @example vi
+         */
+        'Accept-Language'?: components['parameters']['SystemReplyLanguage'];
       };
       path: {
         conversationId: components['parameters']['ActionConversationId'];
@@ -14031,7 +17109,7 @@ export interface operations {
       404: components['responses']['components-responses-Error'];
       409: components['responses']['AiRequestConflict'];
       429: components['responses']['components-responses-Error'];
-      503: components['responses']['components-responses-Error'];
+      503: components['responses']['ProviderUnavailable'];
     };
   };
   createCareScheduleActionProposal: {
@@ -14509,7 +17587,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['Error'];
+          'application/json': components['schemas']['schemas-Error'];
         };
       };
       /** @description Missing/invalid authentication or session no longer usable */
@@ -14532,7 +17610,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['Error'];
+          'application/json': components['schemas']['schemas-Error'];
         };
       };
       /** @description SYNC_BOOTSTRAP_REQUIRED; 30-day cursor expired, protocol incompatible or sequence below retention floor */
@@ -14541,7 +17619,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['Error'];
+          'application/json': components['schemas']['schemas-Error'];
         };
       };
       /** @description Rate limit exceeded */
@@ -14869,6 +17947,365 @@ export interface operations {
       };
     };
   };
+  prepareSubscriptionUpgradeQuote: {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id'?: components['parameters']['Selector'];
+        'Idempotency-Key': string;
+      };
+      path: {
+        farmId: components['parameters']['parameters-Farm'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['QuoteRequest'];
+      };
+    };
+    responses: {
+      /** @description Frozen quote; not a payment or entitlement grant */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['QuoteEnvelope'];
+        };
+      };
+      /** @description Invalid input or mismatched farm selector */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Application authentication required */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Current farm Owner authority required */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Target catalog offer unavailable */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Disabled feature */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Request body exceeds 16 KiB */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Request rate exceeded */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Rate-limit service unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  getSubscriptionUpgradeQuote: {
+    parameters: {
+      query?: never;
+      header?: {
+        'X-Farm-Id'?: components['parameters']['Selector'];
+      };
+      path: {
+        farmId: components['parameters']['parameters-Farm'];
+        quoteId: components['parameters']['Quote'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Quote snapshot */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['QuoteEnvelope'];
+        };
+      };
+      /** @description Invalid UUID or mismatched farm selector */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Application authentication required */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Current farm Owner authority required */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Quote unavailable in the authorized farm */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Request rate exceeded */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Rate-limit service unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  acceptCreditFundedSubscriptionUpgrade: {
+    parameters: {
+      query?: never;
+      header?: {
+        'X-Farm-Id'?: components['parameters']['Selector'];
+      };
+      path: {
+        farmId: components['parameters']['parameters-Farm'];
+        quoteId: components['parameters']['Quote'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Applied or replayed internal credit receipt */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApplicationEnvelope'];
+        };
+      };
+      /** @description Invalid UUID or mismatched farm selector */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Application authentication required */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Current farm Owner authority required */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Disabled */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Request body exceeds 16 KiB */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Request rate exceeded */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Rate-limit service unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  prepareSubscriptionUpgradeCheckout: {
+    parameters: {
+      query?: never;
+      header?: {
+        'X-Farm-Id'?: components['parameters']['Selector'];
+      };
+      path: {
+        farmId: components['parameters']['parameters-Farm'];
+        quoteId: components['parameters']['Quote'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['Order'];
+      /** @description Invalid UUID or mismatched farm selector */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Application authentication required */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Current farm Owner authority required */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Disabled */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Request body exceeds 16 KiB */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Request rate exceeded */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Rate-limit service unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  getSubscriptionUpgradeApplication: {
+    parameters: {
+      query?: never;
+      header?: {
+        'X-Farm-Id'?: components['parameters']['Selector'];
+      };
+      path: {
+        farmId: components['parameters']['parameters-Farm'];
+        quoteId: components['parameters']['Quote'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Immutable applied service receipt */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ReceiptEnvelope'];
+        };
+      };
+      /** @description Invalid UUID or mismatched farm selector */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Application authentication required */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Current farm Owner authority required */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No applied receipt in the authorized farm */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Request rate exceeded */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Rate-limit service unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
   getSubscriptionOrder: {
     parameters: {
       query?: never;
@@ -15033,6 +18470,212 @@ export interface operations {
       };
     };
   };
+  getPaidUpgradeResolution: {
+    parameters: {
+      query?: never;
+      header?: {
+        'X-Farm-Id'?: string;
+      };
+      path: {
+        farmId: components['parameters']['parameters-Farm'];
+        orderId: components['parameters']['Order'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Current status */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ViewEnvelope'];
+        };
+      };
+      /** @description Invalid input or mismatched farm selector */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Application JWT required */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Current Owner authorization required */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No eligible payment or resolution in this farm */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Rate exceeded */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Feature or rate-limit service unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  choosePaidUpgradeResolution: {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id'?: string;
+        'Idempotency-Key': components['parameters']['openapi-paid-upgrade-resolution-v1_components-parameters-IdempotencyKey'];
+      };
+      path: {
+        farmId: components['parameters']['parameters-Farm'];
+        orderId: components['parameters']['Order'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['Choose'];
+      };
+    };
+    responses: {
+      /** @description Immutable choice receipt */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ChoiceEnvelope'];
+        };
+      };
+      /** @description Invalid choice */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Application JWT required */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Current Owner authorization required */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No eligible payment */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Body exceeds the 16 KiB route limit */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Rate exceeded */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Feature or rate-limit service unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  cancelSubscriptionOrder: {
+    parameters: {
+      query?: never;
+      header?: {
+        'X-Farm-Id'?: components['parameters']['Selector'];
+      };
+      path: {
+        farmId: components['parameters']['parameters-Farm'];
+        orderId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['Order'];
+      /** @description Invalid UUID or mismatched farm selector */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Authentication required */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Active farm owner access required */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Order not found within the authorized farm */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Payment already received */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      429: components['responses']['TooManyRequests'];
+      /** @description The order has a PayOS link but PayOS is disabled */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
   receivePayOsWebhook: {
     parameters: {
       query?: never;
@@ -15104,6 +18747,62 @@ export interface operations {
         };
       };
       /** @description Invalid kind or limit */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Authentication required */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Current enabled SUPER_ADMIN required */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description TOO_MANY_REQUESTS */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  listPaymentEventExceptions: {
+    parameters: {
+      query?: {
+        limit?: number;
+        offset?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Oldest-first bounded events needing reconciliation, not ordinary pending settlements */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            /** @example SUCCESS */
+            code: string;
+            message: string;
+            data: components['schemas']['EventException'][];
+          };
+        };
+      };
+      /** @description Invalid pagination */
       400: {
         headers: {
           [name: string]: unknown;
@@ -15210,6 +18909,328 @@ export interface operations {
         content?: never;
       };
       /** @description TOO_MANY_REQUESTS */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  listPaidUpgradeResolutionsForOperator: {
+    parameters: {
+      query?: {
+        limit?: number;
+        offset?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Bounded queue */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['QueueEnvelope'];
+        };
+      };
+      /** @description Invalid limit or offset */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Application JWT required */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Current SUPER_ADMIN required */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Rate exceeded */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Rate-limit service unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  confirmPaidUpgradeResolution: {
+    parameters: {
+      query?: never;
+      header: {
+        'Idempotency-Key': components['parameters']['openapi-paid-upgrade-resolution-v1_components-parameters-IdempotencyKey'];
+      };
+      path: {
+        farmId: components['parameters']['parameters-Farm'];
+        orderId: components['parameters']['Order'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['Confirm'];
+      };
+    };
+    responses: {
+      200: components['responses']['Outcome'];
+      /** @description Invalid version */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Application JWT required */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Current SUPER_ADMIN required */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Source or choice changed; conflicting replay; credit limit reached */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Body exceeds the 16 KiB route limit */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Shared operator write rate exceeded */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Feature or rate-limit service unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  recordExternalUpgradeRefund: {
+    parameters: {
+      query?: never;
+      header: {
+        'Idempotency-Key': components['parameters']['openapi-paid-upgrade-resolution-v1_components-parameters-IdempotencyKey'];
+      };
+      path: {
+        farmId: components['parameters']['parameters-Farm'];
+        orderId: components['parameters']['Order'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordRefund'];
+      };
+    };
+    responses: {
+      200: components['responses']['Outcome'];
+      /** @description Invalid version */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Application JWT required */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Current SUPER_ADMIN required */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No matching approved refund */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Body exceeds the 16 KiB route limit */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Shared operator write rate exceeded */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Feature or rate-limit service unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  listPaymentEventResolutionCases: {
+    parameters: {
+      query?: {
+        limit?: number;
+        offset?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description ApiResponse containing bounded cases */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            code?: string;
+            message?: string;
+            data?: components['schemas']['Case'][];
+          };
+        };
+      };
+      /** @description Invalid paging */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Missing or invalid application session */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Current SUPER_ADMIN authority required */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Actor-scoped rate limit */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  decidePaymentEventResolution: {
+    parameters: {
+      query?: never;
+      header: {
+        'Idempotency-Key': string;
+      };
+      path: {
+        farmId: string;
+        orderId: string;
+        eventId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['Command'];
+      };
+    };
+    responses: {
+      /** @description ApiResponse containing the immutable action receipt */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            code?: string;
+            message?: string;
+            data?: components['schemas']['Receipt'];
+          };
+        };
+      };
+      /** @description Malformed or incomplete operator attestation */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Missing */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Current SUPER_ADMIN authority required */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Changed scope/source/version */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Actor-scoped rate limit */
       429: {
         headers: {
           [name: string]: unknown;
@@ -15398,6 +19419,69 @@ export interface operations {
         };
       };
       /** @description Invalid request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Missing or invalid authentication */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description SUPER_ADMIN required */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Service plan not found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Stale version */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  renameServicePlan: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RenamePlan'];
+      };
+    };
+    responses: {
+      /** @description Renamed or already named so */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['openapi-service-plan-admin-v1_components-schemas-Envelope'] & {
+            data: components['schemas']['AdminPlan'];
+          };
+        };
+      };
+      /** @description Missing version */
       400: {
         headers: {
           [name: string]: unknown;
@@ -15635,7 +19719,7 @@ export interface operations {
         };
         content?: never;
       };
-      /** @description FORBIDDEN; not an active member of this active farm */
+      /** @description FORBIDDEN or FARM_REAUTHENTICATION_REQUIRED; no current permitted membership/session */
       403: {
         headers: {
           [name: string]: unknown;
@@ -15787,6 +19871,77 @@ export interface operations {
       403: components['responses']['openapi-subscription-read-v1_components-responses-Forbidden'];
     };
   };
+  listSubscriptionPayments: {
+    parameters: {
+      query?: {
+        page?: number;
+        size?: number;
+        /** @description Inclusive server recordedAt instant, with UTC offset. Must be earlier than to if both provided. */
+        from?: string;
+        /** @description Exclusive server recordedAt instant, with UTC offset. */
+        to?: string;
+        /** @description Exact case-sensitive timeline status, not the order or settlement status. */
+        status?: components['schemas']['Status'];
+        /** @description Exact case-sensitive entry kind. Filters combine with AND, before paging and counting. */
+        kind?: components['schemas']['schemas-Kind'];
+      };
+      header?: {
+        /** @description If provided, must equal the path farmId; a mismatch returns 400 INVALID_INPUT. */
+        'X-Farm-Id'?: string;
+      };
+      path: {
+        farmId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Entries and filtered pagination metadata, including empty/out-of-range pages. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PaymentHistoryEnvelope'];
+        };
+      };
+      /** @description INVALID_INPUT: malformed page, date, UUID, unknown filter, selector mismatch or from >= to. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Missing */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Not the current authorized Owner */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Existing Redis rate limit exceeded; 60 requests per minute per actor and IP. */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Rate-limit dependency unavailable; request fails closed. */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
   getSubscriptionLifecycle: {
     parameters: {
       query?: never;
@@ -15866,7 +20021,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['schemas-Error'];
+          'application/json': components['schemas']['components-schemas-Error'];
         };
       };
     };
@@ -15879,7 +20034,7 @@ export interface operations {
       };
       header: {
         /** @description Must equal path farmId; does not grant membership. */
-        'X-Farm-Id': components['parameters']['FarmHeader'];
+        'X-Farm-Id': components['parameters']['parameters-FarmHeader'];
       };
       path: {
         farmId: components['parameters']['FarmId'];
@@ -15899,7 +20054,7 @@ export interface operations {
       query?: never;
       header: {
         /** @description Must equal path farmId; does not grant membership. */
-        'X-Farm-Id': components['parameters']['FarmHeader'];
+        'X-Farm-Id': components['parameters']['parameters-FarmHeader'];
       };
       path: {
         farmId: components['parameters']['FarmId'];
@@ -15931,7 +20086,7 @@ export interface operations {
       query?: never;
       header: {
         /** @description Must equal path farmId; does not grant membership. */
-        'X-Farm-Id': components['parameters']['FarmHeader'];
+        'X-Farm-Id': components['parameters']['parameters-FarmHeader'];
       };
       path: {
         farmId: components['parameters']['FarmId'];
@@ -15952,7 +20107,7 @@ export interface operations {
       query?: never;
       header: {
         /** @description Must equal path farmId; does not grant membership. */
-        'X-Farm-Id': components['parameters']['FarmHeader'];
+        'X-Farm-Id': components['parameters']['parameters-FarmHeader'];
       };
       path: {
         farmId: components['parameters']['FarmId'];
@@ -15984,7 +20139,7 @@ export interface operations {
       query?: never;
       header: {
         /** @description Must equal path farmId; does not grant membership. */
-        'X-Farm-Id': components['parameters']['FarmHeader'];
+        'X-Farm-Id': components['parameters']['parameters-FarmHeader'];
       };
       path: {
         farmId: components['parameters']['FarmId'];
@@ -16012,7 +20167,7 @@ export interface operations {
       query?: never;
       header: {
         /** @description Must equal path farmId; does not grant membership. */
-        'X-Farm-Id': components['parameters']['FarmHeader'];
+        'X-Farm-Id': components['parameters']['parameters-FarmHeader'];
       };
       path: {
         farmId: components['parameters']['FarmId'];
@@ -16087,7 +20242,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['components-schemas-Envelope'] & {
+          'application/json': components['schemas']['openapi-sale-plans-v1_components-schemas-Envelope'] & {
             data?: {
               items: components['schemas']['Header'][];
               page: {
@@ -16300,7 +20455,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['schemas-Envelope'] & {
+          'application/json': components['schemas']['components-schemas-Envelope'] & {
             data?: components['schemas']['Preview'];
           };
         };
@@ -16351,7 +20506,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['schemas-Envelope'] & {
+          'application/json': components['schemas']['components-schemas-Envelope'] & {
             data?: {
               items: components['schemas']['Sale'][];
               page: {
@@ -16406,7 +20561,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['schemas-Envelope'] & {
+          'application/json': components['schemas']['components-schemas-Envelope'] & {
             data?: {
               items: components['schemas']['Exit'][];
               page: {
@@ -17008,7 +21163,7 @@ export interface operations {
       404: components['responses']['TicketNotFound'];
       409: components['responses']['openapi-support-v1_components-responses-Conflict'];
       429: components['responses']['components-responses-RateLimited'];
-      503: components['responses']['Unavailable'];
+      503: components['responses']['responses-Unavailable'];
     };
   };
   acceptMySupportTicketResolution: {
@@ -17262,7 +21417,7 @@ export interface operations {
       404: components['responses']['TicketNotFound'];
       409: components['responses']['openapi-support-v1_components-responses-Conflict'];
       429: components['responses']['components-responses-RateLimited'];
-      503: components['responses']['Unavailable'];
+      503: components['responses']['responses-Unavailable'];
     };
   };
   changeSupportTicketStatus: {
@@ -17423,7 +21578,7 @@ export interface operations {
       403: components['responses']['openapi-support-v1_components-responses-Forbidden'];
       409: components['responses']['openapi-support-v1_components-responses-Conflict'];
       429: components['responses']['components-responses-RateLimited'];
-      503: components['responses']['Unavailable'];
+      503: components['responses']['responses-Unavailable'];
     };
   };
   getMySupportConversation: {
@@ -17523,7 +21678,7 @@ export interface operations {
       404: components['responses']['ConversationNotFound'];
       409: components['responses']['openapi-support-v1_components-responses-Conflict'];
       429: components['responses']['components-responses-RateLimited'];
-      503: components['responses']['Unavailable'];
+      503: components['responses']['responses-Unavailable'];
     };
   };
   listSupportConversationsForAdmin: {
@@ -17643,7 +21798,7 @@ export interface operations {
       404: components['responses']['ConversationNotFound'];
       409: components['responses']['openapi-support-v1_components-responses-Conflict'];
       429: components['responses']['components-responses-RateLimited'];
-      503: components['responses']['Unavailable'];
+      503: components['responses']['responses-Unavailable'];
     };
   };
   listNotifications: {
@@ -17654,6 +21809,11 @@ export interface operations {
         size?: number;
       };
       header?: {
+        /**
+         * @description VI/EN presentation for recognized server events. Regional and weighted preferences are supported; missing, malformed or unsupported preferences fall back to en. Historical/unknown events retain their original text; user-authored notes are never translated.
+         * @example vi
+         */
+        'Accept-Language'?: components['parameters']['UiLanguage'];
         /** @description Select active farm membership; omitted means platform-only inbox. */
         'X-Farm-Id'?: string;
       };
@@ -17711,6 +21871,11 @@ export interface operations {
     parameters: {
       query?: never;
       header?: {
+        /**
+         * @description VI/EN presentation for recognized server events. Regional and weighted preferences are supported; missing, malformed or unsupported preferences fall back to en. Historical/unknown events retain their original text; user-authored notes are never translated.
+         * @example vi
+         */
+        'Accept-Language'?: components['parameters']['UiLanguage'];
         /** @description Select active farm membership; omitted means platform-only inbox. */
         'X-Farm-Id'?: string;
       };
@@ -18009,7 +22174,7 @@ export interface operations {
       404: components['responses']['responses-ConversationNotFound'];
       409: components['responses']['openapi-farm-chat-v1_components-responses-Conflict'];
       429: components['responses']['responses-TooManyRequests'];
-      503: components['responses']['Unavailable'];
+      503: components['responses']['responses-Unavailable'];
     };
   };
   listExpenses: {
@@ -18628,7 +22793,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['components-schemas-Error'];
+          'application/json': components['schemas']['openapi-financial-details-v1_components-schemas-Error'];
         };
       };
       /** @description Unauthenticated */
@@ -18637,7 +22802,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['components-schemas-Error'];
+          'application/json': components['schemas']['openapi-financial-details-v1_components-schemas-Error'];
         };
       };
       /** @description Current farm owner permission required */
@@ -18646,7 +22811,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['components-schemas-Error'];
+          'application/json': components['schemas']['openapi-financial-details-v1_components-schemas-Error'];
         };
       };
     };
@@ -18684,7 +22849,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['components-schemas-Error'];
+          'application/json': components['schemas']['openapi-financial-details-v1_components-schemas-Error'];
         };
       };
       /** @description Unauthenticated */
@@ -18693,7 +22858,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['components-schemas-Error'];
+          'application/json': components['schemas']['openapi-financial-details-v1_components-schemas-Error'];
         };
       };
       /** @description Current farm owner permission required */
@@ -18702,7 +22867,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          'application/json': components['schemas']['components-schemas-Error'];
+          'application/json': components['schemas']['openapi-financial-details-v1_components-schemas-Error'];
         };
       };
     };
@@ -19184,6 +23349,7 @@ export interface operations {
       header: {
         /** @description Selected farm only; server validates membership before creating TenantContext. */
         'X-Farm-Id': components['parameters']['FarmContext'];
+        'Accept-Language'?: string;
       };
       path?: never;
       cookie?: never;
@@ -19230,6 +23396,31 @@ export interface operations {
       };
     };
   };
+  listPendingMoves: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Pending moves, oldest first */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['PendingMove'][];
+          };
+        };
+      };
+    };
+  };
   putWorkTaskSpec: {
     parameters: {
       query?: never;
@@ -19248,6 +23439,16 @@ export interface operations {
           taskType: string;
           reviewLevel?: components['schemas']['ReviewLevel'];
           evidence?: components['schemas']['schemas-Evidence'][];
+          /**
+           * Format: uuid
+           * @description A move only: the barn the task's named cows (PUT /work-tasks/{id}/targets) go to. They move when the owner accepts the handed-in work, at the time it was handed in; a returned task moves nothing.
+           */
+          toBarnId?: string | null;
+          /**
+           * Format: uuid
+           * @description Tiêm phòng (vacc) / Tẩy giun (deworm) only: the farm's drug in use that is given. When the work is handed in, each of its cows gets a dose with the drug's withdrawal days, which a sale checks.
+           */
+          medicationId?: string | null;
         };
       };
     };
@@ -19399,6 +23600,431 @@ export interface operations {
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
       409: components['responses']['Conflict'];
+    };
+  };
+  getBatchFatteningSummary: {
+    parameters: {
+      query: {
+        /** @description Inclusive local business datetime (yyyy-MM-ddTHH:mm:ss). */
+        from: string;
+        /** @description Exclusive local business datetime (yyyy-MM-ddTHH:mm:ss); must not exceed current business clock. */
+        to: string;
+      };
+      header: {
+        'X-Farm-Id': string;
+      };
+      path: {
+        batchId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Composite batch fattening summary. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            /** @constant */
+            success: true;
+            code: string;
+            message: string;
+            data: components['schemas']['FatteningSummary'];
+          };
+        };
+      };
+      /** @description 400 invalid datetime window or header; 401 unauthenticated; 403 owner access denied; 404 batch missing or outside farm. */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            /** @constant */
+            success: false;
+            code: string;
+            message: string;
+            data: null;
+          };
+        };
+      };
+    };
+  };
+  activateStockItem: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ActivateStockRequest'];
+      };
+    };
+    responses: {
+      /** @description Stock tracking activated. */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StockItemEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+    };
+  };
+  updateStockThreshold: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        itemKind: components['schemas']['StockItemKind'];
+        itemId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ThresholdPatchRequest'];
+      };
+    };
+    responses: {
+      /** @description Stock item updated. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StockItemEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+    };
+  };
+  recordStockReceipt: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        itemKind: components['schemas']['StockItemKind'];
+        itemId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['StockQuantityRequest'];
+      };
+    };
+    responses: {
+      /** @description Stock item updated. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StockItemEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+    };
+  };
+  adjustStockBalance: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        itemKind: components['schemas']['StockItemKind'];
+        itemId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['StockAdjustmentRequest'];
+      };
+    };
+    responses: {
+      /** @description Stock item updated. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StockItemEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+    };
+  };
+  recordStockWastage: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        itemKind: components['schemas']['StockItemKind'];
+        itemId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['StockQuantityRequest'];
+      };
+    };
+    responses: {
+      /** @description Stock item updated. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StockItemEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+    };
+  };
+  recordStockPhysicalReturn: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        itemKind: components['schemas']['StockItemKind'];
+        itemId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['StockQuantityRequest'];
+      };
+    };
+    responses: {
+      /** @description Stock item updated. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StockItemEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+    };
+  };
+  listStockItems: {
+    parameters: {
+      query?: {
+        itemKind?: components['schemas']['StockItemKind'];
+        lowStockOnly?: boolean;
+        search?: string;
+        page?: number;
+        size?: number;
+      };
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Paged tracked stock items. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StockItemPageEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+    };
+  };
+  getStockItem: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        itemKind: components['schemas']['StockItemKind'];
+        itemId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Tracked stock item balance. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StockItemEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+    };
+  };
+  getStockLedger: {
+    parameters: {
+      query?: {
+        page?: number;
+        size?: number;
+      };
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        itemKind: components['schemas']['StockItemKind'];
+        itemId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Paged stock movement ledger entries. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StockLedgerPageEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+    };
+  };
+  getStockItemByAnyId: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        idOrItemId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Tracked stock item balance. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StockItemEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+    };
+  };
+  getStockLedgerByAnyId: {
+    parameters: {
+      query?: {
+        page?: number;
+        size?: number;
+      };
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        idOrItemId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Paged stock movement ledger entries. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StockLedgerPageEnvelope'];
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
     };
   };
   listMedication: {
@@ -21631,6 +26257,46 @@ export interface operations {
       409: components['responses']['Conflict'];
     };
   };
+  replaceCancelledFeedActual: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Selected farm only; server validates membership before creating TenantContext. */
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        /** @description Required for commands that create or change data. */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        /** @description VOIDED predecessor actual ID. */
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ReplaceRequest'];
+      };
+    };
+    responses: {
+      /** @description Historical replacement actual created; the predecessor and cancelled schedule are unchanged. */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['FeedLog'];
+          };
+        };
+      };
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      429: components['responses']['TooManyRequests'];
+    };
+  };
   onboardFarm: {
     parameters: {
       query?: never;
@@ -21859,7 +26525,9 @@ export interface operations {
       content: {
         'application/json': {
           /** @example Nguyễn Văn An */
-          displayName: string;
+          displayName?: string;
+          /** @enum {string} */
+          locale?: 'vi' | 'en';
         };
       };
     };
@@ -22130,11 +26798,11 @@ export interface operations {
       401: components['responses']['Unauthorized'];
     };
   };
-  createAdditionalFarm: {
+  createFarmForAccount: {
     parameters: {
       query?: never;
       header: {
-        'X-Farm-Id': string;
+        'X-Farm-Id'?: string;
         'Idempotency-Key': string;
       };
       path?: never;
@@ -22163,14 +26831,14 @@ export interface operations {
         content?: never;
       };
       401: components['responses']['Unauthorized'];
-      /** @description FORBIDDEN; Owner verification or current source/result farm access failed */
+      /** @description FORBIDDEN */
       403: {
         headers: {
           [name: string]: unknown;
         };
         content?: never;
       };
-      /** @description FARM_OWNERSHIP_LIMIT_EXCEEDED, CONFLICT or IDEMPOTENCY_REPLAY_EXPIRED; do not blindly retry with a new key */
+      /** @description FREE_ALLOCATION_UNAVAILABLE, FARM_OWNERSHIP_LIMIT_EXCEEDED, CONFLICT or IDEMPOTENCY_REPLAY_EXPIRED; do not blindly retry with a new key */
       409: {
         headers: {
           [name: string]: unknown;
@@ -23077,7 +27745,7 @@ export interface operations {
       403: components['responses']['openapi-growth-corrections-v1_components-responses-Forbidden'];
       404: components['responses']['openapi-growth-corrections-v1_components-responses-NotFound'];
       429: components['responses']['openapi-growth-corrections-v1_components-responses-RateLimited'];
-      503: components['responses']['responses-Unavailable'];
+      503: components['responses']['components-responses-Unavailable'];
     };
   };
   correctGrowthRecord: {
@@ -23115,7 +27783,7 @@ export interface operations {
       404: components['responses']['openapi-growth-corrections-v1_components-responses-NotFound'];
       409: components['responses']['openapi-growth-corrections-v1_components-responses-Conflict'];
       429: components['responses']['openapi-growth-corrections-v1_components-responses-RateLimited'];
-      503: components['responses']['responses-Unavailable'];
+      503: components['responses']['components-responses-Unavailable'];
     };
   };
   listGrowthRecordCorrections: {
@@ -23149,7 +27817,7 @@ export interface operations {
       403: components['responses']['openapi-growth-corrections-v1_components-responses-Forbidden'];
       404: components['responses']['openapi-growth-corrections-v1_components-responses-NotFound'];
       429: components['responses']['openapi-growth-corrections-v1_components-responses-RateLimited'];
-      503: components['responses']['responses-Unavailable'];
+      503: components['responses']['components-responses-Unavailable'];
     };
   };
   getCattleHistory: {

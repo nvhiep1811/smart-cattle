@@ -69,5 +69,31 @@ export const patchCarePlan = (
   });
 
 /** Owner only: take the plan off the lot. */
+/**
+ * One stretch of a lot's plan changed from today on (Sửa lặp lại, Thêm việc on the lot's calendar): slot names the row
+ * changed (none adds task), task is what those days hold (none takes them out). 409 CARE_PLAN_NEW_METHOD_NAME_REQUIRED:
+ * the change splits the lot off onto its own method; send it again with newMethodName.
+ */
+export interface CarePlanEdit {
+  slot?: string | null;
+  fromDay: number;
+  toDay: number;
+  task?: CareTask | null;
+  newMethodName?: string | null;
+}
+
+export const editCarePlan = (
+  farmId: string,
+  lotId: string,
+  body: CarePlanEdit,
+  idempotencyKey: string,
+) =>
+  apiRequest<CarePlan>(`/production-batches/${lotId}/care-plan/edits`, {
+    method: 'POST',
+    farmId,
+    body,
+    idempotencyKey,
+  });
+
 export const removeCarePlan = (farmId: string, lotId: string) =>
   apiRequest<null>(`/production-batches/${lotId}/care-plan`, { method: 'DELETE', farmId });

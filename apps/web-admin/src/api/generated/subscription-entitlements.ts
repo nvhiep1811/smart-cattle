@@ -44,7 +44,11 @@ export interface paths {
     };
     /**
      * Read effective policy and aggregate capacity/monthly AI usage
-     * @description Requires an enabled account, ACTIVE membership and ACTIVE farm; OWNER and FIELD_WORKER are allowed.
+     * @description Requires enabled account and ACTIVE membership. ACTIVE farm permits OWNER/FIELD_WORKER;
+     *     PENDING_ACTIVATION permits only its Owner, SUSPENDED/CLOSED deny access.
+     *     accessState is FREE, PAID, PENDING_PAYMENT or READ_ONLY. The latter two return no effective
+     *     commercial policy or aiUsage; missing values never mean unlimited. READ_ONLY preserves authorized
+     *     history and support writes (including authorized attachments), not chat/AI/business writes.
      *     X-Farm-Id is optional but must equal farmId when supplied. No worker identities or payment details are returned.
      *     Policy and counts use the same read snapshot and server evaluation time. This read does not reserve capacity.
      *     UNCONFIGURED has a null snapshot, never implicit unlimited. LEGACY_COMPAT preserves reviewed, finite purchased
@@ -218,10 +222,12 @@ export interface components {
       policy: components['schemas']['NullablePolicy'];
     };
     EntitlementView: {
-      aiUsage: components['schemas']['AiUsageView'];
+      /** @enum {string} */
+      accessState: 'FREE' | 'PAID' | 'PENDING_PAYMENT' | 'READ_ONLY';
+      aiUsage?: components['schemas']['AiUsageView'] | null;
       /** @enum {string} */
       mode: 'OFF' | 'OBSERVE' | 'ENFORCE';
-      effective: {
+      effective?: {
         /** Format: uuid */
         farmId: string;
         /** Format: uuid */
@@ -238,7 +244,7 @@ export interface components {
          * @description Exclusive UTC paid-term end; null for default rights
          */
         expiresAt: string | null;
-      };
+      } | null;
       usage: {
         /**
          * Format: int64
@@ -247,7 +253,7 @@ export interface components {
         activeCattle: number;
         /**
          * Format: int64
-         * @description Unique ACTIVE FIELD_WORKER memberships with enabled account or valid pending invitation; owner excluded
+         * @description Eligible ACTIVE FIELD_WORKER memberships plus unexpired new/existing-account seat reservations; no double count on accept, Owner excluded. Neutral decoy requests also reserve a bounded seat.
          */
         workerSeats: number;
       };
@@ -507,7 +513,7 @@ export interface operations {
         };
         content?: never;
       };
-      /** @description FORBIDDEN; not an active member of this active farm */
+      /** @description FORBIDDEN or FARM_REAUTHENTICATION_REQUIRED; no current permitted membership/session */
       403: {
         headers: {
           [name: string]: unknown;

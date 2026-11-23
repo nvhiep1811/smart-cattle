@@ -71,6 +71,22 @@ export const resendFarmEmail = (email: string) =>
     anonymous: true,
   });
 
+/** Emails a reset link when the account can be recovered by email; the answer is the same either way. */
+export const requestPasswordReset = (emailOrUsername: string) =>
+  apiRequest<null>('/auth/forgot-password', {
+    method: 'POST',
+    body: { emailOrUsername },
+    anonymous: true,
+  });
+
+/** Sets a new password with the emailed token (or a worker's reset code); every session ends. */
+export const resetPassword = (resetToken: string, newPassword: string) =>
+  apiRequest<null>('/auth/reset-password', {
+    method: 'POST',
+    body: { resetToken, newPassword },
+    anonymous: true,
+  });
+
 /** A worker sets their own password from the emailed invitation; they sign in separately afterwards. */
 export const acceptWorkerInvitation = (token: string, password: string) =>
   apiRequest<null>('/auth/worker-invitations/accept', {

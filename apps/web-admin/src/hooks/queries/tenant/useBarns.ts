@@ -14,12 +14,11 @@ import {
   type MovementInput,
 } from '@/api/tenant/barns';
 import {
-  createCattle,
   getCattleHistory,
   listActiveCattle,
   listProductionBatches,
-  type NewCattle,
 } from '@/api/tenant/herd';
+import { listPendingMoves, putTaskSpec, putTaskTargets } from '@/api/tenant/taskAcceptance';
 import { createWorkTask, type NewWorkTask } from '@/api/tenant/workTasks';
 import { useFarmSession } from '@/hooks/useFarmSession';
 
@@ -36,14 +35,15 @@ export const barnKeys = {
 
 const useFarmId = () => useFarmSession().currentFarmId ?? '';
 
-/** Barns, health attention, weights, today's care and farm totals; refreshed every minute. */
+/** Barns, health attention, weights, today's care and farm totals; refreshed every 15 s. */
 export const useBarnOverview = () => {
   const farmId = useFarmId();
   return useQuery({
     queryKey: barnKeys.overview(farmId),
     queryFn: () => getBarnOverview(farmId),
     enabled: !!farmId,
-    refetchInterval: 60_000,
+    // Urgent readings sent from the field show within seconds.
+    refetchInterval: 15_000,
   });
 };
 
@@ -125,7 +125,7 @@ export const useBarnSlots = (barnId: string) => {
     queryKey: barnKeys.slots(farmId, barnId),
     queryFn: () => getBarnSlots(farmId, barnId),
     enabled: !!farmId && !!barnId,
-    refetchInterval: 60_000,
+    refetchInterval: 15_000,
   });
 };
 
@@ -167,16 +167,6 @@ export const useChangeSlot = () => {
 };
 
 /** Owner only: register an animal straight into a barn; refreshes every barn read. */
-export const useAddCattle = () => {
-  const farmId = useFarmId();
-  const queryClient = useQueryClient();
-  const keyFor = useCommandKey();
-  return useMutation({
-    mutationFn: (body: NewCattle) => createCattle(farmId, body, keyFor(body)),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: barnKeys.all(farmId) }),
-  });
-};
-
 /** Intake, moves and weigh-ins of one animal, newest first. */
 export const useCattleHistory = (cattleId: string) => {
   const farmId = useFarmId();
@@ -199,6 +189,38 @@ export const useCreateWorkTask = () => {
       void queryClient.invalidateQueries({ queryKey: ['tenant', 'workers', farmId] });
       void queryClient.invalidateQueries({ queryKey: ['tenant', 'day-work', farmId] });
       void queryClient.invalidateQueries({ queryKey: ['tenant', 'plan-day', farmId] });
+    },
+  });
+};
+
+/** Cows walked to another barn and waiting for the owner's acceptance (both apps show it). */
+export const usePendingMoves = () => {
+  const farmId = useFarmId();
+  return useQuery({
+    queryKey: ['tenant', 'pending-moves', farmId],
+    queryFn: () => listPendingMoves(farmId),
+    enabled: !!farmId,
+  });
+};
+
+/**
+ * The owner hands out a move: a "move" task for one worker naming the cow and the target barn. The cow moves only
+ * when the owner accepts the handed-in work, at the time it was handed in.
+ */
+export const useAssignMove = () => {
+  const farmId = useFarmId();
+  const queryClient = useQueryClient();
+  const keyFor = useCommandKey();
+  return useMutation({
+    mutationFn: async (r: { task: NewWorkTask; toBarnId: string; cattleId: string }) => {
+      const task = await createWorkTask(farmId, r.task, keyFor(r.task));
+      await putTaskSpec(farmId, task.id, { taskType: 'move', toBarnId: r.toBarnId });
+      await putTaskTargets(farmId, task.id, [r.cattleId]);
+      return task;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['tenant', 'workers', farmId] });
+      void queryClient.invalidateQueries({ queryKey: ['tenant', 'day-work', farmId] });
     },
   });
 };
