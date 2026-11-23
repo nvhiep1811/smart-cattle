@@ -82,7 +82,7 @@ git add apps/mobile-field
 git commit -m "feat(mobile-field): support worker activation, dev console, and support workflow"
 
 echo "Commit 10/10: docs: add comprehensive running guide for development"
-git add HUONG-DAN-CHAY.md README.md scripts/recommit.sh
+git add README.md scripts/recommit.sh
 git commit -m "docs: add comprehensive running guide for development"
 
 echo "========================================================"
