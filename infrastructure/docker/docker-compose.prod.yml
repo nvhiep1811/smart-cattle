@@ -195,7 +195,10 @@ services:
       DIAGNOSIS_SAVE_LEASE: ${DIAGNOSIS_SAVE_LEASE:-30s}
       DIAGNOSIS_MAX_IMAGE_BYTES: ${DIAGNOSIS_MAX_IMAGE_BYTES:-5242880}
       SUBSCRIPTION_CHANGES_SCAN_DELAY: ${SUBSCRIPTION_CHANGES_SCAN_DELAY:-PT1M}
-      SUBSCRIPTION_ENTITLEMENTS_MODE: ${SUBSCRIPTION_ENTITLEMENTS_MODE:-off}
+      # Plan limits (cattle, worker seats, AI agent, AI vision) are enforced unless an operator says otherwise.
+      # ENFORCE refuses to start until the one-time legacy review is done (LEGACY_REVIEW_REQUIRED): run Core once
+      # with MODE=observe and LEGACY_REVIEW=review, then back to none. Never ship with off or observe.
+      SUBSCRIPTION_ENTITLEMENTS_MODE: ${SUBSCRIPTION_ENTITLEMENTS_MODE:-enforce}
       SUBSCRIPTION_ENTITLEMENTS_LEGACY_REVIEW: ${SUBSCRIPTION_ENTITLEMENTS_LEGACY_REVIEW:-none}
       AI_USAGE_DEADLINE: ${AI_USAGE_DEADLINE:-PT15M}
       AI_USAGE_POLL_DELAY: ${AI_USAGE_POLL_DELAY:-PT1M}
