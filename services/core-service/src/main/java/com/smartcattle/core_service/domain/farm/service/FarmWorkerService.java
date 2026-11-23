@@ -4,6 +4,7 @@ import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.common.paging.PageResponse;
 import com.smartcattle.core_service.common.tenant.TenantAccessPolicy;
+import com.smartcattle.core_service.domain.auth.api.AuthWorkerPasswordResets;
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.auth.dto.UpdateProfileRequest;
 import com.smartcattle.core_service.domain.farm.api.MembershipSessionAccess;
@@ -11,6 +12,7 @@ import com.smartcattle.core_service.domain.auth.api.AuthWorkerAccounts;
 import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.Activation;
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.ActivationCode;
+import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.PasswordResetCode;
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.CreateRequest;
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.OffboardRequest;
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.ProfileRequest;
@@ -38,8 +40,6 @@ import java.util.Locale;
 import java.util.UUID;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,6 +47,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class FarmWorkerService {
+    private static final java.time.Duration RESET_CODE_TTL = java.time.Duration.ofHours(24);
     private final TenantAccessPolicy access;
     private final FarmCommandGuard guard;
     private final AuthWorkerAccounts accounts;
@@ -61,6 +62,7 @@ public class FarmWorkerService {
     private final BusinessClock clock;
     private final EntityManager entities;
     private final FarmSubscriptionAccess lifecycle;
+    private final AuthWorkerPasswordResets resets;
 
     public PageResponse<WorkerView> list(UUID farmId, int page, int size) {
         access.require(farmId, true);
@@ -156,6 +158,34 @@ public class FarmWorkerService {
     @Transactional
     public ActivationCode activationCode(UUID farmId, UUID membershipId) {
         return invitations.rotateCode(farmId, membershipId);
+    }
+
+    /**
+     * Owner hands an activated worker a one-time code to set a new password in the field app (24 hours, the newest
+     * code only). Refused (409) while the worker is not activated (they use an activation code), has left, or when the
+     * account is shared: a platform role or any other ACTIVE membership means another farm relies on the same
+     * identity, so this owner must not be able to take it over; that worker resets by email instead.
+     */
+    @Transactional
+    public PasswordResetCode passwordResetCode(UUID farmId, UUID membershipId) {
+        UUID actorId = guard.lock(farmId, true);
+        lifecycle.requireWriteAdmission(farmId);
+        FarmMembership membership = requireWorker(farmId, membershipId);
+        if (membership.getStatus() != FarmMembership.Status.ACTIVE || profiles.hasLeft(membershipId))
+            throw new AppException(ErrorCode.CONFLICT, "Worker is not active at this farm");
+        User worker = accounts.lock(membership.getUser().getId())
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND, "Worker not found"));
+        if (!worker.isEnabled())
+            throw new AppException(ErrorCode.CONFLICT, "Worker is not activated; issue an activation code");
+        boolean shared = worker.getPlatformRole() != null || memberships.findByUserId(worker.getId()).stream()
+                .anyMatch(other -> !other.getId().equals(membershipId)
+                        && other.getStatus() == FarmMembership.Status.ACTIVE);
+        if (shared) throw new AppException(ErrorCode.CONFLICT, "Worker account is shared with another farm");
+        String code = WorkerInvitationTokens.resetCode();
+        resets.issue(worker, code, RESET_CODE_TTL);
+        audit(farmId, actorId, membershipId, "PASSWORD_RESET_CODE", null);
+        return new PasswordResetCode(code.substring(0, 4) + "-" + code.substring(4, 8) + "-" + code.substring(8),
+                Instant.now().plus(RESET_CODE_TTL));
     }
 
     /** Ends this membership's old authentication origins; the account remains usable at other farms. */

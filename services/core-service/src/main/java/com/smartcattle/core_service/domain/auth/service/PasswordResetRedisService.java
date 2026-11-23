@@ -19,6 +19,8 @@ import java.util.HexFormat;
 public class PasswordResetRedisService {
 
     private static final String RESET_TOKEN_KEY_PREFIX = "auth:reset_token:";
+    /** The reset-token key of the account's latest owner-issued worker code, so a new code voids the previous one. */
+    private static final String WORKER_CODE_KEY_PREFIX = "auth:worker_reset_code:";
     private final StringRedisTemplate stringRedisTemplate;
 
     /**
@@ -29,6 +31,21 @@ public class PasswordResetRedisService {
         ResetToken capability = ResetToken.forCredential(userId, encodedPassword);
         stringRedisTemplate.opsForValue().set(key, userId + ":" + capability.credentialFingerprint(), Duration.ofMinutes(ttlMinutes));
         log.info("Stored password reset token in Redis for user ID {}, expires in {}m", userId, ttlMinutes);
+    }
+
+    /**
+     * Stores an owner-issued worker reset code as a reset token (same single-use, credential-bound capability as the
+     * emailed link) and deletes the account's previous code, so only the newest handed-over code works.
+     */
+    public void replaceWorkerResetCode(String code, UUID userId, String encodedPassword, Duration ttl) {
+        String latest = WORKER_CODE_KEY_PREFIX + userId;
+        String previous = stringRedisTemplate.opsForValue().getAndDelete(latest);
+        if (previous != null) stringRedisTemplate.delete(previous);
+        String key = resetKey(code);
+        ResetToken capability = ResetToken.forCredential(userId, encodedPassword);
+        stringRedisTemplate.opsForValue().set(key, userId + ":" + capability.credentialFingerprint(), ttl);
+        stringRedisTemplate.opsForValue().set(latest, key, ttl);
+        log.info("Stored worker reset code for user ID {}, expires in {}", userId, ttl);
     }
 
     /**

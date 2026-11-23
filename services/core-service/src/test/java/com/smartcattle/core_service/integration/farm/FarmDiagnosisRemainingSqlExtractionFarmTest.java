@@ -46,7 +46,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -249,7 +248,8 @@ class FarmDiagnosisRemainingSqlExtractionFarmTest {
                         null, null, null, null, null)));
         return new FarmWorkerService(access, guard, new UserAccountProvisioning(users, passwords, new MailboxProofRepository(jdbc), entities), memberships, scopes,
                 new FarmWorkerAuditRepository(jdbc), invitationService(), new SubscriptionWorkerCapacity(usage, features, mock(FarmSubscriptionAccess.class)),
-                profiles, handover, sessions, clock, entities, mock(FarmSubscriptionAccess.class));
+                profiles, handover, sessions, clock, entities, mock(FarmSubscriptionAccess.class),
+                mock(com.smartcattle.core_service.domain.auth.api.AuthWorkerPasswordResets.class));
     }
 
     private FarmWorkerInvitationService invitationService() {

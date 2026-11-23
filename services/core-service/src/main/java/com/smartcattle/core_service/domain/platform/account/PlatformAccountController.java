@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -32,6 +33,11 @@ public class PlatformAccountController {
     @GetMapping("/{id}")
     public ApiResponse<PlatformAccountView> get(@PathVariable UUID id) {
         return ApiResponse.success("Platform account retrieved", accounts.get(id));
+    }
+
+    @GetMapping("/{id}/farms")
+    public ApiResponse<List<PlatformUserFarmView>> farms(@PathVariable UUID id) {
+        return ApiResponse.success("Platform account farms retrieved", accounts.farms(id));
     }
 
     @PatchMapping("/{id}/status")

@@ -54,7 +54,11 @@ class PlatformFarmReadIntegrationTest {
                 .andExpect(jsonPath("$.data.name").value("Trang trại kiểm thử"))
                 .andExpect(jsonPath("$.data.status").value("SUSPENDED"))
                 .andExpect(jsonPath("$.data.createdAt").exists())
-                .andExpect(jsonPath("$.data", aMapWithSize(9)))
+                // Platform metadata only: identity, place, owner contact, member count and plan; nothing operational.
+                .andExpect(jsonPath("$.data", aMapWithSize(15)))
+                .andExpect(jsonPath("$.data.ownerId").value((String) null))
+                .andExpect(jsonPath("$.data.memberCount").value(0))
+                .andExpect(jsonPath("$.data.planName").value((String) null))
                 .andExpect(jsonPath("$.data.address").value("Test address"))
                 .andExpect(jsonPath("$.data.countryCode").value("VN"))
                 .andExpect(jsonPath("$.data.provinceCode").value("15"))
@@ -76,7 +80,7 @@ class PlatformFarmReadIntegrationTest {
         mvc.perform(get("/admin/farms/{id}", id)
                         .header("Authorization", "Bearer " + tokens.generateToken(actor(true))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data", aMapWithSize(9)))
+                .andExpect(jsonPath("$.data", aMapWithSize(15)))
                 .andExpect(jsonPath("$.data.countryCode").value((String) null))
                 .andExpect(jsonPath("$.data.provinceCode").value((String) null))
                 .andExpect(jsonPath("$.data.provinceName").value((String) null));

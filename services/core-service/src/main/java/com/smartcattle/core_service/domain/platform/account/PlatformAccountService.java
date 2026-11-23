@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.UUID;
 import java.time.Instant;
 
@@ -36,6 +37,12 @@ public class PlatformAccountService {
     }
 
     public PlatformAccountView get(UUID id) { return accounts.get(id); }
+
+    /** The account's farms; 404 when the account does not exist. */
+    public List<PlatformUserFarmView> farms(UUID id) {
+        accounts.get(id);
+        return accounts.farmsOf(id);
+    }
 
     @Transactional
     public PlatformAccountView changeStatus(UUID id, ChangeAccountStatusRequest request) {

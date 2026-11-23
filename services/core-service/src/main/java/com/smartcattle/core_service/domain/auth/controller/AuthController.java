@@ -105,6 +105,8 @@ public class AuthController {
         ));
     }
 
+    // Owner-handed worker codes are short enough to be typed, so guesses are bounded per client.
+    @RateLimit(limit = 10, durationSeconds = 900, keyPrefix = "rate_limit:reset-password:")
     @PostMapping("/reset-password")
     public ResponseEntity<ApiResponse<Void>> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
         authService.resetPassword(request);

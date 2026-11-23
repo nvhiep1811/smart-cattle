@@ -6,6 +6,7 @@ import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.common.paging.PageResponse;
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.ActivationCode;
+import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.PasswordResetCode;
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.CreateRequest;
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.OffboardRequest;
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.ProfileRequest;
@@ -102,6 +103,16 @@ public class FarmWorkerController {
         checkSelector(farmId, selectedFarm);
         return ApiResponse.success("WORKER_ACTIVATION_CODE_ISSUED", "Activation code issued",
                 workers.activationCode(farmId, membershipId));
+    }
+
+    /** A one-time code for an activated, single-farm worker to set a new password in the field app (24 h). */
+    @PostMapping("/{membershipId}/password-reset-code")
+    @RateLimit(limit = 5, durationSeconds = 900)
+    public ApiResponse<PasswordResetCode> passwordResetCode(@PathVariable UUID farmId, @PathVariable UUID membershipId,
+            @RequestHeader("X-Farm-Id") UUID selectedFarm) {
+        checkSelector(farmId, selectedFarm);
+        return ApiResponse.success("WORKER_PASSWORD_RESET_CODE_ISSUED", "Password reset code issued",
+                workers.passwordResetCode(farmId, membershipId));
     }
 
     @PostMapping("/{membershipId}/sign-out")
