@@ -25,7 +25,7 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly=true)
-public class CatalogService implements CatalogLookup, LotCompletion {
+public class CatalogService implements CatalogLookup, LotCompletion, com.smartcattle.core_service.domain.catalog.api.LotOpening {
     private final CatalogChangePublisher changes;
     private final FarmCommandGuard guard;
     private final CatalogRepository repo;
@@ -121,6 +121,11 @@ public class CatalogService implements CatalogLookup, LotCompletion {
         if(r.barnId()!=null && status==BatchStatus.ACTIVE) placement.placed(farm,actor,result.id(),r.barnId());
         changes.batch(actor,result); return result;
     }
+    @Override
+    @Transactional
+    public UUID open(UUID farm,String name,LocalDate startDate,UUID barn) {
+        return createBatch(farm,new CreateBatchRequest(name,startDate,null,BatchStatus.ACTIVE,null,barn)).id();
+    }
     @Transactional
     public BatchResponse updateBatch(UUID farm,UUID id,UpdateBatchRequest r) {
         UUID actor=guard.lock(farm,true); var old=repo.batch(farm,id);
@@ -142,10 +147,11 @@ public class CatalogService implements CatalogLookup, LotCompletion {
     }
     /** Its last cow sold or exited, a running lot ends with it. Caller holds the farm lock. */
     @Override @Transactional(propagation=Propagation.MANDATORY)
-    public void completeIfEmpty(UUID farm,UUID lot,UUID actor) {
+    public boolean completeIfEmpty(UUID farm,UUID lot,UUID actor) {
         var old=repo.batch(farm,lot);
-        if(old.status()!=BatchStatus.ACTIVE || repo.activeBatchOccupancy(farm,lot)>0) return;
+        if(old.status()!=BatchStatus.ACTIVE || repo.activeBatchOccupancy(farm,lot)>0) return false;
         changes.batch(actor,repo.updateBatch(farm,lot,old.name(),old.startDate(),old.expectedEndDate(),BatchStatus.COMPLETED,old.note(),old.barnId()));
+        return true;
     }
     /** A running lot needs a barn of its own that is not for isolation, and all its animals already there. */
     private void placeable(UUID farm,UUID lot,UUID barnId,BatchStatus status) {

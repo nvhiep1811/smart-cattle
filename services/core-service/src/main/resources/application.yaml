@@ -63,6 +63,13 @@ spring:
     out-of-order: true
 
 app:
+  images:
+    # Photo reads per person per minute. One cow's skin set is read at three sizes (160, 480, whole), so a herd's
+    # photos are a few hundred reads; the download slots (2 per person, 8 per server) still bound the load.
+    intake-reads-per-minute: ${IMAGE_INTAKE_READS_PER_MINUTE:600}
+    diagnosis-reads-per-minute: ${IMAGE_DIAGNOSIS_READS_PER_MINUTE:300}
+    # Side photos sent per person (and per address: workers on the farm's wifi share one) a minute: four a cow.
+    intake-photos-per-minute: ${IMAGE_INTAKE_PHOTOS_PER_MINUTE:120}
   account-onboarding:
     enabled: ${ACCOUNT_ONBOARDING_ENABLED:false}
     cleanup-delay: ${ACCOUNT_ONBOARDING_CLEANUP_DELAY:PT1H}
@@ -99,6 +106,8 @@ app:
       enabled: ${AI_GATEWAY_ENABLED:false}
       failover-enabled: ${AI_GATEWAY_FAILOVER_ENABLED:false}
       overall-timeout: ${AI_GATEWAY_OVERALL_TIMEOUT:PT12S}
+      # Dev only: an allowlisted OpenAI-compatible relay (https://coarena.ai/...); blank keeps api.openai.com.
+      openai-base-url: ${AI_GATEWAY_OPENAI_BASE_URL:}
       # No model defaults. Additional ordered routes use external Spring config.
       routes:
         INTENT:
@@ -179,14 +188,15 @@ app:
   barns:
     # Suggested floor area per head (m²) by barn purpose for the barn setup screen. Placeholder values
     # until a livestock adviser confirms them; purposes left out keep the defaults in BarnAreaProperties.
+    # m²/head, whole floor incl. feeding/loafing: Red Tractor HF.f totals, floored at TCVN 9121:2012; isolation +50% (MLA).
     area-per-head:
-      FATTENING: 4.5
-      YOUNG_STOCK: 3.5
-      WEANED_CALF: 2.5
-      BREEDING: 5
-      PRE_SALE: 4
-      ISOLATION: 6
-      OTHER: 4.5
+      FATTENING: 5
+      YOUNG_STOCK: 3.95
+      WEANED_CALF: 2.4
+      BREEDING: 5.85
+      PRE_SALE: 5.85
+      ISOLATION: 7.5
+      OTHER: 5
   support:
     active-limit: ${SUPPORT_ACTIVE_LIMIT:3}
     daily-limit: ${SUPPORT_DAILY_LIMIT:5}

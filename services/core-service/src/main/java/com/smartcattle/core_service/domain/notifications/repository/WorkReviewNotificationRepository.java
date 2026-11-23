@@ -87,4 +87,74 @@ public class WorkReviewNotificationRepository implements WorkReviewNotifications
                   AND (p.id IS NULL OR ('WORK'=ANY(p.enabled_types) AND 'IN_APP'=ANY(p.channels)))
                 """, why, farm, task);
     }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void appetite(UUID farm, UUID task, String title, String why) {
+        jdbc.update("""
+                INSERT INTO notifications(id,recipient_user_id,farm_id,type,title,content,priority,
+                    related_resource_type,related_resource_id)
+                SELECT gen_random_uuid(),m.user_id,t.farm_id,'WORK',LEFT(?,200),LEFT(?,500),'NORMAL','WORK_TASK',t.id
+                FROM work_tasks t JOIN farms f ON f.id=t.farm_id AND f.status='ACTIVE'
+                JOIN farm_memberships m ON m.farm_id=t.farm_id AND m.farm_role='FARM_OWNER' AND m.status='ACTIVE'
+                JOIN users u ON u.id=m.user_id AND u.enabled=true
+                LEFT JOIN notification_preferences p ON p.farm_membership_id=m.id
+                WHERE t.farm_id=? AND t.id=?
+                  AND (p.id IS NULL OR ('WORK'=ANY(p.enabled_types) AND 'IN_APP'=ANY(p.channels)))
+                """, title, why, farm, task);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void buyerLate(UUID farm, UUID task) {
+        jdbc.update("""
+                INSERT INTO notifications(id,recipient_user_id,farm_id,type,title,content,priority,
+                    related_resource_type,related_resource_id)
+                SELECT gen_random_uuid(),m.user_id,t.farm_id,'WORK',
+                    LEFT('Khách chưa tới · '||COALESCE(t.title,'Công việc'),200),
+                    'Hết ngày hẹn mà chưa cân & giao bò: không tính trễ cho người làm. Dời giờ tới lấy hoặc huỷ phiếu.',
+                    'NORMAL','WORK_TASK',t.id
+                FROM work_tasks t JOIN farms f ON f.id=t.farm_id AND f.status='ACTIVE'
+                JOIN farm_memberships m ON m.farm_id=t.farm_id AND m.farm_role='FARM_OWNER' AND m.status='ACTIVE'
+                JOIN users u ON u.id=m.user_id AND u.enabled=true
+                LEFT JOIN notification_preferences p ON p.farm_membership_id=m.id
+                WHERE t.farm_id=? AND t.id=?
+                  AND (p.id IS NULL OR ('WORK'=ANY(p.enabled_types) AND 'IN_APP'=ANY(p.channels)))
+                  AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.recipient_user_id=m.user_id
+                                  AND n.related_resource_id=t.id AND n.title LIKE 'Khách chưa tới%')
+                """, farm, task);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void sick(UUID farm, UUID task, String seen) {
+        jdbc.update("""
+                INSERT INTO notifications(id,recipient_user_id,farm_id,type,title,content,priority,
+                    related_resource_type,related_resource_id)
+                SELECT gen_random_uuid(),m.user_id,t.farm_id,'WORK',
+                    LEFT('Dấu hiệu bệnh · '||COALESCE(t.title,'Công việc'),200),LEFT(?,500),'HIGH','WORK_TASK',t.id
+                FROM work_tasks t JOIN farms f ON f.id=t.farm_id AND f.status='ACTIVE'
+                JOIN farm_memberships m ON m.farm_id=t.farm_id AND m.farm_role='FARM_OWNER' AND m.status='ACTIVE'
+                JOIN users u ON u.id=m.user_id AND u.enabled=true
+                LEFT JOIN notification_preferences p ON p.farm_membership_id=m.id
+                WHERE t.farm_id=? AND t.id=?
+                  AND (p.id IS NULL OR ('WORK'=ANY(p.enabled_types) AND 'IN_APP'=ANY(p.channels)))
+                """, seen, farm, task);
+    }
+
+    @Override
+    public void urgentWaiting(UUID farm, UUID task) {
+        jdbc.update("""
+                INSERT INTO notifications(id,recipient_user_id,farm_id,type,title,content,priority,
+                    related_resource_type,related_resource_id)
+                SELECT gen_random_uuid(),m.user_id,t.farm_id,'WORK',
+                    LEFT('Khẩn chờ duyệt · '||COALESCE(t.title,'Công việc'),200),'Phiếu khẩn chưa được duyệt','HIGH','WORK_TASK',t.id
+                FROM work_tasks t JOIN farms f ON f.id=t.farm_id AND f.status='ACTIVE'
+                JOIN farm_memberships m ON m.farm_id=t.farm_id AND m.farm_role='FARM_OWNER' AND m.status='ACTIVE'
+                JOIN users u ON u.id=m.user_id AND u.enabled=true
+                LEFT JOIN notification_preferences p ON p.farm_membership_id=m.id
+                WHERE t.farm_id=? AND t.id=?
+                  AND (p.id IS NULL OR ('WORK'=ANY(p.enabled_types) AND 'IN_APP'=ANY(p.channels)))
+                  AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.recipient_user_id=m.user_id
+                                  AND n.related_resource_id=t.id AND n.title LIKE 'Khẩn chờ duyệt%')
+                """, farm, task);
+    }
 }

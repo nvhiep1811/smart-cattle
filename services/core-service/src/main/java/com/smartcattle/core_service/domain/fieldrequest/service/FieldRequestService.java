@@ -28,6 +28,7 @@ import com.smartcattle.core_service.domain.operations.care.CareDtos.Priority;
 import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskLifecycleService;
+import com.smartcattle.core_service.domain.operations.work.WorkTaskTitles;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,7 +38,6 @@ import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 /**
  * Worker → owner requests. Decisions reuse the owner-only commands that already exist (work task creation and
@@ -46,7 +46,7 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 @Transactional
-public class FieldRequestService {
+public class FieldRequestService implements com.smartcattle.core_service.domain.operations.spi.AcceptedMoveEffects {
     private static final int MAX_CATTLE = 20;
     private final FarmCommandGuard guard;
     private final TenantAccessPolicy access;
@@ -55,6 +55,7 @@ public class FieldRequestService {
     private final WorkTaskLifecycleService workTasks;
     private final CattleService cattle;
     private final OperationsClock clock;
+    private final com.smartcattle.core_service.domain.operations.acceptance.AcceptanceService acceptance;
 
     public FieldRequestView create(UUID farm, String key, CreateRequest r) {
         return guard.execute(farm, false, "POST", "/field-requests", key, r, FieldRequestView.class, () -> {
@@ -95,17 +96,28 @@ public class FieldRequestService {
             invalid(r.assignedMembershipId() == null || r.scheduledAt() == null || r.busyUntil() == null,
                     "assignedMembershipId, scheduledAt and busyUntil are required");
             invalid(r.note() != null && r.note().length() > 500, "note is too long");
-            String codes = v.cattle().stream().map(CattleRef::code).collect(Collectors.joining(", "));
-            String title = (v.type() == Type.ISOLATION ? "Cách ly " : "Chuyển ") + codes + " sang " + v.toBarnName();
-            String description = "Từ yêu cầu của " + v.requesterName() + ": " + v.reason()
+            String title = WorkTaskTitles.move(v.cattle().stream().map(CattleRef::code).toList(), v.toBarnName());
+            String description = WorkTaskTitles.from(v.cattle().stream().map(CattleRef::fromBarnName).toList(),
+                    (v.type() == Type.ISOLATION ? "Cách ly · " : "") + "Yêu cầu của " + v.requesterName() + ": " + v.reason())
                     + (r.note() == null || r.note().isBlank() ? "" : "\nChủ trại: " + r.note().strip());
             var task = workTasks.create(farm, "field-request:" + id + ":assign", new WorkTaskDtos.CreateRequest(
-                    title.length() > 200 ? title.substring(0, 200) : title, description, r.scheduledAt(),
+                    title, description, r.scheduledAt(),
                     r.dueAt() == null ? r.busyUntil() : r.dueAt(), r.priority() == null ? priority(v.urgency()) : r.priority(),
                     r.assignedMembershipId(), r.busyUntil()));
+            // A move like any other: the worker's hand-in shows the cows in the barn, the owner's acceptance moves them.
+            acceptance.attachMove(farm, task.id(), v.toBarnId(), v.cattle().stream().map(CattleRef::cattleId).toList());
             requests.decide(farm, id, v.version(), Status.ASSIGNED, Decision.ASSIGN_TASK, blank(r.note()), actor, task.id(), null);
             notifications.decided(farm, id);
             return requests.get(farm, id);
+        });
+    }
+
+    @Override
+    public void moveAccepted(UUID farm, UUID task, LocalDateTime at, UUID owner) {
+        UUID[] id = new UUID[1];
+        requests.assignedByTask(farm, task, v -> id[0] = v).ifPresent(version -> {
+            requests.decide(farm, id[0], version[0], Status.COMPLETED, Decision.ASSIGN_TASK, null, owner, null, at);
+            notifications.decided(farm, id[0]);
         });
     }
 

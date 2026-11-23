@@ -94,6 +94,21 @@ public class AttachmentBindingService implements AttachmentBindings {
         return List.copyOf(result);
     }
 
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void release(Caller caller, BindingTarget target, List<UUID> ids) {
+        if (target == null || !purposes.handles(target.purpose()) || target.parentId() == null || target.resourceId() == null
+                || ids == null || ids.isEmpty() || ids.stream().anyMatch(id -> id == null)) throw new AppException(ErrorCode.INVALID_INPUT);
+        if (!properties.enabled()) throw new AppException(ErrorCode.SERVICE_UNAVAILABLE);
+        purposes.require(target.purpose()).authorizeBinding(caller, target);
+        for (UUID id : ids.stream().sorted().toList()) {
+            var file = manifests.lockForBinding(target.farmId(), id).orElseThrow(this::notFound);
+            if (file.state() != State.BOUND || file.scope().purpose() != target.purpose()
+                    || !target.parentId().equals(file.scope().parentId())) throw notFound();
+            if (manifests.releaseBound(target.farmId(), id) != 1) throw conflict();
+        }
+    }
+
     private List<FileSummary> bindExtension(Caller caller,BindingTarget target,List<UUID> ids) {
         if(target.parentId()==null || target.resourceId()==null || ids==null || ids.isEmpty() || ids.size()>5
                 || ids.stream().anyMatch(id->id==null) || new HashSet<>(ids).size()!=ids.size()) throw new AppException(ErrorCode.INVALID_INPUT);

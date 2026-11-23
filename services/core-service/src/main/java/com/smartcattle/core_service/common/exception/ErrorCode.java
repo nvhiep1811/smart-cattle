@@ -37,6 +37,8 @@ public enum ErrorCode {
     METHOD_NOT_ALLOWED("METHOD_NOT_ALLOWED", "HTTP method is not allowed for this resource", HttpStatus.METHOD_NOT_ALLOWED),
     AGENT_CONVERSATION_NOT_FOUND("AGENT_CONVERSATION_NOT_FOUND", "Agent conversation not found", HttpStatus.NOT_FOUND),
     CONFLICT("CONFLICT", "Data conflicts with an existing record", HttpStatus.CONFLICT),
+    CARE_PLAN_NEW_METHOD_NAME_REQUIRED("CARE_PLAN_NEW_METHOD_NAME_REQUIRED",
+            "This change makes the lot differ from its method: name the lot's own method", HttpStatus.CONFLICT),
     SUPPORT_TICKET_QUOTA_EXCEEDED("SUPPORT_TICKET_QUOTA_EXCEEDED", "Support ticket limit reached", HttpStatus.CONFLICT),
     FARM_OWNERSHIP_LIMIT_EXCEEDED("FARM_OWNERSHIP_LIMIT_EXCEEDED", "Farm ownership limit exceeded", HttpStatus.CONFLICT),
     WORK_TASK_TIME_CONFLICT("WORK_TASK_TIME_CONFLICT", "The assignee has overlapping planned work", HttpStatus.CONFLICT),

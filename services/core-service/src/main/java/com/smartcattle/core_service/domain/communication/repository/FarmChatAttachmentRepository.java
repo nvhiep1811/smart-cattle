@@ -1,10 +1,8 @@
 package com.smartcattle.core_service.domain.communication.repository;
 
 import com.smartcattle.core_service.domain.attachment.spi.AttachmentMessageRow;
-import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.AccessChannel;
 import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.BindingTarget;
 import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.Caller;
-import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.Purpose;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;

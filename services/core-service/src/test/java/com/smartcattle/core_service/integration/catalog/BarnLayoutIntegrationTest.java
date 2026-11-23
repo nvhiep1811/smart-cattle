@@ -131,7 +131,7 @@ class BarnLayoutIntegrationTest {
         assertThat(norms).hasSize(7);
         assertThat(texts(norms, "purpose")).contains("FATTENING", "YOUNG_STOCK", "WEANED_CALF", "BREEDING", "PRE_SALE", "ISOLATION", "OTHER");
         for (JsonNode n : norms) {
-            if (n.path("purpose").asText().equals("FATTENING")) assertThat(n.path("areaPerHeadM2").decimalValue()).isEqualByComparingTo("4.5");
+            if (n.path("purpose").asText().equals("FATTENING")) assertThat(n.path("areaPerHeadM2").decimalValue()).isEqualByComparingTo("5");
         }
 
         assertThatThrownBy(() -> jdbc.update("update barns set layout_type='PEN', row_count=2, slots_per_row=3, capacity=10 where id=?::uuid", id))

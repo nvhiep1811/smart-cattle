@@ -78,7 +78,30 @@ public class RateLimitAspect {
             throw new AppException(ErrorCode.SERVICE_UNAVAILABLE);
         }
         if (count == null) throw new AppException(ErrorCode.SERVICE_UNAVAILABLE);
-        if (count > limit) throw new AppException(ErrorCode.TOO_MANY_REQUESTS);
+        if (count > limit) {
+            retryAfter(key, policy);
+            throw new AppException(ErrorCode.TOO_MANY_REQUESTS);
+        }
+    }
+
+    /**
+     * Tells a refused caller when its window frees a slot (the oldest call in it leaves), in whole seconds, so a client
+     * can wait exactly that long; when that cannot be read, the whole window. Only the refusal changes: the call stays
+     * refused whatever happens here.
+     */
+    private void retryAfter(String key, RateLimit policy) {
+        long window = policy.durationSeconds() * 1000L;
+        long waitMs = window;
+        try {
+            Long left = stringRedisTemplate.execute(OLDEST_LEAVES, List.of(key), String.valueOf(window));
+            if (left != null && left > 0) waitMs = Math.min(left, window);
+        } catch (DataAccessException unavailable) {
+            // Keep the whole window; the refusal itself does not depend on this hint.
+        }
+        if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes
+                && attributes.getResponse() != null) {
+            attributes.getResponse().setHeader("Retry-After", String.valueOf(Math.max(1, (waitMs + 999) / 1000)));
+        }
     }
 
     private HttpServletRequest getCurrentHttpRequest() {
@@ -88,6 +111,16 @@ public class RateLimitAspect {
         }
         throw new IllegalStateException("No current HTTP request context found");
     }
+
+    /** Milliseconds until the oldest call of a window leaves it (0 when the window is empty). */
+    private static final DefaultRedisScript<Long> OLDEST_LEAVES =
+            new DefaultRedisScript<>("""
+                local t = redis.call('TIME')
+                local now = t[1] * 1000 + math.floor(t[2] / 1000)
+                local oldest = redis.call('ZRANGE', KEYS[1], 0, 0, 'WITHSCORES')
+                if #oldest < 2 then return 0 end
+                return math.floor(tonumber(oldest[2]) + tonumber(ARGV[1]) - now)
+                """, Long.class);
 
     private static final DefaultRedisScript<Long> WINDOW =
             new DefaultRedisScript<>("""
