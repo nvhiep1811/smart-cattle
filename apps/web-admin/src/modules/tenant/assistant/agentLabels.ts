@@ -33,6 +33,18 @@ const READ_TITLES: Record<string, string> = {
   get 'cattle.get'() {
     return tr`Xem hồ sơ bò`;
   },
+  get 'health.case.list'() {
+    return tr`Xem sổ bệnh`;
+  },
+  get 'review.queue'() {
+    return tr`Xem việc chờ duyệt`;
+  },
+  get 'field.request.list'() {
+    return tr`Xem yêu cầu từ hiện trường`;
+  },
+  get 'stock.list'() {
+    return tr`Xem kho`;
+  },
   get 'cattle.growth'() {
     return tr`Xem tăng trọng`;
   },
@@ -341,6 +353,63 @@ export const proposalHeadline = (p: Proposal, names: Names) => {
 /* ----- Read answers: the tool's own result, shown as a short list or a few facts. ----- */
 
 const FIELD_LABELS: Record<string, string> = {
+  get cattleCode() {
+    return tr`Mã bò`;
+  },
+  get cattleCodes() {
+    return tr`Bò`;
+  },
+  get severity() {
+    return tr`Mức độ`;
+  },
+  get barnName() {
+    return tr`Chuồng`;
+  },
+  get isolated() {
+    return tr`Cách ly`;
+  },
+  get contagious() {
+    return tr`Bệnh lây`;
+  },
+  get planName() {
+    return tr`Phác đồ`;
+  },
+  get lastTemperature() {
+    return tr`Nhiệt độ gần nhất`;
+  },
+  get openedAt() {
+    return tr`Mở ca`;
+  },
+  get assigneeName() {
+    return tr`Người làm`;
+  },
+  get handedInAt() {
+    return tr`Nộp lúc`;
+  },
+  get suspect() {
+    return tr`Nghi vấn`;
+  },
+  get urgency() {
+    return tr`Mức gấp`;
+  },
+  get requesterName() {
+    return tr`Người gửi`;
+  },
+  get toBarnName() {
+    return tr`Chuyển tới`;
+  },
+  get supplyName() {
+    return tr`Vật tư`;
+  },
+  get itemName() {
+    return tr`Mặt hàng`;
+  },
+  get onHandQuantity() {
+    return tr`Còn trong kho`;
+  },
+  get lowStock() {
+    return tr`Sắp thiếu`;
+  },
   get code() {
     return tr`Mã`;
   },
@@ -467,6 +536,42 @@ const ENUMS: Record<string, string> = Object.defineProperties(
     get PENDING() {
       return tr`Đang chờ`;
     },
+    get SUSPECTED() {
+      return tr`Nghi bệnh`;
+    },
+    get MONITORING() {
+      return tr`Theo dõi`;
+    },
+    get TREATING() {
+      return tr`Đang điều trị`;
+    },
+    get REVIEW() {
+      return tr`Chờ đánh giá`;
+    },
+    get MILD() {
+      return tr`Nhẹ`;
+    },
+    get MODERATE() {
+      return tr`Vừa`;
+    },
+    get SEVERE() {
+      return tr`Nặng`;
+    },
+    get CATTLE_MOVE() {
+      return tr`Chuyển chuồng`;
+    },
+    get ISOLATION() {
+      return tr`Cách ly`;
+    },
+    get SUPPLY() {
+      return tr`Xin vật tư`;
+    },
+    get FEED() {
+      return tr`Thức ăn`;
+    },
+    get MEDICATION() {
+      return tr`Thuốc, vắc-xin`;
+    },
     COMPLETED: 'Xong',
     get CANCELLED() {
       return tr`Đã huỷ`;
@@ -481,7 +586,17 @@ const ENUMS: Record<string, string> = Object.defineProperties(
   // Getters, not a spread: a spread would read every label once, at import, before a language is active.
   Object.getOwnPropertyDescriptors(PRIORITY),
 );
-const PRIMARY = ['code', 'name', 'title', 'taskContent', 'vaccineName', 'diagnosis'];
+const PRIMARY = [
+  'code',
+  'cattleCode',
+  'name',
+  'itemName',
+  'title',
+  'taskContent',
+  'vaccineName',
+  'diagnosis',
+  'cattleCodes',
+];
 const HIDDEN = /(^id$|Id$|^farmId$|At$|^deletedAt$|^version$|^createdBy|^updatedBy)/;
 const DATE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z?)?$/;
 
@@ -518,7 +633,9 @@ const facts = (item: Record<string, unknown>, names: Names, skip: string[] = [])
           k === 'barnId' ||
           k === 'productionBatchId' ||
           k === 'scheduledAt' ||
-          k === 'dueAt'),
+          k === 'dueAt' ||
+          k === 'openedAt' ||
+          k === 'handedInAt'),
     )
     .map(([k, v]) => ({ label: FIELD_LABELS[k] ?? humanize(k), value: valueText(k, v, names) }))
     .filter((r): r is Row => !!r.value);

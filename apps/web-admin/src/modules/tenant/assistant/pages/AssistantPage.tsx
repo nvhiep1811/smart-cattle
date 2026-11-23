@@ -85,12 +85,28 @@ const dayFrom = (offset: number) => {
 
 const UUID = /(thành viên )?\b([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\b/gi;
 
-/** "@Lê Thị Mai" becomes the member id the assistant needs to assign work ("thành viên <id>"). */
-const toServer = (text: string, mentions: Person[]) =>
-  [...mentions]
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * The text a request is sent as. Every farm member named in it — picked after "@", typed or pasted, with or without
+ * the "@" — becomes the member id the assistant needs to assign work ("thành viên <id>"), and "hôm nay", "ngày mai",
+ * "ngày kia" become the dates the assistant reads (it never guesses a relative day).
+ */
+const toServer = (text: string, people: Person[]) =>
+  [...people]
     .sort((a, b) => b.name.length - a.name.length)
-    // eslint-disable-next-line lingui/no-unlocalized-strings -- the server's mention syntax
-    .reduce((acc, p) => acc.split(`@${p.name}`).join(`thành viên ${p.id}`), text);
+    .reduce(
+      (acc, p) =>
+        acc.replace(
+          new RegExp(`@?${escape(p.name.normalize('NFC'))}`, 'giu'),
+          // eslint-disable-next-line lingui/no-unlocalized-strings -- the server's mention syntax
+          `thành viên ${p.id}`,
+        ),
+      text.normalize('NFC'),
+    )
+    .replace(/hôm nay/giu, dayFrom(0).iso)
+    .replace(/ngày mai/giu, dayFrom(1).iso)
+    .replace(/ngày (kia|mốt)/giu, dayFrom(2).iso);
 
 /** And back: a stored question shows the person's name, never their id. */
 const forReader = (text: string, people: Map<string, string>) =>
@@ -237,10 +253,13 @@ const AssistantPage: React.FC = () => {
     }
   };
 
-  const submit = async (content: string, how: SendMode) => {
+  const submit = async (content: string, asked: SendMode) => {
+    // Giving work is a request whichever tab it was typed in.
+    const how: SendMode = asked === 'ask' && /giao (việc|cho)/iu.test(content) ? 'act' : asked;
+    if (how !== mode) setMode(how);
     const body =
       how === 'act'
-        ? toServer(content.trim(), mentions)
+        ? toServer(content.trim(), [...mentions, ...people])
         : mentions.reduce((t, p) => t.split(`@${p.name}`).join(p.name), content.trim());
     if (!body || send.isPending || create.isPending) return;
     let id = current;

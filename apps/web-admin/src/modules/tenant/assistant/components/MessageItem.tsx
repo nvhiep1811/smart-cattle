@@ -137,6 +137,10 @@ const ReadAnswer: React.FC<{ message: AgentMessage; names: Names; label: string 
   const empty = view.items.length === 0 && view.rows.length === 0;
   return (
     <AssistantTurn label={view.count ? `${label} · ${view.count}` : label} icon={Eye}>
+      {/* The answer in the user's words, its values placed by the server from the data below. */}
+      {message.answered && message.content && (
+        <p className={`${bubble} mb-2 whitespace-pre-line`}>{message.content}</p>
+      )}
       {empty ? (
         <p className={bubble}>
           <Trans>Không có dữ liệu nào khớp.</Trans>

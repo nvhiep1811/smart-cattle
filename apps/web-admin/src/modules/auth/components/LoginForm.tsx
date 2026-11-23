@@ -1,9 +1,11 @@
 import { useLingui } from '@lingui/react/macro';
 import React, { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ApiError } from '../../../api/http';
 import { useAuth } from '../../../hooks/useAuth';
-import { Eye, EyeOff, LogIn } from 'lucide-react';
+import { NotOwnerError } from '../../../contexts/ownerOnly';
+import { Eye, EyeOff, Fingerprint, LogIn } from 'lucide-react';
+import { passkeyCancelled, passkeysSupported } from '../../../api/passkeyApi';
 
 interface LoginFormProps {
   onSwitchToRegister: () => void;
@@ -17,7 +19,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSwitchToRegister, isDark
   const [rememberMe, setRememberMe] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { login } = useAuth();
+  const { login, loginPasskey } = useAuth();
   const { t } = useLingui();
   const navigate = useNavigate();
   const location = useLocation();
@@ -33,11 +35,38 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSwitchToRegister, isDark
       navigate(from, { replace: true });
     } catch (err) {
       setError(
-        err instanceof ApiError && (err.status === 401 || err.code === 'INVALID_CREDENTIALS')
-          ? t`Sai tên đăng nhập hoặc mật khẩu.`
+        err instanceof NotOwnerError
+          ? notOwnerText
+          : err instanceof ApiError && (err.status === 401 || err.code === 'INVALID_CREDENTIALS')
+            ? t`Sai tên đăng nhập hoặc mật khẩu.`
+            : err instanceof ApiError && err.status === 429
+              ? t`Bạn thử quá nhiều lần. Đợi vài phút (tối đa 15 phút) rồi thử lại.`
+              : t`Không đăng nhập được, vui lòng thử lại.`,
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const notOwnerText = t`Tài khoản nhân viên không đăng nhập ở web. Hãy dùng app SmartCattle trên điện thoại; web chỉ dành cho chủ trại.`;
+
+  // Passkey: the name typed above narrows the browser's prompt to that account; empty lets the device offer its keys.
+  const handlePasskey = async () => {
+    setError(null);
+    setIsLoading(true);
+    try {
+      await loginPasskey(email.trim() || undefined, rememberMe);
+      navigate(from, { replace: true });
+    } catch (err) {
+      if (passkeyCancelled(err)) return;
+      setError(
+        err instanceof NotOwnerError
+          ? notOwnerText
           : err instanceof ApiError && err.status === 429
-            ? t`Bạn thử quá nhiều lần, vui lòng đợi một phút.`
-            : t`Không đăng nhập được, vui lòng thử lại.`,
+            ? t`Bạn thử quá nhiều lần. Đợi vài phút (tối đa 15 phút) rồi thử lại.`
+            : err instanceof ApiError && err.status < 500
+              ? t`Passkey này không đăng nhập được. Hãy đăng nhập bằng mật khẩu.`
+              : t`Không đăng nhập được, vui lòng thử lại.`,
       );
     } finally {
       setIsLoading(false);
@@ -128,13 +157,9 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSwitchToRegister, isDark
             />
             <span>{t`Ghi nhớ`}</span>
           </label>
-          <a
-            href="#forgot"
-            onClick={(e) => e.preventDefault()}
-            className="text-mkt-green font-semibold hover:underline"
-          >
+          <Link to="/forgot-password" className="text-mkt-green font-semibold hover:underline">
             {t`Quên mật khẩu?`}
-          </a>
+          </Link>
         </div>
 
         {error && (
@@ -153,6 +178,21 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSwitchToRegister, isDark
             <LogIn className="w-4 h-4" />
             <span>{isLoading ? t`Đang đăng nhập...` : t`Đăng Nhập`}</span>
           </button>
+          {passkeysSupported() && (
+            <button
+              type="button"
+              disabled={isLoading}
+              onClick={handlePasskey}
+              className={`mt-3 w-full py-3.5 px-4 rounded-2xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mkt-green ${
+                isDark
+                  ? 'bg-zinc-900 border border-zinc-700 text-white hover:bg-zinc-800'
+                  : 'bg-white border border-zinc-200 text-mkt-ink hover:bg-zinc-50'
+              }`}
+            >
+              <Fingerprint className="w-4 h-4" aria-hidden />
+              <span>{t`Đăng nhập bằng Passkey`}</span>
+            </button>
+          )}
         </div>
       </form>
 
