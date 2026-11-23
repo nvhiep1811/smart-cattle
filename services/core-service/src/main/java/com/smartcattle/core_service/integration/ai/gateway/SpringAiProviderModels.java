@@ -73,7 +73,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
@@ -99,7 +98,7 @@ public final class SpringAiProviderModels implements ProviderCall, AutoCloseable
         @Override public String toString() { return "AI prompt [REDACTED]"; }
     }
     private record Entry(ChatModel model, Function<GenerationRequest, ChatOptions> options) { }
-    private static final Map<Provider, String> ENDPOINTS = Map.of(Provider.OPENAI, "https://api.openai.com/v1",
+    static final Map<Provider, String> ENDPOINTS = Map.of(Provider.OPENAI, "https://api.openai.com/v1",
             Provider.ANTHROPIC, "https://api.anthropic.com", Provider.GEMINI, "https://generativelanguage.googleapis.com",
             Provider.DEEPSEEK, "https://api.deepseek.com");
     private static final ToolCallingManager DECLARATIONS_ONLY = new ToolCallingManager() {
@@ -119,7 +118,7 @@ public final class SpringAiProviderModels implements ProviderCall, AutoCloseable
     public SpringAiProviderModels(PlatformCredentialResolver credentials, List<Route> routes) {
         this(credentials, routes, ENDPOINTS);
     }
-    // Test seam: endpoint overrides are never bound to user inputs or environment.
+    // Endpoint overrides: tests, and the dev-only allowlisted OpenAI relay (OpenAiEndpointOverride); never user input.
     SpringAiProviderModels(PlatformCredentialResolver credentials, List<Route> routes, Map<Provider, String> endpoints) {
         this(credentials::resolve, routes, endpoints, Clock.systemUTC());
     }

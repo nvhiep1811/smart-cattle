@@ -33,11 +33,11 @@ class BusinessToolOutputPolicyTest {
     private final BusinessToolCatalog catalog = new BusinessToolCatalog(json);
 
     @Test
-    void policyRegistryMatchesMcpCatalogAndAgentQueryPolicyAcrossAll43Tools() {
+    void policyRegistryMatchesMcpCatalogAndAgentQueryPolicyAcrossAll46Tools() {
         List<Definition> mcpDefinitions = catalog.readDefinitions();
         Set<String> mcpCatalogNames = mcpDefinitions.stream().map(Definition::name).collect(Collectors.toSet());
 
-        assertThat(ReadToolAccessPolicy.allToolNames()).hasSize(43);
+        assertThat(ReadToolAccessPolicy.allToolNames()).hasSize(46);
         assertThat(ReadToolAccessPolicy.mcpToolNames()).isEqualTo(mcpCatalogNames);
         assertThat(ReadToolAccessPolicy.agentToolNames()).isEqualTo(ReadToolAccessPolicy.allToolNames());
 
@@ -228,6 +228,12 @@ class BusinessToolOutputPolicyTest {
             case "stock.get" -> stockItemRow();
             case "stock.list" -> page(List.of(stockItemRow()));
             case "stock.ledger" -> page(List.of(stockLedgerRow()));
+            case "health.case.list" -> page(List.of(withSecrets(Map.of("id", ID, "cattleCode", "SC-1", "status", "TREATING",
+                    "severity", "MILD", "isolated", true, "openedAt", "2026-01-01T08:00"))));
+            case "review.queue" -> page(List.of(withSecrets(Map.of("id", ID, "title", "Cho ăn sáng", "assigneeName", "Mai",
+                    "handedInAt", "2026-01-01T08:00", "suspect", false))));
+            case "field.request.list" -> page(List.of(withSecrets(Map.of("id", ID, "type", "ISOLATION", "status", "PENDING",
+                    "urgency", "URGENT", "cattleCodes", "SC-1"))));
             case "fattening.summary" -> withSecrets(Map.of(
                     "batchId", ID, "batchName", "Batch A", "batchStatus", "ACTIVE",
                     "from", "2026-01-01T00:00:00", "to", "2026-02-01T00:00:00",

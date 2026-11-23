@@ -21,6 +21,8 @@ import java.util.Objects;
 /** Safe, deterministic READ summary formatter and conservative role-filtered action hint mapper. */
 @Component
 public final class AgentReadPresentation {
+    /** Stored for a READ answer composed from the tool's values: its text is kept as written, never re-formatted. */
+    public static final int COMPOSED_VERSION = 1000;
     static final int CURRENT_VERSION = 1;
     private static final int MAX_CONTENT_LENGTH = 2000;
     private static final int MAX_LABEL_LENGTH = 64;

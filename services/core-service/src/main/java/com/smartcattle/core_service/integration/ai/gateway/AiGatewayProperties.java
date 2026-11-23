@@ -17,6 +17,8 @@ public class AiGatewayProperties {
     private boolean enabled;
     private boolean failoverEnabled;
     private Duration overallTimeout = Duration.ofSeconds(12);
+    /** Dev only: an allowlisted OpenAI-compatible relay (see OpenAiEndpointOverride); blank keeps api.openai.com. */
+    private String openaiBaseUrl;
     private Map<Capability, List<Route>> routes = new EnumMap<>(Capability.class);
     public void validate(PlatformCredentialResolver credentials) {
         validate(credentials, true);

@@ -65,6 +65,27 @@ public class FarmReportReadTools {
     private final HealthReportService healthReports;
     private final FeedingReportService feedingReports;
     private final CattleCodeLookup cattleCodes;
+    /** A lot by its name and the window between its two latest weigh rounds; absent in narrow unit tests. */
+    private FcrLotLookup lots;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setLots(FcrLotLookup lots) {
+        this.lots = lots;
+    }
+
+    private record FcrTarget(UUID batch, LocalDateTime from, LocalDateTime to) {}
+
+    /** The lot (its UUID, or its name) and the period (as given, or between the lot's two latest weigh rounds). */
+    private FcrTarget fcrTarget(UUID farmId, ReadArguments raw) {
+        ReadArguments intent = ToolQueryPolicy.fcrLot(raw);
+        UUID batch = intent.resourceId() != null ? parseUuid(intent.resourceId())
+                : intent.search() != null && lots != null ? lots.byName(farmId, intent.search()) : null;
+        if (batch == null) throw invalid();
+        if (intent.from() != null) return new FcrTarget(batch, dateTime(intent.from()), dateTime(intent.to()));
+        if (lots == null) throw invalid();
+        var window = lots.latestRounds(farmId, batch);
+        return new FcrTarget(batch, window.from(), window.to());
+    }
     private final FatteningSummaryService fatteningSummaries;
 
     public FarmReportReadTools(FinancialSummaryService financialSummary, ExpenseService expenses, SalePlanService salePlans,
@@ -119,7 +140,10 @@ public class FarmReportReadTools {
 
     public Result execute(UUID farmId, ReadArguments intent) {
         if (farmId == null || intent == null
-                || !supports(intent.toolName()) || intent.search() != null
+                || !supports(intent.toolName())
+                // Only the FCR reads take a search: the lot's name (ToolQueryPolicy.fcrLot).
+                || (intent.search() != null && !"fcr.summary".equals(intent.toolName())
+                        && !"fattening.summary".equals(intent.toolName()))
                 || (intent.cattleCode() != null && !"growth.report".equals(intent.toolName()))
                 || intent.unreadOnly() != null || intent.missingField() != null) {
             throw invalid();
@@ -385,9 +409,8 @@ public class FarmReportReadTools {
     }
 
     private Result fcrSummary(UUID farmId, ReadArguments intent) {
-        if (intent.resourceId() == null) throw invalid();
-        UUID batchId = parseUuid(intent.resourceId());
-        FcrPolicy.Result result = fcr.evaluateOperational(farmId, batchId, dateTime(intent.from()), dateTime(intent.to()));
+        var target = fcrTarget(farmId, intent);
+        FcrPolicy.Result result = fcr.evaluateOperational(farmId, target.batch(), target.from(), target.to());
         Map<String, Object> value = new LinkedHashMap<>();
         value.put("fcr", result.fcr());
         value.put("totalFeedKg", result.totalFeedKg());
@@ -397,10 +420,10 @@ public class FarmReportReadTools {
     }
 
     private Result fatteningSummary(UUID farmId, ReadArguments intent) {
-        if (intent.resourceId() == null || fatteningSummaries == null) throw invalid();
-        UUID batchId = parseUuid(intent.resourceId());
-        FatteningSummaryDtos.Summary summary = fatteningSummaries.summary(
-                farmId, batchId, dateTime(intent.from()), dateTime(intent.to()));
+        if (fatteningSummaries == null) throw invalid();
+        var target = fcrTarget(farmId, intent);
+        UUID batchId = target.batch();
+        FatteningSummaryDtos.Summary summary = fatteningSummaries.summary(farmId, batchId, target.from(), target.to());
         Map<String, Object> herd = new LinkedHashMap<>();
         herd.put("currentActiveHeadcount", summary.herd().currentActiveHeadcount());
         herd.put("windowMemberCount", summary.herd().windowMemberCount());
@@ -455,6 +478,27 @@ public class FarmReportReadTools {
         value.put("feeding", feeding);
         value.put("health", healthSummary);
         value.put("financial", financial);
+
+        var basis = summary.fcrBasis();
+        Map<String, Object> basisMap = new LinkedHashMap<>();
+        basisMap.put("animals", basis.animals());
+        basisMap.put("joined", basis.joined());
+        basisMap.put("sold", basis.sold());
+        basisMap.put("exited", basis.exited());
+        basisMap.put("movedOut", basis.movedOut());
+        basisMap.put("exitedWithoutWeighing", basis.exitedWithoutWeighing());
+        basisMap.put("missingWeightCount", basis.missingWeights().size());
+        value.put("fcrBasis", basisMap);
+        // Feed money per kg of feed and per kg gained: the prices the feedings were recorded at (FCR x price per kg).
+        Map<String, Object> costs = new LinkedHashMap<>();
+        var feedKg = summary.feeding().knownQuantityKg();
+        var feedCost = summary.feeding().recordedFeedCost();
+        var gain = summary.fcr().totalGainKg();
+        costs.put("feedCostPerKgFeed", feedKg != null && feedKg.signum() > 0 && feedCost != null && feedCost.signum() > 0
+                ? feedCost.divide(feedKg, 0, java.math.RoundingMode.HALF_UP) : null);
+        costs.put("feedCostPerKgGain", gain != null && gain.signum() > 0 && feedCost != null && feedCost.signum() > 0
+                ? feedCost.divide(gain, 0, java.math.RoundingMode.HALF_UP) : null);
+        value.put("costs", costs);
         return new Result(intent.toolName(), "Fattening summary retrieved.", value,
                 List.of(new SourceRef("PRODUCTION_BATCH", batchId)));
     }

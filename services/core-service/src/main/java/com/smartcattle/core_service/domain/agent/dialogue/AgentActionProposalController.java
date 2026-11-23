@@ -1,6 +1,5 @@
 package com.smartcattle.core_service.domain.agent.dialogue;
 
-import com.smartcattle.core_service.domain.business_tool.api.BusinessActionPayloads;
 import com.smartcattle.core_service.domain.business_tool.proposal.ActionPayloadCodec;
 
 import com.smartcattle.core_service.common.ApiResponse;

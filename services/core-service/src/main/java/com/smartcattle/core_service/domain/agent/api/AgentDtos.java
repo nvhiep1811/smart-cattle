@@ -32,17 +32,24 @@ public final class AgentDtos {
         }
     }
 
+    /** answered: a READ whose content is the user's answer written from the tool's values (show it), else absent. */
     public record Message(UUID id, String role, String content, String toolName,
                           Object data, ReplyKind kind, List<SourceRef> sources, Instant createdAt,
-                          @JsonInclude(JsonInclude.Include.NON_NULL) SuggestedAction suggestedAction) {
+                          @JsonInclude(JsonInclude.Include.NON_NULL) SuggestedAction suggestedAction,
+                          @JsonInclude(JsonInclude.Include.NON_NULL) Boolean answered) {
+        public Message(UUID id, String role, String content, String toolName,
+                       Object data, ReplyKind kind, List<SourceRef> sources, Instant createdAt,
+                       SuggestedAction suggestedAction) {
+            this(id, role, content, toolName, data, kind, sources, createdAt, suggestedAction, null);
+        }
         public Message(UUID id, String role, String content, String toolName,
                        Object data, ReplyKind kind, List<SourceRef> sources, Instant createdAt) {
-            this(id, role, content, toolName, data, kind, sources, createdAt, null);
+            this(id, role, content, toolName, data, kind, sources, createdAt, null, null);
         }
 
         public Message(UUID id, String role, String content, String toolName,
                        Object data, Instant createdAt) {
-            this(id, role, content, toolName, data, null, null, createdAt, null);
+            this(id, role, content, toolName, data, null, null, createdAt, null, null);
         }
     }
 

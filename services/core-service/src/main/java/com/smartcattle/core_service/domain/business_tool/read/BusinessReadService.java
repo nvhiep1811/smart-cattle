@@ -70,7 +70,8 @@ public class BusinessReadService implements BusinessReadOperations {
             }
             case "cattle.get" -> {
                 UUID id = CattleReadIdentifiers.require(cattleCodes, farmId, intent);
-                var record = cattle.get(farmId, id);
+                // The same role-aware read as REST: a worker never sees purchase prices.
+                var record = cattleReads.get(farmId, id);
                 yield new Result("cattle.get", "Cattle record retrieved.", record, List.of(new SourceRef("CATTLE", record.id())));
             }
             case "cattle.list" -> {
@@ -80,7 +81,7 @@ public class BusinessReadService implements BusinessReadOperations {
                 }
                 String search = intent.search().strip();
                 CattleFilter filter = new CattleFilter(null, search, null, null, null, null, null, null);
-                var page = cattle.list(farmId, filter, 0, 10);
+                var page = cattleReads.list(farmId, filter, 0, 10);
                 yield new Result("cattle.list", "Cattle search completed.", page,
                         page.items().stream().map(row -> new SourceRef("CATTLE", row.id())).toList());
             }

@@ -4,7 +4,6 @@ import com.smartcattle.core_service.integration.ai.AiFailureEvidence;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -79,7 +78,7 @@ public final class AiProviderModelRegistry implements ProviderCall, AutoCloseabl
     public AiProviderModelRegistry(AiCredentialResolver credentials, SpringAiProviderModels legacy) {
         this(credentials, legacy, null);
     }
-    // Test seam: endpoint overrides are never bound to user inputs or environment.
+    // Endpoint overrides: tests, and the dev-only allowlisted OpenAI relay (OpenAiEndpointOverride); never user input.
     AiProviderModelRegistry(AiCredentialResolver credentials, SpringAiProviderModels legacy, Map<Provider, String> endpoints) {
         this((context, attempt) -> {
             try (var secret = credentials.requireSecret(context, attempt.credential())) {

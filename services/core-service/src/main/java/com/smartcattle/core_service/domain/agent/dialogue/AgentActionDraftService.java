@@ -1,14 +1,13 @@
 package com.smartcattle.core_service.domain.agent.dialogue;
 
+import com.smartcattle.core_service.domain.business_tool.api.FeedingInCarePlan;
 import com.smartcattle.core_service.domain.agent.planning.AgentActionDraftChoice;
 import com.smartcattle.core_service.domain.agent.planning.AgentActionDraftPlanner;
 
-import com.smartcattle.core_service.domain.business_tool.api.ProposalDrafts;
 
 import com.smartcattle.core_service.domain.business_tool.execution.BusinessActionRegistry;
 
 import com.smartcattle.core_service.domain.business_tool.api.BusinessActionCommand;
-import com.smartcattle.core_service.domain.business_tool.api.BusinessActionPayloads;
 import com.smartcattle.core_service.domain.business_tool.api.CattleActionPayloads;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -303,6 +302,8 @@ public class AgentActionDraftService {
                         ? new DraftDecision(Kind.UNSUPPORTED, text("agent.draft.unsupported"), null)
                         : new DraftDecision(Kind.CLARIFICATION,
                                 typedClarification(proposedTyped.toolName()), null);
+            } catch (FeedingInCarePlan onCalendar) {
+                return new DraftDecision(Kind.UNSUPPORTED, text("agent.draft.feed-in-care-plan"), null);
             } catch (OperationsNotFoundException notFound) {
                 return new DraftDecision(Kind.CLARIFICATION,
                         "sale_plan.create".equals(proposedTyped.toolName())

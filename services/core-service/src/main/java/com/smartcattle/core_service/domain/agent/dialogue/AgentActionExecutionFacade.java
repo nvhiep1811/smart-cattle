@@ -1,6 +1,5 @@
 package com.smartcattle.core_service.domain.agent.dialogue;
 
-import com.smartcattle.core_service.domain.business_tool.api.BusinessActionPayloads;
 import com.smartcattle.core_service.domain.business_tool.proposal.ProposalExpiredException;
 import com.smartcattle.core_service.domain.business_tool.proposal.ProposalNotFoundException;
 

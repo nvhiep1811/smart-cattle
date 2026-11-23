@@ -2,7 +2,6 @@ package com.smartcattle.core_service.integration.agent;
 
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 
-import com.smartcattle.core_service.domain.business_tool.api.BusinessActionPayloads;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
