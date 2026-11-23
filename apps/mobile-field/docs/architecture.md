@@ -29,11 +29,12 @@ Tài liệu này mô tả chi tiết kiến trúc hệ thống, ranh giới trá
 ## 2. Phiên Bản và Nền Tảng
 
 ### 2.1. Ngăn Xếp Công Nghệ (Tech Stack) Xác Định Từ Mã Nguồn
-- **Expo SDK:** `~58.0.19`
-- **Expo Router:** `~58.0.26` (Entry point: `expo-router/entry`)
+- **Expo SDK:** `~58.0.20` (chạy trên Expo Go, không dùng dev client)
+- **Expo Router:** `~58.0.27` (Entry point: `expo-router/entry`)
 - **React Native:** `0.88.0`
 - **React:** `19.3.0`
 - **TypeScript:** `~6.0.3` (chế độ `strict: true`, không emit code: `noEmit: true`)
+- **Dữ liệu & lưu trữ:** `@tanstack/react-query` (cache, truy vấn), `expo-sqlite` (dữ liệu ngoại tuyến, hàng đợi chờ gửi), `expo-secure-store` (token)
 - **Package Manager:** `pnpm` (quản lý qua monorepo với lockfile `pnpm-lock.yaml` ở thư mục gốc)
 
 ### 2.2. Phân Biệt Quy Ước Expo Router và Quy Ước Dự Án
@@ -75,22 +76,26 @@ apps/mobile-field/
     │   └── (app)/              # Route group chính dành cho người dùng đã đăng nhập
     │       ├── _layout.tsx     # Bảo vệ phiên đăng nhập (chuyển hướng về login nếu chưa có session)
     │       ├── ready.tsx       # Màn hình đồng bộ dữ liệu ban đầu trước khi vào ca
-    │       ├── cow/[id].tsx    # Thẻ một con (modal): điểm sức khoẻ, số đo, lịch sử, nút Làm việc
-    │       ├── act.tsx         # Nút +: chọn việc cho con/chuồng (Làm ngay · Xin trước)
-    │       ├── ask.tsx         # Xin trước: xin chuyển chuồng, cách ly, vật tư (field request)
-    │       ├── bell.tsx        # Chuông: thông báo + yêu cầu của tôi
-    │       ├── report/[id].tsx # Báo bất thường / Đo nhiệt, cân (mode)
-    │       ├── scan.tsx        # Màn hình chụp & phân tích bệnh da bò qua camera
-    │       ├── support/        # Các route vé hỗ trợ
-    │       │   ├── new.tsx     # Tạo vé sự cố mới kèm ảnh chụp
-    │       │   ├── [id].tsx    # Chi tiết vé sự cố và trao đổi
-    │       │   └── history.tsx # Lịch sử các vé đã giải quyết
-    │       └── (tabs)/         # Bottom Tab Navigator gồm 5 tab chính
+    │       └── (tabs)/         # Mọi màn hình sau đăng nhập, dùng chung thanh trên + TabBar
     │           ├── _layout.tsx # Cấu hình thanh TabBar tùy biến
-    │           ├── home.tsx    # Tab Việc hôm nay (Dashboard ca làm & timeline)
-    │           ├── herd.tsx    # Tab Đàn bò (Danh sách & bộ lọc chuồng)
-    │           ├── support.tsx # Tab Hỗ trợ (Danh sách vé đang xử lý)
-    │           └── me.tsx      # Tab Cá nhân (Hồ sơ nhân viên & cài đặt)
+    │           ├── home.tsx    # Tab Việc hôm nay (cung giờ làm, việc tiếp theo)
+    │           ├── month.tsx   # Lịch tháng của nhân viên
+    │           ├── history.tsx # Lịch sử việc đã làm
+    │           ├── task/[id].tsx     # Chi tiết một việc (bước, bằng chứng, nộp)
+    │           ├── run/[id].tsx      # Làm việc nhiều con: con hiện tại + danh sách Còn/Xong/Không thấy
+    │           ├── readings/   # Cập nhật thông số (index: danh sách, [id]: một lượt đo)
+    │           ├── intake/[id].tsx   # Nhập bò: ghi từng con + quét da AI
+    │           ├── herd.tsx    # Tab Bò (theo chuồng)
+    │           ├── cow/[id].tsx      # Thẻ một con: sức khoẻ, số đo, lịch sử
+    │           ├── act.tsx     # Nút +: chọn việc cho con/chuồng (Làm ngay · Xin trước)
+    │           ├── ask.tsx     # Xin trước: chuyển chuồng, cách ly, vật tư (field request)
+    │           ├── self.tsx    # Tự báo việc đã làm
+    │           ├── report/[id].tsx   # Báo bất thường
+    │           ├── bell.tsx    # Chuông: thông báo + yêu cầu của tôi
+    │           ├── scan.tsx    # Tab Nhận diện AI: chụp & phân tích bệnh da bò
+    │           ├── support.tsx # Tab Hỗ trợ (danh sách vé)
+    │           ├── support/    # new.tsx (tạo vé), [id].tsx (chi tiết), history.tsx (đã giải quyết)
+    │           └── me.tsx      # Tab Tôi (hồ sơ, cài đặt, đăng xuất)
     │
     ├── api/                    # Tầng giao tiếp mạng HTTP Backend tập trung
     │   ├── client.ts           # HTTP client duy nhất (fetch, silent refresh queue, token, X-Farm-Id)
@@ -103,7 +108,14 @@ apps/mobile-field/
     │   ├── scan.api.ts         # Endpoint chẩn đoán hình ảnh da bò
     │   ├── sync.api.ts         # Endpoint đồng bộ trạng thái ban đầu
     │   ├── notifications.api.ts# Endpoint hộp thông báo, đánh dấu đã đọc
-    │   └── requests.api.ts     # Endpoint yêu cầu hiện trường (xin trước)
+    │   ├── requests.api.ts     # Endpoint yêu cầu hiện trường (xin trước)
+    │   ├── acceptance.api.ts   # Spec việc, bằng chứng, từng con (targets), nộp việc, liên kết việc
+    │   ├── readings.api.ts     # Cập nhật thông số (nhiệt, cân, tình trạng, quét da)
+    │   ├── intake.api.ts       # Nhập bò
+    │   ├── health.api.ts       # Báo bất thường, triage
+    │   ├── farm.api.ts         # Thông tin trại, lịch làm việc
+    │   ├── push.api.ts         # Đăng ký thông báo đẩy
+    │   └── agent.api.ts        # Trợ lý AI: hội thoại, hỏi, soạn bản ghi, xác nhận/ghi (docs/api/openapi-agent-v1.yaml)
     │
     ├── features/               # Các module nghiệp vụ tự đóng gói (Feature-Driven)
     │   ├── auth/               # Nghiệp vụ xác thực: Login, Activate, SetPassword, Ready, SessionProvider
@@ -115,6 +127,7 @@ apps/mobile-field/
     │   ├── health/             # Báo bất thường: ReportScreen, SignPicker, triage, plan (health record + cân)
     │   ├── scan/               # Nghiệp vụ chẩn đoán: ScanScreen, useScanWorkflow, CowPicker, ResultCard
     │   ├── support/            # Nghiệp vụ vé hỗ trợ: SupportListScreen, TicketCard, CircularStepTimeline
+    │   ├── assistant/          # Trợ lý AI: AssistantSheet mở từ vòng tròn đầu bò ở Việc hôm nay
     │   ├── profile/            # Nghiệp vụ cá nhân: ProfileScreen, ProfileHeaderCard, ProfileShiftSummary
     │   ├── onboarding/         # Nghiệp vụ hướng dẫn: OnboardingScreen, WelcomeScreen, useOnboardingState
     │   └── dev/                # Bảng điều khiển kiểm thử: DevConsoleScreen, DevLogViewer
@@ -122,16 +135,22 @@ apps/mobile-field/
     ├── components/
     │   └── ui/                 # Thư viện UI nguyên tử dùng chung (PrimaryButton, Card, TextField, TabBar...)
     ├── hooks/                  # Custom hooks dùng chung xuyên module (useAuth, useKeyboardScroll)
-    ├── providers/              # Root Container tổng hợp Provider (SafeArea, QueryClient, Session, I18n)
+    ├── providers/              # Root Container tổng hợp Provider (SafeArea, QueryClient, Session, I18n,
+    │                           #   OfflineData: dữ liệu ngoại tuyến theo người dùng, OutboxRunner: tự gửi hàng đợi)
     ├── config/                 # Cấu hình runtime (API_URL từ biến môi trường EXPO_PUBLIC_API_URL)
     ├── constants/              # Biến hằng số, bảng màu design token, typography, tỷ lệ co giãn MAX_SCALE
     ├── theme/                  # Định nghĩa màu sắc ngữ nghĩa và quy chuẩn responsive
     ├── utils/                  # Tiện ích thuần túy: invariants (kiểm tra điều kiện), motion, timeout
     ├── types/                  # Khai báo TypeScript toàn cục và định nghĩa môi trường Expo
     ├── lib/                    # Hạ tầng kỹ thuật cấp thấp: token-storage (SecureStore), device, boot trace
-    ├── sync/                   # Đồng bộ dữ liệu cục bộ (localStore, useFirstSync)
+    ├── sync/                   # Làm việc khi mất mạng — chỉ dùng qua sync/index.ts
+    │   ├── storage/            # Nơi lưu trên máy: offlineDb.ts (SQLite), offlineDb.web.ts (localStorage), types.ts
+    │   ├── snapshot/           # Tải toàn trại lần đầu: api, localStore, useFirstSync
+    │   ├── outbox/             # Hàng đợi thao tác chờ gửi: outbox, outboxStore, useOutbox
+    │   ├── cache/              # Lưu dữ liệu màn hình xuống máy: offlineCache
+    │   └── network/            # Trạng thái có/mất mạng (onlineManager): connectivity
     ├── i18n/                   # Đa ngôn ngữ (Tiếng Việt mặc định, Tiếng Anh)
-    └── __tests__/              # 73 kiểm thử tự động (Unit & Integration) chạy trên Node test runner
+    └── __tests__/              # 200 kiểm thử tự động (34 file, Unit & Integration) chạy trên Node test runner
 ```
 
 ---
@@ -173,7 +192,28 @@ $$\text{Route (src/app/)} \longrightarrow \text{Screen / Hook (src/features/)} \
 - **Ranh giới cưỡng chế:**
   - Barrel file là một quy ước thiết kế kiến trúc, bản thân nó không tự động chặn trình biên dịch nếu một lập trình viên cố tình deep-import đường dẫn sâu từ bên ngoài. Muốn cưỡng chế cứng quy tắc này trong dự án, cần thiết lập quy tắc linter (như `no-restricted-imports` trong ESLint).
 
-### 4.4. Phân Định DTOs và UI Types
+### 4.4. Làm Việc Khi Mất Mạng (`src/sync/`)
+- **Lưu trữ (`storage/`):** điện thoại dùng SQLite (`expo-sqlite`, file `smartcattle-offline.db`) với hai bảng: `kv` (hàng đợi chờ gửi) và `query_cache(owner, hash)` (dữ liệu màn hình). Bản web thử nghiệm dùng localStorage với cùng giao diện; Metro chọn `offlineDb.web.ts` cho web.
+- **Dữ liệu màn hình (`cache/`):** mỗi câu trả lời của React Query được ghi xuống máy theo người đăng nhập (gộp ghi, giữ 7 ngày; bỏ qua token và dữ liệu Map/Set/Date). Màn hình mở khi chưa có dữ liệu trong bộ nhớ sẽ nhận bản đã lưu kèm thời điểm đọc, có mạng thì tự tải lại. Việc hôm nay tải trước danh sách bò của các việc còn mở.
+- **Hàng đợi (`outbox/`):** bắt đầu việc, ghi từng con, nộp việc, gửi yêu cầu. Mỗi mục giữ nguyên `Idempotency-Key`, gửi theo thứ tự, chỉ gửi dưới phiên của chính người đã làm.
+- **Mạng (`network/`):** lệnh gọi không có trả lời (status 0) đánh dấu mất mạng; truy vấn tạm dừng thay vì báo lỗi; cứ 15 giây thử lại server. Có mạng lại thì hàng đợi được gửi ngay.
+- **Phiên:** access token, refresh token và hồ sơ (`smartcattle_profile`) nằm trong SecureStore (Keychain/Keystore). Đã đăng nhập thì mở app không cần mạng; chưa từng đăng nhập hoặc đã đăng xuất thì phải có mạng. `api/client.ts` chỉ đăng xuất khi server từ chối refresh token; refresh không có trả lời (mất mạng, 5xx, 429) giữ phiên và coi như mất mạng.
+- **Tách theo tài khoản + trại:** dữ liệu màn hình và hàng đợi gắn khoá `userId:farmId`; trại khác (kể cả của cùng người) không thấy.
+- **Có mạng lại:** `ensureFreshSession()` làm mới phiên trước (token hết hạn hoặc sắp hết trong 30 s), rồi mới gửi hàng đợi; dùng chung một lần refresh với `fetchWithAuth`. Access token hết hạn khi offline không làm mất thao tác.
+- **Bị thu hồi quyền khi offline:** máy không biết cho tới khi có mạng. Khi đó server kiểm lại quyền và từ chối thao tác (không ghi gì). Lệnh gọi trại nhận 403 → app hỏi `GET /auth/me`; trại không còn ACTIVE → kết thúc phiên trên máy và xoá dữ liệu trại (refresh vẫn thành công vì tài khoản chung không bị khoá, nên không thể chỉ dựa vào refresh).
+- **Đăng xuất:** xoá dữ liệu màn hình đã lưu trên máy; hàng đợi của người đó được giữ, gửi khi chính họ đăng nhập lại.
+- **Phụ thuộc trong `sync/`:** `storage/` không phụ thuộc thư mục nào khác; `cache/`, `outbox/`, `snapshot/` dùng kiểu của `storage/types.ts`; `network/` dùng `outbox/`.
+
+- **Trợ lý AI không xếp hàng:** hỏi, soạn bản ghi và xác nhận ghi đều cần mạng; mất mạng thì khoá ô nhập, không đưa vào outbox (theo `docs/api/uc11-agent-completion.md`).
+
+### 4.5. Trợ Lý AI Cho Nhân Viên (`features/assistant/`)
+- Mở từ vòng tròn đầu bò ở Việc hôm nay: sheet nửa màn hình, kéo lên toàn màn, kéo xuống để đóng; lời chào là lời nhắc của ngày.
+- **Hỏi:** tra cứu dữ liệu trại theo quyền nhân viên (READ/ADVICE). App không hiện giá tiền dù công cụ có trả về.
+- **Ghi:** chỉ 4 bản ghi của nhân viên (chăm sóc, cho ăn, tiêm, cân). Agent soạn bản ghi → thẻ xem trước (hết hạn 10 phút) → nhân viên bấm **Xác nhận ghi** (confirm rồi execute) mới ghi vào sổ. Câu ghi được gắn ngày giờ tuyệt đối trước khi gửi ("hôm nay" → ngày cụ thể; không nói giờ thì lấy giờ hiện tại).
+- Mỗi lần gửi có `Idempotency-Key` dạng `YYYY-MM:uuid`; "Gửi lại" dùng đúng khoá cũ để server không hỏi model hai lần.
+- Hội thoại theo ngày: mở lại trong ngày thấy tiếp cuộc trò chuyện; ngày mới bắt đầu cuộc mới.
+
+### 4.6. Phân Định DTOs và UI Types
 - **Backend DTOs:** Đặt tại `src/api/*.api.ts` (ví dụ `WorkTask`, `CattleSummary`, `TicketDetail`). Đại diện chính xác cho cấu trúc dữ liệu JSON từ máy chủ Spring Boot/FastAPI.
 - **UI Types / View Models:** Đặt tại `src/features/<feature>/types/index.ts` (ví dụ `ActiveShiftTask`, `CattleStats`, `TimelineShiftItem`). Đại diện cho dữ liệu sau khi đã được biến đổi, tính toán để phù hợp với giao diện di động.
 - Tránh tạo các type trùng lặp: UI types nên kế thừa hoặc mở rộng trực tiếp từ API DTOs.
@@ -255,7 +295,7 @@ Dự án được cấu hình các bộ kiểm tra sau trong `apps/mobile-field/
 | :--- | :--- | :--- |
 | `pnpm --filter mobile-field typecheck` | `tsc --noEmit` | Kiểm tra tính đúng đắn của kiểu dữ liệu TypeScript trên toàn bộ codebase. |
 | `pnpm --filter mobile-field lint` | `expo lint` (ESLint 9) | Kiểm tra quy chuẩn cú pháp, cảnh báo React Hooks và style code. |
-| `pnpm --filter mobile-field test` | `node --test 'src/__tests__/*.test.ts'` | Chạy 73 bài kiểm thử đơn vị và tích hợp cho các tiện ích và logic nghiệp vụ. |
+| `pnpm --filter mobile-field test` | `node --test 'src/__tests__/*.test.ts'` | Chạy 200 bài kiểm thử đơn vị và tích hợp cho các tiện ích và logic nghiệp vụ. |
 | `pnpm --filter mobile-field exec expo export --platform web` | Metro Bundler (Web) | Xác minh đóng gói bundle tĩnh và tương thích định tuyến Web. |
 | `pnpm --filter mobile-field exec expo export --platform ios` | Metro Bundler (iOS) | Xác minh đóng gói JS bundle thành Hermes Bytecode cho iOS (`.hbc`). |
 | `pnpm --filter mobile-field exec expo export --platform android` | Metro Bundler (Android) | Xác minh đóng gói JS bundle thành Hermes Bytecode cho Android (`.hbc`). |
