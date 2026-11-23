@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.integration.farm;
 
+import com.smartcattle.core_service.testsupport.database.FreshPgActivity;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import com.smartcattle.core_service.testsupport.farm.FarmWorkerProfileTestFixture;
 import com.smartcattle.core_service.testsupport.farm.FarmWorkerProfileTestFixture.Actor;
@@ -73,7 +74,7 @@ class FarmWorkerProfileConcurrencyIntegrationTest extends FarmWorkerProfileTestF
                 boolean waiting = false;
                 long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8);
                 while (System.nanoTime() < deadline) {
-                    waiting = Boolean.TRUE.equals(jdbc.queryForObject("""
+                    waiting = Boolean.TRUE.equals(FreshPgActivity.queryForObject(jdbc, """
                             select exists(select 1 from pg_stat_activity where datname=current_database()
                             and wait_event_type='Lock' and query like 'SELECT id FROM farms WHERE id=%FOR UPDATE%')
                             """, Boolean.class));

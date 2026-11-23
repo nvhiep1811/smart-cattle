@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.integration.platform;
 
+import com.smartcattle.core_service.testsupport.database.FreshPgActivity;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 
 import com.smartcattle.core_service.common.exception.AppException;
@@ -92,7 +93,7 @@ class PlatformFarmStatusRevocationIntegrationTest {
                 boolean waiting = false;
                 long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
                 while (System.nanoTime() < deadline) {
-                    waiting = Boolean.TRUE.equals(jdbc.queryForObject(
+                    waiting = Boolean.TRUE.equals(FreshPgActivity.queryForObject(jdbc,
                             "SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE ?=ANY(pg_blocking_pids(pid)))", Boolean.class, pid));
                     if (waiting) break;
                     Thread.sleep(20);
@@ -154,7 +155,7 @@ class PlatformFarmStatusRevocationIntegrationTest {
     private int awaitBlockedBy(int blockerPid) throws InterruptedException {
         long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
         while (System.nanoTime() < deadline) {
-            List<Integer> waiting = jdbc.queryForList(
+            List<Integer> waiting = FreshPgActivity.queryForList(jdbc,
                     "SELECT pid FROM pg_stat_activity WHERE ?=ANY(pg_blocking_pids(pid)) ORDER BY pid", Integer.class, blockerPid);
             if (!waiting.isEmpty()) return waiting.getFirst();
             Thread.sleep(20);

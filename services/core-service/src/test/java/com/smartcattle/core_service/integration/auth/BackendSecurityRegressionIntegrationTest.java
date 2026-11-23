@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.integration.auth;
 
+import com.smartcattle.core_service.testsupport.database.FreshPgActivity;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.auth.dto.ChangePasswordRequest;
@@ -127,7 +128,7 @@ class BackendSecurityRegressionIntegrationTest {
                 long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
                 boolean blocked = false;
                 while (System.nanoTime() < deadline && !pending.get().isDone()) {
-                    blocked = Boolean.TRUE.equals(jdbc.queryForObject(
+                    blocked = Boolean.TRUE.equals(FreshPgActivity.queryForObject(jdbc,
                             "SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE ?=ANY(pg_blocking_pids(pid)))",
                             Boolean.class, blocker));
                     if (blocked) break;

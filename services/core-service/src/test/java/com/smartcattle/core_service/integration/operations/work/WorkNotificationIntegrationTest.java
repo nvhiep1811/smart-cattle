@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.integration.operations.work;
 
+import com.smartcattle.core_service.testsupport.database.FreshPgActivity;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartcattle.core_service.domain.operations.work.WorkService;
@@ -241,7 +242,7 @@ class WorkNotificationIntegrationTest {
                 long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(10);
                 boolean waiting=false;
                 while(System.nanoTime()<deadline&&!result.get().isDone()) {
-                    waiting=Boolean.TRUE.equals(jdbc.queryForObject(
+                    waiting=Boolean.TRUE.equals(FreshPgActivity.queryForObject(jdbc,
                             "select exists(select 1 from pg_stat_activity where ?=any(pg_blocking_pids(pid)))",Boolean.class,blocker));
                     if(waiting)break;
                     try {Thread.sleep(20);} catch(InterruptedException e) {Thread.currentThread().interrupt();throw new IllegalStateException(e);}

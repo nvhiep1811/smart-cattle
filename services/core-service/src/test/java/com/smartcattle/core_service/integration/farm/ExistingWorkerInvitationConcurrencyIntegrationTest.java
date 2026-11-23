@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.integration.farm;
 
+import com.smartcattle.core_service.testsupport.database.FreshPgActivity;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementUsageRepository;
 import com.smartcattle.core_service.testsupport.ai.AiMeteredAgentHttpTestDatabase;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
@@ -97,8 +98,7 @@ class ExistingWorkerInvitationConcurrencyIntegrationTest extends FarmWorkerProfi
                 jdbc.queryForObject("SELECT id FROM farms WHERE id=? FOR UPDATE", UUID.class, b.farm());
                 var future = executor.submit(() -> accept(worker, code));
                 await().atMost(Duration.ofSeconds(10)).until(() -> {
-                    jdbc.execute("SELECT pg_stat_clear_snapshot()");
-                    return Boolean.TRUE.equals(jdbc.queryForObject("""
+                    return Boolean.TRUE.equals(FreshPgActivity.queryForObject(jdbc, """
                             SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database()
                                 AND wait_event_type='Lock' AND ?=ANY(pg_blocking_pids(pid)))
                             """, Boolean.class, blocker));

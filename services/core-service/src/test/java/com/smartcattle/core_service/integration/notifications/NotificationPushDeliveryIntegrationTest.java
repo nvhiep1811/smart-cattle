@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.integration.notifications;
 
+import com.smartcattle.core_service.testsupport.database.FreshPgActivity;
 import com.smartcattle.core_service.domain.auth.api.AuthenticationOrigin;
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.notifications.api.WorkNotifications;
@@ -166,7 +167,7 @@ class NotificationPushDeliveryIntegrationTest {
                 pending.set(executor.submit(delivery::dispatchBatch));
                 long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10); boolean blocked = false;
                 while (System.nanoTime() < deadline && !pending.get().isDone()) {
-                    blocked = Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE ?=ANY(pg_blocking_pids(pid)))", Boolean.class, blocker));
+                    blocked = Boolean.TRUE.equals(FreshPgActivity.queryForObject(jdbc, "SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE ?=ANY(pg_blocking_pids(pid)))", Boolean.class, blocker));
                     if (blocked) break;
                     try { Thread.sleep(20); } catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); throw new IllegalStateException(interrupted); }
                 }
@@ -323,7 +324,7 @@ class NotificationPushDeliveryIntegrationTest {
                 pending.set(executor.submit(delivery::dispatchBatch));
                 long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10); boolean blocked = false;
                 while (System.nanoTime() < deadline && !pending.get().isDone()) {
-                    blocked = Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE ?=ANY(pg_blocking_pids(pid)))", Boolean.class, blocker));
+                    blocked = Boolean.TRUE.equals(FreshPgActivity.queryForObject(jdbc, "SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE ?=ANY(pg_blocking_pids(pid)))", Boolean.class, blocker));
                     if (blocked) break;
                     try { Thread.sleep(20); } catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); throw new IllegalStateException(interrupted); }
                 }

@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.integration.farm;
 
+import com.smartcattle.core_service.testsupport.database.FreshPgActivity;
 import com.smartcattle.core_service.domain.auth.dto.AuthResponse;
 import com.smartcattle.core_service.domain.auth.api.AuthWorkerAccounts;
 import com.smartcattle.core_service.domain.auth.dto.ChangePasswordRequest;
@@ -85,8 +86,7 @@ class MembershipSessionIsolationIntegrationTest extends FarmWorkerProfileTestFix
                     }
                 });
                 await().atMost(Duration.ofSeconds(10)).until(() -> {
-                    jdbc.execute("SELECT pg_stat_clear_snapshot()");
-                    return Boolean.TRUE.equals(jdbc.queryForObject("""
+                    return Boolean.TRUE.equals(FreshPgActivity.queryForObject(jdbc, """
                             SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database()
                                 AND wait_event_type='Lock' AND ?=ANY(pg_blocking_pids(pid)))
                             """, Boolean.class, blocker));

@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.integration.mcp;
 
+import com.smartcattle.core_service.testsupport.database.FreshPgActivity;
 import com.smartcattle.core_service.testsupport.ai.AiMeteredAgentHttpTestDatabase;
 import com.smartcattle.core_service.testsupport.ai.AiMeteredAgentHttpTestDatabase.Actor;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
@@ -510,9 +511,7 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
     private void awaitFarmWait(Future<?> operation) {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8);
         while (System.nanoTime() < deadline && !operation.isDone()) {
-            // pg_stat_activity caches its statistics snapshot inside the observer transaction.
-            jdbc.execute("SELECT pg_stat_clear_snapshot()");
-            Long waiting = jdbc.queryForObject("""
+            Long waiting = FreshPgActivity.queryForObject(jdbc, """
                     SELECT count(*) FROM pg_stat_activity WHERE datname=current_database()
                     AND wait_event_type='Lock' AND query LIKE 'SELECT f.id FROM farms f WHERE%'
                     """, Long.class);
@@ -996,7 +995,7 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
                     .param(browser.csrf().getParameterName(), browser.csrf().getToken())).andReturn().getResponse().getStatus());
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8); boolean executing = false;
             while (System.nanoTime() < deadline && !decision.isDone()) {
-                Long sleeping = jdbc.queryForObject("""
+                Long sleeping = FreshPgActivity.queryForObject(jdbc, """
                         SELECT count(*) FROM pg_stat_activity WHERE datname=current_database()
                         AND wait_event='PgSleep' AND lower(query) LIKE 'insert into care_schedules%'
                         """, Long.class);

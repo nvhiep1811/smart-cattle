@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.integration.farm;
 
+import com.smartcattle.core_service.testsupport.database.FreshPgActivity;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import com.smartcattle.core_service.testsupport.farm.MultiFarmTestFixture;
 import com.smartcattle.core_service.testsupport.farm.MultiFarmTestFixture.Actor;
@@ -117,7 +118,7 @@ class MultiFarmCreationConcurrencyIntegrationTest extends MultiFarmTestFixture {
     private void awaitBlocked(int minimum) throws Exception {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
         while (System.nanoTime() < deadline) {
-            int count = jdbc.queryForObject("""
+            int count = FreshPgActivity.queryForObject(jdbc, """
                     SELECT count(*) FROM pg_stat_activity WHERE usename=current_user
                     AND datname=current_database() AND wait_event_type='Lock'
                     """, Integer.class);

@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.integration.support;
 
+import com.smartcattle.core_service.testsupport.database.FreshPgActivity;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.auth.entity.PlatformRole;
@@ -147,7 +148,7 @@ class SupportAdminRevocationIntegrationTest {
     private void awaitLock(int blocker, Future<?> work) {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
         while (System.nanoTime() < deadline && !work.isDone()) {
-            if (Boolean.TRUE.equals(jdbc.queryForObject(
+            if (Boolean.TRUE.equals(FreshPgActivity.queryForObject(jdbc,
                     "SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE ?=ANY(pg_blocking_pids(pid)))", Boolean.class, blocker))) return;
             try { Thread.sleep(20); }
             catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); throw new IllegalStateException(interrupted); }

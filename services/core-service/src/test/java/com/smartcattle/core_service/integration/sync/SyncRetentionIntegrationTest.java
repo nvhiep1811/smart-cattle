@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.integration.sync;
 
+import com.smartcattle.core_service.testsupport.database.FreshPgActivity;
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
 import com.smartcattle.core_service.domain.sync.retention.SyncRetentionService;
@@ -485,7 +486,7 @@ class SyncRetentionIntegrationTest {
             boolean waiting = false;
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
             while (!waiting && System.nanoTime() < deadline) {
-                waiting = Boolean.TRUE.equals(jdbc.queryForObject("""
+                waiting = Boolean.TRUE.equals(FreshPgActivity.queryForObject(jdbc, """
                         SELECT exists(SELECT 1 FROM pg_stat_activity WHERE datname=current_database()
                             AND wait_event_type='Lock' AND ?=any(pg_blocking_pids(pid)))
                         """, Boolean.class, cleanupPid.get()));

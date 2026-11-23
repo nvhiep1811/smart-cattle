@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.integration.farm;
 
+import com.smartcattle.core_service.testsupport.database.FreshPgActivity;
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
 import com.smartcattle.core_service.domain.auth.service.JwtService;
@@ -74,7 +75,7 @@ class AccountFarmCreationConcurrencyIntegrationTest {
                 long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
                 boolean blocked = false;
                 while (System.nanoTime() < deadline) {
-                    if (jdbc.queryForObject("""
+                    if (FreshPgActivity.queryForObject(jdbc, """
                             SELECT count(*) FROM pg_stat_activity WHERE datname=current_database()
                                 AND usename=current_user AND wait_event_type='Lock'
                             """, Integer.class) > 0) { blocked = true; break; }

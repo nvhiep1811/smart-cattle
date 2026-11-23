@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.integration.agent;
 
+import com.smartcattle.core_service.testsupport.database.FreshPgActivity;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import com.smartcattle.core_service.testsupport.proposal.DelegatedProposalTestDatabase;
 import com.smartcattle.core_service.testsupport.proposal.DelegatedProposalTestDatabase.Worker;
@@ -130,7 +131,7 @@ class AgentDelegatedDraftIntegrationTest extends DelegatedProposalTestDatabase {
                 assertThat(entering.await(10, TimeUnit.SECONDS)).isTrue();
                 long until = System.nanoTime() + Duration.ofSeconds(3).toNanos(); boolean waiting = false;
                 while (System.nanoTime() < until) {
-                    waiting = Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE application_name=? AND wait_event_type='Lock')", Boolean.class, marker));
+                    waiting = Boolean.TRUE.equals(FreshPgActivity.queryForObject(jdbc, "SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE application_name=? AND wait_event_type='Lock')", Boolean.class, marker));
                     if (waiting) break;
                     Thread.sleep(20);
                 }

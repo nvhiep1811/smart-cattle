@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.integration.auth;
 
+import com.smartcattle.core_service.testsupport.database.FreshPgActivity;
 import com.smartcattle.core_service.common.exception.*;
 import com.smartcattle.core_service.domain.auth.dto.AuthResponse;
 import com.smartcattle.core_service.domain.auth.dto.RefreshTokenRequest;
@@ -247,7 +248,7 @@ class RefreshRotationIntegrationTest {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
         boolean waiting = false;
         while (!waiting && System.nanoTime() < deadline) {
-            waiting = Boolean.TRUE.equals(jdbc.queryForObject("""
+            waiting = Boolean.TRUE.equals(FreshPgActivity.queryForObject(jdbc, """
                     select exists (
                         select 1 from pg_stat_activity
                         where datname=current_database()

@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.integration.sync;
 
+import com.smartcattle.core_service.testsupport.database.FreshPgActivity;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -306,7 +307,7 @@ class SyncBootstrapIntegrationTest {
             boolean waiting = false;
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
             while (!waiting && System.nanoTime() < deadline) {
-                waiting = Boolean.TRUE.equals(jdbc.queryForObject("""
+                waiting = Boolean.TRUE.equals(FreshPgActivity.queryForObject(jdbc, """
                         SELECT exists(SELECT 1 FROM pg_stat_activity WHERE datname=current_database()
                             AND wait_event_type='Lock' AND ?=any(pg_blocking_pids(pid)))
                         """, Boolean.class, holderPid.get()));

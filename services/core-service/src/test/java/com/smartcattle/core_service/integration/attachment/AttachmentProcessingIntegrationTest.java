@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.integration.attachment;
 
+import com.smartcattle.core_service.testsupport.database.FreshPgActivity;
 import com.smartcattle.core_service.testsupport.attachment.AttachmentProcessingFixtures;
 import com.smartcattle.core_service.testsupport.attachment.AttachmentProcessingFixtures.FixtureScanner;
 import com.smartcattle.core_service.testsupport.attachment.AttachmentProcessingFixtures.FixtureValidation;
@@ -135,7 +136,7 @@ class AttachmentProcessingIntegrationTest extends AttachmentStorageFixture {
                     Instant expiry=Instant.now().plusMillis(1500);
                     jdbc.update("UPDATE attachments SET expires_at=? WHERE id=?",Timestamp.from(expiry),id);
                     locked.countDown();
-                    await().atMost(Duration.ofSeconds(3)).until(()->Boolean.TRUE.equals(jdbc.queryForObject(
+                    await().atMost(Duration.ofSeconds(3)).until(()->Boolean.TRUE.equals(FreshPgActivity.queryForObject(jdbc,
                             "SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' "
                                     +"AND query LIKE 'SELECT id FROM farms WHERE id=% FOR UPDATE')",Boolean.class)));
                     assertThat(Instant.now()).isBefore(expiry); // Prove finalize entered before TTL, then crossed it while blocked.

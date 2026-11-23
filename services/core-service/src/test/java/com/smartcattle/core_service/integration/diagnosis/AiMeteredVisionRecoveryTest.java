@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.integration.diagnosis;
 
+import com.smartcattle.core_service.testsupport.database.FreshPgActivity;
 import com.smartcattle.core_service.testsupport.ai.AiUsageTestDatabase;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -293,7 +294,7 @@ class AiMeteredVisionRecoveryTest extends AiUsageTestDatabase {
     private void awaitOwnedSqlWait(int blocker) throws InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
         while (System.nanoTime() < deadline) {
-            if (Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM pg_stat_activity "
+            if (Boolean.TRUE.equals(FreshPgActivity.queryForObject(jdbc, "SELECT EXISTS (SELECT 1 FROM pg_stat_activity "
                     + "WHERE datname=current_database() AND ?=ANY(pg_blocking_pids(pid)))", Boolean.class, blocker))) return;
             Thread.sleep(20);
         }

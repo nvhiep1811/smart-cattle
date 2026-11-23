@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.domain.subscription.upgrade;
 
+import com.smartcattle.core_service.testsupport.database.FreshPgActivity;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
@@ -475,7 +476,7 @@ class ImmediateCreditUpgradeIntegrationTest {
             try {
                 long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(3); boolean blocked=false;
                 while (System.nanoTime()<deadline && !command.isDone()) {
-                    blocked=Boolean.TRUE.equals(jdbc.queryForObject("""
+                    blocked=Boolean.TRUE.equals(FreshPgActivity.queryForObject(jdbc, """
                             SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database()
                               AND wait_event_type='Lock' AND ?=ANY(pg_blocking_pids(pid))
                               AND query ILIKE '%INSERT INTO subscription_orders%')

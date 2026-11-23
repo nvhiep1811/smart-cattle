@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.integration.support;
 
+import com.smartcattle.core_service.testsupport.database.FreshPgActivity;
 import com.smartcattle.core_service.domain.support.repository.SupportTicketWorkflowRepository;
 import com.smartcattle.core_service.testsupport.ai.AiUsageTestDatabase;
 import java.sql.Connection;
@@ -54,7 +55,7 @@ class SupportAutoCloseLockOrderIntegrationTest extends AiUsageTestDatabase {
                 while (!job.isDone()) {
                     // A successful SKIP LOCKED job may close its connection between
                     // isDone() and this query; an absent PID is not a test failure.
-                    var waits = jdbc.queryForList("SELECT wait_event_type FROM pg_stat_activity WHERE pid=?", String.class, pid);
+                    var waits = FreshPgActivity.queryForList(jdbc, "SELECT wait_event_type FROM pg_stat_activity WHERE pid=?", String.class, pid);
                     if (waits.contains("Lock") || job.isDone()) break;
                     assertThat(System.nanoTime()).as("Auto-close must reach a lock or finish").isLessThan(deadline);
                     Thread.sleep(10);

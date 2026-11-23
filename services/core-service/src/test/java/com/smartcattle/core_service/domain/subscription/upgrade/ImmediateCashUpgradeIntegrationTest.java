@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.domain.subscription.upgrade;
 
+import com.smartcattle.core_service.testsupport.database.FreshPgActivity;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.auth.entity.User;
@@ -523,8 +524,7 @@ class ImmediateCashUpgradeIntegrationTest {
     private boolean awaitBlockedWriter(int blockingPid, Future<?> writer) {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         while (System.nanoTime() < deadline && !writer.isDone()) {
-            jdbc.execute("SELECT pg_stat_clear_snapshot()");
-            if (Boolean.TRUE.equals(jdbc.queryForObject("""
+            if (Boolean.TRUE.equals(FreshPgActivity.queryForObject(jdbc, """
                     SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database()
                       AND wait_event_type='Lock' AND ?=ANY(pg_blocking_pids(pid)))
                     """, Boolean.class, blockingPid))) return true;
@@ -665,8 +665,7 @@ class ImmediateCashUpgradeIntegrationTest {
         long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(3);
         while (System.nanoTime()<deadline && !worker.isDone()) {
             // This polling connection is inside the blocker transaction; do not reuse its first activity snapshot.
-            jdbc.execute("SELECT pg_stat_clear_snapshot()");
-            if (Boolean.TRUE.equals(jdbc.queryForObject("""
+            if (Boolean.TRUE.equals(FreshPgActivity.queryForObject(jdbc, """
                     SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database()
                       AND wait_event_type='Lock' AND ?=ANY(pg_blocking_pids(pid))
                       AND (query ILIKE '%FROM subscription_upgrade_quotes q%' OR query ILIKE '%UPDATE subscription_orders%'
@@ -770,7 +769,7 @@ class ImmediateCashUpgradeIntegrationTest {
     private boolean awaitApplicationWriter(int pid,Future<?> worker) throws Exception {
         long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(3);
         while (System.nanoTime()<deadline && !worker.isDone()) {
-            if (Boolean.TRUE.equals(jdbc.queryForObject("""
+            if (Boolean.TRUE.equals(FreshPgActivity.queryForObject(jdbc, """
                     SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database()
                       AND wait_event_type='Lock' AND ?=ANY(pg_blocking_pids(pid))
                       AND query ILIKE '%INSERT INTO subscription_upgrade_applications%')

@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.integration.subscription;
 
+import com.smartcattle.core_service.testsupport.database.FreshPgActivity;
 import com.smartcattle.core_service.testsupport.subscription.EntitlementTestFixtures;
 
 import com.smartcattle.core_service.common.exception.AppException;
@@ -198,7 +199,7 @@ class SubscriptionAdmissionRaceIntegrationTest {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
         boolean blocked = false;
         while (System.nanoTime() < deadline && !pending.isDone()) {
-            blocked = Boolean.TRUE.equals(jdbc.queryForObject(
+            blocked = Boolean.TRUE.equals(FreshPgActivity.queryForObject(jdbc,
                     "SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE ?=ANY(pg_blocking_pids(pid)))",
                     Boolean.class, blocker));
             if (blocked) break;

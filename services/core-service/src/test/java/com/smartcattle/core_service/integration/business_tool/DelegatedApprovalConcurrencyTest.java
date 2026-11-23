@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.integration.business_tool;
 
+import com.smartcattle.core_service.testsupport.database.FreshPgActivity;
 
 import com.smartcattle.core_service.testsupport.ai.AiMeteredAgentHttpTestDatabase.Actor;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
@@ -155,7 +156,7 @@ class DelegatedApprovalConcurrencyTest extends DelegatedProposalTestDatabase {
                 assertThat(entering.await(10, TimeUnit.SECONDS)).isTrue();
                 long until = System.nanoTime() + Duration.ofSeconds(3).toNanos(); boolean observed = false;
                 while (System.nanoTime() < until) {
-                    observed = Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND application_name=? AND wait_event_type='Lock')", Boolean.class, marker));
+                    observed = Boolean.TRUE.equals(FreshPgActivity.queryForObject(jdbc, "SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND application_name=? AND wait_event_type='Lock')", Boolean.class, marker));
                     if (observed) break;
                     Thread.yield();
                 }

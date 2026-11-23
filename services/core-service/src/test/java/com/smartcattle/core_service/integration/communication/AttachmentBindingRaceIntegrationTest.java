@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.integration.communication;
 
+import com.smartcattle.core_service.testsupport.database.FreshPgActivity;
 import com.smartcattle.core_service.domain.communication.dto.FarmChatDtos.MessageRequest;
 import java.sql.Timestamp;
 import java.time.Duration;
@@ -33,7 +34,7 @@ class AttachmentBindingRaceIntegrationTest extends FarmChatAttachmentFixture {
             assertThat(bound.await(5,TimeUnit.SECONDS)).isTrue();
             await().atMost(Duration.ofSeconds(3)).until(()->Instant.now().isAfter(expiry));
             var cleanup=pool.submit(()->recovery.runOnce(Instant.now()));
-            await().atMost(Duration.ofSeconds(5)).until(()->Boolean.TRUE.equals(jdbc.queryForObject(
+            await().atMost(Duration.ofSeconds(5)).until(()->Boolean.TRUE.equals(FreshPgActivity.queryForObject(jdbc,
                     "SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND ?=ANY(pg_blocking_pids(pid)))",
                     Boolean.class,holder.get())));
             release.countDown();

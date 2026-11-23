@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.integration.agent;
 
+import com.smartcattle.core_service.testsupport.database.FreshPgActivity;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import com.smartcattle.core_service.testsupport.proposal.DelegatedProposalTestDatabase;
 
@@ -105,7 +106,7 @@ class AgentSelfCompletionFenceIntegrationTest extends DelegatedProposalTestDatab
                 }
                 returnProvider.countDown(); boolean waiting = false; long deadline = System.nanoTime() + Duration.ofSeconds(3).toNanos();
                 while (System.nanoTime() < deadline) {
-                    waiting = Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE ?=ANY(pg_blocking_pids(pid)))", Boolean.class, blockerPid));
+                    waiting = Boolean.TRUE.equals(FreshPgActivity.queryForObject(jdbc, "SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE ?=ANY(pg_blocking_pids(pid)))", Boolean.class, blockerPid));
                     if (waiting) break; Thread.sleep(20);
                 }
                 assertThat(waiting).as("result completion actually waited behind the uncommitted authority change").isTrue();

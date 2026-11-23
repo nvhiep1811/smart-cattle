@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.integration.subscription;
 
+import com.smartcattle.core_service.testsupport.database.FreshPgActivity;
 import com.smartcattle.core_service.testsupport.ai.AiUsageTestDatabase;
 
 import com.smartcattle.core_service.common.exception.AppException;
@@ -88,7 +89,7 @@ class AiUsageAdmissionClockIntegrationTest extends AiUsageTestDatabase {
                 long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
                 boolean blocked = false;
                 do {
-                    blocked = Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM pg_stat_activity "
+                    blocked = Boolean.TRUE.equals(FreshPgActivity.queryForObject(jdbc, "SELECT EXISTS(SELECT 1 FROM pg_stat_activity "
                             + "WHERE wait_event_type='Lock' AND ? = ANY(pg_blocking_pids(pid)))", Boolean.class, blockerPid));
                     if (blocked || admission.isDone()) break;
                 } while (System.nanoTime() < end);

@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.integration.cattle;
 
+import com.smartcattle.core_service.testsupport.database.FreshPgActivity;
 import com.smartcattle.core_service.integration.cattle.GrowthCorrectionTestFixture.Actor;
 
 import java.util.List;
@@ -77,7 +78,7 @@ class GrowthCorrectionConcurrencyIntegrationTest extends GrowthCorrectionTestFix
                 long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(8);
                 boolean blocked=false;
                 while(System.nanoTime()<deadline) {
-                    blocked=Boolean.TRUE.equals(jdbc.queryForObject("""
+                    blocked=Boolean.TRUE.equals(FreshPgActivity.queryForObject(jdbc, """
                             select exists(select 1 from pg_stat_activity where datname=current_database()
                             and wait_event_type='Lock' and query like 'SELECT id FROM farms WHERE id=%FOR UPDATE%')
                             """,Boolean.class));

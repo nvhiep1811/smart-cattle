@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.integration.notifications;
 
+import com.smartcattle.core_service.testsupport.database.FreshPgActivity;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -240,7 +241,7 @@ class NotificationInstallationIntegrationTest {
                         .andReturn().getResponse().getStatus()));
                 long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10); boolean blocked = false;
                 while (System.nanoTime() < deadline && !pending.get().isDone()) {
-                    blocked = Boolean.TRUE.equals(jdbc.queryForObject(
+                    blocked = Boolean.TRUE.equals(FreshPgActivity.queryForObject(jdbc,
                             "SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE ?=ANY(pg_blocking_pids(pid)))", Boolean.class, blocker));
                     if (blocked) break;
                     try { Thread.sleep(20); } catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); throw new IllegalStateException(interrupted); }
@@ -265,7 +266,7 @@ class NotificationInstallationIntegrationTest {
                         .andReturn().getResponse().getStatus()));
                 long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10); boolean blocked = false;
                 while (System.nanoTime() < deadline && !pending.get().isDone()) {
-                    blocked = Boolean.TRUE.equals(jdbc.queryForObject(
+                    blocked = Boolean.TRUE.equals(FreshPgActivity.queryForObject(jdbc,
                             "SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE ?=ANY(pg_blocking_pids(pid)))", Boolean.class, blocker));
                     if (blocked) break;
                     try { Thread.sleep(20); } catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); throw new IllegalStateException(interrupted); }

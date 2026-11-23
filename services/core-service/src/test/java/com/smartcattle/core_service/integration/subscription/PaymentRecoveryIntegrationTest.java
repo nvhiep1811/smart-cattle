@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.integration.subscription;
 
+import com.smartcattle.core_service.testsupport.database.FreshPgActivity;
 import com.smartcattle.core_service.testsupport.subscription.EntitlementTestFixtures;
 
 import com.smartcattle.core_service.domain.auth.entity.User;
@@ -469,8 +470,7 @@ class PaymentRecoveryIntegrationTest {
     private void awaitFinancialLock(int blocker, Future<?> request) {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8);
         while (System.nanoTime() < deadline && !request.isDone()) {
-            jdbc.execute("SELECT pg_stat_clear_snapshot()");
-            if (Boolean.TRUE.equals(jdbc.queryForObject("""
+            if (Boolean.TRUE.equals(FreshPgActivity.queryForObject(jdbc, """
                     SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database()
                         AND wait_event_type='Lock' AND ?=ANY(pg_blocking_pids(pid)))
                     """, Boolean.class, blocker))) return;

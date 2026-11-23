@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.integration.subscription;
 
+import com.smartcattle.core_service.testsupport.database.FreshPgActivity;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartcattle.core_service.domain.auth.api.AuthenticationOrigin;
 import com.smartcattle.core_service.domain.auth.entity.PlatformRole;
@@ -212,8 +213,7 @@ class ServicePlanAuthorityRevocationIntegrationTest {
     private void awaitLock(int blocker, Future<?> work, boolean planLock) {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8);
         while (System.nanoTime() < deadline && !work.isDone()) {
-            jdbc.execute("SELECT pg_stat_clear_snapshot()");
-            boolean waiting = Boolean.TRUE.equals(jdbc.queryForObject("""
+            boolean waiting = Boolean.TRUE.equals(FreshPgActivity.queryForObject(jdbc, """
                     SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database()
                         AND wait_event_type='Lock' AND ?=ANY(pg_blocking_pids(pid))
                         AND (?=false OR query ILIKE '%service_plans%'))
