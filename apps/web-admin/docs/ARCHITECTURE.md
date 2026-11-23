@@ -5,6 +5,17 @@
 > **Công nghệ**: React 19, TypeScript, Vite, TailwindCSS, React Router v7, Lucide Icons
 
 ---
+Mật khẩu chung của các tài khoản demo trên dev là SmartCattleDev!2026.
+
+Tài khoản	Vai trò	Đăng nhập tại
+demo.admin	Super Admin	http://admin.localhost:5174/login
+demo.owner	Chủ trại (Trang trại Đồng Xanh)	http://localhost:5174/login
+demo.worker1	Nhân viên	App hiện trường
+demo.worker2	Nhân viên	App hiện trường
+Hai cổng 5174 ở trên là bản đang chạy code mới.
+
+
+
 
 ## 📑 MỤC LỤC
 
