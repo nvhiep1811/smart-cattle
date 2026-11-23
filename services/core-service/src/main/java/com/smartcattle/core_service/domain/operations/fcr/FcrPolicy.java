@@ -16,8 +16,21 @@ public class FcrPolicy {
         NO_CATTLE, MISSING_BOUNDARY_WEIGHT, NON_POSITIVE_GAIN, INCOMPATIBLE_FEED_UNIT,
         INCOMPLETE_SCHEDULE_OCCURRENCES
     }
+    /** How an animal's time in the lot ended inside the period; NONE when it stayed to the end. */
+    public enum Exit { NONE, SOLD, EXITED, MOVED }
+    /**
+     * One animal's in-weight and out-weight for the period. {@code from} is the period start, or the moment it joined
+     * the lot inside the period ({@code joined}); {@code to} is the period end, or the moment it was sold, died or was
+     * culled, or moved to another lot ({@code exit}). A death or cull with no weighing since it joined counts as no
+     * gain ({@code weighedAtExit=false}): its feed was eaten, so it stays in the ratio.
+     */
     public record WeightBoundary(UUID cattleId,LocalDateTime from,BigDecimal fromKg,
-                                 LocalDateTime to,BigDecimal toKg) {}
+                                 LocalDateTime to,BigDecimal toKg,
+                                 boolean joined,Exit exit,boolean weighedAtExit) {
+        public WeightBoundary(UUID cattleId,LocalDateTime from,BigDecimal fromKg,LocalDateTime to,BigDecimal toKg) {
+            this(cattleId,from,fromKg,to,toKg,false,Exit.NONE,true);
+        }
+    }
     public record FeedAmount(BigDecimal quantityKg) {}
     public record Evidence(boolean feedConfirmed,boolean membershipKnown,boolean membershipChanged,
                            boolean occurrencesComplete,List<WeightBoundary> boundaries,List<FeedAmount> feed) {}
@@ -43,7 +56,10 @@ public class FcrPolicy {
         for(var sample:boundaries) {
             if(sample.cattleId()==null||!seen.add(sample.cattleId()))
                 throw new IllegalArgumentException("Each cattle must have exactly one boundary pair");
-            if(!from.equals(sample.from())||!to.equals(sample.to())||sample.fromKg()==null||sample.toKg()==null) {
+            // An animal's own span must lie inside the period: it may join late or leave early, never reach outside.
+            boolean inside=sample.from()!=null&&sample.to()!=null&&!sample.from().isBefore(from)
+                    &&!sample.to().isAfter(to)&&!sample.to().isBefore(sample.from());
+            if(!inside||sample.fromKg()==null||sample.toKg()==null) {
                 missing=true;
             } else {
                 if(sample.fromKg().signum()<=0||sample.toKg().signum()<=0)

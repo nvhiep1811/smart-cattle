@@ -1,6 +1,7 @@
 package com.smartcattle.core_service.integration.operations.acceptance;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -61,116 +62,237 @@ class FeedCheckIntegrationTest {
     @BeforeEach void reset() { storage.reset(); scanner.reset(); validation.unavailable = false; }
 
     @Test
-    void anHonestFeedingPassesAndLeavesItsOpenBagInTheBarn() throws Exception {
-        Actor a = owner();
-        Actor mai = worker(a);
-        // 5 head x 5 kg = 25 kg: one bag.
-        var lot = lotFedFromPlan(a, 5);
-        String task = assign(a, mai, lot.id(), "06:00");
-
-        start(a, task);
-        // The worker sees the ration in bags.
-        assertThat(call(as(get("/work-task-specs?taskIds=" + task), mai), null, 200).get(0).path("rationBags").decimalValue())
-                .isEqualByComparingTo("1");
-        evidence(mai, task, 0, 2);
-        UUID before = photo(mai, task, 0x336633);
-        bind(mai, task, 1, before);
-        evidence(mai, task, 2, 1);
-        bind(mai, task, 3, photo(mai, task, 0x88aa44));
-        // The trough before was photographed five minutes earlier.
-        jdbc.update("update attachments set created_at=created_at - interval '5 minutes' where id=?", before);
-
-        JsonNode in = call(write(post("/work-tasks/" + task + "/hand-in"), mai), null, 200);
-        assertThat(in.at("/review/state").asText()).isEqualTo("ACCEPTED");
-        assertThat(in.has("checks")).isFalse();
-        assertThat(jdbc.queryForObject("select open_bags from barn_feed_bags where farm_id=? and barn_id=?", BigDecimal.class,
-                a.farm(), lot.barn())).isEqualByComparingTo("1");
-        JsonNode done = call(as(get("/work-task-reviews?state=ACCEPTED"), a), null, 200).get(0);
-        assertThat(done.path("suspect").asBoolean()).isFalse();
-        assertThat(done.path("checks").findValuesAsText("result")).containsOnly("PASS");
-        assertThat(done.path("checks").findValuesAsText("key")).containsExactly("BAGS", "RATION", "PHOTO_REUSE", "PACE");
-        // The feeding is in the lot's feed log (25 kg of a feed counted in kg), which draws the store down.
-        var log = jdbc.queryForMap("select quantity, quantity_kg, production_batch_id, status from daily_feed_logs where farm_id=?", a.farm());
-        assertThat((BigDecimal) log.get("quantity")).isEqualByComparingTo("25");
-        assertThat(log.get("production_batch_id")).isEqualTo(lot.id());
-        assertThat(log.get("status")).isEqualTo("ACTIVE");
+    void theOldOpenBagsCountIsGone() {
+        // Feeding counts whole bags poured, checked against the ration; open bags left in a barn are not kept any more.
+        assertThat(exists("barn_feed_bags")).isFalse();
+        assertThat(exists("lot_feed_troughs")).isTrue();
     }
 
     @Test
-    void pouringOffTheRationNeedsAReasonTheOwnerReads() throws Exception {
+    void anHonestFeedingOfTheSuggestedBagsIsAcceptedAtOnceAndDrawsTheStore() throws Exception {
+        Actor a = owner();
+        Actor mai = worker(a);
+        // 5 head x a bag each: five bags.
+        var lot = lotFedFromPlan(a, 5);
+        String task = assign(a, mai, lot.id(), "06:00");
+        start(a, task);
+        JsonNode spec = call(as(get("/work-task-specs?taskIds=" + task), mai), null, 200).get(0);
+        assertThat(spec.path("rationBags").decimalValue()).isEqualByComparingTo("5");
+        assertThat(spec.path("evidence").findValuesAsText("kind")).containsExactly("cam", "trough", "num", "cam");
+        feed(mai, task, "EMPTY", 5, 0x336633, 0x88aa44);
+
+        JsonNode in = call(write(post("/work-tasks/" + task + "/hand-in"), mai), null, 200);
+        assertThat(in.at("/review/state").asText()).isEqualTo("ACCEPTED");
+        JsonNode done = call(as(get("/work-task-reviews?state=ACCEPTED"), a), null, 200).get(0);
+        assertThat(done.path("checks").findValuesAsText("key")).containsExactly("RATION", "PHOTO_REUSE");
+        assertThat(done.path("checks").findValuesAsText("result")).containsOnly("PASS");
+        // Five bags of a feed counted in bags into the lot's feed log, which draws the store down.
+        var log = jdbc.queryForMap("select quantity, production_batch_id, status from daily_feed_logs where farm_id=?", a.farm());
+        assertThat((BigDecimal) log.get("quantity")).isEqualByComparingTo("5");
+        assertThat(log.get("production_batch_id")).isEqualTo(lot.id());
+    }
+
+    @Test
+    void pouringOtherThanSuggestedNeedsAReasonAndWaitsForTheOwner() throws Exception {
         Actor a = owner();
         Actor mai = worker(a);
         var lot = lotFedFromPlan(a, 5);
         String task = assign(a, mai, lot.id(), "06:00");
-
         start(a, task);
-        evidence(mai, task, 0, 2);
-        UUID before = photo(mai, task, 0x336633);
-        bind(mai, task, 1, before);
-        evidence(mai, task, 2, 1.5);
-        bind(mai, task, 3, photo(mai, task, 0x88aa44));
-        jdbc.update("update attachments set created_at=created_at - interval '5 minutes' where id=?", before);
+        feed(mai, task, "LEFT", 6, 0x336633, 0x88aa44);
 
         call(write(post("/work-tasks/" + task + "/hand-in"), mai), null, 400);
-        JsonNode in = call(write(post("/work-tasks/" + task + "/hand-in"), mai), Map.of("note", "Thêm nửa bao cho bê yếu"), 200);
+        JsonNode in = call(write(post("/work-tasks/" + task + "/hand-in"), mai), Map.of("note", "Thêm một bao cho bê yếu"), 200);
         assertThat(in.at("/review/state").asText()).isEqualTo("SUBMITTED");
         JsonNode waiting = call(as(get("/work-task-reviews?state=SUBMITTED"), a), null, 200).get(0);
         assertThat(waiting.path("suspect").asBoolean()).isFalse();
-        JsonNode ration = waiting.path("checks").get(1);
+        JsonNode ration = waiting.path("checks").get(0);
         assertThat(ration.path("result").asText()).isEqualTo("WARN");
-        assertThat(ration.path("detail").asText()).contains("Thêm nửa bao cho bê yếu");
+        assertThat(ration.path("detail").asText()).contains("Đổ 6 bao, gợi ý 5 bao").contains("Thêm một bao cho bê yếu");
         // Nothing in the feed log until the owner accepts.
         assertThat(jdbc.queryForObject("select count(*) from daily_feed_logs where farm_id=?", Integer.class, a.farm())).isZero();
         call(write(post("/work-tasks/" + task + "/review"), a), Map.of("decision", "ACCEPT"), 200);
         assertThat(jdbc.queryForObject("select quantity from daily_feed_logs where farm_id=?", BigDecimal.class, a.farm()))
-                .isEqualByComparingTo("37.5");
+                .isEqualByComparingTo("6");
     }
 
     @Test
-    void aFeedingThatCannotAddUpIsSuspectAndTheOwnerIsToldAtOnce() throws Exception {
+    void theSamePhotoTwiceIsSuspectAndTheOwnerIsToldAtOnce() throws Exception {
         Actor a = owner();
         Actor mai = worker(a);
         var lot = lotFedFromPlan(a, 5);
         String task = assign(a, mai, lot.id(), "06:00");
-
         start(a, task);
-        // Nothing taken from the store and none open in the barn, yet two bags poured, with the same photo twice
-        // within seconds.
-        evidence(mai, task, 0, 0);
-        bind(mai, task, 1, photo(mai, task, 0x336633));
-        evidence(mai, task, 2, 2);
-        bind(mai, task, 3, photo(mai, task, 0x336633));
+        feed(mai, task, "EMPTY", 5, 0x336633, 0x336633);
 
-        JsonNode in = call(write(post("/work-tasks/" + task + "/hand-in"), mai), Map.of("note", "Bò ăn mạnh"), 200);
+        JsonNode in = call(write(post("/work-tasks/" + task + "/hand-in"), mai), null, 200);
         assertThat(in.at("/review/state").asText()).isEqualTo("SUBMITTED");
         JsonNode waiting = call(as(get("/work-task-reviews?state=SUBMITTED"), a), null, 200).get(0);
         assertThat(waiting.path("suspect").asBoolean()).isTrue();
-        assertThat(waiting.path("checks").findValuesAsText("result")).containsExactly("FAIL", "FAIL", "FAIL", "FAIL");
+        assertThat(waiting.path("checks").findValuesAsText("result")).containsExactly("PASS", "FAIL");
         assertThat(jdbc.queryForObject("""
                 select count(*) from notifications where farm_id=? and recipient_user_id=? and priority='HIGH' and title like 'Nghi vấn:%'
                 """, Integer.class, a.farm(), a.user())).isEqualTo(1);
-        // Nothing settled until the owner decides.
-        assertThat(jdbc.queryForObject("select count(*) from barn_feed_bags where farm_id=?", Integer.class, a.farm())).isZero();
-        // Suspect work is not passed with one press: the owner passes it anyway, with why.
         call(write(post("/work-tasks/" + task + "/review"), a), Map.of("decision", "ACCEPT"), 400);
-        JsonNode passed = call(write(post("/work-tasks/" + task + "/review"), a),
-                Map.of("decision", "ACCEPT_ANYWAY", "note", "Đã ra chuồng xem, bò đã ăn"), 200);
-        assertThat(passed.at("/review/decision").asText()).isEqualTo("ACCEPT_ANYWAY");
+        call(write(post("/work-tasks/" + task + "/review"), a), Map.of("decision", "ACCEPT_ANYWAY", "note", "Đã ra chuồng xem"), 200);
+    }
+
+    @Test
+    void aStockReceiptOfTwoItemsIsCountedBlindPhotographedAndBookedOnceAccepted() throws Exception {
+        Actor a = owner();
+        Actor mai = worker(a);
+        UUID feed = UUID.randomUUID(), drug = UUID.randomUUID();
+        jdbc.update("insert into feed_types(id,farm_id,name,unit,kg_per_unit,reference_price,status) values (?,?,'Cám tăng trọng','bao',25,300000,'ACTIVE')", feed, a.farm());
+        jdbc.update("insert into medications(id,farm_id,name,dosage_form,unit,basic_instructions,withdrawal_period_days,reference_price,status) values (?,?,'Ivermectin 1%','Tiêm','chai','Tiêm dưới da',28,90000,'ACTIVE')", drug, a.farm());
+        var local = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
+        String from = clock.now().plusMinutes(5).format(local), to = clock.now().plusMinutes(65).format(local);
+        String task = call(write(post("/work-tasks"), a), Map.of("title", "Nhập kho", "scheduledAt", from,
+                "dueAt", to, "priority", "NORMAL", "assignedMembershipId", mai.member(), "busyUntil", to), 201).path("id").asText();
+        assertThat(call(write(put("/work-tasks/" + task + "/spec"), a), Map.of("taskType", "stockin"), 200)
+                .path("reviewLevel").asText()).isEqualTo("strict");
+        // One count per line, then the receipt and the goods.
+        var steps = List.of(Map.of("kind", "num", "label", "Số lượng nhận · Cám tăng trọng", "optional", false),
+                Map.of("kind", "num", "label", "Số lượng nhận · Ivermectin 1%", "optional", false),
+                Map.of("kind", "cam", "label", "Ảnh biên nhận, hoá đơn", "optional", false),
+                Map.of("kind", "cam", "label", "Ảnh hàng nhận", "optional", false));
+        call(write(put("/work-tasks/" + task + "/spec"), a), Map.of("taskType", "stockin", "evidence", steps), 200);
+        // The order: 20 bags at 312 500 đ and 10 bottles at 95 000 đ. Only the owner reads it; the worker counts blind.
+        call(write(put("/work-tasks/" + task + "/stock-receipt"), a), Map.of("lines", List.of(
+                Map.of("kind", "FEED", "itemId", feed, "quantity", 20, "unitPrice", 312500),
+                Map.of("kind", "MEDICATION", "itemId", drug, "quantity", 10, "unitPrice", 95000))), 200);
+        call(as(get("/work-tasks/" + task + "/stock-receipt"), mai), null, 403);
+        start(mai, task);
+        evidence(mai, task, 0, 18);
+        evidence(mai, task, 1, 10);
+        bind(mai, task, 2, photo(mai, task, 0x223344));
+        bind(mai, task, 3, photo(mai, task, 0x556677));
+        call(write(post("/work-tasks/" + task + "/hand-in"), mai), Map.of("note", "Thiếu 2 bao, xe giao bù"), 200);
+        JsonNode checks = call(as(get("/work-task-reviews?state=SUBMITTED"), a), null, 200).get(0).path("checks");
+        assertThat(checks.get(0).path("result").asText()).isEqualTo("WARN");
+        assertThat(checks.get(0).path("detail").asText()).contains("Cám tăng trọng: đếm 18 bao, đặt 20 bao");
+        assertThat(checks.get(1).path("result").asText()).isEqualTo("PASS");
+        // Nothing in the store until the owner accepts; then each counted line at its price, costed from now on.
+        assertThat(jdbc.queryForObject("select count(*) from inventory_movements where farm_id=?", Integer.class, a.farm())).isZero();
+        call(write(post("/work-tasks/" + task + "/review"), a), Map.of("decision", "ACCEPT"), 200);
+        assertThat(jdbc.queryForObject("select quantity from inventory_movements where farm_id=? and feed_type_id=?", BigDecimal.class, a.farm(), feed))
+                .isEqualByComparingTo("18");
+        assertThat(jdbc.queryForObject("select quantity from inventory_movements where farm_id=? and medication_id=?", BigDecimal.class, a.farm(), drug))
+                .isEqualByComparingTo("10");
+        assertThat(jdbc.queryForObject("select reference_price from feed_types where id=?", BigDecimal.class, feed)).isEqualByComparingTo("312500");
+        assertThat(jdbc.queryForObject("select reference_price from medications where id=?", BigDecimal.class, drug)).isEqualByComparingTo("95000");
+        // Booked once: the order cannot change any more.
+        call(write(put("/work-tasks/" + task + "/stock-receipt"), a), Map.of("lines", List.of(
+                Map.of("kind", "FEED", "itemId", feed, "quantity", 20, "unitPrice", 1))), 409);
+    }
+
+    @Test
+    void theLearnedExtraBagsFollowTheHerdAfterASale() throws Exception {
+        Actor a = owner();
+        Actor mai = worker(a);
+        var lot = lotFedFromPlan(a, 5);
+        // Learned with 5 cows: two bags more each meal.
+        jdbc.update("insert into lot_feed_appetite(farm_id,production_batch_id,feed_type_id,bags,heads,since) values (?,?,?,2,5,?)",
+                a.farm(), lot.id(), lot.feed(), clock.now().toLocalDate());
+        String before = assign(a, mai, lot.id(), "06:00");
+        assertThat(call(as(get("/work-task-specs?taskIds=" + before), mai), null, 200).get(0).path("rationBags").decimalValue())
+                .isEqualByComparingTo("7");
+        // Two cows sold: 3 bags for the 3 left, and the extra scaled to them (2 x 3/5 = 1.2, to the half bag: 1).
+        jdbc.update("update cattle set status='SOLD' where id in (select id from cattle where production_batch_id=? limit 2)", lot.id());
+        String after = assign(a, mai, lot.id(), "16:00");
+        assertThat(call(as(get("/work-task-specs?taskIds=" + after), mai), null, 200).get(0).path("rationBags").decimalValue())
+                .isEqualByComparingTo("4");
+    }
+
+    @Test
+    void threeDaysOfAnEmptyTroughAddABagToEachMeal() throws Exception {
+        Actor a = owner();
+        Actor mai = worker(a);
+        var lot = lotFedFromPlan(a, 5);
+        // The two days before, every meal emptied the trough.
+        LocalDate today = clock.now().toLocalDate();
+        for (int d = 1; d <= 2; d++)
+            jdbc.update("insert into lot_feed_troughs(farm_id,production_batch_id,feed_type_id,fed_on,trough) values (?,?,?,?,'EMPTY')",
+                    a.farm(), lot.id(), lot.feed(), today.minusDays(d));
+        String morning = assign(a, mai, lot.id(), "06:00");
+        start(a, morning);
+        feed(mai, morning, "EMPTY", 5, 0x336633, 0x88aa44);
+        call(write(post("/work-tasks/" + morning + "/hand-in"), mai), null, 200);
+
+        // From the next meal on, a bag more: six bags suggested, poured as suggested without a reason.
+        String evening = assign(a, mai, lot.id(), "16:00");
+        assertThat(call(as(get("/work-task-specs?taskIds=" + evening), mai), null, 200).get(0).path("rationBags").decimalValue())
+                .isEqualByComparingTo("6");
+        assertThat(jdbc.queryForObject("select bags from lot_feed_appetite where production_batch_id=?", Integer.class, lot.id())).isEqualTo(1);
+        // The owner is told why.
+        assertThat(jdbc.queryForObject("select count(*) from notifications where farm_id=? and recipient_user_id=? and title like '%thêm 1 bao%'",
+                Integer.class, a.farm(), a.user())).isEqualTo(1);
+    }
+
+    @Test
+    void eachCowOfABathIsPhotographedOnceAndTheWorkIsDoneWhenEveryCowIs() throws Exception {
+        Actor a = owner();
+        Actor mai = worker(a);
+        var lot = lotFedFromPlan(a, 2);
+        var bath = Map.<String, Object>of("kind", "CARE", "title", "Tắm bò", "time", "09:00", "durationMinutes", 30,
+                "fromDay", 1, "toDay", 1, "type", "bath");
+        call(write(post("/production-batches/" + lot.id() + "/care-plan/edits"), a),
+                Map.of("fromDay", 2, "toDay", 2, "task", bath, "newMethodName", "Vỗ béo · tắm"), 200);
+        String task = assign(a, mai, lot.id(), "09:00");
+        // The worker's app finds the place in the task's note: the lot's barn comes first.
+        assertThat(call(as(get("/work-tasks/" + task), mai), null, 200).path("description").asText()).startsWith("Chuồng A · ");
+        start(a, task);
+        JsonNode cows = call(as(get("/work-tasks/" + task + "/targets"), mai), null, 200);
+        assertThat(cows).hasSize(2);
+        String first = cows.get(0).path("cattleId").asText(), second = cows.get(1).path("cattleId").asText();
+
+        // A cow is done with its own photo, taken now; "Ổn" without one is refused, and a cow is photographed once.
+        call(write(post("/work-tasks/" + task + "/targets/" + first), mai), Map.of("ok", true), 400);
+        UUID shot = photo(mai, task, 0x112233);
+        JsonNode spec = call(write(post("/work-tasks/" + task + "/targets/" + first + "/photos"), mai), Map.of("attachmentIds", List.of(shot)), 200);
+        assertThat(spec.path("submitted").get(0).path("value")).hasSize(1);
+        call(write(post("/work-tasks/" + task + "/targets/" + first + "/photos"), mai), Map.of("attachmentIds", List.of(photo(mai, task, 0x445566))), 409);
+        assertThat(jdbc.queryForObject("select cattle_id from work_task_evidence_files where work_task_id=?::uuid", UUID.class, task))
+                .isEqualTo(UUID.fromString(first));
+        // A cow's photo taken off puts the cow back to do; taken again, it is done.
+        call(write(delete("/work-tasks/" + task + "/evidence-files/" + shot), mai), null, 200);
+        assertThat(call(as(get("/work-tasks/" + task + "/targets"), mai), null, 200).get(0).path("ok").asBoolean()).isFalse();
+        shot = photo(mai, task, 0x778899);
+        call(write(post("/work-tasks/" + task + "/targets/" + first + "/photos"), mai), Map.of("attachmentIds", List.of(shot)), 200);
+        // One not found is skipped with why; then the work is handed in, each cow's photo with it.
+        call(write(post("/work-tasks/" + task + "/targets/" + second), mai), Map.of("skipped", "NOT_FOUND", "note", "Bò ở chuồng cách ly"), 200);
+        JsonNode done = call(as(get("/work-tasks/" + task + "/targets"), mai), null, 200);
+        assertThat(done.get(0).path("ok").asBoolean()).isTrue();
+        assertThat(done.get(1).path("skipped").asText()).isEqualTo("NOT_FOUND");
+        JsonNode in = call(write(post("/work-tasks/" + task + "/hand-in"), mai), null, 200);
+        assertThat(in.at("/review/state").asText()).isEqualTo("SUBMITTED");
+        // The owner sees each cow's photo, named by the cow's ear tag.
+        JsonNode photos = call(as(get("/work-tasks/" + task + "/evidence-files"), a), null, 200);
+        assertThat(photos.get(0).path("files")).hasSize(1);
+        assertThat(photos.get(0).path("cows").path(shot.toString()).asText()).isEqualTo(cows.get(0).path("code").asText());
+    }
+
+    void feed(Actor who, String task, String trough, int bags, int troughColour, int bagsColour) throws Exception {
+        bind(who, task, 0, photo(who, task, troughColour));
+        evidence(who, task, 1, trough);
+        evidence(who, task, 2, bags);
+        bind(who, task, 3, photo(who, task, bagsColour));
     }
 
     // ---------------------------------------------------------------- helpers
 
-    record Lot(UUID id, UUID barn) {}
+    record Lot(UUID id, UUID barn, UUID feed) {}
 
-    /** A lot in one barn on a plan whose 06:00 feeding is 5 kg/con of a feed counted in kg. */
+    /** A lot in one barn on a plan feeding at 06:00 and 16:00 a bag a head of a feed counted in 25 kg bags. */
     Lot lotFedFromPlan(Actor a, int heads) throws Exception {
         UUID feed = UUID.randomUUID();
-        jdbc.update("insert into feed_types(id,farm_id,name,unit,kg_per_unit,reference_price,status) values (?,?,'Cám tăng trọng','kg',1,9000,'ACTIVE')", feed, a.farm());
+        jdbc.update("insert into feed_types(id,farm_id,name,unit,kg_per_unit,reference_price,status) values (?,?,'Cám tăng trọng','bao',25,225000,'ACTIVE')", feed, a.farm());
         LocalDate start = clock.now().toLocalDate().minusDays(1);
         var feeding = Map.<String, Object>of("kind", "FEED", "title", "Cho ăn · khẩu phần A", "time", "06:00", "durationMinutes", 30,
-                "fromDay", 1, "toDay", 40, "feedTypeId", feed.toString(), "quantity", 5, "unit", "kg/con");
+                "fromDay", 1, "toDay", 40, "feedTypeId", feed.toString(), "quantity", 1, "unit", "bao/con");
+        var evening = new java.util.HashMap<String, Object>(feeding);
+        evening.put("time", "16:00");
         String template = call(write(post("/care-templates"), a), Map.of("name", "Vỗ béo", "lengthDays", 40,
-                "phases", List.of(Map.of("name", "Cả kỳ", "fromDay", 1, "toDay", 40)), "tasks", List.of(feeding)), 201).path("id").asText();
+                "phases", List.of(Map.of("name", "Cả kỳ", "fromDay", 1, "toDay", 40)), "tasks", List.of(feeding, evening)), 201).path("id").asText();
         UUID lot = UUID.fromString(call(write(post("/production-batches"), a), Map.of("name", "Lô T11", "startDate", start.toString()), 201)
                 .path("id").asText());
         call(write(put("/production-batches/" + lot + "/care-plan"), a), Map.of("templateId", template, "startDate", start.toString()), 200);
@@ -183,7 +305,7 @@ class FeedCheckIntegrationTest {
                     "initialWeightKg", 200, "initialHealthStatus", "HEALTHY"), 201).path("id").asText();
             jdbc.update("update cattle set barn_id=?, production_batch_id=? where id=?", barn, lot, UUID.fromString(cow));
         }
-        return new Lot(lot, barn);
+        return new Lot(lot, barn, feed);
     }
 
     String assign(Actor a, Actor who, UUID lot, String time) throws Exception {
@@ -227,7 +349,8 @@ class FeedCheckIntegrationTest {
     void cleanup() {
         new TransactionTemplate(transactions).executeWithoutResult(tx -> {
             for (Actor a : actors) {
-                for (String t : List.of("work_task_evidence_file_links", "work_task_evidence_files", "attachment_bindings", "barn_feed_bags"))
+                for (String t : List.of("work_task_evidence_file_links", "work_task_evidence_files", "attachment_bindings",
+                        "lot_feed_troughs", "lot_feed_appetite", "stock_receipt_orders", "inventory_movements", "medications"))
                     if (exists(t)) jdbc.update("delete from " + t + " where farm_id=?", a.farm());
                 long held = jdbc.queryForObject("SELECT coalesce(sum(reserved_bytes),0) FROM attachments WHERE farm_id=?", Long.class, a.farm());
                 jdbc.update("UPDATE attachment_capacity SET reserved_bytes=reserved_bytes-? WHERE scope='GLOBAL'", held);
@@ -236,7 +359,7 @@ class FeedCheckIntegrationTest {
                 jdbc.update("update production_batches set barn_id=null where farm_id=?", a.farm());
                 jdbc.update("update work_tasks set time_slot_id=null,execution_round_id=null,planned_starts_at=null,planned_ends_at=null,timing_state='UNSCHEDULED' where farm_id=?", a.farm());
                 for (String t : List.of("work_task_review_events", "work_task_specs", "work_time_slots", "work_time_plan_history", "work_time_plans",
-                        "work_execution_rounds", "sync_change_logs", "sync_farm_counters", "notifications", "operations_audit_logs",
+                        "work_execution_rounds", "sync_change_logs", "sync_farm_counters", "notifications", "notification_deliveries", "notification_events", "operations_audit_logs",
                         "work_tasks", "production_batch_care_plans", "care_templates", "farm_worker_barns", "feed_completeness_confirmations",
                         "batch_feed_revisions", "cattle_batch_memberships", "expense_records", "daily_feed_logs", "feeding_schedules", "cattle_command_receipts",
                         "cattle_audit_logs", "growth_records", "cattle_movement_records", "cattle_intake_records", "health_records", "cattle",

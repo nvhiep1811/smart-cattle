@@ -105,6 +105,32 @@ class FcrPolicyTest {
         var result=policy.evaluate(from,end,new FcrPolicy.Evidence(true,true,false,true,List.of(sample),feed("100")));
         assertThat(result.fcr()).isEqualByComparingTo("5");
     }
+    @Test void animalsMayJoinLateOrLeaveEarlyInsideThePeriod() {
+        var joined=new FcrPolicy.WeightBoundary(UUID.randomUUID(),from.plusHours(9),new BigDecimal("250"),to,
+                new BigDecimal("256"),true,FcrPolicy.Exit.NONE,true);
+        var sold=new FcrPolicy.WeightBoundary(UUID.randomUUID(),from,new BigDecimal("300"),from.plusHours(8),
+                new BigDecimal("310"),false,FcrPolicy.Exit.SOLD,true);
+        var result=assess(true,true,false,true,List.of(weight("200","220"),joined,sold),feed("180"));
+        assertThat(result.totalGainKg()).isEqualByComparingTo("36");
+        assertThat(result.fcr()).isEqualByComparingTo("5.000000");
+        assertThat(result.reasons()).isEmpty();
+    }
+    @Test void aDeathWithoutWeighingCountsItsFeedButNoGain() {
+        var dead=new FcrPolicy.WeightBoundary(UUID.randomUUID(),from,new BigDecimal("300"),from.plusHours(10),
+                new BigDecimal("300"),false,FcrPolicy.Exit.EXITED,false);
+        var result=assess(true,true,false,true,List.of(weight("200","220"),dead),feed("100"));
+        assertThat(result.totalGainKg()).isEqualByComparingTo("20");
+        assertThat(result.fcr()).isEqualByComparingTo("5");
+    }
+    @Test void aSpanReachingOutsideThePeriodIsNotABoundary() {
+        var late=new FcrPolicy.WeightBoundary(cattle,from,new BigDecimal("200"),to.plusMinutes(1),new BigDecimal("220"));
+        assertThat(assess(true,true,false,true,List.of(late),feed("100")).reasons())
+                .contains(FcrPolicy.Reason.MISSING_BOUNDARY_WEIGHT);
+        var backwards=new FcrPolicy.WeightBoundary(cattle,from.plusHours(2),new BigDecimal("200"),from.plusHours(1),
+                new BigDecimal("220"),true,FcrPolicy.Exit.SOLD,true);
+        assertThat(assess(true,true,false,true,List.of(backwards),feed("100")).reasons())
+                .contains(FcrPolicy.Reason.MISSING_BOUNDARY_WEIGHT);
+    }
     @Test void callerCannotMutateReturnedEvidence() {
         var samples=new ArrayList<>(List.of(weight("200","220")));
         var result=assess(true,true,false,true,samples,feed("100"));

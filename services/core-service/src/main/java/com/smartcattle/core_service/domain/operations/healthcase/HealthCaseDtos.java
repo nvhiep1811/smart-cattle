@@ -18,6 +18,8 @@ public final class HealthCaseDtos {
      * One case in the book. status: SUSPECTED (reported, waiting for the owner until decideBy), MONITORING, TREATING,
      * REVIEW (treatment over, the owner judges), CLOSED with outcome RECOVERED, NOT_SICK, DIED or CULLED (null for
      * cases closed before the book existed). Local business date-times; withdrawalUntil blocks selling the cow.
+     * awaiting: readings showing a sign of illness wait on it (awaitingTaskId the latest); taking the case up accepts
+     * them, unless the worker held one (awaitingHeld), answered on the readings.
      */
     public record CaseSummary(UUID id, UUID cattleId, String cattleCode, String barnName, boolean isolated, String lotName,
             String status, String outcome, String severity, String source, String diagnosis, LocalDateTime openedAt,
@@ -25,7 +27,12 @@ public final class HealthCaseDtos {
             int treatments, LocalDate withdrawalUntil, int relapseCount, LocalDateTime closedAt, String closeNote,
             long version, boolean contagious, boolean separatedInPlace, String planName, LocalDate planStart,
             Integer planLength, Integer assessDay, UUID homeBarnId, String homeBarnName, UUID returnTaskId,
-            String returnStatus, LocalDateTime returnAt, String returnAssignee) {}
+            String returnStatus, LocalDateTime returnAt, String returnAssignee, String returnReview, UUID cullTaskId,
+            String cullStatus, LocalDateTime cullAt, String cullAssignee, String cullReview, boolean exited,
+            boolean awaiting, UUID awaitingTaskId, boolean awaitingHeld) {}
+
+    /** Hand out culling a case closed as culled: who does it and when. */
+    public record CullRequest(@NotNull LocalDateTime at, @NotNull UUID membershipId) {}
 
     /** Apply a treatment protocol (a CATTLE care template) to the case from startDate; the case is then treated. */
     public record PlanRequest(@NotNull UUID templateId, @NotNull LocalDate startDate, @NotNull Long expectedVersion) {}
@@ -69,7 +76,8 @@ public final class HealthCaseDtos {
     public record Entry(LocalDateTime at, String kind, String title, String detail, BigDecimal temperature, String severity,
             String by, UUID recordId, int photos) {}
 
-    public record CaseDetail(CaseSummary summary, List<Entry> log) {}
+    /** readings: the case's "Cập nhật thông số" work, newest first (GET /work-tasks/{id}/readings reads each). */
+    public record CaseDetail(CaseSummary summary, List<Entry> log, List<UUID> readings) {}
 
     /** An older case that looked like this one: how much (0–100) and why, with how it was diagnosed and ended. */
     public record Similar(UUID id, UUID cattleId, String cattleCode, String status, String outcome, String diagnosis,

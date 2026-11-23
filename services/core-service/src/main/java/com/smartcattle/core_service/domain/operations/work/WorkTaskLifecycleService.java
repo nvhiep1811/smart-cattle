@@ -72,7 +72,8 @@ public class WorkTaskLifecycleService {
         UUID actor=guard.authorize(farm,false);
         var role=tasks.currentActorRole(farm,actor);
         var task=tasks.get(farm,id);
-        if(!FarmRole.FARM_OWNER.name().equals(role)&&!task.assignedMembershipId().equals(tenant.getMembershipId()))
+        if(!FarmRole.FARM_OWNER.name().equals(role)&&!task.assignedMembershipId().equals(tenant.getMembershipId())
+                &&!tasks.sharedWith(farm,id,tenant.getMembershipId()))
             throw new OperationsNotFoundException();
         return task;
     }
@@ -155,6 +156,16 @@ public class WorkTaskLifecycleService {
         });
     }
     /**
+     * Work done in one go by its assignee and handed in at once (a re-check of a cow's readings): a planned task starts
+     * as it is handed in. The caller holds the farm lock; started work is left alone.
+     */
+    @Transactional(propagation=Propagation.MANDATORY)
+    public void startForHandIn(UUID farm,UUID id,UUID actor) {
+        var before=tasks.get(farm,id);
+        if(!before.status().equals("PLANNED"))return;
+        save(before,new WorkTaskPatch().status("IN_PROGRESS").progressPercent(0).startedAt(clock.now()),actor,"START");
+    }
+    /**
      * Acceptance: a handed-in task the review accepted completes at the time it was handed in. The caller holds the
      * farm lock and records the review; the completion is audited and synced like any other.
      */
@@ -166,6 +177,18 @@ public class WorkTaskLifecycleService {
         changes.merge(timeService.timingChanges(before,"COMPLETED",before.assignedMembershipId(),before.scheduledAt(),false));
         var result=save(before,changes,actor,"COMPLETE");
         notifications.completed(farm,id,actor);return result;
+    }
+    /**
+     * Work voided by the review it belonged to (a cow's readings on a sale run done again): cancelled although handed
+     * in, saying why. The caller holds the farm lock and records the review; cancelled work is never charged late.
+     */
+    @Transactional(propagation=Propagation.MANDATORY)
+    public WorkTask cancelVoided(UUID farm,UUID id,UUID actor,String reason) {
+        var before=tasks.get(farm,id);
+        standalone(before);unfinished(before);
+        var changes=new WorkTaskPatch().status("CANCELLED").cancellationReason(reason);
+        changes.merge(timeService.timingChanges(before,"CANCELLED",before.assignedMembershipId(),before.scheduledAt(),false));
+        return save(before,changes,actor,"CANCEL");
     }
     public WorkTask cancel(UUID farm,UUID id,String key,CancelRequest request) {
         return command(farm,id,key,true,"POST","/cancel",request,request.expectedVersion(),(before,actor)->{

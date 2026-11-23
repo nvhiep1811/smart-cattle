@@ -36,6 +36,10 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class CarePlanDayService {
     private static final String VACCINE = "vacc";
+    /** The daily care a lot past its method keeps (Quá hạn phương pháp). */
+    private static final java.util.Set<String> OVERRUN_CARE = java.util.Set.of("feed", "water", "clean");
+    /** The phase a day past the method's end is shown in. */
+    static final String OVERRUN = "Quá hạn phương pháp";
     private final FarmCommandGuard guard;
     private final CarePlanRepository plans;
     private final CarePlanDayRepository repo;
@@ -51,6 +55,12 @@ public class CarePlanDayService {
 
     @Transactional
     public DayItem assign(UUID farm, String key, AssignRequest r) {
+        return assign(farm, key, r, List.of());
+    }
+
+    /** As assign, the task shared with the lot's other keepers (helpers): either does it, once. */
+    @Transactional
+    public DayItem assign(UUID farm, String key, AssignRequest r, List<UUID> helpers) {
         return guard.execute(farm, true, "POST", "/care-plans/day/assign", key, r, DayItem.class, () -> {
             DayItem item = find(build(farm, r.date()), r);
             if (item.workTaskId() != null) throw new AppException(ErrorCode.CONFLICT, "This plan item is already handed out");
@@ -60,13 +70,15 @@ public class CarePlanDayService {
             var at = r.date().atTime(item.time());
             var end = at.plusMinutes(item.durationMinutes());
             String amount = item.quantity() == null ? "" : item.quantity().stripTrailingZeros().toPlainString() + " " + (item.unit() == null ? "" : item.unit()).trim();
-            String note = item.lotName() + " · " + item.heads() + " con"
+            // Where first (the field app takes the place from it), then the lot, its cows and what the work takes.
+            var where = repo.barnNames(farm, item.barnIds());
+            String note = (where.isEmpty() ? "" : String.join(", ", where) + " · ") + item.lotName() + " · " + item.heads() + " con"
                     + (item.itemName() == null ? "" : " · " + item.itemName())
                     + (amount.isEmpty() ? "" : " · " + amount.trim());
             var task = work.create(farm, "care-plan:" + key,
                     new CreateRequest(item.title(), note, at, end, Priority.NORMAL, r.membershipId(), end));
             acceptance.attachPlanned(farm, task.id(), item.taskType(), item.reviewLevel(), item.evidence(),
-                    r.productionBatchId(), r.date(), r.slot());
+                    r.productionBatchId(), r.date(), r.slot(), helpers);
             // The lot's cows being handled keep this dose for later (tiêm bù).
             if (VACCINE.equals(item.taskType())) {
                 var planTask = plans.plans(farm).stream().filter(p -> p.productionBatchId().equals(r.productionBatchId()))
@@ -91,10 +103,17 @@ public class CarePlanDayService {
         var drafts = new ArrayList<Draft>();
         for (Plan p : plans.plans(farm)) {
             int day = (int) ChronoUnit.DAYS.between(p.startDate(), date) + 1;
-            if (day < 1 || day > p.lengthDays()) continue;
+            if (day < 1) continue;
+            if (!repo.running(farm, p.productionBatchId())) continue;
             var lot = repo.lot(farm, p.productionBatchId());
+            // Quá hạn phương pháp: past its last day a lot that still has cows keeps that day's daily care (feeding,
+            // water, cleaning), not its checks, doses or marks, until the last cow leaves; the method is not changed.
+            boolean over = day > p.lengthDays();
+            if (over && lot.heads() == 0) continue;
             for (Task t : p.tasks())
-                if (t.fromDay() <= day && day <= t.toDay()) drafts.add(new Draft(p, lot, day, t, t.time() + "|" + t.title()));
+                if (over ? OVERRUN_CARE.contains(TaskTaxonomy.ofPlanTask(t.kind().name(), t.title(), t.type())) && t.on(p.lengthDays())
+                         : t.on(day))
+                    drafts.add(new Draft(p, lot, day, t, t.time() + "|" + t.title()));
         }
         drafts.sort(Comparator.comparing((Draft d) -> d.task().time()).thenComparing(d -> d.lot().name()));
 
@@ -126,7 +145,7 @@ public class CarePlanDayService {
                     ? catchUps.held(farm, d.plan().productionBatchId()) : List.of();
             int heads = d.lot().heads() - (int) held.stream().filter(VaccineCatchUpRepository.Held::atBarn).count();
             String phase = d.plan().phases().stream().filter(p -> p.fromDay() <= d.day() && d.day() <= p.toDay())
-                    .map(CarePlanDtos.Phase::name).findFirst().orElse(null);
+                    .map(CarePlanDtos.Phase::name).findFirst().orElse(d.day() > d.plan().lengthDays() ? OVERRUN : null);
             items.add(new DayItem(d.plan().productionBatchId(), d.lot().name(), d.day(), d.plan().lengthDays(), phase, d.slot(),
                     d.task().kind(), d.task().title(), d.task().time(), d.task().durationMinutes(), d.task().quantity(), d.task().unit(),
                     repo.itemName(farm, d.task().feedTypeId(), d.task().medicationId()),
@@ -134,7 +153,8 @@ public class CarePlanDayService {
                     d.task().reviewLevel() == null ? type.reviewLevel() : d.task().reviewLevel(),
                     d.task().evidence() == null ? type.evidence() : d.task().evidence(), suggested,
                     link == null ? null : link.task(), link == null ? null : link.assignee(), link == null ? null : link.status(),
-                    held.stream().map(VaccineCatchUpRepository.Held::code).toList()));
+                    held.stream().map(VaccineCatchUpRepository.Held::code).toList(),
+                    link == null ? List.of() : link.helpers()));
         }
         return new Day(date, items);
     }

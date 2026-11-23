@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.domain.operations.healthcase;
 
+import com.smartcattle.core_service.domain.operations.healthcase.HealthCaseDtos.CaseDetail;
 import com.smartcattle.core_service.domain.operations.healthcase.HealthCaseDtos.CaseSummary;
 import com.smartcattle.core_service.domain.operations.healthcase.HealthCaseDtos.Entry;
 import java.time.LocalDate;
@@ -22,27 +23,47 @@ class HealthCaseRepository {
 
     private static final String SUMMARY = """
             SELECT hc.*, c.code AS cattle_code, b.name AS barn_name, COALESCE(b.purpose = 'ISOLATION', false) AS isolated,
-                pb.name AS lot_name, last.observed_at AS last_at, last.temperature AS last_temperature,
+                pb.name AS lot_name, COALESCE(last.observed_at, held.measured_at) AS last_at,
+                COALESCE(last.temperature, held.temperature) AS last_temperature,
                 pl.template_name AS plan_name, pl.start_date AS plan_start, pl.length_days AS plan_length, pl.assess_day,
                 hb.id AS home_barn_id, hb.name AS home_barn_name, ret.id AS return_task_id, ret.status AS return_status,
-                ret.scheduled_at AS return_at, ret.assignee AS return_assignee,
-                last.symptoms AS last_symptoms,
+                ret.scheduled_at AS return_at, ret.assignee AS return_assignee, ret.review_state AS return_review,
+                cul.id AS cull_task_id, cul.status AS cull_status, cul.scheduled_at AS cull_at, cul.assignee AS cull_assignee,
+                cul.review_state AS cull_review, c.status = 'EXITED' AS exited,
+                COALESCE(last.symptoms, held.seen) AS last_symptoms,
                 (SELECT count(*) FROM health_records h WHERE h.case_id = hc.id AND h.record_status = 'ACTIVE') AS reports,
-                (SELECT count(*) FROM treatment_records t WHERE t.case_id = hc.id AND t.record_status = 'ACTIVE') AS treatments
+                (SELECT count(*) FROM treatment_records t WHERE t.case_id = hc.id AND t.record_status = 'ACTIVE') AS treatments,
+                -- Readings showing a sign of illness it opened or joined that the owner has not decided yet: the latest,
+                -- and whether any of them the worker held (answered on the readings, not on the case).
+                held.task_id IS NOT NULL AS awaiting, held.task_id AS awaiting_task_id,
+                EXISTS (SELECT 1 FROM work_task_readings w WHERE w.farm_id = hc.farm_id AND w.case_id = hc.id
+                        AND w.state = 'PENDING' AND w.choice = 'HOLD') AS awaiting_held
             FROM health_cases hc
             JOIN cattle c ON c.farm_id = hc.farm_id AND c.id = hc.cattle_id
             LEFT JOIN barns b ON b.farm_id = c.farm_id AND b.id = c.barn_id
             LEFT JOIN production_batches pb ON pb.farm_id = c.farm_id AND pb.id = c.production_batch_id
             LEFT JOIN cattle_treatment_plans pl ON pl.case_id = hc.id AND pl.ended_at IS NULL
             LEFT JOIN barns hb ON hb.farm_id = pb.farm_id AND hb.id = pb.barn_id
-            LEFT JOIN LATERAL (SELECT t.id, t.status, t.scheduled_at,
+            LEFT JOIN LATERAL (SELECT t.id, t.status, t.scheduled_at, s.review_state,
                     COALESCE(NULLIF(m.farm_display_name, ''), NULLIF(u.display_name, ''), u.username) AS assignee
                 FROM work_task_specs s JOIN work_tasks t ON t.farm_id = s.farm_id AND t.id = s.work_task_id
                 LEFT JOIN farm_memberships m ON m.id = t.assigned_membership_id LEFT JOIN users u ON u.id = m.user_id
                 WHERE s.case_id = hc.id AND s.task_type = 'move' AND s.to_barn_id IS NOT NULL AND t.status <> 'CANCELLED'
                 ORDER BY t.created_at DESC LIMIT 1) ret ON true
+            LEFT JOIN LATERAL (SELECT t.id, t.status, t.scheduled_at, s.review_state,
+                    COALESCE(NULLIF(m.farm_display_name, ''), NULLIF(u.display_name, ''), u.username) AS assignee
+                FROM work_task_specs s JOIN work_tasks t ON t.farm_id = s.farm_id AND t.id = s.work_task_id
+                LEFT JOIN farm_memberships m ON m.id = t.assigned_membership_id LEFT JOIN users u ON u.id = m.user_id
+                WHERE s.case_id = hc.id AND s.task_type = 'cull' AND t.status <> 'CANCELLED'
+                ORDER BY t.created_at DESC LIMIT 1) cul ON true
             LEFT JOIN LATERAL (SELECT h.observed_at, h.temperature, h.symptoms FROM health_records h
                 WHERE h.case_id = hc.id AND h.record_status = 'ACTIVE' ORDER BY h.observed_at DESC LIMIT 1) last ON true
+            -- Before anything is in the record, what the readings waiting saw (design: dấu hiệu bệnh vào sổ chờ duyệt).
+            LEFT JOIN LATERAL (SELECT w.work_task_id AS task_id, w.measured_at, w.temperature,
+                    (SELECT e.note FROM health_case_events e WHERE e.farm_id = hc.farm_id AND e.case_id = hc.id
+                        AND e.kind = 'READINGS' ORDER BY e.at DESC LIMIT 1) AS seen
+                FROM work_task_readings w WHERE w.farm_id = hc.farm_id AND w.case_id = hc.id AND w.state = 'PENDING'
+                ORDER BY w.measured_at DESC LIMIT 1) held ON true
             """;
 
     private static final RowMapper<CaseSummary> SUMMARY_ROW = (r, n) -> new CaseSummary(r.getObject("id", UUID.class),
@@ -56,7 +77,11 @@ class HealthCaseRepository {
             r.getBoolean("contagious"), r.getBoolean("separated_in_place"), r.getString("plan_name"),
             r.getObject("plan_start", LocalDate.class), (Integer) r.getObject("plan_length"), (Integer) r.getObject("assess_day"),
             r.getObject("home_barn_id", UUID.class), r.getString("home_barn_name"), r.getObject("return_task_id", UUID.class),
-            r.getString("return_status"), r.getObject("return_at", LocalDateTime.class), r.getString("return_assignee"));
+            r.getString("return_status"), r.getObject("return_at", LocalDateTime.class), r.getString("return_assignee"),
+            r.getString("return_review"), r.getObject("cull_task_id", UUID.class), r.getString("cull_status"),
+            r.getObject("cull_at", LocalDateTime.class), r.getString("cull_assignee"), r.getString("cull_review"),
+            r.getBoolean("exited"), r.getBoolean("awaiting"), r.getObject("awaiting_task_id", UUID.class),
+            r.getBoolean("awaiting_held"));
 
     /** Open cases of cows still on the farm: waiting for a decision first (soonest due), then by status. */
     List<CaseSummary> open(UUID farm) {
@@ -128,6 +153,18 @@ class HealthCaseRepository {
     /** The return task's case, cow and barn, when the task walks a recovered cow back. */
     record Return(UUID caseId, UUID cattleId, UUID barnId, String barnName, String caseStatus) {}
 
+    record Cull(UUID caseId, UUID cattleId, String outcome, String closeNote) {}
+
+    /** The case a culling task carries out. */
+    Optional<Cull> cullOf(UUID farm, UUID task) {
+        return jdbc.query("""
+                SELECT s.case_id, hc.cattle_id, hc.outcome, hc.close_note FROM work_task_specs s
+                JOIN health_cases hc ON hc.farm_id = s.farm_id AND hc.id = s.case_id
+                WHERE s.farm_id = ? AND s.work_task_id = ? AND s.task_type = 'cull'
+                """, (r, n) -> new Cull(r.getObject(1, UUID.class), r.getObject(2, UUID.class), r.getString(3), r.getString(4)),
+                farm, task).stream().findFirst();
+    }
+
     Optional<Return> returnOf(UUID farm, UUID task) {
         return jdbc.query("""
                 SELECT s.case_id, hc.cattle_id, s.to_barn_id, b.name, hc.status FROM work_task_specs s
@@ -145,6 +182,11 @@ class HealthCaseRepository {
     }
 
     /** A contagious sign or a separation where the cow stands marks the case; neither is ever cleared by a later report. */
+    /** The barn a cow was taken into when it was separated (the latest move counts). */
+    void separatedTo(UUID farm, UUID id, UUID barn) {
+        jdbc.update("UPDATE health_cases SET separated_to = ?, updated_at = now() WHERE farm_id = ? AND id = ?", barn, farm, id);
+    }
+
     void mark(UUID farm, UUID id, boolean contagious, boolean inPlace) {
         jdbc.update("""
                 UPDATE health_cases SET contagious = contagious OR ?, separated_in_place = separated_in_place OR ?, updated_at = now()
@@ -163,6 +205,25 @@ class HealthCaseRepository {
     }
 
     /** Reports, treatments and events of a case, oldest first, with who did each. */
+    /**
+     * The case as the owner reads it: its summary, its log, and its "Cập nhật thông số" whole (newest first): those that
+     * put it in the book or joined it, and those taken of the cow while it was open; not the refused ones.
+     */
+    Optional<CaseDetail> detail(UUID farm, UUID id) {
+        return summary(farm, id).map(s -> new CaseDetail(s, log(farm, id), readings(farm, id)));
+    }
+
+    List<UUID> readings(UUID farm, UUID id) {
+        return jdbc.query("""
+                SELECT r.work_task_id FROM work_task_readings r JOIN health_cases hc ON hc.farm_id = r.farm_id AND hc.id = ?
+                JOIN work_tasks t ON t.farm_id = r.farm_id AND t.id = r.work_task_id
+                WHERE r.farm_id = ? AND r.state <> 'REJECTED'
+                  AND (r.case_id = hc.id OR (r.cattle_id = hc.cattle_id AND r.measured_at >= hc.opened_at
+                       AND (hc.closed_at IS NULL OR r.measured_at <= hc.closed_at)))
+                ORDER BY r.measured_at DESC, t.created_at DESC
+                """, (r, n) -> r.getObject(1, UUID.class), id, farm);
+    }
+
     List<Entry> log(UUID farm, UUID id) {
         return jdbc.query("""
                 SELECT e.*, COALESCE(NULLIF(m.farm_display_name, ''), NULLIF(u.display_name, ''), u.username) AS by_name

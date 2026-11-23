@@ -3,6 +3,7 @@ package com.smartcattle.core_service.integration.operations.healthcase;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -56,7 +57,7 @@ class HealthCaseIntegrationTest {
         JsonNode c = open.get(0);
         assertThat(c.path("status").asText()).isEqualTo("SUSPECTED");
         assertThat(c.path("source").asText()).isEqualTo("WORKER");
-        assertThat(c.path("decideBy").asText()).isEqualTo(clock.now().minusMinutes(10).plusHours(2).format(LOCAL));
+        assertThat(c.path("decideBy").asText()).isEqualTo(java.time.LocalDateTime.parse(at, LOCAL).plusHours(2).format(LOCAL));
         assertThat(c.path("lastSymptoms").asText()).isEqualTo("Ho, chảy nước mũi");
 
         report(mai, cow, clock.now().minusMinutes(5).format(LOCAL), "SEVERE", "Sốt cao, thở nhanh");
@@ -166,7 +167,8 @@ class HealthCaseIntegrationTest {
         assertThat(c.path("severity").asText()).isEqualTo("SEVERE");
         assertThat(c.path("contagious").asBoolean()).isTrue();
         assertThat(c.path("isolated").asBoolean()).isTrue();
-        assertThat(c.path("decideBy").asText()).isEqualTo(clock.now().minusMinutes(5).plusMinutes(30).format(LOCAL));
+        // Severe: 30 minutes from when it was seen (the time sent, not the clock read again).
+        assertThat(c.path("decideBy").asText()).isEqualTo(java.time.LocalDateTime.parse(at, LOCAL).plusMinutes(30).format(LOCAL));
         assertThat(call(as(get("/health-cases/" + c.path("id").asText()), a), null, 200).path("log").findValuesAsText("kind"))
                 .contains("SEPARATED");
 
@@ -202,7 +204,7 @@ class HealthCaseIntegrationTest {
                 "basicInstructions", "Tiêm bắp", "withdrawalPeriodDays", 21, "referencePrice", 1500), 201).path("id").asText();
         var shot = new HashMap<String, Object>(Map.of("kind", "CARE", "type", "treat", "title", "Tiêm kháng sinh", "time", "07:00",
                 "durationMinutes", 15, "fromDay", 1, "toDay", 3, "quantity", 1, "unit", "ml/10kg", "medicationId", drug));
-        var temp = Map.<String, Object>of("kind", "CARE", "type", "temp", "title", "Đo nhiệt", "time", "16:00", "durationMinutes", 10,
+        var temp = Map.<String, Object>of("kind", "CARE", "type", "readings", "title", "Cập nhật thông số", "time", "16:00", "durationMinutes", 10,
                 "fromDay", 1, "toDay", 7);
         String protocol = call(write(post("/care-templates"), a), Map.of("name", "Viêm phổi 7 ngày", "lengthDays", 7, "scope", "CATTLE",
                 "phases", List.of(Map.of("name", "Điều trị", "fromDay", 1, "toDay", 7)), "tasks", List.of(shot, temp),
@@ -226,9 +228,9 @@ class HealthCaseIntegrationTest {
         assertThat(applied.at("/summary/planName").asText()).isEqualTo("Viêm phổi 7 ngày");
         assertThat(applied.at("/summary/assessDay").asInt()).isEqualTo(5);
 
-        // Today's work of the case: the shot dosed by weight (1 ml per 10 kg of 300 kg), the temperature.
+        // Today's work of the case: the shot dosed by weight (1 ml per 10 kg of 300 kg), the cow's Cập nhật thông số.
         JsonNode day = call(as(get("/health-cases/" + id + "/day?date=" + today), a), null, 200);
-        assertThat(day.findValuesAsText("title")).containsExactly("Tiêm kháng sinh", "Đo nhiệt");
+        assertThat(day.findValuesAsText("title")).containsExactly("Tiêm kháng sinh", "Cập nhật thông số");
         JsonNode dose = day.get(0);
         assertThat(dose.path("quantity").decimalValue()).isEqualByComparingTo("30");
         assertThat(dose.path("unit").asText()).isEqualTo("ml");
@@ -264,7 +266,7 @@ class HealthCaseIntegrationTest {
                 "basicInstructions", "Tiêm bắp", "withdrawalPeriodDays", 21, "referencePrice", 1500), 201).path("id").asText();
         var shot = Map.<String, Object>of("kind", "CARE", "type", "treat", "title", "Tiêm kháng sinh", "time", "07:00",
                 "durationMinutes", 15, "fromDay", 1, "toDay", 3, "quantity", 10, "unit", "ml", "medicationId", drug);
-        var temp = Map.<String, Object>of("kind", "CARE", "type", "temp", "title", "Đo nhiệt", "time", "16:00", "durationMinutes", 10,
+        var temp = Map.<String, Object>of("kind", "CARE", "type", "readings", "title", "Cập nhật thông số", "time", "16:00", "durationMinutes", 10,
                 "fromDay", 1, "toDay", 7);
         String protocol = call(write(post("/care-templates"), a), Map.of("name", "Viêm phổi 7 ngày", "lengthDays", 7, "scope", "CATTLE",
                 "phases", List.of(Map.of("name", "Điều trị", "fromDay", 1, "toDay", 7)), "tasks", List.of(shot, temp),
@@ -280,6 +282,9 @@ class HealthCaseIntegrationTest {
                 "slot", day.get(0).path("slot").asText(), "membershipId", mai.member()), 200).path("workTaskId").asText();
         String tempTask = call(write(post("/health-cases/" + id + "/assign"), a), Map.of("date", today,
                 "slot", day.get(1).path("slot").asText(), "membershipId", mai.member()), 200).path("workTaskId").asText();
+        // The protocol's Cập nhật thông số is the case's cow's, one ticket for it.
+        assertThat(call(as(get("/work-task-specs?taskIds=" + tempTask), a), null, 200).get(0).path("taskType").asText()).isEqualTo("readings");
+        assertThat(call(as(get("/work-tasks/" + tempTask + "/targets"), a), null, 200).findValuesAsText("cattleId")).containsExactly(cow);
         call(write(post("/work-tasks/" + shotTask + "/start"), a), Map.of("expectedVersion",
                 call(as(get("/work-tasks/" + shotTask), a), null, 200).path("version").asLong()), 200);
 
@@ -292,7 +297,7 @@ class HealthCaseIntegrationTest {
         call(write(post("/work-tasks/" + shotTask + "/hand-in"), mai), null, 200);
         v = call(as(get("/health-cases/" + id), a), null, 200).at("/summary/version").asLong();
 
-        // Closed: the temperature not yet started is cancelled, the plan ends, and no case opens again by itself.
+        // Closed: the readings not yet started are cancelled, the plan ends, and no case opens again by itself.
         decide(a, id, Map.of("action", "RECOVERED", "expectedVersion", v), 200);
         assertThat(call(as(get("/work-tasks/" + tempTask), a), null, 200).path("status").asText()).isEqualTo("CANCELLED");
         assertThat(call(as(get("/work-tasks/" + shotTask), a), null, 200).path("status").asText()).isEqualTo("COMPLETED");
@@ -387,7 +392,9 @@ class HealthCaseIntegrationTest {
         assertThat(closed.path("log").findValuesAsText("kind")).contains("RETURN");
         JsonNode walk = call(as(get("/work-tasks/" + task), a), null, 200);
         assertThat(walk.path("assignedMembershipId").asText()).isEqualTo(mai.member().toString());
-        assertThat(walk.path("title").asText()).endsWith("về Chuồng A");
+        // Worded like every other move: "Chuyển <code> sang <barn>", from where and why under it.
+        assertThat(walk.path("title").asText()).startsWith("Chuyển ").endsWith(" sang Chuồng A");
+        assertThat(walk.path("description").asText()).startsWith("Từ ").contains("Khỏi bệnh");
         JsonNode state = call(as(get("/health-cases/states"), mai), null, 200).get(0);
         assertThat(state.path("status").asText()).isEqualTo("CLOSED");
         assertThat(state.path("isolated").asBoolean()).isTrue();
@@ -406,6 +413,10 @@ class HealthCaseIntegrationTest {
         String code = call(as(get("/cattle/" + cow), a), null, 200).path("code").asText();
         call(write(post("/work-tasks/" + task + "/evidence"), mai), Map.of("items", List.of(Map.of("index", 0, "value", List.of(code)))), 200);
         call(write(post("/work-tasks/" + task + "/hand-in"), mai), null, 200);
+        // Walked back and handed in, it waits for the owner: still in isolation on the record, Chuồng A in Mai's app.
+        assertThat(call(as(get("/cattle/" + cow), a), null, 200).path("barnId").asText()).isEqualTo(isolation.toString());
+        assertThat(call(as(get("/health-cases/" + id), a), null, 200).at("/summary/returnReview").asText()).isEqualTo("SUBMITTED");
+        call(write(post("/work-tasks/" + task + "/review"), a), Map.of("decision", "ACCEPT"), 200);
         JsonNode home = call(as(get("/cattle/" + cow), a), null, 200);
         assertThat(home.path("barnId").asText()).isEqualTo(barnA.toString());
         assertThat(home.path("productionBatchId").asText()).isEqualTo(lot.toString());
@@ -435,7 +446,7 @@ class HealthCaseIntegrationTest {
         String task = closed.at("/summary/returnTaskId").asText();
         JsonNode walk = call(as(get("/work-tasks/" + task), a), null, 200);
         assertThat(walk.path("assignedMembershipId").asText()).isEqualTo(mai.member().toString());
-        assertThat(walk.path("title").asText()).endsWith("về Chuồng B");
+        assertThat(walk.path("title").asText()).endsWith(" sang Chuồng B");
         // The report stays in the history, but a cow found not sick is not scored as sick.
         assertThat(closed.path("log").findValuesAsText("kind")).contains("REPORT", "NOT_SICK");
         assertThat(casesPoints(a, isolation, cow)).isEqualTo(20);
@@ -479,6 +490,10 @@ class HealthCaseIntegrationTest {
         String code = call(as(get("/cattle/" + cow), a), null, 200).path("code").asText();
         call(write(post("/work-tasks/" + task + "/evidence"), mai), Map.of("items", List.of(Map.of("index", 0, "value", List.of(code)))), 200);
         call(write(post("/work-tasks/" + task + "/hand-in"), mai), null, 200);
+        // Handed in, the walk-back waits for the owner: the herd record keeps the cow in isolation until accepted.
+        assertThat(call(as(get("/cattle/" + cow), a), null, 200).path("barnId").asText()).isEqualTo(isolation.toString());
+        assertThat(call(as(get("/work-tasks/pending-moves"), mai), null, 200).findValuesAsText("toBarnId")).containsExactly(barnB.toString());
+        call(write(post("/work-tasks/" + task + "/review"), a), Map.of("decision", "ACCEPT"), 200);
         JsonNode moved = call(as(get("/cattle/" + cow), a), null, 200);
         assertThat(moved.path("barnId").asText()).isEqualTo(barnB.toString());
         assertThat(moved.path("productionBatchId").asText()).isEqualTo(lotB.toString());
@@ -507,6 +522,10 @@ class HealthCaseIntegrationTest {
         assertThat(open.get(0).path("reports").asInt()).isEqualTo(2);
         assertThat(jdbc.queryForObject("select count(*) from health_records where cattle_id in (?::uuid,?::uuid) and temperature=38.6 and case_id is null",
                 Integer.class, cured, fine)).isEqualTo(2);
+        // In the cow's log a follow-up reading on its open case is a measurement, never another "Báo bất thường".
+        JsonNode sickLog = call(as(get("/cattle/" + sick + "/log"), a), null, 200);
+        assertThat(sickLog.findValuesAsText("kind")).containsSubsequence("TEMP", "REPORT");
+        assertThat(sickLog.findValuesAsText("title").stream().filter(t -> t.startsWith("Báo bất thường"))).hasSize(1);
 
         // A fever alone is a report: it opens a case to watch.
         call(write(post("/health-records"), mai), check(hot, at, 39.8), 201);
@@ -526,6 +545,110 @@ class HealthCaseIntegrationTest {
                 "signs", signs, "temperature", 40.2));
         if (separation != null) body.put("separation", separation);
         return body;
+    }
+
+    @Test
+    void aMoveTaskMovesTheCowOnlyOnceTheOwnerAcceptsAndARefusalLeavesItWhereItWas() throws Exception {
+        Actor a = owner();
+        Actor mai = worker(a);
+        UUID barnA = barn(a, "Chuồng A", "FATTENING"), barnB = barn(a, "Chuồng B", "FATTENING");
+        String cow = cow(a);
+        jdbc.update("update cattle set barn_id=? where id=?::uuid", barnA, cow);
+        String task = taskFor(a, mai, "Chuyển sang Chuồng B");
+        // Only a move names a target barn; the owner names the cows.
+        call(write(put("/work-tasks/" + task + "/spec"), a), Map.of("taskType", "repair", "toBarnId", barnB), 400);
+        JsonNode spec = call(write(put("/work-tasks/" + task + "/spec"), a), Map.of("taskType", "move", "toBarnId", barnB), 200);
+        assertThat(spec.path("reviewLevel").asText()).isEqualTo("light");
+        assertThat(spec.path("toBarnId").asText()).isEqualTo(barnB.toString());
+        call(write(put("/work-tasks/" + task + "/targets"), a), Map.of("cattleIds", List.of(cow)), 200);
+
+        handIn(mai, a, task, cow);
+        // Handed in: the worker's app already shows the cow in Chuồng B; the record keeps it in Chuồng A for now.
+        JsonNode pending = call(as(get("/work-tasks/pending-moves"), mai), null, 200);
+        assertThat(pending).hasSize(1);
+        assertThat(pending.get(0).path("cattleId").asText()).isEqualTo(cow);
+        assertThat(pending.get(0).path("fromBarnId").asText()).isEqualTo(barnA.toString());
+        assertThat(pending.get(0).path("toBarnName").asText()).isEqualTo("Chuồng B");
+        assertThat(barnOf(a, cow)).isEqualTo(barnA.toString());
+
+        // Refused: both sides see it where it was.
+        call(write(post("/work-tasks/" + task + "/review"), a), Map.of("decision", "RETURN", "note", "Nhầm con"), 200);
+        assertThat(call(as(get("/work-tasks/pending-moves"), a), null, 200)).isEmpty();
+        assertThat(barnOf(a, cow)).isEqualTo(barnA.toString());
+
+        // Done again and accepted: it moves, at the time it was handed in.
+        String at = call(write(post("/work-tasks/" + task + "/hand-in"), mai), null, 200).at("/review/handedInAt").asText();
+        call(write(post("/work-tasks/" + task + "/review"), a), Map.of("decision", "ACCEPT"), 200);
+        assertThat(barnOf(a, cow)).isEqualTo(barnB.toString());
+        assertThat(call(as(get("/work-tasks/pending-moves"), a), null, 200)).isEmpty();
+        assertThat(jdbc.queryForObject("select to_char(moved_at,'YYYY-MM-DD\"T\"HH24:MI:SS') from cattle_movement_records where cattle_id=?::uuid and to_barn_id=?",
+                String.class, cow, barnB)).isEqualTo(at.substring(0, 19));
+    }
+
+    @Test
+    void aCulledCowLeavesTheFarmOnlyWhenTheCullingTaskIsAccepted() throws Exception {
+        Actor a = owner();
+        Actor mai = worker(a);
+        UUID barnA = barn(a, "Chuồng A", "FATTENING");
+        String cow = cow(a);
+        jdbc.update("update cattle set barn_id=? where id=?::uuid", barnA, cow);
+        report(mai, cow, clock.now().minusHours(3).format(LOCAL), "SEVERE", "Bỏ ăn, nằm liệt");
+        JsonNode c = call(as(get("/health-cases"), a), null, 200).get(0);
+        String id = c.path("id").asText();
+        String at = clock.now().plusMinutes(10).withNano(0).format(LOCAL);
+        // Only a case closed as culled is handed out for culling.
+        call(write(post("/health-cases/" + id + "/cull"), a), Map.of("at", at, "membershipId", mai.member()), 409);
+        long v = decide(a, id, Map.of("action", "TREAT", "expectedVersion", c.path("version").asLong()), 200).at("/summary/version").asLong();
+        decide(a, id, Map.of("action", "CULL", "note", "Điều trị 2 đợt không đỡ", "expectedVersion", v), 200);
+        // Closed as culled, the cow is still on the farm, waiting for the culling.
+        assertThat(call(as(get("/cattle/" + cow), a), null, 200).path("status").asText()).isEqualTo("ACTIVE");
+
+        JsonNode given = call(write(post("/health-cases/" + id + "/cull"), a), Map.of("at", at, "membershipId", mai.member()), 200);
+        String task = given.at("/summary/cullTaskId").asText();
+        call(write(post("/health-cases/" + id + "/cull"), a), Map.of("at", at, "membershipId", mai.member()), 409);
+        JsonNode spec = call(as(get("/work-task-specs?taskIds=" + task), a), null, 200).get(0);
+        assertThat(spec.path("taskType").asText()).isEqualTo("cull");
+        assertThat(spec.path("reviewLevel").asText()).isEqualTo("strict");
+
+        start(mai, a, task);
+        call(write(post("/work-tasks/" + task + "/evidence"), mai), Map.of("items", List.of(Map.of("index", 0, "value", "Biên bản số 12/TY"))), 200);
+        // The photo step counts once its photos are bound (the upload itself is covered by the photo tests).
+        jdbc.update("update work_task_specs set submitted = submitted || '[{\"index\":1,\"value\":[\"photo\"]}]'::jsonb where work_task_id=?::uuid", task);
+        call(write(post("/work-tasks/" + task + "/hand-in"), mai), null, 200);
+        assertThat(call(as(get("/cattle/" + cow), a), null, 200).path("status").asText()).isEqualTo("ACTIVE");
+
+        call(write(post("/work-tasks/" + task + "/review"), a), Map.of("decision", "RETURN", "note", "Thiếu chữ ký thú y"), 200);
+        assertThat(call(as(get("/cattle/" + cow), a), null, 200).path("status").asText()).isEqualTo("ACTIVE");
+        call(write(post("/work-tasks/" + task + "/hand-in"), mai), null, 200);
+        call(write(post("/work-tasks/" + task + "/review"), a), Map.of("decision", "ACCEPT"), 200);
+
+        assertThat(call(as(get("/cattle/" + cow), a), null, 200).path("status").asText()).isEqualTo("EXITED");
+        assertThat(jdbc.queryForObject("select exit_type from cattle_exit_records where cattle_id=?::uuid", String.class, cow)).isEqualTo("CULL");
+        JsonNode log = call(as(get("/health-cases/" + id), a), null, 200);
+        assertThat(log.path("log").findValuesAsText("kind")).contains("CULLED", "CULL", "EXITED");
+        assertThat(log.at("/summary/exited").asBoolean()).isTrue();
+    }
+
+    String taskFor(Actor a, Actor who, String title) throws Exception {
+        String from = clock.now().plusMinutes(5).withNano(0).format(LOCAL), to = clock.now().plusMinutes(35).withNano(0).format(LOCAL);
+        return call(write(post("/work-tasks"), a), Map.of("title", title, "scheduledAt", from, "dueAt", to, "priority", "NORMAL",
+                "assignedMembershipId", who.member(), "busyUntil", to), 201).path("id").asText();
+    }
+
+    void start(Actor who, Actor a, String task) throws Exception {
+        call(write(post("/work-tasks/" + task + "/start"), who), Map.of("expectedVersion",
+                call(as(get("/work-tasks/" + task), a), null, 200).path("version").asLong()), 200);
+    }
+
+    void handIn(Actor who, Actor a, String task, String cow) throws Exception {
+        start(who, a, task);
+        String code = call(as(get("/cattle/" + cow), a), null, 200).path("code").asText();
+        call(write(post("/work-tasks/" + task + "/evidence"), who), Map.of("items", List.of(Map.of("index", 0, "value", List.of(code)))), 200);
+        call(write(post("/work-tasks/" + task + "/hand-in"), who), null, 200);
+    }
+
+    String barnOf(Actor a, String cow) throws Exception {
+        return call(as(get("/cattle/" + cow), a), null, 200).path("barnId").asText();
     }
 
     UUID barn(Actor a, String name, String purpose) {
@@ -561,9 +684,9 @@ class HealthCaseIntegrationTest {
                 jdbc.update("update production_batches set barn_id=null where farm_id=?", a.farm());
                 jdbc.update("update work_tasks set time_slot_id=null,execution_round_id=null,planned_starts_at=null,planned_ends_at=null,timing_state='UNSCHEDULED' where farm_id=?", a.farm());
                 for (String t : List.of("work_task_review_events", "work_task_specs", "work_time_slots", "work_time_plan_history", "work_time_plans",
-                        "work_execution_rounds", "work_tasks", "cattle_treatment_plans", "care_templates", "growth_records", "health_case_events", "health_cases", "expense_records", "treatment_records", "health_records",
-                        "medications", "operations_audit_logs", "notifications", "sync_change_logs", "sync_farm_counters",
-                        "cattle_command_receipts", "cattle_audit_logs", "growth_records", "cattle_intake_records", "cattle_batch_memberships",
+                        "work_execution_rounds", "work_task_targets", "work_tasks", "cattle_treatment_plans", "care_templates", "growth_records", "health_case_events", "health_cases", "expense_records", "treatment_records", "health_records",
+                        "medications", "operations_audit_logs", "notifications", "notification_deliveries", "notification_events", "sync_change_logs", "sync_farm_counters",
+                        "cattle_command_receipts", "cattle_exit_records", "cattle_audit_logs", "growth_records", "cattle_intake_records", "cattle_batch_memberships",
                         "cattle_movement_records", "cattle", "farm_worker_barns", "barns", "production_batches",
                         "farm_subscriptions"))
                     if (Boolean.TRUE.equals(jdbc.queryForObject("select to_regclass(?) is not null", Boolean.class, "health_case_verify." + t)))

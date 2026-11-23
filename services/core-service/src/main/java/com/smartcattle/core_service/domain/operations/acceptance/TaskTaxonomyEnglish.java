@@ -17,27 +17,25 @@ final class TaskTaxonomyEnglish {
 
     /** key → name, target, then one label per evidence item in catalog order. */
     private static final Map<String, List<String>> TYPES = Map.ofEntries(
-            Map.entry("intake", List.of("Receive cattle", "New lot", "Weight", "Ear tag", "Papers", "Photo")),
+            Map.entry("intake", List.of("Cattle intake", "Head", "Ear tag of each", "Weight of each", "Temperature of each",
+                    "Condition and barn of each")),
             Map.entry("move", List.of("Move barn", "Head", "Ear tag")),
             Map.entry("sell", List.of("Sale", "Head / lot", "Weigh ticket", "Price, buyer")),
-            Map.entry("dead", List.of("Cattle death", "Head", "Photo", "Cause")),
             Map.entry("cull", List.of("Culling", "Head", "Vet report", "Photo, location")),
-            Map.entry("vacc", List.of("Vaccination", "Lot / head", "Ear tag", "Drug batch no.", "Video")),
+            Map.entry("vacc", List.of("Vaccination", "Lot / head", "Ear tag", "Drug batch no.", "Vaccination photo")),
             Map.entry("deworm", List.of("Deworming, routine drugs", "Lot / head", "Ear tag", "Dose")),
             Map.entry("exam", List.of("Health check", "Head", "Symptoms", "Photo")),
             Map.entry("treat", List.of("Treatment", "Head", "Drug, dose")),
-            Map.entry("iso", List.of("Isolate, return", "Head", "Ear tag")),
-            Map.entry("stockin", List.of("Stock in", "Item", "Quantity", "Invoice")),
+            Map.entry("stockin", List.of("Stock in", "Item", "Quantity received", "Receipt, invoice photo", "Goods received")),
             Map.entry("stockcount", List.of("Stock count", "Store", "Count")),
-            Map.entry("feed", List.of("Feeding", "Barn", "Feed taken from store (bags)", "Trough photo before",
-                    "Bags poured", "Trough photo after", "Leftover photo after 2 hours")),
+            Map.entry("feed", List.of("Feeding", "Barn", "Trough photo before", "Trough left or empty", "Bags poured",
+                    "Photo of the bags poured")),
             Map.entry("water", List.of("Water, troughs", "Barn", "Trough clean and full")),
             Map.entry("clean", List.of("Barn cleaning", "Barn", "Barn floor photo")),
-            Map.entry("groom", List.of("Wash, brush, hoof trim", "Barn", "Head count")),
-            Map.entry("temp", List.of("Temperature check", "Head", "Temperature per head", "Photo of the highest fever")),
-            Map.entry("weigh", List.of("Routine weighing", "Head", "Kg per head")),
-            Map.entry("skin", List.of("AI skin scan", "Head", "Scan photo")),
-            Map.entry("headcount", List.of("Herd count", "Barn", "Count")),
+            Map.entry("bath", List.of("Bathing", "Head / lot", "Photo of each after bathing")),
+            Map.entry("hoof", List.of("Hoof trimming", "Head / lot", "Hoof photo of each")),
+            Map.entry("readings", List.of("Readings update", "Head / lot", "Attached photos", "Separation photo")),
+            Map.entry("herdcheck", List.of("Herd check", "Lot")),
             Map.entry("repair", List.of("Repair", "Area", "Photo before, after", "Tested, works normally")),
             Map.entry("sanit", List.of("Sanitise, disinfect", "Area", "Photo")),
             Map.entry("other", List.of("Other work", "Area", "Photo")));
@@ -56,7 +54,7 @@ final class TaskTaxonomyEnglish {
                 Evidence e = t.evidence().get(i);
                 evidence.add(new Evidence(e.kind(), words.get(2 + i), e.optional()));
             }
-            return new Type(t.key(), t.group(), words.get(0), words.get(1), t.reviewLevel(), List.copyOf(evidence));
+            return new Type(t.key(), t.group(), words.get(0), words.get(1), t.reviewLevel(), List.copyOf(evidence), t.subject());
         }).toList();
         return new Catalog(groups, types, source.evidenceKinds(), source.reviewLevels());
     }

@@ -19,6 +19,20 @@ public class CarePlanDayRepository {
 
     public record Lot(String name, int heads, List<UUID> barns) {}
 
+    /** The barns' names, in name order. */
+    public List<String> barnNames(UUID farm, List<UUID> barns) {
+        if (barns.isEmpty()) return List.of();
+        return jdbc.queryForList("SELECT name FROM barns WHERE farm_id=? AND id = ANY(?) ORDER BY name", String.class,
+                farm, barns.toArray(UUID[]::new));
+    }
+
+    /** Whether the lot still runs: an ended lot (sold out, closed) keeps its plan as history but gets no work. */
+    public boolean running(UUID farm, UUID batch) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS(SELECT 1 FROM production_batches WHERE farm_id=? AND id=? AND status='ACTIVE')",
+                Boolean.class, farm, batch));
+    }
+
     public Lot lot(UUID farm, UUID batch) {
         String name = jdbc.queryForObject("SELECT name FROM production_batches WHERE farm_id=? AND id=?", String.class, farm, batch);
         // A placed lot counts the animals at its barn; one watched in isolation is not at the lot's trough.

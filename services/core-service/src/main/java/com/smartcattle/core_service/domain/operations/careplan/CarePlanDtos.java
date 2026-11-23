@@ -30,7 +30,8 @@ public final class CarePlanDtos {
             @Pattern(regexp = "#[0-9a-fA-F]{6}") String color, @Size(max = 200) String note) {}
 
     /**
-     * A fixed task at a time of day, every day from fromDay to toDay (one day when they are equal). type is one of
+     * A fixed task at a time of day from fromDay to toDay, every everyDays days (every day without it; one day when
+     * fromDay and toDay are equal). type is one of
      * the shared task types (GET /task-types); without it the type is read from the title, then the kind. reviewLevel
      * and evidence, when set, replace the type's and go with the task to the work task it becomes. A feed task may name
      * the farm's feed (quantity: kg per head each time) and a medicine task its medicine (its unit per head each
@@ -39,10 +40,48 @@ public final class CarePlanDtos {
     public record Task(@NotNull TaskKind kind, @NotBlank @Size(max = 120) String title, @NotNull LocalTime time,
             @NotNull @Min(1) @Max(1440) Integer durationMinutes, @Min(1) int fromDay, @Min(1) int toDay,
             @Positive BigDecimal quantity, @Size(max = 20) String unit, @Size(max = 20) String type,
-            String reviewLevel, @Size(max = 12) List<TaskTaxonomy.Evidence> evidence, UUID feedTypeId, UUID medicationId) {
+            String reviewLevel, @Size(max = 12) List<TaskTaxonomy.Evidence> evidence, UUID feedTypeId, UUID medicationId,
+            @Min(1) @Max(366) Integer everyDays) {
         public Task(TaskKind kind, String title, LocalTime time, Integer durationMinutes, int fromDay, int toDay,
                 BigDecimal quantity, String unit) {
-            this(kind, title, time, durationMinutes, fromDay, toDay, quantity, unit, null, null, null, null, null);
+            this(kind, title, time, durationMinutes, fromDay, toDay, quantity, unit, null, null, null, null, null, null);
+        }
+
+        /** Days from one time to the next. */
+        public int every() {
+            return everyDays == null ? 1 : everyDays;
+        }
+
+        /** Whether the task falls on this day of the plan. */
+        public boolean on(int day) {
+            return fromDay <= day && day <= toDay && (day - fromDay) % every() == 0;
+        }
+
+        /** How many times it falls on the days from..to. */
+        public int timesWithin(int from, int to) {
+            int first = Math.max(from, fromDay), last = Math.min(to, toDay);
+            if (first > last) return 0;
+            int start = fromDay + (first - fromDay + every() - 1) / every() * every();
+            return start > last ? 0 : (last - start) / every() + 1;
+        }
+
+        /** The same task ending on its last time no later than day `to`: nothing falls on the days after it. */
+        public Task until(int to) {
+            int end = fromDay + Math.max(0, to - fromDay) / every() * every();
+            return new Task(kind, title, time, durationMinutes, fromDay, end, quantity, unit, type, reviewLevel, evidence,
+                    feedTypeId, medicationId, everyDays);
+        }
+
+        /** The same task over the days from..to, ending on its last time in them. */
+        public Task over(int from, int to) {
+            return new Task(kind, title, time, durationMinutes, from, to, quantity, unit, type, reviewLevel, evidence,
+                    feedTypeId, medicationId, everyDays).until(to);
+        }
+
+        /** The same task with another amount and unit (a dose worked out for one cow). */
+        public Task dose(BigDecimal amount, String per) {
+            return new Task(kind, title, time, durationMinutes, fromDay, toDay, amount, per, type, reviewLevel, evidence,
+                    feedTypeId, medicationId, everyDays);
         }
     }
 
@@ -52,13 +91,22 @@ public final class CarePlanDtos {
      */
     public record TemplateRequest(@NotBlank @Size(max = 150) String name, @NotNull @Min(1) @Max(366) Integer lengthDays,
             @NotNull @Size(max = 12) List<@Valid Phase> phases, @NotNull @Size(max = 500) List<@Valid Task> tasks,
-            @Pattern(regexp = "LOT|CATTLE") String scope, @Valid Protocol protocol) {
+            @Pattern(regexp = "LOT|CATTLE") String scope, @Valid Protocol protocol, @Size(max = 100) String breed) {
         public TemplateRequest(String name, Integer lengthDays, List<Phase> phases, List<Task> tasks) {
-            this(name, lengthDays, phases, tasks, null, null);
+            this(name, lengthDays, phases, tasks, null, null, null);
         }
+
+        /** The breed the method is for; blank means any breed. */
+        public String breedOrNull() { return breed == null || breed.isBlank() ? null : breed.strip(); }
 
         public String scopeOrLot() {
             return scope == null ? "LOT" : scope;
+        }
+
+        /** The request with each task ending on its last time (what is stored). */
+        public TemplateRequest snapped() {
+            return new TemplateRequest(name, lengthDays, phases, tasks.stream().map(t -> t.until(t.toDay())).toList(), scope,
+                    protocol, breed);
         }
     }
 
@@ -71,17 +119,30 @@ public final class CarePlanDtos {
     public record Protocol(@NotBlank @Size(max = 120) String disease, @Size(max = 12) List<@NotBlank String> signs,
             @Min(1) @Max(366) Integer assessDay, boolean contagious, @Size(max = 500) String escalation) {}
 
+    /** forkedFrom: the method this one was split off from for a lot (a lot's own method), else null. */
     public record Template(UUID id, String name, int lengthDays, List<Phase> phases, List<Task> tasks, long lotCount,
-            Instant createdAt, UUID updatedBy, Instant updatedAt, String scope, Protocol protocol) {}
+            Instant createdAt, UUID updatedBy, Instant updatedAt, String scope, Protocol protocol, String breed, UUID forkedFrom) {}
 
     public record PlanRequest(@NotNull UUID templateId, @NotNull LocalDate startDate) {}
+
+    /**
+     * A change to a lot's plan over its days fromDay..toDay, today or later (Sửa lặp lại, Thêm việc on the lot's
+     * calendar): slot ("HH:MM|title") names the row changed, none adds task as a new row; task is what those days hold
+     * from now on, none takes them out. The rest of a changed row keeps its days and step.
+     */
+    public record PlanEdit(@Size(max = 200) String slot, @Min(1) int fromDay, @Min(1) int toDay, @Valid Task task,
+            @Size(max = 150) String newMethodName) {}
 
     /** A lot's own change to its copy: its length and phases; tasks follow the new length. */
     public record PlanPatch(@NotNull @Min(1) @Max(366) Integer lengthDays, @NotNull @Size(max = 12) List<@Valid Phase> phases) {}
 
-    /** A lot's own copy of a template, taken when applied; day 1 is startDate. */
+    /**
+     * A lot's own copy of a template, taken when applied; day 1 is startDate. ownMethod: the lot already runs on a
+     * method of its own (its changes write through to it); newMethodName: the name offered for one when a change first
+     * makes the lot differ from its method.
+     */
     public record Plan(UUID productionBatchId, UUID templateId, String templateName, int lengthDays, LocalDate startDate,
-            List<Phase> phases, List<Task> tasks, UUID appliedBy, Instant appliedAt) {}
+            List<Phase> phases, List<Task> tasks, UUID appliedBy, Instant appliedAt, boolean ownMethod, String newMethodName) {}
 
     /**
      * One task of one lot's plan on a date: what it is, its evidence, who it is suggested to (the people of the lot's
@@ -91,9 +152,23 @@ public final class CarePlanDtos {
     public record DayItem(UUID productionBatchId, String lotName, int day, int lengthDays, String phase, String slot,
             TaskKind kind, String title, LocalTime time, int durationMinutes, BigDecimal quantity, String unit, String itemName, int heads,
             List<UUID> barnIds, String taskType, String reviewLevel, List<TaskTaxonomy.Evidence> evidence,
-            UUID suggestedMembershipId, UUID workTaskId, UUID assignedMembershipId, String status, List<String> heldCodes) {}
+            UUID suggestedMembershipId, UUID workTaskId, UUID assignedMembershipId, String status, List<String> heldCodes,
+            List<UUID> helperMembershipIds) {}
 
     public record Day(LocalDate date, List<DayItem> items) {}
+
+    /**
+     * A lot's keepers (người phụ trách) from a date: one or two of the farm's field workers, the first the primary. The lot's
+     * plan is handed out to them, each item one task for both; earlier keepers keep the days before.
+     */
+    public record KeepersRequest(@NotEmpty @Size(max = 2) List<@NotNull UUID> membershipIds, @NotNull LocalDate fromDate) {}
+
+    public record Keeper(UUID membershipId, String role, LocalDate fromDate, LocalDate toDate) {}
+
+    /** Hand the lots' plans out to their keepers for these days (already handed or called-off items are left alone). */
+    public record HandOutRequest(@NotNull LocalDate from, @Min(1) @Max(14) int days) {}
+
+    public record HandOut(int handedOut, int moved, int leftForOwner) {}
 
     /**
      * A lot's vaccine dose a cow missed while sick, due from dueFrom (tiêm bù). status is its work task's once handed

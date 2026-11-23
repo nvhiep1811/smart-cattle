@@ -86,9 +86,17 @@ public class WorkTaskRepository {
         return jdbc.query("select row_to_json(t)::text from work_tasks t where farm_id=? and feeding_schedule_id=? and scheduled_at>? order by scheduled_at limit 10001",
                 (r,n)->rows.readValue(r.getString(1),WorkTask.class),farm,source,after);
     }
+    /** Whether the task is shared with this member as a keeper of its lot (they may do it like its assignee). */
+    public boolean sharedWith(UUID farm,UUID task,UUID member) {
+        return member!=null&&Boolean.TRUE.equals(jdbc.queryForObject(
+                "select exists(select 1 from work_task_specs where farm_id=? and work_task_id=? and ?=any(helper_membership_ids))",
+                Boolean.class,farm,task,member));
+    }
     public PageResponse<WorkTask> list(UUID farm,int page,int size,UUID assignee,Filter filter) {
         PageResponse.validate(page,size);var args=new ArrayList<Object>();args.add(farm);String where=" where farm_id=?";
-        if(assignee!=null){where+=" and assigned_membership_id=?";args.add(assignee);}
+        // A worker's work: assigned to them, or shared with them as a lot's second keeper.
+        if(assignee!=null){where+=" and (assigned_membership_id=? or id in (select work_task_id from work_task_specs where farm_id=? and ?=any(helper_membership_ids)))";
+            args.add(assignee);args.add(farm);args.add(assignee);}
         if(filter.status()!=null){where+=" and status=?";args.add(filter.status().name());}
         if(filter.sourceType()!=null){where+=" and source_type=?";args.add(filter.sourceType().name());}
         if(filter.from()!=null){where+=" and scheduled_at>=?";args.add(filter.from());}

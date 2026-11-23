@@ -27,8 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class SelfReportService {
-    static final Set<String> TYPES = Set.of("water", "clean", "groom", "temp", "weigh", "skin", "exam", "headcount",
-            "repair", "sanit", "stockcount", "other");
+    static final Set<String> TYPES = Set.of("water", "clean", "bath", "hoof", "exam", "repair", "sanit", "stockcount", "other");
     private static final Duration LOOK_BACK = Duration.ofHours(24);
     private final FarmCommandGuard guard;
     private final TenantContext tenant;

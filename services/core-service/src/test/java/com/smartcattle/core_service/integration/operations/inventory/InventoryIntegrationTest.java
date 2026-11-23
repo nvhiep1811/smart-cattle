@@ -60,7 +60,7 @@ class InventoryIntegrationTest {
             for (Actor a : owners) {
                 for (String t : List.of("work_time_slots", "work_time_plan_history", "work_time_plans", "work_execution_rounds"))
                     jdbc.update("delete from " + t + " where farm_id=?", a.farm());
-                for (String t : List.of("inventory_movements", "cattle_command_receipts", "notifications", "expense_records", "operations_audit_logs",
+                for (String t : List.of("inventory_movements", "cattle_command_receipts", "notifications", "notification_deliveries", "notification_events", "expense_records", "operations_audit_logs",
                         "work_tasks", "daily_feed_logs", "feeding_schedules", "production_batch_care_plans", "care_templates",
                         "cattle_batch_memberships", "cattle_audit_logs", "growth_records", "cattle_movement_records", "cattle_intake_records",
                         "health_case_events", "health_records", "health_cases", "cattle", "production_batches", "feed_types", "medications", "barns", "farm_subscriptions",
@@ -117,11 +117,11 @@ class InventoryIntegrationTest {
         String feed = feedType(a, "Cám hỗn hợp A", "bao", 50);
         String med = call(write(post("/medications"), a), Map.of("name", "Vắc-xin THT", "dosageForm", "Tiêm", "unit", "ml",
                 "basicInstructions", "Tiêm bắp", "withdrawalPeriodDays", 0, "referencePrice", 5000), 201).path("id").asText();
-        move(a, feed, "RECEIPT", "2", "2026-09-01T08:00:00", 480000, 201);
+        move(a, feed, "RECEIPT", "20", "2026-09-01T08:00:00", 480000, 201);
         move(a, med, "RECEIPT", "4", "2026-09-01T08:00:00", null, 201);
 
         var eat = new HashMap<String, Object>(Map.of("kind", "FEED", "title", "Cho ăn", "time", "06:00", "durationMinutes", 30,
-                "fromDay", 1, "toDay", 40, "quantity", 4, "unit", "kg/con", "feedTypeId", feed));
+                "fromDay", 1, "toDay", 40, "quantity", 1, "unit", "bao/con", "feedTypeId", feed));
         var jab = new HashMap<String, Object>(Map.of("kind", "VACCINE", "title", "Tiêm tụ huyết trùng", "time", "08:00", "durationMinutes", 60,
                 "fromDay", 14, "toDay", 14, "quantity", 2, "unit", "ml/con", "medicationId", med));
         var template = new HashMap<String, Object>(Map.of("name", "Vỗ béo", "lengthDays", 40,
@@ -136,22 +136,22 @@ class InventoryIntegrationTest {
         }
         call(write(put("/production-batches/" + lot + "/care-plan"), a), Map.of("templateId", id, "startDate", "2026-09-08"), 200);
 
-        // Today is day 2: 39 feeds of 4 kg × 5 head = 780 kg = 15.6 bao; 0.4 bao a day lasts the 2 bao 5 days.
+        // Today is day 2: 39 feeds of a bag a head × 5 head = 195 bao; 5 bao a day lasts the 20 bao 4 days.
         JsonNode cam = item(read(a, "/inventory"), feed);
-        assertThat(cam.path("planNeed").decimalValue()).isEqualByComparingTo("15.6");
-        assertThat(cam.path("toBuy").decimalValue()).isEqualByComparingTo("13.6");
-        assertThat(cam.path("dailyUse").decimalValue()).isEqualByComparingTo("0.4");
-        assertThat(cam.path("runsOutOn").asText()).isEqualTo("2026-09-14");
+        assertThat(cam.path("planNeed").decimalValue()).isEqualByComparingTo("195");
+        assertThat(cam.path("toBuy").decimalValue()).isEqualByComparingTo("175");
+        assertThat(cam.path("dailyUse").decimalValue()).isEqualByComparingTo("5");
+        assertThat(cam.path("runsOutOn").asText()).isEqualTo("2026-09-13");
         assertThat(cam.path("consumers").get(0).path("scope").asText()).isEqualTo("LOT");
         assertThat(cam.path("consumers").get(0).path("name").asText()).isEqualTo("Lô T9");
-        // Each lot says how its use is made up: 4 kg a head, once a day, 5 head, from today, 15.6 bao to its end.
+        // Each lot says how its use is made up: a bag a head, once a day, 5 head, from today, 195 bao to its end.
         JsonNode lotUse = cam.path("consumers").get(0);
         assertThat(lotUse.path("heads").asInt()).isEqualTo(5);
-        assertThat(lotUse.path("perHead").decimalValue()).isEqualByComparingTo("4");
+        assertThat(lotUse.path("perHead").decimalValue()).isEqualByComparingTo("1");
         assertThat(lotUse.path("times").asInt()).isEqualTo(1);
-        assertThat(lotUse.path("doseUnit").asText()).isEqualTo("kg/con");
+        assertThat(lotUse.path("doseUnit").asText()).isEqualTo("bao/con");
         assertThat(lotUse.path("nextUseOn").asText()).isEqualTo("2026-09-09");
-        assertThat(lotUse.path("need").decimalValue()).isEqualByComparingTo("15.6");
+        assertThat(lotUse.path("need").decimalValue()).isEqualByComparingTo("195");
         assertThat(cam.path("nextUseOn").asText()).isEqualTo("2026-09-09");
         // Day 14 (21/09): 2 ml × 5 head = 10 ml against 4 on hand.
         JsonNode tht = item(read(a, "/inventory"), med);
@@ -169,9 +169,9 @@ class InventoryIntegrationTest {
         call(write(post("/feeding-schedules"), a), new HashMap<String, Object>(Map.of("barnId", barn, "feedTypeId", feed,
                 "plannedQuantity", 0.2, "scheduledTime", "07:00", "startDate", "2026-09-01", "frequency", "DAILY", "durationMinutes", 30)), 201);
         JsonNode both = item(read(a, "/inventory"), feed);
-        assertThat(both.path("planNeed").decimalValue()).isEqualByComparingTo("15.6");
-        assertThat(both.path("toBuy").decimalValue()).isEqualByComparingTo("21.4");
-        assertThat(both.path("dailyUse").decimalValue()).isEqualByComparingTo("0.6");
+        assertThat(both.path("planNeed").decimalValue()).isEqualByComparingTo("195");
+        assertThat(both.path("toBuy").decimalValue()).isEqualByComparingTo("182.8");
+        assertThat(both.path("dailyUse").decimalValue()).isEqualByComparingTo("5.2");
 
         // A cow being handled for sickness is vaccinated later, not with its lot: the day-14 jab is 4 head (8 ml) and
         // its own dose waits for its catch-up, so the medicine still needs 10 ml in all.
@@ -192,8 +192,8 @@ class InventoryIntegrationTest {
     @Test
     void aPlanIsCheckedAgainstTheStockBeforeItIsPutOnALot() throws Exception {
         Actor a = owner();
-        String cam = feedType(a, "Cám B", "kg", 1);
-        String co = feedType(a, "Cỏ tươi", "kg", 1);
+        String cam = feedType(a, "Cám B", "bao", 25);
+        String co = feedType(a, "Cỏ tươi", "bao", 20);
         move(a, cam, "RECEIPT", "100", "2026-09-01T08:00:00", 12000, 201);
         String lot = call(write(post("/production-batches"), a), Map.of("name", "Lô T10", "startDate", "2026-09-01"), 201).path("id").asText();
         for (int i = 0; i < 5; i++) {
@@ -203,26 +203,26 @@ class InventoryIntegrationTest {
             jdbc.update("update cattle set production_batch_id=?::uuid where id=?::uuid", lot, cow);
         }
         var eat = new HashMap<String, Object>(Map.of("kind", "FEED", "title", "Cho ăn", "time", "06:00", "durationMinutes", 30,
-                "fromDay", 1, "toDay", 30, "quantity", 4, "unit", "kg/con", "feedTypeId", cam));
+                "fromDay", 1, "toDay", 30, "quantity", 1, "unit", "bao/con", "feedTypeId", cam));
         String enough = call(write(post("/care-templates"), a), Map.of("name", "Vỗ béo 30", "lengthDays", 30,
                 "phases", List.of(Map.of("name", "Cả kỳ", "fromDay", 1, "toDay", 30)), "tasks", List.of(eat)), 201).path("id").asText();
 
-        // 100 kg against 20 kg a day: the first 5 of 30 days are covered, 500 kg more to buy; it may still go on.
+        // 100 bao against 5 bao a day: the first 20 of 30 days are covered, 50 bao more to buy; it may still go on.
         JsonNode part = call(write(post("/production-batches/" + lot + "/care-plan/check"), a),
                 Map.of("templateId", enough, "startDate", "2026-09-09"), 200);
         assertThat(part.path("blocked").asBoolean()).isFalse();
         assertThat(part.path("days").asInt()).isEqualTo(30);
         assertThat(part.path("heads").asInt()).isEqualTo(5);
         JsonNode line = part.path("items").get(0);
-        assertThat(line.path("need").decimalValue()).isEqualByComparingTo("600");
-        assertThat(line.path("coveredDays").asInt()).isEqualTo(5);
-        assertThat(line.path("runsOutOn").asText()).isEqualTo("2026-09-14");
-        assertThat(line.path("toBuy").decimalValue()).isEqualByComparingTo("500");
+        assertThat(line.path("need").decimalValue()).isEqualByComparingTo("150");
+        assertThat(line.path("coveredDays").asInt()).isEqualTo(20);
+        assertThat(line.path("runsOutOn").asText()).isEqualTo("2026-09-29");
+        assertThat(line.path("toBuy").decimalValue()).isEqualByComparingTo("50");
         assertThat(line.path("blocking").asBoolean()).isFalse();
 
         // Grass the farm has none of is needed on day 1: the plan cannot go on until some is received.
         var graze = new HashMap<String, Object>(Map.of("kind", "FEED", "title", "Cho ăn cỏ", "time", "10:00", "durationMinutes", 30,
-                "fromDay", 1, "toDay", 30, "quantity", 10, "unit", "kg/con", "feedTypeId", co));
+                "fromDay", 1, "toDay", 30, "quantity", 1, "unit", "bao/con", "feedTypeId", co));
         String bare = call(write(post("/care-templates"), a), Map.of("name", "Cỏ 30", "lengthDays", 30,
                 "phases", List.of(Map.of("name", "Cả kỳ", "fromDay", 1, "toDay", 30)), "tasks", List.of(eat, graze)), 201).path("id").asText();
         JsonNode none = call(write(post("/production-batches/" + lot + "/care-plan/check"), a),

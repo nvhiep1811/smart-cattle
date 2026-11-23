@@ -21,7 +21,6 @@ import com.smartcattle.core_service.domain.operations.inventory.InventoryDtos.Co
 import com.smartcattle.core_service.domain.operations.inventory.InventoryRepository.StockRow;
 import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
 import java.math.BigDecimal;
-import java.math.MathContext;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -140,22 +139,22 @@ public class InventoryService {
                 if ("vacc".equals(TaskTaxonomy.ofPlanTask(t.kind().name(), t.title(), t.type()))) {
                     if (held == null) held = catchUps.held(farm, p.productionBatchId());
                     given = heads - (int) held.stream().filter(VaccineCatchUpRepository.Held::atBarn).count();
-                    later = t.quantity().multiply(BigDecimal.valueOf((long) held.size() * (to - from + 1)));
+                    later = t.quantity().multiply(BigDecimal.valueOf((long) held.size() * t.timesWithin(from, to)));
                 }
+                // A ration is bags a head and a medicine its unit a head: both in the stock's own unit.
                 BigDecimal each = t.quantity().multiply(BigDecimal.valueOf(given));
-                if (t.feedTypeId() != null && item.kgPerUnit() != null && item.kgPerUnit().signum() > 0)
-                    each = each.divide(item.kgPerUnit(), MathContext.DECIMAL64);
                 PlanUse u = out.computeIfAbsent(id, k -> new PlanUse());
-                BigDecimal span = each.multiply(BigDecimal.valueOf(to - from + 1L));
+                BigDecimal span = each.multiply(BigDecimal.valueOf(t.timesWithin(from, to)));
                 u.total = u.total.add(span).add(later);
                 String lot = lotUse == null ? plans.lotName(farm, p.productionBatchId()) : lotUse.name;
                 int lotHeads = given;
                 LotUse mine = u.lots.computeIfAbsent(p.productionBatchId(), k -> new LotUse(lot, lotHeads));
                 lotUse = mine;
                 if (mine.doseUnit == null) mine.doseUnit = t.unit() != null && !t.unit().isBlank() ? t.unit().trim()
-                        : (t.feedTypeId() != null ? "kg" : item.unit()) + "/con";
+                        : item.unit() + "/con";
                 mine.need = mine.need.add(span);
                 for (int d = from; d <= to; d++) {
+                    if (!t.on(d)) continue;
                     LocalDate on = p.startDate().plusDays(d - 1L);
                     u.byDay.merge(on, each, BigDecimal::add);
                     BigDecimal[] at = mine.days.computeIfAbsent(on, k -> new BigDecimal[] {BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO});

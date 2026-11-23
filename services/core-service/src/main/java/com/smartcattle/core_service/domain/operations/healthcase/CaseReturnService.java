@@ -11,10 +11,12 @@ import com.smartcattle.core_service.domain.operations.healthcase.HealthCaseDtos.
 import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.CreateRequest;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskLifecycleService;
+import com.smartcattle.core_service.domain.operations.work.WorkTaskTitles;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.Set;
+import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -60,13 +62,14 @@ public class CaseReturnService {
             if (!barn.active()) throw new AppException(ErrorCode.CONFLICT, "The barn is not in use");
 
             LocalDateTime end = r.at().plusMinutes(MINUTES);
-            String why = (c.outcome() == null ? "Ca đã đóng" : c.outcome().equals("RECOVERED") ? "Khỏi bệnh" : "Không bệnh")
-                    + (c.diagnosis() == null ? "" : " · " + c.diagnosis()) + " · đang ở " + c.barnName();
-            var task = work.create(farm, "case-return:" + key, new CreateRequest("Đưa " + c.cattleCode() + " về " + barn.name(), why,
+            String why = WorkTaskTitles.from(List.of(c.barnName()),
+                    (c.outcome() == null ? "Ca đã đóng" : c.outcome().equals("RECOVERED") ? "Khỏi bệnh" : "Không bệnh")
+                    + (c.diagnosis() == null ? "" : " · " + c.diagnosis()));
+            var task = work.create(farm, "case-return:" + key, new CreateRequest(WorkTaskTitles.move(List.of(c.cattleCode()), barn.name()), why,
                     r.at(), end, Priority.NORMAL, r.membershipId(), end));
             acceptance.attachReturn(farm, task.id(), caseId, r.toBarnId());
             cases.event(farm, caseId, "RETURN", actor, clock.now(), "Giao đưa về " + barn.name() + " lúc " + r.at().format(WHEN));
-            return new CaseDetail(cases.summary(farm, caseId).orElseThrow(), cases.log(farm, caseId));
+            return cases.detail(farm, caseId).orElseThrow();
         });
     }
 
@@ -92,12 +95,14 @@ public class CaseReturnService {
 
     /** The walk back is handed in: the cow is moved, unless it fell sick again meanwhile (its case reopened). */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void accepted(UUID farm, UUID task, LocalDateTime at, UUID by) {
+    public boolean accepted(UUID farm, UUID task, LocalDateTime at, UUID by) {
         var back = cases.returnOf(farm, task);
-        if (back.isEmpty() || !"CLOSED".equals(back.get().caseStatus())) return;
+        if (back.isEmpty()) return false;
+        if (!"CLOSED".equals(back.get().caseStatus())) return true;
         var b = back.get();
         isolation.release(farm, b.cattleId(), b.barnId(), by, at, "Khỏi bệnh, về " + b.barnName());
         cases.event(farm, b.caseId(), "RETURNED", by, at, "Về " + b.barnName());
+        return true;
     }
 
     private static AppException notFound() {

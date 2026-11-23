@@ -23,7 +23,8 @@ import static com.smartcattle.core_service.domain.operations.shared.OperationsPo
 public class WorkTaskPhotoHandler implements AttachmentPurposeHandler {
     private final JdbcTemplate jdbc;
 
-    private record TaskRow(UUID assigneeUser, String status, String review) { }
+    /** The users who do the task: its assignee and the keepers it is shared with. */
+    private record TaskRow(List<UUID> doers, String status, String review) { }
 
     @Override public Purpose purpose() { return Purpose.WORK_TASK_EVIDENCE; }
 
@@ -35,7 +36,7 @@ public class WorkTaskPhotoHandler implements AttachmentPurposeHandler {
     @Override public void authorizeParent(Caller caller, Scope scope, boolean write) {
         if (caller.channel() != AccessChannel.TENANT || !scope.farmId().equals(caller.farmId())) throw new OperationsNotFoundException();
         TaskRow task = task(scope.farmId(), scope.parentId(), write);
-        boolean assignee = caller.userId().equals(task.assigneeUser());
+        boolean assignee = task.doers().contains(caller.userId());
         if (write) {
             if (!assignee) throw new OperationsNotFoundException();
             available((task.status().equals("PLANNED") || task.status().equals("IN_PROGRESS"))
@@ -72,12 +73,13 @@ public class WorkTaskPhotoHandler implements AttachmentPurposeHandler {
 
     private TaskRow task(UUID farm, UUID task, boolean lock) {
         return jdbc.query("""
-                SELECT m.user_id, t.status, COALESCE(s.review_state,'OPEN')
+                SELECT ARRAY(SELECT m.user_id FROM farm_memberships m WHERE m.status='ACTIVE' AND m.farm_id=t.farm_id
+                        AND (m.id=t.assigned_membership_id OR m.id=ANY(COALESCE(s.helper_membership_ids,'{}')))),
+                    t.status, COALESCE(s.review_state,'OPEN')
                 FROM work_tasks t
-                LEFT JOIN farm_memberships m ON m.id=t.assigned_membership_id AND m.status='ACTIVE'
                 LEFT JOIN work_task_specs s ON s.farm_id=t.farm_id AND s.work_task_id=t.id
                 WHERE t.farm_id=? AND t.id=?
-                """ + (lock ? " FOR UPDATE OF t" : ""), (r, n) -> new TaskRow(r.getObject(1, UUID.class), r.getString(2), r.getString(3)), farm, task)
+                """ + (lock ? " FOR UPDATE OF t" : ""), (r, n) -> new TaskRow(List.of((UUID[]) r.getArray(1).getArray()), r.getString(2), r.getString(3)), farm, task)
                 .stream().findFirst().orElseThrow(OperationsNotFoundException::new);
     }
 

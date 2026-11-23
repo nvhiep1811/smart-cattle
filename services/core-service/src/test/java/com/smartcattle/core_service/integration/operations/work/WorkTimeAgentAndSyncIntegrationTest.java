@@ -2,7 +2,6 @@ package com.smartcattle.core_service.integration.operations.work;
 
 import com.smartcattle.core_service.integration.operations.work.WorkTaskTestSupport.Fixture;
 
-import com.smartcattle.core_service.domain.business_tool.api.BusinessActionPayloads;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;

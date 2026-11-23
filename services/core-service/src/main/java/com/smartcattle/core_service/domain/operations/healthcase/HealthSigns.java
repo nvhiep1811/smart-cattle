@@ -43,11 +43,14 @@ public final class HealthSigns {
         SIGNS.forEach(s -> BY_CODE.put(s.code(), s));
     }
 
-    public static Triage triage(List<String> codes, BigDecimal temperature) {
+    public static Triage triage(List<String> codes, BigDecimal temperature) { return triage(codes, temperature, BY_CODE::get); }
+
+    /** The triage with a farm's own signs too (looked up after the built-in ones). */
+    public static Triage triage(List<String> codes, BigDecimal temperature, java.util.function.Function<String, Sign> lookup) {
         int points = 0;
         boolean contagious = false, urgent = false;
         for (String code : codes) {
-            Sign s = BY_CODE.get(code);
+            Sign s = lookup.apply(code);
             if (s == null) throw new AppException(ErrorCode.INVALID_INPUT, "Unknown sign " + code);
             points += s.points();
             contagious |= s.contagious();
@@ -66,7 +69,15 @@ public final class HealthSigns {
     }
 
     /** The signs' words, for the record's symptoms line. */
-    public static String labels(List<String> codes) {
-        return String.join(", ", codes.stream().map(c -> BY_CODE.get(c).label()).toList());
+    public static String labels(List<String> codes) { return labels(codes, BY_CODE::get); }
+
+    public static String labels(List<String> codes, java.util.function.Function<String, Sign> lookup) {
+        return String.join(", ", codes.stream().map(c -> {
+            Sign s = lookup.apply(c);
+            return s == null ? c : s.label();
+        }).toList());
     }
+
+    /** A built-in sign by its code, else null. */
+    public static Sign builtIn(String code) { return BY_CODE.get(code); }
 }

@@ -123,6 +123,9 @@ public class WorkTimeRepository {
                   from work_tasks t left join work_time_plans p on p.farm_id=t.farm_id and p.work_task_id=t.id
                   where t.farm_id=? and t.assigned_membership_id=? and t.source_type='STANDALONE' and t.status in ('PLANNED','IN_PROGRESS')
                   and (p.id is null or (p.first_date is null and p.standalone_starts_at is null))
+                  -- Work handed in (a worker's own readings, a report) waits for review only: its time is behind it.
+                  and not exists (select 1 from work_task_specs s where s.farm_id=t.farm_id and s.work_task_id=t.id
+                                  and s.review_state in ('SUBMITTED','ACCEPTED'))
                   union all
                   select 'FEEDING',f.id,f.start_date,case when p.first_date is not null then least(coalesce(f.end_date,p.effective_from-1),p.effective_from-1)
                     when f.frequency='DAILY' then f.end_date else f.start_date end
@@ -169,6 +172,9 @@ public class WorkTimeRepository {
                   from work_tasks t left join work_time_plans p on p.farm_id=t.farm_id and p.work_task_id=t.id
                   where t.farm_id=? and t.assigned_membership_id in (%s) and t.source_type='STANDALONE' and t.status in ('PLANNED','IN_PROGRESS')
                   and (p.id is null or (p.first_date is null and p.standalone_starts_at is null))
+                  -- Work handed in (a worker's own readings, a report) waits for review only: its time is behind it.
+                  and not exists (select 1 from work_task_specs s where s.farm_id=t.farm_id and s.work_task_id=t.id
+                                  and s.review_state in ('SUBMITTED','ACCEPTED'))
                   union all
                   select f.assigned_membership_id,'FEEDING',f.id,f.start_date,case when p.first_date is not null then least(coalesce(f.end_date,p.effective_from-1),p.effective_from-1)
                     when f.frequency='DAILY' then f.end_date else f.start_date end

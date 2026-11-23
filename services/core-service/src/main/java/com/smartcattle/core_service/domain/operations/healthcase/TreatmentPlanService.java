@@ -12,8 +12,6 @@ import com.smartcattle.core_service.domain.operations.care.CareDtos.Priority;
 import com.smartcattle.core_service.domain.operations.careplan.CarePlanDtos.Task;
 import com.smartcattle.core_service.domain.operations.careplan.CarePlanDayRepository;
 import com.smartcattle.core_service.domain.operations.careplan.CarePlanRepository;
-import com.smartcattle.core_service.domain.operations.health.HealthDtos.HealthRequest;
-import com.smartcattle.core_service.domain.operations.health.HealthDtos.Severity;
 import com.smartcattle.core_service.domain.operations.health.HealthDtos.TreatmentRequest;
 import com.smartcattle.core_service.domain.operations.health.HealthService;
 import com.smartcattle.core_service.domain.operations.healthcase.HealthCaseDtos.AssignRequest;
@@ -82,7 +80,7 @@ public class TreatmentPlanService {
             if (t.protocol().contagious()) cases.mark(farm, caseId, true, false);
             cases.move(farm, caseId, "TREATING", summary.diagnosis() == null ? t.protocol().disease() : null);
             cases.event(farm, caseId, "TREAT", actor, clock.now(), "Áp phác đồ " + t.name() + " từ " + r.startDate());
-            return new CaseDetail(cases.summary(farm, caseId).orElseThrow(), cases.log(farm, caseId));
+            return cases.detail(farm, caseId).orElseThrow();
         });
     }
 
@@ -91,13 +89,11 @@ public class TreatmentPlanService {
         if (t.quantity() == null || t.unit() == null || !t.unit().contains("/")) return t;
         String base = t.unit().substring(0, t.unit().indexOf('/')), per = t.unit().substring(t.unit().indexOf('/') + 1);
         BigDecimal kg = per.equals("10kg") ? BigDecimal.TEN : per.equals("100kg") ? BigDecimal.valueOf(100) : null;
-        if (kg == null) return new Task(t.kind(), t.title(), t.time(), t.durationMinutes(), t.fromDay(), t.toDay(), t.quantity(), base,
-                t.type(), t.reviewLevel(), t.evidence(), t.feedTypeId(), t.medicationId());
+        if (kg == null) return t.dose(t.quantity(), base);
         if (weight == null) throw new AppException(ErrorCode.CONFLICT, "Weigh the cow first: this protocol doses by weight");
         BigDecimal dose = t.quantity().multiply(weight).multiply(BigDecimal.TWO).divide(kg, 0, RoundingMode.HALF_UP)
                 .divide(BigDecimal.TWO, 1, RoundingMode.UNNECESSARY);
-        return new Task(t.kind(), t.title(), t.time(), t.durationMinutes(), t.fromDay(), t.toDay(), dose, base, t.type(),
-                t.reviewLevel(), t.evidence(), t.feedTypeId(), t.medicationId());
+        return t.dose(dose, base);
     }
 
     /** The case's work on a date, by time, with what was handed out. */
@@ -115,7 +111,7 @@ public class TreatmentPlanService {
         int day = (int) ChronoUnit.DAYS.between(p.start(), date) + 1;
         var links = repo.links(farm, caseId, date);
         var out = new ArrayList<PlanItem>();
-        for (Task t : p.tasks().stream().filter(t -> t.fromDay() <= day && day <= t.toDay())
+        for (Task t : p.tasks().stream().filter(t -> t.on(day))
                 .sorted(Comparator.comparing(Task::time)).toList()) {
             String slot = t.time() + "|" + t.title();
             var link = links.stream().filter(l -> l.slot().equals(slot)).findFirst().orElse(null);
@@ -199,7 +195,8 @@ public class TreatmentPlanService {
 
     /**
      * Accepted work handed out from a case's plan goes into the case: a shot of the plan's drug as a treatment record
-     * (the dose given, else the planned one; its withdrawal keeps the cow from sale), a temperature as a report.
+     * (the dose given, else the planned one; its withdrawal keeps the cow from sale). The cow's Cập nhật thông số goes in
+     * by its own ticket (it joins the open case once accepted).
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void accepted(UUID farm, UUID taskId, Spec spec, LocalDateTime at) {
@@ -216,11 +213,6 @@ public class TreatmentPlanService {
             health.createTreatment(farm, "case-task:" + taskId, new TreatmentRequest(o.cattleId(), null, t.medicationId(),
                     plan.get().disease() == null ? t.title() : plan.get().disease(),
                     dose.stripTrailingZeros().toPlainString() + " " + t.unit() + " · " + plan.get().name(), at, null, null, dose, null));
-        } else if (spec.taskType().equals("temp")) {
-            BigDecimal temperature = number(spec, "temp");
-            if (temperature == null) return;
-            health.createHealth(farm, "case-task:" + taskId, new HealthRequest(o.cattleId(), at, "Đo nhiệt theo phác đồ " + plan.get().name(),
-                    temperature, Severity.MILD, null, null, null, null));
         }
     }
 

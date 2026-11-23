@@ -7,6 +7,7 @@ import com.smartcattle.core_service.common.tenant.TenantContext;
 import com.smartcattle.core_service.domain.cattle.api.CattleIsolation;
 import com.smartcattle.core_service.domain.farm.entity.FarmRole;
 import com.smartcattle.core_service.domain.operations.careplan.VaccineDeferrals;
+import com.smartcattle.core_service.domain.operations.spi.CaseReadings;
 import com.smartcattle.core_service.domain.operations.healthcase.HealthCaseDtos.CaseDetail;
 import com.smartcattle.core_service.domain.operations.healthcase.HealthCaseDtos.CaseSummary;
 import com.smartcattle.core_service.domain.operations.healthcase.HealthCaseDtos.DecisionRequest;
@@ -20,6 +21,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -57,6 +59,9 @@ public class HealthCaseService {
     private final CattleIsolation isolation;
     private final PlanEnding plans;
     private final VaccineDeferrals catchUps;
+    private final HealthSignBook signBook;
+    /** Looked up when deciding: the readings side calls this service too. */
+    private final ObjectProvider<CaseReadings> readings;
 
     @Transactional(readOnly = true)
     public List<CaseSummary> list(UUID farm, String view) {
@@ -74,8 +79,7 @@ public class HealthCaseService {
     @Transactional(readOnly = true)
     public CaseDetail detail(UUID farm, UUID id) {
         guard.authorize(farm, true);
-        CaseSummary summary = repo.summary(farm, id).orElseThrow(HealthCaseService::notFound);
-        return new CaseDetail(summary, repo.log(farm, id));
+        return repo.detail(farm, id).orElseThrow(HealthCaseService::notFound);
     }
 
     /** Older cases that looked like this one (another cow, or this cow before), best first. */
@@ -110,6 +114,14 @@ public class HealthCaseService {
             if (open.version() != r.expectedVersion()) throw new AppException(ErrorCode.CONFLICT, "The case changed; reload it");
             if (!FROM.get(r.action()).contains(open.status()))
                 throw new AppException(ErrorCode.CONFLICT, "This case cannot be " + r.action().toLowerCase() + " now");
+            // A case waiting on readings (V202) is decided once: taking it up (watch, treat) accepts them; refusing them,
+            // or answering readings the worker held, is done on the readings.
+            var waiting = readings.getObject().waiting(farm, id);
+            if (waiting == CaseReadings.Waiting.HELD)
+                throw new AppException(ErrorCode.CONFLICT, "Answer the readings the worker held first");
+            boolean takenUp = Set.of("WATCH", "TREAT").contains(r.action());
+            if (waiting == CaseReadings.Waiting.READINGS && !takenUp)
+                throw new AppException(ErrorCode.CONFLICT, "Readings wait on this case: take it up to accept them, or refuse them");
             String note = r.note() == null || r.note().isBlank() ? null : r.note().strip();
             String diagnosis = r.diagnosis() == null || r.diagnosis().isBlank() ? null : r.diagnosis().strip();
             if (NEEDS_REASON.contains(r.action()) && note == null) throw new AppException(ErrorCode.INVALID_INPUT, "A reason is required");
@@ -128,8 +140,55 @@ public class HealthCaseService {
                 catchUps.caseClosed(farm, id, r.action().equals("CULL") ? "CULLED" : r.action(), at.toLocalDate());
             repo.event(farm, id, r.action().equals("CULL") ? "CULLED" : r.action(), actor, at,
                     diagnosis == null ? note : note == null ? "Chẩn đoán: " + diagnosis : note + " · Chẩn đoán: " + diagnosis);
-            return new CaseDetail(repo.summary(farm, id).orElseThrow(), repo.log(farm, id));
+            if (waiting == CaseReadings.Waiting.READINGS) readings.getObject().takenUp(farm, id, actor, r.action());
+            return repo.detail(farm, id).orElseThrow();
         });
+    }
+
+    /**
+     * Urgent readings the owner refused (design: khẩn cấp và điểm nhân viên, mục 4.3): the case they opened is closed as
+     * not sick. The cow is moved home by the caller at once, so no walk back is handed out. A case the owner has taken
+     * up since (watched, treated, closed) is left as it is.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void dismissed(UUID farm, UUID caseId, UUID actor, LocalDateTime at, String note) {
+        var open = repo.lock(farm, caseId);
+        if (open.isEmpty() || !Set.of("SUSPECTED", "REVIEW").contains(open.get().status())) return;
+        repo.close(farm, caseId, "NOT_SICK", note, null, actor, at);
+        catchUps.caseClosed(farm, caseId, "NOT_SICK", at.toLocalDate());
+        repo.event(farm, caseId, "NOT_SICK", actor, at, note);
+    }
+
+    /**
+     * Urgent readings sent at once that the owner accepted (design: khẩn cấp và điểm nhân viên, mục 3): the owner has
+     * confirmed the cow is not well, so the case they opened leaves "chờ quyết" and is watched (đang xử lý), as the
+     * owner's WATCH would. A case taken up since (treated, closed) is left as it is.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void confirmed(UUID farm, UUID caseId, UUID actor, LocalDateTime at) {
+        confirmed(farm, caseId, actor, at, "Chủ trại duyệt phiếu khẩn");
+    }
+
+    /** As above, saying which readings the owner accepted. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void confirmed(UUID farm, UUID caseId, UUID actor, LocalDateTime at, String note) {
+        var open = repo.lock(farm, caseId);
+        if (open.isEmpty() || !Set.of("SUSPECTED", "REVIEW").contains(open.get().status())) return;
+        repo.move(farm, caseId, "MONITORING", null);
+        repo.event(farm, caseId, "WATCH", actor, at, note);
+    }
+
+    /**
+     * "Cập nhật thông số" handed in showing a sign of illness, strong or weak (design: khẩn cấp và điểm nhân viên, mục
+     * 4.2), the owner has not decided yet: it opens the cow's case at once, waiting (or joins its open case, or reopens a
+     * recent recovery), with no record written; the record follows once the owner accepts the readings. seen is what
+     * they saw, the line the book shows until then. Returns the case.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public UUID heldReadings(UUID farm, UUID cattle, String severity, LocalDateTime at, UUID actor, String seen) {
+        UUID caseId = openOrJoin(farm, cattle, severity, at, actor);
+        repo.event(farm, caseId, "READINGS", actor, at, seen);
+        return caseId;
     }
 
     /** A temperature check: it joins the cow's open case as a follow-up reading; it opens or reopens none. */
@@ -146,33 +205,41 @@ public class HealthCaseService {
     @Transactional(propagation = Propagation.MANDATORY)
     public UUID observed(UUID farm, UUID cattle, UUID record, String severity, LocalDateTime at, UUID actor,
             HealthSigns.Triage triage, List<String> signs, String separation, UUID isolationBarn) {
-        var open = repo.openOf(farm, cattle);
-        UUID caseId;
-        if (open.isPresent()) {
-            caseId = open.get().id();
-            if (rank(severity) > rank(open.get().severity())) repo.worse(farm, caseId, severity);
-        } else {
-            var relapse = repo.recoveredSince(farm, cattle, at.minusDays(RELAPSE_DAYS));
-            if (relapse.isPresent()) {
-                caseId = relapse.get();
-                repo.reopen(farm, caseId, severity, decideBy(severity, at));
-                repo.event(farm, caseId, "REOPENED", actor, at, "Tái phát trong " + RELAPSE_DAYS + " ngày sau khi khỏi");
-            } else {
-                caseId = repo.insert(farm, cattle, "SUSPECTED", severity, source(), actor, at, decideBy(severity, at));
-                repo.event(farm, caseId, "OPENED", actor, at, null);
-            }
-        }
+        UUID caseId = openOrJoin(farm, cattle, severity, at, actor);
         repo.attachHealthRecord(farm, record, caseId);
         if (triage != null) {
             repo.triaged(farm, record, signs, triage.level(), separation);
             repo.mark(farm, caseId, triage.contagious(), "IN_PLACE".equals(separation));
         }
         if ("MOVED".equals(separation)) {
-            isolation.isolate(farm, cattle, isolationBarn, actor, at, "Tách ngay: " + HealthSigns.labels(signs));
+            String seen = signBook.labels(farm, signs);
+            // No signs picked (only a note or a temperature): the reason is the separation alone, never a dangling colon.
+            isolation.isolate(farm, cattle, isolationBarn, actor, at, seen.isBlank() ? "Tách ngay" : "Tách ngay: " + seen);
+            repo.separatedTo(farm, caseId, isolationBarn);
             repo.event(farm, caseId, "SEPARATED", actor, at, "Tách sang chuồng cách ly");
         } else if ("IN_PLACE".equals(separation)) {
             repo.event(farm, caseId, "SEPARATED", actor, at, "Tách tại chỗ, chờ chuyển sang chuồng cách ly");
         }
+        return caseId;
+    }
+
+    /** The cow's open case (worse if this is worse), else a recent recovery reopened as a relapse, else a new case. */
+    private UUID openOrJoin(UUID farm, UUID cattle, String severity, LocalDateTime at, UUID actor) {
+        var open = repo.openOf(farm, cattle);
+        if (open.isPresent()) {
+            UUID caseId = open.get().id();
+            if (rank(severity) > rank(open.get().severity())) repo.worse(farm, caseId, severity);
+            return caseId;
+        }
+        var relapse = repo.recoveredSince(farm, cattle, at.minusDays(RELAPSE_DAYS));
+        if (relapse.isPresent()) {
+            UUID caseId = relapse.get();
+            repo.reopen(farm, caseId, severity, decideBy(severity, at));
+            repo.event(farm, caseId, "REOPENED", actor, at, "Tái phát trong " + RELAPSE_DAYS + " ngày sau khi khỏi");
+            return caseId;
+        }
+        UUID caseId = repo.insert(farm, cattle, "SUSPECTED", severity, source(), actor, at, decideBy(severity, at));
+        repo.event(farm, caseId, "OPENED", actor, at, null);
         return caseId;
     }
 

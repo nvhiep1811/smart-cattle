@@ -41,12 +41,22 @@ public class CarePlanRepository {
     private final RowMapper<Template> template = (r, n) -> new Template(r.getObject("id", UUID.class), r.getString("name"),
             r.getInt("length_days"), read(r, "phases", PHASES), read(r, "tasks", TASKS), r.getLong("lot_count"),
             r.getTimestamp("created_at").toInstant(), r.getObject("updated_by", UUID.class), r.getTimestamp("updated_at").toInstant(),
-            r.getString("scope"), r.getString("protocol") == null ? null : read(r, "protocol", PROTOCOL));
+            r.getString("scope"), r.getString("protocol") == null ? null : read(r, "protocol", PROTOCOL), r.getString("breed"),
+            r.getObject("forked_from", UUID.class));
+
+    private static final String PLANS = """
+            SELECT p.*, t.split_for_batch_id IS NOT DISTINCT FROM p.production_batch_id AND t.id IS NOT NULL AS own_method,
+                pb.name AS lot_name
+            FROM production_batch_care_plans p
+            JOIN production_batches pb ON pb.farm_id = p.farm_id AND pb.id = p.production_batch_id
+            LEFT JOIN care_templates t ON t.farm_id = p.farm_id AND t.id = p.template_id
+            """;
 
     private final RowMapper<Plan> plan = (r, n) -> new Plan(r.getObject("production_batch_id", UUID.class),
             r.getObject("template_id", UUID.class), r.getString("template_name"), r.getInt("length_days"),
             r.getObject("start_date", LocalDate.class), read(r, "phases", PHASES), read(r, "tasks", TASKS),
-            r.getObject("applied_by", UUID.class), r.getTimestamp("applied_at").toInstant());
+            r.getObject("applied_by", UUID.class), r.getTimestamp("applied_at").toInstant(), r.getBoolean("own_method"),
+            r.getString("template_name") + " · " + r.getString("lot_name"));
 
     /** The farm's templates of one scope (lot methods or treatment protocols), last edited first. */
     public List<Template> templates(UUID farm, String scope) {
@@ -61,19 +71,19 @@ public class CarePlanRepository {
     public Template create(UUID farm, UUID actor, TemplateRequest r) {
         UUID id = UUID.randomUUID();
         jdbc.update("""
-                INSERT INTO care_templates(id,farm_id,name,length_days,phases,tasks,created_by,updated_by,scope,protocol)
-                VALUES (?,?,?,?,?::jsonb,?::jsonb,?,?,?,?::jsonb)
+                INSERT INTO care_templates(id,farm_id,name,length_days,phases,tasks,created_by,updated_by,scope,protocol,breed)
+                VALUES (?,?,?,?,?::jsonb,?::jsonb,?,?,?,?::jsonb,?)
                 """, id, farm, r.name().trim(), r.lengthDays(), write(r.phases()), write(r.tasks()), actor, actor, r.scopeOrLot(),
-                r.protocol() == null ? null : write(r.protocol()));
+                r.protocol() == null ? null : write(r.protocol()), r.breedOrNull());
         return template(farm, id);
     }
 
     public Template replace(UUID farm, UUID id, UUID actor, TemplateRequest r) {
         int rows = jdbc.update("""
-                UPDATE care_templates SET name=?,length_days=?,phases=?::jsonb,tasks=?::jsonb,protocol=?::jsonb,updated_by=?,updated_at=now()
+                UPDATE care_templates SET name=?,length_days=?,phases=?::jsonb,tasks=?::jsonb,protocol=?::jsonb,breed=?,updated_by=?,updated_at=now()
                 WHERE farm_id=? AND id=? AND scope=?
                 """, r.name().trim(), r.lengthDays(), write(r.phases()), write(r.tasks()), r.protocol() == null ? null : write(r.protocol()),
-                actor, farm, id, r.scopeOrLot());
+                r.breedOrNull(), actor, farm, id, r.scopeOrLot());
         if (rows == 0) throw new AppException(ErrorCode.RESOURCE_NOT_FOUND, "Resource not found in selected farm");
         return template(farm, id);
     }
@@ -83,9 +93,11 @@ public class CarePlanRepository {
             throw new AppException(ErrorCode.RESOURCE_NOT_FOUND, "Resource not found in selected farm");
     }
 
-    public boolean feedTypeExists(UUID farm, UUID id) {
+    /** The farm's feed, counted in bags of a known weight. */
+    public boolean feedInBags(UUID farm, UUID id) {
         return Boolean.TRUE.equals(jdbc.queryForObject(
-                "SELECT EXISTS(SELECT 1 FROM feed_types WHERE farm_id=? AND id=?)", Boolean.class, farm, id));
+                "SELECT EXISTS(SELECT 1 FROM feed_types WHERE farm_id=? AND id=? AND lower(unit)='bao' AND kg_per_unit > 0)",
+                Boolean.class, farm, id));
     }
 
     public boolean medicationExists(UUID farm, UUID id) {
@@ -132,13 +144,35 @@ public class CarePlanRepository {
     }
 
     public Optional<Plan> plan(UUID farm, UUID batch) {
-        return jdbc.query("SELECT * FROM production_batch_care_plans WHERE farm_id=? AND production_batch_id=?", plan, farm, batch)
-                .stream().findFirst();
+        return jdbc.query(PLANS + " WHERE p.farm_id=? AND p.production_batch_id=?", plan, farm, batch).stream().findFirst();
     }
 
     /** Every lot's plan, latest start first. */
     public List<Plan> plans(UUID farm) {
-        return jdbc.query("SELECT * FROM production_batch_care_plans WHERE farm_id=? ORDER BY start_date DESC", plan, farm);
+        return jdbc.query(PLANS + " WHERE p.farm_id=? ORDER BY p.start_date DESC", plan, farm);
+    }
+
+    /** A method of the lot's own, split off from the one it followed, named by the owner; the lot's plan now follows it. */
+    public void split(UUID farm, UUID batch, UUID actor, String name, Plan from, int days, List<Phase> phases, List<Task> tasks) {
+        UUID id = UUID.randomUUID();
+        // A lot put back on another method and changed again gets a new one; the old stays a plain method.
+        jdbc.update("UPDATE care_templates SET split_for_batch_id=NULL WHERE farm_id=? AND split_for_batch_id=?", farm, batch);
+        jdbc.update("""
+                INSERT INTO care_templates(id,farm_id,name,length_days,phases,tasks,created_by,updated_by,scope,breed,forked_from,
+                    split_for_batch_id)
+                SELECT ?,?,?,?,?::jsonb,?::jsonb,?,?,'LOT',(SELECT breed FROM care_templates WHERE farm_id=? AND id=?),?,?
+                """, id, farm, name.strip(), days, write(phases), write(tasks), actor, actor, farm, from.templateId(),
+                from.templateId(), batch);
+        jdbc.update("UPDATE production_batch_care_plans SET template_id=?, template_name=? WHERE farm_id=? AND production_batch_id=?",
+                id, name.strip(), farm, batch);
+    }
+
+    /** The lot's own method takes the lot's plan as it now is. */
+    public void writeThrough(UUID farm, UUID template, UUID actor, int days, List<Phase> phases, List<Task> tasks) {
+        jdbc.update("""
+                UPDATE care_templates SET length_days=?, phases=?::jsonb, tasks=?::jsonb, updated_by=?, updated_at=now()
+                WHERE farm_id=? AND id=?
+                """, days, write(phases), write(tasks), actor, farm, template);
     }
 
     public boolean removePlan(UUID farm, UUID batch) {

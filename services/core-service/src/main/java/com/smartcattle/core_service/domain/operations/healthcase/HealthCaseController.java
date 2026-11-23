@@ -17,11 +17,17 @@ public class HealthCaseController {
     private final HealthCaseService service;
     private final TreatmentPlanService plans;
     private final CaseReturnService returns;
+    private final CaseCullService culls;
     private final CaseDecisionService decisions;
+    private final HealthSignBook signBook;
     @GetMapping("/health-cases")
     public ApiResponse<List<CaseSummary>> list(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@RequestParam(defaultValue="OPEN") String view) {return ok(service.list(farm,view));}
     @GetMapping("/health-signs")
-    public ApiResponse<List<HealthSigns.Sign>> signs(@RequestHeader(value="X-Farm-Id",required=false) UUID farm) {return ok(HealthSigns.SIGNS);}
+    public ApiResponse<List<HealthSigns.Sign>> signs(@RequestHeader(value="X-Farm-Id",required=false) UUID farm) {return ok(signBook.all(farm));}
+    /** Owner: a sign put on the farm's list (one a worker typed at an intake, for its cows there). */
+    @PostMapping("/health-signs")
+    public ApiResponse<HealthSigns.Sign> addSign(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,
+            @jakarta.validation.Valid @RequestBody HealthSignBook.AddRequest r) {return ok(signBook.add(farm,r));}
     @GetMapping("/health-cases/states")
     public ApiResponse<List<HealthCaseDtos.CowState>> states(@RequestHeader(value="X-Farm-Id",required=false) UUID farm) {return ok(service.states(farm));}
     @GetMapping("/health-cases/work")
@@ -43,6 +49,9 @@ public class HealthCaseController {
     @PostMapping("/health-cases/{id}/return")
     public ApiResponse<CaseDetail> giveReturn(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id,
             @RequestHeader(value="Idempotency-Key",required=false) String key,@Valid @RequestBody HealthCaseDtos.ReturnRequest r) {return ok(returns.give(farm,id,key,r));}
+    @PostMapping("/health-cases/{id}/cull")
+    public ApiResponse<CaseDetail> giveCull(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id,
+            @RequestHeader(value="Idempotency-Key",required=false) String key,@Valid @RequestBody HealthCaseDtos.CullRequest r) {return ok(culls.give(farm,id,key,r));}
     @PostMapping("/health-cases/{id}/decision")
     public ApiResponse<CaseDetail> decide(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id,
             @RequestHeader(value="Idempotency-Key",required=false) String key,@Valid @RequestBody DecisionRequest r) {return ok(decisions.decide(farm,id,key,r));}

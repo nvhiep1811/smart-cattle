@@ -6,7 +6,6 @@ import com.smartcattle.core_service.domain.operations.shared.OperationsRepositor
 import com.smartcattle.core_service.domain.operations.health.HealthDtos.*;
 import com.smartcattle.core_service.domain.operations.expense.SourceExpenseService;
 import com.smartcattle.core_service.domain.operations.healthcase.HealthCaseService;
-import com.smartcattle.core_service.domain.operations.healthcase.HealthSigns;
 import com.smartcattle.core_service.domain.notifications.api.HealthNotifications;
 import com.smartcattle.core_service.domain.operations.shared.OperationsWrites.*;
 import com.smartcattle.core_service.domain.operations.stock.StockDtos.StockItemKind;
@@ -28,6 +27,7 @@ public class HealthService {
     private final HealthNotifications notifications;
     private final HealthCaseService cases;
     private final StockService stock;
+    private final com.smartcattle.core_service.domain.operations.healthcase.HealthSignBook signBook;
     @Transactional public Medication createMedication(UUID farm,String key,MedicationRequest r) {
         return guard.execute(farm,true,"POST","/medications",key,r,Medication.class,()->{
             UUID id=UUID.randomUUID();
@@ -56,7 +56,7 @@ public class HealthService {
             // The field app's picked signs (even none) are triaged by the server with the temperature; their severity
             // replaces a typed one.
             boolean field=r.signs()!=null;
-            var triage=field&&(!r.signs().isEmpty()||r.temperature()!=null)?HealthSigns.triage(r.signs(),r.temperature()):null;
+            var triage=field&&(!r.signs().isEmpty()||r.temperature()!=null)?signBook.triage(farm,r.signs(),r.temperature()):null;
             Severity severity=triage==null?r.severity():Severity.valueOf(triage.severity());
             // A check: nothing picked, nothing noted, no fever. It is kept as a reading, not a report: it opens no case
             // and reopens no recovered one (it joins an open case as its follow-up), and it does not ring the owner.
@@ -76,6 +76,54 @@ public class HealthService {
             notifications.recorded(farm,id);
             return repo.getHealthRecord(farm,id);
         });
+    }
+    /**
+     * What was seen of a cow at its intake, written once the owner accepts the intake: a healthy cow's temperature is a
+     * check, a cow showing signs (the farm's or ones typed for it) opens its case. It rings no one: the owner is accepting.
+     */
+    @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public UUID intakeReading(UUID farm,UUID actor,UUID cattle,java.time.LocalDateTime at,java.math.BigDecimal temperature,
+            boolean healthy,java.util.List<String> signs,java.util.List<String> otherSigns) {
+        return acceptedReading(farm,actor,cattle,at,temperature,healthy,signs,otherSigns,null,"Khám lúc nhập");
+    }
+    /**
+     * A worker's readings the owner accepted (an intake's cow, or "Cập nhật thông số"), written as the worker's at the
+     * time they were taken: a temperature with nothing seen is a check, signs open the cow's case. It rings no one: the
+     * owner is accepting. heading starts the record's symptoms line, which says what the worker said and no more: the
+     * signs, "sốt", "khoẻ" when they gave Khoẻ (healthy TRUE), "không khoẻ" when other signs of illness were seen (a
+     * skin the AI suspects, weight lost: healthy FALSE), else "đo nhiệt" ("Khám lúc nhập: khoẻ").
+     */
+    @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public UUID acceptedReading(UUID farm,UUID actor,UUID cattle,java.time.LocalDateTime at,java.math.BigDecimal temperature,
+            Boolean healthy,java.util.List<String> signs,java.util.List<String> otherSigns,String note,String heading) {
+        var triage=signBook.triage(farm,signs,temperature);
+        String seen=String.join(", ",java.util.stream.Stream.of(signBook.labels(farm,signs),String.join(", ",otherSigns))
+                .filter(s->!s.isBlank()).toList());
+        boolean check=seen.isEmpty()&&triage.level().equals("NOTE");
+        Severity severity=Severity.valueOf(triage.severity());
+        UUID id=UUID.randomUUID();
+        repo.insertHealthRecord(farm,id,actor,new HealthRecordWrite(cattle,at,heading+": "+(!seen.isEmpty()?seen:!check?"sốt":Boolean.TRUE.equals(healthy)?"khoẻ":Boolean.FALSE.equals(healthy)?"không khoẻ":"đo nhiệt"),
+                temperature,severity,null,note));
+        if(check) cases.measured(farm,cattle,id);
+        else cases.observed(farm,cattle,id,severity.name(),at,actor,triage,signs,null,null);
+        repo.audit(farm,actor,"CREATE",HEALTH_RECORD,id,null);
+        return id;
+    }
+    /**
+     * Urgent readings sent at once (design: khẩn cấp và điểm nhân viên, mục 4.3), written now as the worker's: they open
+     * or join the cow's case, at least watched, and separate it (MOVED into the isolation barn, IN_PLACE when none has
+     * room, null when it is in one already). symptoms is the line the owner reads. Returns the case.
+     */
+    @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public UUID urgentReading(UUID farm,UUID actor,UUID cattle,java.time.LocalDateTime at,java.math.BigDecimal temperature,
+            java.util.List<String> signs,String symptoms,String note,String separation,UUID isolationBarn) {
+        var triage=signBook.triage(farm,signs,temperature);
+        Severity severity=triage.level().equals("NOTE")?Severity.MODERATE:Severity.valueOf(triage.severity());
+        UUID id=UUID.randomUUID();
+        repo.insertHealthRecord(farm,id,actor,new HealthRecordWrite(cattle,at,"Cập nhật thông số khẩn: "+symptoms,temperature,severity,null,note));
+        UUID caseId=cases.observed(farm,cattle,id,severity.name(),at,actor,triage,signs,separation,isolationBarn);
+        repo.audit(farm,actor,"CREATE",HEALTH_RECORD,id,null);
+        return caseId;
     }
     @Transactional public TreatmentRecord createTreatment(UUID farm,String key,TreatmentRequest r) {
         return guard.execute(farm,false,"POST","/treatment-records",key,r,TreatmentRecord.class,()->{
