@@ -93,4 +93,3 @@ test('Work Task Lifecycle: buildCurrentWeekDays across month transition', () => 
   assert.equal(days[6].dayOfWeek, 'CN');
   assert.equal(days[6].dayNumber, '01');
 });
-

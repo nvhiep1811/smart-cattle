@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { WorkTask } from '../api/tasks.api.ts';
-import { buildCurrentWeekDays } from '../features/tasks/utils/calendar.ts';
+import {
+  addDays,
+  buildCurrentWeekDays,
+  startOfWeek,
+  weeksBetween,
+} from '../features/tasks/utils/calendar.ts';
 
 test('buildCurrentWeekDays generates 7 days with today selected', () => {
   const days = buildCurrentWeekDays();
@@ -77,9 +82,7 @@ test('WorkTask schema mapping reflects database fields accurately without mocks'
   ];
 
   // Remaining tasks = PLANNED + IN_PROGRESS
-  const remaining = sampleTasks.filter(
-    (t) => t.status === 'PLANNED' || t.status === 'IN_PROGRESS',
-  );
+  const remaining = sampleTasks.filter((t) => t.status === 'PLANNED' || t.status === 'IN_PROGRESS');
   assert.equal(remaining.length, 2);
 
   // Active task selects IN_PROGRESS over PLANNED
@@ -95,3 +98,46 @@ test('WorkTask schema mapping reflects database fields accurately without mocks'
   assert.equal(completed.progressPercent, 100);
 });
 
+test('buildCurrentWeekDays shows another week when weekOf is given, keeping today and past marks', () => {
+  const today = new Date(2026, 10, 23, 13, 0); // Monday Nov 23, 2026, afternoon
+  const nextWeek = new Date(2026, 10, 30); // Monday Nov 30
+  const days = buildCurrentWeekDays(today, nextWeek, nextWeek);
+  assert.deepEqual(
+    days.map((d) => d.date),
+    [
+      '2026-11-30',
+      '2026-12-01',
+      '2026-12-02',
+      '2026-12-03',
+      '2026-12-04',
+      '2026-12-05',
+      '2026-12-06',
+    ],
+  );
+  assert.equal(days[0].isSelected, true);
+  assert.equal(
+    days.some((d) => d.isPast),
+    false,
+  );
+
+  const lastWeek = buildCurrentWeekDays(today, today, new Date(2026, 10, 18));
+  assert.equal(lastWeek[0].date, '2026-11-16');
+  assert.equal(
+    lastWeek.every((d) => d.isPast),
+    true,
+  );
+  assert.equal(
+    lastWeek.some((d) => d.isSelected),
+    false,
+  );
+});
+
+test('weeksBetween and startOfWeek count Monday-to-Sunday weeks across months and Sundays', () => {
+  const today = new Date(2026, 10, 23); // Monday
+  assert.equal(weeksBetween(today, new Date(2026, 10, 29)), 0); // Sunday of the same week
+  assert.equal(weeksBetween(today, new Date(2026, 10, 30)), 1);
+  assert.equal(weeksBetween(today, new Date(2026, 10, 22)), -1); // the Sunday before
+  assert.equal(weeksBetween(today, new Date(2027, 0, 4)), 6);
+  assert.equal(startOfWeek(new Date(2026, 10, 1)).getDate(), 26); // Sunday Nov 1 → Monday Oct 26
+  assert.equal(addDays(new Date(2026, 9, 31), 1).getDate(), 1);
+});

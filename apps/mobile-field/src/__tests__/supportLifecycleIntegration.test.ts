@@ -12,7 +12,6 @@ import {
 } from '@smartcattle/support-core';
 
 test('Support Lifecycle: 3-role state machine transition stages', () => {
-
   // Stage 0: Member created ticket, waiting for Superadmin
   const openStage = ticketStage('OPEN');
   assert.equal(openStage.index, 0);

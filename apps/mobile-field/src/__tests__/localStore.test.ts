@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { localStore } from '../sync/localStore.ts';
-import type { SnapshotItem } from '../sync/api.ts';
+import { localStore } from '../sync/snapshot/localStore.ts';
+import type { SnapshotItem } from '../sync/snapshot/api.ts';
 
 test('localStore staging and atomic commit preserves data integrity', async () => {
   const farmId = 'farm_test_001';

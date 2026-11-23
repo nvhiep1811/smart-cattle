@@ -25,7 +25,7 @@ test('loginError maps HTTP 403 to account locked message', () => {
 test('loginError maps HTTP 429 to rate limit message', () => {
   assert.equal(
     loginError(new ApiError(429, 'TOO_MANY_REQUESTS', 'Rate limited')),
-    'Thử quá nhiều lần. Đợi một phút rồi thử lại.',
+    'Thử quá nhiều lần. Đợi vài phút (tối đa 15 phút) rồi thử lại.',
   );
 });
 
@@ -42,4 +42,3 @@ test('loginError falls back to generic failure message for unknown errors', () =
     'Không đăng nhập được. Thử lại sau.',
   );
 });
-

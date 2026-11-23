@@ -1,8 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  TICKET_MILESTONE_DEFINITIONS,
-} from '../features/support/utils/timelineMilestones.ts';
+import { TICKET_MILESTONE_DEFINITIONS } from '../features/support/utils/timelineMilestones.ts';
 
 test('CircularStepTimeline: has exactly 5 milestone steps matching Image 3 design', () => {
   assert.equal(TICKET_MILESTONE_DEFINITIONS.length, 5);
@@ -31,7 +29,7 @@ test('CircularStepTimeline: 5-column stepper geometry guarantees straight horizo
   const colWidthPct = 100 / columnCount; // 20%
   const col0Center = colWidthPct / 2; // 10%
   const col4Center = 100 - colWidthPct / 2; // 90% (right: 10%)
-  
+
   // The connecting line spans from center of column 0 to center of column 4
   const lineSpanPct = col4Center - col0Center; // 80%
   const segmentWidthPct = lineSpanPct / (columnCount - 1); // 80% / 4 = 20%
@@ -40,5 +38,3 @@ test('CircularStepTimeline: 5-column stepper geometry guarantees straight horizo
   assert.equal(col4Center, 90);
   assert.equal(segmentWidthPct, colWidthPct); // Each segment matches column pitch exactly
 });
-
-

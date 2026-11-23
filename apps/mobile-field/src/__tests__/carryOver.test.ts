@@ -1,13 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { carryLabel, isCarried } from '../features/tasks/utils/carry.ts';
+import { isCarried, lateDays } from '../features/tasks/utils/carry.ts';
 
 describe('work left from the days before', () => {
-  it('says when it was due: yesterday by name, older by weekday and date', () => {
-    assert.equal(carryLabel('2026-11-05T19:20:00', '2026-11-06'), 'Tồn từ hôm qua 19:20');
-    assert.equal(carryLabel('2026-11-03T07:00:00', '2026-11-06'), 'Tồn từ T3 03/11 07:00');
-  });
-
   it('keeps only work still to do: not done, not called off, not waiting for the owner', () => {
     const t = (status: string) => ({ id: status, status, scheduledAt: '2026-11-05T07:00:00' });
     const kept = [t('PLANNED'), t('IN_PROGRESS'), t('COMPLETED'), t('CANCELLED')].filter((x) =>
@@ -25,5 +20,17 @@ describe('work left from the days before', () => {
     const feed = { id: 'f', status: 'PLANNED', scheduledAt: '2026-11-05T06:00:00' };
     assert.equal(isCarried(feed, undefined, '2026-11-05'), false);
     assert.equal(isCarried(feed, undefined, null), true);
+  });
+
+  it('marks the days whose own work is still open, so the work stays on its day', () => {
+    const tasks = [
+      { id: 'a', status: 'PLANNED', scheduledAt: '2026-11-10T21:00:00' },
+      { id: 'b', status: 'IN_PROGRESS', scheduledAt: '2026-11-09T14:00:00' },
+      { id: 'c', status: 'IN_PROGRESS', scheduledAt: '2026-11-08T14:00:00' },
+      { id: 'd', status: 'PLANNED', scheduledAt: '2026-11-07T06:00:00' },
+    ];
+    const review = new Map([['c', 'SUBMITTED' as const]]);
+    const plan = new Map([['d', '2026-11-07']]);
+    assert.deepEqual([...lateDays(tasks, review, plan)].sort(), ['2026-11-09', '2026-11-10']);
   });
 });

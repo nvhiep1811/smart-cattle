@@ -1,0 +1,167 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { Outbox, sendOrQueue, type OutboxItem } from '../sync/outbox/outbox.ts';
+
+const memory = () => {
+  const map = new Map<string, string>();
+  return {
+    map,
+    getItem: (k: string) => map.get(k) ?? null,
+    setItem: (k: string, v: string) => void map.set(k, v),
+    removeItem: (k: string) => void map.delete(k),
+  };
+};
+const offline = Object.assign(new Error('fetch failed'), { status: 0 });
+const refused = Object.assign(new Error('conflict'), { status: 409 });
+const item = (id: string, farmId = 'farm') => ({
+  id,
+  farmId,
+  kind: 'cow-record' as const,
+  label: `Kiểm tra đàn · ${id}`,
+  request: { method: 'POST' as const, path: `/work-tasks/t/targets/${id}`, body: { ok: true } },
+});
+
+const owned = (box: Outbox, owner = 'bao:farm') => {
+  box.setOwner(owner);
+  return box;
+};
+
+describe('work done with no signal', () => {
+  it('is kept on the phone when the call gets no answer, and survives the app closing', async () => {
+    const storage = memory();
+    const box = owned(new Outbox(storage));
+    const out = await sendOrQueue(box, item('c1'), () => Promise.reject(offline));
+    assert.deepEqual(out, { queued: true });
+    const reopened = owned(new Outbox(storage));
+    await reopened.load();
+    assert.deepEqual(
+      reopened.items().map((i) => [i.id, i.state]),
+      [['c1', 'waiting']],
+    );
+  });
+
+  it('goes out in the order it was done once back online, each under its first key', async () => {
+    const box = owned(new Outbox(memory()));
+    await sendOrQueue(box, item('c1'), () => Promise.reject(offline));
+    // Later work waits behind it even with signal, so a hand-in never overtakes its cows.
+    let called = false;
+    await sendOrQueue(box, item('hand-in'), async () => {
+      called = true;
+    });
+    assert.equal(called, false);
+    const sent: string[] = [];
+    const result = await box.flush(async (i: OutboxItem) => {
+      sent.push(i.id);
+    }, String);
+    assert.deepEqual(sent, ['c1', 'hand-in']);
+    assert.deepEqual(result, { sent: 2, failed: 0, offline: false });
+    assert.equal(box.items().length, 0);
+  });
+
+  it('stops at the first item still without an answer and keeps the rest for the next try', async () => {
+    const box = owned(new Outbox(memory()));
+    await box.add(item('c1'));
+    await box.add(item('c2'));
+    const result = await box.flush(() => Promise.reject(offline), String);
+    assert.equal(result.offline, true);
+    assert.deepEqual(
+      box.items().map((i) => [i.id, i.attempts]),
+      [
+        ['c1', 1],
+        ['c2', 0],
+      ],
+    );
+  });
+
+  it('sends a lost answer again under the same key, so the server applies it once', async () => {
+    const box = owned(new Outbox(memory()));
+    await box.add(item('c1'));
+    const keys: string[] = [];
+    // First try: the server wrote it but the answer never came back.
+    await box.flush(async (i) => {
+      keys.push(i.id);
+      throw offline;
+    }, String);
+    await box.flush(async (i) => {
+      keys.push(i.id);
+    }, String);
+    assert.deepEqual(keys, ['c1', 'c1']);
+    assert.equal(box.items().length, 0);
+  });
+
+  it('marks a refused item failed with why, goes on with the rest, and never adds the same key twice', async () => {
+    const box = owned(new Outbox(memory()));
+    await box.add(item('c1'));
+    await box.add(item('c1'));
+    await box.add(item('c2'));
+    const result = await box.flush(
+      async (i) => {
+        if (i.id === 'c1') throw refused;
+      },
+      (e) => (e as Error).message,
+    );
+    assert.deepEqual(result, { sent: 1, failed: 1, offline: false });
+    assert.deepEqual(
+      box.items().map((i) => [i.id, i.state, i.error]),
+      [['c1', 'failed', 'conflict']],
+    );
+    // A failed item does not hold the farm's new work back.
+    assert.equal(box.waiting('farm'), false);
+  });
+
+  it('shows the server refusal to the caller when online, and keeps nothing', async () => {
+    const box = owned(new Outbox(memory()));
+    await assert.rejects(
+      sendOrQueue(box, item('c1'), () => Promise.reject(refused)),
+      /conflict/,
+    );
+    assert.equal(box.items().length, 0);
+  });
+
+  it("is sent only under its own worker's session, never under whoever signs in next", async () => {
+    const storage = memory();
+    const bao = owned(new Outbox(storage), 'bao:farm');
+    await sendOrQueue(bao, item('c1'), () => Promise.reject(offline));
+
+    const an = owned(new Outbox(storage), 'an:farm');
+    await an.load();
+    assert.deepEqual(an.items(), []);
+    assert.equal(an.waiting('farm'), false);
+    const sent: string[] = [];
+    await an.flush(async (i) => void sent.push(i.id), String);
+    assert.equal(sent.length, 0);
+
+    an.setOwner('bao:farm');
+    await an.flush(async (i) => void sent.push(i.id), String);
+    assert.deepEqual(sent, ['c1']);
+  });
+
+  it('keeps nothing in view and sends nothing while signed out', async () => {
+    const box = owned(new Outbox(memory()));
+    await box.add(item('c1'));
+    box.setOwner(null);
+    assert.deepEqual(box.items(), []);
+    const result = await box.flush(async () => assert.fail('sent while signed out'), String);
+    assert.deepEqual(result, { sent: 0, failed: 0, offline: false });
+  });
+
+  it('keeps each farm apart for the same worker, and gives work kept by an older build to its own farm', async () => {
+    const storage = memory();
+    const farmA = owned(new Outbox(storage), 'bao:farm');
+    await sendOrQueue(farmA, item('c1'), () => Promise.reject(offline));
+    // Stored before the farm was part of the owner.
+    await storage.setItem(
+      'smartcattle_outbox_v1',
+      JSON.stringify([
+        ...JSON.parse(String(storage.getItem('smartcattle_outbox_v1'))),
+        { ...item('old', 'farm'), owner: 'bao', createdAt: '2026-11-23T08:00:00Z', attempts: 0, state: 'waiting' },
+      ]),
+    );
+    const sameWorkerOtherFarm = owned(new Outbox(storage), 'bao:farm-b');
+    await sameWorkerOtherFarm.load();
+    assert.deepEqual(sameWorkerOtherFarm.items(), []);
+    const back = owned(new Outbox(storage), 'bao:farm');
+    await back.load();
+    assert.deepEqual(back.items().map((i) => i.id), ['c1', 'old']);
+  });
+});
