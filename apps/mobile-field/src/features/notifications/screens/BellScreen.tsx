@@ -11,12 +11,19 @@ import {
 import { useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from 'react-native';
 import type { Notice } from '@/api/notifications.api';
-import { Group, GroupRow, ScreenHeader, Segmented, type TileTone } from '@/components/ui';
+import {
+  Group,
+  GroupRow,
+  GroupTitle,
+  ScreenHeader,
+  Segmented,
+  type TileTone,
+} from '@/components/ui';
 import { MyRequests } from '@/features/requests';
 import { colors } from '@/theme/colors';
 import { MAX_SCALE, useDesign } from '@/theme/responsive';
 import { useMarkRead, useNotices } from '../hooks/useNotices';
-import { noticeKind, noticeLink, type NoticeKind } from '../utils/notice';
+import { noticeKind, noticeLink, splitNotices, type NoticeKind } from '../utils/notice';
 
 type Tab = 'unread' | 'all' | 'requests';
 
@@ -32,7 +39,9 @@ const pad = (n: number) => String(n).padStart(2, '0');
 function when(iso: string, now = new Date()) {
   const d = new Date(iso);
   const hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  return d.toDateString() === now.toDateString() ? hm : `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`;
+  return d.toDateString() === now.toDateString()
+    ? hm
+    : `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`;
 }
 
 /** Chuông của nhân viên: what the owner and the system sent, and the worker's own requests with their answers. */
@@ -44,13 +53,50 @@ export function BellScreen({ tab: initial }: { tab?: Tab }) {
   const rows = notices.data?.items ?? [];
   const unread = rows.filter((n) => !n.readAt);
   const shown = tab === 'unread' ? unread : rows;
+  const { now, rest } = splitNotices(shown);
 
   const open = (n: Notice) => {
     if (!n.readAt) markRead.mutate(n.id);
     const link = noticeLink(n.relatedResourceType, n.relatedResourceId);
     if (link?.to === 'task') router.push({ pathname: '/task/[id]', params: { id: link.id } });
-    else if (link?.to === 'support') router.push({ pathname: '/support/[id]', params: { id: link.id } });
+    else if (link?.to === 'support')
+      router.push({ pathname: '/support/[id]', params: { id: link.id } });
     else if (link?.to === 'requests') setTab('requests');
+  };
+
+  const row = (n: Notice) => {
+    const k = KIND[noticeKind(n.relatedResourceType, n.priority)];
+    return (
+      <GroupRow
+        key={n.id}
+        icon={k.icon}
+        tone={n.priority === 'HIGH' || n.priority === 'URGENT' ? 'danger' : k.tone}
+        title={n.title}
+        sub={n.content}
+        onPress={() => open(n)}
+        chevron={false}
+        right={
+          <View style={{ alignItems: 'flex-end', gap: u(6) }}>
+            <Text
+              maxFontSizeMultiplier={MAX_SCALE}
+              style={{ fontSize: u(12), color: colors.inkMuted }}
+            >
+              {when(n.sentAt)}
+            </Text>
+            {!n.readAt && (
+              <View
+                style={{
+                  width: u(8),
+                  height: u(8),
+                  borderRadius: u(4),
+                  backgroundColor: colors.brand,
+                }}
+              />
+            )}
+          </View>
+        }
+      />
+    );
   };
 
   return (
@@ -72,7 +118,10 @@ export function BellScreen({ tab: initial }: { tab?: Tab }) {
       <ScrollView
         contentContainerStyle={{ padding: u(20), paddingBottom: u(40) }}
         refreshControl={
-          <RefreshControl refreshing={notices.isRefetching} onRefresh={() => void notices.refetch()} />
+          <RefreshControl
+            refreshing={notices.isRefetching}
+            onRefresh={() => void notices.refetch()}
+          />
         }
       >
         {tab === 'requests' ? (
@@ -82,7 +131,12 @@ export function BellScreen({ tab: initial }: { tab?: Tab }) {
         ) : shown.length === 0 ? (
           <Text
             maxFontSizeMultiplier={MAX_SCALE}
-            style={{ textAlign: 'center', marginTop: u(40), fontSize: u(15), color: colors.inkMuted }}
+            style={{
+              textAlign: 'center',
+              marginTop: u(40),
+              fontSize: u(15),
+              color: colors.inkMuted,
+            }}
           >
             {notices.isError
               ? 'Chưa tải được. Kéo xuống để thử lại.'
@@ -91,32 +145,20 @@ export function BellScreen({ tab: initial }: { tab?: Tab }) {
                 : 'Chưa có thông báo'}
           </Text>
         ) : (
-          <Group>
-            {shown.map((n) => {
-              const k = KIND[noticeKind(n.relatedResourceType, n.priority)];
-              return (
-                <GroupRow
-                  key={n.id}
-                  icon={k.icon}
-                  tone={n.priority === 'HIGH' || n.priority === 'URGENT' ? 'danger' : k.tone}
-                  title={n.title}
-                  sub={n.content}
-                  onPress={() => open(n)}
-                  chevron={false}
-                  right={
-                    <View style={{ alignItems: 'flex-end', gap: u(6) }}>
-                      <Text maxFontSizeMultiplier={MAX_SCALE} style={{ fontSize: u(12), color: colors.inkMuted }}>
-                        {when(n.sentAt)}
-                      </Text>
-                      {!n.readAt && (
-                        <View style={{ width: u(8), height: u(8), borderRadius: u(4), backgroundColor: colors.brand }} />
-                      )}
-                    </View>
-                  }
-                />
-              );
-            })}
-          </Group>
+          <View style={{ gap: u(22) }}>
+            {now.length > 0 && (
+              <View>
+                <GroupTitle>CẦN LÀM NGAY</GroupTitle>
+                <Group>{now.map(row)}</Group>
+              </View>
+            )}
+            {rest.length > 0 && (
+              <View>
+                {now.length > 0 && <GroupTitle>{tab === 'unread' ? 'MỚI' : 'TRƯỚC ĐÓ'}</GroupTitle>}
+                <Group>{rest.map(row)}</Group>
+              </View>
+            )}
+          </View>
         )}
       </ScrollView>
     </View>

@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { PrimaryButton } from '@/components/ui';
 import { enterRise } from '@/utils/motion';
-import { colors, serif, DISPLAY_TRACKING, MAX_SCALE, type, useDesign } from '@/theme';
+import { colors, DISPLAY_TRACKING, MAX_SCALE, type, useDesign } from '@/theme';
 import { markOnboarded } from '../utils/flag';
 
 /** After the slides: the canvas's text-only welcome, then activation by code. */
@@ -39,8 +39,8 @@ export function WelcomeScreen() {
           entering={enterRise(200)}
           maxFontSizeMultiplier={MAX_SCALE}
           style={[
-            type(u, 16, 22),
-            { fontWeight: '600', color: colors.brandInk, textAlign: 'center' },
+            type(u, 17, 22),
+            { fontWeight: '400', color: colors.brandInk, textAlign: 'center' },
           ]}
         >
           Chào mừng bạn đến với
@@ -53,7 +53,7 @@ export function WelcomeScreen() {
           adjustsFontSizeToFit
           style={[
             type(u, 58, 60, DISPLAY_TRACKING),
-            { marginTop: u(10), fontFamily: serif, color: colors.brandInk, textAlign: 'center' },
+            { marginTop: u(10), color: colors.brandInk, textAlign: 'center' },
           ]}
         >
           SmartCattle
@@ -65,7 +65,7 @@ export function WelcomeScreen() {
           <Animated.Text
             maxFontSizeMultiplier={MAX_SCALE}
             style={[
-              type(u, 18, 26),
+              type(u, 20, 26),
               { marginTop: u(16), color: colors.inkMuted, textAlign: 'center' },
             ]}
           >

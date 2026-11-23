@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Eye, EyeOff, LogOut, QrCode, ScanFace } from 'lucide-react-native';
-import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -227,7 +227,7 @@ export function LoginScreen() {
           <Animated.Text
             entering={rise(1)}
             maxFontSizeMultiplier={MAX_SCALE}
-            style={[type(u, 28, 34, -0.03), { fontWeight: '700', color: '#fff' }]}
+            style={[type(u, 28, 34, -0.03), { fontWeight: '600', color: '#fff' }]}
           >
             SmartCattle
           </Animated.Text>
@@ -275,7 +275,7 @@ export function LoginScreen() {
         >
           <Text
             maxFontSizeMultiplier={MAX_SCALE}
-            style={[type(u, 15, 20), { fontWeight: '600', color: '#fff' }]}
+            style={[type(u, 15, 20), { fontWeight: '400', color: '#fff' }]}
           >
             Giới thiệu
           </Text>
@@ -375,12 +375,7 @@ export function LoginScreen() {
 
           <Pressable
             accessibilityRole="button"
-            onPress={() =>
-              Alert.alert(
-                'Quên mật khẩu',
-                'Nhờ chủ trại cấp mã kích hoạt mới, rồi chọn "Kích hoạt bằng mã" để đặt lại mật khẩu.',
-              )
-            }
+            onPress={() => router.push('/reset-password')}
             style={{
               alignSelf: 'flex-end',
               minHeight: 32,
@@ -390,7 +385,7 @@ export function LoginScreen() {
           >
             <Text
               maxFontSizeMultiplier={MAX_SCALE}
-              style={[type(u, 14, 18), { color: colors.brandDeep }]}
+              style={[type(u, 15, 18), { color: colors.brandDeep }]}
             >
               Quên mật khẩu?
             </Text>
@@ -400,7 +395,7 @@ export function LoginScreen() {
             <Text
               accessibilityLiveRegion="polite"
               maxFontSizeMultiplier={MAX_SCALE}
-              style={[type(u, 14, 19), { color: colors.danger }]}
+              style={[type(u, 15, 19), { color: colors.danger }]}
             >
               {error}
             </Text>
@@ -423,7 +418,7 @@ export function LoginScreen() {
               <ScanFace size={u(20)} strokeWidth={1.6} color={colors.brandDeep} />
               <Text
                 maxFontSizeMultiplier={MAX_SCALE}
-                style={[type(u, 16, 20), { fontWeight: '500', color: colors.brandDeep }]}
+                style={[type(u, 17, 20), { fontWeight: '500', color: colors.brandDeep }]}
               >
                 {bio.label}
               </Text>
@@ -440,7 +435,7 @@ export function LoginScreen() {
             <QrCode size={u(20)} strokeWidth={1.8} color={colors.brandDeep} />
             <Text
               maxFontSizeMultiplier={MAX_SCALE}
-              style={[type(u, 15, 20), { fontWeight: '600', color: colors.brandDeep }]}
+              style={[type(u, 15, 20), { fontWeight: '400', color: colors.brandDeep }]}
             >
               Lần đầu? Kích hoạt bằng mã
             </Text>

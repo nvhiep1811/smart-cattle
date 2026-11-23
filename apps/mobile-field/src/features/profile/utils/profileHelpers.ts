@@ -10,4 +10,3 @@ export function calculateInitials(name?: string | null): string {
 export function formatWorkerRole(username: string): string {
   return `@${username} · Nhân viên hiện trường`;
 }
-

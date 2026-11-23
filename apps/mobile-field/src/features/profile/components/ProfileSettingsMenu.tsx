@@ -40,10 +40,10 @@ export const ProfileSettingsMenu = memo(function ProfileSettingsMenu({
         }}
       >
         <Globe size={u(20)} color={colors.brand} />
-        <Text style={{ flex: 1, fontSize: u(15), fontWeight: '600', color: '#111412' }}>
+        <Text style={{ flex: 1, fontSize: u(15), fontWeight: '400', color: '#111412' }}>
           Ngôn ngữ hiển thị
         </Text>
-        <Text style={{ fontSize: u(13), color: '#6b716d', fontWeight: '600' }}>
+        <Text style={{ fontSize: u(13), color: '#6b716d', fontWeight: '400' }}>
           {locale === 'vi' ? 'Tiếng Việt' : 'English'}
         </Text>
         <ChevronRight size={u(18)} color="#9ca3af" />
@@ -64,7 +64,7 @@ export const ProfileSettingsMenu = memo(function ProfileSettingsMenu({
         }}
       >
         <KeyRound size={u(20)} color={colors.brand} />
-        <Text style={{ flex: 1, fontSize: u(15), fontWeight: '600', color: '#111412' }}>
+        <Text style={{ flex: 1, fontSize: u(15), fontWeight: '400', color: '#111412' }}>
           Đổi mật khẩu
         </Text>
         <ChevronRight size={u(18)} color="#9ca3af" />
@@ -83,7 +83,7 @@ export const ProfileSettingsMenu = memo(function ProfileSettingsMenu({
         }}
       >
         <Smartphone size={u(20)} color={colors.brand} />
-        <Text style={{ flex: 1, fontSize: u(15), fontWeight: '600', color: '#111412' }}>
+        <Text style={{ flex: 1, fontSize: u(15), fontWeight: '400', color: '#111412' }}>
           Thông tin thiết bị & Logs
         </Text>
         <ChevronRight size={u(18)} color="#9ca3af" />
@@ -91,4 +91,3 @@ export const ProfileSettingsMenu = memo(function ProfileSettingsMenu({
     </View>
   );
 });
-

@@ -86,14 +86,14 @@ function Headline({
       <Animated.Text
         entering={enterRise(400)}
         maxFontSizeMultiplier={MAX_SCALE}
-        style={[t, { fontWeight: '700', color: colors.ink }]}
+        style={[t, { fontWeight: '600', color: colors.ink }]}
       >
         {lines[0]}
       </Animated.Text>
       <Animated.Text
         entering={enterRise(550)}
         maxFontSizeMultiplier={MAX_SCALE}
-        style={[t, { fontWeight: '700', color: colors.brand }]}
+        style={[t, { fontWeight: '600', color: colors.brand }]}
       >
         {lines[1]}
       </Animated.Text>

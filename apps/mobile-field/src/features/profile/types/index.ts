@@ -12,4 +12,3 @@ export interface ProfileMenuItemConfig {
   iconName: string;
   onPress: () => void;
 }
-

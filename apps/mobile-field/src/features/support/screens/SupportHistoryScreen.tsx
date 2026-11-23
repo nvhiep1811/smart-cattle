@@ -78,7 +78,7 @@ export function SupportHistoryScreen() {
               <Text
                 style={[
                   type(u, 12, 16, 0.06),
-                  { fontWeight: '700', color: colors.inkMuted, textTransform: 'uppercase' },
+                  { fontWeight: '500', color: colors.inkMuted, textTransform: 'uppercase' },
                 ]}
               >
                 {g.month}
@@ -107,18 +107,18 @@ export function SupportHistoryScreen() {
                       <Text
                         numberOfLines={1}
                         maxFontSizeMultiplier={MAX_SCALE}
-                        style={[type(u, 15.5, 21), { fontWeight: '600', color: colors.ink }]}
+                        style={[type(u, 15, 21), { fontWeight: '400', color: colors.ink }]}
                       >
                         {t.title}
                       </Text>
-                      <Text style={[type(u, 12.5, 17), { color: colors.inkMuted }]}>
+                      <Text style={[type(u, 12, 17), { color: colors.inkMuted }]}>
                         {ticketCode(t.id)} · đóng {when(t.closedAt)}
                       </Text>
                     </View>
                     {t.rating ? (
                       <Stars value={t.rating} />
                     ) : (
-                      <Text style={[type(u, 12.5, 17), { color: colors.inkMuted }]}>
+                      <Text style={[type(u, 12, 17), { color: colors.inkMuted }]}>
                         Không đánh giá
                       </Text>
                     )}

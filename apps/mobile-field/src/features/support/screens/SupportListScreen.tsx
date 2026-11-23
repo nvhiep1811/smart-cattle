@@ -4,10 +4,9 @@ import { StatusBar } from 'expo-status-bar';
 import { LifeBuoy, Plus, RotateCcw } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '@/theme/colors';
 import { MAX_SCALE, useDesign } from '@/theme';
-import { EmptyState } from '@/components/ui';
+import { EmptyState, IconCircleButton, ScreenHeader } from '@/components/ui';
 import { useTickets } from '../hooks';
 import { RateSheet, ReopenSheet } from '../components/ResolveSheets';
 import { TicketCard } from '../components/TicketCard';
@@ -28,7 +27,6 @@ interface TabConfig {
  */
 export function SupportListScreen() {
   const { u } = useDesign();
-  const insets = useSafeAreaInsets();
   const tickets = useTickets();
   const [tab, setTab] = useState<Tab>('all');
   const [rate, setRate] = useState<TicketSummary | null>(null);
@@ -39,18 +37,12 @@ export function SupportListScreen() {
     return tickets.data ?? [];
   }, [tickets.data]);
 
-  const open = useMemo(
-    () => rawTickets.filter((t) => t.status !== 'CLOSED'),
-    [rawTickets],
-  );
+  const open = useMemo(() => rawTickets.filter((t) => t.status !== 'CLOSED'), [rawTickets]);
   const working = useMemo(
     () => open.filter((t) => t.status === 'OPEN' || t.status === 'IN_PROGRESS'),
     [open],
   );
-  const confirm = useMemo(
-    () => open.filter((t) => awaitingMember(t.status)),
-    [open],
-  );
+  const confirm = useMemo(() => open.filter((t) => awaitingMember(t.status)), [open]);
 
   const shown = tab === 'working' ? working : tab === 'confirm' ? confirm : open;
 
@@ -64,89 +56,32 @@ export function SupportListScreen() {
     <View style={{ flex: 1, backgroundColor: '#ffffff' }}>
       <StatusBar style="dark" />
 
-      {/* Top Header matching SupportList.dc.html */}
-      <View
-        style={{
-          paddingTop: insets.top + u(6),
-          paddingBottom: u(10),
-          paddingHorizontal: u(18),
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: u(10),
-          backgroundColor: 'rgba(255, 255, 255, 0.95)',
-          borderBottomWidth: 1,
-          borderBottomColor: 'rgba(17, 20, 18, 0.06)',
-          shadowColor: '#111412',
-          shadowOpacity: 0.05,
-          shadowRadius: u(12),
-          shadowOffset: { width: 0, height: u(4) },
-          elevation: 2,
-          zIndex: 10,
-        }}
-      >
-        <Text
-          maxFontSizeMultiplier={MAX_SCALE}
-          style={{
-            flex: 1,
-            fontSize: u(20),
-            lineHeight: u(26),
-            fontWeight: '700',
-            color: '#111412',
-            letterSpacing: -0.4,
-          }}
-        >
-          Hỗ trợ SmartCattle
-        </Text>
+      <ScreenHeader
+        title="Hỗ trợ"
+        actions={
+          <>
+            <IconCircleButton
+              icon={RotateCcw}
+              label="Lịch sử hỗ trợ"
+              onPress={() => router.push('/support/history')}
+            />
+            <IconCircleButton
+              icon={Plus}
+              variant="primary"
+              label="Gửi yêu cầu mới"
+              onPress={() => router.push('/support/new')}
+            />
+          </>
+        }
+      />
 
-        {/* History Button (Reverse Clock Icon) */}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Lịch sử hỗ trợ"
-          hitSlop={8}
-          onPress={() => router.push('/support/history')}
-          style={{
-            width: u(38),
-            height: u(38),
-            borderRadius: u(19),
-            backgroundColor: '#f3f4f3',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <RotateCcw size={u(19)} color="#2a302b" strokeWidth={1.9} />
-        </Pressable>
-
-        {/* New Ticket Button (+ Icon in Emerald Green) */}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Gửi yêu cầu mới"
-          hitSlop={8}
-          onPress={() => router.push('/support/new')}
-          style={{
-            width: u(38),
-            height: u(38),
-            borderRadius: u(19),
-            backgroundColor: colors.brand,
-            alignItems: 'center',
-            justifyContent: 'center',
-            shadowColor: colors.brand,
-            shadowOpacity: 0.45,
-            shadowRadius: u(10),
-            shadowOffset: { width: 0, height: u(4) },
-            elevation: 4,
-          }}
-        >
-          <Plus size={u(20)} color="#ffffff" strokeWidth={2.2} />
-        </Pressable>
-      </View>
-
-      {/* 3-Tab Filter Bar (Exact HTML layout: margin 14px 18px 0, bg #eef0ee) */}
+      {/* 3-Tab Filter Bar (bg #eef0ee) */}
       <View
         accessibilityRole="tablist"
         accessibilityLabel="Lọc yêu cầu"
         style={{
-          marginHorizontal: u(18),
-          marginTop: u(14),
+          marginHorizontal: u(16),
+          marginTop: u(4),
           flexDirection: 'row',
           padding: u(3),
           borderRadius: u(13),
@@ -188,7 +123,7 @@ export function SupportListScreen() {
                 numberOfLines={1}
                 maxFontSizeMultiplier={MAX_SCALE}
                 style={{
-                  fontSize: u(13.5),
+                  fontSize: u(13),
                   fontWeight: isSelected ? '600' : '500',
                   color: isSelected ? '#111412' : '#6b716d',
                 }}
@@ -210,7 +145,7 @@ export function SupportListScreen() {
                 <Text
                   style={{
                     fontSize: u(11),
-                    fontWeight: '700',
+                    fontWeight: '600',
                     color: isSelected ? '#ffffff' : '#4f5551',
                     lineHeight: u(14),
                   }}
@@ -226,9 +161,9 @@ export function SupportListScreen() {
       {/* Ticket Cards Scrollable List */}
       <ScrollView
         contentContainerStyle={{
-          paddingHorizontal: u(18),
+          paddingHorizontal: u(16),
           paddingTop: u(14),
-          paddingBottom: u(140),
+          paddingBottom: u(24),
           gap: u(12),
         }}
         showsVerticalScrollIndicator={false}

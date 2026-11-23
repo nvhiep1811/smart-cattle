@@ -8,7 +8,7 @@ import Animated from 'react-native-reanimated';
 import { useFirstSync, type Counts, type EntityType } from '@/sync';
 import { BrandMark, PrimaryButton } from '@/components/ui';
 import { fade, pop, rise, successFeedback } from '@/utils/motion';
-import { colors, serif, MAX_SCALE, type, useDesign } from '@/theme';
+import { colors, MAX_SCALE, type, useDesign } from '@/theme';
 import { useProfile } from '../hooks/session';
 
 const n = (counts: Counts, ...types: EntityType[]) =>
@@ -72,7 +72,7 @@ export function ReadyScreen() {
         <Text
           accessibilityRole="header"
           maxFontSizeMultiplier={MAX_SCALE}
-          style={[type(u, 44, 48, -0.03), { fontFamily: serif, color: colors.brandInk }]}
+          style={[type(u, 44, 48, -0.03), { color: colors.brandInk }]}
         >
           {done ? 'Sẵn sàng,' : 'Chào,'}
           {'\n'}
@@ -121,8 +121,8 @@ export function ReadyScreen() {
                 numberOfLines={1}
                 maxFontSizeMultiplier={MAX_SCALE}
                 style={[
-                  type(u, 16, 20, -0.015),
-                  { flex: 1, fontWeight: '600', color: done ? colors.ink : colors.inkMuted },
+                  type(u, 17, 20, -0.015),
+                  { flex: 1, fontWeight: '400', color: done ? colors.ink : colors.inkMuted },
                 ]}
               >
                 {row.label}
@@ -158,7 +158,7 @@ export function ReadyScreen() {
             <Text
               accessibilityLiveRegion="polite"
               maxFontSizeMultiplier={MAX_SCALE}
-              style={[type(u, 14, 19), { color: colors.danger }]}
+              style={[type(u, 15, 19), { color: colors.danger }]}
             >
               {sync.message}
             </Text>
@@ -169,7 +169,7 @@ export function ReadyScreen() {
             >
               <Text
                 maxFontSizeMultiplier={MAX_SCALE}
-                style={[type(u, 15, 20), { fontWeight: '600', color: colors.brandDeep }]}
+                style={[type(u, 15, 20), { fontWeight: '400', color: colors.brandDeep }]}
               >
                 Thử tải lại
               </Text>

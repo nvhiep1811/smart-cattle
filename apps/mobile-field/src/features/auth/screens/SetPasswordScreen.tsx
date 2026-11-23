@@ -1,8 +1,8 @@
 import { Image } from 'expo-image';
 import { Redirect, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Check, Eye, EyeOff, Lock } from 'lucide-react-native';
-import { useRef, useState, type ComponentRef } from 'react';
+import { Eye, EyeOff, Lock } from 'lucide-react-native';
+import { useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -13,13 +13,13 @@ import {
   type TextInputInstance,
   View,
 } from 'react-native';
-import Animated from 'react-native-reanimated';
 import { ApiError } from '@/api/errors';
 import { BackButton, PrimaryButton } from '@/components/ui';
 import { useKeyboardScroll } from '@/hooks/useKeyboardScroll';
-import { errorFeedback, pop } from '@/utils/motion';
-import { colors, serif, MAX_SCALE, type, useDesign } from '@/theme';
+import { errorFeedback } from '@/utils/motion';
+import { colors, MAX_SCALE, type, useDesign } from '@/theme';
 import { acceptActivation } from '@/api/auth.api';
+import { Rule } from '../components/PasswordRule';
 import { useSession } from '../hooks/session';
 import { getPendingActivation, setPendingActivation } from '../utils/pendingActivation';
 
@@ -38,43 +38,6 @@ function acceptError(err: unknown): string {
     return err.message;
   }
   return err instanceof Error ? err.message : 'Không đặt được mật khẩu. Thử lại sau.';
-}
-
-type Design = ReturnType<typeof useDesign>;
-
-function Rule({ d, ok, label }: { d: Design; ok: boolean; label: string }) {
-  const size = d.u(20);
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: d.u(10) }}>
-      <View
-        style={{
-          width: size,
-          height: size,
-          borderRadius: size / 2,
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: ok ? colors.brand : 'transparent',
-          borderWidth: ok ? 0 : 1.5,
-          borderColor: colors.lineStrong,
-        }}
-      >
-        {ok && (
-          <Animated.View entering={pop}>
-            <Check size={d.u(12)} strokeWidth={3.2} color="#fff" />
-          </Animated.View>
-        )}
-      </View>
-      <Text
-        maxFontSizeMultiplier={MAX_SCALE}
-        style={[
-          type(d.u, 14, 18),
-          { fontWeight: '500', color: ok ? colors.brandInk : colors.inkMuted },
-        ]}
-      >
-        {label}
-      </Text>
-    </View>
-  );
 }
 
 /** After a valid code: greet the worker by name, set a password, sign in, then load the farm. */
@@ -117,10 +80,10 @@ export function SetPasswordScreen() {
     }
   };
 
-  const label = [type(u, 12, 14, 0.01), { fontWeight: '600' as const, color: colors.brandInk }];
+  const label = [type(u, 12, 14, 0.01), { fontWeight: '400' as const, color: colors.brandInk }];
   const field = {
     width: '100%' as const,
-    fontSize: u(18),
+    fontSize: u(20),
     color: colors.ink,
     paddingVertical: 0,
     letterSpacing: shown ? 0 : u(18) * 0.14,
@@ -170,7 +133,7 @@ export function SetPasswordScreen() {
           <Text
             numberOfLines={1}
             maxFontSizeMultiplier={MAX_SCALE}
-            style={[type(u, 14, 18), { flexShrink: 1, fontWeight: '600', color: colors.brandInk }]}
+            style={[type(u, 15, 18), { flexShrink: 1, fontWeight: '400', color: colors.brandInk }]}
           >
             {farmName}
           </Text>
@@ -181,7 +144,7 @@ export function SetPasswordScreen() {
               />
               <Text
                 maxFontSizeMultiplier={MAX_SCALE}
-                style={[type(u, 14, 18), { fontWeight: '600', color: colors.brandInk }]}
+                style={[type(u, 15, 18), { fontWeight: '400', color: colors.brandInk }]}
               >
                 {employeeCode}
               </Text>
@@ -191,10 +154,7 @@ export function SetPasswordScreen() {
         <Text
           accessibilityRole="header"
           maxFontSizeMultiplier={MAX_SCALE}
-          style={[
-            type(u, 44, 48, -0.03),
-            { marginTop: u(8), fontFamily: serif, color: colors.brandInk },
-          ]}
+          style={[type(u, 44, 48, -0.03), { marginTop: u(8), color: colors.brandInk }]}
         >
           {'Chào\n'}
           {displayName || formatPhone(username)}
@@ -225,7 +185,7 @@ export function SetPasswordScreen() {
                 <Text
                   maxFontSizeMultiplier={MAX_SCALE}
                   style={[
-                    type(u, 18, 22, -0.015),
+                    type(u, 20, 22, -0.015),
                     { color: colors.ink, fontVariant: ['tabular-nums'] },
                   ]}
                 >
@@ -308,7 +268,7 @@ export function SetPasswordScreen() {
           <Text
             accessibilityLiveRegion="polite"
             maxFontSizeMultiplier={MAX_SCALE}
-            style={[type(u, 14, 19), { marginTop: u(14), color: colors.danger }]}
+            style={[type(u, 15, 19), { marginTop: u(14), color: colors.danger }]}
           >
             {error}
           </Text>

@@ -11,7 +11,6 @@ import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import {
   Check,
-  ChevronLeft,
   Clock,
   Hand,
   Info,
@@ -34,11 +33,10 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '@/theme/colors';
 import { useProfile } from '@/features/auth';
 import { MAX_SCALE, useDesign } from '@/theme';
-import { EmptyState } from '@/components/ui';
+import { EmptyState, ScreenHeader } from '@/components/ui';
 import { CircularStepTimeline, type MilestoneStep } from '../components/CircularStepTimeline';
 import { RateSheet } from '../components/ResolveSheets';
 import { useMessages, useReopen, useReply, useTicket } from '../hooks';
@@ -67,7 +65,6 @@ type ConversationItem =
 
 export function SupportTicketScreen({ id }: { id: string }) {
   const { u } = useDesign();
-  const insets = useSafeAreaInsets();
   const { userId } = useProfile();
   // A new ticket replaces the form, and a web refresh drops history, so there may be no screen behind.
   const backToList = () => (router.canGoBack() ? router.back() : router.replace('/support'));
@@ -131,7 +128,10 @@ export function SupportTicketScreen({ id }: { id: string }) {
       type: 'message',
       senderRole: 'user',
       senderName: ticket.createdByName || 'Bạn',
-      senderInitials: (ticket.createdByName ? ticket.createdByName.slice(0, 2) : 'BẠ').toUpperCase(),
+      senderInitials: (ticket.createdByName
+        ? ticket.createdByName.slice(0, 2)
+        : 'BẠ'
+      ).toUpperCase(),
       timestamp: when(ticket.createdAt),
       content: ticket.content,
       isInitialRequest: true,
@@ -157,7 +157,7 @@ export function SupportTicketScreen({ id }: { id: string }) {
         id: msg.id,
         type: 'message',
         senderRole: isUser ? 'user' : 'support',
-        senderName: isUser ? (ticket.createdByName || 'Bạn') : 'Hỗ trợ SmartCattle',
+        senderName: isUser ? ticket.createdByName || 'Bạn' : 'Hỗ trợ SmartCattle',
         senderInitials: isUser ? 'BẠ' : 'SC',
         timestamp: when(msg.createdAt),
         content: msg.content,
@@ -211,67 +211,8 @@ export function SupportTicketScreen({ id }: { id: string }) {
     }
   };
 
-  // Top header with Back button
   const renderHeader = (title: string, subtitle?: string) => (
-    <View
-      style={{
-        paddingTop: insets.top + u(6),
-        paddingBottom: u(10),
-        paddingHorizontal: u(12),
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: u(8),
-        backgroundColor: 'rgba(255, 255, 255, 0.95)',
-        borderBottomWidth: 1,
-        borderBottomColor: '#f1f3f1',
-        zIndex: 10,
-      }}
-    >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Quay lại danh sách"
-        hitSlop={12}
-        onPress={backToList}
-        style={{
-          width: u(38),
-          height: u(38),
-          alignItems: 'center',
-          justifyContent: 'center',
-          borderRadius: u(19),
-        }}
-      >
-        <ChevronLeft size={u(24)} color="#111412" strokeWidth={2.2} />
-      </Pressable>
-
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text
-          numberOfLines={1}
-          maxFontSizeMultiplier={MAX_SCALE}
-          style={{
-            fontSize: u(17),
-            lineHeight: u(22),
-            fontWeight: '700',
-            color: '#111412',
-            letterSpacing: -0.2,
-          }}
-        >
-          {title}
-        </Text>
-        {subtitle && (
-          <Text
-            maxFontSizeMultiplier={MAX_SCALE}
-            style={{
-              fontSize: u(12),
-              lineHeight: u(16),
-              color: '#6b716d',
-              marginTop: u(1),
-            }}
-          >
-            {subtitle}
-          </Text>
-        )}
-      </View>
-    </View>
+    <ScreenHeader title={title} subtitle={subtitle} back={backToList} />
   );
 
   // 1. Loading state
@@ -279,7 +220,7 @@ export function SupportTicketScreen({ id }: { id: string }) {
     return (
       <View style={{ flex: 1, backgroundColor: '#ffffff' }}>
         <StatusBar style="dark" />
-        {renderHeader('Đang tải phiếu hỗ trợ...')}
+        {renderHeader('Phiếu hỗ trợ')}
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
           <ActivityIndicator size="large" color={colors.brand} />
         </View>
@@ -316,80 +257,18 @@ export function SupportTicketScreen({ id }: { id: string }) {
   // When closed: step 4 ("Đã đóng")
   const currentStepIndex = reopeningMode ? 1 : isWaiting ? 3 : isClosed ? 4 : stage.index;
 
-  const subtitleText = (
-    <>
-      <Text style={{ fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace', fontWeight: '700', color: '#4f5b52' }}>
-        {ticketCode(ticket.id)}
-      </Text>
-      {' · '}
-      {TICKET_CATEGORY[ticket.category] || 'Tài khoản'}
-      {' · '}
-      {TICKET_IMPACT[ticket.priority]?.label || 'Bị ảnh hưởng'}
-    </>
-  );
-
   return (
     <View style={{ flex: 1, backgroundColor: '#ffffff' }}>
       <StatusBar style="dark" />
 
-      {/* Top Header matching SupportTicket.dc.html */}
-      <View
-        style={{
-          paddingTop: insets.top + u(6),
-          paddingBottom: u(10),
-          paddingHorizontal: u(12),
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: u(8),
-          backgroundColor: 'rgba(255, 255, 255, 0.95)',
-          borderBottomWidth: 1,
-          borderBottomColor: '#f1f3f1',
-          zIndex: 10,
-        }}
-      >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Quay lại danh sách"
-          hitSlop={12}
-          onPress={backToList}
-          style={{
-            width: u(38),
-            height: u(38),
-            alignItems: 'center',
-            justifyContent: 'center',
-            borderRadius: u(19),
-          }}
-        >
-          <ChevronLeft size={u(24)} color="#111412" strokeWidth={2.2} />
-        </Pressable>
-
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text
-            numberOfLines={1}
-            maxFontSizeMultiplier={MAX_SCALE}
-            style={{
-              fontSize: u(17),
-              lineHeight: u(22),
-              fontWeight: '700',
-              color: '#111412',
-              letterSpacing: -0.2,
-            }}
-          >
-            {ticket.title}
-          </Text>
-          <Text
-            maxFontSizeMultiplier={MAX_SCALE}
-            style={{
-              fontSize: u(12),
-              lineHeight: u(16),
-              color: '#6b716d',
-              marginTop: u(1),
-            }}
-          >
-            {subtitleText}
-          </Text>
-        </View>
-      </View>
+      {renderHeader(
+        ticket.title,
+        [
+          ticketCode(ticket.id),
+          TICKET_CATEGORY[ticket.category] || 'Tài khoản',
+          TICKET_IMPACT[ticket.priority]?.label || 'Bị ảnh hưởng',
+        ].join(' · '),
+      )}
 
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -399,7 +278,7 @@ export function SupportTicketScreen({ id }: { id: string }) {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
             padding: u(16),
-            paddingBottom: insets.bottom + u(80),
+            paddingBottom: u(80),
             gap: u(16),
           }}
           refreshControl={
@@ -440,7 +319,7 @@ export function SupportTicketScreen({ id }: { id: string }) {
                 <Text
                   style={{
                     fontSize: u(11),
-                    fontWeight: '700',
+                    fontWeight: '600',
                     letterSpacing: 0.6,
                     textTransform: 'uppercase',
                     color: reopeningMode ? '#111412' : '#6b716d',
@@ -453,7 +332,7 @@ export function SupportTicketScreen({ id }: { id: string }) {
                   style={{
                     fontSize: u(17),
                     lineHeight: u(22),
-                    fontWeight: '700',
+                    fontWeight: '600',
                     color: '#111412',
                     letterSpacing: -0.3,
                   }}
@@ -487,7 +366,7 @@ export function SupportTicketScreen({ id }: { id: string }) {
                   <Text
                     style={{
                       fontSize: u(12),
-                      fontWeight: '700',
+                      fontWeight: '600',
                       color: '#111412',
                     }}
                   >
@@ -498,10 +377,7 @@ export function SupportTicketScreen({ id }: { id: string }) {
             </View>
 
             {/* 5-Step Circular Milestone Timeline (Exact Image 7 Style) */}
-            <CircularStepTimeline
-              currentStepIndex={currentStepIndex}
-              steps={milestones}
-            />
+            <CircularStepTimeline currentStepIndex={currentStepIndex} steps={milestones} />
 
             {/* Awaiting Confirmation Call-to-Action (Image 1 & HTML) */}
             {isWaiting && !reopeningMode && (
@@ -516,13 +392,13 @@ export function SupportTicketScreen({ id }: { id: string }) {
                 <Text
                   maxFontSizeMultiplier={MAX_SCALE}
                   style={{
-                    fontSize: u(13.5),
+                    fontSize: u(13),
                     lineHeight: u(19),
                     color: '#2a302b',
                   }}
                 >
                   Vấn đề đã được giải quyết chưa? Quá{' '}
-                  <Text style={{ fontWeight: '700', color: '#111412' }}>
+                  <Text style={{ fontWeight: '600', color: '#111412' }}>
                     {ticket.autoCloseAt ? when(ticket.autoCloseAt) : 'thời hạn'}
                   </Text>{' '}
                   phiếu tự đóng.
@@ -544,8 +420,8 @@ export function SupportTicketScreen({ id }: { id: string }) {
                   >
                     <Text
                       style={{
-                        fontSize: u(14.5),
-                        fontWeight: '600',
+                        fontSize: u(15),
+                        fontWeight: '400',
                         color: '#111412',
                       }}
                     >
@@ -568,8 +444,8 @@ export function SupportTicketScreen({ id }: { id: string }) {
                   >
                     <Text
                       style={{
-                        fontSize: u(14.5),
-                        fontWeight: '600',
+                        fontSize: u(15),
+                        fontWeight: '400',
                         color: '#ffffff',
                       }}
                     >
@@ -602,13 +478,10 @@ export function SupportTicketScreen({ id }: { id: string }) {
                   }}
                 >
                   Ghi lý do ở ô bên dưới. Gửi xong, phiếu quay lại{' '}
-                  <Text style={{ fontWeight: '700', color: '#111412' }}>Đang xử lý</Text>.
+                  <Text style={{ fontWeight: '600', color: '#111412' }}>Đang xử lý</Text>.
                 </Text>
-                <Pressable
-                  onPress={() => setReopeningMode(false)}
-                  style={{ padding: u(4) }}
-                >
-                  <Text style={{ fontSize: u(13.5), fontWeight: '700', color: colors.brand }}>
+                <Pressable onPress={() => setReopeningMode(false)} style={{ padding: u(4) }}>
+                  <Text style={{ fontSize: u(13), fontWeight: '600', color: colors.brand }}>
                     Huỷ
                   </Text>
                 </Pressable>
@@ -629,8 +502,8 @@ export function SupportTicketScreen({ id }: { id: string }) {
             >
               <Text
                 style={{
-                  fontSize: u(11.5),
-                  fontWeight: '700',
+                  fontSize: u(11),
+                  fontWeight: '600',
                   letterSpacing: 0.6,
                   textTransform: 'uppercase',
                   color: '#6b716d',
@@ -639,7 +512,7 @@ export function SupportTicketScreen({ id }: { id: string }) {
                 TRAO ĐỔI VÀ CẬP NHẬT
               </Text>
               <View style={{ flex: 1, height: 1, backgroundColor: '#e6e8e6' }} />
-              <Text style={{ fontSize: u(11.5), color: '#6b716d' }}>
+              <Text style={{ fontSize: u(11), color: '#6b716d' }}>
                 {conversationItems.length} tin
               </Text>
             </View>
@@ -691,7 +564,7 @@ export function SupportTicketScreen({ id }: { id: string }) {
                       <Text
                         style={{
                           fontSize: u(13),
-                          fontWeight: '600',
+                          fontWeight: '400',
                           color: '#6b716d',
                         }}
                       >
@@ -699,7 +572,7 @@ export function SupportTicketScreen({ id }: { id: string }) {
                       </Text>
                       <Text
                         style={{
-                          fontSize: u(11.5),
+                          fontSize: u(11),
                           color: '#6b716d',
                           marginLeft: 'auto',
                         }}
@@ -736,8 +609,8 @@ export function SupportTicketScreen({ id }: { id: string }) {
                     >
                       <Text
                         style={{
-                          fontSize: u(10.5),
-                          fontWeight: '700',
+                          fontSize: u(11),
+                          fontWeight: '600',
                           color: isUser ? colors.brand : '#ffffff',
                         }}
                       >
@@ -758,7 +631,7 @@ export function SupportTicketScreen({ id }: { id: string }) {
                         <Text
                           style={{
                             fontSize: u(13),
-                            fontWeight: '700',
+                            fontWeight: '600',
                             color: '#111412',
                           }}
                         >
@@ -776,21 +649,17 @@ export function SupportTicketScreen({ id }: { id: string }) {
                         >
                           <Text
                             style={{
-                              fontSize: u(10.5),
-                              fontWeight: '600',
+                              fontSize: u(11),
+                              fontWeight: '400',
                               color: isUser ? '#6b716d' : colors.brand,
                             }}
                           >
-                            {item.isReopenReason
-                              ? 'Mở lại phiếu'
-                              : isUser
-                                ? 'Người gửi'
-                                : 'Hỗ trợ'}
+                            {item.isReopenReason ? 'Mở lại phiếu' : isUser ? 'Người gửi' : 'Hỗ trợ'}
                           </Text>
                         </View>
                         <Text
                           style={{
-                            fontSize: u(11.5),
+                            fontSize: u(11),
                             color: '#6b716d',
                             marginLeft: 'auto',
                           }}
@@ -815,7 +684,7 @@ export function SupportTicketScreen({ id }: { id: string }) {
                             <Text
                               style={{
                                 fontSize: u(11),
-                                fontWeight: '700',
+                                fontWeight: '600',
                                 letterSpacing: 0.5,
                                 textTransform: 'uppercase',
                                 color: '#6b716d',
@@ -827,7 +696,7 @@ export function SupportTicketScreen({ id }: { id: string }) {
                           <Text
                             maxFontSizeMultiplier={MAX_SCALE}
                             style={{
-                              fontSize: u(14),
+                              fontSize: u(15),
                               lineHeight: u(20),
                               color: '#111412',
                             }}
@@ -848,7 +717,7 @@ export function SupportTicketScreen({ id }: { id: string }) {
                           <Text
                             maxFontSizeMultiplier={MAX_SCALE}
                             style={{
-                              fontSize: u(14),
+                              fontSize: u(15),
                               lineHeight: u(20),
                               color: '#111412',
                             }}
@@ -873,7 +742,7 @@ export function SupportTicketScreen({ id }: { id: string }) {
               alignItems: 'center',
               gap: u(8),
               marginHorizontal: u(16),
-              marginBottom: insets.bottom + u(10),
+              marginBottom: u(10),
               padding: u(12),
               borderRadius: u(14),
               backgroundColor: '#f6f8f6',
@@ -890,7 +759,7 @@ export function SupportTicketScreen({ id }: { id: string }) {
               }}
             >
               Muốn trao đổi thêm? Chọn{' '}
-              <Text style={{ fontWeight: '700', color: '#111412' }}>Chưa ổn</Text> ở trên.
+              <Text style={{ fontWeight: '600', color: '#111412' }}>Chưa ổn</Text> ở trên.
             </Text>
           </View>
         ) : (
@@ -900,7 +769,7 @@ export function SupportTicketScreen({ id }: { id: string }) {
               borderTopColor: '#e6e8e6',
               paddingHorizontal: u(12),
               paddingTop: u(10),
-              paddingBottom: Math.max(insets.bottom, u(10)),
+              paddingBottom: u(10),
               backgroundColor: '#ffffff',
             }}
           >
@@ -908,9 +777,7 @@ export function SupportTicketScreen({ id }: { id: string }) {
               <TextInput
                 accessibilityLabel="Nhắn cho SmartCattle"
                 placeholder={
-                  reopeningMode
-                    ? 'Ghi rõ lý do bạn thấy chưa ổn...'
-                    : 'Nhắn cho SmartCattle'
+                  reopeningMode ? 'Ghi rõ lý do bạn thấy chưa ổn...' : 'Nhắn cho SmartCattle'
                 }
                 placeholderTextColor="#a7ada9"
                 value={draft}
@@ -927,7 +794,7 @@ export function SupportTicketScreen({ id }: { id: string }) {
                   backgroundColor: '#f7f8f7',
                   borderWidth: 1,
                   borderColor: '#dfe3e0',
-                  fontSize: u(14),
+                  fontSize: u(15),
                   color: '#111412',
                 }}
               />
@@ -945,10 +812,7 @@ export function SupportTicketScreen({ id }: { id: string }) {
                   backgroundColor: draft.trim() ? colors.brand : '#e6e8e6',
                 }}
               >
-                <SendHorizontal
-                  size={u(18)}
-                  color={draft.trim() ? '#ffffff' : '#6b716d'}
-                />
+                <SendHorizontal size={u(18)} color={draft.trim() ? '#ffffff' : '#6b716d'} />
               </Pressable>
             </View>
           </View>

@@ -12,6 +12,5 @@ export { toProfile, NoFarmError, type Profile } from './hooks/profile';
 export { LoginScreen } from './screens/LoginScreen';
 export { ActivateScreen } from './screens/ActivateScreen';
 export { SetPasswordScreen } from './screens/SetPasswordScreen';
+export { ResetPasswordScreen } from './screens/ResetPasswordScreen';
 export { ReadyScreen } from './screens/ReadyScreen';
-
-

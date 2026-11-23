@@ -1,11 +1,4 @@
-import {
-  Check,
-  Hand,
-  Send,
-  Star,
-  Wrench,
-  type LucideIcon,
-} from 'lucide-react-native';
+import { Check, Hand, Send, Star, Wrench, type LucideIcon } from 'lucide-react-native';
 import { Text, View } from 'react-native';
 import { colors, MAX_SCALE, useDesign } from '@/constants';
 import { TICKET_MILESTONE_DEFINITIONS } from '../utils/timelineMilestones';

@@ -43,13 +43,11 @@ export const ProfileHeaderCard = memo(function ProfileHeaderCard({
           justifyContent: 'center',
         }}
       >
-        <Text style={{ fontSize: u(20), fontWeight: '800', color: '#ffffff' }}>
-          {initials}
-        </Text>
+        <Text style={{ fontSize: u(20), fontWeight: '700', color: '#ffffff' }}>{initials}</Text>
       </View>
 
       <View style={{ flex: 1 }}>
-        <Text style={{ fontSize: u(18), fontWeight: '800', color: '#111412' }}>
+        <Text style={{ fontSize: u(20), fontWeight: '700', color: '#111412' }}>
           {profile.displayName || profile.username}
         </Text>
         <Text style={{ fontSize: u(13), color: '#6b716d', marginTop: u(1) }}>
@@ -64,7 +62,7 @@ export const ProfileHeaderCard = memo(function ProfileHeaderCard({
           }}
         >
           <MapPin size={u(13)} color={colors.brand} />
-          <Text style={{ fontSize: u(12), fontWeight: '600', color: colors.brand }}>
+          <Text style={{ fontSize: u(12), fontWeight: '400', color: colors.brand }}>
             {profile.farmName || 'Nông trại SmartCattle'}
           </Text>
         </View>
@@ -72,4 +70,3 @@ export const ProfileHeaderCard = memo(function ProfileHeaderCard({
     </View>
   );
 });
-

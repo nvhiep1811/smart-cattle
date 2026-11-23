@@ -6,4 +6,3 @@ export interface OnboardingSlideData {
   subtitle: string;
   badge?: string;
 }
-

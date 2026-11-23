@@ -24,8 +24,8 @@ export const AuthBrandHeader = memo(function AuthBrandHeader({
       <Text
         maxFontSizeMultiplier={MAX_SCALE}
         style={{
-          fontSize: u(24),
-          fontWeight: '800',
+          fontSize: u(22),
+          fontWeight: '700',
           color: '#111412',
           letterSpacing: -0.5,
           textAlign: 'center',
@@ -37,7 +37,7 @@ export const AuthBrandHeader = memo(function AuthBrandHeader({
         <Text
           maxFontSizeMultiplier={MAX_SCALE}
           style={{
-            fontSize: u(14),
+            fontSize: u(15),
             color: '#6b716d',
             marginTop: u(4),
             textAlign: 'center',
@@ -49,4 +49,3 @@ export const AuthBrandHeader = memo(function AuthBrandHeader({
     </View>
   );
 });
-

@@ -25,7 +25,7 @@ import { ApiError } from '@/api/errors';
 import { BackButton, PrimaryButton } from '@/components/ui';
 import { errorFeedback, fade, rise, successFeedback } from '@/utils/motion';
 import { useKeyboardScroll } from '@/hooks/useKeyboardScroll';
-import { colors, mono, serif, MAX_SCALE, type, useDesign } from '@/theme';
+import { colors, MAX_SCALE, type, useDesign } from '@/theme';
 import { previewActivation } from '@/api/auth.api';
 import { CODE_LENGTH, cleanCode, codeFromScan, formatCode } from '../utils/activationCode';
 import { setPendingActivation } from '../utils/pendingActivation';
@@ -197,7 +197,7 @@ export function ActivateScreen() {
                 <Camera size={u(18)} strokeWidth={1.8} color="#fff" />
                 <Text
                   maxFontSizeMultiplier={MAX_SCALE}
-                  style={[type(u, 15, 20), { color: '#fff', fontWeight: '600' }]}
+                  style={[type(u, 15, 20), { color: '#fff', fontWeight: '400' }]}
                 >
                   Bật camera
                 </Text>
@@ -281,7 +281,7 @@ export function ActivateScreen() {
             entering={rise(0)}
             accessibilityRole="header"
             maxFontSizeMultiplier={MAX_SCALE}
-            style={[type(u, 38, 42, -0.03), { fontFamily: serif, color: colors.brandInk }]}
+            style={[type(u, 38, 42, -0.03), { color: colors.brandInk }]}
           >
             Kích hoạt
           </Animated.Text>
@@ -329,7 +329,7 @@ export function ActivateScreen() {
                   borderWidth: 1.5,
                   borderColor: error ? colors.danger : colors.brandInk,
                   textAlign: 'center',
-                  fontFamily: mono,
+                  fontVariant: ['tabular-nums'],
                   fontSize: u(28),
                   fontWeight: '600',
                   letterSpacing: u(28) * 0.16,
@@ -344,7 +344,7 @@ export function ActivateScreen() {
               entering={fade()}
               accessibilityLiveRegion="polite"
               maxFontSizeMultiplier={MAX_SCALE}
-              style={[type(u, 14, 19), { marginTop: u(10), color: colors.danger }]}
+              style={[type(u, 15, 19), { marginTop: u(10), color: colors.danger }]}
             >
               {error}
             </Animated.Text>

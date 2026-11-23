@@ -16,4 +16,3 @@ export const TICKET_MILESTONE_DEFINITIONS: MilestoneStepDefinition[] = [
   { key: 'confirm', label: 'Bạn xác nhận', defaultTimestamp: 'trước 28-09' },
   { key: 'closed', label: 'Đã đóng', defaultTimestamp: '' },
 ];
-

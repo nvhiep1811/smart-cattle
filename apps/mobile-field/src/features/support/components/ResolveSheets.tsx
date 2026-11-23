@@ -49,7 +49,7 @@ export function RateSheet({ ticket, onClose }: { ticket: Target | null; onClose:
         <Stars value={stars} onChange={setStars} size={34} labels={RATING_LABELS} />
         <Text
           maxFontSizeMultiplier={MAX_SCALE}
-          style={[type(u, 14, 18), { minHeight: u(18), color: colors.inkMuted }]}
+          style={[type(u, 15, 18), { minHeight: u(18), color: colors.inkMuted }]}
         >
           {RATING_LABELS[stars]}
         </Text>

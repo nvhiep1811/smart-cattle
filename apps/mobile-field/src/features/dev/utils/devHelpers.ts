@@ -17,4 +17,3 @@ export function createLogEntry(
       : undefined,
   };
 }
-

@@ -11,4 +11,3 @@ export interface ActivationFormState {
   busy: boolean;
   error: string | null;
 }
-

@@ -169,7 +169,7 @@ export function OnboardingScreen() {
         >
           <Animated.Text
             maxFontSizeMultiplier={MAX_SCALE}
-            style={[{ fontSize: u(15), fontWeight: '600' }, actionColor]}
+            style={[{ fontSize: u(15), fontWeight: '400' }, actionColor]}
           >
             Đăng nhập
           </Animated.Text>

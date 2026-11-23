@@ -6,4 +6,3 @@ export type {
   TicketMessage,
   TicketQuota,
 } from '@smartcattle/support-core';
-

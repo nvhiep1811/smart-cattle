@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import { Alert } from 'react-native';
+import { Alert, Platform } from 'react-native';
 import { useProfile, useSession } from '@/hooks/useAuth';
 import { useI18n } from '@/i18n';
 import { calculateInitials } from '../utils/profileHelpers';
@@ -10,6 +10,11 @@ export function useProfileActions() {
   const { locale, toggleLocale } = useI18n();
 
   const handleSignOut = useCallback(() => {
+    // react-native-web's Alert.alert shows nothing and never calls back, so on the web build the browser asks.
+    if (Platform.OS === 'web') {
+      if (window.confirm('Bạn có chắc chắn muốn đăng xuất khỏi ứng dụng?')) void signOut();
+      return;
+    }
     Alert.alert('Đăng xuất', 'Bạn có chắc chắn muốn đăng xuất khỏi ứng dụng?', [
       { text: 'Hủy', style: 'cancel' },
       {
@@ -35,4 +40,3 @@ export function useProfileActions() {
     handleSignOut,
   };
 }
-

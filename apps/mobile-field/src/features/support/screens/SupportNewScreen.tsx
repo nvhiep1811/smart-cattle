@@ -24,7 +24,6 @@ import {
   Text,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useProfile } from '@/features/auth';
 import { appVersion } from '@/lib/device';
 import { colors, MAX_SCALE, type, useDesign } from '@/theme';
@@ -59,7 +58,7 @@ function Label({ children }: { children: string }) {
       maxFontSizeMultiplier={MAX_SCALE}
       style={[
         type(u, 12, 16, 0.06),
-        { fontWeight: '700', color: colors.inkMuted, textTransform: 'uppercase' },
+        { fontWeight: '500', color: colors.inkMuted, textTransform: 'uppercase' },
       ]}
     >
       {children}
@@ -70,7 +69,6 @@ function Label({ children }: { children: string }) {
 /** "Bạn cần hỗ trợ gì?": category, impact, title, description, optional photos, then send. */
 export function SupportNewScreen() {
   const { u } = useDesign();
-  const insets = useSafeAreaInsets();
   const { farmId } = useProfile();
   const tickets = useTickets();
   const quota = useQuota();
@@ -166,12 +164,12 @@ export function SupportNewScreen() {
           contentContainerStyle={{
             padding: u(16),
             gap: u(16),
-            paddingBottom: insets.bottom + u(24),
+            paddingBottom: u(24),
           }}
         >
           <Text
             maxFontSizeMultiplier={MAX_SCALE}
-            style={[type(u, 14, 20), { color: colors.inkMuted }]}
+            style={[type(u, 15, 20), { color: colors.inkMuted }]}
           >
             Đội SmartCattle trả lời ngay trong app.
           </Text>
@@ -199,20 +197,20 @@ export function SupportNewScreen() {
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text
                   maxFontSizeMultiplier={MAX_SCALE}
-                  style={[type(u, 11.5, 15, 0.04), { fontWeight: '700', color: colors.inkMuted }]}
+                  style={[type(u, 11, 15, 0.04), { fontWeight: '500', color: colors.inkMuted }]}
                 >
                   YÊU CẦU ĐANG MỞ · {ticketCode(openTicket.id)}
                 </Text>
                 <Text
                   numberOfLines={1}
                   maxFontSizeMultiplier={MAX_SCALE}
-                  style={[type(u, 15.5, 21), { fontWeight: '600', color: colors.ink }]}
+                  style={[type(u, 15, 21), { fontWeight: '400', color: colors.ink }]}
                 >
                   {openTicket.title}
                 </Text>
                 <Text
                   maxFontSizeMultiplier={MAX_SCALE}
-                  style={[type(u, 13, 18), { color: colors.brandInk, fontWeight: '600' }]}
+                  style={[type(u, 13, 18), { color: colors.brandInk, fontWeight: '400' }]}
                 >
                   {MEMBER_STATUS_TEXT[openTicket.status]}
                 </Text>
@@ -331,7 +329,7 @@ export function SupportNewScreen() {
                         }}
                       >
                         <Text
-                          style={[type(u, 11, 14), { color: colors.danger, fontWeight: '700' }]}
+                          style={[type(u, 11, 14), { color: colors.danger, fontWeight: '500' }]}
                         >
                           Lỗi
                         </Text>
@@ -399,7 +397,7 @@ export function SupportNewScreen() {
                   </>
                 ) : null}
                 {photos.length === 0 ? (
-                  <Text style={[type(u, 12.5, 17), { flex: 1, color: colors.inkMuted }]}>
+                  <Text style={[type(u, 12, 17), { flex: 1, color: colors.inkMuted }]}>
                     Thêm tối đa {MAX_PHOTOS} ảnh màn hình lỗi
                   </Text>
                 ) : null}
@@ -407,7 +405,7 @@ export function SupportNewScreen() {
             ) : (
               <Text
                 style={[
-                  type(u, 12.5, 17),
+                  type(u, 12, 17),
                   { paddingHorizontal: u(16), paddingBottom: u(14), color: colors.inkMuted },
                 ]}
               >
@@ -420,7 +418,7 @@ export function SupportNewScreen() {
             <Text
               accessibilityRole="alert"
               maxFontSizeMultiplier={MAX_SCALE}
-              style={[type(u, 13.5, 19), { color: colors.danger }]}
+              style={[type(u, 13, 19), { color: colors.danger }]}
             >
               {supportErrorText(create.error)}
             </Text>
@@ -436,7 +434,7 @@ export function SupportNewScreen() {
             <Text
               maxFontSizeMultiplier={MAX_SCALE}
               style={[
-                type(u, 12.5, 17),
+                type(u, 12, 17),
                 { textAlign: 'center', color: limit.canCreate ? colors.inkMuted : colors.danger },
               ]}
             >

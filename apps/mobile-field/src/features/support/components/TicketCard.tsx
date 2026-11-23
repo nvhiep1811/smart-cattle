@@ -78,9 +78,9 @@ export function TicketCard({ ticket: t, onAccept, onReopen }: Props) {
             numberOfLines={2}
             maxFontSizeMultiplier={MAX_SCALE}
             style={{
-              fontSize: u(15.5),
+              fontSize: u(15),
               lineHeight: u(21),
-              fontWeight: '600',
+              fontWeight: '400',
               color: '#111412',
               letterSpacing: -0.2,
             }}
@@ -91,7 +91,7 @@ export function TicketCard({ ticket: t, onAccept, onReopen }: Props) {
           <Text
             maxFontSizeMultiplier={MAX_SCALE}
             style={{
-              fontSize: u(12.5),
+              fontSize: u(12),
               lineHeight: u(17),
               color: '#6b716d',
             }}
@@ -102,9 +102,9 @@ export function TicketCard({ ticket: t, onAccept, onReopen }: Props) {
           <Text
             maxFontSizeMultiplier={MAX_SCALE}
             style={{
-              fontSize: u(12.5),
+              fontSize: u(12),
               lineHeight: u(17),
-              fontWeight: '600',
+              fontWeight: '400',
               color: waiting ? '#111412' : t.status === 'IN_PROGRESS' ? colors.brand : '#6b716d',
             }}
           >
@@ -136,8 +136,8 @@ export function TicketCard({ ticket: t, onAccept, onReopen }: Props) {
             <Text
               maxFontSizeMultiplier={MAX_SCALE}
               style={{
-                fontSize: u(14.5),
-                fontWeight: '600',
+                fontSize: u(15),
+                fontWeight: '400',
                 color: '#ffffff',
               }}
             >
@@ -161,8 +161,8 @@ export function TicketCard({ ticket: t, onAccept, onReopen }: Props) {
             <Text
               maxFontSizeMultiplier={MAX_SCALE}
               style={{
-                fontSize: u(14.5),
-                fontWeight: '600',
+                fontSize: u(15),
+                fontWeight: '400',
                 color: '#111412',
               }}
             >
@@ -200,7 +200,7 @@ export function TicketCard({ ticket: t, onAccept, onReopen }: Props) {
               marginTop: u(1),
             }}
           >
-            <Text style={{ fontSize: u(9.5), fontWeight: '700', color: '#ffffff' }}>SC</Text>
+            <Text style={{ fontSize: u(9.5), fontWeight: '600', color: '#ffffff' }}>SC</Text>
           </View>
 
           <Text
@@ -208,7 +208,7 @@ export function TicketCard({ ticket: t, onAccept, onReopen }: Props) {
             maxFontSizeMultiplier={MAX_SCALE}
             style={{
               flex: 1,
-              fontSize: u(13.5),
+              fontSize: u(13),
               lineHeight: u(19),
               color: '#2a302b',
               fontWeight: '400',

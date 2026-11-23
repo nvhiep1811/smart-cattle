@@ -18,7 +18,7 @@ export const ProfileShiftSummary = memo(function ProfileShiftSummary() {
       <Text
         style={{
           fontSize: u(12),
-          fontWeight: '700',
+          fontWeight: '600',
           color: '#6b716d',
           textTransform: 'uppercase',
         }}
@@ -43,8 +43,8 @@ export const ProfileShiftSummary = memo(function ProfileShiftSummary() {
           </View>
           <Text
             style={{
-              fontSize: u(16),
-              fontWeight: '800',
+              fontSize: u(17),
+              fontWeight: '600',
               color: '#111412',
               marginTop: u(4),
             }}
@@ -55,7 +55,7 @@ export const ProfileShiftSummary = memo(function ProfileShiftSummary() {
             style={{
               fontSize: u(11),
               color: '#16a34a',
-              fontWeight: '600',
+              fontWeight: '400',
               marginTop: u(2),
             }}
           >
@@ -79,8 +79,8 @@ export const ProfileShiftSummary = memo(function ProfileShiftSummary() {
           </View>
           <Text
             style={{
-              fontSize: u(16),
-              fontWeight: '800',
+              fontSize: u(17),
+              fontWeight: '600',
               color: '#111412',
               marginTop: u(4),
             }}
@@ -95,4 +95,3 @@ export const ProfileShiftSummary = memo(function ProfileShiftSummary() {
     </View>
   );
 });
-

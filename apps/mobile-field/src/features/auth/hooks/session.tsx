@@ -8,11 +8,12 @@ import {
   setAuthSession,
   setStorageItem,
 } from '@/lib/auth/token-storage';
-import { setSessionEndedHandler } from '@/api/client';
-import { ApiError } from '@/api/errors';
+import { setFarmForbiddenHandler, setSessionEndedHandler } from '@/api/client';
 import { getInstallationId } from '@/lib/device';
+import { forgetImages } from '@/lib/protectedImages';
+import { revokeThisPhone } from '@/lib/push';
 import { withTimeout } from '@/lib/timeout';
-import { login, logout } from '@/api/auth.api';
+import { getMe, login, logout } from '@/api/auth.api';
 import { toProfile, type Profile } from './profile';
 
 type State =
@@ -59,10 +60,39 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setSessionEndedHandler(() => {
       void removeStorageItem(PROFILE_KEY);
+      forgetImages();
       setState({ status: 'signedOut', endedRemotely: true });
     });
     return () => setSessionEndedHandler(null);
   }, []);
+
+  // A 403 from the farm: ask the server whether this person still works there (one check at a time). Disabled in
+  // the farm → the session ends on this phone and the farm's data leaves it, as the server already ended it there.
+  const farmId = state.status === 'signedIn' ? state.profile.farmId : null;
+  useEffect(() => {
+    if (!farmId) return;
+    let checking = false;
+    setFarmForbiddenHandler((forbidden) => {
+      if (checking || forbidden !== farmId) return;
+      checking = true;
+      void getMe()
+        .then(async (me) => {
+          const still = me.memberships.some(
+            (m) => m.farmId === farmId && m.status === 'ACTIVE' && m.farmStatus === 'ACTIVE',
+          );
+          if (still) return;
+          await clearAuthSession().catch(() => undefined);
+          await removeStorageItem(PROFILE_KEY).catch(() => undefined);
+          forgetImages();
+          setState({ status: 'signedOut', endedRemotely: true });
+        })
+        .catch(() => undefined) // no answer: checked again on the next 403
+        .finally(() => {
+          checking = false;
+        });
+    });
+    return () => setFarmForbiddenHandler(null);
+  }, [farmId]);
 
   const signIn = useCallback(async (username: string, password: string) => {
     const res = await login(username, password, await getInstallationId());
@@ -74,16 +104,24 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
-    const refreshToken = await getStoredRefreshToken();
-    if (refreshToken) {
-      // Best effort: offline sign-out still clears the phone.
-      await logout(refreshToken).catch((err: unknown) => {
-        if (!(err instanceof ApiError)) throw err;
-      });
+    try {
+      // The server stops pushing to this phone while the session still holds (best effort, never in the way).
+      await withTimeout(
+        revokeThisPhone().catch(() => undefined),
+        3000,
+        undefined,
+        'Push revoke',
+      );
+      const refreshToken = await getStoredRefreshToken();
+      // Best effort: the server may be unreachable (offline, a network error); the phone is cleared anyway.
+      if (refreshToken) await logout(refreshToken).catch(() => undefined);
+    } finally {
+      await clearAuthSession().catch(() => undefined);
+      await removeStorageItem(PROFILE_KEY).catch(() => undefined);
+      // The farm's photos kept on this phone go with the person.
+      forgetImages();
+      setState({ status: 'signedOut', endedRemotely: false });
     }
-    await clearAuthSession();
-    await removeStorageItem(PROFILE_KEY);
-    setState({ status: 'signedOut', endedRemotely: false });
   }, []);
 
   const value = useMemo(() => ({ state, signIn, signOut }), [state, signIn, signOut]);
