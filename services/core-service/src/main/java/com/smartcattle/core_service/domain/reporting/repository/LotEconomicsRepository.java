@@ -28,7 +28,7 @@ public class LotEconomicsRepository {
     /** A cow of the lot: its time in it (from its lot history, else the lot's start), intake, sale and exit. */
     public record Member(UUID id, String code, String status, LocalDateTime from, LocalDateTime to, LocalDate intakeDate,
             BigDecimal intakeKg, BigDecimal purchase, LocalDate soldOn, BigDecimal saleKg, BigDecimal salePrice,
-            BigDecimal saleAmount, LocalDate exitedOn, String exitType) {}
+            BigDecimal saleAmount, LocalDate exitedOn, String exitType, LocalDate bornOn) {}
 
     public List<Member> members(UUID farm, UUID lot) {
         return jdbc.query("""
@@ -39,7 +39,8 @@ public class LotEconomicsRepository {
                 SELECT c.id, c.code, c.status, coalesce(s.f, pb.start_date::timestamp) AS f, s.t,
                     i.entry_date, i.initial_weight_kg, i.purchase_price,
                     st.sold_at::date AS sold_on, si.actual_weight_kg, si.price_per_kg, si.amount,
-                    x.exited_at::date AS exited_on, x.exit_type
+                    x.exited_at::date AS exited_on, x.exit_type,
+                    coalesce(c.birth_date, (i.entry_date - make_interval(months => c.estimated_age_months))::date) AS born_on
                 FROM cattle c
                 JOIN production_batches pb ON pb.farm_id=c.farm_id AND pb.id=?
                 LEFT JOIN spans s ON s.cattle_id=c.id
@@ -53,7 +54,16 @@ public class LotEconomicsRepository {
                 r.getObject("f", LocalDateTime.class), r.getObject("t", LocalDateTime.class), r.getObject("entry_date", LocalDate.class),
                 r.getBigDecimal("initial_weight_kg"), r.getBigDecimal("purchase_price"), r.getObject("sold_on", LocalDate.class),
                 r.getBigDecimal("actual_weight_kg"), r.getBigDecimal("price_per_kg"), r.getBigDecimal("amount"),
-                r.getObject("exited_on", LocalDate.class), r.getString("exit_type")), farm, lot, lot, farm, lot);
+                r.getObject("exited_on", LocalDate.class), r.getString("exit_type"), r.getObject("born_on", LocalDate.class)),
+                farm, lot, lot, farm, lot);
+    }
+
+    /** The feed logged for the lot, in kg (voided logs left out). */
+    public BigDecimal feedKg(UUID farm, UUID lot) {
+        return jdbc.queryForObject("""
+                SELECT coalesce(sum(quantity_kg), 0) FROM daily_feed_logs
+                WHERE farm_id=? AND production_batch_id=? AND status='ACTIVE'
+                """, BigDecimal.class, farm, lot);
     }
 
     public record Weigh(UUID cattle, LocalDate on, BigDecimal kg) {}
@@ -102,18 +112,23 @@ public class LotEconomicsRepository {
                 (r, n) -> new Plan(r.getObject(1, LocalDate.class), r.getInt(2)), farm, lot).stream().findFirst();
     }
 
-    /** The plan's feed tasks naming a feed: their days, kg a head each time and the feed's price a kg. */
-    public record FeedTask(int fromDay, int toDay, BigDecimal kgPerHead, BigDecimal pricePerKg) {}
+    /** The plan's feed tasks naming a feed: their days and step, kg a head each time (its bags' weight), price a kg. */
+    public record FeedTask(int fromDay, int toDay, int everyDays, BigDecimal kgPerHead, BigDecimal pricePerKg) {
+        public boolean on(int day) {
+            return fromDay <= day && day <= toDay && (day - fromDay) % everyDays == 0;
+        }
+    }
 
     public List<FeedTask> feedTasks(UUID farm, UUID lot) {
         return jdbc.query("""
-                SELECT (t->>'fromDay')::int, (t->>'toDay')::int, (t->>'quantity')::numeric,
+                SELECT (t->>'fromDay')::int, (t->>'toDay')::int, coalesce((t->>'everyDays')::int, 1),
+                    (t->>'quantity')::numeric * coalesce(ft.kg_per_unit, 1),
                     ft.reference_price / coalesce(ft.kg_per_unit, 1)
                 FROM production_batch_care_plans p
                 CROSS JOIN LATERAL jsonb_array_elements(p.tasks) t
                 JOIN feed_types ft ON ft.farm_id=p.farm_id AND ft.id=(t->>'feedTypeId')::uuid
                 WHERE p.farm_id=? AND p.production_batch_id=? AND t->>'feedTypeId' IS NOT NULL AND t->>'quantity' IS NOT NULL
-                """, (r, n) -> new FeedTask(r.getInt(1), r.getInt(2), r.getBigDecimal(3), r.getBigDecimal(4)), farm, lot);
+                """, (r, n) -> new FeedTask(r.getInt(1), r.getInt(2), r.getInt(3), r.getBigDecimal(4), r.getBigDecimal(5)), farm, lot);
     }
 
     /** The farm's sales grouped by the lot each cow was in when sold, latest first. */

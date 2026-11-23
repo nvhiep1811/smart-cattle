@@ -22,7 +22,7 @@ public final class LotEconomicsDtos {
             LocalDate intakeDate, BigDecimal intakeWeightKg, BigDecimal purchasePrice, BigDecimal lastWeightKg,
             LocalDate lastWeighedOn, BigDecimal adgKgPerDay, int weighIns, LocalDate soldOn, BigDecimal saleWeightKg,
             BigDecimal salePricePerKg, BigDecimal saleAmount, LocalDate exitedOn, String exitType, BigDecimal directCost,
-            BigDecimal sharedCost, int healthCases) {}
+            BigDecimal sharedCost, int healthCases, LocalDate bornOn) {}
 
     /** What a lot's cows sold at: the latest sale day, heads, mean weight and price per kg (amount ÷ kg). */
     public record PricePoint(UUID lotId, String lotName, LocalDate soldOn, int heads, BigDecimal avgWeightKg,
@@ -34,5 +34,5 @@ public final class LotEconomicsDtos {
      */
     public record LotEconomics(UUID lotId, String lotName, String status, LocalDate startDate,
             LocalDate expectedEndDate, LocalDate today, Integer planLengthDays, BigDecimal planFeedPerHeadDay,
-            List<CowEconomics> cows, List<PricePoint> priceHistory) {}
+            List<CowEconomics> cows, List<PricePoint> priceHistory, BigDecimal feedKg) {}
 }

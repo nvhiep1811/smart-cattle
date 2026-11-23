@@ -22,7 +22,12 @@ public final class CattleTwinDtos {
                              UUID previousId, UUID nextId, HealthIndex healthIndex,
                              List<Reading> temperatures, List<Weight> weights, int weighIns, Gain gain, Feed feed,
                              List<Scan> scans, List<Lesion> lesions, boolean following, List<Case> cases,
-                             Vaccinations vaccinations, List<Upcoming> upcoming) { }
+                             Vaccinations vaccinations, List<Upcoming> upcoming, List<Work> works,
+                             String isolation, List<String> pending, List<String> held,
+                             com.smartcattle.core_service.domain.reporting.dto.BarnSlotDtos.WaitingReadings waiting) { }
+
+    /** Other work a worker did for this cow on their own ("Việc khác"), accepted by the owner: what, when, who. */
+    public record Work(UUID taskId, String title, String note, java.time.LocalDateTime doneAt, String doneBy) { }
 
     public record BarnRef(UUID id, String name, String purpose) { }
 

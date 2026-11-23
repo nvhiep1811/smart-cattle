@@ -18,16 +18,32 @@ import java.util.UUID;
 public final class BarnSlotDtos {
     private BarnSlotDtos() { }
 
-    /** GET /barns/{id}/slots: the barn and its active cattle, by slot (cattle without one last), then by code. */
+    /**
+     * GET /barns/{id}/slots: the barn and its active cattle, by slot (cattle without one last), then by code. isolated:
+     * how many of them are kept apart (a barn not for isolation then shows "Đang cách ly").
+     */
     public record BarnSlots(UUID id, String name, BarnStatus status, int capacity, long occupancy, BarnLayout layout,
-            List<SlotCattle> cattle) { }
+            List<SlotCattle> cattle, long isolated) { }
 
     /**
      * latestWeightKg is the latest weigh-in, else the intake weight; lastWeighedAt ignores intake.
-     * latestHealth is the most recent health record, whatever its age.
+     * latestHealth is the most recent health record, whatever its age; lastSkinScan the most recent AI skin scan, whatever
+     * its age (the index counts one of the last 30 days only). isolation: MOVED, IN_PLACE or BARN when the cow is kept
+     * apart, else null. While the owner has not decided its latest readings (waiting): held, the readouts they hold, and
+     * pending, those they say are not well (TEMPERATURE, WEIGHT, SKIN, SIGNS); both empty otherwise.
      */
     public record SlotCattle(UUID id, String code, String breed, Sex sex, Integer slotNo, BigDecimal latestWeightKg,
-            LocalDateTime lastWeighedAt, LatestHealth latestHealth, HealthIndex healthIndex) { }
+            LocalDateTime lastWeighedAt, LatestHealth latestHealth, HealthIndex healthIndex, SkinScan lastSkinScan,
+            String isolation, List<String> pending, List<String> held, WaitingReadings waiting) { }
+
+    /**
+     * The cow's latest readings waiting for the owner's decision, whatever they say: what they saw is the cow's state
+     * until then, the readouts named in held blinking (pending ones red). healthy: TRUE Khoẻ, FALSE showing signs, null
+     * not assessed; signs: the signs seen, in words; the scan is the surest LSD photo of them, else the surest one. All
+     * null fields are readings not taken.
+     */
+    public record WaitingReadings(UUID taskId, LocalDateTime measuredAt, BigDecimal temperature, BigDecimal weightKg,
+            Boolean healthy, String signs, UUID scanId, String scanLabel, BigDecimal scanConfidence) { }
 
     public record LatestHealth(UUID id, Severity severity, LocalDateTime observedAt, String symptoms, BigDecimal temperature) { }
 
@@ -66,5 +82,11 @@ public final class BarnSlotDtos {
     public record Vaccination(int overdue, String nextVaccine, LocalDate nextDate, String lastVaccine, LocalDateTime lastVaccinatedAt) { }
 
     /** Latest AI skin scan in the last 30 days; label is LSD or HEALTHY, confidence in percent. */
-    public record SkinScan(String label, String diseaseName, BigDecimal confidence, Instant analyzedAt) { }
+    /**
+     * The latest scan: its id and where it was taken (DIAGNOSIS, read at /diagnoses/{id}/image; INTAKE, at
+     * /intake-scans/{id}/image), and the work whose photo set it belongs to: the "Cập nhật thông số" (DIAGNOSIS) or the
+     * intake (INTAKE); null for a scan sent on its own before readings held them.
+     */
+    public record SkinScan(String label, String diseaseName, BigDecimal confidence, Instant analyzedAt, UUID id, String source,
+                           UUID workTaskId) { }
 }

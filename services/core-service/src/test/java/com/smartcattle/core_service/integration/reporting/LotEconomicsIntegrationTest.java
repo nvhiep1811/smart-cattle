@@ -72,8 +72,15 @@ class LotEconomicsIntegrationTest {
         write(a,"/sale-transactions/confirm",Map.of("previewId",preview.path("id").asText()));
         expense(a,null,lot,"FEED",400_000,"2026-10-05");
 
+        // Age at sale: a cow's birth date, else the one its age at intake gives (entry date minus that age).
+        jdbc.update("update cattle set birth_date=null, estimated_age_months=10 where id=?",sold);
+
         JsonNode e=call(as(get("/production-batches/"+lot+"/economics"),a),null,200);
         assertThat(e.path("lotName").asText()).isEqualTo("Vỗ béo · 01/09/2026");
+        assertThat(cow(e,kept).path("bornOn").asText()).isEqualTo("2024-01-01");
+        assertThat(cow(e,sold).path("bornOn").asText()).isEqualTo("2025-11-01");
+        // No feed logged for the lot yet: feed per kg gained is not told.
+        assertThat(e.path("feedKg").decimalValue()).isEqualByComparingTo("0");
         assertThat(e.path("cows")).hasSize(2);
         JsonNode k=cow(e,kept);
         assertThat(k.path("status").asText()).isEqualTo("ACTIVE");
@@ -117,7 +124,7 @@ class LotEconomicsIntegrationTest {
         assertThat(call(as(get("/production-batches/"+lot+"/economics"),a),null,200).path("status").asText()).isEqualTo("COMPLETED");
     }
 
-    @Test void theOwnerHandsTheSaleWeighingToAWorkerWhoWeighsEachCowThenTheOwnerSellsAtTheirWeights() throws Exception {
+    @Test void theOwnerHandsTheSaleRunToAWorkerAndTheSaleSetsTheLotsEconomics() throws Exception {
         var a=owner();var mai=worker(a);
         UUID lot=UUID.randomUUID();
         jdbc.update("insert into production_batches(id,farm_id,name,start_date,status) values (?,?,'Vỗ béo · 01/09/2026','2026-09-01','ACTIVE')",lot,a.farm());
@@ -133,21 +140,19 @@ class LotEconomicsIntegrationTest {
         assertThat(weigh.path("status").asText()).isEqualTo("PLANNED");
         call(as(post("/sale-plans/"+planId+"/weigh-task"),a).header("Idempotency-Key",UUID.randomUUID()),give,409);
         assertThat(call(as(get("/sale-plans/"+planId+"/weigh-task"),a),null,200).path("workTaskId").asText()).isEqualTo(task);
-        // The worker's task: a sale weighing, its cows named, one weight each.
+        // The worker's task: Cân & giao bò, its cows named, each cow its full readings (Cập nhật thông số) — never a
+        // weight typed alone (the run itself is covered with its readings in TaskAcceptanceIntegrationTest).
         JsonNode spec=call(as(get("/work-task-specs?taskIds="+task),mai),null,200).get(0);
         assertThat(spec.path("taskType").asText()).isEqualTo("sell");
-        assertThat(spec.at("/evidence/0/kind").asText()).isEqualTo("kg");
+        assertThat(spec.path("evidence")).isEmpty();
         assertThat(call(as(get("/work-tasks/"+task+"/targets"),mai),null,200).findValuesAsText("cattleId")).containsExactlyInAnyOrder(one.toString(),two.toString());
         long v=call(as(get("/work-tasks/"+task),a),null,200).path("version").asLong();
         call(as(post("/work-tasks/"+task+"/start"),mai).header("Idempotency-Key",UUID.randomUUID()),Map.of("expectedVersion",v),200);
-        for(var w:List.of(Map.entry(one,302),Map.entry(two,315)))
-            call(as(post("/work-tasks/"+task+"/targets/"+w.getKey()),mai).header("Idempotency-Key",UUID.randomUUID()),Map.of("items",List.of(Map.of("index",0,"value",w.getValue()))),200);
-        JsonNode targets=call(as(get("/work-tasks/"+task+"/targets"),a),null,200);
-        assertThat(targets.findValuesAsText("doneAt")).hasSize(2);
+        call(as(post("/work-tasks/"+task+"/targets/"+one),mai).header("Idempotency-Key",UUID.randomUUID()),Map.of("items",List.of(Map.of("index",0,"value",302))),400);
 
-        // The owner sells at those weights and the final price: the lot has no cow left and ends.
+        // The sale at the weights and the final price: the lot has no cow left and ends.
         var items=new ArrayList<Map<String,Object>>();
-        for(JsonNode t:targets) items.add(Map.of("cattleId",t.path("cattleId").asText(),"actualWeightKg",t.at("/results/0/value").decimalValue(),"pricePerKg",81_000));
+        for(var w:List.of(Map.entry(one,302),Map.entry(two,315))) items.add(Map.of("cattleId",w.getKey().toString(),"actualWeightKg",w.getValue(),"pricePerKg",81_000));
         var preview=write(a,"/sale-transactions/preview",Map.of("soldAt",LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS).toString(),"buyerInfo","Lò mổ Đức Trọng","items",items));
         write(a,"/sale-transactions/confirm",Map.of("previewId",preview.path("id").asText()));
         assertThat(jdbc.queryForObject("select status from production_batches where id=?",String.class,lot)).isEqualTo("COMPLETED");

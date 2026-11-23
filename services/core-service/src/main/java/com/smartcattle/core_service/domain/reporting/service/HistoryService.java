@@ -5,6 +5,8 @@ import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.reporting.dto.HistoryDtos.Event;
 import com.smartcattle.core_service.domain.reporting.repository.HistoryRepository;
+import com.smartcattle.core_service.domain.reporting.repository.HistoryRepository.Came;
+import com.smartcattle.core_service.domain.reporting.repository.HistoryRepository.Check;
 import com.smartcattle.core_service.domain.reporting.repository.HistoryRepository.Row;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -41,21 +43,62 @@ public class HistoryService {
     public List<Event> cow(UUID farm, UUID cattle) {
         guard.authorize(farm, true);
         if (!repo.cattleExists(farm, cattle)) throw notFound();
-        return repo.cow(farm, cattle).stream().map(r -> word(r, false)).toList();
+        var lines = java.util.stream.Stream.concat(repo.cow(farm, cattle).stream().map(r -> word(r, false)),
+                repo.cowIntake(farm, cattle).stream().map(HistoryService::word));
+        return merge(lines, repo.cowChecks(farm, cattle), false);
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public List<Event> lot(UUID farm, UUID lot) {
         guard.authorize(farm, true);
         if (!repo.lotExists(farm, lot)) throw notFound();
-        return repo.lot(farm, lot).stream().map(r -> word(r, true)).toList();
+        return merge(repo.lot(farm, lot).stream().map(r -> word(r, true)), repo.lotChecks(farm, lot), true);
+    }
+
+    /** The lines and the accepted checks, newest first, 500 at most. */
+    private static List<Event> merge(java.util.stream.Stream<Event> lines, List<Check> checks, boolean lot) {
+        return java.util.stream.Stream.concat(lines, checks.stream().map(c -> word(c, lot)))
+                .sorted(java.util.Comparator.comparing(Event::at).reversed()).limit(500).toList();
+    }
+
+    /**
+     * "Cập nhật thông số" as one line: temperature, weight, the condition (Khoẻ or the signs), the AI's surest read of the
+     * skin, the note. Its photos are the work's (taskId).
+     */
+    private static Event word(Check c, boolean lot) {
+        // As the record words it ("sốt", "không khoẻ", the signs), capitalised for the line.
+        String condition = Boolean.TRUE.equals(c.healthy()) ? "Khoẻ"
+                : c.seen() == null || c.seen().isBlank() ? null : Character.toUpperCase(c.seen().charAt(0)) + c.seen().substring(1);
+        String skin = c.aiLabel() == null ? null
+                : ("LSD".equals(c.aiLabel()) ? "AI nghi viêm da nổi cục " : "AI không thấy nốt ")
+                        + c.aiConfidence().setScale(0, RoundingMode.HALF_UP).toPlainString() + "%";
+        String detail = java.util.stream.Stream.of(c.temperature() == null ? null : num(c.temperature(), 1) + " °C",
+                        c.weightKg() == null ? null : num(c.weightKg(), 1) + " kg", condition, skin, c.note())
+                .filter(x -> x != null && !x.isBlank()).collect(java.util.stream.Collectors.joining(" · "));
+        String title = (lot ? c.code() + " · " : "") + "Cập nhật thông số";
+        return new Event("READINGS", c.at(), title, detail.isEmpty() ? null : detail, c.by(), c.cattle(), c.code(), c.task());
+    }
+
+    /**
+     * The cow's intake as one line: "Nhập trại · <barn>", then its weight · temperature · condition · the lot it went
+     * into · where it came from · what it cost; its photos are the intake's (taskId).
+     */
+    private static Event word(Came c) {
+        String condition = Boolean.TRUE.equals(c.healthy()) ? "Khoẻ"
+                : c.seen() == null || c.seen().isBlank() ? null : Character.toUpperCase(c.seen().charAt(0)) + c.seen().substring(1);
+        String detail = java.util.stream.Stream.of(c.weightKg() == null ? null : num(c.weightKg(), 1) + " kg",
+                        c.temperature() == null ? null : num(c.temperature(), 1) + " °C", condition,
+                        c.lotName() == null ? null : "vào lô " + c.lotName(), c.source(),
+                        c.price() == null ? null : "giá mua " + money(c.price()) + "đ")
+                .filter(x -> x != null && !x.isBlank()).collect(java.util.stream.Collectors.joining(" · "));
+        String title = "Nhập trại" + (c.barnName() == null ? "" : " · " + c.barnName());
+        return new Event("INTAKE", c.at(), title, detail.isEmpty() ? null : detail, c.by(), c.cattle(), c.code(), c.task());
     }
 
     private static Event word(Row r, boolean lot) {
         String code = r.code();
         String title, detail = null;
         switch (r.kind()) {
-            case "INTAKE" -> { title = "Nhập trại · " + num(r.n1(), 1) + " kg"; detail = join(r.n2() == null ? null : "giá mua " + money(r.n2()) + "đ", r.t1()); }
             case "JOIN" -> { title = lot ? num(r.n1(), 0) + " con vào lô" : "Vào lô " + r.t1(); }
             case "LEAVE" -> { title = "Rời lô " + r.t1(); }
             case "WEIGH" -> {
@@ -79,7 +122,7 @@ public class HistoryService {
             default -> title = r.kind();
         }
         if (lot && code != null) title = code + " · " + title;
-        return new Event(r.kind(), r.at(), title, detail, r.by(), r.cattle(), code);
+        return new Event(r.kind(), r.at(), title, detail, r.by(), r.cattle(), code, null);
     }
 
     private static String join(String a, String b) {

@@ -79,7 +79,7 @@ class CattleTwinIntegrationTest {
         assertThat(jdbc.queryForObject("select current_schema()", String.class)).isEqualTo("cattle_twin_verify");
         new TransactionTemplate(transactions).executeWithoutResult(tx -> {
             for (Actor a : owners) {
-                for (String t : List.of("clinical_record_changes", "diagnosis_records", "diagnosis_previews", "treatment_records", "medications",
+                for (String t : List.of("medication_doses", "work_task_specs", "clinical_record_changes", "diagnosis_records", "diagnosis_previews", "treatment_records", "medications",
                         "vaccination_records", "vaccination_targets", "vaccination_schedules", "care_schedules",
                         "sale_plan_items", "sale_plans", "daily_feed_logs", "feed_types", "notifications", "notification_deliveries", "notification_events",
                         "cattle_batch_memberships", "expense_records", "operations_audit_logs", "work_tasks", "health_records",
@@ -327,6 +327,40 @@ class CattleTwinIntegrationTest {
     }
 
     @Test
+    void anAcceptedVaccinationTaskCountsAsAShotNamedByItsVaccine() throws Exception {
+        Actor a = owner();
+        String barn = pen(a, "Vaccination by task");
+        String cow = cattle(a, "V-06", barn);
+        UUID member = jdbc.queryForObject("select id from farm_memberships where farm_id=? and user_id=?", UUID.class,
+                a.farm(), a.user());
+        UUID task = UUID.randomUUID();
+        jdbc.update("insert into work_tasks(id,farm_id,title,status,priority,progress_percent,created_by,assigned_membership_id,"
+                + "scheduled_at,due_at) values (?,?,'Tiêm phòng · V-06','COMPLETED','NORMAL',100,?,?,"
+                + "'2026-10-01T08:00'::timestamp,'2026-10-01T10:00'::timestamp)", task, a.farm(), a.user(), member);
+        jdbc.update("insert into work_task_specs(work_task_id,farm_id,task_type,review_level,review_state) "
+                + "values (?,?,'vacc','verify','SUBMITTED')", task, a.farm());
+        jdbc.update("insert into medication_doses(id,farm_id,cattle_id,work_task_id,source,medication_name,given_at,created_by) "
+                + "values (?,?,?::uuid,?,'VACCINE','Vắc xin LMLM','2026-10-01T09:00'::timestamp,?)",
+                UUID.randomUUID(), a.farm(), cow, task, a.user());
+
+        // Handed in, not yet accepted: not a shot given.
+        JsonNode waiting = read(a, "/barns/" + barn + "/slots").path("cattle").get(0).path("healthIndex");
+        assertThat(waiting.path("vaccination").isNull()).isTrue();
+        assertThat(read(a, "/cattle/" + cow + "/twin").path("vaccinations").path("given")).isEmpty();
+
+        jdbc.update("update work_task_specs set review_state='ACCEPTED' where farm_id=? and work_task_id=?", a.farm(), task);
+        JsonNode index = read(a, "/barns/" + barn + "/slots").path("cattle").get(0).path("healthIndex");
+        assertThat(index.path("vaccination").path("lastVaccine").asText()).isEqualTo("Vắc xin LMLM");
+        assertThat(index.path("vaccination").path("lastVaccinatedAt").asText()).isEqualTo("2026-10-01T09:00:00");
+        JsonNode factor = null;
+        for (JsonNode f : index.path("factors")) if ("VACCINATION".equals(f.path("kind").asText())) factor = f;
+        assertThat(factor).isNotNull();
+        assertThat(factor.path("points").asInt()).isEqualTo(15);
+        assertThat(texts(read(a, "/cattle/" + cow + "/twin").path("vaccinations").path("given"), "vaccineName"))
+                .containsExactly("Vắc xin LMLM");
+    }
+
+    @Test
     void workersReadAndMarkTheirScansWhileOtherFarmsSeeNothing() throws Exception {
         Actor a = owner();
         Actor w = worker(a);
@@ -359,6 +393,15 @@ class CattleTwinIntegrationTest {
         assertThat(response.getContentType()).isEqualTo("image/jpeg");
         assertThat(response.getHeader("Cache-Control")).isEqualTo("no-store");
         assertThat(response.getContentAsByteArray()).isEqualTo(jpeg(key(a, id)));
+        // A thumbnail (long edge 160 or 480) goes the same private way; a photo it cannot shrink is served as it is.
+        var thumb = mvc.perform(as(get("/diagnoses/" + id + "/image").param("w", "160"), w)).andExpect(status().isOk())
+                .andReturn().getResponse();
+        assertThat(thumb.getHeader("Cache-Control")).isEqualTo("no-store");
+        assertThat(thumb.getHeader("X-Content-Type-Options")).isEqualTo("nosniff");
+        assertThat(thumb.getContentAsByteArray()).isEqualTo(jpeg(key(a, id)));
+        mvc.perform(as(get("/diagnoses/" + id + "/image").param("w", "999"), w)).andExpect(status().isBadRequest());
+        Actor foreign = owner();
+        mvc.perform(as(get("/diagnoses/" + id + "/image").param("w", "160"), foreign)).andExpect(status().isForbidden());
     }
 
     @ParameterizedTest

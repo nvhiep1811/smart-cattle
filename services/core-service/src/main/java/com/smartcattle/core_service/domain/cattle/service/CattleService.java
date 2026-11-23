@@ -26,7 +26,8 @@ import java.util.*;
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly=true)
-public class CattleService implements CattleIsolation, CattleWeighIns {
+public class CattleService implements CattleIsolation, CattleWeighIns, com.smartcattle.core_service.domain.cattle.api.CattleRelocation,
+        com.smartcattle.core_service.domain.cattle.api.CattleAdmissions {
     private final CattleChangePublisher changes;
     private final FarmCommandGuard guard;
     private final CattleRepository repo;
@@ -45,19 +46,23 @@ public class CattleService implements CattleIsolation, CattleWeighIns {
     }
     @Transactional
     public CattleResponse create(UUID farm,String key,CreateCattleRequest r) {
-        return guard.execute(farm,true,"POST","/cattle",key,r,CattleResponse.class,()->{
-            var req=placed(farm,r);
-            features.requireIncrease(farm,Capacity.ACTIVE_CATTLE,1);
-            validateAge(req.birthDate(),req.estimatedAgeMonths(),req.entryDate());
-            Integer slot=req.barnId()==null?null:slots.entering(farm,allocate(farm,req.barnId()),null);
-            if(req.productionBatchId()!=null) activeBatch(farm,req.productionBatchId(),req.entryDate());
-            UUID id=UUID.randomUUID(),user=guard.authorize(farm,true);
-            repo.insert(farm,id,user,req,slot); repo.audit(farm,id,user,"CREATE");
-            effects.intake(farm,id,user,req.productionBatchId(),req.entryDate());
-            var result=repo.get(farm,id);
-            changes.cattle(user,result);
-            return result;
-        });
+        return guard.execute(farm,true,"POST","/cattle",key,r,CattleResponse.class,()->repo.get(farm,admitted(farm,guard.authorize(farm,true),r)));
+    }
+    /** A cow of an accepted intake joins the herd as one typed in would; the owner accepting holds the farm lock. */
+    @Override
+    @Transactional(propagation=Propagation.MANDATORY)
+    public UUID admit(UUID farm,UUID actor,CreateCattleRequest r) { return admitted(farm,actor,r); }
+    private UUID admitted(UUID farm,UUID user,CreateCattleRequest r) {
+        var req=placed(farm,r);
+        features.requireIncrease(farm,Capacity.ACTIVE_CATTLE,1);
+        validateAge(req.birthDate(),req.estimatedAgeMonths(),req.entryDate());
+        Integer slot=req.barnId()==null?null:slots.entering(farm,allocate(farm,req.barnId()),null);
+        if(req.productionBatchId()!=null) activeBatch(farm,req.productionBatchId(),req.entryDate());
+        UUID id=UUID.randomUUID();
+        repo.insert(farm,id,user,req,slot); repo.audit(farm,id,user,"CREATE");
+        effects.intake(farm,id,user,req.productionBatchId(),req.entryDate());
+        changes.cattle(user,repo.get(farm,id));
+        return id;
     }
     @Transactional
     public CattleResponse update(UUID farm,UUID id,String key,UpdateCattleRequest r) {
@@ -115,7 +120,9 @@ public class CattleService implements CattleIsolation, CattleWeighIns {
     @Transactional(propagation=Propagation.MANDATORY)
     public void isolate(UUID farm,UUID id,UUID isolationBarn,UUID actor,LocalDateTime at,String reason) {
         var target=catalogs.requireBarn(farm,isolationBarn);
-        if(!isolation(target)) throw new AppException(ErrorCode.INVALID_INPUT,"Separate into an isolation barn");
+        // A farm without an isolation barn uses an empty one: no animal and no lot in it.
+        boolean empty=target.occupancy()==0 && catalogs.runningLot(farm,target.id()).isEmpty();
+        if(!isolation(target) && !empty) throw new AppException(ErrorCode.INVALID_INPUT,"Separate into an isolation barn or an empty one");
         var old=active(farm,id);
         if(Objects.equals(old.barnId(),isolationBarn)) return;
         allocate(farm,isolationBarn);
@@ -162,6 +169,17 @@ public class CattleService implements CattleIsolation, CattleWeighIns {
         var target=catalogs.requireBarn(farm,barn);
         if(target.status()!=BarnStatus.ACTIVE || target.occupancy()>=target.capacity()) throw new AppException(ErrorCode.CONFLICT,"Barn is inactive or full");
         return target;
+    }
+    @Override
+    @Transactional(propagation=Propagation.MANDATORY)
+    public void relocate(UUID farm,UUID id,UUID barn,UUID actor,LocalDateTime at,String reason) {
+        var cow=repo.get(farm,id);
+        if(cow.status()!=Status.ACTIVE || Objects.equals(cow.barnId(),barn)) return;
+        var target=allocate(farm,barn);
+        Integer slot=slots.entering(farm,target,null);
+        repo.move(farm,id,actor,cow.barnId(),new MovementRequest(barn,at,reason),slot); repo.audit(farm,id,actor,"MOVEMENT");
+        if(!isolation(target)) joinBarnLot(farm,id,target,cow);
+        changes.cattle(actor,repo.get(farm,id));
     }
     @Override
     @Transactional(propagation=Propagation.MANDATORY)

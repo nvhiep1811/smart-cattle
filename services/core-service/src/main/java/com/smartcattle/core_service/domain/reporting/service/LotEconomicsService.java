@@ -83,13 +83,14 @@ public class LotEconomicsService {
             cows.add(new CowEconomics(m.id(), m.code(), m.status(), span[0], left(m), m.intakeDate(), m.intakeKg(), m.purchase(),
                     last == null ? null : last.kg(), last == null ? null : last.on(), adg, inLot, m.soldOn(), m.saleKg(), m.salePrice(),
                     m.saleAmount(), m.exitedOn(), m.exitType(), direct.getOrDefault(m.id(), BigDecimal.ZERO),
-                    shared.getOrDefault(m.id(), BigDecimal.ZERO), cases.getOrDefault(m.id(), 0)));
+                    shared.getOrDefault(m.id(), BigDecimal.ZERO), cases.getOrDefault(m.id(), 0), m.bornOn()));
         }
 
         var plan = repo.plan(farm, lotId);
         BigDecimal feed = plan.map(p -> feedPerHeadDay(p, repo.feedTasks(farm, lotId), today)).orElse(null);
         return new LotEconomics(lotId, lot.name(), lot.status(), lot.start(), lot.expectedEnd(), today,
-                plan.map(LotEconomicsRepository.Plan::lengthDays).orElse(null), feed, cows, repo.priceHistory(farm, PRICE_HISTORY));
+                plan.map(LotEconomicsRepository.Plan::lengthDays).orElse(null), feed, cows, repo.priceHistory(farm, PRICE_HISTORY),
+                repo.feedKg(farm, lotId));
     }
 
     /** The day the cow's time in the lot ends: sold, exited, moved out, else today. */
@@ -116,7 +117,7 @@ public class LotEconomicsService {
         BigDecimal sum = BigDecimal.ZERO;
         for (int d = from; d <= plan.lengthDays(); d++)
             for (var t : tasks)
-                if (t.fromDay() <= d && d <= t.toDay()) sum = sum.add(t.kgPerHead().multiply(t.pricePerKg()));
+                if (t.on(d)) sum = sum.add(t.kgPerHead().multiply(t.pricePerKg()));
         return sum.divide(BigDecimal.valueOf(plan.lengthDays() - from + 1L), 0, RoundingMode.HALF_UP);
     }
 }
