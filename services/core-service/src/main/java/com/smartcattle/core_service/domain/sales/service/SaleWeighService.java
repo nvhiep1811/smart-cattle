@@ -20,9 +20,10 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Phiếu xuất bán: the owner hands a sale plan's weighing to one worker, who checks each cow's ear tag and weighs it on
- * the field app (each weight is also kept as a weigh-in); the owner then sells at those weights and the final price.
- * One weighing at a time per plan; a cancelled one can be handed out again.
+ * Phiếu xuất bán: the owner hands a ticket's Cân & giao bò to one worker (by default the lot's keeper, at the buyer's
+ * time), who goes cow by cow on the field app: each cow's full readings, then on the truck, held back or not found. The
+ * owner then confirms the delivery on the ticket (SaleDeliveryService). One run at a time per ticket; a cancelled one can
+ * be handed out again.
  */
 @Service
 @RequiredArgsConstructor
@@ -38,6 +39,8 @@ public class SaleWeighService {
     private final WorkTaskLifecycleService work;
     private final AcceptanceService acceptance;
     private final TaskTargetService targets;
+    private final com.smartcattle.core_service.domain.operations.careplan.LotKeeperRepository keepers;
+    private final com.smartcattle.core_service.domain.sales.policy.SaleWithdrawalPolicy withdrawal;
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public WeighTask get(UUID farm, UUID plan) {
@@ -56,10 +59,24 @@ public class SaleWeighService {
             var cows = plan.items().stream().filter(i -> !"REMOVED".equals(i.preparationStatus()) && !"SOLD".equals(i.preparationStatus())
                     && "ACTIVE".equals(i.cattleStatus())).toList();
             if (cows.isEmpty()) throw new AppException(ErrorCode.INVALID_INPUT, "No cow left to weigh in this plan");
-            var end = r.at().plusMinutes(Math.max(15, (long) MINUTES_A_COW * cows.size()));
-            String codes = String.join(", ", cows.stream().map(Item::cattleCode).toList());
-            var task = work.create(farm, "sale-weigh:" + key, new CreateRequest("Kiểm & cân xuất bán · " + cows.size() + " con",
-                    plan.name() + " · " + codes, r.at(), end, Priority.HIGH, r.membershipId(), end));
+            // A cow given a drug since the ticket was made may still be in withdrawal at the run's time: not loaded.
+            var at = r.at() != null ? r.at() : plan.pickupAt();
+            if (at == null) throw new AppException(ErrorCode.INVALID_INPUT, "Say when the weighing starts or when the buyer comes");
+            UUID who = r.membershipId() != null ? r.membershipId() : plan.productionBatchId() == null ? null
+                    : keepers.on(farm, plan.productionBatchId(), at.toLocalDate()).stream().findFirst().orElse(null);
+            if (who == null) throw new AppException(ErrorCode.INVALID_INPUT, "Name who weighs: the lot has no keeper that day");
+            var times = new java.util.LinkedHashMap<UUID, java.time.LocalDateTime>();
+            cows.forEach(c -> times.put(c.cattleId(), at));
+            var clear = withdrawal.clearances(farm, times);
+            var blocked = cows.stream().filter(c -> !clear.get(c.cattleId()).safe()).map(Item::cattleCode).toList();
+            if (!blocked.isEmpty())
+                throw new AppException(ErrorCode.CONFLICT, "Cattle still in withdrawal at the run's time: " + String.join(", ", blocked));
+            var end = at.plusMinutes(Math.max(15, (long) MINUTES_A_COW * cows.size()));
+            // The cows are the work's own list (its targets), not repeated in its text.
+            // Where the cows stand first: the field app shows it as the work's place.
+            String where = repo.barnsOf(farm, cows.stream().map(Item::cattleId).toList());
+            var task = work.create(farm, "sale-weigh:" + key, new CreateRequest("Cân & giao bò · " + cows.size() + " con",
+                    (where.isEmpty() ? "" : where + " · ") + plan.name(), at, end, Priority.HIGH, who, end));
             acceptance.attachSaleWeigh(farm, task.id());
             targets.name(farm, task.id(), cows.stream().map(Item::cattleId).toList());
             repo.link(farm, planId, task.id());

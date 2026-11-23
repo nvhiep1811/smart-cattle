@@ -41,7 +41,7 @@ class SaleWithdrawalSafetyIntegrationTest {
     @Autowired JsonMapper json;
     @Autowired JdbcTemplate jdbc;
 
-    record Actor(String token, UUID farm, UUID user) { }
+    record Actor(String token, UUID farm, UUID user, UUID member) { }
 
     private Actor owner() throws Exception {
         String n = "wdr_" + UUID.randomUUID().toString().replace("-", "");
@@ -49,7 +49,8 @@ class SaleWithdrawalSafetyIntegrationTest {
                 Map.of("username", n, "email", n + "@example.test", "password", "StrongPass!123", "farmName", n), 201);
         return new Actor(data.path("token").asString(),
                 UUID.fromString(data.at("/user/memberships/0/farmId").asString()),
-                UUID.fromString(data.at("/user/id").asString()));
+                UUID.fromString(data.at("/user/id").asString()),
+                UUID.fromString(data.at("/user/memberships/0/id").asString()));
     }
 
     private MockHttpServletRequestBuilder as(MockHttpServletRequestBuilder r, Actor a) {
@@ -99,11 +100,50 @@ class SaleWithdrawalSafetyIntegrationTest {
         return write(a, "/treatment-records", body, 201).path("id").asString();
     }
 
+    /** A drug given by handed-in lot work (a deworming), written as the hand-in would. */
+    private void dose(Actor a, String cattleId, String medId, Integer days, String givenAt) {
+        UUID task = UUID.randomUUID();
+        // work_tasks: NOT NULL id, farm_id, scheduled_at, assigned_membership_id, status, created_by (V4); a source-less
+        // task needs title, due_at, priority (V59 ck_work_source); COMPLETED needs progress_percent 100 (ck_work_progress).
+        jdbc.update("insert into work_tasks(id,farm_id,title,status,priority,progress_percent,created_by,assigned_membership_id,"
+                + "scheduled_at,due_at) values (?,?,'Tẩy giun','COMPLETED','NORMAL',100,?,?,?::timestamp,?::timestamp)",
+                task, a.farm(), a.user(), a.member(), givenAt, givenAt);
+        jdbc.update("insert into medication_doses(id,farm_id,cattle_id,work_task_id,source,medication_id,medication_name,"
+                + "withdrawal_period_days,given_at,created_by) values (?,?,?,?,'DEWORM',?::uuid,'Ivermectin 1%',?,?::timestamp,?)",
+                UUID.randomUUID(), a.farm(), UUID.fromString(cattleId), task, medId, days, givenAt, a.user());
+    }
+
     private Map<String, Object> saleDraft(String cattleId, String soldAt, String salePlanItemId) {
         Map<String, Object> line = new HashMap<>(Map.of(
                 "cattleId", cattleId, "actualWeightKg", 300, "pricePerKg", 85000));
         if (salePlanItemId != null) line.put("salePlanItemId", salePlanItemId);
         return Map.of("soldAt", soldAt, "items", List.of(line));
+    }
+
+    @Test
+    void aLotDewormingBlocksTheSaleUntilItsWithdrawalEndsAndAnUnknownOneBlocksForGood() throws Exception {
+        Actor a = owner();
+        String med = medication(a, 28);
+
+        // Given 2026-08-01 08:00 with 28 days: blocked until 2026-08-29 08:00, sold from then on.
+        String cow = cattle(a);
+        dose(a, cow, med, 28, "2026-08-01T08:00:00");
+        write(a, "/sale-transactions/preview", saleDraft(cow, "2026-08-29T07:59:59", null), 409);
+        var clear = write(a, "/sale-transactions/preview", saleDraft(cow, "2026-08-29T08:00:00", null), 201);
+        write(a, "/sale-transactions/confirm", Map.of("previewId", clear.path("id").asString()), 201);
+
+        // A deworming and a later treatment: the later clearing wins.
+        String both = cattle(a);
+        dose(a, both, med, 28, "2026-08-01T08:00:00");
+        String med3 = medication(a, 3);
+        treatment(a, both, med3, "2026-08-27T08:00:00", "2026-08-28T10:00:00"); // clears 2026-08-31T10:00
+        write(a, "/sale-transactions/preview", saleDraft(both, "2026-08-31T09:59:59", null), 409);
+        write(a, "/sale-transactions/preview", saleDraft(both, "2026-08-31T10:00:00", null), 201);
+
+        // No drug named on the work: unknown withdrawal, never sold on a guess.
+        String unknown = cattle(a);
+        dose(a, unknown, null, null, "2026-06-01T08:00:00");
+        write(a, "/sale-transactions/preview", saleDraft(unknown, "2026-09-01T10:00:00", null), 409);
     }
 
     @Test

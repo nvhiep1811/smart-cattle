@@ -1,7 +1,6 @@
 package com.smartcattle.core_service.domain.subscription.service;
 
 import com.smartcattle.core_service.domain.subscription.repository.SubscriptionCancellationActivationRepository;
-import com.smartcattle.core_service.domain.subscription.repository.SubscriptionCancellationActivationRepository.Active;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.subscription.repository.SubscriptionCancellationRepository;

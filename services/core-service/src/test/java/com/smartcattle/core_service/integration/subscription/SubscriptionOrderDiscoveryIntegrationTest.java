@@ -84,7 +84,7 @@ class SubscriptionOrderDiscoveryIntegrationTest extends MultiFarmTestFixture {
         assertThat(found.path("status").asString()).isEqualTo("PENDING");
         assertThat(found.propertyNames()).containsExactlyInAnyOrder("id", "farmId", "planVersion", "operation",
                 "offer", "basisSubscriptionId", "basisExpiresAt", "status", "createdAt", "expiresAt",
-                "policyState", "policySnapshot");
+                "policyState", "policySnapshot", "checkoutResolvedAt");
         assertThat(page.toString()).doesNotContain("private-link-id", "private-qr", "providerRequest",
                 "providerObservation", "dispatchToken", "idempotencyKey", "actorId", "checkoutUrl");
         assertThat(jdbc.queryForMap("SELECT * FROM subscription_orders WHERE id=?", id)).isEqualTo(before);

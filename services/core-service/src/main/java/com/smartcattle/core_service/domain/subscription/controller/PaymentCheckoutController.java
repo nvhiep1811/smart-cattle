@@ -1,9 +1,11 @@
 package com.smartcattle.core_service.domain.subscription.controller;
 
 import com.smartcattle.core_service.common.ApiResponse;
+import com.smartcattle.core_service.common.annotation.RateLimit;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.subscription.dto.PaymentCheckoutDto;
+import com.smartcattle.core_service.domain.subscription.dto.SubscriptionOrderDto;
 import com.smartcattle.core_service.domain.subscription.service.PaymentCheckoutService;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -31,6 +33,14 @@ public class PaymentCheckoutController {
             @RequestHeader(value = "X-Farm-Id", required = false) UUID selectedFarm) {
         checkSelector(farmId, selectedFarm);
         return ApiResponse.success("Payment reconciliation completed", service.reconcile(farmId, orderId));
+    }
+
+    @PostMapping("/cancel")
+    @RateLimit(limit = 10, keyPrefix = "subscription_order_cancel:")
+    public ApiResponse<SubscriptionOrderDto> cancel(@PathVariable UUID farmId, @PathVariable UUID orderId,
+            @RequestHeader(value = "X-Farm-Id", required = false) UUID selectedFarm) {
+        checkSelector(farmId, selectedFarm);
+        return ApiResponse.success("Subscription order cancelled", service.cancel(farmId, orderId));
     }
 
     private void checkSelector(UUID farmId, UUID selectedFarm) {

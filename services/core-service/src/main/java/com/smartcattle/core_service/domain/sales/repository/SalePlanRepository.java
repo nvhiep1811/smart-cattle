@@ -53,11 +53,42 @@ public class SalePlanRepository {
         if(states.isEmpty())throw new OperationsNotFoundException();
         available("ACTIVE".equals(states.getFirst()),"Only active cattle can be selected for a sale plan");
     }
-    public void create(UUID farm,UUID id,UUID actor,CreateRequest r) {
+    public void create(UUID farm,UUID id,UUID actor,CreateRequest r,UUID lot) {
         jdbc.update("""
-                insert into sale_plans(id,farm_id,name,expected_sale_date,selection_criteria,note,status,created_by)
-                values (?,?,?,?,?,?,'PLANNED',?)
-                """,id,farm,r.name().trim(),r.expectedSaleDate(),trim(r.selectionCriteria()),trim(r.note()),actor);
+                insert into sale_plans(id,farm_id,name,expected_sale_date,selection_criteria,note,status,created_by,
+                    production_batch_id,buyer,price_per_kg,pickup_at)
+                values (?,?,?,?,?,?,'PLANNED',?,?,?,?,?)
+                """,id,farm,r.name().trim(),r.expectedSaleDate(),trim(r.selectionCriteria()),trim(r.note()),actor,
+                lot,trim(r.buyer()),r.pricePerKg(),r.pickupAt());
+    }
+    /** The lots the cows stand in (null for a cow in no lot), each once. */
+    public List<UUID> lotsOf(UUID farm,List<UUID> cattle) {
+        if(cattle.isEmpty())return List.of();
+        String marks=String.join(",",java.util.Collections.nCopies(cattle.size(),"?"));
+        var args=new java.util.ArrayList<Object>();args.add(farm);args.addAll(cattle);
+        return jdbc.query("select distinct production_batch_id from cattle where farm_id=? and id in ("+marks+")",
+                (r,n)->r.getObject(1,UUID.class),args.toArray());
+    }
+    /** Whether another open ticket (PLANNED / PARTIALLY_SOLD) is for this lot. */
+    public boolean openTicketOf(UUID farm,UUID lot,UUID except) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                select exists(select 1 from sale_plans where farm_id=? and production_batch_id=? and id<>?
+                    and status in ('PLANNED','PARTIALLY_SOLD'))
+                """,Boolean.class,farm,lot,except));
+    }
+    /** The cows' ear tags, in tag order. */
+    public List<String> codesOf(UUID farm,List<UUID> cattle) {
+        if(cattle.isEmpty())return List.of();
+        return jdbc.queryForList("select code from cattle where farm_id=? and id = any(?) order by code",String.class,farm,cattle.toArray(UUID[]::new));
+    }
+    public void setLot(UUID farm,UUID plan,UUID lot) {
+        jdbc.update("update sale_plans set production_batch_id=? where farm_id=? and id=?",lot,farm,plan);
+    }
+    /** Đóng phiếu: the cows not delivered leave it; with some delivered it is then COMPLETED. */
+    public void close(UUID farm,UUID plan) {
+        jdbc.update("update sale_plan_items set preparation_status='REMOVED',updated_at=now() where farm_id=? and sale_plan_id=? and preparation_status not in ('REMOVED','SOLD')",farm,plan);
+        reconcileStatus(farm,plan);
+        incrementVersion(farm,plan);
     }
     /** Soft removal retains item identity for future UC14 references and audit receipts. */
     public void replaceItems(UUID farm,UUID plan,List<ItemRequest> items) {
@@ -95,8 +126,12 @@ public class SalePlanRepository {
                 """,farm,plan);
     }
     public void update(UUID farm,UUID id,UpdateRequest r) {
-        jdbc.update("update sale_plans set name=?,expected_sale_date=?,selection_criteria=?,note=?,version=version+1,updated_at=now() where farm_id=? and id=?",
-                r.name().trim(),r.expectedSaleDate(),trim(r.selectionCriteria()),trim(r.note()),farm,id);
+        jdbc.update("""
+                update sale_plans set name=?,expected_sale_date=?,selection_criteria=?,note=?,
+                    buyer=coalesce(?,buyer),price_per_kg=coalesce(?,price_per_kg),pickup_at=coalesce(?,pickup_at),
+                    version=version+1,updated_at=now() where farm_id=? and id=?
+                """,r.name().trim(),r.expectedSaleDate(),trim(r.selectionCriteria()),trim(r.note()),
+                trim(r.buyer()),r.pricePerKg(),r.pickupAt(),farm,id);
     }
     public void incrementVersion(UUID farm,UUID id) {
         jdbc.update("update sale_plans set version=version+1,updated_at=now() where farm_id=? and id=?",farm,id);
@@ -115,7 +150,9 @@ public class SalePlanRepository {
         return new Header(r.getObject("id",UUID.class),r.getObject("farm_id",UUID.class),r.getString("name"),
                 r.getObject("expected_sale_date",LocalDate.class),r.getString("selection_criteria"),r.getString("note"),
                 r.getString("status"),r.getLong("version"),r.getObject("created_by",UUID.class),
-                instant(r,"created_at"),instant(r,"updated_at"),r.getString("cancel_reason"),r.getObject("cancelled_by",UUID.class),instant(r,"cancelled_at"));
+                instant(r,"created_at"),instant(r,"updated_at"),r.getString("cancel_reason"),r.getObject("cancelled_by",UUID.class),instant(r,"cancelled_at"),
+                r.getObject("production_batch_id",UUID.class),r.getString("buyer"),r.getBigDecimal("price_per_kg"),
+                r.getObject("pickup_at",java.time.LocalDateTime.class));
     }
     private static Instant instant(ResultSet r,String column) throws SQLException {
         var value=r.getTimestamp(column);return value==null?null:value.toInstant();

@@ -1,5 +1,7 @@
 package com.smartcattle.core_service.integration.sales;
 
+import java.time.LocalDateTime;
+import java.time.LocalDate;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -58,6 +60,111 @@ class SalePlanIntegrationTest {
         return new HashMap<>(Map.of("name","September sale","expectedSaleDate","2026-09-30","items",items));
     }
     JsonNode create(Actor a,List<Map<String,Object>> items) throws Exception {return write(a,post("/sale-plans"),plan(items),201);}
+
+    String lot(Actor a) throws Exception {
+        return write(a,post("/production-batches"),Map.of("name","Lô "+UUID.randomUUID().toString().substring(0,6),
+                "startDate","2026-01-01"),201).path("id").asText();
+    }
+    void inLot(String cattle,String lot) {
+        jdbc.update("update cattle set production_batch_id=?::uuid where id=?::uuid",lot,cattle);
+        jdbc.update("update cattle_batch_memberships set production_batch_id=?::uuid where cattle_id=?::uuid and effective_to is null",lot,cattle);
+    }
+    UUID member(Actor a) {
+        return jdbc.queryForObject("select id from farm_memberships where farm_id=? and user_id=?",UUID.class,a.farm(),a.user());
+    }
+    void sell(Actor a,String cattle) throws Exception {
+        String preview=write(a,post("/sale-transactions/preview"),Map.of("soldAt",LocalDateTime.now().minusMinutes(1).withNano(0).toString(),
+                "items",List.of(Map.of("cattleId",cattle,"actualWeightKg",300,"pricePerKg",85000))),201).path("id").asText();
+        write(a,post("/sale-transactions/confirm"),Map.of("previewId",preview),201);
+    }
+
+    @Test void aTicketCarriesTheDealAndBelongsToOneLot() throws Exception {
+        Actor a=owner();String one=lot(a),two=lot(a);
+        String c1=cattle(a),c2=cattle(a),c3=cattle(a);inLot(c1,one);inLot(c2,one);inLot(c3,two);
+        // One ticket, one lot.
+        write(a,post("/sale-plans"),plan(List.of(item(c1,"300",null),item(c3,"300",null))),400);
+        var deal=plan(List.of(item(c1,"300",null),item(c2,"310","86000")));
+        String pickup=LocalDate.now().plusDays(3)+"T07:00:00";
+        // The buyer's time is still ahead.
+        deal.put("buyer","Anh Tư");deal.put("pricePerKg","85000");deal.put("pickupAt",LocalDateTime.now().minusHours(2).withNano(0).toString());
+        write(a,post("/sale-plans"),deal,400);
+        deal.put("pickupAt",pickup);
+        var made=write(a,post("/sale-plans"),deal,201);
+        assertThat(made.path("productionBatchId").asText()).isEqualTo(one);
+        assertThat(made.path("buyer").asText()).isEqualTo("Anh Tư");
+        assertThat(made.path("pricePerKg").decimalValue()).isEqualByComparingTo("85000");
+        assertThat(made.path("pickupAt").asText()).isEqualTo(pickup);
+        // A cow without its own price takes the deal's.
+        assertThat(made.at("/items/0/expectedPricePerKg").decimalValue()).isEqualByComparingTo("85000");
+        assertThat(made.at("/items/1/expectedPricePerKg").decimalValue()).isEqualByComparingTo("86000");
+        // One open ticket a lot: a second is refused until the first is cancelled.
+        write(a,post("/sale-plans"),plan(List.of(item(c2,"310",null))),409);
+        write(a,post("/sale-plans/"+made.path("id").asText()+"/cancel"),Map.of("expectedVersion",made.path("version").asLong(),"reason","Đổi khách"),200);
+        assertThat(write(a,post("/sale-plans"),plan(List.of(item(c2,"310",null))),201).path("productionBatchId").asText()).isEqualTo(one);
+    }
+
+    @Test void aTicketWithADeliveryIsClosedNotCancelled() throws Exception {
+        Actor a=owner();String c1=cattle(a),c2=cattle(a);
+        var made=create(a,List.of(item(c1,"300","85000"),item(c2,"300","85000")));
+        String id=made.path("id").asText();
+        // Nothing delivered: closing is not for it, cancelling is.
+        write(a,post("/sale-plans/"+id+"/close"),Map.of("expectedVersion",made.path("version").asLong(),"reason","Xong"),409);
+        sell(a,c1);
+        var partly=read(a,"/sale-plans/"+id,200);
+        assertThat(partly.path("status").asText()).isEqualTo("PARTIALLY_SOLD");
+        write(a,post("/sale-plans/"+id+"/cancel"),Map.of("expectedVersion",partly.path("version").asLong(),"reason","Khách bỏ"),409);
+        var closed=write(a,post("/sale-plans/"+id+"/close"),Map.of("expectedVersion",partly.path("version").asLong(),"reason","Khách chỉ lấy 1 con"),200);
+        assertThat(closed.path("status").asText()).isEqualTo("COMPLETED");
+        assertThat(closed.path("items").findValuesAsText("cattleId")).containsExactly(c1);
+    }
+
+    @Test void theWeighTaskFollowsTheTicket() throws Exception {
+        Actor a=owner();String c1=cattle(a);
+        var made=create(a,List.of(item(c1,"300","85000")));
+        String id=made.path("id").asText();
+        LocalDateTime at=LocalDate.now().plusDays(3).atTime(7,0);
+        String task=write(a,post("/sale-plans/"+id+"/weigh-task"),Map.of("membershipId",member(a),"at",at.toString()),201)
+                .path("workTaskId").asText();
+        // The run names its cows: they are not changed under it.
+        write(a,put("/sale-plans/"+id+"/items"),Map.of("expectedVersion",made.path("version").asLong(),
+                "items",List.of(item(c1,"300","85000"),item(cattle(a),"300","85000"))),409);
+        // Same buyer, a day later: the task moves with it, keeping its length.
+        var due0=jdbc.queryForObject("select due_at from work_tasks where id=?::uuid",LocalDateTime.class,task);
+        var moved=new HashMap<String,Object>(Map.of("expectedVersion",made.path("version").asLong(),"name","September sale",
+                "expectedSaleDate",at.plusDays(1).toLocalDate().toString(),"pickupAt",at.plusDays(1).toString()));
+        var after=write(a,put("/sale-plans/"+id),moved,200);
+        assertThat(jdbc.queryForObject("select scheduled_at from work_tasks where id=?::uuid",LocalDateTime.class,task)).isEqualTo(at.plusDays(1));
+        assertThat(jdbc.queryForObject("select due_at from work_tasks where id=?::uuid",LocalDateTime.class,task)).isEqualTo(due0.plusDays(1));
+        // Cancelled: the task goes with it, saying why.
+        write(a,post("/sale-plans/"+id+"/cancel"),Map.of("expectedVersion",after.path("version").asLong(),"reason","Khách bỏ"),200);
+        assertThat(jdbc.queryForObject("select status from work_tasks where id=?::uuid",String.class,task)).isEqualTo("CANCELLED");
+    }
+
+    @Test void aWeighTaskWithoutATimeStartsWhenTheBuyerComes() throws Exception {
+        Actor a=owner();String c1=cattle(a),c2=cattle(a);
+        // No pickup time on the ticket and none asked: say when.
+        String bare=create(a,List.of(item(c1,"300","85000"))).path("id").asText();
+        write(a,post("/sale-plans/"+bare+"/weigh-task"),Map.of("membershipId",member(a)),400);
+        LocalDateTime pickup=LocalDate.now().plusDays(2).atTime(6,30);
+        var deal=plan(List.of(item(c2,"300","85000")));deal.put("pickupAt",pickup.toString());
+        String id=write(a,post("/sale-plans"),deal,201).path("id").asText();
+        var task=write(a,post("/sale-plans/"+id+"/weigh-task"),Map.of("membershipId",member(a)),201);
+        assertThat(LocalDateTime.parse(task.path("scheduledAt").asText())).isEqualTo(pickup);
+    }
+
+    @Test void aWeighingUnderWayKeepsItsTime() throws Exception {
+        Actor a=owner();String c1=cattle(a);
+        var made=create(a,List.of(item(c1,"300","85000")));
+        String id=made.path("id").asText();
+        LocalDateTime at=LocalDateTime.now().withNano(0).withSecond(0);
+        String task=write(a,post("/sale-plans/"+id+"/weigh-task"),Map.of("membershipId",member(a),"at",at.toString()),201)
+                .path("workTaskId").asText();
+        long v=jdbc.queryForObject("select version from work_tasks where id=?::uuid",Long.class,task);
+        write(a,post("/work-tasks/"+task+"/start"),Map.of("expectedVersion",v),200);
+        var moved=new HashMap<String,Object>(Map.of("expectedVersion",made.path("version").asLong(),"name","September sale",
+                "expectedSaleDate",at.plusDays(1).toLocalDate().toString(),"pickupAt",at.plusDays(1).toString()));
+        write(a,put("/sale-plans/"+id),moved,409);
+    }
 
     @Test void createComputesRoundedLineTotalsWithoutChangingCattleOrExpenses() throws Exception {
         Actor a=owner();String c=cattle(a),d=cattle(a);

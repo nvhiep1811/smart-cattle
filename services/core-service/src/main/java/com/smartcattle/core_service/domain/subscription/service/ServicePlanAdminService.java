@@ -3,6 +3,7 @@ package com.smartcattle.core_service.domain.subscription.service;
 import com.smartcattle.core_service.domain.auth.api.PlatformAdministratorAuthority;
 import com.smartcattle.core_service.domain.subscription.dto.AdminServicePlanDto;
 import com.smartcattle.core_service.domain.subscription.dto.ChangeServicePlanStatusRequest;
+import com.smartcattle.core_service.domain.subscription.dto.RenameServicePlanRequest;
 import com.smartcattle.core_service.domain.subscription.dto.CreateServicePlanRequest;
 import com.smartcattle.core_service.domain.subscription.dto.UpdateServicePlanRequest;
 import com.smartcattle.core_service.domain.subscription.repository.ServicePlanAdminRepository;
@@ -40,5 +41,11 @@ public class ServicePlanAdminService {
     public AdminServicePlanDto changeStatus(UUID id, ChangeServicePlanStatusRequest request) {
         plans.lockForMutation(id);
         return plans.changeStatus(id, request.expectedVersion(), request, administrators.lockCurrentAdministrator());
+    }
+
+    @Transactional
+    public AdminServicePlanDto rename(UUID id, RenameServicePlanRequest request) {
+        plans.lockForMutation(id);
+        return plans.rename(id, request.expectedVersion(), request.name().strip(), administrators.lockCurrentAdministrator());
     }
 }
