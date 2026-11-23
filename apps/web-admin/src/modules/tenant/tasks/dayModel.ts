@@ -36,6 +36,8 @@ export interface Person {
   tasks: WorkTask[];
   /** The day's live work as minute spans, earliest first. */
   spans: Span[];
+  /** The barns this person looks after. */
+  barnIds?: string[];
 }
 
 /** The farm's working people with their live (not cancelled) work of the day. */
@@ -59,6 +61,7 @@ export const peopleOf = (workers: Worker[], work: WorkTask[]): Person[] =>
         tone: TONES[i % TONES.length],
         tasks,
         spans,
+        barnIds: (w.barns ?? []).map((b) => b.id),
       };
     });
 

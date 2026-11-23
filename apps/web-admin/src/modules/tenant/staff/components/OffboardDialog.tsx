@@ -1,9 +1,9 @@
 import { useLingui, Trans } from '@lingui/react/macro';
 import React, { useState } from 'react';
-import { controlClass } from '@/components/ui/classes';
 import { Dialog } from '@/components/ui/Dialog';
 import { closeDialog } from '@/components/ui/dialogActions';
 import { Button } from '@/components/ui/Button';
+import { Select } from '@/components/ui/Select';
 import { FieldLabel, Input } from '@/components/ui/Input';
 import { Calendar, Check, LogOut, ShieldCheck, Smartphone, Users, Warehouse } from 'lucide-react';
 import { ApiError } from '@/api/http';
@@ -189,22 +189,23 @@ export const OffboardDialog: React.FC<{
             <FieldLabel as="span">
               {open > 0 ? t`Giao ${open} việc còn lại cho` : t`Giao việc còn lại cho`}
             </FieldLabel>
-            <select
+            <Select
               value={handover}
-              onChange={(e) => setHandover(e.target.value)}
+              onChange={setHandover}
               disabled={open === 0}
-              className={`${controlClass} h-11 px-3 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60`}
-            >
-              <option value="">{open === 0 ? t`Không còn việc dở` : t`Chưa giao`}</option>
-              {colleagues.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {nameOf(c)}
-                  {c.barns.length > 0
-                    ? t` · Chuồng ${c.barns.map((b) => barnMark(b.name)).join(', ')}`
-                    : ''}
-                </option>
-              ))}
-            </select>
+              className="h-11 w-full"
+              options={[
+                { value: '', label: open === 0 ? t`Không còn việc dở` : t`Chưa giao` },
+                ...colleagues.map((c) => ({
+                  value: c.id,
+                  label: nameOf(c),
+                  description:
+                    c.barns.length > 0
+                      ? t`Chuồng ${c.barns.map((b) => barnMark(b.name)).join(', ')}`
+                      : undefined,
+                })),
+              ]}
+            />
           </label>
         </div>
 

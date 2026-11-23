@@ -1,15 +1,18 @@
 import { useLingui, Trans } from '@lingui/react/macro';
 import { t } from '@lingui/core/macro';
 import React, { useState } from 'react';
-import { CalendarClock, Trash2, UserRoundCog } from 'lucide-react';
+import { CalendarClock, TimerOff, Trash2, UserRoundCog } from 'lucide-react';
 import { ApiError } from '@/api/http';
+import type { LateExcuse } from '@/api/tenant/taskAcceptance';
 import type { WorkTask } from '@/api/tenant/workTasks';
 import { ActionMenu } from '@/components/ui/ActionMenu';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
 import { closeDialog } from '@/components/ui/dialogActions';
 import { IosSection } from '@/components/ui/IosPanel';
+import { Select } from '@/components/ui/Select';
 import { useWorkTaskActions } from '@/hooks/queries/tenant/useTaskPlan';
+import { useExcuseLate } from '@/hooks/queries/tenant/useTaskReviews';
 import type { Person } from '../dayModel';
 import { PersonPicker } from './PersonPicker';
 
@@ -52,8 +55,9 @@ const actionFail = (e: unknown) => {
 
 /**
  * ⋯ on handed-out work the owner answers (a "Không làm được", work left from a day before, a change of plan): give
- * it to someone else from the same team list as Giao, move its time, or call it off with why. Work handed in waits
- * for its review instead (Duyệt kết quả), so the menu is not shown for it.
+ * it to someone else from the same team list as Giao, move its time, or call it off with why. Late work can be
+ * excused with why (mưa bão, bò đẻ…): it costs the worker no points. Work handed in waits for its review instead
+ * (Duyệt kết quả), so the menu is not shown for it.
  */
 export const WorkActions: React.FC<{
   task: WorkTask;
@@ -66,12 +70,21 @@ export const WorkActions: React.FC<{
    * has that day's own), so it is only given up, with why.
    */
   missedOn?: string | null;
+  /** Past its time and not excused yet: "Miễn tính trễ" is offered. */
+  late?: boolean;
   onBusy: (busy: boolean) => void;
   onError: (message: string) => void;
-}> = ({ task, people, nowMin, fromPlan, missedOn, onBusy, onError }) => {
+}> = ({ task, people, nowMin, fromPlan, missedOn, late, onBusy, onError }) => {
   const { t } = useLingui();
   const { change, cancel } = useWorkTaskActions();
-  const [mode, setMode] = useState<'pick' | 'move' | 'cancel' | null>(null);
+  const excuse = useExcuseLate();
+  const [mode, setMode] = useState<'pick' | 'move' | 'cancel' | 'excuse' | null>(null);
+  const excuseItem = {
+    key: 'excuse',
+    label: t`Miễn tính trễ`,
+    icon: TimerOff,
+    onSelect: () => setMode('excuse'),
+  };
   const from = minuteOf(task.plannedStartsAt ?? task.scheduledAt);
   const length = lengthOf(task);
 
@@ -120,6 +133,7 @@ export const WorkActions: React.FC<{
         items={
           missedOn
             ? [
+                ...(late ? [excuseItem] : []),
                 {
                   key: 'cancel',
                   label: t`Bỏ, đã lỡ`,
@@ -141,6 +155,7 @@ export const WorkActions: React.FC<{
                   icon: CalendarClock,
                   onSelect: () => setMode('move'),
                 },
+                ...(late ? [excuseItem] : []),
                 {
                   key: 'cancel',
                   label: fromPlan ? t`Huỷ, trả về chưa giao` : t`Huỷ việc`,
@@ -169,6 +184,16 @@ export const WorkActions: React.FC<{
                 },
               }),
             )
+          }
+        />
+      )}
+      {mode === 'excuse' && (
+        <ExcuseDialog
+          task={task}
+          busy={excuse.isPending}
+          onClose={() => setMode(null)}
+          onSave={(reason, note) =>
+            void run(() => excuse.mutateAsync({ taskId: task.id, body: { reason, note } }))
           }
         />
       )}
@@ -310,6 +335,74 @@ const CancelDialog: React.FC<{
             }
             onChange={(e) => setReason(e.target.value)}
             aria-label={t`Lý do huỷ`}
+            className={`${fieldClass} h-auto w-full resize-none py-2.5 leading-snug`}
+          />
+        </div>
+      </IosSection>
+    </Dialog>
+  );
+};
+
+const ExcuseDialog: React.FC<{
+  task: WorkTask;
+  busy: boolean;
+  onClose: () => void;
+  onSave: (reason: LateExcuse, note: string | null) => void;
+}> = ({ task, busy, onClose, onSave }) => {
+  const { t } = useLingui();
+  const [reason, setReason] = useState<LateExcuse>('WEATHER');
+  const [note, setNote] = useState('');
+  const written = note.trim();
+  return (
+    <Dialog
+      title={t`Miễn tính trễ`}
+      description={task.title ?? t`Công việc`}
+      onClose={onClose}
+      size="sm"
+      as="form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave(reason, written || null);
+      }}
+      bodyClassName="flex flex-col gap-5 bg-[color-mix(in_srgb,var(--color-surface-sunken)_55%,var(--color-surface))]"
+      footer={
+        <div className="flex w-full items-center justify-end gap-3">
+          <Button variant="secondary" size="compact" onClick={closeDialog}>
+            <Trans>Huỷ</Trans>
+          </Button>
+          <Button
+            type="submit"
+            variant="brand"
+            size="compact"
+            disabled={busy || (reason === 'OTHER' && !written)}
+          >
+            <Trans>Miễn tính</Trans>
+          </Button>
+        </div>
+      }
+    >
+      <IosSection title={t`Lý do`}>
+        <div className="flex flex-col gap-3 px-4 py-3">
+          <Select<LateExcuse>
+            value={reason}
+            onChange={setReason}
+            className="h-10 w-full"
+            options={[
+              { value: 'WEATHER', label: t`Mưa bão` },
+              { value: 'CALVING', label: t`Bò đẻ` },
+              { value: 'EMERGENCY', label: t`Cấp cứu` },
+              { value: 'EARLIER_WORK', label: t`Việc trước kéo dài` },
+              { value: 'OTHER', label: t`Lý do khác` },
+            ]}
+          />
+          <textarea
+            value={note}
+            maxLength={300}
+            rows={2}
+            required={reason === 'OTHER'}
+            placeholder={reason === 'OTHER' ? t`Ghi lý do` : t`Ghi chú (tuỳ chọn)`}
+            onChange={(e) => setNote(e.target.value)}
+            aria-label={t`Ghi chú miễn tính trễ`}
             className={`${fieldClass} h-auto w-full resize-none py-2.5 leading-snug`}
           />
         </div>

@@ -1,5 +1,6 @@
 import { t } from '@lingui/core/macro';
 import type { Evidence, ReviewItem } from '@/api/tenant/taskAcceptance';
+import { troughLabel } from '@/modules/tenant/tasks/taskLabels';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const num = (v: number) => v.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
@@ -56,20 +57,26 @@ export const punctuality = (item: ReviewItem) => {
 /** A turned-in value as the owner reads it: "16,5 kg", "38,6 · 39,8 °C", "A-01, A-02", "Đã xác nhận". */
 /** The server's checks at hand-in, as the owner reads them. */
 export const CHECK_LABEL: Record<string, string> = {
-  get BAGS() {
-    return t`Đối soát bao`;
-  },
   get RATION() {
     return t`Định mức`;
   },
   get PHOTO_REUSE() {
     return t`Ảnh`;
   },
-  get PACE() {
-    return t`Nhịp làm`;
+  get RECEIPT() {
+    return t`Số nhận`;
   },
   get RANDOM() {
     return t`Kiểm ngẫu nhiên`;
+  },
+  get SICK() {
+    return t`Dấu hiệu bệnh`;
+  },
+  get WATCH() {
+    return t`Cần theo dõi`;
+  },
+  get MISSING() {
+    return t`Không thấy`;
   },
 };
 
@@ -86,6 +93,8 @@ export const valueText = (e: Evidence, value: unknown) => {
       return list.join(', ');
     case 'ok':
       return t`Đã xác nhận`;
+    case 'trough':
+      return troughLabel(value);
     case 'cam':
       // A photo step's value is the ids of the photos bound to it.
       return t`${list.length} ảnh`;
@@ -95,6 +104,13 @@ export const valueText = (e: Evidence, value: unknown) => {
 };
 
 /** Today and now as local strings, from a fetch time (so render stays pure). */
+/** A UTC instant as the local business date-time string the other helpers read ("2026-11-10T14:05:00"). */
+export const localOf = (iso: string | null | undefined) => {
+  if (!iso) return null;
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:00`;
+};
+
 export const localNow = (ms: number) => {
   const d = new Date(ms || 0);
   const day = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;

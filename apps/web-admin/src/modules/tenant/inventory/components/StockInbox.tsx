@@ -83,7 +83,7 @@ export const StockInbox: React.FC<{
                     >
                       <span
                         aria-hidden
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-white/55 dark:bg-white/10 text-[#d70015] dark:text-[#ff6961]"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-surface-sunken dark:bg-white/10 text-[#d70015] dark:text-[#ff6961]"
                       >
                         <Icon className="h-[18px] w-[18px]" />
                       </span>

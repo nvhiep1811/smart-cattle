@@ -25,14 +25,17 @@ import {
   Syringe,
   User,
   Warehouse,
+  Trophy,
 } from 'lucide-react';
 import type { Worker, WorkerSummary } from '@/api/tenant/workers';
 import type { WorkTask } from '@/api/tenant/workTasks';
 import { QueryState } from '@/components/ui/QueryState';
 import { useBarnOverview } from '@/hooks/queries/tenant/useBarns';
 import { useAssignedTasks, useWorker, useWorkerSummary } from '@/hooks/queries/tenant/useWorkers';
+import { useWorkerPoints } from '@/hooks/queries/tenant/useTaskReviews';
 import { formatInboxTime } from '@/utils/format';
 import { purposeLabel } from '../../barns/barnLabels';
+import { PerformanceTab } from '../components/PerformanceTab';
 import { Avatar, StatePill, card } from '../components/StaffBits';
 import { WorkerRowMenu } from '../components/WorkerRowMenu';
 import { useWorkerActions } from '../components/useWorkerActions';
@@ -219,6 +222,67 @@ const TasksTab: React.FC<{ worker: Worker }> = ({ worker }) => {
   );
 };
 
+/**
+ * The worker's points this month (design: khẩn cấp và điểm nhân viên): one number, then every line with its day,
+ * why and the work, newest first. Plus green, minus red; nothing else is coloured.
+ */
+const PointsPanel: React.FC<{ membershipId: string }> = ({ membershipId }) => {
+  const { t } = useLingui();
+  const now = new Date();
+  const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const book = useWorkerPoints(month);
+  const mine = book.data?.find((m) => m.membershipId === membershipId);
+  const monthNo = now.getMonth() + 1;
+  const label = t`Điểm tháng ${monthNo}`;
+  return (
+    <Panel
+      icon={Trophy}
+      title={label}
+      aside={
+        mine && (
+          <span
+            className={`text-2xl font-extrabold tabular-nums ${mine.total < 0 ? 'text-danger' : 'text-ink'}`}
+          >
+            {mine.total > 0 ? `+${mine.total}` : mine.total}
+          </span>
+        )
+      }
+    >
+      {!mine || mine.lines.length === 0 ? (
+        <span className="text-sm text-ink-muted">
+          <Trans>Chưa có điểm tháng này</Trans>
+        </span>
+      ) : (
+        <ul className="m-0 flex list-none flex-col p-0">
+          {mine.lines.map((l) => (
+            <li
+              key={l.id}
+              className="grid grid-cols-[44px_minmax(0,1fr)_36px] items-center gap-3 border-t border-line py-2.5"
+            >
+              <span className="text-[13px] font-semibold text-ink-muted tabular-nums">
+                {l.day.slice(8, 10)}/{l.day.slice(5, 7)}
+              </span>
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate text-sm font-semibold text-ink">{l.reason}</span>
+                <span className="truncate text-xs text-ink-muted">
+                  {l.cattleCode && !l.taskTitle.includes(l.cattleCode)
+                    ? `${l.taskTitle} · ${l.cattleCode}`
+                    : l.taskTitle}
+                </span>
+              </span>
+              <span
+                className={`text-right text-[15px] font-extrabold tabular-nums ${l.points < 0 ? 'text-danger' : 'text-brand-ink'}`}
+              >
+                {l.points > 0 ? `+${l.points}` : l.points}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+};
+
 const OverviewTab: React.FC<{
   worker: Worker;
   summary: WorkerSummary | undefined;
@@ -325,6 +389,7 @@ const OverviewTab: React.FC<{
       </div>
 
       <div className="flex min-w-0 flex-col gap-5">
+        <PointsPanel membershipId={w.id} />
         {left ? (
           <Panel icon={LogOut} title={t`Đã nghỉ việc`}>
             <div className="flex flex-col gap-1">
@@ -466,7 +531,7 @@ export const StaffProfilePage: React.FC = () => {
   const worker = useWorker(workerId);
   const summary = useWorkerSummary(workerId);
   const actions = useWorkerActions();
-  const [tab, setTab] = useState<'overview' | 'tasks'>('overview');
+  const [tab, setTab] = useState<'overview' | 'tasks' | 'performance'>('overview');
   const w = worker.data;
 
   return (
@@ -624,6 +689,7 @@ export const StaffProfilePage: React.FC = () => {
                 [
                   ['overview', t`Tổng quan`],
                   ['tasks', t`Việc được giao`],
+                  ['performance', t`Hiệu suất`],
                 ] as const
               ).map(([key, label]) => (
                 <button
@@ -651,8 +717,10 @@ export const StaffProfilePage: React.FC = () => {
                 onOffboard={() => actions.open('offboard', w)}
                 onSignOut={() => actions.open('signout', w)}
               />
-            ) : (
+            ) : tab === 'tasks' ? (
               <TasksTab worker={w} />
+            ) : (
+              <PerformanceTab membershipId={w.id} />
             )}
           </>
         )}

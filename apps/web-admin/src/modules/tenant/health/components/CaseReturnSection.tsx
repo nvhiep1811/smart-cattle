@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { ApiError } from '@/api/http';
 import type { CaseSummary } from '@/api/tenant/healthCases';
 import { IosRow, IosSection } from '@/components/ui/IosPanel';
+import { Select } from '@/components/ui/Select';
 import { useBarnOverview } from '@/hooks/queries/tenant/useBarns';
 import { useGiveCaseReturn } from '@/hooks/queries/tenant/useHealthCases';
 import { usePlanDay } from '@/hooks/queries/tenant/useTaskPlan';
@@ -70,7 +71,9 @@ export const CaseReturnSection: React.FC<{ item: CaseSummary; today: string }> =
       {live ? (
         <IosRow label={item.homeBarnName ? t`Đưa về ${item.homeBarnName}` : t`Đưa về chuồng`}>
           {item.returnAssignee ?? '—'} · {item.returnAt?.slice(11, 16)} ·{' '}
-          {STATUS[item.returnStatus ?? ''] ?? item.returnStatus}
+          {item.returnReview === 'SUBMITTED'
+            ? t`đã đưa về, chờ bạn duyệt`
+            : (STATUS[item.returnStatus ?? ''] ?? item.returnStatus)}
         </IosRow>
       ) : (
         <div className="flex min-h-14 flex-wrap items-center gap-3 px-4 py-2.5">
@@ -84,21 +87,18 @@ export const CaseReturnSection: React.FC<{ item: CaseSummary; today: string }> =
               </span>
             </span>
           ) : (
-            <select
+            <Select
               value={picked}
-              onChange={(e) => setPicked(e.target.value)}
+              onChange={setPicked}
               aria-label={t`Chuồng đưa về`}
-              className={`${fieldClass} min-w-0 flex-1`}
-            >
-              <option value="">
-                <Trans>Chọn chuồng…</Trans>
-              </option>
-              {choices.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name} <Trans>· còn</Trans> {b.capacity - b.occupancy} <Trans>chỗ</Trans>
-                </option>
-              ))}
-            </select>
+              className="min-w-0 flex-1"
+              placeholder={t`Chọn chuồng…`}
+              options={choices.map((b) => ({
+                value: b.id,
+                label: b.name,
+                description: t`còn ${b.capacity - b.occupancy} chỗ`,
+              }))}
+            />
           )}
           <input
             type="time"

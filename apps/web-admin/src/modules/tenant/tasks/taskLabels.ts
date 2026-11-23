@@ -7,6 +7,7 @@ import {
   Check,
   ClipboardCheck,
   ClipboardList,
+  ClipboardPlus,
   Droplets,
   FileText,
   FileWarning,
@@ -14,9 +15,9 @@ import {
   PackagePlus,
   Pill,
   Scale,
-  ScanLine,
-  ShieldAlert,
-  Sparkles,
+  ScanEye,
+  Scissors,
+  ShowerHead,
   SprayCan,
   Stethoscope,
   Syringe,
@@ -24,6 +25,7 @@ import {
   Thermometer,
   Truck,
   Video,
+  Soup,
   Wheat,
   Wrench,
   type LucideIcon,
@@ -35,23 +37,20 @@ export const TYPE_ICON: Record<string, LucideIcon> = {
   intake: Truck,
   move: ArrowRightLeft,
   sell: BadgeDollarSign,
-  dead: FileWarning,
   cull: FileWarning,
   vacc: Syringe,
   deworm: Pill,
   exam: Stethoscope,
   treat: Pill,
-  iso: ShieldAlert,
   stockin: PackagePlus,
   stockcount: ClipboardList,
   feed: Wheat,
   water: Droplets,
   clean: Brush,
-  groom: Sparkles,
-  temp: Thermometer,
-  weigh: Scale,
-  skin: ScanLine,
-  headcount: Hash,
+  bath: ShowerHead,
+  hoof: Scissors,
+  readings: ClipboardPlus,
+  herdcheck: ScanEye,
   repair: Wrench,
   sanit: SprayCan,
   other: ClipboardCheck,
@@ -66,6 +65,7 @@ export const EVIDENCE_ICON: Record<EvidenceKind, LucideIcon> = {
   temp: Thermometer,
   tag: Tag,
   ok: Check,
+  trough: Soup,
 };
 
 /** Evidence kinds as the field app names them. */
@@ -92,21 +92,44 @@ export const EVIDENCE_LABEL: Record<EvidenceKind, string> = {
   get ok() {
     return t`Xác nhận`;
   },
+  get trough() {
+    return t`Máng`;
+  },
 };
 
+/** A feeding's trough as the worker saw it: Còn (feed left) or Hết (eaten up). */
+export const troughLabel = (value: unknown) =>
+  value === 'LEFT' ? t`Còn` : value === 'EMPTY' ? t`Hết` : String(value ?? '');
+
+/** Three choices for the owner: no review, a review, or a review checked against the stock or the records. */
 export const REVIEW_LABEL: Record<ReviewLevel, string> = {
   get auto() {
-    return t`Tự qua`;
+    return t`Không duyệt`;
   },
   get light() {
-    return t`Duyệt nhanh`;
+    return t`Có duyệt`;
   },
   get verify() {
-    return t`Đối soát`;
+    return t`Có đối soát`;
   },
   get strict() {
-    return t`Bắt buộc duyệt`;
+    return t`Có duyệt`;
   },
+};
+
+/** Work whose result is checked against the stock or the herd record: medicines given, cattle and feed taken in. */
+const RECONCILED = new Set(['vacc', 'deworm', 'intake', 'stockin']);
+/** Work that writes a cow out of the herd on acceptance: always reviewed. */
+const ALWAYS_REVIEWED = new Set(['sell', 'cull']);
+
+/** Given from a cow's case in Sổ bệnh only (culled there, treated by its protocol), never as new work. */
+export const CASE_ONLY: ReadonlySet<string> = new Set(['cull', 'treat']);
+
+/** The review choices of a task type; "Có duyệt" keeps a type's own strict level. */
+export const reviewChoices = (type: string, own: ReviewLevel | undefined): ReviewLevel[] => {
+  const reviewed: ReviewLevel = own === 'strict' ? 'strict' : 'light';
+  if (ALWAYS_REVIEWED.has(type)) return [reviewed];
+  return RECONCILED.has(type) ? ['auto', reviewed, 'verify'] : ['auto', reviewed];
 };
 
 /** A type's name and its group's colour, from the catalog. */
@@ -144,4 +167,25 @@ export const BLOCKED_LABEL: Record<string, string> = {
   get OTHER() {
     return t`Lý do khác`;
   },
+};
+
+/** "Chuồng B" from "Chuồng B - Bò tơ": the name a worker reads on the gate. */
+export const barnShort = (name: string | null | undefined) => (name ?? '').split(' - ')[0].trim();
+
+/**
+ * One wording for every move, whoever hands it out (as the server words a case walk-back or a field request):
+ * "Chuyển SC-26004 sang Chuồng B", and under it where from and why ("Từ Chuồng A · Phân đàn").
+ */
+export const moveTitle = (codes: string[], toBarn: string | null | undefined) => {
+  const cows =
+    codes.length <= 3 ? codes.join(', ') : `${codes.slice(0, 2).join(', ')} +${codes.length - 2}`;
+  const barn = barnShort(toBarn);
+  return t`Chuyển ${cows} sang ${barn}`;
+};
+
+export const moveFrom = (fromBarns: (string | null | undefined)[], why?: string | null) => {
+  const where = [...new Set(fromBarns.map(barnShort).filter(Boolean))].join(', ');
+  const reason = why?.trim() || null;
+  if (!where) return reason;
+  return reason ? t`Từ ${where} · ${reason}` : t`Từ ${where}`;
 };

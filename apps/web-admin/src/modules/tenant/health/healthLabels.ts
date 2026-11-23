@@ -4,6 +4,7 @@ import {
   CircleAlert,
   CircleCheck,
   CircleSlash,
+  ClipboardList,
   Eye,
   FolderOpen,
   HeartOff,
@@ -169,6 +170,14 @@ export const ENTRY: Record<string, Look> = {
     color: '#64748b',
     icon: FolderOpen,
   },
+  // "Cập nhật thông số" showing a sign of illness, in the book at once and waiting for the owner.
+  READINGS: {
+    get label() {
+      return t`Cập nhật thông số · chờ duyệt`;
+    },
+    color: '#dc2626',
+    icon: ClipboardList,
+  },
   REOPENED: {
     get label() {
       return t`Mở lại ca · tái phát`;
@@ -261,8 +270,11 @@ const diagnosisField = (c: CaseSummary) => ({
   initial: c.diagnosis,
 });
 
+/** Opening the readings a case waits on, in Duyệt kết quả. */
+export type CaseChoice = CaseAction | 'READINGS';
+
 /** What the owner may decide on a case, in the order of the buttons (the main one last). */
-export const actionsFor = (c: CaseSummary): DecisionAction<CaseAction>[] => {
+export const actionsFor = (c: CaseSummary): DecisionAction<CaseChoice>[] => {
   const notSick: DecisionAction<CaseAction> = {
     key: 'NOT_SICK',
     label: t`Không bệnh`,
@@ -300,13 +312,31 @@ export const actionsFor = (c: CaseSummary): DecisionAction<CaseAction>[] => {
     label: t`Tiêu huỷ`,
     icon: Ban,
     tone: 'plain',
+    // Only a cow of the case book is culled; dying is one of the reasons.
     note: {
       label: t`Vì sao tiêu huỷ?`,
-      placeholder: t`Ví dụ: điều trị 2 đợt không đỡ`,
+      placeholder: t`Ghi thêm, ví dụ: điều trị 2 đợt không đỡ`,
       required: true,
+      reasons: [
+        { label: t`Bò đã chết` },
+        { label: t`Bệnh nặng theo thú y` },
+        { label: t`Lý do khác`, needsText: true },
+      ],
     },
     confirm: t`Đóng ca: tiêu huỷ`,
   };
+  // Readings wait on the case: taking it up (Xử lý) accepts them; refusing them, or answering readings the worker
+  // held, is done on the readings.
+  if (c.awaiting) {
+    const readings: DecisionAction<CaseChoice> = {
+      key: 'READINGS',
+      label: t`Xem phiếu`,
+      icon: ClipboardList,
+      tone: 'plain',
+    };
+    const canHandle = !c.awaitingHeld && (c.status === 'SUSPECTED' || c.status === 'MONITORING');
+    return canHandle ? [readings, handle] : [readings];
+  }
   switch (c.status) {
     case 'SUSPECTED':
       return [notSick, handle];

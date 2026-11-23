@@ -66,7 +66,7 @@ export const runOutText = (item: StockItem, today: string) => {
 };
 
 // Units, one rule everywhere: feed is counted in kg (or in its pack, "bao 50 kg", with the kg beside it); a medicine
-// or vaccine in its own unit (ml, liều…). Plans give amounts a head ("kg/con", "ml/con"); stock, use and buying are
+// or vaccine in its own unit (ml, liều…). Plans give amounts a head ("bao/con", "ml/con"); stock, use and buying are
 // in the item's unit.
 
 /** "Thức ăn · tính bằng kg", "Thức ăn · bao 50 kg", "Thuốc, vắc-xin · tính bằng liều". */
@@ -95,7 +95,7 @@ type Consumer = StockItem['consumers'][number];
  */
 export const doseText = (item: StockItem, c: Consumer) => {
   if (c.perHead == null || c.heads == null) return null;
-  // Units are stored as "kg/con"; only the per-head word is shown in the reader's language.
+  // Units are stored as "bao/con"; only the per-head word is shown in the reader's language.
   const unit = (c.doseUnit ?? `${item.unit}/con`).replace(/\/con$/, `/${t`con`}`);
   const times = c.times && c.times > 1 ? t` × ${c.times} lần` : '';
   const each = c.times && c.times > 1 ? c.perHead / c.times : c.perHead;

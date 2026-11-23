@@ -9,6 +9,8 @@ import { closeDialog } from '@/components/ui/dialogActions';
 import { FieldLabel, Textarea } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { TextField } from '@/components/ui/TextField';
+import { Checkbox } from '@/components/ui/Checkbox';
+import { useSetPrice } from '@/hooks/queries/tenant/useFeedTypes';
 import { useBookMovement } from '@/hooks/queries/tenant/useInventory';
 import { Segmented } from '@/modules/tenant/barns/components/Segmented';
 import { qty } from '../inventoryLabels';
@@ -33,7 +35,8 @@ const errorText = (error: unknown) => {
 
 /**
  * Books one movement: a receipt ("Nhập kho", with its unit price) or an issue / loss ("Ghi xuất, hao hụt").
- * The quantity is in the item's own unit.
+ * The quantity is in the item's own unit. A receipt at a new price can also become the price feedings and treatments
+ * are costed at from now on (the item's reference price); records already made keep theirs.
  */
 export const MovementDialog: React.FC<{
   mode: Mode;
@@ -45,30 +48,45 @@ export const MovementDialog: React.FC<{
 }> = ({ mode, items, itemId: initialItem, quantity: initialQty, onClose }) => {
   const { t } = useLingui();
   const book = useBookMovement();
+  const setPrice = useSetPrice();
+  const [reprice, setReprice] = useState(true);
+  // Booked but the price not yet changed: a retry only sets the price, never books twice.
+  const [booked, setBooked] = useState(false);
   const [itemId, setItemId] = useState(initialItem ?? items[0]?.itemId ?? '');
   const [kind, setKind] = useState<OutKind>('ISSUE');
   const [amount, setAmount] = useState(initialQty != null ? String(initialQty) : '');
-  const [price, setPrice] = useState('');
+  const [price, setPriceText] = useState('');
   const [at, setAt] = useState(localNow);
   const [note, setNote] = useState('');
 
   const item = items.find((i) => i.itemId === itemId);
   const number = (v: string) => Number(v.replace(',', '.'));
-  const canSave = !!item && number(amount) > 0 && at !== '' && !book.isPending;
+  const canSave =
+    !!item && number(amount) > 0 && at !== '' && !book.isPending && !setPrice.isPending;
+  const newPrice =
+    mode === 'in' && item && price !== '' && number(price) !== item.referencePrice
+      ? number(price)
+      : null;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!canSave || !item) return;
     try {
-      await book.mutateAsync({
-        kind: item.kind,
-        itemId: item.itemId,
-        movement: mode === 'in' ? 'RECEIPT' : kind,
-        quantity: number(amount),
-        ...(mode === 'in' && price !== '' ? { unitPrice: number(price) } : {}),
-        occurredAt: `${at}:00`,
-        ...(note.trim() ? { note: note.trim() } : {}),
-      });
+      if (!booked) {
+        await book.mutateAsync({
+          kind: item.kind,
+          itemId: item.itemId,
+          movement: mode === 'in' ? 'RECEIPT' : kind,
+          quantity: number(amount),
+          ...(mode === 'in' && price !== '' ? { unitPrice: number(price) } : {}),
+          occurredAt: `${at}:00`,
+          ...(note.trim() ? { note: note.trim() } : {}),
+        });
+        setBooked(true);
+      }
+      if (newPrice != null && reprice) {
+        await setPrice.mutateAsync({ kind: item.kind, id: item.itemId, price: newPrice });
+      }
       onClose();
     } catch {
       // Shown in the footer from book.error.
@@ -91,16 +109,27 @@ export const MovementDialog: React.FC<{
       onSubmit={(e) => void submit(e)}
       footer={
         <div className="flex w-full items-center justify-end gap-2">
-          {book.error != null && (
+          {book.error != null && !booked && (
             <p role="alert" className="m-0 mr-auto text-xs font-semibold text-danger">
               {errorText(book.error)}
+            </p>
+          )}
+          {setPrice.error != null && booked && (
+            <p role="alert" className="m-0 mr-auto text-xs font-semibold text-danger">
+              {t`Đã nhập kho, nhưng chưa đổi được giá tính chi phí. Bấm lại để thử.`}
             </p>
           )}
           <Button variant="secondary" size="compact" onClick={closeDialog}>
             <Trans>Huỷ</Trans>
           </Button>
           <Button type="submit" variant="brand" size="compact" disabled={!canSave}>
-            {book.isPending ? t`Đang ghi…` : mode === 'in' ? t`Nhập kho` : t`Ghi sổ`}
+            {book.isPending || setPrice.isPending
+              ? t`Đang ghi…`
+              : booked
+                ? t`Đổi giá`
+                : mode === 'in'
+                  ? t`Nhập kho`
+                  : t`Ghi sổ`}
           </Button>
         </div>
       }
@@ -152,11 +181,19 @@ export const MovementDialog: React.FC<{
             label={t`Đơn giá (đ${item ? `/${item.unit}` : ''})`}
             inputMode="numeric"
             value={price}
-            onChange={(e) => setPrice(e.target.value.replace(/[^0-9]/g, ''))}
+            onChange={(e) => setPriceText(e.target.value.replace(/[^0-9]/g, ''))}
             placeholder={item ? String(item.referencePrice) : ''}
           />
         ) : (
           <span className="hidden sm:block" />
+        )}
+        {newPrice != null && item && (
+          <Checkbox
+            className="sm:col-span-2"
+            checked={reprice}
+            onChange={(e) => setReprice(e.target.checked)}
+            label={t`Tính chi phí từ nay theo giá này (đang tính ${(item.referencePrice ?? 0).toLocaleString('vi-VN')} đ/${item.unit})`}
+          />
         )}
         <TextField
           id="mv-at"

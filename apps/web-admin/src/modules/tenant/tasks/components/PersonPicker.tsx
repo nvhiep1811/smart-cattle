@@ -3,7 +3,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Sparkles } from 'lucide-react';
 import { glassSheetClass } from '@/components/ui/classes';
-import { clashOf, clock, freeOf, hm, windowOf, type Person } from '../dayModel';
+import { clashOf, clock, freeOf, windowOf, type Person } from '../dayModel';
+import { duration } from '../taskLabels';
 import { PersonMark } from './TeamFreePanel';
 
 /**
@@ -152,7 +153,7 @@ export const PersonPicker: React.FC<{
                     setAt(null);
                     onPick(p.id);
                   }}
-                  className="flex min-h-[48px] w-full cursor-pointer items-center gap-3 rounded-[10px] border-0 bg-transparent px-3 py-1.5 text-left hover:bg-white/12"
+                  className="flex min-h-[48px] w-full cursor-pointer items-center gap-3 rounded-[10px] border-0 bg-transparent px-3 py-1.5 text-left hover:bg-surface-sunken dark:hover:bg-white/12"
                 >
                   <PersonMark person={p} size={30} />
                   <span className="flex min-w-0 flex-1 flex-col">
@@ -171,9 +172,9 @@ export const PersonPicker: React.FC<{
                     <Sparkles className="h-4 w-4 shrink-0" aria-hidden />
                   )}
                   {win.from < win.to && (
-                    <strong className="shrink-0 text-[14px] tabular-nums" title={t`Còn trống`}>
-                      {hm(freeOf(p, win))}
-                    </strong>
+                    <span className="shrink-0 text-[13px] font-semibold text-ink-muted tabular-nums">
+                      {t`Rảnh ${duration(freeOf(p, win))}`}
+                    </span>
                   )}
                 </button>
               );

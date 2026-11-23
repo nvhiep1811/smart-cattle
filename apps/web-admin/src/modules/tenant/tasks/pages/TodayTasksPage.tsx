@@ -40,18 +40,25 @@ import {
   useAssignPlanItem,
   useCarryOver,
   useCatchUps,
+  useHandOutPlans,
   usePlanDay,
   useTaskSpecs,
   useTaskTypes,
+  useWorkLinks,
 } from '@/hooks/queries/tenant/useTaskPlan';
 import { useWorkers } from '@/hooks/queries/tenant/useWorkers';
 import { useFarmSession } from '@/hooks/useFarmSession';
 import { useReviewStates } from '@/hooks/queries/tenant/useTaskReviews';
 import { lotPalette } from '@/modules/tenant/barns/barnLabels';
+import { DAY_PLAN_TYPES } from '@/modules/tenant/lots/careCalendar';
 import { dayMonth, lotCode } from '@/modules/tenant/lots/lotLabels';
 import { LotSwitcher, OtherWorkInbox, type LotTab } from '../components/BandMenus';
 import { BlockedLine, CarryRow } from '../components/CarryRow';
+import { OffPlanRow } from '../components/OffPlanRow';
+import { DayPlanSheet } from '../components/DayPlanSheet';
 import { NewTaskSheet } from '../components/NewTaskSheet';
+import { SaleTicketSheet } from '../components/SaleTicketSheet';
+import { SaleMark } from '@/modules/tenant/lots/components/SaleMark';
 import { PeopleBoard } from '../components/PeopleBoard';
 import { PersonPicker } from '../components/PersonPicker';
 import { PersonMark, TeamFreePanel } from '../components/TeamFreePanel';
@@ -183,6 +190,11 @@ const ItemRow: React.FC<{
   const reviewLevel = REVIEW_LABEL[item.reviewLevel];
   const Icon = TYPE_ICON[item.taskType] ?? TYPE_ICON.other;
   const who = people.find((p) => p.id === item.assignedMembershipId);
+  // A lot's two keepers share the task: either does it, once.
+  const helpers = (item.helperMembershipIds ?? []).flatMap((id) => {
+    const p = people.find((x) => x.id === id);
+    return p ? [p] : [];
+  });
   const status = review ? STATUS[review] : item.status ? STATUS[item.status] : undefined;
   const from = minutesOf(item.time);
   const to = from + item.durationMinutes;
@@ -278,9 +290,19 @@ const ItemRow: React.FC<{
       {item.workTaskId ? (
         <span className="flex shrink-0 items-center gap-4">
           {who && (
-            <span className="flex items-center gap-2 text-[14px] font-semibold text-ink">
-              <PersonMark person={who} />
-              {who.short}
+            <span
+              className="flex items-center gap-2 text-[14px] font-semibold text-ink"
+              title={helpers.length ? t`Việc chung: ai làm cũng được, nộp một lần` : undefined}
+            >
+              <span className="flex -space-x-2">
+                <PersonMark person={who} />
+                {helpers.map((h) => (
+                  <span key={h.id} className="rounded-full ring-2 ring-surface">
+                    <PersonMark person={h} />
+                  </span>
+                ))}
+              </span>
+              {[who, ...helpers].map((p) => p.short).join(', ')}
             </span>
           )}
           {review && owner ? (
@@ -334,6 +356,8 @@ const TodayTasksPage: React.FC = () => {
   const today = isoOf(new Date());
   const [date, setDate] = useState(today);
   const { day, work } = usePlanDay(date);
+  // Opening the day hands the lots' plans out to their keepers a week ahead (nothing twice).
+  useHandOutPlans(today, owner && date === today);
   const types = useTaskTypes();
   const workers = useWorkers();
   const assign = useAssignPlanItem(date);
@@ -351,10 +375,15 @@ const TodayTasksPage: React.FC = () => {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, setPending] = useState<Set<string>>(new Set());
   const [bulk, setBulk] = useState<{ done: number; of: number } | null>(null);
-  const [giving, setGiving] = useState<{ workerId?: string; start?: number } | null>(null);
+  // Giao việc: for a person (at a free time), as a type; a lot's care opens the lot's day sheet (DayPlanSheet).
+  const [giving, setGiving] = useState<{ workerId?: string; start?: number; type?: string } | null>(
+    null,
+  );
   // Two ways to look at the day: by the lots' plans, or by person on one time axis ("?view=people").
   const [params, setParams] = useSearchParams();
   const byPeople = params.get('view') === 'people';
+  // "Giao việc cho con này" from a barn lands here with the cow (?cow=<id>) and opens Việc mới for it.
+  const forCow = owner ? params.get('cow') : null;
   const setView = (people: boolean) =>
     setParams(people ? { view: 'people' } : {}, { replace: true });
 
@@ -416,6 +445,22 @@ const TodayTasksPage: React.FC = () => {
     return date === today ? [...carried, ...stuck] : [];
   }, [carried, work.data, items, blockedOf, date, today]);
   const blockedIds = useMemo(() => new Set(blockedOf.keys()), [blockedOf]);
+  const excused = useMemo(
+    () =>
+      new Set((specs.data ?? []).flatMap((s) => (s.review.lateExcuseReason ? [s.workTaskId] : []))),
+    [specs.data],
+  );
+  // Past its time (not started by its start, not done by its end) and not excused yet: the owner may excuse it.
+  const lateOf = (t: WorkTask) => {
+    if (excused.has(t.id)) return false;
+    const at = t.status === 'PLANNED' ? t.scheduledAt : (t.dueAt ?? t.scheduledAt);
+    const day = at.slice(0, 10);
+    const minute = Number(at.slice(11, 13)) * 60 + Number(at.slice(14, 16));
+    return (
+      day < today ||
+      (day === today && minute < new Date().getHours() * 60 + new Date().getMinutes())
+    );
+  };
   const busyAs = (k: string) => (on: boolean) =>
     setPending((s) => {
       const n = new Set(s);
@@ -424,6 +469,36 @@ const TodayTasksPage: React.FC = () => {
       return n;
     });
   const errorAs = (k: string) => (message: string) => setErrors((e) => ({ ...e, [k]: message }));
+
+  const planTasks = useMemo(
+    () => new Set(items.flatMap((i) => (i.workTaskId ? [i.workTaskId] : []))),
+    [items],
+  );
+  const other = useMemo(
+    () =>
+      (work.data ?? [])
+        .filter((t) => !planTasks.has(t.id) && t.status !== 'CANCELLED')
+        .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt)),
+    [work.data, planTasks],
+  );
+  // Where the work off the plans belongs: a cow's ticket of a run is inside that run (not listed), work of a lot goes
+  // among that lot's day at its time, and only work of no lot stays in the inbox.
+  const links = useWorkLinks(useMemo(() => other.map((t) => t.id), [other]));
+  const linkOf = useMemo(
+    () => new Map((links.data ?? []).map((l) => [l.workTaskId, l])),
+    [links.data],
+  );
+  const { offByLot, offNoLot } = useMemo(() => {
+    const byLot = new Map<string, WorkTask[]>();
+    const none: WorkTask[] = [];
+    for (const task of other) {
+      const l = linkOf.get(task.id);
+      if (l?.partOfTaskId) continue;
+      if (l?.lotId) byLot.set(l.lotId, [...(byLot.get(l.lotId) ?? []), task]);
+      else none.push(task);
+    }
+    return { offByLot: byLot, offNoLot: none };
+  }, [other, linkOf]);
 
   // The lots of the day in time order of their first task, each with how much of it has a person.
   const lots = useMemo<LotTab[]>(() => {
@@ -448,10 +523,27 @@ const TodayTasksPage: React.FC = () => {
               tone: palette.get(i.productionBatchId)?.color[0] ?? '#b4532a',
               handed: 0,
               total: 0,
+              day: i.day,
+              lengthDays: i.lengthDays,
             });
       l.total += 1;
       if (i.workTaskId) l.handed += 1;
       out.set(i.productionBatchId, l);
+    }
+    // Work off the plan, handed out already, counts with its lot; a lot with only such work gets its own tab.
+    for (const [lotKey, tasks] of offByLot) {
+      const name = (herd.data?.lots ?? []).find((x) => x.id === lotKey)?.name ?? t`Lô`;
+      const l = out.get(lotKey) ?? {
+        id: lotKey,
+        name,
+        code: lotCode(name),
+        tone: palette.get(lotKey)?.color[0] ?? '#b4532a',
+        handed: 0,
+        total: 0,
+      };
+      l.total += tasks.length;
+      l.handed += tasks.length;
+      out.set(lotKey, l);
     }
     // Work left from the days before comes first: it is already late.
     const left: LotTab[] = attention.length
@@ -468,23 +560,11 @@ const TodayTasksPage: React.FC = () => {
         ]
       : [];
     return [...left, ...out.values()];
-  }, [items, palette, attention, t]);
+  }, [items, palette, attention, t, offByLot, herd.data]);
   // The lot in view: the one picked, else the first with work still to hand out.
   const current =
     lots.find((l) => l.id === lotId) ?? lots.find((l) => l.handed < l.total) ?? lots[0];
   const at = current ? lots.indexOf(current) : -1;
-
-  const planTasks = useMemo(
-    () => new Set(items.flatMap((i) => (i.workTaskId ? [i.workTaskId] : []))),
-    [items],
-  );
-  const other = useMemo(
-    () =>
-      (work.data ?? [])
-        .filter((t) => !planTasks.has(t.id) && t.status !== 'CANCELLED')
-        .sort((a, b) => a.scheduledAt.localeCompare(b.scheduledAt)),
-    [work.data, planTasks],
-  );
 
   const needle = query.trim().toLocaleLowerCase('vi');
   // Search and filter, the same in both views; the plan view shows the lot in view only.
@@ -503,6 +583,25 @@ const TodayTasksPage: React.FC = () => {
     ].some((s) => s.toLocaleLowerCase('vi').includes(needle));
   };
   const rows = items.filter((i) => (!current || i.productionBatchId === current.id) && matches(i));
+  // The lot's work off its plan, by the same search and filter (it is always handed out).
+  const offRows = (current ? (offByLot.get(current.id) ?? []) : []).filter((task) => {
+    if (show === 'open') return false;
+    if (show === 'handed' && task.status === 'COMPLETED') return false;
+    if (show === 'done' && task.status !== 'COMPLETED') return false;
+    if (!needle) return true;
+    const who = people.find((p) => p.id === task.assignedMembershipId)?.name ?? '';
+    return [task.title ?? '', task.description ?? '', who].some((x) =>
+      x.toLocaleLowerCase('vi').includes(needle),
+    );
+  });
+  const entries = [
+    ...rows.map((row) => ({ kind: 'plan' as const, row, min: minutesOf(row.time) })),
+    ...offRows.map((task) => ({
+      kind: 'off' as const,
+      task,
+      min: minutesOf((task.plannedStartsAt ?? task.scheduledAt).slice(11, 16)),
+    })),
+  ].sort((a, b) => a.min - b.min);
 
   const open = items.filter((i) => !i.workTaskId);
   const ready = open.filter(
@@ -592,8 +691,8 @@ const TodayTasksPage: React.FC = () => {
   const d = new Date(`${date}T00:00:00`);
   const dateText =
     `${date === today ? t`Hôm nay` : date === shift(today, 1) ? t`Ngày mai` : date === shift(today, -1) ? t`Hôm qua` : ''} ${weekday(d.getDay())}, ${dayMonth(date)}`.trim();
-  let lineAt = nowMin == null ? -1 : rows.findIndex((i) => minutesOf(i.time) > nowMin);
-  if (nowMin != null && lineAt < 0) lineAt = rows.length;
+  let lineAt = nowMin == null ? -1 : entries.findIndex((e) => e.min > nowMin);
+  if (nowMin != null && lineAt < 0) lineAt = entries.length;
   const nowLabel =
     nowMin != null ? t`Bây giờ ${pad(Math.floor(nowMin / 60))}:${pad(nowMin % 60)}` : '';
 
@@ -757,7 +856,7 @@ const TodayTasksPage: React.FC = () => {
                   </span>
                 </span>
                 <OtherWorkInbox
-                  tasks={other}
+                  tasks={offNoLot}
                   people={people}
                   owner={owner}
                   blocked={blockedIds}
@@ -792,7 +891,10 @@ const TodayTasksPage: React.FC = () => {
               >
                 <Ring handed={handed} total={items.length} />
                 {current ? (
-                  <LotSwitcher lots={lots} current={current} onPick={setLotId} />
+                  <>
+                    <LotSwitcher lots={lots} current={current} onPick={setLotId} />
+                    {owner && <SaleMark lotId={current.id} />}
+                  </>
                 ) : (
                   <span className="flex min-w-0 flex-1 flex-col">
                     <strong className="text-[17px] font-extrabold">
@@ -829,7 +931,7 @@ const TodayTasksPage: React.FC = () => {
                   </span>
                 )}
                 <OtherWorkInbox
-                  tasks={other}
+                  tasks={offNoLot}
                   people={people}
                   owner={owner}
                   blocked={blockedIds}
@@ -854,6 +956,7 @@ const TodayTasksPage: React.FC = () => {
                             people={people}
                             nowMin={nowMin}
                             fromPlan={!!planDayOf.get(t.id)}
+                            late={lateOf(t)}
                             missedOn={(() => {
                               const d = planDayOf.get(t.id);
                               return d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : null;
@@ -865,7 +968,7 @@ const TodayTasksPage: React.FC = () => {
                       />
                     ))}
                   </div>
-                ) : items.length === 0 ? (
+                ) : items.length === 0 && entries.length === 0 && !offByLot.size ? (
                   <div className="flex h-full items-center justify-center p-8">
                     <EmptyState
                       icon={<CalendarDays className="h-6 w-6" />}
@@ -873,14 +976,14 @@ const TodayTasksPage: React.FC = () => {
                       description={t`Việc hằng ngày của lô (Lịch chăm sóc) và của bò đang điều trị (phác đồ trong Sổ bệnh) hiện ở đây.`}
                     />
                   </div>
-                ) : rows.length === 0 ? (
+                ) : entries.length === 0 ? (
                   <p className="m-0 px-5 py-10 text-center text-sm text-ink-muted">
                     <Trans>Không có việc nào khớp trong lô này.</Trans>
                   </p>
                 ) : (
                   <div className="divide-y divide-line">
-                    {rows.map((i, n) => (
-                      <React.Fragment key={key(i)}>
+                    {entries.map((e, n) => (
+                      <React.Fragment key={e.kind === 'plan' ? key(e.row) : `off:${e.task.id}`}>
                         {n === lineAt && nowMin != null && (
                           <div
                             role="separator"
@@ -892,37 +995,67 @@ const TodayTasksPage: React.FC = () => {
                             </span>
                           </div>
                         )}
-                        <ItemRow
-                          item={i}
-                          catalog={types.data}
-                          people={people}
-                          owner={owner}
-                          nowMin={nowMin}
-                          primary={i.slot === nextOpen}
-                          busy={pending.has(key(i))}
-                          error={errors[key(i)] || undefined}
-                          onAssign={(m) => void handOut(i, m)}
-                          review={i.workTaskId ? reviews.get(i.workTaskId) : undefined}
-                          blocked={i.workTaskId ? blockedOf.get(i.workTaskId) : null}
-                          actions={(() => {
-                            const t = i.workTaskId ? workById.get(i.workTaskId) : undefined;
-                            if (!owner || !t || i.status === 'COMPLETED') return null;
-                            if (reviews.get(t.id) === 'SUBMITTED') return null;
-                            return (
-                              <WorkActions
-                                task={t}
-                                people={people}
-                                nowMin={nowMin}
-                                fromPlan
-                                onBusy={busyAs(key(i))}
-                                onError={errorAs(key(i))}
-                              />
-                            );
-                          })()}
-                        />
+                        {e.kind === 'off' ? (
+                          <OffPlanRow
+                            task={e.task}
+                            taskType={linkOf.get(e.task.id)?.taskType ?? null}
+                            catalog={types.data}
+                            person={people.find((p) => p.id === e.task.assignedMembershipId)}
+                            review={reviews.get(e.task.id)}
+                            blocked={blockedOf.get(e.task.id) ?? null}
+                            error={errors[`off:${e.task.id}`] || undefined}
+                            actions={
+                              owner &&
+                              e.task.status !== 'COMPLETED' &&
+                              reviews.get(e.task.id) !== 'SUBMITTED' ? (
+                                <WorkActions
+                                  task={e.task}
+                                  people={people}
+                                  nowMin={nowMin}
+                                  fromPlan={false}
+                                  late={lateOf(e.task)}
+                                  onBusy={busyAs(`off:${e.task.id}`)}
+                                  onError={errorAs(`off:${e.task.id}`)}
+                                />
+                              ) : null
+                            }
+                          />
+                        ) : (
+                          <ItemRow
+                            item={e.row}
+                            catalog={types.data}
+                            people={people}
+                            owner={owner}
+                            nowMin={nowMin}
+                            primary={e.row.slot === nextOpen}
+                            busy={pending.has(key(e.row))}
+                            error={errors[key(e.row)] || undefined}
+                            onAssign={(m) => void handOut(e.row, m)}
+                            review={e.row.workTaskId ? reviews.get(e.row.workTaskId) : undefined}
+                            blocked={e.row.workTaskId ? blockedOf.get(e.row.workTaskId) : null}
+                            actions={(() => {
+                              const t = e.row.workTaskId
+                                ? workById.get(e.row.workTaskId)
+                                : undefined;
+                              if (!owner || !t || e.row.status === 'COMPLETED') return null;
+                              if (reviews.get(t.id) === 'SUBMITTED') return null;
+                              return (
+                                <WorkActions
+                                  task={t}
+                                  people={people}
+                                  nowMin={nowMin}
+                                  fromPlan
+                                  late={lateOf(t)}
+                                  onBusy={busyAs(key(e.row))}
+                                  onError={errorAs(key(e.row))}
+                                />
+                              );
+                            })()}
+                          />
+                        )}
                       </React.Fragment>
                     ))}
-                    {lineAt === rows.length && nowMin != null && (
+                    {lineAt === entries.length && nowMin != null && (
                       <div
                         role="separator"
                         aria-label={nowLabel}
@@ -945,15 +1078,37 @@ const TodayTasksPage: React.FC = () => {
         )}
       </QueryState>
 
-      {giving && (
-        <NewTaskSheet
+      {giving && !forCow && giving.type === 'sell' ? (
+        // Xuất bán: a ticket of a lot's cows and its Cân & giao bò, at the buyer's time.
+        <SaleTicketSheet date={date} people={people} onClose={() => setGiving(null)} />
+      ) : giving && !forCow && DAY_PLAN_TYPES.has(giving.type ?? 'feed') ? (
+        // Giao việc mới opens as the calendar's sheet does (Cho ăn), its date locked to this day.
+        <DayPlanSheet
           date={date}
           nowMin={nowMin}
           people={people}
           workerId={giving.workerId}
-          start={giving.start}
+          type={giving.type ?? 'feed'}
+          onOther={(type) => setGiving({ ...giving, type })}
           onClose={() => setGiving(null)}
         />
+      ) : (
+        (giving || forCow) && (
+          <NewTaskSheet
+            date={date}
+            nowMin={nowMin}
+            people={people}
+            workerId={giving?.workerId}
+            start={giving?.start}
+            cattleIds={forCow ? [forCow] : undefined}
+            type={giving?.type}
+            onLotWork={forCow ? undefined : (type) => setGiving({ ...giving, type })}
+            onClose={() => {
+              setGiving(null);
+              if (forCow) setParams({}, { replace: true });
+            }}
+          />
+        )
       )}
     </section>
   );

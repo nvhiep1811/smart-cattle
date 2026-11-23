@@ -6,13 +6,13 @@ import { usePhotoUrl } from '@/hooks/queries/tenant/useTaskReviews';
 
 type File = StepPhotos['files'][number];
 
-const Thumb: React.FC<{ file: File; onOpen: (url: string) => void }> = ({ file, onOpen }) => {
+const Thumb: React.FC<{ file: File; cow?: string; onOpen: (url: string) => void }> = ({ file, cow, onOpen }) => {
   const { t } = useLingui();
   const { url, loading } = usePhotoUrl(file.downloadPath);
   return (
     <button
       type="button"
-      aria-label={t`Xem ảnh ${file.fileName}`}
+      aria-label={cow ? t`Xem ảnh ${cow}` : t`Xem ảnh ${file.fileName}`}
       disabled={!url}
       onClick={() => url && onOpen(url)}
       className="relative inline-flex h-[72px] w-24 shrink-0 cursor-zoom-in items-center justify-center overflow-hidden rounded-lg bg-surface-sunken disabled:cursor-default focus-visible:outline-2 focus-visible:outline-focus"
@@ -24,12 +24,17 @@ const Thumb: React.FC<{ file: File; onOpen: (url: string) => void }> = ({ file, 
       ) : (
         <ImageOff className="h-4 w-4 text-ink-muted" aria-hidden />
       )}
+      {cow && (
+        <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/70 to-transparent px-1.5 pb-1 pt-3 text-left text-[11.5px] font-semibold text-white tabular-nums">
+          {cow}
+        </span>
+      )}
     </button>
   );
 };
 
-/** The photos a worker took for one step, opened large on click. */
-export const StepPhotoStrip: React.FC<{ files: File[] }> = ({ files }) => {
+/** The photos a worker took for one step, opened large on click; on work done cow by cow each names its cow. */
+export const StepPhotoStrip: React.FC<{ files: File[]; cows?: Record<string, string> }> = ({ files, cows }) => {
   const { t } = useLingui();
   const [open, setOpen] = useState<string | null>(null);
   useEffect(() => {
@@ -43,7 +48,7 @@ export const StepPhotoStrip: React.FC<{ files: File[] }> = ({ files }) => {
     <>
       <div className="flex flex-wrap gap-2 px-4 pb-3 pl-[60px]">
         {files.map((f) => (
-          <Thumb key={f.id} file={f} onOpen={setOpen} />
+          <Thumb key={f.id} file={f} cow={cows?.[f.id]} onOpen={setOpen} />
         ))}
       </div>
       {open && (

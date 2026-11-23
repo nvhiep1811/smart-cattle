@@ -2,9 +2,9 @@ import { useLingui, Trans } from '@lingui/react/macro';
 import { t } from '@lingui/core/macro';
 import React from 'react';
 import { ExternalLink, Loader2 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ApiError } from '@/api/http';
-import type { CaseAction, CaseSummary, SimilarCase } from '@/api/tenant/healthCases';
+import type { CaseSummary, SimilarCase } from '@/api/tenant/healthCases';
 import { glassIconButtonClass } from '@/components/ui/classes';
 import { DecisionBar } from '@/components/ui/DecisionBar';
 import { IosRow, IosSection } from '@/components/ui/IosPanel';
@@ -19,13 +19,16 @@ import {
   SOURCE,
   actionsFor,
   clockFor,
+  type CaseChoice,
   dayMonth,
   lookOf,
   temperatureText,
 } from '../healthLabels';
 import { CasePlanSection } from './CasePlanSection';
+import { CaseCullSection } from './CaseCullSection';
 import { CaseReturnSection } from './CaseReturnSection';
 import { ReportPhotos } from './ReportPhotos';
+import { ReadingsReview } from '@/modules/tenant/approvals/components/ReadingsReview';
 import { SimilarCases } from './SimilarCases';
 
 const failText = (e: unknown) =>
@@ -74,14 +77,17 @@ export const CasePanel: React.FC<{
         ? t`Đóng ${whenOf(c.closedAt, today)}${c.closeNote ? ` · ${c.closeNote}` : ''}`
         : t`${clock.text} · mở ${whenOf(c.openedAt, today)}`;
 
-  const onDecide = (action: CaseAction, input: { note: string | null; field: string | null }) =>
-    decide.mutate(
-      {
-        id: item.id,
-        body: { action, note: input.note, diagnosis: input.field, expectedVersion: c.version },
-      },
-      { onSuccess: (d) => onDecided(d.summary) },
-    );
+  const navigate = useNavigate();
+  const onDecide = (action: CaseChoice, input: { note: string | null; field: string | null }) =>
+    action === 'READINGS'
+      ? navigate(`/app/approvals?id=${c.awaitingTaskId}`)
+      : decide.mutate(
+          {
+            id: item.id,
+            body: { action, note: input.note, diagnosis: input.field, expectedVersion: c.version },
+          },
+          { onSuccess: (d) => onDecided(d.summary) },
+        );
 
   return (
     <>
@@ -120,6 +126,11 @@ export const CasePanel: React.FC<{
             clock.tone.includes('danger') ? 'var(--color-danger)' : 'var(--color-ink-muted)'
           }
         />
+
+        {/* The case's readings whole, newest first: what was measured and seen, and the skin set. */}
+        {(detail.data?.readings ?? []).map((id) => (
+          <ReadingsReview key={id} taskId={id} inCase />
+        ))}
 
         <IosSection title={t`Thông tin`}>
           <IosRow label={t`Mức độ`}>
@@ -175,6 +186,9 @@ export const CasePanel: React.FC<{
         </IosSection>
 
         {goesBack && <CaseReturnSection item={c} today={today} />}
+        {c.status === 'CLOSED' && c.outcome === 'CULLED' && (
+          <CaseCullSection item={c} today={today} />
+        )}
 
         <CasePlanSection item={c} today={today} />
 
@@ -259,7 +273,7 @@ export const CasePanel: React.FC<{
       {c.status !== 'CLOSED' && (
         <DecisionBar
           key={c.version}
-          actions={actionsFor(item)}
+          actions={actionsFor(c)}
           pending={decide.isPending}
           error={decide.isError ? failText(decide.error) : null}
           onDecide={onDecide}

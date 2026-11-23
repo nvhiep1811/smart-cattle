@@ -17,15 +17,20 @@ import {
 } from '../inventoryLabels';
 
 const COLS =
-  'grid grid-cols-[minmax(0,1.6fr)_minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] items-center gap-4 px-5';
+  'grid grid-cols-[minmax(0,1.6fr)_minmax(0,0.9fr)_minmax(0,0.6fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] items-center gap-4 px-5';
 
-/** Design: Kho · Tồn kho. One row per item: stock, daily use, when it runs out, what to buy. */
+/**
+ * Design: Kho · Tồn kho. One row per item: stock, a drug's withdrawal days (phân rã thuốc), daily use, when it runs
+ * out, what to buy.
+ */
 export const InventoryTable: React.FC<{
   items: StockItem[];
+  /** Drug id → withdrawal days; feed rows show "—". */
+  withdrawal: ReadonlyMap<string, number>;
   today: string;
   selectedId: string | null;
   onSelect: (id: string) => void;
-}> = ({ items, today, selectedId, onSelect }) => {
+}> = ({ items, withdrawal, today, selectedId, onSelect }) => {
   const { t } = useLingui();
   return (
     <div role="table" aria-label={t`Tồn kho`} className="min-w-0">
@@ -38,6 +43,9 @@ export const InventoryTable: React.FC<{
         </span>
         <span role="columnheader">
           <Trans>Tồn kho</Trans>
+        </span>
+        <span role="columnheader">
+          <Trans>Phân rã</Trans>
         </span>
         <span role="columnheader">
           <Trans>Đang dùng</Trans>
@@ -54,6 +62,7 @@ export const InventoryTable: React.FC<{
         const tip = suggestion(item, today);
         const on = item.itemId === selectedId;
         const Icon = item.kind === 'FEED' ? Package : Syringe;
+        const days = item.kind === 'MEDICATION' ? withdrawal.get(item.itemId) : undefined;
         return (
           <button
             key={item.itemId}
@@ -90,6 +99,9 @@ export const InventoryTable: React.FC<{
                     {qty(item.onHand * item.kgPerUnit, 0)} kg
                   </span>
                 )}
+            </span>
+            <span role="cell" className="text-[14px] tabular-nums">
+              {days != null ? t`${days} ngày` : '—'}
             </span>
             <span role="cell" className="flex min-w-0 flex-col">
               <span className="text-[14px] tabular-nums">{usageText(item, today)}</span>

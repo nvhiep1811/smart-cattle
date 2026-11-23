@@ -135,7 +135,7 @@ export const PlanShortageMenu: React.FC<{ lotId: string }> = ({ lotId }) => {
                     >
                       <span
                         aria-hidden
-                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-white/55 dark:bg-white/10 ${lacking ? 'text-[#d70015] dark:text-[#ff6961]' : 'text-brand-ink'}`}
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-surface-sunken dark:bg-white/10 ${lacking ? 'text-[#d70015] dark:text-[#ff6961]' : 'text-brand-ink'}`}
                       >
                         <Icon className="h-[18px] w-[18px]" />
                       </span>

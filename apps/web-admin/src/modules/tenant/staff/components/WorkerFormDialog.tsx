@@ -224,7 +224,11 @@ const Steps: React.FC<{ step: 1 | 2 }> = ({ step }) => {
                     : 'border border-white/45 text-white/75'
                 }`}
               >
-                <Icon className="h-4 w-4" aria-hidden />
+                {/* On the white disc the icon keeps its green, even inside the night glass that whitens all text. */}
+                <Icon
+                  className={`h-4 w-4 ${current || done ? '[&&]:text-brand-ink! [&&_*]:text-brand-ink!' : ''}`}
+                  aria-hidden
+                />
               </span>
               {s.label}
             </li>

@@ -1,6 +1,16 @@
 import { useLingui } from '@lingui/react/macro';
 import React, { useState } from 'react';
-import { Lock, LockOpen, LogOut, PenLine, QrCode, RotateCcw, Smartphone, User } from 'lucide-react';
+import {
+  KeyRound,
+  Lock,
+  LockOpen,
+  LogOut,
+  PenLine,
+  QrCode,
+  RotateCcw,
+  Smartphone,
+  User,
+} from 'lucide-react';
 import type { Worker } from '@/api/tenant/workers';
 import {
   useRehireWorker,
@@ -9,12 +19,12 @@ import {
 } from '@/hooks/queries/tenant/useWorkers';
 import { nameOf } from '../staffLabels';
 import { OffboardDialog } from './OffboardDialog';
-import { ActivationDialog, ConfirmDialog } from './StaffDialogs';
+import { ActivationDialog, ConfirmDialog, ResetCodeDialog } from './StaffDialogs';
 import { WorkerFormDialog } from './WorkerFormDialog';
 import type { MenuItem } from './WorkerRowMenu';
 
 export type WorkerAction =
-  'edit' | 'activate' | 'offboard' | 'suspend' | 'restore' | 'rehire' | 'signout';
+  'edit' | 'activate' | 'resetPassword' | 'offboard' | 'suspend' | 'restore' | 'rehire' | 'signout';
 
 /**
  * One place for every worker action: the "…" menu items and the dialog each one opens. `onDone` hears what a
@@ -36,6 +46,11 @@ export const useWorkerActions = (onOffboarded?: () => void, onDone?: (text: stri
     if (w.state === 'INVITED' || w.state === 'INVITE_EXPIRED')
       items.push({ label: t`Mã kích hoạt`, icon: QrCode, onSelect: () => open('activate', w) });
     if (w.state === 'ACTIVE') {
+      items.push({
+        label: t`Mã đặt lại mật khẩu`,
+        icon: KeyRound,
+        onSelect: () => open('resetPassword', w),
+      });
       items.push({
         label: t`Đăng xuất điện thoại`,
         icon: Smartphone,
@@ -77,6 +92,9 @@ export const useWorkerActions = (onOffboarded?: () => void, onDone?: (text: stri
         break;
       case 'activate':
         node = <ActivationDialog worker={w} onClose={close} />;
+        break;
+      case 'resetPassword':
+        node = <ResetCodeDialog worker={w} onClose={close} />;
         break;
       case 'offboard':
         node = (

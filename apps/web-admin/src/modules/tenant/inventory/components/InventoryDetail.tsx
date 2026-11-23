@@ -66,6 +66,12 @@ const Forecast: React.FC<{ item: StockItem; today: string }> = ({ item, today })
 };
 
 /** One "label … value" line of a grouped section. */
+/** A unit price in full: "312.500 đ". */
+const price = (n: number) => {
+  const v = Math.round(n).toLocaleString('vi-VN');
+  return t`${v} đ`;
+};
+
 const Line: React.FC<{ label: string; children: React.ReactNode; sub?: React.ReactNode }> = ({
   label,
   children,
@@ -89,8 +95,14 @@ export const InventoryDetail: React.FC<{
   item: StockItem;
   today: string;
   owner: boolean;
+  /** A drug's withdrawal days (phân rã thuốc); undefined for feed or while loading. */
+  withdrawalDays?: number;
+  /** Opens the drug's form; only for a drug. */
+  onEditMedication?: () => void;
+  /** Opens the item's form at its price (the feed's or the drug's). */
+  onEditPrice?: () => void;
   onReceive: (quantity?: number) => void;
-}> = ({ item, today, owner, onReceive }) => {
+}> = ({ item, today, owner, withdrawalDays, onEditMedication, onEditPrice, onReceive }) => {
   const { t } = useLingui();
   const u = urgency(item, today);
   const tip = suggestion(item, today);
@@ -108,6 +120,11 @@ export const InventoryDetail: React.FC<{
   const left = item.runsOutOn ? daysBetween(today, item.runsOutOn) : null;
   const alarm = u === 'out' || u === 'soon' || (item.toBuy ?? 0) > 0;
   const Icon = item.kind === 'FEED' ? Package : Syringe;
+  // The newest receipt with a price (the book is newest first).
+  const lastPrice =
+    moves.data?.items.find((m) => m.movement === 'RECEIPT' && m.unitPrice != null)?.unitPrice ??
+    null;
+  const lastText = lastPrice != null ? price(lastPrice) : '';
 
   return (
     <>
@@ -130,6 +147,48 @@ export const InventoryDetail: React.FC<{
 
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-4 pt-4">
         <IosSection title="Kho">
+          {/* The price one unit is costed at: a feeding or a treatment copies it when recorded (lot costs, FCR page). */}
+          <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+            <span className="text-[14px] text-ink-muted">{t`Giá tính chi phí`}</span>
+            <span className="flex items-center gap-3">
+              <span className="flex flex-col items-end">
+                <strong className="text-[15px] text-ink tabular-nums">
+                  {item.referencePrice != null ? `${price(item.referencePrice)}/${item.unit}` : '—'}
+                </strong>
+                {lastPrice != null && lastPrice !== item.referencePrice && (
+                  <span className="text-[12px] text-warning tabular-nums">
+                    {t`lần nhập cuối ${lastText}`}
+                  </span>
+                )}
+              </span>
+              {owner && onEditPrice && (
+                <button
+                  type="button"
+                  onClick={onEditPrice}
+                  className="cursor-pointer border-0 bg-transparent p-0 text-[14px] font-semibold text-brand-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                >
+                  {t`Sửa`}
+                </button>
+              )}
+            </span>
+          </div>
+          {item.kind === 'MEDICATION' && withdrawalDays != null && (
+            <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+              <span className="text-[14px] text-ink-muted">{t`Phân rã thuốc`}</span>
+              <span className="flex items-center gap-3">
+                <strong className="text-[15px] text-ink tabular-nums">{t`${withdrawalDays} ngày`}</strong>
+                {owner && onEditMedication && (
+                  <button
+                    type="button"
+                    onClick={onEditMedication}
+                    className="cursor-pointer border-0 bg-transparent p-0 text-[14px] font-semibold text-brand-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                  >
+                    {t`Sửa`}
+                  </button>
+                )}
+              </span>
+            </div>
+          )}
           <Line label={t`Còn`}>
             {item.onHand != null ? amount(item, item.onHand) : t`Chưa có số tồn`}
           </Line>

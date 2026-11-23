@@ -1,4 +1,5 @@
 import { useLingui, Trans } from '@lingui/react/macro';
+import { InventoryTabs } from '../components/InventoryTabs';
 import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Layers, Minus, Package, Plus, Syringe } from 'lucide-react';
@@ -8,11 +9,16 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { FilterMenu } from '@/components/ui/FilterMenu';
 import { GlassToolbar } from '@/components/ui/GlassToolbar';
 import { QueryState } from '@/components/ui/QueryState';
+import type { StockItem } from '@/api/tenant/inventory';
 import { useInventory } from '@/hooks/queries/tenant/useInventory';
+import { useMedicationDays, useMedications } from '@/hooks/queries/tenant/useMedications';
+import type { Medication } from '@/api/tenant/medications';
 import { useFarmSession } from '@/hooks/useFarmSession';
 import { CarePanelHeader } from '@/modules/tenant/lots/components/CareDayPanel';
+import { FeedTypeDialog } from '../components/FeedTypeDialog';
 import { InventoryDetail } from '../components/InventoryDetail';
 import { InventoryTable } from '../components/InventoryTable';
+import { MedicationDialog } from '../components/MedicationDialog';
 import { MovementDialog } from '../components/MovementDialog';
 import { StockInbox } from '../components/StockInbox';
 import { suggestion } from '../inventoryLabels';
@@ -48,6 +54,12 @@ const InventoryPage: React.FC = () => {
     const receive = Number(params.get('receive'));
     return item && receive > 0 ? { mode: 'in', itemId: item, quantity: receive } : null;
   });
+  // Thêm / sửa thuốc: the drug being edited, or {} for a new one.
+  const [drug, setDrug] = useState<{ medication?: Medication } | null>(null);
+  // Thêm / sửa thức ăn: the feed being edited, or {} for a new one.
+  const [feed, setFeed] = useState<{ item?: StockItem } | null>(null);
+  const drugs = useMedications(owner);
+  const withdrawal = useMedicationDays(owner);
   const today = localToday();
 
   const items = stock.data ?? [];
@@ -84,6 +96,7 @@ const InventoryPage: React.FC = () => {
   return (
     <section aria-label="Kho" className="relative isolate flex h-full min-h-0 flex-col bg-ground">
       <h1 className="sr-only">Kho</h1>
+      <InventoryTabs />
       <div
         aria-hidden
         className={`${glassBackdropClass} pointer-events-none absolute inset-x-0 top-0 -z-10 h-[420px]`}
@@ -122,6 +135,24 @@ const InventoryPage: React.FC = () => {
         }
         actions={
           <>
+            <Button
+              type="button"
+              variant="secondary"
+              size="compact"
+              onClick={() => setFeed({})}
+              icon={<Package className="h-4 w-4" strokeWidth={2.2} aria-hidden />}
+            >
+              <Trans>Thêm thức ăn</Trans>
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="compact"
+              onClick={() => setDrug({})}
+              icon={<Syringe className="h-4 w-4" strokeWidth={2.2} aria-hidden />}
+            >
+              <Trans>Thêm thuốc</Trans>
+            </Button>
             <Button
               type="button"
               variant="secondary"
@@ -187,6 +218,7 @@ const InventoryPage: React.FC = () => {
                 <div>
                   <InventoryTable
                     items={shown}
+                    withdrawal={withdrawal}
                     today={today}
                     selectedId={current?.itemId ?? null}
                     onSelect={setSelected}
@@ -214,6 +246,23 @@ const InventoryPage: React.FC = () => {
                 item={current}
                 today={today}
                 owner={owner}
+                withdrawalDays={withdrawal.get(current.itemId)}
+                onEditMedication={
+                  current.kind === 'MEDICATION'
+                    ? () => {
+                        const medication = drugs.data?.find((m) => m.id === current.itemId);
+                        if (medication) setDrug({ medication });
+                      }
+                    : undefined
+                }
+                onEditPrice={() => {
+                  if (current.kind === 'FEED') {
+                    setFeed({ item: current });
+                    return;
+                  }
+                  const medication = drugs.data?.find((m) => m.id === current.itemId);
+                  if (medication) setDrug({ medication });
+                }}
                 onReceive={(quantity) =>
                   setDialog({ mode: 'in', itemId: current.itemId, quantity })
                 }
@@ -222,6 +271,22 @@ const InventoryPage: React.FC = () => {
           )}
         </div>
       </QueryState>
+
+      {drug && (
+        <MedicationDialog
+          key={drug.medication?.id ?? 'new'}
+          medication={drug.medication}
+          onClose={() => setDrug(null)}
+        />
+      )}
+
+      {feed && (
+        <FeedTypeDialog
+          key={feed.item?.itemId ?? 'new'}
+          item={feed.item}
+          onClose={() => setFeed(null)}
+        />
+      )}
 
       {dialog && items.length > 0 && (
         <MovementDialog

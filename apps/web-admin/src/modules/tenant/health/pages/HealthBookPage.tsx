@@ -16,6 +16,7 @@ import { localNow, whenOf } from '@/modules/tenant/approvals/reviewLabels';
 import { CarePanelHeader } from '@/modules/tenant/lots/components/CareDayPanel';
 import { CasePanel } from '../components/CasePanel';
 import { OUTCOME, STATUS, clockFor, dayMonth, lookOf, temperatureText } from '../healthLabels';
+import { glowRipple, glowValue } from '@/components/ui/waitingGlow';
 
 // Design: "SmartCattle Cổng trang trại" · DiseaseLog (Sổ bệnh, simplified v190) rebuilt as a queue board like Duyệt
 // kết quả: find and filter by barn in the glass toolbar, the cases grouped by where they stand on the left, the
@@ -304,11 +305,12 @@ const CaseRow: React.FC<{ c: CaseSummary; now: string; today: string }> = ({ c, 
   return (
     <>
       <span className="flex min-w-0 items-center gap-3">
+        {/* Opened by urgent readings the owner has not reviewed yet: the tile blinks until they are. */}
         <span
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px]"
+          className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] ${c.awaiting ? glowRipple : ''}`}
           style={{
-            color: look.color,
-            background: `color-mix(in srgb, ${look.color} 13%, var(--color-surface))`,
+            color: c.awaiting ? 'var(--color-danger)' : look.color,
+            background: `color-mix(in srgb, ${c.awaiting ? 'var(--color-danger)' : look.color} 13%, var(--color-surface))`,
           }}
         >
           <look.icon className="h-[18px] w-[18px]" aria-hidden />
@@ -316,6 +318,11 @@ const CaseRow: React.FC<{ c: CaseSummary; now: string; today: string }> = ({ c, 
         <span className="flex min-w-0 flex-col">
           <span className="flex min-w-0 items-center gap-1.5">
             <span className="truncate text-[15px] font-bold text-ink">{c.cattleCode}</span>
+            {c.awaiting && (
+              <Tag tone="bg-danger/10 text-danger">
+                <Trans>Chờ duyệt phiếu</Trans>
+              </Tag>
+            )}
             {c.isolated && (
               <Tag tone="bg-[#0369a1]/10 text-[#0369a1] dark:text-[#7dd3fc]">
                 <Trans>Cách ly</Trans>
@@ -354,7 +361,7 @@ const CaseRow: React.FC<{ c: CaseSummary; now: string; today: string }> = ({ c, 
         )}
       </span>
       <span
-        className={`hidden text-[14px] tabular-nums md:block ${(c.lastTemperature ?? 0) >= 39.5 ? 'font-bold text-danger' : 'text-ink'}`}
+        className={`hidden text-[14px] tabular-nums md:block ${c.awaiting ? glowValue : (c.lastTemperature ?? 0) >= 39.5 ? 'font-bold text-danger' : 'text-ink'}`}
       >
         {temp ?? '—'}
       </span>

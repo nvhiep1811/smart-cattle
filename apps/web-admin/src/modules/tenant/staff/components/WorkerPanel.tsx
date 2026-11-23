@@ -20,6 +20,7 @@ import {
   RefreshCw,
   RefreshCwOff,
   RotateCcw,
+  KeyRound,
   Smartphone,
   Trophy,
   Warehouse,
@@ -401,6 +402,12 @@ export const WorkerPanel: React.FC<{
           )}
           {w.state === 'ACTIVE' && (
             <>
+              <Step
+                icon={KeyRound}
+                color="#d97706"
+                label={t`Mã đặt lại mật khẩu`}
+                onClick={() => onAction('resetPassword')}
+              />
               {devices > 0 && (
                 <Step
                   icon={Smartphone}

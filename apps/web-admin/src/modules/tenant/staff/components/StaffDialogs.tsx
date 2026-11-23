@@ -3,10 +3,15 @@ import React, { useRef, useState } from 'react';
 import { Dialog } from '@/components/ui/Dialog';
 import { closeDialog } from '@/components/ui/dialogActions';
 import { Button } from '@/components/ui/Button';
-import { Check, Mail, MailCheck, Printer, QrCode, RotateCw } from 'lucide-react';
+import { Check, Copy, KeyRound, Mail, MailCheck, Printer, QrCode, RotateCw } from 'lucide-react';
 import { ApiError } from '@/api/http';
-import type { ActivationCode, Worker } from '@/api/tenant/workers';
-import { useIssueActivationCode, useResendInvitation } from '@/hooks/queries/tenant/useWorkers';
+import type { ActivationCode, PasswordResetCode, Worker } from '@/api/tenant/workers';
+import {
+  useIssueActivationCode,
+  useIssuePasswordResetCode,
+  useResendInvitation,
+} from '@/hooks/queries/tenant/useWorkers';
+import { useLanguage } from '@/hooks/useLanguage';
 import { nameOf } from '../staffLabels';
 import { ActivationPanel, type ActivationPanelHandle } from './ActivationPanel';
 
@@ -226,6 +231,112 @@ export const ActivationDialog: React.FC<{ worker: Worker; onClose: () => void }>
             </span>
           </span>
         </div>
+      )}
+    </Dialog>
+  );
+};
+
+/**
+ * A worker who forgot their password: the owner makes a one-time code (24 hours) and reads or shows it to them; they
+ * open the field app, "Quên mật khẩu?", and enter it with a new password. A new code voids the previous one, and the
+ * reset signs them out everywhere. An account shared with another farm is refused: that worker resets by email.
+ */
+export const ResetCodeDialog: React.FC<{ worker: Worker; onClose: () => void }> = ({
+  worker,
+  onClose,
+}) => {
+  const { t } = useLingui();
+  const { format } = useLanguage();
+  const issue = useIssuePasswordResetCode();
+  const [code, setCode] = useState<PasswordResetCode | null>(null);
+  const [copied, setCopied] = useState(false);
+  const name = nameOf(worker);
+  const error = !issue.error
+    ? null
+    : issue.error instanceof ApiError && issue.error.status === 429
+      ? t`Đã tạo nhiều lần, thử lại sau 15 phút.`
+      : issue.error instanceof ApiError && issue.error.status === 409
+        ? t`${name} còn làm ở trang trại khác nên không cấp mã ở đây được. Nhân viên tự đặt lại qua email (Quên mật khẩu? → Nhận liên kết qua email).`
+        : t`Không tạo được mã. Thử lại sau.`;
+
+  const make = async () => {
+    setCopied(false);
+    try {
+      setCode(await issue.mutateAsync(worker.id));
+    } catch {
+      // Shown from issue.error.
+    }
+  };
+
+  const copy = async () => {
+    if (!code) return;
+    try {
+      await navigator.clipboard.writeText(code.code);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  return (
+    <Dialog
+      title={t`Đặt lại mật khẩu`}
+      size="sm"
+      onClose={onClose}
+      footer={
+        <>
+          {error && (
+            <p role="alert" className="m-0 min-w-0 flex-1 text-[13px] font-semibold text-danger">
+              {error}
+            </p>
+          )}
+          <span className="flex-1" />
+          <Button variant="secondary" size="compact" onClick={closeDialog}>
+            {code ? t`Xong` : t`Huỷ`}
+          </Button>
+          <Button
+            variant="brand"
+            size="compact"
+            disabled={issue.isPending}
+            onClick={() => void make()}
+          >
+            {code ? (
+              <RotateCw className="h-4 w-4" aria-hidden />
+            ) : (
+              <KeyRound className="h-4 w-4" aria-hidden />
+            )}
+            {code ? t`Mã mới` : t`Tạo mã`}
+          </Button>
+        </>
+      }
+    >
+      {code ? (
+        <div className="flex flex-col items-center gap-3 text-center">
+          <span className="text-[13px] text-ink-muted">{t`Mã đặt lại mật khẩu của ${name}`}</span>
+          <button
+            type="button"
+            onClick={() => void copy()}
+            title={t`Chép mã`}
+            className="flex cursor-pointer items-center gap-3 rounded-xl border border-line bg-surface-sunken px-5 py-3 font-mono text-[28px] font-bold tracking-[.12em] text-ink"
+          >
+            {code.code}
+            {copied ? (
+              <Check className="h-5 w-5 text-brand-ink" aria-label={t`Đã chép`} />
+            ) : (
+              <Copy className="h-5 w-5 text-ink-muted" aria-hidden />
+            )}
+          </button>
+          <span className="text-[13px] text-ink-muted">
+            {t`Dùng một lần, hết hạn lúc ${format.date(code.expiresAt, 'dateTime')}.`}
+          </span>
+          <p className="m-0 text-[14px] leading-[21px] text-ink">
+            {t`Nhân viên mở app SmartCattle → Quên mật khẩu? → nhập mã này và mật khẩu mới. Mọi điện thoại đang đăng nhập sẽ bị đăng xuất.`}
+          </p>
+        </div>
+      ) : (
+        <p className="m-0 text-[14px] leading-[21px] text-ink">
+          {t`Tạo một mã dùng một lần để ${name} tự đặt mật khẩu mới trên app. Mã trước đó (nếu có) sẽ hết hiệu lực.`}
+        </p>
       )}
     </Dialog>
   );

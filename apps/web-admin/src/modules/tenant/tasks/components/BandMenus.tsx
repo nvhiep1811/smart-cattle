@@ -23,6 +23,9 @@ export interface LotTab {
   total: number;
   /** Drawn in the tile instead of the code (the treated cows' tab). */
   icon?: React.ReactNode;
+  /** A lot's day of its plan on the date in view (1 on its start date), of its length. */
+  day?: number;
+  lengthDays?: number;
 }
 
 /**
@@ -40,6 +43,11 @@ export const LotSwitcher: React.FC<{
   const [query, setQuery] = useState('');
   const needle = query.trim().toLocaleLowerCase('vi');
   const shown = lots.filter((l) => !needle || l.name.toLocaleLowerCase('vi').includes(needle));
+  const dayOf = (l: LotTab) => {
+    const day = l.day;
+    const len = l.lengthDays;
+    return t`Ngày ${day}/${len}`;
+  };
   return (
     <details ref={ref} onToggle={onToggle} className="relative mr-auto min-w-0">
       <summary
@@ -54,7 +62,11 @@ export const LotSwitcher: React.FC<{
           {current.icon ?? current.code}
         </span>
         <strong className="min-w-0 truncate text-[15px] font-bold">{current.name}</strong>
-        {/* The ring beside it already counts the lot's day. */}
+        {current.day != null && (
+          <span className="shrink-0 text-[14px] font-semibold text-white/85 tabular-nums">
+            {dayOf(current)}
+          </span>
+        )}
         <ChevronsUpDown className="h-4 w-4 shrink-0 text-white/80" aria-hidden />
       </summary>
       {open && (
@@ -64,14 +76,14 @@ export const LotSwitcher: React.FC<{
           className={`${glassSheetClass} ${sheetAt} left-0 w-[min(320px,calc(100vw-48px))] p-1.5`}
         >
           {lots.length > 5 && (
-            <label className="mx-1.5 mb-1 mt-1 flex h-9 items-center gap-2 rounded-[10px] bg-white/10 px-3">
+            <label className="mx-1.5 mb-1 mt-1 flex h-9 items-center gap-2 rounded-[10px] bg-surface-sunken px-3 dark:bg-white/10">
               <Search className="h-4 w-4 shrink-0" aria-hidden />
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={t`Tìm lô trong ${lots.length} lô`}
                 aria-label={t`Tìm lô`}
-                className="min-w-0 flex-1 border-0 bg-transparent text-[13.5px] outline-none placeholder:text-white/55"
+                className="min-w-0 flex-1 border-0 bg-transparent text-[13.5px] outline-none placeholder:text-ink-placeholder dark:placeholder:text-white/55"
               />
             </label>
           )}
@@ -85,7 +97,7 @@ export const LotSwitcher: React.FC<{
                 onPick(l.id);
                 close();
               }}
-              className="flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-[10px] border-0 bg-transparent px-2.5 py-1 text-left hover:bg-white/12"
+              className="flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-[10px] border-0 bg-transparent px-2.5 py-1 text-left hover:bg-surface-sunken dark:hover:bg-white/12"
             >
               <span
                 aria-hidden
@@ -95,10 +107,17 @@ export const LotSwitcher: React.FC<{
                 {l.icon ?? l.code}
               </span>
               <span className="flex min-w-0 flex-1 flex-col gap-1">
-                <span className="truncate text-[14px] font-semibold">{l.name}</span>
-                <span className="block h-[3px] overflow-hidden rounded-full bg-white/20">
+                <span className="flex min-w-0 items-baseline gap-1.5">
+                  <span className="truncate text-[14px] font-semibold">{l.name}</span>
+                  {l.day != null && (
+                    <span className="shrink-0 text-[12px] text-ink-muted tabular-nums dark:text-white/75">
+                      {dayOf(l)}
+                    </span>
+                  )}
+                </span>
+                <span className="block h-[3px] overflow-hidden rounded-full bg-line dark:bg-white/20">
                   <span
-                    className="block h-full rounded-full bg-white/85"
+                    className="block h-full rounded-full bg-brand dark:bg-white/85"
                     style={{ width: `${(l.handed / Math.max(1, l.total)) * 100}%` }}
                   />
                 </span>
@@ -155,9 +174,12 @@ export const OtherWorkInbox: React.FC<{
         className={`${summaryReset} ${glassIconButtonClass} relative h-11! w-11!`}
       >
         <Inbox className="h-[19px] w-[19px]" aria-hidden />
-        <span className="absolute -right-1 -top-1 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-white px-1 text-[11px] font-extrabold text-brand-ink tabular-nums">
-          {tasks.length}
-        </span>
+        {/* Only work of no lot is here (the rest is in its lot's day); none, no count. */}
+        {tasks.length > 0 && (
+          <span className="absolute -right-1 -top-1 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-white px-1 text-[11px] font-extrabold text-brand-ink tabular-nums">
+            {tasks.length}
+          </span>
+        )}
       </summary>
       {open && (
         <div
