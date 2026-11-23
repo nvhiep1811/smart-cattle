@@ -223,6 +223,7 @@ jobs:
     permissions:
       actions: read
       contents: read
+      id-token: write
     environment:
       name: production
       url: ${{ vars.PRODUCTION_URL != '' && vars.PRODUCTION_URL || 'https://smartcattle.id.vn' }}
@@ -254,6 +255,14 @@ jobs:
               exit 1
             fi
           done
+          python3 tools/ci/check_production_ssh_host.py
+
+      - name: Join production tailnet
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4
+        with:
+          oauth-client-id: ${{ vars.TS_OAUTH_CLIENT_ID }}
+          audience: ${{ vars.TS_AUDIENCE }}
+          tags: tag:smartcattle-prod-ci
 
       - name: Configure SSH agent and pinned host key
         env:
@@ -289,7 +298,7 @@ jobs:
             echo "VPS_DEPLOY_DIR must be a safe absolute directory" >&2
             exit 1
           fi
-          if ! [[ "$VPS_PORT" =~ ^[0-9]{1,5}$ && "$VPS_USER" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_-]*$ &&
+          if ! [[ "$VPS_PORT" == 22 && "$VPS_USER" == deploy &&
                   "$VPS_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ && "$GHCR_READ_USER" =~ ^[a-zA-Z0-9_-]+$ ]]; then
             echo "Invalid SSH/registry account settings" >&2
             exit 1
@@ -300,7 +309,7 @@ jobs:
               exit 1
             fi
           done
-          SSH_OPTS=(-p "$VPS_PORT" -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=3)
+          SSH_OPTS=(-p "$VPS_PORT" -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null -o ServerAliveInterval=15 -o ServerAliveCountMax=3)
           REMOTE="${VPS_USER}@${VPS_HOST}"
           if [ -n "${GHCR_READ_TOKEN:-}" ]; then
             printf '%s' "$GHCR_READ_TOKEN" | ssh "${SSH_OPTS[@]}" "$REMOTE" \

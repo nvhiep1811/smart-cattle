@@ -29,16 +29,23 @@ Configure these **Environment Secrets** and **Environment Variables**:
 
 | Kind | Name | Example / Notes |
 | :--- | :--- | :--- |
-| Secret | `VPS_HOST` | Lightsail Static IP or EC2 Elastic IP |
+| Secret | `VPS_HOST` | Production VPS Tailscale IPv4 in `100.64.0.0/10` (not its public IP) |
 | Secret | `VPS_USER` | `deploy` (non-root user in `docker` group) |
 | Secret | `SSH_PRIVATE_KEY` | Dedicated Ed25519 private key for CI deploys |
 | Secret | `GHCR_READ_TOKEN` | Fine-grained/classic PAT with `read:packages` (required if GHCR packages are private) |
 | Variable | `VPS_SSH_KNOWN_HOSTS` | Pin the SSH host key after checking the fingerprint through the VPS console or a separate trusted channel. Do not trust unverified `ssh-keyscan` output. |
 | Variable | `VPS_PORT` | `22` |
+| Variable | `TS_OAUTH_CLIENT_ID`, `TS_AUDIENCE` | Production-only Tailscale OIDC credential; do not copy staging values. |
 | Variable | `VPS_DEPLOY_DIR` | `/opt/smartcattle` |
 | Variable | `GHCR_READ_USER` | GitHub username owning `GHCR_READ_TOKEN` |
 | Variable | `PRODUCTION_URL` | `https://smartcattle.id.vn` (landing page; customer workspace runs on `app.<domain>`, Super Admin on `admin.<domain>`) |
 | Variable | `PRODUCTION_API_URL` | `https://api.smartcattle.id.vn`; CD requires a public HTTPS 200 on this origin's `/health`. Both public origin variables omit trailing slashes and paths. |
+
+### Production SSH preflight
+
+- Tag the production server `tag:smartcattle-prod`. Bind a separate GitHub OIDC credential to the repository's `production` environment subject and only `tag:smartcattle-prod-ci` with Auth Keys Write. Allow that runner tag to reach the production server tag on TCP 22 only. No staging runner access to production and no broad grant covering those devices.
+- Pin the OpenSSH host key against the production Tailscale IP using the VPS console. Keep administrator access from a trusted IP or provider console until the private SSH route has passed. When replacing a VPS or restoring a snapshot, verify the actual SSH fingerprint, Tailscale node identity and tag instead of assuming they changed or were safely cloned.
+- After the workflow is on `main`, dispatch **Production SSH smoke (no deploy)** with no input to verify the SSH identity, Docker daemon, Compose and GHCR login. After staging acceptance, repeat with the accepted `staging_run_id` to pull the three exact digests. The smoke does not start containers, run migrations, or change release state. Only then complete public DNS/TLS and dispatch `promote`.
 
 ### Staging VPS settings
 
@@ -56,7 +63,7 @@ Configure these **Environment Secrets** and **Environment Variables**:
 
 ### Initial Server Setup
 1. **Firewall:**
-   - Allow TCP `22` (restrict to your IP + GitHub runner IPs if desired).
+   - GitHub runner SSH goes through Tailscale. If needed, temporarily allow public TCP `22` only from the administrator IP; close it once private SSH and a recovery route work.
    - Allow TCP `443` **only from Cloudflare IPv4/IPv6 ranges** (`https://www.cloudflare.com/ips-v4` and `/ips-v6`) so direct IP traffic cannot bypass Cloudflare WAF/DDoS or forge `CF-Connecting-IP`. (Port `80` may remain closed or Cloudflare-only with Always Use HTTPS enabled.)
    - Never expose `5432`, `6379`, `8000`, or `8080`.
 2. **Enable 2 GB swap on 4 GB VPS** (`fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile` and persist in `/etc/fstab`).
