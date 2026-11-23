@@ -12,6 +12,7 @@ WORKDIR /app
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
 RUN corepack install
 COPY apps/web-admin/package.json ./apps/web-admin/package.json
+COPY packages/i18n/package.json ./packages/i18n/package.json
 COPY packages/support-core/package.json ./packages/support-core/package.json
 
 # Install workspace dependencies before copying source so this layer can be reused
@@ -19,6 +20,7 @@ RUN pnpm install --frozen-lockfile --filter web-admin...
 
 # Copy source code after dependencies are installed
 COPY apps/web-admin ./apps/web-admin
+COPY packages/i18n ./packages/i18n
 COPY packages/support-core ./packages/support-core
 
 # Re-link the workspace package after the full manifest is present
