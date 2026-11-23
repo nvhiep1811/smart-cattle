@@ -4,6 +4,9 @@
 -- đàn (headcount) are gone: their plan items become the two, their work not started yet is removed, work done stays.
 
 -- 1. A cow of work done cow by cow says how it went: Ổn (ok), its readings ticket, skipped (with why), or values.
+-- Keep intermediate objects private to the migrator and remove them in this transaction.
+CREATE SCHEMA sc_migration_v206;
+
 ALTER TABLE work_task_targets
     ADD COLUMN ok BOOLEAN NOT NULL DEFAULT false,
     ADD COLUMN readings_task_id UUID,
@@ -17,7 +20,7 @@ ALTER TABLE work_task_targets
 
 -- 2. Plan items. A measuring item: one of the old kinds, or (no kind named) one weighing, or named for a temperature,
 -- a weighing, a skin scan or a count, a deworming apart.
-CREATE OR REPLACE FUNCTION pg_temp.measuring(t jsonb) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$
+CREATE FUNCTION sc_migration_v206.measuring(t jsonb) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$
     SELECT coalesce(t->>'type', '') IN ('temp', 'weigh', 'skin', 'headcount')
         OR (t->>'type' IS NULL AND lower(t->>'title') !~ '(tẩy giun|ký sinh)'
             AND (t->>'kind' = 'WEIGH' OR lower(t->>'title') ~ '(nhiệt|cân|quét da|đếm)'))
@@ -25,8 +28,8 @@ $$;
 
 -- A lot's plan: its measuring items go; Kiểm tra đàn every day at 16:30; Cập nhật thông số of the whole lot every 14 days
 -- from day 15 and on its last day (day 1 has the intake's full check).
-CREATE OR REPLACE FUNCTION pg_temp.lot_tasks(tasks jsonb, len int) RETURNS jsonb LANGUAGE sql AS $$
-    SELECT coalesce(jsonb_agg(t) FILTER (WHERE NOT pg_temp.measuring(t)), '[]'::jsonb)
+CREATE FUNCTION sc_migration_v206.lot_tasks(tasks jsonb, len int) RETURNS jsonb LANGUAGE sql AS $$
+    SELECT coalesce(jsonb_agg(t) FILTER (WHERE NOT sc_migration_v206.measuring(t)), '[]'::jsonb)
         || CASE WHEN bool_or(t->>'type' = 'herdcheck') THEN '[]'::jsonb ELSE jsonb_build_array(jsonb_build_object(
                'kind', 'CARE', 'type', 'herdcheck', 'title', 'Kiểm tra đàn', 'time', '16:30', 'durationMinutes', 30,
                'fromDay', 1, 'toDay', len)) END
@@ -38,8 +41,8 @@ CREATE OR REPLACE FUNCTION pg_temp.lot_tasks(tasks jsonb, len int) RETURNS jsonb
 $$;
 
 -- A treatment protocol: its measuring items are the cow's Cập nhật thông số, at the same days and time.
-CREATE OR REPLACE FUNCTION pg_temp.cow_tasks(tasks jsonb) RETURNS jsonb LANGUAGE sql AS $$
-    SELECT coalesce(jsonb_agg(CASE WHEN pg_temp.measuring(t)
+CREATE FUNCTION sc_migration_v206.cow_tasks(tasks jsonb) RETURNS jsonb LANGUAGE sql AS $$
+    SELECT coalesce(jsonb_agg(CASE WHEN sc_migration_v206.measuring(t)
                THEN (t - 'evidence' - 'reviewLevel') || jsonb_build_object('type', 'readings', 'title', 'Cập nhật thông số')
                ELSE t END), '[]'::jsonb)
     FROM jsonb_array_elements(tasks) t
@@ -47,20 +50,19 @@ $$;
 
 -- 3. Work not started yet that a measuring item gave, or of an old kind, is removed (before the plans change, while
 -- their slots still name them); work done stays as it was.
-DROP TABLE IF EXISTS pg_temp.gone;
-CREATE TEMP TABLE gone AS
+CREATE TABLE sc_migration_v206.gone AS
     SELECT s.work_task_id AS id FROM work_task_specs s JOIN work_tasks w ON w.farm_id = s.farm_id AND w.id = s.work_task_id
     WHERE w.status = 'PLANNED' AND s.review_state = 'OPEN' AND (
         s.task_type IN ('temp', 'weigh', 'skin', 'headcount')
         OR EXISTS (SELECT 1 FROM production_batch_care_plans p, jsonb_array_elements(p.tasks) t
-                   WHERE p.farm_id = s.farm_id AND p.production_batch_id = s.production_batch_id AND pg_temp.measuring(t)
+                   WHERE p.farm_id = s.farm_id AND p.production_batch_id = s.production_batch_id AND sc_migration_v206.measuring(t)
                      AND s.plan_slot = left(t->>'time', 5) || '|' || (t->>'title'))
         OR EXISTS (SELECT 1 FROM cattle_treatment_plans p, jsonb_array_elements(p.tasks) t
-                   WHERE p.farm_id = s.farm_id AND p.case_id = s.case_id AND pg_temp.measuring(t)
+                   WHERE p.farm_id = s.farm_id AND p.case_id = s.case_id AND sc_migration_v206.measuring(t)
                      AND s.plan_slot = left(t->>'time', 5) || '|' || (t->>'title')));
 -- Plan work handed out without its spec (a hand-out after a commit that lost it; fixed with this change): a task not
 -- started, of a lot's plan by its title and time on a day of the plan, and no spec. The plan hands it out again.
-INSERT INTO gone
+INSERT INTO sc_migration_v206.gone
     SELECT w.id FROM work_tasks w
     WHERE w.status = 'PLANNED' AND w.started_at IS NULL AND w.source_type = 'STANDALONE'
       AND NOT EXISTS (SELECT 1 FROM work_task_specs s WHERE s.farm_id = w.farm_id AND s.work_task_id = w.id)
@@ -71,33 +73,35 @@ INSERT INTO gone
                     AND (w.scheduled_at::date - p.start_date + 1) BETWEEN (t->>'fromDay')::int AND (t->>'toDay')::int);
 
 -- Work missed that already cost its points is the record of that: it stays.
-DELETE FROM gone g WHERE EXISTS (SELECT 1 FROM worker_points p WHERE p.work_task_id = g.id);
+DELETE FROM sc_migration_v206.gone g WHERE EXISTS (SELECT 1 FROM worker_points p WHERE p.work_task_id = g.id);
 
-DELETE FROM notifications WHERE related_resource_id IN (SELECT id FROM gone);
-DELETE FROM sync_change_logs WHERE entity_id IN (SELECT id FROM gone);
-DELETE FROM operations_audit_logs WHERE source_id IN (SELECT id FROM gone);
-DELETE FROM vaccine_deferrals WHERE work_task_id IN (SELECT id FROM gone);
+DELETE FROM notifications WHERE related_resource_id IN (SELECT id FROM sc_migration_v206.gone);
+DELETE FROM sync_change_logs WHERE entity_id IN (SELECT id FROM sc_migration_v206.gone);
+DELETE FROM operations_audit_logs WHERE source_id IN (SELECT id FROM sc_migration_v206.gone);
+DELETE FROM vaccine_deferrals WHERE work_task_id IN (SELECT id FROM sc_migration_v206.gone);
 UPDATE work_tasks SET time_slot_id = NULL, execution_round_id = NULL, planned_starts_at = NULL, planned_ends_at = NULL,
-    timing_state = 'UNSCHEDULED' WHERE id IN (SELECT id FROM gone);
-DELETE FROM work_time_plan_history WHERE plan_id IN (SELECT id FROM work_time_plans WHERE work_task_id IN (SELECT id FROM gone));
-DELETE FROM work_time_slots WHERE plan_id IN (SELECT id FROM work_time_plans WHERE work_task_id IN (SELECT id FROM gone));
-DELETE FROM work_time_plans WHERE work_task_id IN (SELECT id FROM gone);
-DELETE FROM work_tasks WHERE id IN (SELECT id FROM gone);
+    timing_state = 'UNSCHEDULED' WHERE id IN (SELECT id FROM sc_migration_v206.gone);
+DELETE FROM work_time_plan_history WHERE plan_id IN (SELECT id FROM work_time_plans WHERE work_task_id IN (SELECT id FROM sc_migration_v206.gone));
+DELETE FROM work_time_slots WHERE plan_id IN (SELECT id FROM work_time_plans WHERE work_task_id IN (SELECT id FROM sc_migration_v206.gone));
+DELETE FROM work_time_plans WHERE work_task_id IN (SELECT id FROM sc_migration_v206.gone);
+DELETE FROM work_tasks WHERE id IN (SELECT id FROM sc_migration_v206.gone);
 
 -- 4. The plans and templates as the two kinds say.
-UPDATE care_templates SET tasks = pg_temp.lot_tasks(tasks, length_days), updated_at = now() WHERE scope = 'LOT';
-UPDATE care_templates SET tasks = pg_temp.cow_tasks(tasks), updated_at = now()
-    WHERE scope = 'CATTLE' AND EXISTS (SELECT 1 FROM jsonb_array_elements(tasks) t WHERE pg_temp.measuring(t));
-UPDATE production_batch_care_plans SET tasks = pg_temp.lot_tasks(tasks, length_days);
-UPDATE cattle_treatment_plans SET tasks = pg_temp.cow_tasks(tasks)
-    WHERE EXISTS (SELECT 1 FROM jsonb_array_elements(tasks) t WHERE pg_temp.measuring(t));
+UPDATE care_templates SET tasks = sc_migration_v206.lot_tasks(tasks, length_days), updated_at = now() WHERE scope = 'LOT';
+UPDATE care_templates SET tasks = sc_migration_v206.cow_tasks(tasks), updated_at = now()
+    WHERE scope = 'CATTLE' AND EXISTS (SELECT 1 FROM jsonb_array_elements(tasks) t WHERE sc_migration_v206.measuring(t));
+UPDATE production_batch_care_plans SET tasks = sc_migration_v206.lot_tasks(tasks, length_days);
+UPDATE cattle_treatment_plans SET tasks = sc_migration_v206.cow_tasks(tasks)
+    WHERE EXISTS (SELECT 1 FROM jsonb_array_elements(tasks) t WHERE sc_migration_v206.measuring(t));
 
 -- 5. No new work of the old kinds (work done before keeps its kind, for the record).
 ALTER TABLE work_task_specs ADD CONSTRAINT ck_spec_no_old_measuring
     CHECK (task_type NOT IN ('temp', 'weigh', 'skin', 'headcount')) NOT VALID;
 
 -- The helpers were this migration's own (a migration run may share its session with the next).
-DROP TABLE gone;
-DROP FUNCTION pg_temp.lot_tasks(jsonb, int);
-DROP FUNCTION pg_temp.cow_tasks(jsonb);
-DROP FUNCTION pg_temp.measuring(jsonb);
+DROP TABLE sc_migration_v206.gone;
+DROP FUNCTION sc_migration_v206.lot_tasks(jsonb, int);
+DROP FUNCTION sc_migration_v206.cow_tasks(jsonb);
+DROP FUNCTION sc_migration_v206.measuring(jsonb);
+
+DROP SCHEMA sc_migration_v206;
