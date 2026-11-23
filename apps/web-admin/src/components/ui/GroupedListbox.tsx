@@ -1,10 +1,10 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 
 export interface ListGroup<T> {
   key: string;
   name: string;
-  /** The group's dot. */
-  color: string;
+  /** The group's dot; a group without a colour shows its name alone. */
+  color?: string;
   items: T[];
 }
 
@@ -20,6 +20,7 @@ export function GroupedListbox<T>({
   getKey,
   selectedKey,
   onPick,
+  onPeek,
   renderRow,
   empty,
 }: {
@@ -30,12 +31,19 @@ export function GroupedListbox<T>({
   getKey: (item: T) => string;
   selectedKey?: string;
   onPick: (item: T) => void;
+  /** A row about to be picked (pointer over it, or focus): what it opens can be read ahead. */
+  onPeek?: (item: T) => void;
   /** The row's cells, in column order. */
   renderRow: (item: T, selected: boolean) => React.ReactNode;
   /** Shown when no group has a row. */
   empty: React.ReactNode;
 }) {
   const shown = groups.filter((g) => g.items.length > 0);
+  // A row picked from elsewhere (a notification's link) is brought into view; one already in view stays put.
+  const picked = useRef<HTMLLIElement | null>(null);
+  useEffect(() => {
+    picked.current?.scrollIntoView({ block: 'nearest' });
+  }, [selectedKey, shown.length]);
   return (
     <>
       {columns && (
@@ -57,11 +65,13 @@ export function GroupedListbox<T>({
           shown.map((g) => (
             <section key={g.key}>
               <h2 className="m-0 flex items-center gap-2 border-b border-line bg-[color-mix(in_srgb,var(--color-surface-sunken)_60%,var(--color-surface))] px-5 py-2 text-[13px] font-bold text-ink">
-                <span
-                  className="h-2.5 w-2.5 rounded-full"
-                  style={{ background: g.color }}
-                  aria-hidden
-                />
+                {g.color && (
+                  <span
+                    className="h-2.5 w-2.5 rounded-full"
+                    style={{ background: g.color }}
+                    aria-hidden
+                  />
+                )}
                 {g.name}
                 <span className="font-semibold text-ink-muted tabular-nums">{g.items.length}</span>
               </h2>
@@ -72,10 +82,13 @@ export function GroupedListbox<T>({
                   return (
                     <li
                       key={key}
+                      ref={on ? picked : undefined}
                       role="option"
                       aria-selected={on}
                       tabIndex={0}
                       onClick={() => onPick(item)}
+                      onMouseEnter={onPeek ? () => onPeek(item) : undefined}
+                      onFocus={onPeek ? () => onPeek(item) : undefined}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault();

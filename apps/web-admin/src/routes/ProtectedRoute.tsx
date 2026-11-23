@@ -26,8 +26,8 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowe
   }
 
   if (allowedRoles && !allowedRoles.includes(user.role)) {
-    // Cổng Super Admin nằm ở subdomain admin.* (platformRouter), không còn trong cổng trang trại
-    return <Navigate to="/app" replace />;
+    // Cổng Super Admin nằm ở subdomain admin.* (platformRouter); nhân viên dùng app hiện trường.
+    return <Navigate to="/login" replace />;
   }
 
   return <>{children}</>;

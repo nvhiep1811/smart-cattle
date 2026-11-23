@@ -19,7 +19,9 @@ export const FarmSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const { apiUser, isLoading: authLoading } = useAuth();
   const queryClient = useQueryClient();
   const memberships = useMemo(
-    () => (apiUser?.memberships ?? []).filter((m) => m.status === 'ACTIVE'),
+    () =>
+      // Only the farms this account owns: a farm it works on as a worker is worked from the field app.
+      (apiUser?.memberships ?? []).filter((m) => m.status === 'ACTIVE' && m.role === 'FARM_OWNER'),
     [apiUser],
   );
   const [picked, setPicked] = useState<string | null>(readStored);

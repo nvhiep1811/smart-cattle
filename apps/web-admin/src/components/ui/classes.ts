@@ -52,21 +52,25 @@ const GLASS =
   'bg-white/14 ring-1 ring-inset ring-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,.28)] backdrop-blur-xl';
 
 /**
- * Shared signature green header band for cards and panels (BarnCard, LotCard, CarePanelHeader, Dialog).
- * Reuses the authentic SmartCattle brand green (#00875a) across light and dark themes, eliminating
- * murky black-green ("thâm đen") tones while maintaining crisp white typography and glass accents.
+ * Shared signature green header band for cards and panels (BarnCard, LotCard, CarePanelHeader, Dialog), in the
+ * brand-header token: #00875a in light, a deep emerald in dark (never murky black-green, "thâm đen"), with crisp
+ * white type; glass sheets dropped from it take the same green.
  */
 export const brandHeaderClass =
-  'bg-brand text-white [--glass-brand:#00875a] dark:bg-[#00875a] dark:[--glass-brand:#00875a]';
+  'bg-brand-header text-white [--glass-brand:var(--color-brand-header)]';
 
 /**
- * A frosted (kính đục) drop-down sheet in the macOS widget material: clear dark glass that dims and blurs what is
- * behind and takes on its colour, with a fine light rim; every word in it is white with a faint shadow (its
- * content renders with the dark tokens, whatever the page's theme). Its green is the band's it drops from: a band
- * sets --glass-brand to its own colour. Callers place and size it.
+ * Every modal and drop-down sheet (dialogs, notifications, farm list, pickers, stock cards). By day a plain white
+ * sheet in the page's own tokens: a hairline rim and a soft shadow. By night (`.dark`, including the clear bar over
+ * the overview's photo) the frosted macOS widget glass: it dims and blurs what is behind and takes on its colour, a
+ * fine light rim, every word white with a faint shadow, and the green of the band it drops from (a band sets
+ * --glass-brand). Callers place and size it; content uses tokens, with `dark:` for anything drawn only on glass.
  */
-export const glassSheetClass =
-  'dark overflow-hidden rounded-[20px] text-white [&_*]:text-white! [&_*]:[text-shadow:0_1px_2px_rgba(0,0,0,.35)] [&_*]:[--color-brand:var(--glass-brand,#00875a)] [&_*]:[--color-brand-hover:color-mix(in_srgb,var(--glass-brand,#00875a)_84%,black)] bg-[rgba(28,28,30,.1)] text-ink ring-1 ring-inset ring-white/25 shadow-[inset_0_1px_0_rgba(255,255,255,.28),0_22px_56px_-16px_rgba(0,0,0,.5)] backdrop-blur-[20px] backdrop-brightness-[.68] backdrop-saturate-[1.8]';
+export const glassSheetClass = [
+  'overflow-hidden rounded-[20px] bg-surface text-ink ring-1 ring-inset ring-line shadow-[0_22px_56px_-16px_rgba(16,24,40,.28)]',
+  'dark:bg-[rgba(28,28,30,.1)] dark:text-white dark:ring-white/25 dark:shadow-[inset_0_1px_0_rgba(255,255,255,.28),0_22px_56px_-16px_rgba(0,0,0,.5)] dark:backdrop-blur-[20px] dark:backdrop-brightness-[.68] dark:backdrop-saturate-[1.8]',
+  'dark:[&_*]:text-white! dark:[&_*]:[text-shadow:0_1px_2px_rgba(0,0,0,.35)] dark:[&_*]:[--color-brand:var(--glass-brand,#00875a)] dark:[&_*]:[--color-brand-hover:color-mix(in_srgb,var(--glass-brand,#00875a)_84%,black)]',
+].join(' ');
 
 /** Round glass icon button on a brand band (‹ ›, ⋯). */
 export const glassIconButtonClass = `inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 text-white no-underline transition-colors hover:bg-white/24 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${GLASS}`;

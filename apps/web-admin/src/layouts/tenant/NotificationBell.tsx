@@ -1,7 +1,7 @@
 import { i18n } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Bell,
   CalendarClock,
@@ -24,6 +24,7 @@ import {
   useNotificationList,
   useUnreadCount,
 } from '@/hooks/queries/tenant/useNotifications';
+import { useReviews } from '@/hooks/queries/tenant/useTaskReviews';
 
 const summaryReset = 'list-none [&::-webkit-details-marker]:hidden';
 
@@ -33,8 +34,8 @@ interface Kind {
   tone: 'alert' | 'ask' | 'plain';
   /** Solid, high-contrast tile background for the icon. */
   tileClass: string;
-  /** Where a tap leads; null keeps the reader in the panel. */
-  to: (id: string) => string | null;
+  /** Where a tap leads (an owner's work notices open the task in the review queue); null keeps the reader in the panel. */
+  to: (id: string, owner: boolean) => string | null;
 }
 
 /** What each related resource looks like and where it opens. */
@@ -43,7 +44,7 @@ const KINDS: Record<string, Kind> = {
     icon: ClipboardList,
     tone: 'plain',
     tileClass: 'bg-blue-600 text-white shadow-sm ring-1 ring-white/20',
-    to: () => '/app/tasks',
+    to: (id, owner) => (owner && id ? `/app/approvals?id=${id}` : '/app/tasks'),
   },
   CARE_SCHEDULE: {
     icon: CalendarClock,
@@ -85,7 +86,7 @@ const KINDS: Record<string, Kind> = {
     icon: Inbox,
     tone: 'ask',
     tileClass: 'bg-violet-600 text-white shadow-sm ring-1 ring-white/20',
-    to: () => '/app/approvals',
+    to: (id) => (id ? `/app/approvals?tab=requests&id=${id}` : '/app/approvals?tab=requests'),
   },
   DELEGATED_PROPOSAL: {
     icon: WandSparkles,
@@ -120,9 +121,13 @@ const TILE: Record<Kind['tone'], string> = {
   plain: 'bg-emerald-600 text-white shadow-sm ring-1 ring-white/20',
 };
 
-/** Needs the owner: urgent, health, or a request waiting for a decision. */
-const needsYou = (n: AppNotification) =>
-  !n.readAt && (n.priority === 'URGENT' || n.priority === 'HIGH' || kindOf(n).tone !== 'plain');
+/**
+ * Needs the owner: urgent, health, a request waiting for a decision, or work still in the review queue (read or not,
+ * until it is decided).
+ */
+const needsYou = (n: AppNotification, waiting: ReadonlySet<string>) =>
+  (n.relatedResourceType === 'WORK_TASK' && waiting.has(n.relatedResourceId ?? '')) ||
+  (!n.readAt && (n.priority === 'URGENT' || n.priority === 'HIGH' || kindOf(n).tone !== 'plain'));
 
 const pad = (n: number) => String(n).padStart(2, '0');
 /** "Vừa xong", "12 phút", "09:40" today, "Hôm qua", or "28/10". */
@@ -141,7 +146,7 @@ const whenText = (at: string, now: number) => {
 
 /**
  * The header bell (design TaskBell): a red count of unread notifications, and a panel with what needs the owner on
- * top ("Cần bạn xử lý": urgent, health, field requests), the rest below. A tap marks it read and opens its page;
+ * top ("Cần bạn xử lý": urgent, health, field requests, work waiting for review), the rest below. A tap marks it read and opens its page;
  * "Đọc hết" clears the count. Owners get a footer link to the review queue.
  */
 export const NotificationBell = ({ className }: { className: string }) => {
@@ -153,22 +158,25 @@ export const NotificationBell = ({ className }: { className: string }) => {
   const unread = useUnreadCount();
   const list = useNotificationList(open);
   const markRead = useMarkRead();
+  const queue = useReviews('SUBMITTED', open && role === 'FARM_OWNER');
+  const waiting = useMemo(() => new Set((queue.data ?? []).map((i) => i.workTaskId)), [queue.data]);
   const count = unread.data ?? 0;
   // Read once per render from the list's own fetch time, so relative times stay pure.
   const now = list.dataUpdatedAt || 0;
 
   const items = list.data?.items ?? [];
   const shown = tab === 'unread' ? items.filter((n) => !n.readAt) : items;
-  const urgent = shown.filter(needsYou);
-  const rest = shown.filter((n) => !needsYou(n));
+  const urgent = shown.filter((n) => needsYou(n, waiting));
+  const rest = shown.filter((n) => !needsYou(n, waiting));
   const unreadIds = items.filter((n) => !n.readAt).map((n) => n.id);
 
   const openItem = (n: AppNotification) => {
     if (!n.readAt) markRead.mutate([n.id]);
-    const to = kindOf(n).to(n.relatedResourceId ?? '');
+    const to = kindOf(n).to(n.relatedResourceId ?? '', role === 'FARM_OWNER');
     if (to) {
       close();
-      navigate(to);
+      // The review queue opens the notice's own task or request (see ApprovalCenterPage).
+      navigate(to, { state: { notice: true } });
     }
   };
 
@@ -182,7 +190,7 @@ export const NotificationBell = ({ className }: { className: string }) => {
         <button
           type="button"
           onClick={() => openItem(n)}
-          className="flex w-full cursor-pointer items-start gap-3 border-0 bg-transparent px-4 py-3 text-left transition-colors hover:bg-white/10 focus-visible:bg-white/10 focus-visible:outline-none"
+          className="flex w-full cursor-pointer items-start gap-3 border-0 bg-transparent px-4 py-3 text-left transition-colors hover:bg-surface-sunken focus-visible:bg-surface-sunken focus-visible:outline-none dark:hover:bg-white/10 dark:focus-visible:bg-white/10"
         >
           <span
             className={`mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${tileClass}`}
@@ -192,16 +200,16 @@ export const NotificationBell = ({ className }: { className: string }) => {
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="flex items-baseline gap-2">
               <span
-                className={`min-w-0 flex-1 text-[14px] leading-5 ${fresh ? 'font-bold text-white' : 'font-semibold text-white/90'}`}
+                className={`min-w-0 flex-1 text-[14px] leading-5 ${fresh ? 'font-bold text-ink dark:text-white' : 'font-semibold text-ink/90 dark:text-white/90'}`}
               >
                 {n.title}
               </span>
-              <span className="shrink-0 text-[12px] font-medium tabular-nums text-white/70">
+              <span className="shrink-0 text-[12px] font-medium tabular-nums text-ink-muted dark:text-white/70">
                 {whenText(n.sentAt, now)}
               </span>
             </span>
             {n.content && (
-              <span className="line-clamp-2 text-[13px] leading-[18px] text-white/85">
+              <span className="line-clamp-2 text-[13px] leading-[18px] text-ink/80 dark:text-white/85">
                 {n.content}
               </span>
             )}
@@ -231,7 +239,7 @@ export const NotificationBell = ({ className }: { className: string }) => {
   const group = (title: string, rows: AppNotification[]) =>
     rows.length > 0 && (
       <section>
-        <h3 className="m-0 px-4 pb-1 pt-3 text-[12.5px] font-bold tracking-wide text-white/80">
+        <h3 className="m-0 px-4 pb-1 pt-3 text-[12.5px] font-bold tracking-wide text-ink-muted dark:text-white/80">
           {title} · {rows.length}
         </h3>
         <ul className="m-0 list-none p-0">{rows.map(row)}</ul>
@@ -261,7 +269,7 @@ export const NotificationBell = ({ className }: { className: string }) => {
           className={`${glassSheetClass} absolute right-0 top-[calc(100%+8px)] z-50 flex max-h-[min(620px,calc(100dvh-80px))] w-[min(420px,calc(100vw-24px))] flex-col transition-[opacity,translate] duration-150 ease-out starting:-translate-y-1 starting:opacity-0`}
         >
           <header className="flex shrink-0 items-center gap-3 border-b border-black/[.08] px-4 py-3 dark:border-white/[.08]">
-            <strong className="text-[16px] font-bold text-white">{t`Thông báo`}</strong>
+            <strong className="text-[16px] font-bold text-ink dark:text-white">{t`Thông báo`}</strong>
             <div role="tablist" aria-label={t`Lọc`} className="flex items-center gap-1">
               {(
                 [
@@ -277,8 +285,8 @@ export const NotificationBell = ({ className }: { className: string }) => {
                   onClick={() => setTab(key)}
                   className={`h-7 cursor-pointer rounded-[8px] border-0 px-2.5 text-[13px] font-semibold transition-colors ${
                     tab === key
-                      ? 'bg-white/20 text-white font-bold'
-                      : 'bg-transparent text-white/70 hover:bg-white/10'
+                      ? 'bg-surface-sunken font-bold text-ink dark:bg-white/20 dark:text-white'
+                      : 'bg-transparent text-ink-muted hover:bg-surface-sunken dark:text-white/70 dark:hover:bg-white/10'
                   }`}
                 >
                   {text}
@@ -290,7 +298,7 @@ export const NotificationBell = ({ className }: { className: string }) => {
               type="button"
               disabled={unreadIds.length === 0 || markRead.isPending}
               onClick={() => markRead.mutate(unreadIds)}
-              className="ml-auto cursor-pointer border-0 bg-transparent p-0 text-[13px] font-bold text-white/85 hover:text-white hover:underline disabled:cursor-default disabled:opacity-40 disabled:no-underline"
+              className="ml-auto cursor-pointer border-0 bg-transparent p-0 text-[13px] font-bold text-brand-ink hover:underline dark:text-white/85 dark:hover:text-white disabled:cursor-default disabled:opacity-40 disabled:no-underline"
             >
               {t`Đọc hết`}
             </button>

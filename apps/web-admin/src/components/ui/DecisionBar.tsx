@@ -7,8 +7,16 @@ export interface DecisionAction<K extends string> {
   label: string;
   icon?: LucideIcon;
   tone: 'primary' | 'plain' | 'danger';
-  /** Asks for a reason before sending; `required` keeps the send button off until there is one. */
-  note?: { label: string; placeholder: string; required?: boolean };
+  /**
+   * Asks for a reason before sending; `required` keeps the send button off until there is one. With `reasons` the
+   * reason is picked from them (one that `needsText` also asks what), the text adding to it.
+   */
+  note?: {
+    label: string;
+    placeholder: string;
+    required?: boolean;
+    reasons?: { label: string; needsText?: boolean }[];
+  };
   /** A short field sent with it, e.g. a diagnosis, prefilled with `initial`. */
   field?: { label: string; placeholder: string; initial?: string | null };
   /** The send button's text while writing, e.g. "Đóng ca: không bệnh". */
@@ -48,6 +56,7 @@ export function DecisionBar<K extends string>({
   const [writing, setWriting] = useState<DecisionAction<K> | null>(null);
   const [note, setNote] = useState('');
   const [field, setField] = useState('');
+  const [reason, setReason] = useState<number | null>(null);
 
   const open = (a: DecisionAction<K>) => {
     if (!a.note && !a.field) {
@@ -56,9 +65,18 @@ export function DecisionBar<K extends string>({
     }
     setNote('');
     setField(a.field?.initial ?? '');
+    setReason(null);
     setWriting(a);
   };
-  const ready = !writing?.note?.required || note.trim() !== '';
+  const reasons = writing?.note?.reasons;
+  const picked = reasons && reason != null ? reasons[reason] : null;
+  const ready = reasons
+    ? !!picked && (!picked.needsText || note.trim() !== '')
+    : !writing?.note?.required || note.trim() !== '';
+  // A picked reason leads what is sent; what was written adds to it.
+  const sentNote = picked
+    ? [picked.label, note.trim()].filter(Boolean).join(' · ')
+    : note.trim() || null;
 
   return (
     <footer className="flex shrink-0 flex-col gap-3 border-t border-line bg-surface p-4">
@@ -78,12 +96,40 @@ export function DecisionBar<K extends string>({
               />
             </label>
           )}
+          {reasons && (
+            <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
+              <legend className="mb-1.5 p-0 text-[13px] font-semibold text-ink-muted">
+                {writing.note?.label}
+              </legend>
+              <span className="flex flex-col divide-y divide-line overflow-hidden rounded-[10px] bg-surface-sunken">
+                {reasons.map((r, i) => (
+                  <label
+                    key={r.label}
+                    className="flex cursor-pointer items-center gap-3 px-3 py-2.5 text-[14.5px] text-ink"
+                  >
+                    <input
+                      type="radio"
+                      name="decision-reason"
+                      checked={reason === i}
+                      onChange={() => setReason(i)}
+                      className="h-4 w-4 accent-[var(--color-brand)]"
+                    />
+                    {r.label}
+                  </label>
+                ))}
+              </span>
+            </fieldset>
+          )}
           {writing.note && (
             <label className="flex flex-col gap-1.5">
-              <span className="text-[13px] font-semibold text-ink-muted">{writing.note.label}</span>
+              {!reasons && (
+                <span className="text-[13px] font-semibold text-ink-muted">
+                  {writing.note.label}
+                </span>
+              )}
               <textarea
                 rows={2}
-                autoFocus
+                autoFocus={!reasons}
                 value={note}
                 maxLength={1000}
                 onChange={(e) => setNote(e.target.value)}
@@ -105,7 +151,7 @@ export function DecisionBar<K extends string>({
               disabled={!ready || pending}
               onClick={() =>
                 onDecide(writing.key, {
-                  note: note.trim() || null,
+                  note: sentNote,
                   field: field.trim() || null,
                 })
               }

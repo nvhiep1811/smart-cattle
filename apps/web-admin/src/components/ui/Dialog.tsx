@@ -9,6 +9,9 @@ type DialogSize = 'sm' | 'md' | 'lg' | 'xl';
 const WIDTH: Record<DialogSize, string> = { sm: '420px', md: '560px', lg: '640px', xl: '720px' };
 // Sized by its content up to the screen; a fixed `height` makes the frame fill it instead.
 const FRAME = 'flex max-h-[calc(100dvh-32px)] flex-col';
+// No fill or ring of its own: the green band and the body meet the rounded edge, so no light rim shows round it.
+const plainSheetClass =
+  'overflow-hidden bg-transparent text-ink shadow-[0_22px_56px_-16px_rgba(0,0,0,.45)]';
 
 interface DialogProps {
   title: React.ReactNode;
@@ -29,6 +32,8 @@ interface DialogProps {
   bodyClassName?: string;
   /** The body lays out its own padding and scrolling (e.g. two scrolling columns). */
   bodyFlush?: boolean;
+  /** 'plain': a solid page-coloured sheet under the green band, for long forms read item by item. */
+  tone?: 'glass' | 'plain';
   children: React.ReactNode;
 }
 
@@ -49,6 +54,7 @@ export const Dialog: React.FC<DialogProps> = ({
   onSubmit,
   bodyClassName = '',
   bodyFlush = false,
+  tone = 'glass',
   children,
 }) => {
   const { t } = useLingui();
@@ -70,7 +76,7 @@ export const Dialog: React.FC<DialogProps> = ({
   const content = (
     <>
       <div
-        className={`flex min-h-[68px] shrink-0 items-center gap-4 py-3 pl-7 pr-4 shadow-[inset_0_1px_0_rgba(255,255,255,.18)] ${brandHeaderClass}`}
+        className={`flex min-h-[68px] shrink-0 items-center gap-4 py-3 pl-7 pr-4 ${tone === 'plain' ? '' : 'shadow-[inset_0_1px_0_rgba(255,255,255,.18)]'} ${brandHeaderClass}`}
       >
         {/* May shrink: a long title must never widen the band past the dialog. */}
         <h2
@@ -96,12 +102,14 @@ export const Dialog: React.FC<DialogProps> = ({
         </button>
       </div>
       <div
-        className={`min-h-0 flex-1 ${bodyFlush ? 'flex flex-col overflow-hidden' : 'overflow-y-auto px-7 py-6'} ${bodyClassName}`}
+        className={`min-h-0 flex-1 ${bodyFlush ? 'flex flex-col overflow-hidden' : 'overflow-y-auto px-7 py-6'} ${tone === 'plain' ? 'bg-surface' : ''} ${bodyClassName}`}
       >
         {children}
       </div>
       {footer && (
-        <div className="flex shrink-0 items-center gap-3 border-t border-white/15 bg-white/[0.03] px-7 py-4">
+        <div
+          className={`flex shrink-0 items-center gap-3 border-t px-7 py-4 ${tone === 'plain' ? 'border-line bg-surface' : 'border-line dark:border-white/15 dark:bg-white/[0.03]'}`}
+        >
           {footer}
         </div>
       )}
@@ -116,7 +124,7 @@ export const Dialog: React.FC<DialogProps> = ({
       aria-describedby={description ? descId : undefined}
       style={{ width: `min(${width ?? WIDTH[size]}, calc(100vw - 32px))`, height }}
       tabIndex={-1}
-      className={`${glassSheetClass} m-auto max-h-[calc(100dvh-32px)] rounded-[26px] border-0 p-0 outline-none backdrop:bg-black/40 backdrop:backdrop-blur-sm`}
+      className={`${tone === 'plain' ? plainSheetClass : glassSheetClass} m-auto max-h-[calc(100dvh-32px)] rounded-[26px] border-0 p-0 outline-none backdrop:bg-black/40 backdrop:backdrop-blur-sm`}
     >
       {as === 'form' ? (
         <form onSubmit={onSubmit} noValidate className={`${FRAME} ${height ? 'h-full' : ''}`}>

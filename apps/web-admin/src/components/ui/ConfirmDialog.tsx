@@ -12,12 +12,14 @@ export interface ConfirmOptions {
   icon?: React.ElementType;
   /** Red confirm button for destructive actions. */
   danger?: boolean;
+  /** The other button, when "Huỷ" would read like the action itself (e.g. "Giữ đơn" next to "Huỷ đơn"). */
+  cancel?: string;
 }
 
 /** Design System: the app's yes / no question, in place of the browser's confirm(). */
 export const ConfirmDialog: React.FC<
   ConfirmOptions & { onConfirm: () => void; onClose: () => void }
-> = ({ title, body, confirm, icon: Icon, danger, onConfirm, onClose }) => (
+> = ({ title, body, confirm, icon: Icon, danger, cancel, onConfirm, onClose }) => (
   <Dialog
     title={title}
     onClose={onClose}
@@ -25,7 +27,7 @@ export const ConfirmDialog: React.FC<
     footer={
       <div className="flex w-full items-center justify-end gap-2">
         <Button type="button" variant="secondary" size="compact" onClick={closeDialog}>
-          <Trans>Huỷ</Trans>
+          {cancel ?? <Trans>Huỷ</Trans>}
         </Button>
         <Button
           type="button"
