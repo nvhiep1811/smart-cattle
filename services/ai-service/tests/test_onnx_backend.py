@@ -3,7 +3,6 @@
 import io
 import os
 import unittest
-from pathlib import Path
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
@@ -11,7 +10,7 @@ from PIL import Image
 
 from ai_service.application import create_app
 from ai_service.config import Settings
-from ai_service.onnx_backend import OnnxInferenceBackend, create_default_backend
+from ai_service.onnx_backend import create_default_backend
 from ai_service.schemas import BackendPrediction
 
 
