@@ -19,6 +19,7 @@ export const EVIDENCE_LABELS: Record<EvidenceKind, string> = {
   temp: 'Nhiệt độ',
   tag: 'Thẻ tai',
   ok: 'Xác nhận',
+  trough: 'Máng',
 };
 
 /** Review levels worded for the person doing the work. */
@@ -38,15 +39,24 @@ const ICON: Record<EvidenceKind, string> = {
   temp: 'Thermometer',
   tag: 'Tag',
   ok: 'Check',
+  trough: 'Soup',
 };
 
 /** Photos and videos arrive with file upload; these kinds are typed in. */
-export const TYPED: ReadonlySet<EvidenceKind> = new Set(['doc', 'num', 'kg', 'temp', 'tag', 'ok']);
+export const TYPED: ReadonlySet<EvidenceKind> = new Set([
+  'doc',
+  'num',
+  'kg',
+  'temp',
+  'tag',
+  'ok',
+  'trough',
+]);
 
 // Tasks made from schedules carry no spec yet: their source names the type.
 const BY_SOURCE: Record<string, string> = {
   FEEDING: 'feed',
-  CARE: 'groom',
+  CARE: 'other',
   VACCINATION: 'vacc',
   STANDALONE: 'other',
 };

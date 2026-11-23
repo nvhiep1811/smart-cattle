@@ -7,4 +7,3 @@ export type Shot = {
   photo: Photo;
   key: string;
 };
-

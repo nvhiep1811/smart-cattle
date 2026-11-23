@@ -45,7 +45,7 @@ export function ActiveTaskCard({ task, onPressAction }: ActiveTaskCardProps) {
           maxFontSizeMultiplier={MAX_SCALE}
           style={{
             fontSize: u(11),
-            fontWeight: '800',
+            fontWeight: '600',
             color: badgeColor,
             letterSpacing: 0.5,
             textTransform: 'uppercase',
@@ -56,8 +56,8 @@ export function ActiveTaskCard({ task, onPressAction }: ActiveTaskCardProps) {
         <Text
           maxFontSizeMultiplier={MAX_SCALE}
           style={{
-            fontSize: u(24),
-            fontWeight: '800',
+            fontSize: u(22),
+            fontWeight: '700',
             color: '#111827',
             marginTop: u(1),
             letterSpacing: -0.6,
@@ -73,8 +73,8 @@ export function ActiveTaskCard({ task, onPressAction }: ActiveTaskCardProps) {
           maxFontSizeMultiplier={MAX_SCALE}
           numberOfLines={1}
           style={{
-            fontSize: u(16),
-            fontWeight: '700',
+            fontSize: u(17),
+            fontWeight: '600',
             color: '#111827',
             letterSpacing: -0.2,
           }}

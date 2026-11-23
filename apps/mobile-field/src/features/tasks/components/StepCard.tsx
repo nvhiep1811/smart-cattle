@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { Camera, Check, Lock, Minus, Plus, RotateCw, Video, X } from 'lucide-react-native';
+import { Camera, Check, Lock, RotateCw, Video } from 'lucide-react-native';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
 import type { EvidenceValue } from '@/api/acceptance.api';
@@ -7,6 +7,7 @@ import { colors } from '@/theme/colors';
 import { MAX_SCALE, useDesign } from '@/theme/responsive';
 import type { PhotoState, StepPhoto } from '../utils/evidencePhotos';
 import type { StepView } from '../utils/taskSteps';
+import { PhotoSheet } from './PhotoSheet';
 import { EVIDENCE_LABELS, parseEvidence } from '../utils/taxonomy';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -30,6 +31,7 @@ const photoLine = (states: PhotoState[], onServer: number) => {
 const shown = (step: StepView, value: EvidenceValue) => {
   if (step.input === 'bags') return `${comma(Number(value))} bao`;
   if (step.input === 'check') return 'Đã xác nhận';
+  if (step.input === 'trough') return value === 'LEFT' ? 'Còn' : 'Hết';
   if (Array.isArray(value)) return value.join(', ');
   return step.kind === 'kg'
     ? `${comma(Number(value))} kg`
@@ -40,7 +42,8 @@ const shown = (step: StepView, value: EvidenceValue) => {
 
 /**
  * One step of the task: its number (a tick once done, a lock while an earlier step is open), what to do, and, while
- * it is the step being done, its input — bags by half, a number, a note, ear tags, a yes, or photos taken here.
+ * it is the step being done, its input — a number, a note, ear tags, a yes, or photos taken here. A feeding's trough and
+ * bags are entered on its own screen (FeedRunScreen) and only shown here.
  */
 export function StepCard({
   step,
@@ -61,20 +64,24 @@ export function StepCard({
   saving: boolean;
   onSave: (value: EvidenceValue) => void;
   onShoot: () => void;
-  onDropPhoto: (uri: string) => void;
+  /** Takes a photo off (one the server has, on the server too). */
+  onDropPhoto: (uri: string) => Promise<void> | void;
   onRetryPhoto: (uri: string) => void;
 }) {
   const { u } = useDesign();
   const [editing, setEditing] = useState(false);
+  const [viewing, setViewing] = useState<StepPhoto | null>(null);
   const [text, setText] = useState(
     step.sent != null && step.input !== 'bags' ? String(step.sent) : '',
   );
-  const [bags, setBags] = useState(step.sent != null ? Number(step.sent) : (step.ration ?? 1));
   const active = step.state === 'active' || (open && editing) || (open && step.state === 'todo');
   const showInput = open && active && (step.state !== 'done' || editing);
-  const parsed = step.input === 'bags' ? bags : parseEvidence(step.kind, text);
+  const parsed = parseEvidence(step.kind, text);
+  // Only what is typed can be mistyped: a photo step's value is its photos, Còn / Hết a choice.
   const bad =
-    step.input !== 'bags' && step.input !== 'check' && text.trim() !== '' && parsed == null;
+    (step.input === 'number' || step.input === 'text' || step.input === 'tags') &&
+    text.trim() !== '' &&
+    parsed == null;
 
   // The server's list for a photo step is the ids of the photos bound to it.
   const onServer = Array.isArray(step.sent) ? step.sent.map(String) : [];
@@ -98,10 +105,8 @@ export function StepCard({
               (step.ration != null ? ` · định mức ${comma(step.ration)} bao` : '')
             : step.blind
               ? 'Đếm thực tế, không xem số trên hệ thống'
-              : step.input === 'bags'
-                ? step.ration != null
-                  ? `Định mức ${comma(step.ration)} bao · bấm theo nửa bao`
-                  : 'Bấm theo nửa bao'
+              : step.input === 'bags' && step.ration != null
+                ? `Định mức ${comma(step.ration)} bao`
                 : EVIDENCE_LABELS[step.kind];
 
   const mark =
@@ -126,8 +131,8 @@ export function StepCard({
         <Text
           maxFontSizeMultiplier={MAX_SCALE}
           style={{
-            fontSize: u(14),
-            fontWeight: '800',
+            fontSize: u(15),
+            fontWeight: '600',
             color: step.state === 'active' ? colors.brandInk : colors.inkMuted,
           }}
         >
@@ -157,8 +162,8 @@ export function StepCard({
             <Text
               maxFontSizeMultiplier={MAX_SCALE}
               style={{
-                fontSize: u(16),
-                fontWeight: '700',
+                fontSize: u(17),
+                fontWeight: '600',
                 color: step.state === 'locked' ? colors.faint : colors.ink,
               }}
             >
@@ -170,7 +175,7 @@ export function StepCard({
             <Text
               maxFontSizeMultiplier={MAX_SCALE}
               style={{
-                fontSize: u(13.5),
+                fontSize: u(13),
                 color: bad
                   ? colors.danger
                   : step.state === 'done'
@@ -189,7 +194,7 @@ export function StepCard({
             <Pressable accessibilityRole="button" onPress={() => setEditing(true)} hitSlop={10}>
               <Text
                 maxFontSizeMultiplier={MAX_SCALE}
-                style={{ fontSize: u(14), fontWeight: '700', color: colors.brandInk }}
+                style={{ fontSize: u(15), fontWeight: '600', color: colors.brandInk }}
               >
                 Sửa
               </Text>
@@ -206,12 +211,9 @@ export function StepCard({
               return (
                 <Pressable
                   key={p.uri}
-                  accessibilityRole={state === 'failed' ? 'button' : 'image'}
-                  accessibilityLabel={
-                    state === 'failed' ? 'Gửi lại ảnh' : `Ảnh lúc ${clock(p.takenAt)}`
-                  }
-                  disabled={state !== 'failed' || !open}
-                  onPress={() => onRetryPhoto(p.uri)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Xem ảnh lúc ${clock(p.takenAt)}`}
+                  onPress={() => setViewing(p)}
                   style={{
                     width: u(84),
                     height: u(64),
@@ -225,21 +227,6 @@ export function StepCard({
                     style={{ width: '100%', height: '100%' }}
                     contentFit="cover"
                   />
-                  <Text
-                    maxFontSizeMultiplier={MAX_SCALE}
-                    style={{
-                      position: 'absolute',
-                      left: u(4),
-                      bottom: u(3),
-                      fontSize: u(11),
-                      fontWeight: '700',
-                      color: '#fff',
-                      textShadowColor: 'rgba(0,0,0,0.6)',
-                      textShadowRadius: 3,
-                    }}
-                  >
-                    {clock(p.takenAt)}
-                  </Text>
                   {state === 'failed' ? (
                     <View
                       pointerEvents="none"
@@ -254,17 +241,7 @@ export function StepCard({
                       <RotateCw size={u(20)} color="#fff" />
                     </View>
                   ) : null}
-                  {state === 'failed' && open ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Bỏ ảnh"
-                      onPress={() => onDropPhoto(p.uri)}
-                      hitSlop={8}
-                      style={badge(u, 'rgba(0,0,0,0.55)')}
-                    >
-                      <X size={u(12)} color="#fff" />
-                    </Pressable>
-                  ) : state === 'sending' ? (
+                  {state === 'sending' ? (
                     <View style={badge(u, 'rgba(0,0,0,0.55)')}>
                       <ActivityIndicator
                         size="small"
@@ -280,6 +257,30 @@ export function StepCard({
                 </Pressable>
               );
             })}
+            <PhotoSheet
+              uri={viewing?.uri ?? null}
+              title={step.label}
+              onClose={() => setViewing(null)}
+              onRetry={
+                viewing && stateOf(viewing) === 'failed' && open
+                  ? () => onRetryPhoto(viewing.uri)
+                  : undefined
+              }
+              onDelete={
+                viewing && open && stateOf(viewing) !== 'sending'
+                  ? () => onDropPhoto(viewing.uri)
+                  : undefined
+              }
+              onRetake={
+                viewing && open && active && stateOf(viewing) !== 'sending'
+                  ? async () => {
+                      await onDropPhoto(viewing.uri);
+                      // The camera opens once the sheet has closed.
+                      setTimeout(onShoot, 350);
+                    }
+                  : undefined
+              }
+            />
             {open && active ? (
               <Pressable
                 accessibilityRole="button"
@@ -300,7 +301,7 @@ export function StepCard({
                 <Camera size={u(20)} color={colors.inkMuted} />
                 <Text
                   maxFontSizeMultiplier={MAX_SCALE}
-                  style={{ fontSize: u(11.5), fontWeight: '700', color: colors.inkMuted }}
+                  style={{ fontSize: u(11), fontWeight: '600', color: colors.inkMuted }}
                 >
                   Chụp
                 </Text>
@@ -339,46 +340,12 @@ export function StepCard({
             />
             <Text
               maxFontSizeMultiplier={MAX_SCALE}
-              style={{ flex: 1, fontSize: u(15), fontWeight: '600', color: colors.ink }}
+              style={{ flex: 1, fontSize: u(15), fontWeight: '400', color: colors.ink }}
             >
               Tôi xác nhận: {step.label.toLowerCase()}
             </Text>
             {saving ? <ActivityIndicator color={colors.brand} /> : null}
           </Pressable>
-        ) : null}
-
-        {showInput && step.input === 'bags' ? (
-          <View style={{ gap: u(10) }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(10) }}>
-              <Stepper
-                u={u}
-                icon="minus"
-                label="Bớt nửa bao"
-                disabled={bags <= 0}
-                onPress={() => setBags((b) => Math.max(0, b - 0.5))}
-              />
-              <Text
-                maxFontSizeMultiplier={MAX_SCALE}
-                style={{
-                  flex: 1,
-                  textAlign: 'center',
-                  fontSize: u(30),
-                  fontWeight: '800',
-                  color: colors.ink,
-                  fontVariant: ['tabular-nums'],
-                }}
-              >
-                {comma(bags)} bao
-              </Text>
-              <Stepper
-                u={u}
-                icon="plus"
-                label="Thêm nửa bao"
-                onPress={() => setBags((b) => b + 0.5)}
-              />
-            </View>
-            <SaveButton u={u} saving={saving} disabled={bags <= 0} onPress={() => save(bags)} />
-          </View>
         ) : null}
 
         {showInput &&
@@ -451,42 +418,6 @@ const inputBox = (u: (n: number) => number, extra: object) => ({
   ...extra,
 });
 
-function Stepper({
-  u,
-  icon,
-  label,
-  disabled,
-  onPress,
-}: {
-  u: (n: number) => number;
-  icon: 'minus' | 'plus';
-  label: string;
-  disabled?: boolean;
-  onPress: () => void;
-}) {
-  const Icon = icon === 'minus' ? Minus : Plus;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      disabled={disabled}
-      onPress={onPress}
-      style={{
-        width: u(52),
-        height: u(52),
-        borderRadius: u(14),
-        borderWidth: 1,
-        borderColor: colors.lineStrong,
-        alignItems: 'center',
-        justifyContent: 'center',
-        opacity: disabled ? 0.4 : 1,
-      }}
-    >
-      <Icon size={u(22)} color={colors.ink} />
-    </Pressable>
-  );
-}
-
 function SaveButton({
   u,
   saving,
@@ -518,7 +449,7 @@ function SaveButton({
           maxFontSizeMultiplier={MAX_SCALE}
           style={{
             fontSize: u(15),
-            fontWeight: '700',
+            fontWeight: '600',
             color: disabled ? colors.faint : colors.brandInk,
           }}
         >

@@ -83,7 +83,7 @@ export function WorkStatusPill({ status }: { status: WorkStatusView }) {
       <Text
         maxFontSizeMultiplier={MAX_SCALE}
         numberOfLines={1}
-        style={{ fontSize: u(13), fontWeight: '600', color: '#ffffff', letterSpacing: -0.1 }}
+        style={{ fontSize: u(13), fontWeight: '400', color: '#ffffff', letterSpacing: -0.1 }}
       >
         {status.title}
       </Text>
@@ -93,7 +93,7 @@ export function WorkStatusPill({ status }: { status: WorkStatusView }) {
           numberOfLines={1}
           style={{
             fontSize: u(13),
-            fontWeight: '600',
+            fontWeight: '400',
             color: glyph?.color === '#ff9f0a' ? '#ff9f0a' : 'rgba(255, 255, 255, 0.62)',
             fontVariant: ['tabular-nums'],
             letterSpacing: -0.1,

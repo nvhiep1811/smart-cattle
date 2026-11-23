@@ -39,6 +39,16 @@ export function setSessionEndedHandler(handler: (() => void) | null) {
   onSessionEnded = handler;
 }
 
+let onFarmForbidden: ((farmId: string) => void) | null = null;
+
+/**
+ * A farm call answered 403: the owner may have disabled this worker in the farm (the account itself still signs in,
+ * so the refresh keeps working). The session provider registers here to check and, if so, take the farm off the phone.
+ */
+export function setFarmForbiddenHandler(handler: ((farmId: string) => void) | null) {
+  onFarmForbidden = handler;
+}
+
 export const parseJsonResponse = async (res: Response) => {
   const text = await res.text();
   if (!text || text.trim() === '') {
@@ -68,6 +78,12 @@ const processQueue = (error: Error | null) => {
   failedQueue = [];
 };
 
+/**
+ * The refresh got no real answer (no signal, the server down or busy): the session is kept and the call fails as
+ * offline, to be tried again later. Only the server refusing the refresh token ends the session.
+ */
+class RefreshUnanswered extends Error {}
+
 const refreshAuthTokens = async (serverUrl: string): Promise<string> => {
   const refreshToken = await getStoredRefreshToken();
   if (!refreshToken) {
@@ -77,15 +93,26 @@ const refreshAuthTokens = async (serverUrl: string): Promise<string> => {
   const refreshEndpoint = serverUrl.endsWith('/auth')
     ? `${serverUrl}/refresh`
     : `${serverUrl}/auth/refresh`;
-  const response = await fetch(refreshEndpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ refreshToken }),
-  });
+  let response: Response;
+  try {
+    response = await fetch(refreshEndpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken }),
+    });
+  } catch (err) {
+    throw new RefreshUnanswered(err instanceof Error ? err.message : 'fetch failed');
+  }
+  if (response.status === 408 || response.status === 429 || response.status >= 500) {
+    throw new RefreshUnanswered(`Refresh not answered (HTTP ${response.status}).`);
+  }
 
-  const data = await parseJsonResponse(response);
-  if (!response.ok || !data.success) {
-    throw new Error(data.message || 'Refresh token expired');
+  const data = await parseJsonResponse(response).catch(() => null);
+  if (!response.ok) {
+    throw new Error(data?.message || 'Refresh token expired');
+  }
+  if (!data?.success) {
+    throw new RefreshUnanswered(`Refresh answer unreadable (HTTP ${response.status}).`);
   }
 
   const newToken = data.data.token;
@@ -126,23 +153,75 @@ export const fetchWithAuth = async (
 
     isRefreshing = true;
 
+    let newToken: string;
     try {
-      const newToken = await refreshAuthTokens(serverUrl);
+      newToken = await refreshAuthTokens(serverUrl);
       isRefreshing = false;
       processQueue(null);
-
-      headers['Authorization'] = `Bearer ${newToken}`;
-      return await fetch(fullUrl, { ...options, headers });
     } catch (refreshErr: unknown) {
       isRefreshing = false;
       processQueue(refreshErr instanceof Error ? refreshErr : new Error(String(refreshErr)));
+      // No answer is not a refusal: the worker stays signed in, the call is offline (api() → status 0).
+      if (refreshErr instanceof RefreshUnanswered) throw refreshErr;
       await clearAuthSession();
       throw new Error('Session expired. Please log in again.');
     }
+
+    // Sent again with the new token; losing the signal here is an offline call, not the end of the session.
+    headers['Authorization'] = `Bearer ${newToken}`;
+    return fetch(fullUrl, { ...options, headers });
   }
 
   return response;
 };
+
+/** When the access token expires (ms), from its own payload; null when it cannot be read. */
+const tokenExpiresAt = (token: string): number | null => {
+  try {
+    const part = token.split('.')[1] ?? '';
+    const b64 = part.replace(/-/g, '+').replace(/_/g, '/');
+    const json = JSON.parse(atob(b64.padEnd(Math.ceil(b64.length / 4) * 4, '=')));
+    return typeof json.exp === 'number' ? json.exp * 1000 : null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Before work kept offline is sent: a session whose access token has expired (or will within 30 s, or cannot be read)
+ * is renewed first, so the queue goes out under a fresh session. Shares the one refresh in flight with fetchWithAuth.
+ * No answer → throws an offline ApiError (status 0) and the session stays; the server refusing the refresh token
+ * ends the session (the queue is kept for the same person).
+ */
+export async function ensureFreshSession(serverUrl: string = API_URL): Promise<void> {
+  const token = await getStoredToken();
+  if (!token || !(await getStoredRefreshToken())) return;
+  const expiresAt = tokenExpiresAt(token);
+  if (expiresAt !== null && expiresAt - Date.now() > 30_000) return;
+  if (isRefreshing) {
+    await new Promise((resolve, reject) => failedQueue.push({ resolve, reject })).catch(
+      (err: unknown) => {
+        throw err instanceof RefreshUnanswered
+          ? new ApiError(0, 'NETWORK', err.message)
+          : new SessionEndedError('Session expired. Please log in again.');
+      },
+    );
+    return;
+  }
+  isRefreshing = true;
+  try {
+    await refreshAuthTokens(serverUrl);
+    isRefreshing = false;
+    processQueue(null);
+  } catch (err: unknown) {
+    isRefreshing = false;
+    processQueue(err instanceof Error ? err : new Error(String(err)));
+    if (err instanceof RefreshUnanswered) throw new ApiError(0, 'NETWORK', err.message);
+    await clearAuthSession();
+    onSessionEnded?.();
+    throw new SessionEndedError('Session expired. Please log in again.');
+  }
+}
 
 /**
  * Standard API call helper for all domain modules.
@@ -199,6 +278,7 @@ export async function api<T>(
 
   const json = res.status === 204 ? null : await parseJsonResponse(res).catch(() => null);
   if (!res.ok) {
+    if (res.status === 403 && farmId) onFarmForbidden?.(farmId);
     throw new ApiError(res.status, json?.code, json?.message ?? `HTTP ${res.status}`);
   }
   return (json?.data ?? null) as T;

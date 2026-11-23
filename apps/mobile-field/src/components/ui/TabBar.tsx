@@ -52,6 +52,26 @@ export function TabBar({
 }: TabBarProps) {
   const { u } = useDesign();
   const current = state.routes[state.index]?.name;
+  // A screen inside a tab (Việc's month calendar) keeps that tab lit.
+  const litFor: Record<string, string> = {
+    month: 'home',
+    history: 'home',
+    'task/[id]': 'home',
+    'run/[id]': 'home',
+    'intake/[id]': 'home',
+    bell: 'home',
+    ask: 'home',
+    // Work a worker starts themselves is opened from a cow or a barn, so it stays under Bò.
+    act: 'herd',
+    self: 'herd',
+    'cow/[id]': 'herd',
+    'report/[id]': 'herd',
+    'readings/[id]': 'herd',
+    'readings/index': 'herd',
+    'support/[id]': 'support',
+    'support/history': 'support',
+    'support/new': 'support',
+  };
   const { t } = useLingui();
 
   // Only show badge when there are real tickets awaiting member confirmation in DB
@@ -71,13 +91,15 @@ export function TabBar({
       }}
     >
       {ITEMS.map(({ key, label: labelMessage, icon: Icon, route, isSpecialAi }) => {
-        const active = route === current;
+        const here = route === current;
+        const active = here || (!!current && litFor[current] === route);
         const label = t(labelMessage);
 
         // "Nhận diện AI" and active tabs use brand green
         const tint = isSpecialAi || active ? colors.brand : '#6b716d';
         const strokeWidth = active ? 2.2 : isSpecialAi ? 1.9 : 1.7;
-        const fontWeight = active ? '700' : isSpecialAi ? '600' : '500';
+        // iOS tab labels: small and medium, the current one semibold.
+        const fontWeight = active || isSpecialAi ? '600' : '500';
 
         return (
           <Pressable
@@ -98,7 +120,7 @@ export function TabBar({
                 target: target.key,
                 canPreventDefault: true,
               });
-              if (!active && !event.defaultPrevented) navigateToTab(target.key);
+              if (!here && !event.defaultPrevented) navigateToTab(target.key);
             }}
             style={{
               flex: 1,
@@ -145,7 +167,7 @@ export function TabBar({
                     style={{
                       color: '#ffffff',
                       fontSize: u(10),
-                      fontWeight: '700',
+                      fontWeight: '600',
                       lineHeight: u(13),
                       textAlign: 'center',
                     }}
@@ -161,8 +183,8 @@ export function TabBar({
               maxFontSizeMultiplier={MAX_SCALE}
               numberOfLines={1}
               style={{
-                fontSize: u(12),
-                lineHeight: u(15),
+                fontSize: u(11),
+                lineHeight: u(13),
                 fontWeight,
                 color: tint,
                 textAlign: 'center',

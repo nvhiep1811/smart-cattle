@@ -1,51 +1,51 @@
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import {
-  ArrowRightLeft,
   Brush,
-  Camera,
   ClipboardCheck,
+  ClipboardPlus,
   Droplets,
-  Hash,
-  Scale,
   Send,
-  Sparkles,
+  Scissors,
+  ShowerHead,
   SprayCan,
-  Stethoscope,
-  CircleAlert,
   Lock,
   PackagePlus,
   Search,
-  ShieldAlert,
-  Thermometer,
   Wrench,
   Zap,
   type LucideIcon,
 } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
-import { Group, GroupRow, GroupTitle, ScreenHeader, Segmented, type TileTone } from '@/components/ui';
+import {
+  Group,
+  GroupRow,
+  GroupTitle,
+  ScreenHeader,
+  Segmented,
+  type TileTone,
+} from '@/components/ui';
 import { colors } from '@/theme/colors';
 import { MAX_SCALE, useDesign } from '@/theme/responsive';
-import { actionsFor, findActions, type Action, type ActionKey, type Target } from '../utils/actions';
+import {
+  actionsFor,
+  findActions,
+  type Action,
+  type ActionKey,
+  type Target,
+} from '../utils/actions';
 
 // Icons from the shared taxonomy (web TYPE_ICON, mobile tab bar): AI is the green camera.
 const LOOK: Record<ActionKey, { icon: LucideIcon; tone: TileTone }> = {
-  report: { icon: CircleAlert, tone: 'danger' },
-  measure: { icon: Thermometer, tone: 'plain' },
-  skin: { icon: Camera, tone: 'brand' },
-  exam: { icon: Stethoscope, tone: 'plain' },
-  groom: { icon: Sparkles, tone: 'plain' },
-  tempAll: { icon: Thermometer, tone: 'plain' },
-  weighAll: { icon: Scale, tone: 'plain' },
+  readings: { icon: ClipboardPlus, tone: 'brand' },
+  bath: { icon: ShowerHead, tone: 'plain' },
+  hoof: { icon: Scissors, tone: 'plain' },
   clean: { icon: Brush, tone: 'plain' },
   water: { icon: Droplets, tone: 'plain' },
   sanit: { icon: SprayCan, tone: 'plain' },
   repair: { icon: Wrench, tone: 'plain' },
-  headcount: { icon: Hash, tone: 'plain' },
   other: { icon: ClipboardCheck, tone: 'plain' },
-  move: { icon: ArrowRightLeft, tone: 'plain' },
-  isolate: { icon: ShieldAlert, tone: 'danger' },
   supply: { icon: PackagePlus, tone: 'plain' },
   broken: { icon: Wrench, tone: 'plain' },
 };
@@ -53,23 +53,18 @@ const LOOK: Record<ActionKey, { icon: LucideIcon; tone: TileTone }> = {
 type Props = {
   cattleId?: string;
   code?: string;
-  barnId?: string;
   barnName?: string;
-  isolated?: boolean;
 };
 
 /**
  * Nút + (canvas PickWork): one entry for everything a worker starts on their own, for the cow they stand at or its
  * barn. "Làm ngay" records at once; "Xin trước" asks the owner, who approves on the web.
  */
-export function PickWorkScreen({ cattleId, code, barnId, barnName, isolated = false }: Props) {
+export function PickWorkScreen({ cattleId, code, barnName }: Props) {
   const { u } = useDesign();
   const [target, setTarget] = useState<Target>(cattleId ? 'cow' : 'barn');
   const [query, setQuery] = useState('');
-  const list = useMemo(
-    () => findActions(actionsFor(target, { isolated }), query),
-    [target, isolated, query],
-  );
+  const list = useMemo(() => findActions(actionsFor(target), query), [target, query]);
 
   const go = (a: Action) => {
     const cow = { id: cattleId ?? '', code: code ?? '', barn: barnName ?? '' };
@@ -79,34 +74,18 @@ export function PickWorkScreen({ cattleId, code, barnId, barnName, isolated = fa
         params: {
           taskType: a.taskType,
           title: a.title,
-          herd: a.herd ? '1' : '0',
           cattleId: target === 'cow' ? cow.id : '',
           code: target === 'cow' ? cow.code : '',
-          barnId: barnId ?? '',
           barnName: cow.barn,
         },
       });
       return;
     }
     switch (a.key) {
-      case 'report':
-      case 'measure':
-        router.replace({ pathname: '/report/[id]', params: { ...cow, mode: a.key } });
-        return;
-      case 'skin':
-        router.replace('/scan');
-        return;
-      case 'move':
-      case 'isolate':
+      case 'readings':
         router.replace({
-          pathname: '/ask',
-          params: {
-            type: a.key === 'move' ? 'CATTLE_MOVE' : 'ISOLATION',
-            cattleId: cow.id,
-            code: cow.code,
-            fromBarnId: barnId ?? '',
-            fromBarnName: cow.barn,
-          },
+          pathname: '/readings/[id]',
+          params: { id: cow.id, code: cow.code, barn: cow.barn },
         });
         return;
       case 'supply':
@@ -123,7 +102,9 @@ export function PickWorkScreen({ cattleId, code, barnId, barnName, isolated = fa
     const Icon = icon;
     return (
       <View>
-        <GroupTitle right={<Icon size={u(15)} strokeWidth={2} color={colors.inkMuted} />}>{title}</GroupTitle>
+        <GroupTitle right={<Icon size={u(15)} strokeWidth={2} color={colors.inkMuted} />}>
+          {title}
+        </GroupTitle>
         <Group>
           {rows.map((a) => (
             <GroupRow
@@ -144,7 +125,10 @@ export function PickWorkScreen({ cattleId, code, barnId, barnName, isolated = fa
     <View style={{ flex: 1, backgroundColor: colors.ground }}>
       <StatusBar style="dark" />
       <ScreenHeader title="Làm việc" back />
-      <ScrollView contentContainerStyle={{ padding: u(20), gap: u(20) }} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={{ padding: u(20), gap: u(20) }}
+        keyboardShouldPersistTaps="handled"
+      >
         {cattleId ? (
           <Segmented
             label="Làm với"
@@ -156,7 +140,10 @@ export function PickWorkScreen({ cattleId, code, barnId, barnName, isolated = fa
             ]}
           />
         ) : (
-          <Text maxFontSizeMultiplier={MAX_SCALE} style={{ fontSize: u(22), fontWeight: '800', color: colors.ink }}>
+          <Text
+            maxFontSizeMultiplier={MAX_SCALE}
+            style={{ fontSize: u(22), fontWeight: '700', color: colors.ink }}
+          >
             {barnName || 'Chuồng'}
           </Text>
         )}
@@ -179,14 +166,17 @@ export function PickWorkScreen({ cattleId, code, barnId, barnName, isolated = fa
             placeholderTextColor={colors.faint}
             accessibilityLabel="Tìm việc"
             maxFontSizeMultiplier={MAX_SCALE}
-            style={{ flex: 1, fontSize: u(16), color: colors.ink, padding: 0 }}
+            style={{ flex: 1, fontSize: u(17), color: colors.ink, padding: 0 }}
           />
         </View>
-        {section('now', 'LÀM NGAY', Zap)}
-        {section('review', 'LÀM RỒI GỬI DUYỆT', Send)}
-        {section('ask', 'XIN TRƯỚC', Lock)}
+        {section('now', 'BÁO NGAY', Zap)}
+        {section('review', 'TỰ LÀM, GỬI DUYỆT', Send)}
+        {section('ask', 'XIN PHÉP TRƯỚC', Lock)}
         {list.length === 0 && (
-          <Text maxFontSizeMultiplier={MAX_SCALE} style={{ textAlign: 'center', fontSize: u(15), color: colors.inkMuted }}>
+          <Text
+            maxFontSizeMultiplier={MAX_SCALE}
+            style={{ textAlign: 'center', fontSize: u(15), color: colors.inkMuted }}
+          >
             Không có việc khớp “{query}”
           </Text>
         )}

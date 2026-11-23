@@ -1,4 +1,5 @@
 import { api } from './client';
+import type { CowIsolation, CowPending, WaitingReadings } from './cattle.api';
 
 /** Farm-local times as the backend sends them, e.g. "06:00:00". */
 export interface FarmWorkBreak {
@@ -73,6 +74,9 @@ export interface SlotCow {
     temperature: number | null;
   } | null;
   healthIndex: HealthIndex | null;
+  isolation?: CowIsolation;
+  pending?: CowPending[];
+  waiting?: WaitingReadings;
 }
 
 export interface BarnSlots {
@@ -81,7 +85,10 @@ export interface BarnSlots {
   status: string;
   capacity: number;
   occupancy: number;
+  layout?: { purpose?: string | null } | null;
   cattle: SlotCow[];
+  /** How many of its cattle are kept apart; a barn not for isolation then shows "Đang cách ly". */
+  isolated?: number;
 }
 
 /** A barn and its active cattle (any member of the farm). */

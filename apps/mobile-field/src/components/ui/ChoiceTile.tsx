@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react-native';
 import { Pressable, Text } from 'react-native';
 import { colors } from '@/theme/colors';
-import { MAX_SCALE, type, useDesign } from '@/theme/responsive';
+import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
 import { selectionFeedback } from '@/utils/motion';
 
 type Props = {
@@ -38,7 +38,7 @@ export function ChoiceTile({ icon: Icon, label, selected, onPress }: Props) {
       <Icon size={u(22)} strokeWidth={1.9} color={selected ? '#fff' : colors.ink} />
       <Text
         maxFontSizeMultiplier={MAX_SCALE}
-        style={[type(u, 14, 18), { fontWeight: '700', color: selected ? '#fff' : colors.ink }]}
+        style={[iosText(u, 'subheadline', '600'), { color: selected ? '#fff' : colors.ink }]}
       >
         {label}
       </Text>

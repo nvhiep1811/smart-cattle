@@ -17,9 +17,17 @@ export function BarnCard({
 }) {
   const { u } = useDesign();
   const weighed = cattle.map((c) => c.latestWeightKg).filter((w): w is number => w != null);
-  const avg = weighed.length ? Math.round(weighed.reduce((a, b) => a + b, 0) / weighed.length) : null;
+  const avg = weighed.length
+    ? Math.round(weighed.reduce((a, b) => a + b, 0) / weighed.length)
+    : null;
   const fill = capacity > 0 ? Math.min(1, occupancy / capacity) : 0;
-  const big = { fontSize: u(28), fontWeight: '800' as const, letterSpacing: -0.4, color: colors.ink, fontVariant: ['tabular-nums' as const] };
+  const big = {
+    fontSize: u(28),
+    fontWeight: '700' as const,
+    letterSpacing: -0.4,
+    color: colors.ink,
+    fontVariant: ['tabular-nums' as const],
+  };
   return (
     <View style={{ padding: u(16), borderRadius: u(16), backgroundColor: colors.fill, gap: u(12) }}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
@@ -27,18 +35,27 @@ export function BarnCard({
           <Text maxFontSizeMultiplier={MAX_SCALE} style={big}>
             {occupancy}
             <Text style={{ color: colors.faint }}>/{capacity}</Text>
-            <Text style={{ fontSize: u(15), fontWeight: '700', color: colors.inkMuted }}> con</Text>
+            <Text style={{ fontSize: u(15), fontWeight: '600', color: colors.inkMuted }}> con</Text>
           </Text>
         </View>
         {avg != null && (
-          <Text maxFontSizeMultiplier={MAX_SCALE} style={{ fontSize: u(15), fontWeight: '700', color: colors.inkMuted }}>
-            TB <Text style={{ fontSize: u(20), fontWeight: '800', color: colors.ink }}>{avg}</Text> kg
+          <Text
+            maxFontSizeMultiplier={MAX_SCALE}
+            style={{ fontSize: u(15), fontWeight: '600', color: colors.inkMuted }}
+          >
+            TB <Text style={{ fontSize: u(20), fontWeight: '700', color: colors.ink }}>{avg}</Text>{' '}
+            kg
           </Text>
         )}
       </View>
       <View
         accessibilityLabel={`Đầy ${Math.round(fill * 100)} phần trăm`}
-        style={{ height: u(8), borderRadius: u(4), backgroundColor: colors.lineStrong, overflow: 'hidden' }}
+        style={{
+          height: u(8),
+          borderRadius: u(4),
+          backgroundColor: colors.lineStrong,
+          overflow: 'hidden',
+        }}
       >
         <View
           style={{
@@ -49,7 +66,10 @@ export function BarnCard({
         />
       </View>
       {look > 0 && (
-        <Text maxFontSizeMultiplier={MAX_SCALE} style={{ fontSize: u(14), fontWeight: '700', color: colors.danger }}>
+        <Text
+          maxFontSizeMultiplier={MAX_SCALE}
+          style={{ fontSize: u(15), fontWeight: '600', color: colors.danger }}
+        >
           {look} con cần để ý
         </Text>
       )}

@@ -2,21 +2,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Crypto from 'expo-crypto';
 import { useProfile } from '@/hooks/useAuth';
 import { getTaskTypes, handInTask, selfReport, type SelfReport } from '@/api/acceptance.api';
-import { getBarnSlots } from '@/api/farm.api';
 
 /** The shared task taxonomy (same cache as the task screens). */
 export function useTaskCatalog() {
   const { farmId } = useProfile();
-  return useQuery({ queryKey: ['task-types', farmId], queryFn: () => getTaskTypes(farmId), staleTime: Infinity });
-}
-
-/** The barn's cows, for work done over the whole barn. */
-export function useBarnCows(barnId: string | undefined) {
-  const { farmId } = useProfile();
   return useQuery({
-    queryKey: ['barn-slots', farmId, barnId ?? ''],
-    queryFn: () => getBarnSlots(farmId, barnId!),
-    enabled: !!barnId,
+    queryKey: ['task-types', farmId],
+    queryFn: () => getTaskTypes(farmId),
+    staleTime: Infinity,
   });
 }
 

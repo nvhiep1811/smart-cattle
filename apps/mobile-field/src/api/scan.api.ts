@@ -49,6 +49,3 @@ export async function previewDiagnosis(
     headers: { 'Idempotency-Key': key },
   });
 }
-
-export const saveDiagnosis = (farmId: string, previewId: string) =>
-  api<{ id: string }>(`/diagnoses/${previewId}/save`, { method: 'POST', farmId });

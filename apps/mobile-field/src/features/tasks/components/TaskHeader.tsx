@@ -1,4 +1,4 @@
-import { Bell, Globe, Moon, Sun } from 'lucide-react-native';
+import { Bell, CloudUpload, Globe, Moon, Sun } from 'lucide-react-native';
 import { Pressable, Text, View } from 'react-native';
 import { colors, MAX_SCALE, type, useDesign } from '@/theme';
 
@@ -15,6 +15,10 @@ interface TaskHeaderProps {
   /** The bell: unread notices on its badge; hidden without a handler. */
   unread?: number;
   onBell?: () => void;
+  /** Work kept with no signal, waiting to be sent; red when the server refused some. Hidden at 0. */
+  pending?: number;
+  pendingFailed?: boolean;
+  onPending?: () => void;
 }
 
 export function TaskHeader({
@@ -29,6 +33,9 @@ export function TaskHeader({
   onSwitchLanguage,
   unread = 0,
   onBell,
+  pending = 0,
+  pendingFailed = false,
+  onPending,
 }: TaskHeaderProps) {
   const { u } = useDesign();
   const avatarSize = u(40);
@@ -66,7 +73,7 @@ export function TaskHeader({
               maxFontSizeMultiplier={MAX_SCALE}
               style={{
                 fontSize: u(15),
-                fontWeight: '700',
+                fontWeight: '600',
                 color: colors.ink,
               }}
             >
@@ -98,7 +105,7 @@ export function TaskHeader({
           style={[
             type(u, 17, 22),
             {
-              fontWeight: '700',
+              fontWeight: '500',
               color: colors.ink,
             },
           ]}
@@ -108,23 +115,26 @@ export function TaskHeader({
       </Pressable>
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(8) }}>
-      {onBell && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={unread > 0 ? `Thông báo, ${unread} chưa đọc` : 'Thông báo'}
-          hitSlop={4}
-          onPress={onBell}
-          style={{
-            width: u(36),
-            height: u(36),
-            borderRadius: u(18),
-            backgroundColor: '#f1f3f2',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <Bell size={u(18)} strokeWidth={1.8} color={colors.ink} />
-          {unread > 0 && (
+        {pending > 0 && onPending && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Chờ gửi, ${pending} việc`}
+            hitSlop={4}
+            onPress={onPending}
+            style={{
+              width: u(36),
+              height: u(36),
+              borderRadius: u(18),
+              backgroundColor: pendingFailed ? '#fdecec' : '#fff6e5',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <CloudUpload
+              size={u(18)}
+              strokeWidth={1.8}
+              color={pendingFailed ? colors.danger : colors.warning}
+            />
             <View
               style={{
                 position: 'absolute',
@@ -136,73 +146,122 @@ export function TaskHeader({
                 borderRadius: 999,
                 borderWidth: 2,
                 borderColor: '#ffffff',
-                backgroundColor: colors.danger,
+                backgroundColor: pendingFailed ? colors.danger : colors.warning,
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <Text maxFontSizeMultiplier={MAX_SCALE} style={{ color: '#fff', fontSize: u(10), fontWeight: '700' }}>
-                {unread > 99 ? '99+' : unread}
+              <Text
+                maxFontSizeMultiplier={MAX_SCALE}
+                style={{ color: '#fff', fontSize: u(10), fontWeight: '600' }}
+              >
+                {pending > 99 ? '99+' : pending}
               </Text>
             </View>
-          )}
-        </Pressable>
-      )}
-
-      {/* Right: Dark/Light Mode + Divider + Language (VI) */}
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          backgroundColor: '#f1f3f2',
-          borderRadius: 999,
-          paddingHorizontal: u(12),
-          paddingVertical: u(6),
-          gap: u(10),
-        }}
-      >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Chuyển chế độ giao diện"
-          hitSlop={8}
-          onPress={onToggleTheme}
-          style={{ alignItems: 'center', justifyContent: 'center' }}
-        >
-          {isDark ? (
-            <Sun size={u(18)} strokeWidth={1.8} color="#eab308" />
-          ) : (
-            <Moon size={u(18)} strokeWidth={1.8} color={colors.ink} />
-          )}
-        </Pressable>
-
-        <View
-          style={{
-            width: 1,
-            height: u(14),
-            backgroundColor: colors.lineStrong,
-          }}
-        />
-
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Chọn ngôn ngữ"
-          hitSlop={8}
-          onPress={onSwitchLanguage}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: u(4) }}
-        >
-          <Globe size={u(17)} strokeWidth={1.8} color={colors.ink} />
-          <Text
-            maxFontSizeMultiplier={MAX_SCALE}
+          </Pressable>
+        )}
+        {onBell && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={unread > 0 ? `Thông báo, ${unread} chưa đọc` : 'Thông báo'}
+            hitSlop={4}
+            onPress={onBell}
             style={{
-              fontSize: u(13),
-              fontWeight: '700',
-              color: colors.ink,
+              width: u(36),
+              height: u(36),
+              borderRadius: u(18),
+              backgroundColor: '#f1f3f2',
+              alignItems: 'center',
+              justifyContent: 'center',
             }}
           >
-            {languageCode.toUpperCase()}
-          </Text>
-        </Pressable>
-      </View>
+            <Bell size={u(18)} strokeWidth={1.8} color={colors.ink} />
+            {unread > 0 && (
+              <View
+                style={{
+                  position: 'absolute',
+                  top: -u(3),
+                  right: -u(3),
+                  minWidth: u(18),
+                  height: u(18),
+                  paddingHorizontal: u(4),
+                  borderRadius: 999,
+                  borderWidth: 2,
+                  borderColor: '#ffffff',
+                  backgroundColor: colors.danger,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Text
+                  maxFontSizeMultiplier={MAX_SCALE}
+                  style={{ color: '#fff', fontSize: u(10), fontWeight: '600' }}
+                >
+                  {unread > 99 ? '99+' : unread}
+                </Text>
+              </View>
+            )}
+          </Pressable>
+        )}
+
+        {/* Right: Dark/Light Mode + Divider + Language (VI) */}
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            backgroundColor: '#f1f3f2',
+            borderRadius: 999,
+            paddingHorizontal: u(12),
+            paddingVertical: u(6),
+            gap: u(10),
+          }}
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Chuyển chế độ giao diện"
+            hitSlop={8}
+            onPress={onToggleTheme}
+            style={{ alignItems: 'center', justifyContent: 'center' }}
+          >
+            {isDark ? (
+              <Sun size={u(18)} strokeWidth={1.8} color="#eab308" />
+            ) : (
+              <Moon size={u(18)} strokeWidth={1.8} color={colors.ink} />
+            )}
+          </Pressable>
+
+          <View
+            style={{
+              width: 1,
+              height: u(14),
+              backgroundColor: colors.lineStrong,
+            }}
+          />
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Chọn ngôn ngữ"
+            hitSlop={8}
+            onPress={onSwitchLanguage}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: u(4) }}
+          >
+            <Globe size={u(17)} strokeWidth={1.8} color={colors.ink} />
+            {/* Two letters in a fixed width, so switching language never moves the bar. */}
+            <Text
+              maxFontSizeMultiplier={MAX_SCALE}
+              numberOfLines={1}
+              style={{
+                width: u(20),
+                textAlign: 'center',
+                fontSize: u(13),
+                fontWeight: '600',
+                color: colors.ink,
+              }}
+            >
+              {languageCode.slice(0, 2).toUpperCase()}
+            </Text>
+          </Pressable>
+        </View>
       </View>
     </View>
   );

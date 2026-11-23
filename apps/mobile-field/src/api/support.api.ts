@@ -143,3 +143,7 @@ export const putContent = (
 
 export const getAttachment = (farmId: string, statusPath: string) =>
   api<AttachmentMeta>(relative(statusPath), { farmId });
+
+/** An upload not bound yet, called off: the server drops its bytes (a bound one stays). */
+export const cancelUpload = (farmId: string, id: string) =>
+  api<AttachmentMeta>(`/attachments/${id}`, { method: 'DELETE', farmId });

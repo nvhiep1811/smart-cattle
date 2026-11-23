@@ -465,19 +465,6 @@ export function calculateSkyAtmosphere(minutesOfDay: number): SkyAtmosphere {
 }
 
 /**
- * Standard Shift Time Presets for Interactive Scrubber & Demonstrations
- */
-export const SHIFT_TIME_PRESETS = [
-  { id: 'auto', label: 'Tự động (Realtime)', minutes: -1 },
-  { id: 'morning', label: '09:40 · Sáng', minutes: 580 },
-  { id: 'noon', label: '12:00 · Trưa', minutes: 720 },
-  { id: 'afternoon', label: '16:30 · Nắng chiều', minutes: 990 },
-  { id: 'sunset', label: '17:45 · Hoàng hôn', minutes: 1065 },
-  { id: 'dusk', label: '18:35 · Chạng vạng', minutes: 1115 },
-  { id: 'night', label: '21:00 · Trời đêm', minutes: 1260 },
-] as const;
-
-/**
  * How a task reads on the arc: done (green tick), waiting (handed in, the owner has not decided), late (passed and
  * not done, or returned for a redo), several at once, or next.
  */

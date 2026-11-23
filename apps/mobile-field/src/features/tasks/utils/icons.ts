@@ -7,6 +7,7 @@ import {
   Tag,
   Thermometer,
   Video,
+  Soup,
   type LucideIcon,
 } from 'lucide-react-native';
 import type { EvidenceKind } from '../types';
@@ -20,4 +21,5 @@ export const EVIDENCE_ICONS: Record<EvidenceKind, LucideIcon> = {
   temp: Thermometer,
   tag: Tag,
   ok: Check,
+  trough: Soup,
 };

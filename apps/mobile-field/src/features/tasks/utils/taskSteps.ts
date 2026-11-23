@@ -15,9 +15,10 @@ const IN_ORDER: ReadonlySet<string> = new Set([
   'sell',
 ]);
 /** Counts made without seeing the system's number. */
-const BLIND: ReadonlySet<string> = new Set(['stockcount', 'headcount', 'stockin']);
+const BLIND: ReadonlySet<string> = new Set(['stockcount', 'stockin']);
 
-export type StepInput = 'bags' | 'number' | 'text' | 'tags' | 'check' | 'photo' | 'video';
+export type StepInput =
+  'bags' | 'number' | 'text' | 'tags' | 'check' | 'trough' | 'photo' | 'video';
 export type StepState = 'done' | 'active' | 'todo' | 'locked';
 
 export interface StepView {
@@ -43,20 +44,9 @@ interface SpecLike {
   rationBags?: number | null;
 }
 
-/** Where a feeding's bags poured are: the second count (the first is the bags taken from the store). */
-const pouredIndex = (spec: SpecLike) =>
-  spec.taskType === 'feed'
-    ? spec.evidence.map((e, i) => (e.kind === 'num' ? i : -1)).filter((i) => i >= 0)[1]
-    : undefined;
-
-/** A feeding poured off its ration: the worker says why when handing it in. */
-export function pouredOff(spec: SpecLike): { ration: number; poured: number } | null {
-  const at = pouredIndex(spec);
-  const ration = spec.rationBags;
-  const sent = spec.submitted.find((s) => s.index === at)?.value;
-  if (at === undefined || ration == null || typeof sent !== 'number') return null;
-  return sent === ration ? null : { ration, poured: sent };
-}
+/** Where a feeding's bags poured are: its count (after the trough's photo and Còn / Hết). */
+export const pouredIndex = (spec: SpecLike) =>
+  spec.taskType === 'feed' ? spec.evidence.findIndex((e) => e.kind === 'num') : undefined;
 
 const inputOf = (kind: EvidenceKind, label: string): StepInput => {
   if (kind === 'num' && /bao/i.test(label)) return 'bags';
@@ -64,6 +54,7 @@ const inputOf = (kind: EvidenceKind, label: string): StepInput => {
   if (kind === 'doc') return 'text';
   if (kind === 'tag') return 'tags';
   if (kind === 'ok') return 'check';
+  if (kind === 'trough') return 'trough';
   return kind === 'vid' ? 'video' : 'photo';
 };
 

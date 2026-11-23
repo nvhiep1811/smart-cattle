@@ -16,4 +16,7 @@ export * from './TabBar';
 export * from './TextField';
 export * from './Grouped';
 export * from './PickerSheet';
+export * from './PhotoStack';
 export * from './FooterBar';
+export * from './ConfidenceRing';
+export * from './Pulse';

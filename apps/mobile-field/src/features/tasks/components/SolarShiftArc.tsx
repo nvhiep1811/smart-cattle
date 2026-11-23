@@ -693,13 +693,15 @@ export function SolarShiftArc({
                   <Text
                     maxFontSizeMultiplier={MAX_SCALE}
                     style={{
-                      fontSize: u(14),
-                      fontWeight: '700',
+                      fontSize: u(15),
+                      fontWeight: '600',
                       color: '#111827',
                       letterSpacing: -0.2,
                     }}
                   >
-                    Chưa có lịch công việc hôm nay
+                    {currentItems.length > 0
+                      ? 'Đã xong việc trong ngày'
+                      : 'Chưa có lịch công việc hôm nay'}
                   </Text>
                   <Text
                     maxFontSizeMultiplier={MAX_SCALE}
@@ -710,7 +712,9 @@ export function SolarShiftArc({
                       marginTop: u(1),
                     }}
                   >
-                    Tất cả ca trực hiện trường đang ở trạng thái sẵn sàng
+                    {currentItems.length > 0
+                      ? `${currentItems.length} việc · xem ở Lịch sử`
+                      : 'Tất cả ca trực hiện trường đang ở trạng thái sẵn sàng'}
                   </Text>
                 </View>
               </View>
@@ -949,8 +953,8 @@ export function SolarShiftArc({
                   <Text
                     maxFontSizeMultiplier={MAX_SCALE}
                     style={{
-                      fontSize: u(14),
-                      fontWeight: '700',
+                      fontSize: u(15),
+                      fontWeight: '600',
                       color: '#111827',
                       letterSpacing: -0.2,
                     }}

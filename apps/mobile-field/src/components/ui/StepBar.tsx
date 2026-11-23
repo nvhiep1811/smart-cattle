@@ -1,7 +1,7 @@
 import { useLingui } from '@lingui/react/macro';
 import { Text, View } from 'react-native';
 import { colors } from '@/theme/colors';
-import { MAX_SCALE, type, useDesign } from '@/theme/responsive';
+import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
 
 type Props = {
   steps: readonly string[];
@@ -36,10 +36,9 @@ export function StepBar({ steps, current }: Props) {
             numberOfLines={1}
             maxFontSizeMultiplier={MAX_SCALE}
             style={[
-              type(u, 11.5, 15),
+              iosText(u, 'caption2', i === current ? '600' : '400'),
               {
                 textAlign: 'center',
-                fontWeight: i === current ? '700' : '500',
                 color: i === current ? colors.brandInk : i < current ? colors.ink : colors.faint,
               },
             ]}

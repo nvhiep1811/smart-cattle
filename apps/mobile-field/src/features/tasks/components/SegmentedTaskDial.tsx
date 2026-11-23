@@ -118,8 +118,8 @@ export function SegmentedTaskDial({
       <Text
         maxFontSizeMultiplier={MAX_SCALE}
         style={{
-          fontSize: u(30),
-          fontWeight: '800',
+          fontSize: u(28),
+          fontWeight: '700',
           color: isNight ? '#ffffff' : '#111412',
           lineHeight: u(32),
           letterSpacing: -0.6,
@@ -131,8 +131,8 @@ export function SegmentedTaskDial({
       <Text
         maxFontSizeMultiplier={MAX_SCALE}
         style={{
-          fontSize: u(11.5),
-          fontWeight: '600',
+          fontSize: u(11),
+          fontWeight: '400',
           color: isNight ? '#94a3b8' : '#6b716d',
           marginTop: u(1),
           letterSpacing: -0.2,

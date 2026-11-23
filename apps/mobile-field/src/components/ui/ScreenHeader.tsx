@@ -3,9 +3,8 @@ import { router } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '@/theme/colors';
-import { MAX_SCALE, type, useDesign } from '@/theme/responsive';
+import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
 
 type Props = {
   title: string;
@@ -18,13 +17,12 @@ type Props = {
 };
 
 /**
- * The canvas's screen header: white bar under the status bar, title left (large on tab roots,
- * compact with a back chevron on pushed screens), actions right, a hairline and soft shadow below.
+ * The screen's large title, iOS style: it sits on the page right under the app's one top bar, with no band, line or
+ * shadow of its own, so the two never read as stacked bars. A pushed screen puts its back chevron before the title.
  */
 export function ScreenHeader({ title, subtitle, back, actions }: Props) {
   const { t } = useLingui();
   const { u } = useDesign();
-  const insets = useSafeAreaInsets();
   // A deep link or a web refresh opens the screen with nothing behind it; GO_BACK would be unhandled.
   const onBack =
     typeof back === 'function'
@@ -33,22 +31,14 @@ export function ScreenHeader({ title, subtitle, back, actions }: Props) {
   return (
     <View
       style={{
-        paddingTop: insets.top + u(6),
+        paddingTop: u(14),
         paddingBottom: u(10),
-        paddingLeft: back ? u(6) : u(20),
+        paddingLeft: back ? u(6) : u(16),
         paddingRight: u(16),
         flexDirection: 'row',
         alignItems: 'center',
-        gap: u(8),
-        backgroundColor: colors.surface,
-        borderBottomWidth: 1,
-        borderBottomColor: colors.line,
-        shadowColor: colors.ink,
-        shadowOpacity: 0.06,
-        shadowRadius: u(12),
-        shadowOffset: { width: 0, height: u(6) },
-        elevation: 2,
-        zIndex: 2,
+        gap: u(6),
+        backgroundColor: colors.ground,
       }}
     >
       {back ? (
@@ -57,20 +47,23 @@ export function ScreenHeader({ title, subtitle, back, actions }: Props) {
           accessibilityLabel={t`Quay lại`}
           onPress={onBack}
           hitSlop={8}
-          style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
+          style={({ pressed }) => ({
+            width: 36,
+            height: 44,
+            alignItems: 'center',
+            justifyContent: 'center',
+            opacity: pressed ? 0.5 : 1,
+          })}
         >
-          <ChevronLeft size={u(26)} strokeWidth={2} color={colors.ink} />
+          <ChevronLeft size={u(28)} strokeWidth={2.2} color={colors.ink} />
         </Pressable>
       ) : null}
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text
           accessibilityRole="header"
-          numberOfLines={1}
+          numberOfLines={2}
           maxFontSizeMultiplier={MAX_SCALE}
-          style={[
-            type(u, back ? 19 : 24, back ? 24 : 30, -0.02),
-            { fontWeight: '700', color: colors.ink },
-          ]}
+          style={[iosText(u, 'title1', '700'), { letterSpacing: 0.2, color: colors.ink }]}
         >
           {title}
         </Text>
@@ -78,7 +71,7 @@ export function ScreenHeader({ title, subtitle, back, actions }: Props) {
           <Text
             numberOfLines={1}
             maxFontSizeMultiplier={MAX_SCALE}
-            style={[type(u, 13, 18), { color: colors.inkMuted }]}
+            style={[iosText(u, 'subheadline'), { marginTop: u(2), color: colors.inkMuted }]}
           >
             {subtitle}
           </Text>

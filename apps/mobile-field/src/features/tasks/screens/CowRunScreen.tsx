@@ -32,7 +32,7 @@ const num = (n: number) => `${Math.round(n * 10) / 10}`.replace('.', ',');
 /**
  * Làm từng con (canvas RunCows): the current cow on top with one big input, one list below switched by a segmented
  * control, and the one action pinned in the footer ("Lưu →", "Nộp" after the last cow). Each cow is saved as it is
- * taken: a temperature goes to its health log (a fever opens its case), a weight to its growth record.
+ * taken: a weight goes to its growth record.
  */
 export function CowRunScreen({ id }: { id: string }) {
   const { u } = useDesign();
@@ -48,7 +48,7 @@ export function CowRunScreen({ id }: { id: string }) {
 
   const step = useMemo(() => (spec ? runStep(spec.evidence) : null), [spec]);
   const list = useMemo(() => targets.data ?? [], [targets.data]);
-  const s = useMemo(() => runState(list, step), [list, step]);
+  const s = useMemo(() => runState(list), [list]);
   const text = draft.cow === s.current?.cattleId ? draft.text : '';
   const setText = (t: string) => setDraft({ cow: s.current?.cattleId ?? null, text: t });
   const value = step ? readValue(step.kind, text) : null;
@@ -56,11 +56,12 @@ export function CowRunScreen({ id }: { id: string }) {
   const state = spec?.review?.state ?? 'OPEN';
   const open = state === 'OPEN' || state === 'RETURNED';
 
-
   if (targets.isLoading || !spec)
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.ground }}>
-        <ActivityIndicator color={colors.brand} />
+      <View style={{ flex: 1, backgroundColor: colors.ground }}>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <ActivityIndicator color={colors.brand} />
+        </View>
       </View>
     );
 
@@ -75,7 +76,10 @@ export function CowRunScreen({ id }: { id: string }) {
     if (!s.current || !step || value == null) return;
     setError(null);
     try {
-      await record.mutateAsync({ cattleId: s.current.cattleId, body: { items: [{ index: step.index, value }] } });
+      await record.mutateAsync({
+        cattleId: s.current.cattleId,
+        body: { items: [{ index: step.index, value }] },
+      });
     } catch (e) {
       fail(e);
     }
@@ -110,17 +114,11 @@ export function CowRunScreen({ id }: { id: string }) {
   };
 
   const last = (t: TaskTarget) =>
-    step?.kind === 'temp'
-      ? t.lastTemperature != null
-        ? `lần trước ${num(t.lastTemperature)} °C`
-        : 'chưa đo lần nào'
-      : t.lastWeightKg != null
-        ? `cân lần trước ${num(t.lastWeightKg)} kg`
-        : '';
+    t.lastWeightKg != null ? `cân lần trước ${num(t.lastWeightKg)} kg` : '';
   // The cow on the card is not repeated below it: the list starts with the next one.
-  const shownList = tab === 'left' ? s.left.slice(s.current ? 1 : 0) : tab === 'done' ? s.done : s.flag;
-  const fever = step?.kind === 'temp' && value != null && value >= 39.5;
-  const flagLabel = step?.kind === 'temp' ? 'Sốt, bỏ qua' : 'Bỏ qua';
+  const shownList =
+    tab === 'left' ? s.left.slice(s.current ? 1 : 0) : tab === 'done' ? s.done : s.flag;
+  const flagLabel = 'Bỏ qua';
 
   return (
     <KeyboardAvoidingView
@@ -128,9 +126,20 @@ export function CowRunScreen({ id }: { id: string }) {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <StatusBar style="dark" />
-      <ScreenHeader title={task?.title ?? 'Làm từng con'} subtitle={`${s.done.length}/${s.total} con`} back />
+      <ScreenHeader
+        title={task?.title ?? 'Làm từng con'}
+        subtitle={`${s.done.length}/${s.total} con`}
+        back
+      />
       <View style={{ paddingHorizontal: u(20), paddingTop: u(12) }}>
-        <View style={{ height: u(8), borderRadius: u(4), backgroundColor: colors.line, overflow: 'hidden' }}>
+        <View
+          style={{
+            height: u(8),
+            borderRadius: u(4),
+            backgroundColor: colors.line,
+            overflow: 'hidden',
+          }}
+        >
           <View
             style={{
               width: `${s.total ? (s.done.length / s.total) * 100 : 0}%`,
@@ -143,20 +152,43 @@ export function CowRunScreen({ id }: { id: string }) {
 
       {s.current && step ? (
         <View
-          style={{ margin: u(12), padding: u(16), borderRadius: u(20), backgroundColor: colors.fill, gap: u(12) }}
+          style={{
+            margin: u(12),
+            padding: u(16),
+            borderRadius: u(20),
+            backgroundColor: colors.fill,
+            gap: u(12),
+          }}
         >
           <View>
-            <Text maxFontSizeMultiplier={MAX_SCALE} style={{ fontSize: u(12), fontWeight: '700', letterSpacing: 0.4, color: colors.brand }}>
-              {`ĐANG ${step.kind === 'temp' ? 'ĐO' : step.kind === 'kg' ? 'CÂN' : 'ĐẾM'} · CON THỨ ${s.done.length + 1}`}
+            <Text
+              maxFontSizeMultiplier={MAX_SCALE}
+              style={{
+                fontSize: u(12),
+                fontWeight: '600',
+                letterSpacing: 0.4,
+                color: colors.brand,
+              }}
+            >
+              {`ĐANG ${step.kind === 'kg' ? 'CÂN' : 'ĐẾM'} · CON THỨ ${s.done.length + 1}`}
             </Text>
             <Text
               numberOfLines={1}
               maxFontSizeMultiplier={MAX_SCALE}
-              style={{ fontSize: u(28), fontWeight: '800', letterSpacing: -0.4, color: colors.ink, fontVariant: ['tabular-nums'] }}
+              style={{
+                fontSize: u(28),
+                fontWeight: '700',
+                letterSpacing: -0.4,
+                color: colors.ink,
+                fontVariant: ['tabular-nums'],
+              }}
             >
               {s.current.code}
             </Text>
-            <Text maxFontSizeMultiplier={MAX_SCALE} style={{ fontSize: u(13), color: colors.inkMuted }}>
+            <Text
+              maxFontSizeMultiplier={MAX_SCALE}
+              style={{ fontSize: u(13), color: colors.inkMuted }}
+            >
               {last(s.current)}
             </Text>
           </View>
@@ -166,7 +198,7 @@ export function CowRunScreen({ id }: { id: string }) {
               borderRadius: u(14),
               backgroundColor: colors.surface,
               borderWidth: 2,
-              borderColor: fever ? colors.warning : value === undefined ? colors.danger : colors.ink,
+              borderColor: value === undefined ? colors.danger : colors.ink,
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'center',
@@ -189,26 +221,36 @@ export function CowRunScreen({ id }: { id: string }) {
                 width: u(130),
                 textAlign: 'right',
                 fontSize: u(42),
-                fontWeight: '800',
-                color: fever ? colors.warning : colors.ink,
+                fontWeight: '700',
+                color: colors.ink,
                 fontVariant: ['tabular-nums'],
                 padding: 0,
               }}
             />
-            <Text maxFontSizeMultiplier={MAX_SCALE} style={{ fontSize: u(22), fontWeight: '700', color: colors.inkMuted }}>
+            <Text
+              maxFontSizeMultiplier={MAX_SCALE}
+              style={{ fontSize: u(22), fontWeight: '600', color: colors.inkMuted }}
+            >
               {step.unit}
             </Text>
           </View>
-          {fever && (
-            <Text maxFontSizeMultiplier={MAX_SCALE} style={{ fontSize: u(13), fontWeight: '700', color: colors.warning }}>
-              Sốt: lưu xong chủ trại được báo, con này mở ca theo dõi
-            </Text>
-          )}
         </View>
       ) : (
-        <View style={{ margin: u(12), padding: u(20), borderRadius: u(20), backgroundColor: colors.brandSoft, alignItems: 'center', gap: u(6) }}>
+        <View
+          style={{
+            margin: u(12),
+            padding: u(20),
+            borderRadius: u(20),
+            backgroundColor: colors.brandSoft,
+            alignItems: 'center',
+            gap: u(6),
+          }}
+        >
           <Check size={u(28)} strokeWidth={2.6} color={colors.brandInk} />
-          <Text maxFontSizeMultiplier={MAX_SCALE} style={{ fontSize: u(17), fontWeight: '800', color: colors.brandInk }}>
+          <Text
+            maxFontSizeMultiplier={MAX_SCALE}
+            style={{ fontSize: u(17), fontWeight: '600', color: colors.brandInk }}
+          >
             {s.total ? `Xong ${s.done.length}/${s.total} con` : 'Việc này chưa có danh sách bò'}
           </Text>
         </View>
@@ -222,7 +264,11 @@ export function CowRunScreen({ id }: { id: string }) {
           options={[
             { key: 'left', label: 'Còn', count: s.left.length },
             { key: 'done', label: 'Xong', count: s.done.length },
-            { key: 'flag', label: step?.kind === 'temp' ? 'Cần để ý' : 'Bỏ qua', count: s.flag.length },
+            {
+              key: 'flag',
+              label: 'Bỏ qua',
+              count: s.flag.length,
+            },
           ]}
         />
         <FlatList
@@ -231,7 +277,6 @@ export function CowRunScreen({ id }: { id: string }) {
           contentContainerStyle={{ paddingBottom: u(16) }}
           renderItem={({ item }) => {
             const v = step ? valueOf(item, step.index) : null;
-            const hot = step?.kind === 'temp' && v != null && v >= 39.5;
             return (
               <View
                 style={{
@@ -245,7 +290,13 @@ export function CowRunScreen({ id }: { id: string }) {
               >
                 <Text
                   maxFontSizeMultiplier={MAX_SCALE}
-                  style={{ width: u(96), fontSize: u(16), fontWeight: '800', color: colors.ink, fontVariant: ['tabular-nums'] }}
+                  style={{
+                    width: u(96),
+                    fontSize: u(17),
+                    fontWeight: '600',
+                    color: colors.ink,
+                    fontVariant: ['tabular-nums'],
+                  }}
                 >
                   {item.code}
                 </Text>
@@ -254,9 +305,9 @@ export function CowRunScreen({ id }: { id: string }) {
                   maxFontSizeMultiplier={MAX_SCALE}
                   style={{
                     flex: 1,
-                    fontSize: u(14),
+                    fontSize: u(15),
                     fontWeight: v != null ? '700' : '500',
-                    color: item.skipped ? colors.warning : hot ? colors.danger : v != null ? colors.ink : colors.inkMuted,
+                    color: item.skipped ? colors.warning : v != null ? colors.ink : colors.inkMuted,
                   }}
                 >
                   {item.skipped
@@ -266,8 +317,19 @@ export function CowRunScreen({ id }: { id: string }) {
                       : last(item)}
                 </Text>
                 {item.cattleId === s.next?.cattleId && (
-                  <View style={{ height: u(26), paddingHorizontal: u(10), borderRadius: u(13), backgroundColor: colors.ink, justifyContent: 'center' }}>
-                    <Text maxFontSizeMultiplier={MAX_SCALE} style={{ fontSize: u(12), fontWeight: '700', color: '#fff' }}>
+                  <View
+                    style={{
+                      height: u(26),
+                      paddingHorizontal: u(10),
+                      borderRadius: u(13),
+                      backgroundColor: colors.ink,
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Text
+                      maxFontSizeMultiplier={MAX_SCALE}
+                      style={{ fontSize: u(12), fontWeight: '600', color: '#fff' }}
+                    >
                       Tiếp
                     </Text>
                   </View>
@@ -280,6 +342,7 @@ export function CowRunScreen({ id }: { id: string }) {
 
       {!started && open ? (
         <FooterBar
+          safeBottom={false}
           label="Bắt đầu"
           icon={Play}
           onPress={() => task && void start(task)}
@@ -288,9 +351,10 @@ export function CowRunScreen({ id }: { id: string }) {
         />
       ) : s.current && open ? (
         <FooterBar
+          safeBottom={false}
           label="Lưu"
           icon={ArrowRight}
-          tone={fever ? 'danger' : 'brand'}
+          tone="brand"
           onPress={() => void save()}
           disabled={value == null || value === undefined}
           loading={record.isPending}
@@ -315,9 +379,12 @@ export function CowRunScreen({ id }: { id: string }) {
         />
       ) : (
         <FooterBar
+          safeBottom={false}
           label={open ? 'Nộp' : 'Xem việc'}
           icon={Check}
-          onPress={() => (open ? void finish() : router.replace({ pathname: '/task/[id]', params: { id } }))}
+          onPress={() =>
+            open ? void finish() : router.replace({ pathname: '/task/[id]', params: { id } })
+          }
           loading={busy}
           note={error}
         />

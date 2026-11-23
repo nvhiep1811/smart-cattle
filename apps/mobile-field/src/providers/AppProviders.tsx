@@ -1,9 +1,18 @@
-import React, { useCallback, useMemo, useState, type ReactNode } from 'react';
-import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import {
+  MutationCache,
+  QueryCache,
+  QueryClient,
+  QueryClientProvider,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { authApi } from '@/api';
 import { SessionProvider, useSession } from '@/features/auth';
 import { I18nProvider } from '@/i18n';
+import { noteAnswer, noteFailure, retryRead } from '@/sync';
+import { OfflineData } from './OfflineData';
+import { OutboxRunner } from './OutboxRunner';
 
 interface AppProvidersProps {
   children: ReactNode;
@@ -35,11 +44,18 @@ export function AppProviders({ children }: AppProvidersProps) {
   const [queryClient] = useState(
     () =>
       new QueryClient({
+        // Every answer, or none, tells the app whether it is online (sync/connectivity).
+        queryCache: new QueryCache({ onSuccess: noteAnswer }),
+        mutationCache: new MutationCache({ onSuccess: noteAnswer, onError: noteFailure }),
         defaultOptions: {
           queries: {
-            retry: 1,
+            // With no signal a read waits (keeping the data the phone kept) instead of failing.
+            retry: retryRead,
             staleTime: 30000,
           },
+          // A command runs even with no signal, so it can be kept and sent later (sync/outbox), as on a phone,
+          // where the query client cannot tell it is offline; the web build would otherwise hold it paused in memory.
+          mutations: { networkMode: 'always' },
         },
       }),
   );
@@ -48,6 +64,8 @@ export function AppProviders({ children }: AppProvidersProps) {
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <SessionProvider>
+          <OfflineData />
+          <OutboxRunner />
           <SessionLanguage>{children}</SessionLanguage>
         </SessionProvider>
       </QueryClientProvider>

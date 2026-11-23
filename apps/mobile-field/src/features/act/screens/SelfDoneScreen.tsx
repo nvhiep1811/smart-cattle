@@ -1,14 +1,22 @@
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Camera, Clock, Hash, Send, Tag } from 'lucide-react-native';
+import { Camera, Clock, Hash, Send } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Switch, TextInput, View } from 'react-native';
 import { ApiError } from '@/api/errors';
 import type { EvidenceValue } from '@/api/acceptance.api';
-import { FooterBar, Group, GroupRow, GroupTitle, ScreenHeader, Segmented, TextField } from '@/components/ui';
+import {
+  FooterBar,
+  Group,
+  GroupRow,
+  GroupTitle,
+  ScreenHeader,
+  Segmented,
+  TextField,
+} from '@/components/ui';
 import { colors } from '@/theme/colors';
 import { MAX_SCALE, useDesign } from '@/theme/responsive';
-import { useBarnCows, useSelfReport, useTaskCatalog } from '../hooks/useSelfReport';
+import { useSelfReport, useTaskCatalog } from '../hooks/useSelfReport';
 
 const AGO = [
   { key: '0', label: 'Vừa xong' },
@@ -37,24 +45,21 @@ const plainTitle = (t: string) => {
 type Props = {
   taskType: string;
   title: string;
-  herd: boolean;
   cattleId?: string;
   code?: string;
-  barnId?: string;
   barnName?: string;
 };
 
 /**
  * Gửi duyệt (canvas SelfDone): work the worker did on their own. When, how long, the typed proof and a note; photos
- * and cows are added on the next screen. The owner accepts or returns it like work they gave.
+ * are added on the next screen. The owner accepts or returns it like work they gave.
  */
-export function SelfDoneScreen({ taskType, title, herd, cattleId, code, barnId, barnName }: Props) {
+export function SelfDoneScreen({ taskType, title, cattleId, code, barnName }: Props) {
   const { u } = useDesign();
   const catalog = useTaskCatalog();
-  const cows = useBarnCows(herd ? barnId : undefined);
   const send = useSelfReport();
   const [ago, setAgo] = useState<(typeof AGO)[number]['key']>('0');
-  const [long, setLong] = useState<(typeof LONG)[number]['key']>(herd ? '60' : '30');
+  const [long, setLong] = useState<(typeof LONG)[number]['key']>('30');
   const [values, setValues] = useState<Record<number, EvidenceValue>>({});
   const [texts, setTexts] = useState<Record<number, string>>({});
   const [note, setNote] = useState('');
@@ -62,38 +67,34 @@ export function SelfDoneScreen({ taskType, title, herd, cattleId, code, barnId, 
 
   const type = catalog.data?.types.find((t) => t.key === taskType);
   const evidence = useMemo(() => type?.evidence ?? [], [type]);
-  const herdIds = (cows.data?.cattle ?? []).map((c) => c.id);
-  const cattleIds = herd ? herdIds : type?.target === 'Con' && cattleId ? [cattleId] : [];
+  // Work about a cow names it, so it lands in the cow's record (Việc khác from its profile too).
+  const cattleIds = (type?.target === 'Con' || taskType === 'other') && cattleId ? [cattleId] : [];
   const photos = evidence.some((e) => e.kind === 'cam' && !e.optional);
-  // Typed steps the server checks on hand-in: a yes, a count, a note (per-cow values come from the cow list).
+  // Typed steps the server checks on hand-in: a yes, a count, a note.
   const typed = evidence
     .map((e, index) => ({ ...e, index }))
-    .filter((e) => e.kind === 'ok' || e.kind === 'doc' || (e.kind === 'num' && !herd));
+    .filter((e) => e.kind === 'ok' || e.kind === 'doc' || e.kind === 'num');
   const missing = typed.some((e) => !e.optional && values[e.index] == null);
 
   const submit = () => {
     setError(null);
     const items = Object.entries(values).map(([index, value]) => ({ index: Number(index), value }));
-    const goesCowByCow = cattleIds.length > 0 && evidence.some((e) => e.kind === 'temp' || e.kind === 'kg');
     send.mutate(
       {
         body: {
           taskType,
-          title: [plainTitle(title), herd || !code ? barnName : code].filter(Boolean).join(' · '),
+          title: [plainTitle(title), code ?? barnName].filter(Boolean).join(' · '),
           note: note.trim() || null,
           doneAt: localAgo(Number(ago)),
           durationMinutes: Number(long),
           items,
           cattleIds: cattleIds.length ? cattleIds : undefined,
         },
-        handIn: !photos && !goesCowByCow && !missing,
+        handIn: !photos && !missing,
       },
       {
         onSuccess: (spec) =>
-          router.replace({
-            pathname: goesCowByCow ? '/run/[id]' : '/task/[id]',
-            params: { id: spec.workTaskId },
-          }),
+          router.replace({ pathname: '/task/[id]', params: { id: spec.workTaskId } }),
         onError: (e) =>
           setError(
             e instanceof ApiError && e.status === 400
@@ -110,10 +111,15 @@ export function SelfDoneScreen({ taskType, title, herd, cattleId, code, barnId, 
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <StatusBar style="dark" />
-      <ScreenHeader title={title} subtitle={herd || !code ? barnName : `${code} · ${barnName ?? ''}`} back />
-      <ScrollView contentContainerStyle={{ padding: u(20), gap: u(22) }} keyboardShouldPersistTaps="handled">
+      <ScreenHeader title={title} subtitle={code ? `${code} · ${barnName ?? ''}` : barnName} back />
+      <ScrollView
+        contentContainerStyle={{ padding: u(20), gap: u(22) }}
+        keyboardShouldPersistTaps="handled"
+      >
         <View style={{ gap: u(10) }}>
-          <GroupTitle right={<Clock size={u(15)} strokeWidth={2} color={colors.inkMuted} />}>XONG LÚC</GroupTitle>
+          <GroupTitle right={<Clock size={u(15)} strokeWidth={2} color={colors.inkMuted} />}>
+            XONG LÚC
+          </GroupTitle>
           <Segmented label="Xong lúc" value={ago} onChange={setAgo} options={[...AGO]} />
         </View>
         <View style={{ gap: u(10) }}>
@@ -121,19 +127,10 @@ export function SelfDoneScreen({ taskType, title, herd, cattleId, code, barnId, 
           <Segmented label="Mất khoảng" value={long} onChange={setLong} options={[...LONG]} />
         </View>
 
-        {(herd || typed.length > 0 || photos) && (
+        {(typed.length > 0 || photos) && (
           <View>
             <GroupTitle>MINH CHỨNG</GroupTitle>
             <Group>
-              {herd && (
-                <GroupRow
-                  icon={Tag}
-                  tone="brand"
-                  title={`Cả chuồng · ${herdIds.length} con`}
-                  sub="Ghi từng con ở bước sau"
-                  subColor={colors.brandInk}
-                />
-              )}
               {typed.map((e) =>
                 e.kind === 'ok' ? (
                   <GroupRow
@@ -170,7 +167,11 @@ export function SelfDoneScreen({ taskType, title, herd, cattleId, code, barnId, 
                           setValues((now) => {
                             const next = { ...now };
                             const v = e.kind === 'num' ? Number(t.replace(',', '.')) : t.trim();
-                            if (t.trim() === '' || (e.kind === 'num' && !Number.isFinite(v as number))) delete next[e.index];
+                            if (
+                              t.trim() === '' ||
+                              (e.kind === 'num' && !Number.isFinite(v as number))
+                            )
+                              delete next[e.index];
                             else next[e.index] = v;
                             return next;
                           });
@@ -197,7 +198,10 @@ export function SelfDoneScreen({ taskType, title, herd, cattleId, code, barnId, 
               {photos && (
                 <GroupRow
                   icon={Camera}
-                  title={evidence.filter((e) => e.kind === 'cam' && !e.optional).map((e) => e.label).join(', ')}
+                  title={evidence
+                    .filter((e) => e.kind === 'cam' && !e.optional)
+                    .map((e) => e.label)
+                    .join(', ')}
                   sub="Chụp ở bước sau, rồi nộp"
                 />
               )}
@@ -211,7 +215,9 @@ export function SelfDoneScreen({ taskType, title, herd, cattleId, code, barnId, 
           onChangeText={setNote}
           maxLength={500}
           multiline
-          placeholder="Ví dụ: máng bẩn, đã cọ rồi thay nước"
+          placeholder={
+            code ? 'Ví dụ: rửa vết xước ở chân sau' : 'Ví dụ: máng bẩn, đã cọ rồi thay nước'
+          }
         />
       </ScrollView>
       <FooterBar
@@ -219,7 +225,7 @@ export function SelfDoneScreen({ taskType, title, herd, cattleId, code, barnId, 
         icon={Send}
         tone="brand"
         onPress={submit}
-        disabled={!type || (herd && herdIds.length === 0)}
+        disabled={!type}
         loading={send.isPending}
         note={error}
       />

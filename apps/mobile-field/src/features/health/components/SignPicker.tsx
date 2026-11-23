@@ -20,7 +20,7 @@ type Props = {
 };
 
 /**
- * Thêm biểu hiện (canvas PickSign): search the farm's signs and tick them; a sign that is not listed is added as typed
+ * Thêm dấu hiệu (canvas PickSign): search the farm's signs and tick them; a sign that is not listed is added as typed
  * (it goes into the report's text, the server's triage only scores listed signs).
  */
 export function SignPicker({ open, signs, picked, extra, onToggle, onAdd, onClose }: Props) {
@@ -35,7 +35,7 @@ export function SignPicker({ open, signs, picked, extra, onToggle, onAdd, onClos
     !extra.some((e) => plain(e) === q);
 
   return (
-    <Sheet open={open} onClose={onClose} title="Biểu hiện">
+    <Sheet open={open} onClose={onClose} title="Dấu hiệu">
       <View
         style={{
           flexDirection: 'row',
@@ -51,12 +51,12 @@ export function SignPicker({ open, signs, picked, extra, onToggle, onAdd, onClos
         <TextInput
           value={query}
           onChangeText={setQuery}
-          placeholder="Tìm hoặc gõ biểu hiện mới"
+          placeholder="Tìm hoặc gõ dấu hiệu mới"
           placeholderTextColor={colors.faint}
-          accessibilityLabel="Tìm biểu hiện"
+          accessibilityLabel="Tìm dấu hiệu"
           maxLength={80}
           maxFontSizeMultiplier={MAX_SCALE}
-          style={{ flex: 1, fontSize: u(16), color: colors.ink, padding: 0 }}
+          style={{ flex: 1, fontSize: u(17), color: colors.ink, padding: 0 }}
         />
       </View>
       {canAdd && (
@@ -78,7 +78,10 @@ export function SignPicker({ open, signs, picked, extra, onToggle, onAdd, onClos
           }}
         >
           <Plus size={u(18)} strokeWidth={2.6} color={colors.brandInk} />
-          <Text maxFontSizeMultiplier={MAX_SCALE} style={{ flex: 1, fontSize: u(16), fontWeight: '700', color: colors.brandInk }}>
+          <Text
+            maxFontSizeMultiplier={MAX_SCALE}
+            style={{ flex: 1, fontSize: u(17), fontWeight: '600', color: colors.brandInk }}
+          >
             Thêm “{typed}”
           </Text>
         </Pressable>
@@ -113,7 +116,10 @@ export function SignPicker({ open, signs, picked, extra, onToggle, onAdd, onClos
           justifyContent: 'center',
         }}
       >
-        <Text maxFontSizeMultiplier={MAX_SCALE} style={{ fontSize: u(16), fontWeight: '700', color: '#fff' }}>
+        <Text
+          maxFontSizeMultiplier={MAX_SCALE}
+          style={{ fontSize: u(17), fontWeight: '600', color: '#fff' }}
+        >
           Xong
         </Text>
       </Pressable>

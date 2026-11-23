@@ -95,7 +95,10 @@ const keep = (
 };
 
 /** The photos of one task's steps: taking one sends it; one not sent can be sent again or dropped. */
-export function useStepPhotos(taskId: string, send: SendPhoto) {
+/** Takes a sent photo off its step on the server (useTaskRun's unsendPhoto). */
+export type UnsendPhoto = (attachmentId: string) => Promise<void>;
+
+export function useStepPhotos(taskId: string, send: SendPhoto, unsend?: UnsendPhoto) {
   const subscribe = useCallback(
     (listener: () => void) => {
       const set = listeners.get(taskId) ?? new Set();
@@ -138,9 +141,14 @@ export function useStepPhotos(taskId: string, send: SendPhoto) {
   );
 
   const remove = useCallback(
-    (step: number, uri: string) => {
-      // A photo the server has stays: it is part of what the owner reviews.
-      if (readIndex(taskId)[step]?.find((p) => p.uri === uri)?.state !== 'failed') return;
+    async (step: number, uri: string) => {
+      const photo = readIndex(taskId)[step]?.find((p) => p.uri === uri);
+      if (!photo || photo.state === 'sending') return;
+      // One the server has is taken off its step there first (while the work is open; afterwards the server refuses).
+      if (photo.state === 'sent') {
+        if (!unsend || !photo.attachmentId) return;
+        await unsend(photo.attachmentId);
+      }
       change(taskId, (now) => ({ ...now, [step]: (now[step] ?? []).filter((p) => p.uri !== uri) }));
       try {
         new File(uri).delete();
@@ -148,7 +156,7 @@ export function useStepPhotos(taskId: string, send: SendPhoto) {
         // Already gone.
       }
     },
-    [taskId],
+    [taskId, unsend],
   );
 
   return { photos: index, add, retry, remove };

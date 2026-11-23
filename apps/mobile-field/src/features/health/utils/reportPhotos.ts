@@ -25,7 +25,8 @@ async function upload(farmId: string, recordId: string, photo: Photo): Promise<s
   for (let attempt = 0, delay = 800; attempt < 16; attempt++, delay = Math.min(delay * 1.6, 5000)) {
     const status = await getAttachment(farmId, meta.statusPath);
     if (status.state === 'READY' || status.state === 'BOUND') return meta.id;
-    if (status.state === 'REJECTED' || status.state === 'DELETED') throw new Error('Photo rejected');
+    if (status.state === 'REJECTED' || status.state === 'DELETED')
+      throw new Error('Photo rejected');
     await wait(delay);
   }
   throw new Error('Photo scan timed out');
@@ -47,6 +48,7 @@ export async function sendReportPhotos(
     ids.push(await upload(farmId, recordId, p));
   }
   onProgress?.(ids.length);
-  for (let i = 0; i < ids.length; i += 5) await bindReportPhotos(farmId, recordId, ids.slice(i, i + 5));
+  for (let i = 0; i < ids.length; i += 5)
+    await bindReportPhotos(farmId, recordId, ids.slice(i, i + 5));
   return ids.length;
 }

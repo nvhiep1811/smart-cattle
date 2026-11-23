@@ -22,3 +22,19 @@ export const listNotices = (farmId: string, unreadOnly = false) =>
 
 export const markNoticeRead = (farmId: string, id: string) =>
   api<Notice>(`/notifications/${id}/read`, { method: 'PATCH', farmId });
+
+/** The member's notification choices: which kinds, which channels (IN_APP, PUSH, EMAIL), quiet hours. */
+export interface NoticePreferences {
+  enabledTypes: string[];
+  channels: string[];
+  quietHoursEnabled: boolean;
+  quietHoursStart: string | null;
+  quietHoursEnd: string | null;
+  timeZone: string;
+}
+
+export const getNoticePreferences = (farmId: string) =>
+  api<NoticePreferences>('/notifications/preferences', { farmId });
+
+export const saveNoticePreferences = (farmId: string, body: NoticePreferences) =>
+  api<NoticePreferences>('/notifications/preferences', { method: 'PUT', farmId, body });

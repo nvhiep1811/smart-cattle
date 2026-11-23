@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react-native';
 import { Text, View } from 'react-native';
 import { colors } from '@/theme/colors';
-import { MAX_SCALE, type, useDesign } from '@/theme/responsive';
+import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
 
 /** Centered icon, title and one line, for an empty list or a failed load. */
 export function EmptyState({
@@ -32,14 +32,14 @@ export function EmptyState({
       </View>
       <Text
         maxFontSizeMultiplier={MAX_SCALE}
-        style={[type(u, 16, 22), { fontWeight: '700', color: colors.ink, textAlign: 'center' }]}
+        style={[iosText(u, 'headline'), { color: colors.ink, textAlign: 'center' }]}
       >
         {title}
       </Text>
       {body ? (
         <Text
           maxFontSizeMultiplier={MAX_SCALE}
-          style={[type(u, 14, 20), { color: colors.inkMuted, textAlign: 'center' }]}
+          style={[iosText(u, 'subheadline'), { color: colors.inkMuted, textAlign: 'center' }]}
         >
           {body}
         </Text>

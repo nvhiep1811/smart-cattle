@@ -2,7 +2,7 @@ import { ChevronRight, type LucideIcon } from 'lucide-react-native';
 import { Children, Fragment, isValidElement, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { colors } from '@/theme/colors';
-import { MAX_SCALE, useDesign } from '@/theme/responsive';
+import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
 import { selectionFeedback } from '@/utils/motion';
 
 /** Small caps title over a group ("LÀM NGAY", "LỊCH SỬ"), optionally with a count or a link on the right. */
@@ -20,7 +20,7 @@ export function GroupTitle({ children, right }: { children: string; right?: Reac
     >
       <Text
         maxFontSizeMultiplier={MAX_SCALE}
-        style={{ fontSize: u(13), fontWeight: '700', letterSpacing: 0.4, color: colors.inkMuted }}
+        style={[iosText(u, 'footnote'), { letterSpacing: 0.3, color: colors.inkMuted }]}
       >
         {children}
       </Text>
@@ -103,6 +103,8 @@ type RowProps = {
   subColor?: string;
   /** Value or control on the right. */
   right?: ReactNode;
+  /** In place of the icon tile, e.g. a photo thumbnail. */
+  leading?: ReactNode;
   onPress?: () => void;
   /** Show the › disclosure (on by default for pressable rows). */
   chevron?: boolean;
@@ -117,6 +119,7 @@ export function GroupRow({
   sub,
   subColor = colors.inkMuted,
   right,
+  leading,
   onPress,
   chevron = !!onPress,
   accessibilityLabel,
@@ -133,12 +136,12 @@ export function GroupRow({
         paddingVertical: u(8),
       }}
     >
-      {icon && <IconTile icon={icon} tone={tone} />}
+      {leading ?? (icon && <IconTile icon={icon} tone={tone} />)}
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text
           numberOfLines={1}
           maxFontSizeMultiplier={MAX_SCALE}
-          style={{ fontSize: u(16), fontWeight: '600', color: colors.ink }}
+          style={[iosText(u, 'body'), { color: colors.ink }]}
         >
           {title}
         </Text>
@@ -146,7 +149,7 @@ export function GroupRow({
           <Text
             numberOfLines={2}
             maxFontSizeMultiplier={MAX_SCALE}
-            style={{ fontSize: u(13), fontWeight: '600', color: subColor, marginTop: u(1) }}
+            style={[iosText(u, 'footnote'), { color: subColor, marginTop: u(1) }]}
           >
             {sub}
           </Text>

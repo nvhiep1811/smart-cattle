@@ -1,5 +1,5 @@
 import { CameraView } from 'expo-camera';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ChevronDown, Image as ImageIcon, SwitchCamera, X, Zap, ZapOff } from 'lucide-react-native';
 import { Image, Pressable, Text, View } from 'react-native';
@@ -15,10 +15,20 @@ const GLASS = 'rgba(0,0,0,0.42)';
 /**
  * Canvas "Quét da": full-screen camera, the cow in a chip at the top left, a corner frame with
  * a framing hint, and a shutter bar. The photo goes through core to the skin model; nothing is
- * kept until the worker saves it to the cow's record. Each send uses one AI scan of the farm.
+ * kept until the worker sends it to the owner, whose acceptance puts it in the cow's record.
+ * Each send to the model uses one AI scan of the farm.
  */
+type Opened = { cattleId?: string; code?: string; taskId?: string };
+
 export function ScanScreen() {
-  const { u, top, bottom } = useDesign();
+  // Opened for a cow (its "Làm việc"), or for a returned Quét da AI work to scan again. The tabs keep the screen
+  // mounted, so another cow or work starts it over.
+  const opened = useLocalSearchParams<Opened>();
+  return <Scan key={`${opened.cattleId ?? ''}:${opened.taskId ?? ''}`} opened={opened} />;
+}
+
+function Scan({ opened }: { opened: Opened }) {
+  const { u } = useDesign();
 
   const {
     farmId,
@@ -30,35 +40,37 @@ export function ScanScreen() {
     torch,
     setTorch,
     cow,
-    setCow,
     picking,
     setPicking,
     shot,
     setShot,
+    waiting,
     preview,
-    save,
+    toReadings,
     send,
     capture,
     fromLibrary,
-  } = useScanWorkflow();
-
+    pickCow,
+    closePicker,
+  } = useScanWorkflow(opened);
   const retake = () => {
     setShot(null);
     preview.reset();
-    save.reset();
   };
 
   const close = () => (router.canGoBack() ? router.back() : router.replace('/home'));
 
   const canUseCamera = permission?.granted === true;
+  // The photo on screen: the one sent, or the one waiting for its cow.
+  const still = shot ?? waiting;
 
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
 
-      {shot ? (
+      {still ? (
         <Image
-          source={{ uri: shot.photo.uri }}
+          source={{ uri: still.photo.uri }}
           resizeMode="cover"
           style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
         />
@@ -81,7 +93,7 @@ export function ScanScreen() {
         >
           <Text
             maxFontSizeMultiplier={MAX_SCALE}
-            style={[type(u, 18, 25), { color: '#fff', textAlign: 'center' }]}
+            style={[type(u, 20, 25), { color: '#fff', textAlign: 'center' }]}
           >
             Cần quyền camera để chụp vùng da của bò.
           </Text>
@@ -99,7 +111,7 @@ export function ScanScreen() {
       <View
         style={{
           position: 'absolute',
-          top: top(56),
+          top: u(14),
           left: u(16),
           right: u(16),
           flexDirection: 'row',
@@ -133,7 +145,7 @@ export function ScanScreen() {
           >
             <Text
               maxFontSizeMultiplier={MAX_SCALE}
-              style={{ fontSize: u(13), fontWeight: '800', color: '#1c1917' }}
+              style={{ fontSize: u(13), fontWeight: '600', color: '#1c1917' }}
             >
               {cow ? cow.code : 'Chọn bò'}
             </Text>
@@ -141,7 +153,7 @@ export function ScanScreen() {
           <ChevronDown size={u(16)} strokeWidth={2.2} color="#fff" />
         </Pressable>
         <View style={{ flex: 1 }} />
-        {!shot && canUseCamera && (
+        {!still && canUseCamera && (
           <RoundButton
             label={torch ? 'Tắt đèn' : 'Bật đèn'}
             onPress={() => setTorch((t) => !t)}
@@ -159,10 +171,10 @@ export function ScanScreen() {
         </RoundButton>
       </View>
 
-      {!shot && canUseCamera && <Frame />}
+      {!still && canUseCamera && <Frame />}
 
       {/* Bottom: shutter bar while aiming, the verdict once a photo is sent. */}
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: bottom(34) + u(16) }}>
+      <View style={{ position: 'absolute', left: 0, right: 0, bottom: u(16) }}>
         {!shot ? (
           <View
             style={{
@@ -219,20 +231,10 @@ export function ScanScreen() {
           <ResultCard
             preview={preview.data}
             cowCode={cow.code}
-            saving={save.isPending}
-            saved={save.isSuccess}
             onRetake={retake}
-            onSave={() => save.mutate(preview.data.id)}
+            onNext={toReadings}
           />
         ) : null}
-        {save.isError && (
-          <Text
-            maxFontSizeMultiplier={MAX_SCALE}
-            style={[type(u, 13, 18), { marginTop: u(8), textAlign: 'center', color: '#fecdd3' }]}
-          >
-            {scanError(save.error)}
-          </Text>
-        )}
       </View>
 
       <CowPicker
@@ -240,11 +242,9 @@ export function ScanScreen() {
         open={picking}
         selectedId={cow?.id ?? null}
         onPick={(next) => {
-          setCow(next);
-          setPicking(false);
-          if (shot) retake();
+          if (!pickCow(next) && shot) retake();
         }}
-        onClose={() => setPicking(false)}
+        onClose={closePicker}
       />
     </View>
   );

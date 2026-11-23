@@ -72,7 +72,7 @@ export function BlockedSheet({
                   maxFontSizeMultiplier={MAX_SCALE}
                   style={{
                     fontSize: u(15),
-                    fontWeight: '700',
+                    fontWeight: '600',
                     color: on ? colors.brandInk : colors.ink,
                   }}
                 >
@@ -103,7 +103,7 @@ export function BlockedSheet({
         {error ? (
           <Text
             maxFontSizeMultiplier={MAX_SCALE}
-            style={{ fontSize: u(14), fontWeight: '600', color: colors.danger }}
+            style={{ fontSize: u(15), fontWeight: '400', color: colors.danger }}
           >
             {error}
           </Text>

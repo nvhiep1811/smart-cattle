@@ -26,7 +26,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 20,
-    fontWeight: 'bold',
+    fontWeight: '600',
     color: colors.ink,
   },
   link: {
@@ -36,7 +36,6 @@ const styles = StyleSheet.create({
   linkText: {
     fontSize: 14,
     color: colors.brand,
-    fontWeight: '600',
+    fontWeight: '500',
   },
 });
-

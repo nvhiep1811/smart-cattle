@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Crypto from 'expo-crypto';
 import { useProfile } from '@/hooks/useAuth';
 import { listBarns } from '@/api/farm.api';
+import { outbox, sendOrQueue } from '@/sync';
 import {
   cancelFieldRequest,
   createFieldRequest,
@@ -37,7 +38,28 @@ export function useAsk() {
   const { farmId } = useProfile();
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: NewFieldRequest) => createFieldRequest(farmId, body, Crypto.randomUUID()),
+    // With no signal the request is kept and sent later under the same key (sync/outbox); My requests shows it waiting.
+    mutationFn: async (body: NewFieldRequest) => {
+      const key = Crypto.randomUUID();
+      const sent = await sendOrQueue(
+        outbox,
+        {
+          id: key,
+          farmId,
+          kind: 'field-request',
+          // As the list names it once sent ("Xin 3 bao Cám hỗn hợp"); a move or isolation by its reason.
+          label:
+            body.type === 'SUPPLY' && body.supplyName
+              ? ['Xin', body.supplyQuantity, body.supplyUnit, body.supplyName]
+                  .filter(Boolean)
+                  .join(' ')
+              : body.reason,
+          request: { method: 'POST', path: '/field-requests', body },
+        },
+        () => createFieldRequest(farmId, body, key),
+      );
+      return sent.queued ? null : sent.value;
+    },
     onSuccess: () => void client.invalidateQueries({ queryKey: keys.mine(farmId) }),
   });
 }

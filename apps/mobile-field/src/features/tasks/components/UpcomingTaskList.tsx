@@ -7,19 +7,30 @@ import type { DailyTaskItem } from '../types';
 interface UpcomingTaskListProps {
   tasks: DailyTaskItem[];
   title?: string;
+  /** The history link beside the title; none without it. */
   historyLabel?: string;
+  /** Said when there is nothing; the list is left out when this is null and there is nothing. */
+  emptyText?: string | null;
   onSelectTask?: (task: DailyTaskItem) => void;
   onViewHistory?: () => void;
 }
 
+/** A row's state once the work is taken up and still open: its words, in their colour (plain text, no chip). */
+const STATE = {
+  DOING: { label: 'Đang làm', color: colors.warning },
+  WAITING: { label: 'Đã nộp', color: colors.waiting },
+} as const;
+
 export function UpcomingTaskList({
   tasks,
   title = 'Tiếp theo',
-  historyLabel = 'Lịch sử',
+  historyLabel,
+  emptyText = 'Chưa có công việc kế tiếp trong ca trực này',
   onSelectTask,
   onViewHistory,
 }: UpcomingTaskListProps) {
   const { u } = useDesign();
+  if (tasks.length === 0 && emptyText == null) return null;
 
   return (
     <View style={{ marginTop: u(8), paddingHorizontal: u(4) }}>
@@ -38,7 +49,7 @@ export function UpcomingTaskList({
           style={[
             type(u, 22, 28),
             {
-              fontWeight: '800',
+              fontWeight: '600',
               color: colors.ink,
               letterSpacing: -0.5,
             },
@@ -47,25 +58,27 @@ export function UpcomingTaskList({
           {title}
         </Text>
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={historyLabel}
-          hitSlop={8}
-          onPress={onViewHistory}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: u(4) }}
-        >
-          <History size={u(16)} color="#0f766e" strokeWidth={2.2} />
-          <Text
-            maxFontSizeMultiplier={MAX_SCALE}
-            style={{
-              fontSize: u(14),
-              fontWeight: '700',
-              color: '#0f766e',
-            }}
+        {historyLabel && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={historyLabel}
+            hitSlop={8}
+            onPress={onViewHistory}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: u(4) }}
           >
-            {historyLabel}
-          </Text>
-        </Pressable>
+            <History size={u(16)} color="#0f766e" strokeWidth={2.2} />
+            <Text
+              maxFontSizeMultiplier={MAX_SCALE}
+              style={{
+                fontSize: u(15),
+                fontWeight: '600',
+                color: '#0f766e',
+              }}
+            >
+              {historyLabel}
+            </Text>
+          </Pressable>
+        )}
       </View>
 
       {/* Task Rows or Clean Empty Feedback */}
@@ -86,13 +99,13 @@ export function UpcomingTaskList({
           <Text
             maxFontSizeMultiplier={MAX_SCALE}
             style={{
-              fontSize: u(13.5),
-              fontWeight: '600',
+              fontSize: u(13),
+              fontWeight: '400',
               color: colors.inkMuted,
               textAlign: 'center',
             }}
           >
-            Chưa có công việc kế tiếp trong ca trực này
+            {emptyText}
           </Text>
         </View>
       ) : (
@@ -117,8 +130,8 @@ export function UpcomingTaskList({
                 <Text
                   maxFontSizeMultiplier={MAX_SCALE}
                   style={{
-                    fontSize: u(16),
-                    fontWeight: '700',
+                    fontSize: u(17),
+                    fontWeight: '600',
                     color: colors.ink,
                     width: u(64),
                   }}
@@ -132,9 +145,9 @@ export function UpcomingTaskList({
                     maxFontSizeMultiplier={MAX_SCALE}
                     numberOfLines={1}
                     style={[
-                      type(u, 16, 22),
+                      type(u, 17, 22),
                       {
-                        fontWeight: '700',
+                        fontWeight: '500',
                         color: colors.ink,
                       },
                     ]}
@@ -157,7 +170,7 @@ export function UpcomingTaskList({
                         maxFontSizeMultiplier={MAX_SCALE}
                         style={{
                           fontSize: u(13),
-                          fontWeight: '800',
+                          fontWeight: '600',
                           color: colors.danger,
                         }}
                       >
@@ -230,6 +243,21 @@ export function UpcomingTaskList({
                   </View>
                 </View>
 
+                {/* Right: where taken-up work stands (Đang làm, Chờ duyệt, Đạt, Xong). */}
+                {task.state && (
+                  <Text
+                    maxFontSizeMultiplier={MAX_SCALE}
+                    style={{
+                      fontSize: u(14),
+                      fontWeight: '600',
+                      color: STATE[task.state].color,
+                      marginRight: task.barnBadge ? u(10) : 0,
+                    }}
+                  >
+                    {STATE[task.state].label}
+                  </Text>
+                )}
+
                 {/* Right: Barn Badge (A, C, D...) */}
                 {task.barnBadge && (
                   <View
@@ -247,8 +275,8 @@ export function UpcomingTaskList({
                     <Text
                       maxFontSizeMultiplier={MAX_SCALE}
                       style={{
-                        fontSize: u(16),
-                        fontWeight: '700',
+                        fontSize: u(17),
+                        fontWeight: '600',
                         color: colors.ink,
                       }}
                     >

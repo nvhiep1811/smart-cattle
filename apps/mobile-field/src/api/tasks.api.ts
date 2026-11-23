@@ -56,6 +56,10 @@ export const listWorkTasks = (
     },
   });
 
+/** One task by id, whatever its day (a late one opened from its own day). */
+export const getWorkTask = (farmId: string, id: string) =>
+  api<WorkTask>(`/work-tasks/${id}`, { farmId });
+
 export const startWorkTask = (farmId: string, id: string, version: number, key: string) =>
   api<WorkTask>(`/work-tasks/${id}/start`, {
     method: 'POST',

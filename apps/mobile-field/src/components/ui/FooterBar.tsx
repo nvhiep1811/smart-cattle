@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '@/theme/colors';
-import { MAX_SCALE, useDesign } from '@/theme/responsive';
+import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
 import { selectionFeedback } from '@/utils/motion';
 
 /** The one action's colour says its kind: red sends now, black asks first, green saves. */
@@ -22,6 +22,8 @@ type Props = {
   note?: string | null;
   /** A square button left of the main one (scan, camera). */
   leading?: ReactNode;
+  /** Off when the tab bar sits under it and already keeps clear of the home indicator. */
+  safeBottom?: boolean;
 };
 
 /** Footer pinned to the bottom of a task screen: one 52px button with a one-word label, at the same height everywhere. */
@@ -34,6 +36,7 @@ export function FooterBar({
   loading,
   note,
   leading,
+  safeBottom = false,
 }: Props) {
   const { u } = useDesign();
   const insets = useSafeAreaInsets();
@@ -43,7 +46,7 @@ export function FooterBar({
       style={{
         paddingHorizontal: u(20),
         paddingTop: u(10),
-        paddingBottom: Math.max(insets.bottom, 12) + u(8),
+        paddingBottom: (safeBottom ? Math.max(insets.bottom, 12) : 12) + u(8),
         borderTopWidth: 1,
         borderTopColor: colors.line,
         backgroundColor: colors.surface,
@@ -54,8 +57,7 @@ export function FooterBar({
         <Text
           maxFontSizeMultiplier={MAX_SCALE}
           style={{
-            fontSize: u(13.5),
-            fontWeight: '600',
+            ...iosText(u, 'footnote', '500'),
             color: colors.danger,
             textAlign: 'center',
           }}
@@ -95,7 +97,7 @@ export function FooterBar({
               {Icon && <Icon size={u(19)} strokeWidth={2} color="#fff" />}
               <Text
                 maxFontSizeMultiplier={MAX_SCALE}
-                style={{ fontSize: u(17), fontWeight: '700', color: '#fff' }}
+                style={[iosText(u, 'headline'), { color: '#fff' }]}
               >
                 {label}
               </Text>

@@ -1,6 +1,6 @@
 import { ActivityIndicator, Pressable, Text } from 'react-native';
 import { colors } from '@/theme/colors';
-import { MAX_SCALE, type, useDesign } from '@/theme/responsive';
+import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
 import { tapFeedback } from '@/utils/motion';
 
 type Props = {
@@ -57,9 +57,8 @@ export function SecondaryButton({
           numberOfLines={1}
           maxFontSizeMultiplier={MAX_SCALE}
           style={[
-            type(u, 15, 20),
+            iosText(u, 'subheadline', '600'),
             {
-              fontWeight: '700',
               color: primary ? '#fff' : variant === 'ghost' ? colors.inkMuted : colors.ink,
             },
           ]}

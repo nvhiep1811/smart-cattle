@@ -57,7 +57,7 @@ export function SmartMascotBubble({
             style={[
               type(u, 13, 18),
               {
-                fontWeight: '600',
+                fontWeight: '400',
                 color: colors.ink,
               },
             ]}
@@ -122,7 +122,7 @@ export function SmartMascotBubble({
               maxFontSizeMultiplier={MAX_SCALE}
               style={{
                 fontSize: u(10),
-                fontWeight: '800',
+                fontWeight: '600',
                 color: '#ffffff',
               }}
             >

@@ -1,3 +1,4 @@
+import { API_URL } from '@/config';
 import { api } from './client';
 import type { HealthIndex, HealthSeverity } from './farm.api';
 
@@ -50,6 +51,22 @@ export async function listCattle(farmId: string, search?: string): Promise<Cow[]
 }
 
 /** GET /cattle/{id}/twin, the fields the field app shows. Times without offset are farm-local. */
+export type CowIsolation = 'MOVED' | 'IN_PLACE' | 'BARN' | null;
+export type CowPending = 'TEMPERATURE' | 'WEIGHT' | 'SKIN' | 'SIGNS';
+
+/** Undecided readings saying the cow is not well: what they saw is its state until the owner decides. */
+export type WaitingReadings = {
+  taskId: string;
+  measuredAt: string;
+  temperature: number | null;
+  weightKg: number | null;
+  /** The signs seen, in words. */
+  signs: string | null;
+  scanId: string | null;
+  scanLabel: 'LSD' | 'HEALTHY' | null;
+  scanConfidence: number | null;
+} | null;
+
 export interface CattleTwin {
   id: string;
   code: string;
@@ -77,10 +94,38 @@ export interface CattleTwin {
     given: { vaccineName: string; vaccinatedAt: string }[];
     due: { vaccineName: string; scheduledDate: string }[];
   };
+  /** AI skin scans in the record (accepted), latest first. */
+  scans: {
+    id: string;
+    label: 'LSD' | 'HEALTHY';
+    diseaseName: string;
+    confidence: number;
+    analyzedAt: string;
+    note: string | null;
+    recordedBy: string | null;
+  }[];
+  /** "Việc khác" done for the cow on a worker's own and accepted, latest first. */
+  works?: {
+    taskId: string;
+    title: string;
+    note: string | null;
+    doneAt: string;
+    doneBy: string | null;
+  }[];
+  /** Kept apart: in the barn it was taken to (MOVED), where it stood (IN_PLACE), or in an isolation barn (BARN). */
+  isolation?: CowIsolation;
+  /** What its urgent readings sent at once changed while the owner has not decided: these readouts blink. */
+  pending?: CowPending[];
+  waiting?: WaitingReadings;
 }
 
 export const getCattleTwin = (farmId: string, id: string) =>
   api<CattleTwin>(`/cattle/${id}/twin`, { farmId });
+
+/** A skin scan's photo, read with the person's token (useImageHeaders). */
+/** A scan's photo, whole or as a thumbnail of a long edge (160 for small squares, 480 for a first look). */
+export const scanImageUrl = (scanId: string, edge?: 160 | 480) =>
+  `${API_URL}/diagnoses/${scanId}/image${edge ? `?w=${edge}` : ''}`;
 
 export interface WeighIn {
   /** Farm-local date-time, e.g. 2026-11-07T07:12:00. */

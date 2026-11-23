@@ -1,5 +1,5 @@
 /** 8 canonical evidence / checklist actions defined across SmartCattle */
-export type EvidenceKind = 'cam' | 'vid' | 'doc' | 'num' | 'kg' | 'temp' | 'tag' | 'ok';
+export type EvidenceKind = 'cam' | 'vid' | 'doc' | 'num' | 'kg' | 'temp' | 'tag' | 'ok' | 'trough';
 
 export interface EvidenceAction {
   kind: EvidenceKind;
@@ -36,16 +36,18 @@ export interface DailyTaskItem {
   progressPercent: number;
   progressNote?: string;
   evidenceActions: EvidenceAction[];
+  /** Work taken up and still open: being done, or handed in and waiting for the owner. */
+  state?: 'DOING' | 'WAITING';
 }
 
-/** Weather forecast for a calendar day */
+/** One day of the week strip (no weather: there is no forecast source yet). */
 export interface DayWeather {
   dayOfWeek: string; // "T2", "T3", ... "CN"
   dayNumber: string; // "05", "06", ...
-  tempCelsius: number; // 27, 28, ...
-  weatherIcon: 'sun' | 'sun-cloud' | 'rain' | 'cloud' | 'wind';
   isSelected?: boolean;
   isPast?: boolean;
+  /** A day before today whose own work is still open: its number glows red. */
+  late?: boolean;
   date?: string; // "YYYY-MM-DD"
   fullDate?: Date;
 }

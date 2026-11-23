@@ -1,8 +1,10 @@
+import { API_URL } from '@/config';
 import { api } from './client';
 
 // Contract: docs/api/openapi-task-acceptance-v1.yaml. One task taxonomy for the portal and this app, and the
 // evidence each work task needs to be accepted.
-export type EvidenceKind = 'cam' | 'vid' | 'doc' | 'num' | 'kg' | 'temp' | 'tag' | 'ok';
+/** trough: the feeding trough, LEFT (Còn) or EMPTY (Hết). */
+export type EvidenceKind = 'cam' | 'vid' | 'doc' | 'num' | 'kg' | 'temp' | 'tag' | 'ok' | 'trough';
 export type ReviewLevel = 'auto' | 'light' | 'verify' | 'strict';
 
 export interface Evidence {
@@ -70,6 +72,34 @@ export const listTaskSpecs = (farmId: string, taskIds: string[]) =>
     query: { taskIds: taskIds.slice(0, 50).join(',') },
   });
 
+/** Where a task belongs: the run it is one cow's part of (its readings ticket), its lot, its type. */
+export interface WorkLink {
+  workTaskId: string;
+  partOfTaskId: string | null;
+  lotId: string | null;
+  taskType: string | null;
+}
+
+/** The tasks' links, 50 ids a call (the server's limit), side by side. */
+export const listWorkLinks = async (farmId: string, taskIds: string[]) => {
+  const chunks: string[][] = [];
+  for (let i = 0; i < taskIds.length; i += 50) chunks.push(taskIds.slice(i, i + 50));
+  const pages = await Promise.all(
+    chunks.map((ids) =>
+      api<WorkLink[]>('/work-task-links', { farmId, query: { taskIds: ids.join(',') } }),
+    ),
+  );
+  return pages.flat();
+};
+
+/** A run's per-cow readings tickets live inside the run, so a list of work shows the run alone. */
+export const withoutRunParts = async <T extends { id: string }>(farmId: string, tasks: T[]) => {
+  if (tasks.length === 0) return tasks;
+  const links = await listWorkLinks(farmId, tasks.map((t) => t.id));
+  const parts = new Set(links.filter((l) => l.partOfTaskId).map((l) => l.workTaskId));
+  return parts.size ? tasks.filter((t) => !parts.has(t.id)) : tasks;
+};
+
 /** Turn in typed evidence while the work is open; each item replaces the one at its index. */
 export const submitEvidence = (
   farmId: string,
@@ -129,6 +159,34 @@ export const bindStepPhotos = (
     headers: { 'Idempotency-Key': key },
   });
 
+/**
+ * Takes a photo off its step while the work is open (the assignee): taken by mistake, or to take it again. A cow's
+ * photo (Tắm, Cắt móng) puts the cow back to do.
+ */
+export const unbindStepPhoto = (farmId: string, taskId: string, attachmentId: string) =>
+  api<TaskSpec>(`/work-tasks/${taskId}/evidence-files/${attachmentId}`, {
+    method: 'DELETE',
+    farmId,
+  });
+
+/**
+ * The photos bound to one photo step of a task; downloadPath is read with the person's token. cows: on work done cow
+ * by cow, each photo's id to its cow's ear tag.
+ */
+export interface StepPhotos {
+  index: number;
+  files: { id: string; fileName: string; mediaType: string | null; downloadPath: string }[];
+  cows?: Record<string, string>;
+}
+
+/** A step photo's address, read with the person's token (useProtectedImage). */
+export const stepPhotoUrl = (downloadPath: string) =>
+  `${API_URL}${downloadPath.replace(/^\/api\/v\d+/, '')}`;
+
+/** The photos of a task's photo steps (the assignee and the owners). */
+export const stepPhotos = (farmId: string, taskId: string) =>
+  api<StepPhotos[]>(`/work-tasks/${taskId}/evidence-files`, { farmId });
+
 /** A cow of a task done animal by animal, with what was recorded and its last numbers. */
 export interface TaskTarget {
   cattleId: string;
@@ -139,18 +197,67 @@ export interface TaskTarget {
   doneAt: string | null;
   lastWeightKg: number | null;
   lastTemperature: number | null;
+  /** Kiểm tra đàn: the cow looked over and fine. */
+  ok: boolean;
+  /** Work done cow by cow (Cập nhật thông số, Kiểm tra đàn): the cow's own readings sent for it. */
+  readingsTaskId: string | null;
+  /** Why the cow was skipped (required with skipped on that work). */
+  note: string | null;
+  /** Cân & giao bò: when the cow went on the truck (its readings showed nothing); a cow showing signs is held back. */
+  boardedAt?: string | null;
 }
+
+/** A cow's last full check in its record (accepted readings, else its intake), with its skin set. */
+export interface LastCheck {
+  source: 'READINGS' | 'INTAKE';
+  at: string;
+  temperature: number | null;
+  weightKg: number | null;
+  /** The four sides in order (LEFT, FRONT, RIGHT, REAR), then the AI close-ups; each image read with the token. */
+  shots: {
+    kind: 'SIDE' | 'AI';
+    angle: 'LEFT' | 'FRONT' | 'RIGHT' | 'REAR' | null;
+    label: 'LSD' | 'HEALTHY' | null;
+    confidence: number | null;
+    imagePath: string;
+  }[];
+}
+
+/** Null when the cow has no check in its record yet. */
+export const getLastCheck = (farmId: string, cattleId: string) =>
+  api<LastCheck | null>(`/cattle/${cattleId}/last-check`, { farmId });
 
 /** The task's cows in order (owner or assignee); work from a lot's plan or a case lists them on first read. */
 export const listTargets = (farmId: string, taskId: string) =>
   api<TaskTarget[]>(`/work-tasks/${taskId}/targets`, { farmId });
 
 /** One cow, once, while the work is under way: its values by evidence index, or why it was skipped. */
+/** Tắm / Cắt móng: the cow's photos, taken now and scanned, are its own; the cow is done. */
+export const photographTarget = (
+  farmId: string,
+  taskId: string,
+  cattleId: string,
+  attachmentIds: string[],
+  key: string,
+) =>
+  api<TaskSpec>(`/work-tasks/${taskId}/targets/${cattleId}/photos`, {
+    method: 'POST',
+    farmId,
+    body: { attachmentIds },
+    headers: { 'Idempotency-Key': key },
+  });
+
 export const recordTarget = (
   farmId: string,
   taskId: string,
   cattleId: string,
-  body: { items?: { index: number; value: number }[]; skipped?: 'NOT_FOUND' | 'SICK' | 'OTHER' },
+  body: {
+    items?: { index: number; value: number }[];
+    skipped?: 'NOT_FOUND' | 'SICK' | 'OTHER';
+    /** Kiểm tra đàn: the cow is fine. */
+    ok?: boolean;
+    note?: string;
+  },
   key: string,
 ) =>
   api<TaskSpec>(`/work-tasks/${taskId}/targets/${cattleId}`, {
@@ -179,3 +286,22 @@ export const selfReport = (farmId: string, body: SelfReport, key: string) =>
     body,
     headers: { 'Idempotency-Key': key },
   });
+
+/**
+ * A cow walked to another barn by handed-in work that waits for the owner. The app shows it in the new barn at once;
+ * the farm's record keeps it in the old one until the owner accepts, and a refusal shows it where it was again.
+ */
+export interface PendingMove {
+  workTaskId: string;
+  cattleId: string;
+  cattleCode: string;
+  fromBarnId: string | null;
+  fromBarnName: string | null;
+  toBarnId: string;
+  toBarnName: string;
+  handedInAt: string | null;
+  handedInBy: string | null;
+}
+
+export const listPendingMoves = (farmId: string) =>
+  api<PendingMove[]>('/work-tasks/pending-moves', { farmId });

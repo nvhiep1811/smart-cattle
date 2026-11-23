@@ -6,4 +6,3 @@
 if (typeof document !== 'undefined' && document.documentElement) {
   document.documentElement.style.setProperty('--css-interop-darkMode', 'class dark');
 }
-

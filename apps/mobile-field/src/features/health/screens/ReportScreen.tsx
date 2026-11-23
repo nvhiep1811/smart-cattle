@@ -55,30 +55,39 @@ const localNow = () => {
 };
 
 const LEVEL = {
-  PULL: { title: 'Kéo ra ngay', sub: 'Chủ trại được báo đỏ, quyết trong 30 phút', tone: 'danger', icon: ShieldAlert },
+  PULL: {
+    title: 'Kéo ra ngay',
+    sub: 'Chủ trại được báo đỏ, quyết trong 30 phút',
+    tone: 'danger',
+    icon: ShieldAlert,
+  },
   WATCH: { title: 'Theo dõi', sub: 'Chủ trại quyết trong 2 giờ', tone: 'warning', icon: Eye },
   NOTE: { title: 'Ghi nhận', sub: 'Chủ trại xem trong ngày', tone: 'brand', icon: NotebookPen },
   // Only a normal temperature: kept as a reading, it opens no case (a recovered cow is not a relapse).
-  CHECK: { title: 'Bình thường', sub: 'Chỉ lưu số đo, không mở ca', tone: 'brand', icon: Thermometer },
+  CHECK: {
+    title: 'Bình thường',
+    sub: 'Chỉ lưu số đo, không mở ca',
+    tone: 'brand',
+    icon: Thermometer,
+  },
 } as const;
 
 type SeparationChoice = { key: string; separation: Separation | null; label: string; sub?: string };
 
 /**
- * Báo bất thường and Đo nhiệt, cân (canvas ReportNow): one screen, two ways in. Signs are a short chosen list with
- * "+ Thêm biểu hiện" opening the picker; temperature and weight sit in one panel; a cow to pull out now can be separated
- * at once. Sends a health record when there is something to report and a weigh-in when weighed.
+ * Báo bất thường (canvas ReportNow), done at once: a cow that looks sick does not wait for review. Signs are a short
+ * chosen list with "+ Thêm dấu hiệu" opening the picker; temperature and weight sit in one panel; a cow to pull out
+ * now can be separated at once. Sends a health record when there is something to report and a weigh-in when weighed.
+ * Readings of a cow that is well go to the owner first (Cập nhật thông số, ReadingsScreen).
  */
 export function ReportScreen({
   cattleId,
   code,
   barn,
-  mode = 'report',
 }: {
   cattleId: string;
   code: string;
   barn?: string;
-  mode?: 'report' | 'measure';
 }) {
   const { u } = useDesign();
   const signs = useHealthSigns();
@@ -120,17 +129,28 @@ export function ReportScreen({
         label: `Sang ${b.name}`,
         sub: `còn ${b.capacity - b.occupancy} chỗ`,
       })),
-      { key: 'IN_PLACE', separation: { mode: 'IN_PLACE' }, label: 'Tách tại chỗ', sub: 'quây góc, buộc riêng' },
+      {
+        key: 'IN_PLACE',
+        separation: { mode: 'IN_PLACE' },
+        label: 'Tách tại chỗ',
+        sub: 'quây góc, buộc riêng',
+      },
       { key: 'NONE', separation: null, label: 'Chưa tách được' },
     ];
   }, [barns.data]);
-  const chosen = result.level === 'PULL' ? (choices.find((c) => c.key === choice) ?? choices[0]) : null;
+  const chosen =
+    result.level === 'PULL' ? (choices.find((c) => c.key === choice) ?? choices[0]) : null;
 
-  const bad = temp === undefined ? 'Nhiệt từ 35 đến 42 °C' : kg === undefined ? 'Cân phải lớn hơn 0' : null;
+  const bad =
+    temp === undefined ? 'Nhiệt từ 35 đến 42 °C' : kg === undefined ? 'Cân phải lớn hơn 0' : null;
   const photoStrip = (
     <View>
       <GroupTitle>{shots.length ? `ẢNH · ${shots.length}` : 'ẢNH'}</GroupTitle>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: u(8) }}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ gap: u(8) }}
+      >
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Chụp ảnh"
@@ -147,7 +167,10 @@ export function ReportScreen({
           }}
         >
           <Camera size={u(22)} strokeWidth={2} color="#fff" />
-          <Text maxFontSizeMultiplier={MAX_SCALE} style={{ fontSize: u(12), fontWeight: '700', color: '#fff' }}>
+          <Text
+            maxFontSizeMultiplier={MAX_SCALE}
+            style={{ fontSize: u(12), fontWeight: '600', color: '#fff' }}
+          >
             Chụp
           </Text>
         </Pressable>
@@ -155,7 +178,12 @@ export function ReportScreen({
           <View key={s.uri}>
             <Image
               source={{ uri: s.uri }}
-              style={{ width: u(72), height: u(72), borderRadius: u(12), backgroundColor: colors.fill }}
+              style={{
+                width: u(72),
+                height: u(72),
+                borderRadius: u(12),
+                backgroundColor: colors.fill,
+              }}
               contentFit="cover"
               accessibilityLabel={`Ảnh ${i + 1}`}
             />
@@ -241,11 +269,29 @@ export function ReportScreen({
   };
 
   const tempTone: TileTone =
-    temperature == null ? 'plain' : temperature >= 40 ? 'danger' : temperature >= 39.5 ? 'warning' : 'brand';
+    temperature == null
+      ? 'plain'
+      : temperature >= 40
+        ? 'danger'
+        : temperature >= 39.5
+          ? 'warning'
+          : 'brand';
   const tempSub =
-    temperature == null ? null : temperature >= 40 ? 'Sốt cao' : temperature >= 39.5 ? 'Sốt' : 'Bình thường';
+    temperature == null
+      ? null
+      : temperature >= 40
+        ? 'Sốt cao'
+        : temperature >= 39.5
+          ? 'Sốt'
+          : 'Bình thường';
 
-  const number = (value: string, onChange: (v: string) => void, unit: string, label: string, color: string) => (
+  const number = (
+    value: string,
+    onChange: (v: string) => void,
+    unit: string,
+    label: string,
+    color: string,
+  ) => (
     <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: u(3) }}>
       <TextInput
         value={value}
@@ -260,13 +306,16 @@ export function ReportScreen({
           width: u(84),
           textAlign: 'right',
           fontVariant: ['tabular-nums'],
-          fontSize: u(26),
-          fontWeight: '800',
+          fontSize: u(28),
+          fontWeight: '700',
           color,
           padding: 0,
         }}
       />
-      <Text maxFontSizeMultiplier={MAX_SCALE} style={{ fontSize: u(15), fontWeight: '700', color: colors.inkMuted }}>
+      <Text
+        maxFontSizeMultiplier={MAX_SCALE}
+        style={{ fontSize: u(15), fontWeight: '600', color: colors.inkMuted }}
+      >
         {unit}
       </Text>
     </View>
@@ -274,7 +323,7 @@ export function ReportScreen({
 
   const symptoms = (
     <View>
-      <GroupTitle>BIỂU HIỆN</GroupTitle>
+      <GroupTitle>DẤU HIỆU</GroupTitle>
       {signs.isLoading ? (
         <ActivityIndicator color={colors.brand} />
       ) : (
@@ -282,7 +331,12 @@ export function ReportScreen({
           {[
             ...list
               .filter((s) => picked.includes(s.code))
-              .map((s) => ({ key: s.code, label: s.label, sub: s.contagious ? 'lây' : s.urgent ? 'khẩn' : null, own: false })),
+              .map((s) => ({
+                key: s.code,
+                label: s.label,
+                sub: s.contagious ? 'lây' : s.urgent ? 'khẩn' : null,
+                own: false,
+              })),
             ...extra.map((e) => ({ key: `x:${e}`, label: e, sub: 'tự thêm', own: true })),
           ].map((s) => (
             <GroupRow
@@ -309,13 +363,22 @@ export function ReportScreen({
           ))}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Thêm biểu hiện"
+            accessibilityLabel="Thêm dấu hiệu"
             onPress={() => setPicking(true)}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: u(10), height: u(50), paddingHorizontal: u(14) }}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: u(10),
+              height: u(50),
+              paddingHorizontal: u(14),
+            }}
           >
             <Plus size={u(18)} strokeWidth={2.6} color={colors.brandInk} />
-            <Text maxFontSizeMultiplier={MAX_SCALE} style={{ fontSize: u(16), fontWeight: '700', color: colors.brandInk }}>
-              Thêm biểu hiện
+            <Text
+              maxFontSizeMultiplier={MAX_SCALE}
+              style={{ fontSize: u(17), fontWeight: '600', color: colors.brandInk }}
+            >
+              Thêm dấu hiệu
             </Text>
           </Pressable>
         </Group>
@@ -332,22 +395,36 @@ export function ReportScreen({
           tone={tempTone}
           title="Nhiệt"
           sub={tempSub}
-          subColor={tempTone === 'danger' ? colors.danger : tempTone === 'warning' ? colors.warning : colors.brandInk}
+          subColor={
+            tempTone === 'danger'
+              ? colors.danger
+              : tempTone === 'warning'
+                ? colors.warning
+                : colors.brandInk
+          }
           right={number(
             tempText,
             setTempText,
             '°C',
             'Nhiệt độ',
-            tempTone === 'danger' ? colors.danger : tempTone === 'warning' ? colors.warning : colors.ink,
+            tempTone === 'danger'
+              ? colors.danger
+              : tempTone === 'warning'
+                ? colors.warning
+                : colors.ink,
           )}
         />
-        <GroupRow icon={Scale} title="Cân" right={number(kgText, setKgText, 'kg', 'Cân nặng', colors.ink)} />
+        <GroupRow
+          icon={Scale}
+          title="Cân"
+          right={number(kgText, setKgText, 'kg', 'Cân nặng', colors.ink)}
+        />
         <GroupRow
           icon={Camera}
           tone="brand"
           title="Quét da AI"
           sub="Chụp vùng da nghi bệnh"
-          onPress={() => router.push('/scan')}
+          onPress={() => router.push({ pathname: '/scan', params: { cattleId, code } })}
         />
       </Group>
     </View>
@@ -359,25 +436,14 @@ export function ReportScreen({
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <StatusBar style="dark" />
-      <ScreenHeader
-        title={mode === 'measure' ? 'Đo nhiệt, cân' : 'Báo bất thường'}
-        subtitle={barn ? `${code} · ${barn}` : code}
-        back
-      />
-      <ScrollView contentContainerStyle={{ padding: u(20), gap: u(22) }} keyboardShouldPersistTaps="handled">
-        {mode === 'measure' ? (
-          <>
-            {measures}
-            {symptoms}
-            {photoStrip}
-          </>
-        ) : (
-          <>
-            {symptoms}
-            {photoStrip}
-            {measures}
-          </>
-        )}
+      <ScreenHeader title="Báo bất thường" subtitle={barn ? `${code} · ${barn}` : code} back />
+      <ScrollView
+        contentContainerStyle={{ padding: u(20), gap: u(22) }}
+        keyboardShouldPersistTaps="handled"
+      >
+        {symptoms}
+        {photoStrip}
+        {measures}
 
         <TextField
           label="Ghi chú"
@@ -433,7 +499,9 @@ export function ReportScreen({
         note={
           uploaded != null
             ? `Phiếu đã gửi · đang tải và kiểm tra ảnh ${Math.min(uploaded + 1, shots.length)}/${shots.length}`
-            : (error ?? bad ?? (orphan ? 'Ảnh đi kèm phiếu báo: thêm biểu hiện, nhiệt hoặc ghi chú' : null))
+            : (error ??
+              bad ??
+              (orphan ? 'Ảnh đi kèm phiếu báo: thêm dấu hiệu, nhiệt hoặc ghi chú' : null))
         }
       />
 
@@ -452,7 +520,9 @@ export function ReportScreen({
         signs={list}
         picked={picked}
         extra={extra}
-        onToggle={(c) => setPicked((now) => (now.includes(c) ? now.filter((x) => x !== c) : [...now, c]))}
+        onToggle={(c) =>
+          setPicked((now) => (now.includes(c) ? now.filter((x) => x !== c) : [...now, c]))
+        }
         onAdd={(label) => setExtra((now) => [...now, label])}
         onClose={() => setPicking(false)}
       />

@@ -77,7 +77,7 @@ export function CowPicker({
             <Text
               accessibilityRole="header"
               maxFontSizeMultiplier={MAX_SCALE}
-              style={[type(u, 18, 24), { flex: 1, fontWeight: '700', color: colors.ink }]}
+              style={[type(u, 20, 24), { flex: 1, fontWeight: '500', color: colors.ink }]}
             >
               Quét da cho con nào?
             </Text>
@@ -114,14 +114,14 @@ export function CowPicker({
               autoCapitalize="characters"
               autoCorrect={false}
               maxFontSizeMultiplier={MAX_SCALE}
-              style={{ flex: 1, fontSize: u(16), color: colors.ink, paddingVertical: 0 }}
+              style={{ flex: 1, fontSize: u(17), color: colors.ink, paddingVertical: 0 }}
             />
           </View>
 
           {cattle.isLoading ? (
             <ActivityIndicator style={{ marginVertical: u(28) }} color={colors.brand} />
           ) : cattle.isError ? (
-            <Text style={[type(u, 14, 20), { margin: u(20), color: colors.danger }]}>
+            <Text style={[type(u, 15, 20), { margin: u(20), color: colors.danger }]}>
               Không tải được danh sách bò. Kéo xuống để thử lại.
             </Text>
           ) : (
@@ -134,7 +134,7 @@ export function CowPicker({
               ListEmptyComponent={
                 <Text
                   maxFontSizeMultiplier={MAX_SCALE}
-                  style={[type(u, 14, 20), { margin: u(20), color: colors.inkMuted }]}
+                  style={[type(u, 15, 20), { margin: u(20), color: colors.inkMuted }]}
                 >
                   Không có con bò nào khớp.
                 </Text>
@@ -166,7 +166,7 @@ export function CowPicker({
                     >
                       <Text
                         maxFontSizeMultiplier={MAX_SCALE}
-                        style={{ fontSize: u(14), fontWeight: '800', color: '#1c1917' }}
+                        style={{ fontSize: u(15), fontWeight: '600', color: '#1c1917' }}
                       >
                         {item.code}
                       </Text>

@@ -1,6 +1,6 @@
 import { Pressable, Text, View } from 'react-native';
 import { colors } from '@/theme/colors';
-import { MAX_SCALE, type, useDesign } from '@/theme/responsive';
+import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
 import { selectionFeedback } from '@/utils/motion';
 
 export type SegmentOption<K extends string> = { key: K; label: string; count?: number };
@@ -58,8 +58,8 @@ export function Segmented<K extends string>({ options, value, onChange, label }:
               numberOfLines={1}
               maxFontSizeMultiplier={MAX_SCALE}
               style={[
-                type(u, 14, 18),
-                { fontWeight: on ? '700' : '500', color: on ? colors.ink : colors.inkMuted },
+                iosText(u, 'footnote', on ? '600' : '500'),
+                { color: on ? colors.ink : colors.inkMuted },
               ]}
             >
               {o.label}
@@ -76,9 +76,7 @@ export function Segmented<K extends string>({ options, value, onChange, label }:
                   backgroundColor: on ? colors.brandDeep : colors.lineStrong,
                 }}
               >
-                <Text
-                  style={{ fontSize: u(11), fontWeight: '700', color: on ? '#fff' : colors.ink }}
-                >
+                <Text style={[iosText(u, 'caption2', '600'), { color: on ? '#fff' : colors.ink }]}>
                   {o.count}
                 </Text>
               </View>

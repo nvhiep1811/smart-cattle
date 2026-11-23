@@ -8,7 +8,7 @@ import {
 } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { colors } from '@/theme/colors';
-import { MAX_SCALE, useDesign } from '@/theme/responsive';
+import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
 import { pressSpring, tapFeedback } from '@/utils/motion';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -77,8 +77,7 @@ export function PrimaryButton({
           maxFontSizeMultiplier={MAX_SCALE}
           style={{
             color: '#fff',
-            fontSize: u(17),
-            fontWeight: '600',
+            ...iosText(u, 'headline'),
             letterSpacing: -u(17) * 0.02,
           }}
         >

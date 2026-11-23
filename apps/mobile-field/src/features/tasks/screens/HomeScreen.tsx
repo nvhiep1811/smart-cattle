@@ -1,22 +1,20 @@
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, AppState, RefreshControl, ScrollView, View } from 'react-native';
+import { AppState, RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { useProfile } from '@/features/auth';
 import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
+import { AssistantSheet } from '@/features/assistant';
 import { useI18n } from '@/i18n';
-import { useUnreadCount } from '@/features/notifications';
 import { colors, useDesign } from '@/theme';
 import { SolarShiftArc } from '../components/SolarShiftArc';
-import { TaskHeader } from '../components/TaskHeader';
 import { WeekCalendarStrip } from '../components/WeekCalendarStrip';
 import { UpcomingTaskList } from '../components/UpcomingTaskList';
 import type { WorkStatusView } from '../components/WorkStatusPill';
 import { workClock } from '../utils/workClock';
 import { SmartMascotBubble } from '../components/SmartMascotBubble';
-import { buildCurrentWeekDays } from '../utils/calendar';
+import { addDays, buildCurrentWeekDays, startOfWeek, weeksBetween } from '../utils/calendar';
 import { useSunTimes, useWorkSchedule, useWorkTasks } from '../hooks';
 import type { DailyTaskItem, DayWeather } from '../types';
 
@@ -37,34 +35,11 @@ const CLOCK_TITLE = {
 export function HomeScreen() {
   const insets = useSafeAreaInsets();
   const { u, width } = useDesign();
-  const { locale, toggleLocale, format } = useI18n();
+  const { format } = useI18n();
   const { t } = useLingui();
-  const unread = useUnreadCount();
-
-  let profileName = 'Nhân viên';
-  try {
-    const profile = useProfile();
-    if (profile?.displayName) {
-      profileName = profile.displayName;
-    } else if (profile?.username) {
-      profileName = profile.username;
-    }
-  } catch {
-    // If running outside session context or during preview
-  }
-
-  // Calculate initials (e.g. "Lê Thị Mai" -> "LM", "demo_worker" -> "DW")
-  const getInitials = (name: string) => {
-    const parts = name.trim().split(/\s+/);
-    if (parts.length >= 2) {
-      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-    }
-    return (name.slice(0, 2) || 'NV').toUpperCase();
-  };
 
   const [today, setToday] = useState<Date>(() => new Date());
   const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
-  const [isDarkMode, setIsDarkMode] = useState(false);
 
   // Listen for AppState changes (e.g. background to active) and periodic interval to detect midnight date rollover
   useEffect(() => {
@@ -107,12 +82,6 @@ export function HomeScreen() {
     };
   }, []);
 
-  const days = useMemo(() => buildCurrentWeekDays(today, selectedDate), [today, selectedDate]);
-
-  const handlePressProfile = useCallback(() => {
-    router.push('/me');
-  }, []);
-
   // Real database tasks query for the selected date
   const {
     tasks,
@@ -120,9 +89,32 @@ export function HomeScreen() {
     activeTask,
     timelineItems,
     upcomingDailyTasks,
+    pendingDailyTasks,
+    lateDays,
     isRefetching,
     refetch,
   } = useWorkTasks(selectedDate);
+  // The strip shows the selected day's week; swiping pages whole weeks from this one.
+  const weekOffset = weeksBetween(today, selectedDate);
+  const weekDays = useCallback(
+    (offset: number) =>
+      buildCurrentWeekDays(today, selectedDate, addDays(startOfWeek(today), offset * 7)).map(
+        (d) => ({
+          ...d,
+          late: !!d.date && lateDays.has(d.date),
+        }),
+      ),
+    [today, selectedDate, lateDays],
+  );
+  // Another week keeps the same weekday selected, except the current week, which comes back to today.
+  const handleWeekChange = useCallback(
+    (offset: number) => {
+      setSelectedDate((sel) =>
+        offset === 0 ? today : addDays(sel, (offset - weeksBetween(today, sel)) * 7),
+      );
+    },
+    [today],
+  );
 
   const handleSelectDay = useCallback((selectedDay: DayWeather) => {
     if (selectedDay.fullDate) {
@@ -158,23 +150,33 @@ export function HomeScreen() {
     if (activeTask) router.push(`/task/${activeTask.id}`);
   }, [activeTask]);
 
+  // The month calendar (with the picked day's work under it) is also where past work is looked back on.
+  const openMonth = useCallback(() => {
+    const d = selectedDate;
+    const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    router.push({ pathname: '/month', params: { d: day } });
+  }, [selectedDate]);
+
   const handleSelectUpcomingTask = useCallback((task: DailyTaskItem) => {
     router.push(`/task/${task.id}`);
   }, []);
 
+  const isToday = selectedDate.toDateString() === today.toDateString();
+  const dayName = isToday ? 'hôm nay' : `ngày ${format.date(selectedDate, 'dateShort')}`;
   const mascotMessage = useMemo(() => {
     if (tasks.length === 0) {
-      return 'Hôm nay chưa có lịch công việc được giao.';
+      return `${isToday ? 'Hôm nay' : `Ngày ${format.date(selectedDate, 'dateShort')}`} chưa có lịch công việc được giao.`;
     }
     if (remainingTasksCount === 0) {
-      return 'Xuất sắc! Bạn đã hoàn thành toàn bộ công việc hôm nay.';
+      return `Xuất sắc! Bạn đã hoàn thành toàn bộ công việc ${dayName}.`;
     }
-    return `Còn ${remainingTasksCount} công việc cần hoàn thành trong ca hôm nay.`;
-  }, [tasks.length, remainingTasksCount]);
+    return `Còn ${remainingTasksCount} công việc cần hoàn thành ${isToday ? 'trong ca hôm nay' : dayName}.`;
+  }, [tasks.length, remainingTasksCount, isToday, dayName, format, selectedDate]);
 
-  const handlePressMascot = useCallback(() => {
-    Alert.alert('Trợ lý SmartCattle', mascotMessage, [{ text: 'Đã hiểu' }]);
-  }, [mascotMessage]);
+  // The cow opens the worker's assistant, greeting with the day's reminder.
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const handlePressMascot = useCallback(() => setAssistantOpen(true), []);
+  const closeAssistant = useCallback(() => setAssistantOpen(false), []);
 
   // "Tháng 11" / "November", straight from Intl, so no translation is needed.
   const monthLabel = format.date(selectedDate, 'month');
@@ -190,45 +192,7 @@ export function HomeScreen() {
     <View style={{ flex: 1, backgroundColor: colors.ground }}>
       <StatusBar style="dark" />
 
-      {/* 1. Top Fixed Header: User Presence, Dark Mode, Language Switcher with Subtle Divider & Shadow */}
-      <View
-        style={{
-          backgroundColor: '#ffffff',
-          paddingTop: insets.top + u(6),
-          paddingBottom: u(10),
-          paddingHorizontal: u(16),
-          borderBottomWidth: 1,
-          borderBottomColor: 'rgba(0, 0, 0, 0.06)',
-          shadowColor: '#000000',
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.04,
-          shadowRadius: 3,
-          elevation: 2,
-          zIndex: 50,
-        }}
-      >
-        <View
-          style={{
-            maxWidth: containerMaxWidth,
-            width: '100%',
-            alignSelf: 'center',
-          }}
-        >
-          <TaskHeader
-            displayName={profileName}
-            initials={getInitials(profileName)}
-            avatarTone={colors.brand}
-            isOnline={true}
-            isDark={isDarkMode}
-            languageCode={locale.toUpperCase()}
-            onPressProfile={handlePressProfile}
-            onToggleTheme={() => setIsDarkMode((prev) => !prev)}
-            onSwitchLanguage={toggleLocale}
-            unread={unread}
-            onBell={() => router.push('/bell')}
-          />
-        </View>
-      </View>
+      {/* 1. Top Fixed Header: User Presence, Dark Mode, Language Switcher */}
 
       <ScrollView
         contentContainerStyle={{
@@ -251,12 +215,12 @@ export function HomeScreen() {
           workedDays={tasks.filter((t) => t.status === 'COMPLETED').length}
           totalDays={tasks.length}
           workedDaysLabel={t`${workedCount}/${totalCount} ngày công`}
-          allMonthLabel={t`Cả tháng`}
-          days={days}
+          allMonthLabel={t`Lịch tháng`}
+          weekOffset={weekOffset}
+          weekDays={weekDays}
+          onWeekChange={handleWeekChange}
           onSelectDay={handleSelectDay}
-          onViewMonth={() => {
-            Alert.alert(monthTitle, t`Xem cả tháng`);
-          }}
+          onViewMonth={openMonth}
         />
 
         {/* 3. Hero Dashboard: Solar Shift Arc & Realtime Celestial Movement */}
@@ -280,9 +244,15 @@ export function HomeScreen() {
           title={t`Tiếp theo`}
           historyLabel={t`Lịch sử`}
           onSelectTask={handleSelectUpcomingTask}
-          onViewHistory={() => {
-            Alert.alert(t`Lịch sử`, t`Xem cả tháng`);
-          }}
+          onViewHistory={() => router.push('/history')}
+        />
+
+        {/* 5. The day's work taken up and still open: being done, or waiting for the owner. Done work is in Lịch sử. */}
+        <UpcomingTaskList
+          tasks={pendingDailyTasks}
+          title={t`Đang làm · đã nộp`}
+          emptyText={null}
+          onSelectTask={handleSelectUpcomingTask}
         />
       </ScrollView>
 
@@ -293,6 +263,7 @@ export function HomeScreen() {
         onPressMascot={handlePressMascot}
         onPressBubble={handlePressMascot}
       />
+      <AssistantSheet open={assistantOpen} onClose={closeAssistant} greeting={mascotMessage} />
     </View>
   );
 }

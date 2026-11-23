@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '@/theme/colors';
-import { MAX_SCALE, type, useDesign } from '@/theme/responsive';
+import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
 
 type Props = {
   open: boolean;
@@ -65,14 +65,14 @@ export function Sheet({ open, onClose, title, description, children }: Props) {
             <Text
               accessibilityRole="header"
               maxFontSizeMultiplier={MAX_SCALE}
-              style={[type(u, 20, 26, -0.02), { fontWeight: '700', color: colors.ink }]}
+              style={[iosText(u, 'title3'), { color: colors.ink }]}
             >
               {title}
             </Text>
             {description ? (
               <Text
                 maxFontSizeMultiplier={MAX_SCALE}
-                style={[type(u, 14, 20), { color: colors.inkMuted }]}
+                style={[iosText(u, 'subheadline'), { color: colors.inkMuted }]}
               >
                 {description}
               </Text>

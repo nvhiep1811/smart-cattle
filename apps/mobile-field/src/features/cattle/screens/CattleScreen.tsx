@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ChevronDown, Plus, Search, Tag } from 'lucide-react-native';
+import { ChevronDown, Plus, Search, ShieldPlus, Tag } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -11,24 +11,15 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IconCircleButton, PickerSheet, Segmented } from '@/components/ui';
 import { stateLabel, useCowStates } from '@/features/health';
-import { useUnreadCount } from '@/features/notifications';
-import { TaskHeader } from '@/features/tasks';
-import { useProfile } from '@/hooks/useAuth';
-import { useI18n } from '@/i18n';
 import { colors } from '@/theme/colors';
-import { MAX_SCALE, useDesign } from '@/theme/responsive';
+import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
 import { BarnCard } from '../components/BarnCard';
 import { CowRow } from '../components/CowRow';
+import { StartSheet } from '../components/StartSheet';
 import { useBarnHerd } from '../hooks/useBarnHerd';
 import { herdOrder, tempTone } from '../utils/cowView';
-
-const initials = (name: string) => {
-  const parts = name.trim().split(/\s+/);
-  return (parts.length >= 2 ? parts[0][0] + parts[parts.length - 1][0] : name.slice(0, 2) || 'NV').toUpperCase();
-};
 
 const today = () => {
   const d = new Date();
@@ -40,34 +31,44 @@ const today = () => {
  * there, the card shows how full it is and its average weight, and its cows follow, those needing a look first.
  */
 export function CattleScreen() {
-  const insets = useSafeAreaInsets();
   const { u } = useDesign();
-  const profile = useProfile();
-  const { locale, toggleLocale } = useI18n();
-  const unread = useUnreadCount();
   const herd = useBarnHerd();
   const states = useCowStates();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<'all' | 'look'>('all');
   const [picking, setPicking] = useState(false);
+  const [starting, setStarting] = useState(false);
   const day = today();
-  const name = profile.displayName || profile.username || 'Nhân viên';
 
   const rows = useMemo(() => {
     const cows = (herd.barn?.cattle ?? []).map((c) => {
-      const state = stateLabel(states.data?.get(c.id), day);
-      const temp = c.latestHealth?.temperature ?? null;
-      const flagged = state != null || tempTone(temp) === 'fever' || tempTone(temp) === 'high';
+      // Walked in by work the owner has not accepted yet: here for the worker, still the old barn on the record.
+      const state = herd.arriving.has(c.id)
+        ? { text: 'Mới chuyển vào · chờ chủ trại duyệt', tone: 'blue' as const }
+        : stateLabel(states.data?.get(c.id), day);
+      // Readings waiting for the owner are the cow's state until decided.
+      const temp =
+        c.pending?.includes('TEMPERATURE') && c.waiting?.temperature != null
+          ? c.waiting.temperature
+          : (c.latestHealth?.temperature ?? null);
+      // Waiting for the owner or kept apart: worth a look too.
+      const flagged =
+        state != null ||
+        tempTone(temp) === 'fever' ||
+        tempTone(temp) === 'high' ||
+        (c.pending?.length ?? 0) > 0 ||
+        !!c.isolation;
       return { ...c, state, temp, flagged };
     });
     return herdOrder(cows, (c) => c.flagged);
-  }, [herd.barn, states.data, day]);
+  }, [herd.barn, herd.arriving, states.data, day]);
   const look = rows.filter((c) => c.flagged).length;
   const q = search.trim().toLowerCase();
   const shown = rows.filter(
     (c) => (filter === 'all' || c.flagged) && (!q || c.code.toLowerCase().includes(q)),
   );
-  const barnName = herd.barn?.name ?? herd.barns.find((b) => b.id === herd.barnId)?.name ?? 'Chuồng';
+  const barnName =
+    herd.barn?.name ?? herd.barns.find((b) => b.id === herd.barnId)?.name ?? 'Chuồng';
 
   const header = (
     <View style={{ gap: u(14), paddingBottom: u(8) }}>
@@ -99,7 +100,7 @@ export function CattleScreen() {
           accessibilityLabel="Tìm theo mã thẻ tai"
           autoCapitalize="characters"
           maxFontSizeMultiplier={MAX_SCALE}
-          style={{ flex: 1, fontSize: u(16), color: colors.ink, padding: 0 }}
+          style={{ flex: 1, fontSize: u(17), color: colors.ink, padding: 0 }}
         />
       </View>
       {look > 0 && (
@@ -119,16 +120,8 @@ export function CattleScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.ground }}>
       <StatusBar style="dark" />
-      <View style={{ paddingTop: insets.top + u(8), paddingHorizontal: u(16), gap: u(12), paddingBottom: u(12) }}>
-        <TaskHeader
-          displayName={name}
-          initials={initials(name)}
-          languageCode={locale.toUpperCase()}
-          onPressProfile={() => router.push('/me')}
-          onSwitchLanguage={toggleLocale}
-          unread={unread}
-          onBell={() => router.push('/bell')}
-        />
+      {/* The barn is the page's large title; the app's top bar is above it. */}
+      <View style={{ paddingTop: u(14), paddingHorizontal: u(16), paddingBottom: u(12) }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(12) }}>
           <Pressable
             accessibilityRole="button"
@@ -139,7 +132,14 @@ export function CattleScreen() {
             <Text
               numberOfLines={1}
               maxFontSizeMultiplier={MAX_SCALE}
-              style={{ fontSize: u(26), fontWeight: '800', letterSpacing: -0.4, color: colors.ink, flexShrink: 1 }}
+              style={{
+                fontSize: u(28),
+                lineHeight: u(31),
+                fontWeight: '700',
+                letterSpacing: -0.5,
+                color: colors.ink,
+                flexShrink: 1,
+              }}
             >
               {barnName}
             </Text>
@@ -150,12 +150,22 @@ export function CattleScreen() {
               icon={Plus}
               variant="primary"
               label={`Làm việc ở ${barnName}`}
-              onPress={() =>
-                router.push({ pathname: '/act', params: { barnId: herd.barnId!, barnName } })
-              }
+              onPress={() => setStarting(true)}
             />
           )}
         </View>
+        {/* A barn not for isolation holding a cow kept apart says so, until the cow leaves or its case closes. */}
+        {herd.barn && herd.barn.layout?.purpose !== 'ISOLATION' && (herd.barn.isolated ?? 0) > 0 ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(6), marginTop: u(6) }}>
+            <ShieldPlus size={u(15)} strokeWidth={2.2} color={colors.danger} />
+            <Text
+              maxFontSizeMultiplier={MAX_SCALE}
+              style={[iosText(u, 'footnote', '600'), { color: colors.danger }]}
+            >
+              {`Đang cách ly · ${herd.barn.isolated} con`}
+            </Text>
+          </View>
+        ) : null}
       </View>
 
       {herd.isLoading ? (
@@ -165,7 +175,7 @@ export function CattleScreen() {
           data={shown}
           keyExtractor={(c) => c.id}
           ListHeaderComponent={header}
-          contentContainerStyle={{ paddingHorizontal: u(16), paddingBottom: insets.bottom + u(90) }}
+          contentContainerStyle={{ paddingHorizontal: u(16), paddingBottom: u(24) }}
           keyboardShouldPersistTaps="handled"
           refreshControl={
             <RefreshControl refreshing={herd.isRefetching} onRefresh={() => void herd.refetch()} />
@@ -173,7 +183,10 @@ export function CattleScreen() {
           ListEmptyComponent={
             <View style={{ alignItems: 'center', marginTop: u(40), gap: u(8) }}>
               <Tag size={u(36)} strokeWidth={1.8} color={colors.faint} />
-              <Text maxFontSizeMultiplier={MAX_SCALE} style={{ fontSize: u(15), fontWeight: '600', color: colors.inkMuted }}>
+              <Text
+                maxFontSizeMultiplier={MAX_SCALE}
+                style={{ fontSize: u(15), fontWeight: '400', color: colors.inkMuted }}
+              >
                 {herd.isError
                   ? 'Chưa tải được. Kéo xuống để thử lại.'
                   : q
@@ -189,6 +202,8 @@ export function CattleScreen() {
               temp={item.temp}
               score={item.healthIndex?.score ?? null}
               state={item.state}
+              pending={item.pending}
+              isolated={!!item.isolation}
               onPress={() => router.push({ pathname: '/cow/[id]', params: { id: item.id } })}
             />
           )}
@@ -210,6 +225,14 @@ export function CattleScreen() {
           sub: `${b.occupancy}/${b.capacity} con${b.layout?.purpose === 'ISOLATION' ? ' · cách ly' : ''}`,
         }))}
       />
+      {herd.barnId && (
+        <StartSheet
+          open={starting}
+          barnId={herd.barnId}
+          barnName={barnName}
+          onClose={() => setStarting(false)}
+        />
+      )}
     </View>
   );
 }
