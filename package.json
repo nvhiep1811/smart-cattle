@@ -16,14 +16,15 @@
     "deploy:web": "pnpm --filter web-admin run deploy",
     "lint": "pnpm lint:web && pnpm lint:mobile",
     "typecheck": "pnpm typecheck:web && pnpm typecheck:mobile",
-    "check:all": "pnpm lint && pnpm typecheck && pnpm format:check && pnpm build"
+    "check:all": "pnpm lint && pnpm typecheck && pnpm i18n:check && pnpm format:check && pnpm build",
+    "i18n:check": "pnpm --filter @smartcattle/i18n --filter web-admin --filter mobile-field run i18n:check"
   },
   "devDependencies": {
-    "eslint-config-prettier": "latest",
-    "prettier": "latest"
+    "eslint-config-prettier": "10.1.8",
+    "prettier": "3.9.10"
   },
   "engines": {
-    "node": ">=20.0.0",
-    "pnpm": ">=11.22.0"
+    "node": ">=24.22.1 <25",
+    "pnpm": "12.15.0"
   }
 }

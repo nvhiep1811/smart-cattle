@@ -1,5 +1,5 @@
-import { ComingSoon } from '@/features/tasks';
+import { CattleScreen } from '@/features/cattle';
 
 export default function HerdTab() {
-  return <ComingSoon title="Bò" body="Danh sách bò theo chuồng đang được dựng." />;
+  return <CattleScreen />;
 }

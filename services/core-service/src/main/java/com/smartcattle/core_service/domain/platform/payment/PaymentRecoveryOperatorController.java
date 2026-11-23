@@ -4,6 +4,7 @@ import com.smartcattle.core_service.common.ApiResponse;
 import com.smartcattle.core_service.common.annotation.RateLimit;
 import com.smartcattle.core_service.domain.subscription.dto.PaymentRecoveryDtos.Kind;
 import com.smartcattle.core_service.domain.subscription.dto.PaymentRecoveryDtos.Parked;
+import com.smartcattle.core_service.domain.subscription.dto.PaymentRecoveryDtos.EventException;
 import com.smartcattle.core_service.domain.subscription.dto.PaymentRecoveryDtos.RetryRequest;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -24,6 +25,13 @@ import org.springframework.web.bind.annotation.RestController;
 @PreAuthorize("hasRole('SUPER_ADMIN')")
 public class PaymentRecoveryOperatorController {
     private final PaymentRecoveryOperatorService operators;
+
+    @GetMapping("/events")
+    @RateLimit(limit=30,durationSeconds=60,keyPrefix="payment_recovery_read:",actorScoped=true)
+    public ApiResponse<List<EventException>> events(@RequestParam(defaultValue="25") int limit,
+                                                   @RequestParam(defaultValue="0") int offset) {
+        return ApiResponse.success("Payment events requiring reconciliation retrieved",operators.events(limit,offset));
+    }
 
     @GetMapping
     @RateLimit(limit=30, durationSeconds=60, keyPrefix="payment_recovery_read:", actorScoped=true)

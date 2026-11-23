@@ -121,6 +121,13 @@ class AgentConversationKindIntegrationTest {
         assertThat(history.get(0).has("kind")).isTrue();
         assertThat(history.get(0).path("kind").isNull()).isTrue();
         assertThat(history.get(2).path("kind").asText()).isEqualTo("READ");
+
+        Map<String, Object> storedMeta = jdbc.queryForMap(
+                "SELECT reply_locale, presentation_version, suggested_action FROM agent_messages WHERE id=?",
+                UUID.fromString(current.path("id").asText()));
+        assertThat(storedMeta.get("reply_locale")).isEqualTo("en");
+        assertThat(((Number) storedMeta.get("presentation_version")).intValue()).isEqualTo(1);
+        assertThat(storedMeta.get("suggested_action")).isNull();
     }
 
     @Test

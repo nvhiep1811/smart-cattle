@@ -98,4 +98,39 @@ class ToolQueryPolicyTest {
             assertThat(ToolQueryPolicy.supports(tool)).as(tool).isFalse();
         assertThat(ToolQueryPolicy.supports(null)).isFalse();
     }
+
+    @Test void animalScopedToolsAcceptCattleCodeAndEnforceSingleIdentifierAndValidationRules() {
+        for (String tool : List.of("cattle.get", "cattle.growth", "cattle.history", "vaccination.record.list")) {
+            ToolQuery parsed = ToolQueryPolicy.parse(new ReadArguments(tool, null, null, null, null, null, null, "  SC-001  "));
+            assertThat(parsed.resourceId()).isNull();
+            assertThat(parsed.cattleCode()).isEqualTo("SC-001");
+            assertThat(parsed.arguments().cattleCode()).isEqualTo("SC-001");
+        }
+        ToolQuery growthByCode = ToolQueryPolicy.parse(new ReadArguments("growth.report", null, null, "2026-09-01", "2026-10-01", null, null, "  SC-001  "));
+        assertThat(growthByCode.cattleCode()).isEqualTo("SC-001");
+        assertThat(growthByCode.arguments().cattleCode()).isEqualTo("SC-001");
+        assertThatCode(() -> ToolQueryPolicy.parse(new ReadArguments("vaccination.record.list", null, null, null, null, null, null, null)))
+                .doesNotThrowAnyException();
+        assertThatCode(() -> ToolQueryPolicy.parse(new ReadArguments("growth.report", null, null, "2026-09-01", "2026-10-01", null, null, null)))
+                .doesNotThrowAnyException();
+
+        for (String tool : List.of("cattle.get", "cattle.growth", "cattle.history", "vaccination.record.list", "growth.report")) {
+            assertThatThrownBy(() -> ToolQueryPolicy.parse(new ReadArguments(tool, ID, null, "2026-09-01", "2026-10-01", null, null, "SC-001")))
+                    .isInstanceOfSatisfying(AppException.class, failure -> assertThat(failure.getErrorCode()).isEqualTo(ErrorCode.INVALID_INPUT));
+        }
+        for (String requiredTool : List.of("cattle.get", "cattle.growth", "cattle.history")) {
+            assertThatThrownBy(() -> ToolQueryPolicy.parse(new ReadArguments(requiredTool, null, null, null, null, null, null, null)))
+                    .isInstanceOfSatisfying(AppException.class, failure -> assertThat(failure.getErrorCode()).isEqualTo(ErrorCode.INVALID_INPUT));
+        }
+        for (String nonAnimalTool : List.of("care.record.list", "cattle.list", "work.get")) {
+            assertThatThrownBy(() -> ToolQueryPolicy.parse(new ReadArguments(nonAnimalTool, null, null, null, null, null, null, "SC-001")))
+                    .isInstanceOfSatisfying(AppException.class, failure -> assertThat(failure.getErrorCode()).isEqualTo(ErrorCode.INVALID_INPUT));
+        }
+        assertThatThrownBy(() -> ToolQueryPolicy.parse(new ReadArguments("barn.get", null, null, null, null, null, null, "SC-001")))
+                .isInstanceOf(AppException.class);
+        for (String badCode : List.of("", "   ", "A".repeat(65), "SC-01\n", "SC-01\r", "SC-01\u0000")) {
+            assertThatThrownBy(() -> ToolQueryPolicy.parse(new ReadArguments("cattle.get", null, null, null, null, null, null, badCode)))
+                    .isInstanceOfSatisfying(AppException.class, failure -> assertThat(failure.getErrorCode()).isEqualTo(ErrorCode.INVALID_INPUT));
+        }
+    }
 }

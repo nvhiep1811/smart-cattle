@@ -2,7 +2,8 @@ import { supportErrorText, type TicketSummary } from '@smartcattle/support-core'
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { colors, MAX_SCALE, type, useDesign } from '@/theme';
-import { PrimaryButton, SecondaryButton, Sheet, Stars, TextField, successFeedback } from '@/ui';
+import { PrimaryButton, SecondaryButton, Sheet, Stars, TextField } from '@/components/ui';
+import { successFeedback } from '@/utils/motion';
 import { useAccept, useReopen } from '../hooks';
 
 const RATING_LABELS = ['', 'Rất tệ', 'Chưa tốt', 'Tạm được', 'Tốt', 'Tuyệt vời'];
@@ -48,7 +49,7 @@ export function RateSheet({ ticket, onClose }: { ticket: Target | null; onClose:
         <Stars value={stars} onChange={setStars} size={34} labels={RATING_LABELS} />
         <Text
           maxFontSizeMultiplier={MAX_SCALE}
-          style={[type(u, 14, 18), { minHeight: u(18), color: colors.inkMuted }]}
+          style={[type(u, 15, 18), { minHeight: u(18), color: colors.inkMuted }]}
         >
           {RATING_LABELS[stars]}
         </Text>

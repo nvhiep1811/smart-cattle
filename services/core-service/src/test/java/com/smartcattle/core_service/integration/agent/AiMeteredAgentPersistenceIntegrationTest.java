@@ -1,4 +1,5 @@
 package com.smartcattle.core_service.integration.agent;
+import com.smartcattle.core_service.domain.agent.advice.AgentAdviceSourceRepository;
 
 import com.smartcattle.core_service.testsupport.ai.AiUsageTestDatabase;
 
@@ -19,6 +20,7 @@ import com.smartcattle.core_service.domain.agent.advice.AgentAdviceSourcePolicy;
 import com.smartcattle.core_service.domain.operations.expense.ExpenseRepository;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementPolicyCodec;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementResolver;
+import com.smartcattle.core_service.domain.subscription.repository.OwnerFreeAllocationRepository;
 import com.smartcattle.core_service.domain.subscription.entitlement.SubscriptionPolicyProperties;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.EnforcementMode;
 import com.smartcattle.core_service.domain.subscription.usage.AiAdmissionHandle;
@@ -60,7 +62,7 @@ class AiMeteredAgentPersistenceIntegrationTest extends AiUsageTestDatabase {
 
     @BeforeEach void persistenceBoundary() {
         conversations = new AgentConversationRepository(jdbc, new ObjectMapper().findAndRegisterModules());
-        persistence = new FixturePersistence(usage, conversations, new AgentAdviceSourcePolicy(jdbc, new ExpenseRepository(jdbc)));
+        persistence = new FixturePersistence(usage, conversations, new AgentAdviceSourcePolicy(new AgentAdviceSourceRepository(jdbc, new ExpenseRepository(jdbc))));
     }
 
     @Test void resultAndUsageCommitTogetherAndRetryReturnsTheSameMessage() {
@@ -196,11 +198,11 @@ class AiMeteredAgentPersistenceIntegrationTest extends AiUsageTestDatabase {
         var transactions = new LostAcknowledgement(new DataSourceTransactionManager(jdbc.getDataSource()));
         var codec = new EntitlementPolicyCodec();
         usage = new AiUsageService(new AiUsageRepository(jdbc, codec),
-                new AiQuotaResolver(new EntitlementResolver(jdbc, codec)),
+                new AiQuotaResolver(new EntitlementResolver(jdbc, codec, new OwnerFreeAllocationRepository(jdbc))),
                 new SubscriptionPolicyProperties(EnforcementMode.ENFORCE),
                 new AiUsageProperties(Duration.ofMinutes(15), Duration.ofMinutes(1), 100, 10),
-                clock, metrics, transactions);
-        persistence = new FixturePersistence(usage, conversations, new AgentAdviceSourcePolicy(jdbc, new ExpenseRepository(jdbc)));
+                clock, metrics, transactions, membershipSessions());
+        persistence = new FixturePersistence(usage, conversations, new AgentAdviceSourcePolicy(new AgentAdviceSourceRepository(jdbc, new ExpenseRepository(jdbc))));
         var request = request(owner, key());
         var handle = ((Accepted) usage.admit(request)).handle();
         usage.dispatch(handle);

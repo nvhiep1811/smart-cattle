@@ -31,13 +31,13 @@ class DiagnosisImageAccessIntegrationTest extends DiagnosisAssessmentTestFixture
     @DynamicPropertySource static void schema(DynamicPropertyRegistry r) {SCHEMA.bind(r);}
     @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) {SCHEMA.drop(jdbc);}
     @Test void historySuppliesAuthenticatedPathWithoutLeakingObjectKey() throws Exception {
-        UUID id=UUID.fromString(preview(key()).path("id").asText());
+        UUID id=UUID.fromString(preview(key()).path("id").asString());
         var saved=save(id);
-        assertThat(saved.path("imagePath").asText()).isEqualTo("/api/v1/diagnoses/"+id+"/image");
+        assertThat(saved.path("imagePath").asString()).isEqualTo("/api/v1/diagnoses/"+id+"/image");
         assertThat(saved.toString()).doesNotContain("imageObjectKey","farms/",".r2.");
     }
     @Test void missingOrOtherFarmRecordDeniesBeforeAnyStorageAccess() throws Exception {
-        UUID id=UUID.fromString(preview(key()).path("id").asText());save(id);
+        UUID id=UUID.fromString(preview(key()).path("id").asString());save(id);
         clearInvocations(storage,vision);
         mvc.perform(as(get("/diagnoses/{id}/image",id),owner())).andExpect(status().isForbidden());
         mvc.perform(as(get("/diagnoses/{id}/image",UUID.randomUUID()),actor)).andExpect(status().isForbidden());

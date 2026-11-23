@@ -1,33 +1,19 @@
 package com.smartcattle.core_service.integration.business_tool;
 
-import com.smartcattle.core_service.testsupport.ai.AiMeteredAgentHttpTestDatabase;
-import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
+import com.smartcattle.core_service.testsupport.database.HistoricalAgentMigrationFixture;
 
-import com.smartcattle.core_service.domain.business_tool.proposal.ProposalRepository;
 import java.util.UUID;
-import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import tools.jackson.databind.node.ObjectNode;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** Upgrade only a generated disposable V109 schema, including legacy decimal/provenance rows. */
-class CattleActionProposalBasisMigrationTest extends AiMeteredAgentHttpTestDatabase {
-    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
-    @DynamicPropertySource static void configure(DynamicPropertyRegistry registry) {
-        SCHEMA.bind(registry); registry.add("spring.flyway.target", () -> "109");
-    }
-    @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
-    @Autowired DataSource source;
-    @Autowired ProposalRepository proposals;
+class CattleActionProposalBasisMigrationTest extends HistoricalAgentMigrationFixture {
+    @Override protected String historicalVersion() { return "109"; }
 
     @Test void upgradePreservesLegacyPayloadsAndHashesButProtectsNewSelfBasis() {
         String schema = jdbc.queryForObject("SELECT current_schema()", String.class);

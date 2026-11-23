@@ -104,6 +104,29 @@ export interface paths {
     patch: operations['changeServicePlanStatus'];
     trace?: never;
   };
+  '/admin/service-plans/{id}/name': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Rename a service plan
+     * @description Requires SUPER_ADMIN and an expectedVersion. Changes the display name only, on any plan: published, sold,
+     *     disabled or default. Price, period, code and limits are untouched; orders and paid subscriptions keep their own
+     *     snapshot of the offer. A rename increments version and writes a RENAME audit record; the current name is an
+     *     idempotent no-op.
+     */
+    patch: operations['renameServicePlan'];
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -137,6 +160,11 @@ export interface components {
       expectedVersion: number;
       /** @enum {string} */
       status: 'ACTIVE' | 'DISABLED';
+    };
+    RenamePlan: {
+      /** Format: int64 */
+      expectedVersion: number;
+      name: string;
     };
     AdminPlan: {
       /** @enum {string} */
@@ -503,6 +531,69 @@ export interface operations {
         };
       };
       /** @description Invalid request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Missing or invalid authentication */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description SUPER_ADMIN required */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Service plan not found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Stale version */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  renameServicePlan: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RenamePlan'];
+      };
+    };
+    responses: {
+      /** @description Renamed or already named so */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Envelope'] & {
+            data: components['schemas']['AdminPlan'];
+          };
+        };
+      };
+      /** @description Missing version */
       400: {
         headers: {
           [name: string]: unknown;

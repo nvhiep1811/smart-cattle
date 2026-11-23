@@ -41,6 +41,29 @@ class FarmCreationBodyLimitTest {
         assertThat(chain.getRequest().getInputStream().readAllBytes()).containsExactly(body);
     }
 
+    @Test void setupPatchRejectsOversizeKnownAndChunkedBodiesBeforeParsing() throws Exception {
+        for (boolean chunked : new boolean[]{false, true}) {
+            var request = request(new byte[LIMIT + 1], chunked);
+            request.setMethod("PATCH"); request.setRequestURI("/api/v1/farms/fixture/setup");
+            var response = new MockHttpServletResponse(); var chain = new MockFilterChain();
+            filter().doFilter(request, response, chain);
+            assertThat(response.getStatus()).isEqualTo(413);
+            assertThat(chain.getRequest()).isNull();
+        }
+    }
+
+    @Test void setupPatchPreservesExactLimitAndDoesNotMatchOtherFarmRoutes() throws Exception {
+        for (String path : new String[]{"/api/v1/farms/fixture/setup", "/api/v1/farms/fixture/other"}) {
+            byte[] body = new byte[path.endsWith("/setup") ? LIMIT : LIMIT + 1];
+            var request = request(body, true);
+            request.setMethod("PATCH"); request.setRequestURI(path);
+            var response = new MockHttpServletResponse(); var chain = new MockFilterChain();
+            filter().doFilter(request, response, chain);
+            assertThat(response.getStatus()).isEqualTo(200);
+            assertThat(chain.getRequest().getInputStream().readAllBytes()).containsExactly(body);
+        }
+    }
+
     private AuthRequestBodySizeLimitFilter filter() {
         return new AuthRequestBodySizeLimitFilter(new ObjectMapper(), LIMIT, 1048576);
     }

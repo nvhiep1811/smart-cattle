@@ -43,6 +43,7 @@ paths:
         '503': { $ref: '#/components/responses/Error' }
   /agent/conversations/{id}/delegated-action-drafts:
     parameters:
+      - $ref: './openapi-agent-v1.yaml#/components/parameters/SystemReplyLanguage'
       - $ref: '#/components/parameters/id'
       - $ref: './openapi-agent-v1.yaml#/components/parameters/FarmContext'
       - $ref: './openapi-core-v1.yaml#/components/parameters/AiRequestKey'
@@ -60,11 +61,17 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              additionalProperties: false
-              required: [content]
-              properties:
-                content: { type: string, minLength: 1, maxLength: 2000 }
+              oneOf:
+                - type: object
+                  additionalProperties: false
+                  required: [content]
+                  properties:
+                    content: { type: string, minLength: 1, maxLength: 2000 }
+                - type: object
+                  additionalProperties: false
+                  required: [sourceMessageId]
+                  properties:
+                    sourceMessageId: { type: string, format: uuid }
       responses:
         '201':
           description: Draft outcome in the normal ApiResponse envelope

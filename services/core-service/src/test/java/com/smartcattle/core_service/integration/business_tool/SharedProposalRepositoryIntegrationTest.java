@@ -3,9 +3,7 @@ package com.smartcattle.core_service.integration.business_tool;
 import com.smartcattle.core_service.testsupport.ai.AiMeteredAgentHttpTestDatabase;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 
-import com.smartcattle.core_service.domain.business_tool.execution.BusinessActionRegistry;
 
-import com.smartcattle.core_service.domain.business_tool.api.BusinessActionPayloads;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;

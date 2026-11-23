@@ -20,6 +20,10 @@ import com.smartcattle.core_service.domain.notifications.dto.NotificationPrefere
 public class NotificationPreferenceRepository {
     private final JdbcTemplate jdbc;
 
+    public void lock(UUID membership) {
+        jdbc.queryForList("SELECT id FROM notification_preferences WHERE farm_membership_id=? FOR UPDATE", UUID.class, membership);
+    }
+
     public Optional<NotificationPreferences> find(UUID membership) {
         return jdbc.query("SELECT * FROM notification_preferences WHERE farm_membership_id=?", (r, n) ->
                 new NotificationPreferences(

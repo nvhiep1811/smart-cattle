@@ -18,8 +18,10 @@ info:
     dùng cùng dữ liệu và công thức ADG của lịch sử cân.
     Subscription checkout sử dụng PayOS khi merchant configuration được bật; webhook và settlement
     không được xem là thao tác từ trình duyệt và không thay thế xác minh server-side.
-    Khi tính năng được bật, chủ trại đã xác minh email có thể tạo thêm trang trại qua POST /farms,
-    theo giới hạn sở hữu do operator cấu hình (mặc định 5, tính cả trại bị tạm khóa).
+    Account-only signup is opt-in; verified self-registered accounts can explore with no memberships.
+    After the reviewed account-policy cutover, POST /farms creates a first/additional farm without a source farm:
+    one durable Free allocation per Owner, otherwise pending paid activation. Worker-origin accounts
+    require a separately registered Owner account. Default ownership cap 5 includes pending/stopped farms.
     This root indexes all implemented Core Service application routes. Domain Path Items are stored
     in adjacent OpenAPI files and resolved through relative references. Framework-provided API
     documentation and operational endpoints are outside this application contract.
@@ -61,6 +63,8 @@ tags:
     description: Private execution cohorts, exact declared material balances and independent review; clinical completion is separate.
   - name: Reports
     description: Farm-owner-only reports and PDF/XLSX exports; the separate nonfinancial operational FCR GET permits farm owners/workers.
+  - name: Stock
+    description: Opt-in farm inventory stock tracking and immutable movement ledger.
   - name: Subscription
     description: Farm-owner subscription orders, PayOS checkout and payment reconciliation.
   - name: Communication
@@ -78,6 +82,32 @@ tags:
 security:
   - bearerAuth: []
 paths:
+  /notifications/events/{id}/destination:
+    $ref: './openapi-notification-delivery-v1.yaml#/paths/~1notifications~1events~1{id}~1destination'
+  /notification-installations/{id}:
+    $ref: './openapi-notification-delivery-v1.yaml#/paths/~1notification-installations~1{id}'
+  /notification-installations/{id}/secret-rotations:
+    $ref: './openapi-notification-delivery-v1.yaml#/paths/~1notification-installations~1{id}~1secret-rotations'
+  /auth/registrations:
+    $ref: './openapi-account-farm-onboarding-v1.yaml#/paths/~1auth~1registrations'
+  /auth/registrations/verify:
+    $ref: './openapi-account-farm-onboarding-v1.yaml#/paths/~1auth~1registrations~1verify'
+  /auth/registrations/resend:
+    $ref: './openapi-account-farm-onboarding-v1.yaml#/paths/~1auth~1registrations~1resend'
+  /account/onboarding:
+    $ref: './openapi-account-farm-onboarding-v1.yaml#/paths/~1account~1onboarding'
+  /farms/{farmId}/setup:
+    $ref: './openapi-account-farm-onboarding-v1.yaml#/paths/~1farms~1{farmId}~1setup'
+  /farms/{farmId}/worker-invitations:
+    $ref: './openapi-account-farm-onboarding-v1.yaml#/paths/~1farms~1{farmId}~1worker-invitations'
+  /farms/{farmId}/worker-invitations/{invitationId}:
+    $ref: './openapi-account-farm-onboarding-v1.yaml#/paths/~1farms~1{farmId}~1worker-invitations~1{invitationId}'
+  /account/worker-invitations:
+    $ref: './openapi-account-farm-onboarding-v1.yaml#/paths/~1account~1worker-invitations'
+  /account/worker-invitations/accept:
+    $ref: './openapi-account-farm-onboarding-v1.yaml#/paths/~1account~1worker-invitations~1accept'
+  /account/worker-invitations/{invitationId}/decline:
+    $ref: './openapi-account-farm-onboarding-v1.yaml#/paths/~1account~1worker-invitations~1{invitationId}~1decline'
   /agent/conversations/{id}/delegated-action-drafts:
     $ref: './openapi-delegated-proposals-v1.yaml#/paths/~1agent~1conversations~1{id}~1delegated-action-drafts'
   /agent/conversations/{id}/delegated-action-proposals:
@@ -156,6 +186,8 @@ paths:
     $ref: './openapi-agent-v1.yaml#/paths/~1agent~1conversations'
   /agent/conversations/{id}:
     $ref: './openapi-agent-v1.yaml#/paths/~1agent~1conversations~1{id}'
+  /agent/conversations/{id}/title:
+    $ref: './openapi-agent-v1.yaml#/paths/~1agent~1conversations~1{id}~1title'
   /agent/conversations/{id}/messages:
     $ref: './openapi-agent-v1.yaml#/paths/~1agent~1conversations~1{id}~1messages'
   /agent/conversations/{conversationId}/action-drafts:
@@ -184,24 +216,52 @@ paths:
     $ref: './openapi-sync-devices-v1.yaml#/paths/~1sync~1devices~1{id}~1revoke'
   /farms/{farmId}/subscription/orders:
     $ref: './openapi-subscription-orders-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1orders'
+  /farms/{farmId}/subscription/upgrade-quotes:
+    $ref: './openapi-subscription-upgrades-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1upgrade-quotes'
+  /farms/{farmId}/subscription/upgrade-quotes/{quoteId}:
+    $ref: './openapi-subscription-upgrades-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1upgrade-quotes~1{quoteId}'
+  /farms/{farmId}/subscription/upgrade-quotes/{quoteId}/accept:
+    $ref: './openapi-subscription-upgrades-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1upgrade-quotes~1{quoteId}~1accept'
+  /farms/{farmId}/subscription/upgrade-quotes/{quoteId}/checkout:
+    $ref: './openapi-subscription-upgrades-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1upgrade-quotes~1{quoteId}~1checkout'
+  /farms/{farmId}/subscription/upgrade-quotes/{quoteId}/application:
+    $ref: './openapi-subscription-upgrades-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1upgrade-quotes~1{quoteId}~1application'
   /farms/{farmId}/subscription/orders/{orderId}:
     $ref: './openapi-subscription-orders-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1orders~1{orderId}'
   /farms/{farmId}/subscription/orders/{orderId}/checkout:
     $ref: './openapi-subscription-orders-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1orders~1{orderId}~1checkout'
   /farms/{farmId}/subscription/orders/{orderId}/reconcile:
     $ref: './openapi-subscription-orders-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1orders~1{orderId}~1reconcile'
+  /farms/{farmId}/subscription/orders/{orderId}/payment-resolution:
+    $ref: './openapi-paid-upgrade-resolution-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1orders~1{orderId}~1payment-resolution'
+  /farms/{farmId}/subscription/orders/{orderId}/cancel:
+    $ref: './openapi-subscription-orders-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1orders~1{orderId}~1cancel'
   /webhooks/payos:
     $ref: './openapi-payos-v1.yaml#/paths/~1webhooks~1payos'
   /admin/payments/recovery:
     $ref: './openapi-payment-recovery-v1.yaml#/paths/~1admin~1payments~1recovery'
+  /admin/payments/recovery/events:
+    $ref: './openapi-payment-recovery-v1.yaml#/paths/~1admin~1payments~1recovery~1events'
   /admin/payments/recovery/{kind}/{orderId}/retry:
     $ref: './openapi-payment-recovery-v1.yaml#/paths/~1admin~1payments~1recovery~1{kind}~1{orderId}~1retry'
+  /admin/payments/resolutions:
+    $ref: './openapi-paid-upgrade-resolution-v1.yaml#/paths/~1admin~1payments~1resolutions'
+  /admin/payments/resolutions/{farmId}/{orderId}/confirm:
+    $ref: './openapi-paid-upgrade-resolution-v1.yaml#/paths/~1admin~1payments~1resolutions~1{farmId}~1{orderId}~1confirm'
+  /admin/payments/resolutions/{farmId}/{orderId}/refund-record:
+    $ref: './openapi-paid-upgrade-resolution-v1.yaml#/paths/~1admin~1payments~1resolutions~1{farmId}~1{orderId}~1refund-record'
+  /admin/payments/event-resolutions:
+    $ref: './openapi-payment-event-resolution-v1.yaml#/paths/~1admin~1payments~1event-resolutions'
+  /admin/payments/event-resolutions/{farmId}/{orderId}/{eventId}:
+    $ref: './openapi-payment-event-resolution-v1.yaml#/paths/~1admin~1payments~1event-resolutions~1{farmId}~1{orderId}~1{eventId}'
   /admin/service-plans:
     $ref: './openapi-service-plan-admin-v1.yaml#/paths/~1admin~1service-plans'
   /admin/service-plans/{id}:
     $ref: './openapi-service-plan-admin-v1.yaml#/paths/~1admin~1service-plans~1{id}'
   /admin/service-plans/{id}/status:
     $ref: './openapi-service-plan-admin-v1.yaml#/paths/~1admin~1service-plans~1{id}~1status'
+  /admin/service-plans/{id}/name:
+    $ref: './openapi-service-plan-admin-v1.yaml#/paths/~1admin~1service-plans~1{id}~1name'
   /admin/service-plans/{id}/policy:
     $ref: './openapi-subscription-entitlements-v1.yaml#/paths/~1admin~1service-plans~1{id}~1policy'
   /admin/subscription/observation:
@@ -230,6 +290,8 @@ paths:
                 $ref: '#/components/schemas/ProvinceListEnvelope'
   /farms/{farmId}/subscription/active:
     $ref: './openapi-subscription-read-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1active'
+  /farms/{farmId}/subscription/payments:
+    $ref: './openapi-payment-history-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1payments'
   /farms/{farmId}/subscription/lifecycle:
     $ref: './openapi-subscription-lifecycle-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1lifecycle'
   /farms/{farmId}/subscription/cancellation:
@@ -254,6 +316,8 @@ paths:
     $ref: './openapi-sale-plans-v1.yaml#/paths/~1sale-plans~1{id}~1items'
   /sale-plans/{id}/cancel:
     $ref: './openapi-sale-plans-v1.yaml#/paths/~1sale-plans~1{id}~1cancel'
+  /sale-plans/{id}/weigh-task:
+    $ref: './openapi-sale-plans-v1.yaml#/paths/~1sale-plans~1{id}~1weigh-task'
   /sale-transactions/preview:
     $ref: './openapi-sale-transactions-v1.yaml#/paths/~1sale-transactions~1preview'
   /sale-transactions/confirm:
@@ -370,6 +434,58 @@ paths:
     $ref: './openapi-fcr-v1.json#/paths/~1production-batches~1{batchId}~1feed-completeness-confirmations'
   /production-batches/{batchId}/fcr:
     $ref: './openapi-fcr-v1.json#/paths/~1production-batches~1{batchId}~1fcr'
+  /care-templates:
+    $ref: './openapi-care-templates-v1.yaml#/paths/~1care-templates'
+  /care-templates/{id}:
+    $ref: './openapi-care-templates-v1.yaml#/paths/~1care-templates~1{id}'
+  /care-plans:
+    $ref: './openapi-care-templates-v1.yaml#/paths/~1care-plans'
+  /production-batches/{id}/care-plan:
+    $ref: './openapi-care-templates-v1.yaml#/paths/~1production-batches~1{id}~1care-plan'
+  /production-batches/{id}/care-plan/check:
+    $ref: './openapi-care-templates-v1.yaml#/paths/~1production-batches~1{id}~1care-plan~1check'
+  /care-plans/day:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1care-plans~1day'
+  /care-plans/day/assign:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1care-plans~1day~1assign'
+  /task-types:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1task-types'
+  /work-task-specs:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1work-task-specs'
+  /work-tasks/pending-moves:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1work-tasks~1pending-moves'
+  /work-tasks/{id}/spec:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1work-tasks~1{id}~1spec'
+  /work-tasks/{id}/evidence:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1work-tasks~1{id}~1evidence'
+  /inventory:
+    $ref: './openapi-inventory-v1.yaml#/paths/~1inventory'
+  /inventory/movements:
+    $ref: './openapi-inventory-v1.yaml#/paths/~1inventory~1movements'
+  /production-batches/{batchId}/fattening:
+    $ref: './openapi-farm-reports-v1.yaml#/paths/~1production-batches~1{batchId}~1fattening'
+  /stock-items/activate:
+    $ref: './openapi-stock-v1.yaml#/paths/~1stock-items~1activate'
+  /stock-items/{itemKind}/{itemId}/threshold:
+    $ref: './openapi-stock-v1.yaml#/paths/~1stock-items~1{itemKind}~1{itemId}~1threshold'
+  /stock-items/{itemKind}/{itemId}/receipt:
+    $ref: './openapi-stock-v1.yaml#/paths/~1stock-items~1{itemKind}~1{itemId}~1receipt'
+  /stock-items/{itemKind}/{itemId}/adjust:
+    $ref: './openapi-stock-v1.yaml#/paths/~1stock-items~1{itemKind}~1{itemId}~1adjust'
+  /stock-items/{itemKind}/{itemId}/wastage:
+    $ref: './openapi-stock-v1.yaml#/paths/~1stock-items~1{itemKind}~1{itemId}~1wastage'
+  /stock-items/{itemKind}/{itemId}/physical-return:
+    $ref: './openapi-stock-v1.yaml#/paths/~1stock-items~1{itemKind}~1{itemId}~1physical-return'
+  /stock-items:
+    $ref: './openapi-stock-v1.yaml#/paths/~1stock-items'
+  /stock-items/{itemKind}/{itemId}:
+    $ref: './openapi-stock-v1.yaml#/paths/~1stock-items~1{itemKind}~1{itemId}'
+  /stock-items/{itemKind}/{itemId}/ledger:
+    $ref: './openapi-stock-v1.yaml#/paths/~1stock-items~1{itemKind}~1{itemId}~1ledger'
+  /stock-items/{idOrItemId}:
+    $ref: './openapi-stock-v1.yaml#/paths/~1stock-items~1{idOrItemId}'
+  /stock-items/{idOrItemId}/ledger:
+    $ref: './openapi-stock-v1.yaml#/paths/~1stock-items~1{idOrItemId}~1ledger'
   /medications:
     $ref: './openapi-health-v1.json#/paths/~1medications'
   /medications/{id}:
@@ -458,13 +574,54 @@ paths:
     $ref: './openapi-operations-v1.json#/paths/~1work-tasks~1{id}~1cancel'
   /daily-feed-logs/{id}/void:
     $ref: './openapi-operations-v1.json#/paths/~1daily-feed-logs~1{id}~1void'
+  /daily-feed-logs/{id}/replace:
+    post:
+      operationId: replaceCancelledFeedActual
+      summary: Owner replaces a VOIDED actual for an occurrence before a cancelled schedule's cutoff
+      description: |
+        Owner-only historical correction, not ordinary log creation. The predecessor must be VOIDED,
+        scheduled, unreplaced, and strictly before the CANCELLED schedule's known cancellation cutoff.
+        Copy farm, scope, schedule, occurrence and historical price/unit/conversion from the predecessor.
+        Preserve the predecessor and all work chronology; keep the schedule CANCELLED and create no future work.
+        Persist successor/link/reason, expense, confirmation invalidation, audit and receipt atomically.
+        One durable successor per predecessor; matching key/body replays after current Owner authorization.
+        A different key cannot fork the chain; to correct again, void and replace the latest successor.
+        Ordinary Worker createLog on a cancelled schedule remains forbidden.
+        fedAt may be corrected within [original occurrence, current business time]. No additional batch
+        start/expected-end or sale-period cutoff is imposed by this command or ordinary actual creation.
+        Invalidate confirmations in both original and corrected actual periods. Moving fedAt outside the
+        queried FCR period can leave INCOMPLETE_SCHEDULE_OCCURRENCES; correction never guarantees FCR readiness.
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - {in: path, name: id, required: true, schema: {type: string, format: uuid}, description: VOIDED predecessor actual ID.}
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ReplaceRequest'}}}
+      responses:
+        '201':
+          description: Historical replacement actual created; the predecessor and cancelled schedule are unchanged.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: {$ref: '#/components/schemas/FeedLog'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
   /onboarding/farms:
     post:
       tags: [Farms]
       operationId: onboardFarm
       security: []
-      summary: Start farm registration with email verification
-      description: Stores a pending draft for up to 7 days and queues a 24-hour verification link. No user, farm, membership, subscription or session is created before verification. No paid-plan selection.
+      summary: Legacy combined farm registration adapter
+      description: Stores a pending draft for up to 7 days with a 24-hour link. New FE uses /auth/registrations. Legacy confirmation retains the original consent and uses the same durable allocation policy after cutover, never a separate Free grant. No user/farm before verification.
       requestBody:
         required: true
         content:
@@ -490,7 +647,7 @@ paths:
       operationId: confirmFarmEmail
       security: []
       summary: Consume the single-use email token and complete farm registration
-      description: Token expires after 24 hours. On success, the user, farm, owner membership and default subscription are committed together, then a session is returned.
+      description: Legacy single-use link, 24-hour token. Creates the originally agreed account/farm under the shared allocation policy atomically. Does not attach to or reset an existing identity. New account-only registration uses /auth/registrations/verify.
       requestBody:
         required: true
         content:
@@ -638,10 +795,11 @@ paths:
       operationId: updateCurrentUser
       summary: Update the authenticated user's personal profile (UC24)
       description: >-
-        Updates only displayName. No X-Farm-Id is required. All authenticated roles
+        Updates displayName and/or locale (at least one). No X-Farm-Id is required. All authenticated roles
         can update their own profile. Username, email, password, privileges and
         memberships are not editable here; unknown fields are rejected.
         Names are trimmed and must contain 1–150 characters without control characters.
+        locale is the language the apps and the emails sent to this person use.
       requestBody:
         required: true
         content:
@@ -649,13 +807,16 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [displayName]
+              minProperties: 1
               properties:
                 displayName:
                   type: string
                   minLength: 1
                   maxLength: 150
                   example: Nguyễn Văn An
+                locale:
+                  type: string
+                  enum: [vi, en]
       responses:
         '200':
           description: Profile updated (code USER_PROFILE_UPDATED)
@@ -710,7 +871,10 @@ paths:
       operationId: resetPassword
       security: []
       summary: Reset a password
-      description: A successful reset invalidates existing sessions; client must log in again.
+      description: >-
+        A successful reset invalidates existing sessions; client must log in again. resetToken is either the token
+        from the emailed link or a worker reset code an owner issued (XXXX-XXXX-XXXX; dashes, spaces and case are
+        ignored). Rate limited to 10 attempts per 15 minutes per client (429).
       requestBody:
         required: true
         content:
@@ -871,18 +1035,23 @@ paths:
   /farms:
     post:
       tags: [Farms]
-      operationId: createAdditionalFarm
-      summary: Create an isolated additional farm for an existing verified Owner
+      operationId: createFarmForAccount
+      summary: Create an isolated first or additional farm for an eligible account
       description: |
-        Opt-in FARM_CREATION_ENABLED; disabled by default. X-Farm-Id identifies an existing
-        ACTIVE farm with the caller's ACTIVE FARM_OWNER membership, never the farm being created.
-        Enabled, email-verified ordinary accounts only; Worker and SUPER_ADMIN are denied.
+        Opt-in FARM_CREATION_ENABLED; disabled by default. After reviewed cutover, also requires
+        ACCOUNT_ONBOARDING_ENABLED and verified REGISTRATION proof or frozen legacy Owner inventory.
+        No source farm is required. Optional X-Farm-Id must still be an owned selectable farm.
+        Worker-origin accounts (including EMAIL-activated ones) and SUPER_ADMIN cannot create owned farms.
+        Before cutover, the legacy adapter still requires an ACTIVE owned source farm and AUTO activation.
         Default ownership cap is 5, configurable; suspended/closed farms and disabled Owner
         memberships still count. Existing data above the cap remains accessible under normal rights.
-        Creates the farm, Owner membership, DEFAULT subscription and immutable receipt atomically.
+        Creates farm, Owner membership and immutable receipt atomically. AUTO chooses eligible Free,
+        otherwise PENDING_ACTIVATION/PENDING_PAYMENT. Explicit FREE with no allocation returns 409;
+        PAID preserves any unused Free allocation. Only a proved Free farm gets DEFAULT enrollment.
+        Pending paid farms have Owner setup/billing access only until verified settlement activates them.
         No source data, staff, paid subscription, AI credentials, usage, MCP grants or devices are copied.
         Canonical UUID Idempotency-Key is scoped to the account across source farms. Successful replay
-        returns the same IDs with 201 after checking current source/result farm rights, even at the cap.
+        returns the original IDs/state snapshot with 201 after checking current result/optional source rights, even at the cap.
         Same key with a different normalized body is CONFLICT; after 90 days the key remains consumed
         and returns IDEMPOTENCY_REPLAY_EXPIRED. Failed transactions do not consume the key.
         Default body limit 16 KiB; unknown properties, non-string field values and controls are rejected.
@@ -890,7 +1059,7 @@ paths:
       parameters:
         - name: X-Farm-Id
           in: header
-          required: true
+          required: false
           schema: {type: string, format: uuid}
         - name: Idempotency-Key
           in: header
@@ -912,8 +1081,8 @@ paths:
               schema: {$ref: './openapi-multi-farm-v1.yaml#/components/schemas/FarmCreationEnvelope'}
         '400': {description: INVALID_INPUT; malformed or missing header, invalid body/location}
         '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {description: FORBIDDEN; Owner verification or current source/result farm access failed}
-        '409': {description: 'FARM_OWNERSHIP_LIMIT_EXCEEDED, CONFLICT or IDEMPOTENCY_REPLAY_EXPIRED; do not blindly retry with a new key'}
+        '403': {description: FORBIDDEN, OWNER_ACCOUNT_REQUIRED or FARM_REAUTHENTICATION_REQUIRED; current account/farm authority failed}
+        '409': {description: 'FREE_ALLOCATION_UNAVAILABLE, FARM_OWNERSHIP_LIMIT_EXCEEDED, CONFLICT or IDEMPOTENCY_REPLAY_EXPIRED; do not blindly retry with a new key'}
         '413': {description: REQUEST_TOO_LARGE; creation body exceeds configured small JSON limit}
         '429': {$ref: '#/components/responses/TooManyRequests'}
         '503': {description: SERVICE_UNAVAILABLE; feature disabled, Redis unavailable or DEFAULT enrollment unsafe/unavailable}
@@ -1197,6 +1366,27 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
+    delete:
+      tags: [Barns]
+      operationId: deleteBarn
+      summary: Delete a barn created by mistake (owner only)
+      description: >-
+        Only a barn nothing has ever referenced: no cattle (any status), movements, feeding/care/vaccination
+        schedules or records, feed logs, expenses, field requests or worker assignments. Otherwise 409; set
+        status INACTIVE to pause it instead. Returns the barn as it was and appends a BARN DELETE sync tombstone.
+      responses:
+        '200':
+          description: Barn deleted; the body is the barn as it was
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BarnEnvelope'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /production-batches:
     get:
       tags: [ProductionBatches]
@@ -1238,6 +1428,8 @@ paths:
           $ref: '#/components/responses/InvalidInput'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /production-batches/{productionBatchId}:
     parameters:
       - $ref: '#/components/parameters/FarmContext'
@@ -1275,10 +1467,89 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProductionBatchEnvelope'
+        '400':
+          $ref: '#/components/responses/InvalidInput'
         '403':
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
+  /cattle/{id}/log:
+    parameters:
+      - $ref: '#/components/parameters/FarmContext'
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [Cattle]
+      operationId: getCattleLog
+      summary: A cow's history, newest first (owner only)
+      description: >-
+        Every weighing, temperature, report, case decision, treatment, vaccine (its own, its lot's and catch-up), move,
+        lot in and out, sale or exit, with who recorded it; at most 500 lines.
+      responses:
+        '200':
+          description: The cow's history
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {type: array, items: {$ref: '#/components/schemas/HistoryEvent'}}}
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /production-batches/{id}/log:
+    parameters:
+      - $ref: '#/components/parameters/FarmContext'
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [ProductionBatches]
+      operationId: getLotLog
+      summary: A lot's history, newest first (owner only)
+      description: >-
+        Its cows coming in (by day), weighing days (heads and mean weight), reports and case decisions of its cows,
+        its vaccines, moves, sales (heads, price a kg, mean weight) and exits, while each cow was in the lot.
+      responses:
+        '200':
+          description: The lot's history
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {type: array, items: {$ref: '#/components/schemas/HistoryEvent'}}}
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /production-batches/{productionBatchId}/economics:
+    parameters:
+      - $ref: '#/components/parameters/FarmContext'
+      - name: productionBatchId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    get:
+      tags: [ProductionBatches]
+      operationId: getLotEconomics
+      summary: A lot's numbers cow by cow for its profit (owner only)
+      description: >-
+        Each cow from the day it joined the lot to the day it left it (sold, exited, moved) or today: its purchase,
+        weighings and own daily gain (intake weight included), its own expenses (purchase excluded), and its equal part
+        of each lot expense among the cows in the lot that day. Barn and farm-wide expenses are not split into cows.
+        A live lot is simulated from these on the page; a sold lot reads as it was. priceHistory lists the farm's sales
+        by the lot each cow was in when sold, latest first (at most 24).
+      responses:
+        '200':
+          description: The lot's economics
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {$ref: '#/components/schemas/LotEconomics'}}
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /cattle:
     get:
       tags: [Cattle]
@@ -1963,6 +2234,114 @@ components:
           schema:
             $ref: '#/components/schemas/ApiResponse'
   schemas:
+    HistoryEvent:
+      type: object
+      required: [kind, at, title]
+      properties:
+        kind: {type: string, enum: [INTAKE, JOIN, LEAVE, WEIGH, TEMP, READINGS, REPORT, CASE, TREAT, VACCINE, MOVE, SALE, EXIT]}
+        at: {type: string, format: date-time}
+        title: {type: string}
+        detail: {type: [string, 'null'], description: "READINGS: temperature · weight · Khoẻ or the signs · the AI's surest skin read · note. INTAKE: weight · temperature · condition · vào lô <lot> · source · giá mua"}
+        by: {type: [string, 'null']}
+        cattleId: {type: [string, 'null'], format: uuid}
+        cattleCode: {type: [string, 'null']}
+        taskId:
+          type: [string, 'null']
+          format: uuid
+          description: "READINGS: the accepted Cập nhật thông số work; its photos are GET /work-tasks/{id}/readings (scans) and GET /work-tasks/{id}/evidence-files (step 0). INTAKE: the intake's work (its cow's photos, GET /work-tasks/{id}/intake). The health, weight and first-lot lines they wrote are not listed apart; INTAKE is at the time the worker recorded the cow, by them."
+    CowEconomics:
+      type: object
+      required: [cattleId, code, status, joinedOn, directCost, sharedCost, weighIns, healthCases]
+      properties:
+        cattleId: {type: string, format: uuid}
+        code: {type: string}
+        status: {type: string, enum: [ACTIVE, SOLD, EXITED]}
+        joinedOn: {type: string, format: date}
+        leftOn: {type: [string, 'null'], format: date, description: 'Sold, exited or moved out; null while in the lot'}
+        intakeDate: {type: [string, 'null'], format: date}
+        intakeWeightKg: {type: [number, 'null']}
+        purchasePrice: {type: [number, 'null']}
+        lastWeightKg: {type: [number, 'null']}
+        lastWeighedOn: {type: [string, 'null'], format: date}
+        adgKgPerDay: {type: [number, 'null'], description: Its own gain in the lot; null with fewer than two weighings}
+        weighIns: {type: integer}
+        soldOn: {type: [string, 'null'], format: date}
+        saleWeightKg: {type: [number, 'null']}
+        salePricePerKg: {type: [number, 'null']}
+        saleAmount: {type: [number, 'null']}
+        exitedOn: {type: [string, 'null'], format: date}
+        exitType: {type: [string, 'null']}
+        directCost: {type: number, description: Its own expenses in the lot, the purchase not included}
+        sharedCost: {type: number, description: Its equal part of the lot's expenses on the days it was in it}
+        healthCases: {type: integer}
+        bornOn: {type: [string, 'null'], format: date, description: 'Its birth date, else the one its intake age gives (entry date minus that age); for age at sale'}
+    LotPricePoint:
+      type: object
+      required: [lotId, lotName, soldOn, heads]
+      properties:
+        lotId: {type: string, format: uuid}
+        lotName: {type: string}
+        soldOn: {type: string, format: date}
+        heads: {type: integer}
+        avgWeightKg: {type: [number, 'null']}
+        avgPricePerKg: {type: [number, 'null']}
+    LotEconomics:
+      type: object
+      required: [lotId, lotName, status, startDate, today, cows, priceHistory, feedKg]
+      properties:
+        lotId: {type: string, format: uuid}
+        lotName: {type: string}
+        status: {type: string, enum: [ACTIVE, COMPLETED]}
+        startDate: {type: string, format: date}
+        expectedEndDate: {type: [string, 'null'], format: date}
+        today: {type: string, format: date}
+        planLengthDays: {type: [integer, 'null']}
+        planFeedPerHeadDay: {type: [number, 'null'], description: 'Feed of its care plan a head a day, today to its end, at reference prices'}
+        cows: {type: array, items: {$ref: '#/components/schemas/CowEconomics'}}
+        priceHistory: {type: array, items: {$ref: '#/components/schemas/LotPricePoint'}}
+        feedKg: {type: number, description: 'Feed logged for the lot, in kg (voided logs left out); for feed per kg gained'}
+    ReplaceRequest:
+      type: object
+      required: [actualQuantity, fedAt, reason]
+      properties:
+        actualQuantity: {type: number, exclusiveMinimum: 0, description: Corrected quantity in the predecessor's recorded unit.}
+        fedAt:
+          type: string
+          description: Local business datetime without offset; not before the original occurrence or after now.
+          pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?$'
+        reason: {type: string, minLength: 1, maxLength: 1000, description: Nonblank correction reason; stored trimmed.}
+    FeedLog:
+      type: object
+      required: [id, farmId, feedTypeId, fedAt, quantity, unit, unitPrice, costAmount, status]
+      properties:
+        id: {type: string, format: uuid}
+        farmId: {type: string, format: uuid}
+        barnId: {type: [string, 'null'], format: uuid}
+        productionBatchId: {type: [string, 'null'], format: uuid}
+        feedTypeId: {type: string, format: uuid}
+        scheduleId: {type: [string, 'null'], format: uuid}
+        occurrenceAt:
+          type: [string, 'null']
+          description: Original local business occurrence, never moved by replacement.
+          pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?$'
+        fedAt:
+          type: string
+          description: Local business actual datetime without offset; may differ from the occurrence.
+          pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?$'
+        quantity: {type: number, exclusiveMinimum: 0}
+        unit: {type: string}
+        unitPrice: {type: number, minimum: 0}
+        quantityKg: {type: [number, 'null'], exclusiveMinimum: 0}
+        costAmount: {type: number, minimum: 0}
+        note: {type: [string, 'null']}
+        status: {type: string, enum: [ACTIVE, VOIDED]}
+        voidReason: {type: [string, 'null']}
+        voidedBy: {type: [string, 'null'], format: uuid}
+        voidedAt: {type: [string, 'null'], format: date-time}
+        createdBy: {type: string, format: uuid}
+        createdAt: {type: string, format: date-time}
+        predecessorId: {type: string, format: uuid, readOnly: true, description: Present only on replacements; immutable same-farm predecessor ID.}
+        replacementReason: {type: string, minLength: 1, maxLength: 1000, readOnly: true, description: Present only on replacements; original predecessor remains unchanged.}
     AiRequestConflictEnvelope:
       allOf:
         - $ref: '#/components/schemas/ApiResponse'
@@ -1999,13 +2378,25 @@ components:
               const: false
     OnboardingRequest:
       type: object
-      required: [username, email, password, farmName]
+      required: [username, email, password, farmName, acceptedTerms]
       properties:
         username:
           type: string
           minLength: 3
           maxLength: 50
           pattern: '^[A-Za-z0-9_.-]{3,50}$'
+        acceptedTerms:
+          type: boolean
+          const: true
+          description: The owner accepted the Terms and Privacy Policy; the server records the version and time.
+        phone:
+          type: [string, 'null']
+          maxLength: 20
+          description: Optional. Any country sends E.164 (+<country code><number>); a VN farm may also send its local mobile form (0xxxxxxxxx or 84xxxxxxxxx). Spaces, dots, dashes and brackets are ignored; stored as E.164.
+        herdSize:
+          type: [string, 'null']
+          enum: [UNDER_50, FROM_50_TO_200, OVER_200, null]
+          description: Optional herd size band used for plan guidance, never as a limit.
         email:
           type: string
           format: email
@@ -2133,7 +2524,7 @@ components:
           $ref: '#/components/schemas/User'
     User:
       type: object
-      required: [id, username, email, platformRole, hasPasskey]
+      required: [id, username, platformRole, hasPasskey, memberships]
       properties:
         id:
           type: string
@@ -2141,7 +2532,7 @@ components:
         username:
           type: string
         email:
-          type: string
+          type: [string, 'null']
           format: email
         displayName:
           type: string
@@ -2151,23 +2542,31 @@ components:
           description: Platform administration only; farm authorization comes from active memberships.
         hasPasskey:
           type: boolean
+        locale:
+          type: string
+          enum: [vi, en]
+          description: Language picked in the apps; absent until the person picks one (clients then use the device language).
         memberships:
           type: array
+          description: May be empty for a verified account still exploring; not an authentication failure.
           items:
             $ref: '#/components/schemas/FarmMembershipSummary'
     FarmMembershipSummary:
       type: object
-      required: [farmId, role, status]
+      required: [id, farmId, farmName, role, status, farmStatus]
       properties:
+        id: {type: string, format: uuid}
         farmId:
           type: string
           format: uuid
+        farmName: {type: string}
         role:
           type: string
           enum: [FARM_OWNER, FIELD_WORKER]
         status:
           type: string
           enum: [ACTIVE, DISABLED]
+        farmStatus: {type: string, enum: [ACTIVE, PENDING_ACTIVATION, SUSPENDED, CLOSED]}
     Farm:
       type: object
       required: [id, name, status, countryCode, provinceCode]
@@ -2190,7 +2589,7 @@ components:
           format: date-time
         status:
           type: string
-          enum: [ACTIVE, SUSPENDED, CLOSED]
+          enum: [ACTIVE, PENDING_ACTIVATION, SUSPENDED, CLOSED]
     UpdateFarmRequest:
       type: object
       minProperties: 1
@@ -2300,12 +2699,23 @@ components:
         expectedEndDate: {type: [string, 'null'], format: date}
         status: {type: string, enum: [ACTIVE, COMPLETED]}
         note: {type: string, maxLength: 1000}
+        barnId:
+          type: [string, 'null']
+          format: uuid
+          description: >-
+            One lot, one barn. A running lot is placed in a barn that is not an isolation barn and has no other running
+            lot (409); placing it takes every animal standing there. Animals put in the barn join the lot, moving to
+            another barn moves them to that barn's lot, and an isolation barn keeps a sick animal in its lot. A lot with
+            animals cannot change barn (409).
     CreateProductionBatchRequest:
       description: status defaults to ACTIVE when omitted.
       allOf:
         - $ref: '#/components/schemas/UpdateProductionBatchRequest'
         - type: object
           required: [name, startDate]
+          properties:
+            name: {type: string}
+            startDate: {type: string, format: date}
     ProductionBatch:
       allOf:
         - $ref: '#/components/schemas/UpdateProductionBatchRequest'
@@ -2531,7 +2941,7 @@ components:
         slotNo: {type: integer}
     BarnSlots:
       type: object
-      required: [id, name, status, capacity, occupancy, layout, cattle]
+      required: [id, name, status, capacity, occupancy, layout, cattle, isolated]
       properties:
         id: {type: string, format: uuid}
         name: {type: string}
@@ -2542,15 +2952,61 @@ components:
         cattle:
           type: array
           items: {$ref: '#/components/schemas/SlotCattle'}
+        isolated:
+          type: integer
+          format: int64
+          description: How many of its cattle are kept apart; a barn not for isolation then shows "Đang cách ly".
+    CowIsolation:
+      type: [string, 'null']
+      enum: [MOVED, IN_PLACE, BARN, null]
+      description: >-
+        The cow kept apart (isolation is the cow's, not its barn's). MOVED while its case is open and it stands in the
+        barn it was taken to (an isolation barn or an empty one), IN_PLACE kept apart where it stood, BARN in an
+        isolation barn; null otherwise.
+    CowPending:
+      type: array
+      items: {type: string, enum: [TEMPERATURE, WEIGHT, SKIN, SIGNS]}
+      description: >-
+        The readouts the cow's latest undecided readings (WaitingReadings) say are not well; screens blink them red
+        until the owner decides. Empty otherwise.
+    CowHeld:
+      type: array
+      items: {type: string, enum: [TEMPERATURE, WEIGHT, SKIN, SIGNS]}
+      description: >-
+        The readouts the cow's latest undecided readings hold, whatever they say (SIGNS is the condition, Khoẻ or the
+        signs seen); screens show their values (WaitingReadings) in place of the record's and blink them until the
+        owner accepts or refuses them, red those in pending. Empty otherwise.
+    WaitingReadings:
+      description: >-
+        The cow's latest "Cập nhật thông số" the owner has not decided yet, whatever it says: what it saw is the cow's
+        state until the owner accepts or refuses it. Null when nothing waits. Null fields are readings not taken.
+      oneOf:
+        - type: 'null'
+        - type: object
+          required: [taskId, measuredAt, temperature, weightKg, healthy, signs, scanId, scanLabel, scanConfidence]
+          properties:
+            taskId: {type: string, format: uuid}
+            measuredAt: {type: string, description: Local business time.}
+            temperature: {type: [number, 'null']}
+            weightKg: {type: [number, 'null']}
+            healthy: {type: [boolean, 'null'], description: 'True Khoẻ, false showing signs, null not assessed.'}
+            signs: {type: [string, 'null'], description: The signs seen, in words.}
+            scanId: {type: [string, 'null'], format: uuid, description: The surest LSD photo, else the surest one.}
+            scanLabel: {type: [string, 'null'], enum: [LSD, HEALTHY, null]}
+            scanConfidence: {type: [number, 'null']}
     SlotCattle:
       type: object
-      required: [id, code, breed, sex, slotNo, latestWeightKg, lastWeighedAt, latestHealth, healthIndex]
+      required: [id, code, breed, sex, slotNo, latestWeightKg, lastWeighedAt, latestHealth, healthIndex, lastSkinScan, isolation, pending, held, waiting]
       properties:
         id: {type: string, format: uuid}
         code: {type: string}
         breed: {type: string}
         sex: {type: string, enum: [MALE, FEMALE]}
         slotNo: {type: [integer, 'null'], description: Null in group housing.}
+        isolation: {$ref: '#/components/schemas/CowIsolation'}
+        pending: {$ref: '#/components/schemas/CowPending'}
+        held: {$ref: '#/components/schemas/CowHeld'}
+        waiting: {$ref: '#/components/schemas/WaitingReadings'}
         latestWeightKg: {type: [number, 'null'], description: Latest weigh-in, else the intake weight.}
         lastWeighedAt: {type: [string, 'null'], description: Latest weigh-in (local time); intake is not a weigh-in.}
         latestHealth:
@@ -2565,6 +3021,23 @@ components:
                 symptoms: {type: string}
                 temperature: {type: [number, 'null'], description: °C, when recorded.}
         healthIndex: {$ref: '#/components/schemas/HealthIndex'}
+        lastSkinScan:
+          description: The latest AI skin scan whatever its age (the index counts one of the last 30 days only)
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [label, diseaseName, confidence, analyzedAt, id, source, workTaskId]
+              properties:
+                label: {type: string, enum: [LSD, HEALTHY]}
+                diseaseName: {type: string}
+                confidence: {type: number}
+                analyzedAt: {type: string, format: date-time}
+                id: {type: string, format: uuid}
+                source: {type: string, enum: [DIAGNOSIS, INTAKE]}
+                workTaskId:
+                  type: [string, 'null']
+                  format: uuid
+                  description: "The work whose photo set the scan belongs to: the Cập nhật thông số (DIAGNOSIS) or the intake (INTAKE); null for a scan sent on its own before readings held them"
     HealthIndex:
       type: object
       description: >-
@@ -2574,8 +3047,22 @@ components:
         0.40 10, any gain 5, loss 0. Cases: worst record in 14 days, none 20, MILD 15, MODERATE 8, SEVERE 0.
         Vaccination: a pending dose past its date 0, else 15 (only for cattle in a vaccination plan or with a dose).
         Skin scan: latest AI scan in 30 days, HEALTHY 15, LSD 3. Thresholds are placeholders pending a veterinarian.
-      required: [score, factors, temperature, dailyGain, cases, vaccination, skinScan]
+      required: [score, factors, temperature, dailyGain, cases, vaccination, skinScan, assessment]
       properties:
+        assessment:
+          type: object
+          description: >-
+            Experimental heuristic only, not a clinical probability or veterinary assessment. A score of 100
+            can coexist with no recorded observations. Group counts describe available evidence, not its
+            quality or completeness of care. Clients should show the experimental notice and missing-data state.
+          required: [experimental, rulesVersion, recordedFactorCount, scoredFactorCount, totalFactorCount, noticeCode]
+          properties:
+            experimental: {type: boolean, const: true}
+            rulesVersion: {type: string, const: experimental-v1}
+            recordedFactorCount: {type: integer, minimum: 0, maximum: 5}
+            scoredFactorCount: {type: integer, minimum: 0, maximum: 5}
+            totalFactorCount: {type: integer, const: 5}
+            noticeCode: {type: string, const: EXPERIMENTAL_HEALTH_INDEX_NOT_CLINICAL}
         score: {type: [integer, 'null']}
         factors:
           type: array
@@ -2627,12 +3114,18 @@ components:
           oneOf:
             - type: 'null'
             - type: object
-              required: [label, diseaseName, confidence, analyzedAt]
+              required: [label, diseaseName, confidence, analyzedAt, id, source, workTaskId]
               properties:
                 label: {type: string, enum: [LSD, HEALTHY]}
                 diseaseName: {type: string}
-                confidence: {type: number}
+                confidence: {type: number, description: The model's confidence in the image, 0–100}
                 analyzedAt: {type: string, format: date-time}
+                id: {type: string, format: uuid, description: 'The scan; its photo at /diagnoses/{id}/image or /intake-scans/{id}/image by source'}
+                source: {type: string, enum: [DIAGNOSIS, INTAKE]}
+                workTaskId:
+                  type: [string, 'null']
+                  format: uuid
+                  description: "The work whose photo set the scan belongs to: the Cập nhật thông số (DIAGNOSIS) or the intake (INTAKE); null for a scan sent on its own before readings held them"
     GrowthEnvelope:
       allOf:
         - $ref: '#/components/schemas/ApiResponse'
@@ -3029,7 +3522,7 @@ components:
     CattleTwin:
       type: object
       required: [id, code, breed, sex, status, intake, temperatures, weights, weighIns, gain, scans, lesions,
-        following, cases, vaccinations, upcoming]
+        following, cases, vaccinations, upcoming, works, isolation, pending, held, waiting]
       properties:
         id: {type: string, format: uuid}
         code: {type: string}
@@ -3189,6 +3682,22 @@ components:
               at: {type: string, format: date-time}
               priority: {type: string, nullable: true, enum: [LOW, NORMAL, HIGH, URGENT, null]}
               expectedWeightKg: {type: number, nullable: true}
+        works:
+          type: array
+          description: Other work a worker did for this cow on their own (Việc khác), accepted by the owner.
+          items:
+            type: object
+            required: [taskId, title, note, doneAt, doneBy]
+            properties:
+              taskId: {type: string, format: uuid}
+              title: {type: string}
+              note: {type: [string, 'null']}
+              doneAt: {type: [string, 'null'], description: Local business time.}
+              doneBy: {type: [string, 'null']}
+        isolation: {$ref: '#/components/schemas/CowIsolation'}
+        pending: {$ref: '#/components/schemas/CowPending'}
+        held: {$ref: '#/components/schemas/CowHeld'}
+        waiting: {$ref: '#/components/schemas/WaitingReadings'}
     DiagnosisRecord:
       type: object
       required: [id, cattleId, previewId, result, analyzedAt, createdAt, imagePath]

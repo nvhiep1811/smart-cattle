@@ -24,7 +24,8 @@ server {
     access_log off;
     error_log /dev/null crit;
     proxy_http_version 1.1;
-    proxy_set_header Connection '';
+    # Do not reuse a native TLS connection across requests with different $host.
+    proxy_set_header Connection close;
     proxy_set_header Host $http_host;
     proxy_set_header Forwarded '';
     proxy_set_header X-Forwarded-Proto '';
@@ -43,6 +44,11 @@ server {
     proxy_buffering off;
     proxy_cache off;
 
+    # BYOK requires native HTTPS all the way to Core, not trusted proxy headers.
+    location ~ ^/api/v1/farms/[^/]+/(ai-settings|ai-provider-keys/[^/]+)$ {
+        client_max_body_size 8k;
+        proxy_pass https://mcp_tls_core;
+    }
     location = /api/v1/mcp { client_max_body_size 64k; proxy_pass https://mcp_tls_core; }
     location ~ ^/api/v1/approvals/(login|logout|delegated/|mcp/) {
         client_max_body_size 8k;

@@ -5,6 +5,7 @@ import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.EffectivePolicy;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.PolicySnapshot;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.PolicyState;
+import com.smartcattle.core_service.domain.subscription.repository.OwnerFreeAllocationRepository;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.UUID;
@@ -18,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class EntitlementResolver {
     private final JdbcTemplate jdbc;
     private final EntitlementPolicyCodec codec;
+    private final OwnerFreeAllocationRepository freeAllocations;
 
     // This read-only assessment may be handled nonblockingly in OBSERVE. The enforcing writer
     // still rolls back on its own denial; SQL/connection failures retain ordinary rollback semantics.
@@ -37,6 +39,7 @@ public class EntitlementResolver {
                                     AND i.subscription_id=t.subscription_id AND t.effective_at>=i.effective_at AND t.expires_at<=i.expires_at)))
                             AS captured_legacy
                     FROM farm_entitlement_terms t WHERE t.farm_id=? AND t.effective_at<=? AND t.expires_at>?
+                        AND (t.converted_at IS NULL OR t.converted_at>?)
                     ORDER BY t.effective_at,t.id LIMIT 2
                     """, (rs, row) -> {
                     if ("LEGACY_COMPAT".equals(rs.getString("policy_origin")) && !rs.getBoolean("captured_legacy")) {
@@ -48,7 +51,7 @@ public class EntitlementResolver {
                             codec.decode(rs.getString("policy_snapshot"))),
                     rs.getTimestamp("effective_at").toInstant(), rs.getTimestamp("expires_at").toInstant());
                 },
-                    farm, Timestamp.from(at), Timestamp.from(at));
+                    farm, Timestamp.from(at), Timestamp.from(at), Timestamp.from(at));
             if (applicable.size() > 1) throw unavailable();
             if (!applicable.isEmpty()) return applicable.getFirst();
             // Missing paid coverage must be reviewed/backfilled, never silently downgraded to free rights.
@@ -60,6 +63,9 @@ public class EntitlementResolver {
                         WHERE c.farm_id=? AND c.status IN ('SCHEDULED','RETRYABLE','APPLIED') AND c.effective_at<=? AND c.expires_at>?)
                     """, Boolean.class, farm, Timestamp.from(at), Timestamp.from(at), farm, Timestamp.from(at), Timestamp.from(at)));
             if (uncoveredPaid) throw unavailable();
+            if (freeAllocations.policyActive() && !freeAllocations.hasDefaultProof(farm)) {
+                throw new AppException(ErrorCode.SUBSCRIPTION_REQUIRED);
+            }
             var defaults = jdbc.query("""
                     SELECT id,entitlement_policy,entitlement_policy_revision FROM service_plans
                     WHERE is_default=true AND status='ACTIVE' AND price=0
@@ -71,7 +77,8 @@ public class EntitlementResolver {
             if (defaults.size() != 1) throw unavailable();
             return defaults.getFirst();
         } catch (AppException failure) {
-            if (failure.getErrorCode() == ErrorCode.SERVICE_UNAVAILABLE) throw failure;
+            if (failure.getErrorCode() == ErrorCode.SERVICE_UNAVAILABLE
+                    || failure.getErrorCode() == ErrorCode.SUBSCRIPTION_REQUIRED) throw failure;
             throw unavailable();
         } catch (IllegalArgumentException failure) {
             throw unavailable();

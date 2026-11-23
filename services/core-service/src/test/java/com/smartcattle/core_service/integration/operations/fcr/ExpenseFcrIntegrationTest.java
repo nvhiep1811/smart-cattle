@@ -376,13 +376,14 @@ class ExpenseFcrIntegrationTest {
         write(a,"/production-batches/"+batch+"/feed-completeness-confirmations",period,201);
         return new FcrFixture(a,batch,c,"/production-batches/"+batch+"/fcr?from=2026-09-01T00:00:00&to=2026-09-02T00:00:00",period);
     }
-    @Test void fcrRechecksWeightsAndDoesNotUseNearbySamples() throws Exception {
+    // A weighing counts for its business day only: one on the next day is not the period's out-weight.
+    @Test void fcrRechecksWeightsAndDoesNotUseAnotherDaysSample() throws Exception {
         var x=fcrFixture();
-        jdbc.update("update growth_records set measured_at='2026-09-02 00:00:01' where farm_id=? and cattle_id=? and measured_at='2026-09-02 00:00:00'",x.actor().farm(),UUID.fromString(x.cattle()));
+        jdbc.update("update growth_records set measured_at='2026-09-03 08:00:00' where farm_id=? and cattle_id=? and measured_at='2026-09-02 00:00:00'",x.actor().farm(),UUID.fromString(x.cattle()));
         var result=read(x.actor(),x.query(),200);
         assertThat(result.path("fcr").isNull()).isTrue();
         assertThat(result.path("reasons").toString()).contains("MISSING_BOUNDARY_WEIGHT");
-        jdbc.update("update growth_records set measured_at='2026-09-02 00:00:00',weight_kg=190 where farm_id=? and cattle_id=? and measured_at='2026-09-02 00:00:01'",x.actor().farm(),UUID.fromString(x.cattle()));
+        jdbc.update("update growth_records set measured_at='2026-09-02 09:30:00',weight_kg=190 where farm_id=? and cattle_id=? and measured_at='2026-09-03 08:00:00'",x.actor().farm(),UUID.fromString(x.cattle()));
         assertThat(read(x.actor(),x.query(),200).path("reasons").toString()).contains("NON_POSITIVE_GAIN");
     }
     @Test void fcrLegacyBatchBeforeCutoverAndChangedMembershipAreIneligible() throws Exception {
@@ -390,7 +391,10 @@ class ExpenseFcrIntegrationTest {
         // Simulate a pre-cutover batch within this fixture only, not the shared cutover marker.
         jdbc.update("update production_batches set created_at='2025-01-01T00:00:00Z' where farm_id=? and id=?",x.actor().farm(),UUID.fromString(x.batch()));
         assertThat(read(x.actor(),x.query(),200).path("reasons").toString()).contains("UNKNOWN_MEMBERSHIP_HISTORY");
-        jdbc.update("update cattle_batch_memberships set effective_from='2026-09-01 12:00:00' where farm_id=? and cattle_id=?",x.actor().farm(),UUID.fromString(x.cattle()));
+        // Left the lot and came back inside the period: its gain cannot be split, unlike a plain join or exit.
+        jdbc.update("update cattle_batch_memberships set effective_to='2026-09-01 10:00:00' where farm_id=? and cattle_id=?",x.actor().farm(),UUID.fromString(x.cattle()));
+        jdbc.update("insert into cattle_batch_memberships(id,farm_id,cattle_id,production_batch_id,effective_from,source) values (?,?,?,?,'2026-09-01 12:00:00','REASSIGN')",
+                UUID.randomUUID(),x.actor().farm(),UUID.fromString(x.cattle()),UUID.fromString(x.batch()));
         var result=read(x.actor(),x.query(),200);
         assertThat(result.path("fcr").isNull()).isTrue();
         assertThat(result.path("reasons").toString()).contains("MEMBERSHIP_CHANGED");

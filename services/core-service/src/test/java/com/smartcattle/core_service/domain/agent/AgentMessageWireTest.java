@@ -26,5 +26,22 @@ class AgentMessageWireTest {
         assertThat(encoded.path("kind").isNull()).isTrue();
         assertThat(encoded.has("sources")).isTrue();
         assertThat(encoded.path("sources").isNull()).isTrue();
+        assertThat(encoded.has("suggestedAction")).isFalse();
+    }
+
+    @Test
+    void suggestedActionIsOmittedWhenNullAndMinimalWhenPresent() throws Exception {
+        UUID sourceId = UUID.randomUUID();
+        AgentDtos.Message withSuggestion = new AgentDtos.Message(UUID.randomUUID(), "ASSISTANT",
+                "Retrieved cattle profile.", "cattle.get", java.util.Map.of("code", "B-1"),
+                AgentDtos.ReplyKind.READ, java.util.List.of(), Instant.EPOCH,
+                new AgentDtos.SuggestedAction("care_schedule.create", sourceId));
+
+        JsonNode encoded = json.readTree(json.writeValueAsString(withSuggestion));
+
+        assertThat(encoded.has("suggestedAction")).isTrue();
+        assertThat(encoded.at("/suggestedAction/toolName").asText()).isEqualTo("care_schedule.create");
+        assertThat(encoded.at("/suggestedAction/sourceMessageId").asText()).isEqualTo(sourceId.toString());
+        assertThat(encoded.path("suggestedAction").has("draftPrompt")).isFalse();
     }
 }

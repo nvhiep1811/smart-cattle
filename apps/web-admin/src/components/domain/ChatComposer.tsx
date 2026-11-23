@@ -1,3 +1,5 @@
+import { useLingui, Trans } from '@lingui/react/macro';
+import { t } from '@lingui/core/macro';
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Paperclip, SendHorizontal } from 'lucide-react';
 import { ApiError } from '@/api/http';
@@ -6,10 +8,10 @@ const MAX_LENGTH = 10_000;
 
 const failureText = (error: unknown) => {
   if (error instanceof ApiError && error.status === 429)
-    return 'Gửi quá nhanh, đợi một lát rồi thử lại.';
-  if (error instanceof ApiError && error.status === 404) return 'Mục này không còn tồn tại.';
+    return t`Gửi quá nhanh, đợi một lát rồi thử lại.`;
+  if (error instanceof ApiError && error.status === 404) return t`Mục này không còn tồn tại.`;
   if (error instanceof ApiError && error.status < 500) return error.message;
-  return 'Không kết nối được máy chủ.';
+  return t`Không kết nối được máy chủ.`;
 };
 
 interface ChatComposerProps {
@@ -43,6 +45,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
   variant = 'pill',
   placeholder,
 }) => {
+  const { t } = useLingui();
   const [draft, setDraft] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -89,7 +92,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
         }}
       >
         <label htmlFor="reply" className="sr-only">
-          Trả lời {recipient}
+          <Trans>Trả lời {recipient}</Trans>
         </label>
         <textarea
           id="reply"
@@ -105,7 +108,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
               void submit();
             }
           }}
-          placeholder={placeholder ?? `Trả lời ${recipient}…`}
+          placeholder={placeholder ?? t`Trả lời ${recipient}…`}
           className="min-h-[52px] max-h-40 resize-none border-0 bg-transparent px-4 pt-3 pb-1 text-sm leading-6 text-ink placeholder:text-ink-muted focus:outline-none"
         />
         <div className="flex items-center gap-3 px-3 pb-2.5 pt-1">
@@ -113,8 +116,8 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
           <button
             type="button"
             disabled
-            aria-label="Đính kèm tệp, sắp có"
-            title="Đính kèm · sắp có"
+            aria-label={t`Đính kèm tệp, sắp có`}
+            title={t`Đính kèm · sắp có`}
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-ink-muted opacity-60 cursor-not-allowed"
           >
             <Paperclip className="h-4 w-4" aria-hidden />
@@ -138,7 +141,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
           )}
           <span className="ml-auto hidden items-center gap-1 text-[11px] text-ink-muted sm:flex">
             {draft.length > MAX_LENGTH * 0.9 ? (
-              `${draft.length}/${MAX_LENGTH} ký tự`
+              t`${draft.length}/${MAX_LENGTH} ký tự`
             ) : (
               <>
                 <kbd className="rounded border border-line bg-surface-sunken px-1.5 font-sans">
@@ -147,7 +150,8 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
                 <kbd className="rounded border border-line bg-surface-sunken px-1.5 font-sans">
                   Enter
                 </kbd>
-                để gửi
+
+                <Trans>để gửi</Trans>
               </>
             )}
           </span>
@@ -157,12 +161,13 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
             className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-brand px-4 py-2 text-sm font-bold text-on-brand cursor-pointer transition-colors hover:enabled:bg-brand-hover disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
             <SendHorizontal className="h-4 w-4" aria-hidden />
-            {pending ? 'Đang gửi…' : 'Gửi'}
+            {pending ? t`Đang gửi…` : t`Gửi`}
           </button>
         </div>
         {error != null && (
           <p role="alert" className="m-0 px-4 pb-2.5 text-xs leading-4 font-semibold text-danger">
-            Chưa gửi được: {failureText(error)} Nội dung vẫn được giữ, bấm Gửi để thử lại.
+            <Trans>Chưa gửi được:</Trans> {failureText(error)}{' '}
+            <Trans>Nội dung vẫn được giữ, bấm Gửi để thử lại.</Trans>
           </p>
         )}
       </form>
@@ -178,7 +183,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
       }}
     >
       <label htmlFor="reply" className="sr-only">
-        Trả lời {recipient}
+        <Trans>Trả lời {recipient}</Trans>
       </label>
       <div className="flex items-end gap-2 pl-4 pr-1.5 py-1.5 rounded-[24px] border border-line-strong bg-surface focus-within:border-focus focus-within:ring-2 focus-within:ring-focus/20">
         <textarea
@@ -195,13 +200,13 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
               void submit();
             }
           }}
-          placeholder={`Nhắn cho ${recipient}…`}
+          placeholder={t`Nhắn cho ${recipient}…`}
           className="flex-1 min-w-0 max-h-40 resize-none border-0 bg-transparent py-2 text-sm leading-6 text-ink placeholder:text-ink-muted focus:outline-none"
         />
         <button
           type="submit"
           disabled={!content || pending}
-          aria-label={pending ? 'Đang gửi' : 'Gửi'}
+          aria-label={pending ? t`Đang gửi` : t`Gửi`}
           className="flex shrink-0 items-center justify-center w-10 h-10 rounded-full bg-brand text-on-brand cursor-pointer transition-colors hover:enabled:bg-brand-hover disabled:bg-surface-sunken disabled:text-ink-muted disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
           <SendHorizontal className="w-[18px] h-[18px]" aria-hidden="true" />
@@ -210,8 +215,8 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
       <div className="flex items-center justify-between gap-3 px-4">
         <span className="text-[11px] leading-4 text-ink-muted">
           {draft.length > MAX_LENGTH * 0.9
-            ? `${draft.length}/${MAX_LENGTH} ký tự`
-            : 'Enter để gửi · Shift + Enter để xuống dòng'}
+            ? t`${draft.length}/${MAX_LENGTH} ký tự`
+            : t`Enter để gửi · Shift + Enter để xuống dòng`}
         </span>
         {secondary && (
           <button
@@ -226,7 +231,8 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
       </div>
       {error != null && (
         <p role="alert" className="m-0 px-4 text-xs leading-4 font-semibold text-danger">
-          Chưa gửi được: {failureText(error)} Nội dung vẫn được giữ, bấm Gửi để thử lại.
+          <Trans>Chưa gửi được:</Trans> {failureText(error)}{' '}
+          <Trans>Nội dung vẫn được giữ, bấm Gửi để thử lại.</Trans>
         </p>
       )}
     </form>

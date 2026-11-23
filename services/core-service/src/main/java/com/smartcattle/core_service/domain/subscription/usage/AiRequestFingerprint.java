@@ -15,7 +15,7 @@ public final class AiRequestFingerprint {
     private AiRequestFingerprint() {}
 
     public static String agent(AiOperationKind kind, UUID target, String normalizedContent) {
-        if (kind == null || kind == AiOperationKind.VISION_PREVIEW || target == null || normalizedContent == null) {
+        if (kind == null || kind.meter() == AiUsageDtos.AiMeter.VISION || target == null || normalizedContent == null) {
             throw new AppException(ErrorCode.INVALID_INPUT);
         }
         return digest(kind.name(), target.toString(), normalizedContent);
@@ -27,6 +27,14 @@ public final class AiRequestFingerprint {
         }
         return digest(AiOperationKind.VISION_PREVIEW.name(), cattle.toString(), imageSha256,
                 mediaType, normalizedNote == null ? "" : normalizedNote);
+    }
+
+    /** An intake cow's skin photo, by its intake line (the cow is not in the herd yet). */
+    public static String intakeScan(UUID line, String imageSha256, String mediaType) {
+        if (line == null || imageSha256 == null || !imageSha256.matches("[a-f0-9]{64}") || mediaType == null) {
+            throw new AppException(ErrorCode.INVALID_INPUT);
+        }
+        return digest(AiOperationKind.INTAKE_SCAN.name(), line.toString(), imageSha256, mediaType);
     }
 
     public static String agentDelegatedDraft(UUID conversationId, String normalizedContent) {

@@ -1,5 +1,7 @@
 package com.smartcattle.core_service.integration.ai.gateway;
 
+import com.smartcattle.core_service.common.exception.ErrorCode;
+import com.smartcattle.core_service.integration.ai.AiFailureEvidence;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tags;
@@ -21,6 +23,9 @@ import static com.smartcattle.core_service.integration.ai.gateway.AiGatewayDtos.
 public final class AiGatewayTelemetry implements AiAttemptObserver {
     private static final Set<String> OUTCOMES = Stream.concat(Stream.of("SUCCESS"), Arrays.stream(FailureKind.values()).map(Enum::name))
             .collect(Collectors.toUnmodifiableSet());
+    private static final Set<ErrorCode> TERMINAL_CODES = Set.of(
+            ErrorCode.SERVICE_UNAVAILABLE, ErrorCode.AI_PROVIDER_RATE_LIMITED,
+            ErrorCode.AI_PROVIDER_CIRCUIT_OPEN, ErrorCode.INVALID_INPUT);
     private static final BigDecimal MILLION = BigDecimal.valueOf(1_000_000);
     private final MeterRegistry registry;
     private final AiPriceCatalogProperties pricing;
@@ -88,5 +93,20 @@ public final class AiGatewayTelemetry implements AiAttemptObserver {
     @Override public void circuit(Capability capability, Route route, IntSupplier state) {
         Gauge.builder("smartcattle.ai.provider.circuit.state", state, IntSupplier::getAsInt)
                 .tags(routeTags(capability, route)).strongReference(true).register(registry);
+    }
+    @Override public void terminalFailure(Capability capability, ErrorCode code, AiFailureEvidence evidence) {
+        ErrorCode safeCode = code != null && TERMINAL_CODES.contains(code) ? code : ErrorCode.SERVICE_UNAVAILABLE;
+        AiFailureEvidence safeEvidence = evidence != null ? evidence : AiFailureEvidence.UNKNOWN;
+        registry.counter("smartcattle.ai.provider.terminal.failures",
+                Tags.of("capability", capability.name(), "error_code", safeCode.name(), "evidence", safeEvidence.name()))
+                .increment();
+    }
+    @Override public void terminalFailure(CredentialSource source, Capability capability, ErrorCode code, AiFailureEvidence evidence) {
+        ErrorCode safeCode = code != null && TERMINAL_CODES.contains(code) ? code : ErrorCode.SERVICE_UNAVAILABLE;
+        AiFailureEvidence safeEvidence = evidence != null ? evidence : AiFailureEvidence.UNKNOWN;
+        registry.counter("smartcattle.ai.provider.terminal.failures",
+                Tags.of("capability", capability.name(), "error_code", safeCode.name(),
+                        "evidence", safeEvidence.name(), "credential_source", source.name()))
+                .increment();
     }
 }

@@ -1,3 +1,4 @@
+import { useLingui, Trans } from '@lingui/react/macro';
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, Clock, Info, Lock } from 'lucide-react';
@@ -51,6 +52,7 @@ export const TicketActionBar: React.FC<ActionBarProps> = ({
   onNotOk,
   onCancelReopen,
 }) => {
+  const { t } = useLingui();
   const now = useNow(60_000);
   if (ticket.status === 'OPEN' || ticket.status === 'IN_PROGRESS') {
     return (
@@ -58,10 +60,10 @@ export const TicketActionBar: React.FC<ActionBarProps> = ({
         icon={<Clock className="h-5 w-5" aria-hidden />}
         title={
           ticket.status === 'OPEN'
-            ? 'Yêu cầu đã gửi, chờ bộ phận hỗ trợ tiếp nhận'
-            : 'Bộ phận hỗ trợ đang xử lý yêu cầu của bạn'
+            ? t`Yêu cầu đã gửi, chờ bộ phận hỗ trợ tiếp nhận`
+            : t`Bộ phận hỗ trợ đang xử lý yêu cầu của bạn`
         }
-        sub="Thường phản hồi trong 2 giờ làm việc. Bạn sẽ nhận thông báo khi có cập nhật."
+        sub={t`Thường phản hồi trong 2 giờ làm việc. Bạn sẽ nhận thông báo khi có cập nhật.`}
       />
     );
   }
@@ -69,11 +71,11 @@ export const TicketActionBar: React.FC<ActionBarProps> = ({
     return (
       <Bar
         icon={<Info className="h-5 w-5" aria-hidden />}
-        title="Bạn chọn Chưa ổn, cần hỗ trợ thêm"
-        sub="Cho hỗ trợ biết điều gì chưa ổn ở cuối dòng trao đổi. Gửi xong, yêu cầu mở lại và chuyển về Đang xử lý."
+        title={t`Bạn chọn Chưa ổn, cần hỗ trợ thêm`}
+        sub={t`Cho hỗ trợ biết điều gì chưa ổn ở cuối dòng trao đổi. Gửi xong, yêu cầu mở lại và chuyển về Đang xử lý.`}
         right={
           <Button variant="ghost" size="sm" onClick={onCancelReopen}>
-            Quay lại
+            <Trans>Quay lại</Trans>
           </Button>
         }
       />
@@ -84,28 +86,28 @@ export const TicketActionBar: React.FC<ActionBarProps> = ({
     return (
       <Bar
         icon={<CheckCircle2 className="h-5 w-5" aria-hidden />}
-        title="Vấn đề của bạn đã được giải quyết?"
+        title={t`Vấn đề của bạn đã được giải quyết?`}
         sub={
           ticket.autoCloseAt ? (
             <>
-              Xác nhận trước{' '}
+              <Trans>Xác nhận trước</Trans>{' '}
               <strong className="tabular-nums text-ink">
                 {formatDateTime(ticket.autoCloseAt)}
               </strong>
-              {left !== null && left > 0 ? ` (còn ${formatDuration(left)})` : ''}, quá hạn yêu cầu
-              tự đóng.
+              {left !== null && left > 0 ? t` (còn ${formatDuration(left)})` : ''}
+              <Trans>, quá hạn yêu cầu tự đóng.</Trans>
             </>
           ) : (
-            'Xác nhận để đóng yêu cầu, hoặc báo cho hỗ trợ nếu vẫn chưa ổn.'
+            t`Xác nhận để đóng yêu cầu, hoặc báo cho hỗ trợ nếu vẫn chưa ổn.`
           )
         }
         right={
           <div className="flex shrink-0 flex-wrap gap-2">
             <Button variant="secondary" size="sm" onClick={onNotOk}>
-              Chưa ổn, cần hỗ trợ thêm
+              <Trans>Chưa ổn, cần hỗ trợ thêm</Trans>
             </Button>
             <Button variant="brand" size="sm" onClick={onAccept}>
-              Đã ổn, đóng yêu cầu
+              <Trans>Đã ổn, đóng yêu cầu</Trans>
             </Button>
           </div>
         }
@@ -114,19 +116,20 @@ export const TicketActionBar: React.FC<ActionBarProps> = ({
   }
   const reason =
     ticket.closeReason === 'AUTO'
-      ? 'tự đóng vì không có xác nhận'
+      ? t`tự đóng vì không có xác nhận`
       : ticket.closeReason === 'ADMIN'
-        ? 'hỗ trợ đã đóng'
-        : 'bạn đã xác nhận';
+        ? t`hỗ trợ đã đóng`
+        : t`bạn đã xác nhận`;
   return (
     <Bar
       muted
       icon={<Lock className="h-5 w-5" aria-hidden />}
-      title="Yêu cầu đã đóng"
+      title={t`Yêu cầu đã đóng`}
       sub={
         <>
-          Đóng lúc <span className="tabular-nums">{formatDateTime(ticket.closedAt)}</span>, {reason}
-          . Vấn đề quay lại? Tạo yêu cầu mới để hỗ trợ xem lại lịch sử.
+          <Trans>Đóng lúc</Trans>{' '}
+          <span className="tabular-nums">{formatDateTime(ticket.closedAt)}</span>, {reason}
+          <Trans>. Vấn đề quay lại? Tạo yêu cầu mới để hỗ trợ xem lại lịch sử.</Trans>
         </>
       }
       right={
@@ -134,7 +137,7 @@ export const TicketActionBar: React.FC<ActionBarProps> = ({
           to="/app/support/new"
           className="shrink-0 rounded-xl border border-line-strong bg-surface px-4 py-2.5 text-xs font-bold text-ink no-underline hover:bg-surface-sunken"
         >
-          Tạo yêu cầu tiếp theo
+          <Trans>Tạo yêu cầu tiếp theo</Trans>
         </Link>
       }
     />

@@ -21,6 +21,8 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 @RequiredArgsConstructor
@@ -29,6 +31,12 @@ public class ServicePlanAdminRepository {
     private final ObjectMapper json;
     private final PlanPolicyRepository policies;
     private final EntitlementPolicyCodec policyCodec;
+
+    /** Serialize plan mutations before checking current administrator authority; retain both locks through commit. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lockForMutation(UUID id) {
+        lock(id);
+    }
 
     public List<AdminServicePlanDto> findAll() {
         return jdbc.query("""
@@ -137,6 +145,22 @@ public class ServicePlanAdminRepository {
         if (plan.version() != expectedVersion) {
             throw new AppException(ErrorCode.CONFLICT, "Service plan was changed by another administrator");
         }
+    }
+
+    /**
+     * The display name alone, on any plan (sold, default or not): paid snapshots and orders keep their own copy of the
+     * offer, so price, period, code and limits are never rewritten here.
+     */
+    public AdminServicePlanDto rename(UUID id, long expectedVersion, String name, UUID actor) {
+        PlanState before = lock(id);
+        assertVersion(before, expectedVersion);
+        if (before.name().equals(name)) return before.toDto(json, policyCodec);
+        int updated = jdbc.update("UPDATE service_plans SET name=?, version=version+1 WHERE id=? AND version=?",
+                name, id, expectedVersion);
+        if (updated != 1) throw new AppException(ErrorCode.CONFLICT, "Service plan was changed by another administrator");
+        PlanState after = lock(id);
+        writeAudit(id, actor, "RENAME", auditDetail(before, after));
+        return after.toDto(json, policyCodec);
     }
 
     private void assertEditable(PlanState plan, String requestCode) {

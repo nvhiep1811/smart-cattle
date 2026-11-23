@@ -1,11 +1,12 @@
 openapi: 3.0.3
 info:
   title: SmartCattle Farm Workers (UC03)
-  version: 1.1.0
+  version: 1.2.0
   description: >-
     1.1 (V106) adds the field-staff record: employee code, phone login, optional email, employment profile,
     assigned barns, derived state, code / QR activation, offboarding with task handover, rehire and sign-out.
     The profile PATCH also carries the farm-local alias (farmDisplayName, V92).
+    1.2 (V127) adds the farm work schedule: one shift with breaks, read by every active member.
 servers:
   - url: /api/v1
 security:
@@ -87,11 +88,11 @@ paths:
       description: >-
         farmDisplayName and expectedVersion are always required. With only those two keys it
         changes only this FIELD_WORKER membership's farmDisplayName, never the shared
-        account displayName, credentials or role. Adding any profile key (displayName, phone,
+        account displayName, credentials or role. Adding any profile key (phone,
         gender, birthDate, employmentType, startDate, endDate, barnIds, emergencyName,
         emergencyRelation, emergencyPhone) also replaces the whole profile and assigned barns:
-        omitted profile keys are cleared, except displayName, which when present renames the
-        account and when omitted keeps it. Unknown or foreign barns, or endDate before startDate,
+        omitted profile keys are cleared. displayName is rejected; use farmDisplayName for the local alias.
+        Unknown or foreign barns, or endDate before startDate,
         return 400; a phone already used by another worker of this farm returns 409; a worker
         who left cannot be assigned barns (409). A profile replace always increments the
         membership version and records UPDATE_PROFILE. Allowed for active, disabled and pending
@@ -105,6 +106,8 @@ paths:
         The alias alone does not change invitation, seats, sync scope or offline feed. Online-only.
         Rate limit 30 requests per minute per actor. Display fallback is
         farmDisplayName ?? displayName ?? username; status edits share the same version.
+        READ_ONLY rejects actual alias/employment/barn mutations with SUBSCRIPTION_REQUIRED (403);
+        a true current-version alias no-op is still readable without mutation.
       parameters:
         - {$ref: '#/components/parameters/FarmId'}
         - {$ref: '#/components/parameters/FarmHeader'}
@@ -121,7 +124,6 @@ paths:
                 value:
                   farmDisplayName: 'Anh Ba'
                   expectedVersion: 5
-                  displayName: 'Nguyễn Văn Ba'
                   phone: '0901234567'
                   employmentType: PERMANENT
                   startDate: '2026-03-01'
@@ -141,6 +143,8 @@ paths:
       summary: Disable or reactivate a farm worker membership (FARM_OWNER only)
       description: >-
         Does not disable the global account or remove other farm memberships.
+        Disabling revokes that membership's activation invitations, devices and old login origins;
+        enabling never resurrects an old bearer/refresh/MCP/browser origin. Fresh credential login is required.
         Disabled membership immediately fails tenant authorization and sync binding;
         the worker's global login can still succeed. A successful transition bumps
         the sync scope version and writes a farm-scoped audit event. Stale version
@@ -245,12 +249,48 @@ paths:
         '409': {$ref: './openapi-core-v1.yaml#/components/responses/Conflict'}
         '429': {$ref: './openapi-core-v1.yaml#/components/responses/TooManyRequests'}
         '503': {$ref: './openapi-core-v1.yaml#/components/responses/ExternalUnavailable'}
+  /farms/{farmId}/workers/{membershipId}/password-reset-code:
+    post:
+      tags: [Farm workers]
+      operationId: issueFarmWorkerPasswordResetCode
+      summary: Issue a one-time password reset code for an activated worker (FARM_OWNER only)
+      description: >-
+        For a worker who forgot their password. The worker enters the code with a new password in the field app,
+        which calls POST /auth/reset-password (the code is the resetToken; dashes, spaces and case are ignored).
+        Valid 24 hours, single use, bound to the current password; issuing a new code voids the previous one, and
+        a successful reset ends every session. 409 when the worker is not activated yet (issue an activation code),
+        has left, or the account is shared (a platform role or any other ACTIVE membership): another farm relies on
+        the same identity, so that worker resets by email instead.
+      parameters:
+        - {$ref: '#/components/parameters/FarmId'}
+        - {$ref: '#/components/parameters/FarmHeader'}
+        - {$ref: '#/components/parameters/MembershipId'}
+      responses:
+        '200':
+          description: New password reset code
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: {$ref: '#/components/schemas/PasswordResetCode'}
+        '401': {$ref: './openapi-core-v1.yaml#/components/responses/Unauthorized'}
+        '403': {$ref: './openapi-core-v1.yaml#/components/responses/Forbidden'}
+        '404': {$ref: './openapi-core-v1.yaml#/components/responses/NotFound'}
+        '409': {$ref: './openapi-core-v1.yaml#/components/responses/Conflict'}
+        '429': {$ref: './openapi-core-v1.yaml#/components/responses/TooManyRequests'}
   /farms/{farmId}/workers/{membershipId}/sign-out:
     post:
       tags: [Farm workers]
       operationId: signOutFarmWorker
-      summary: End every session and unbind every phone of the worker (FARM_OWNER only)
-      description: Revokes the membership's sync devices and all refresh tokens; the worker signs in again with their password.
+      summary: Require fresh authentication for this farm and revoke its worker device bindings (FARM_OWNER only)
+      description: |
+        Advances only this membership's authentication-origin cutoff and revokes only its Sync devices.
+        Does not change global tokenVersion/password/profile or revoke other farms. Old bearer/refresh/browser/MCP
+        origins fail this farm with FARM_REAUTHENTICATION_REQUIRED (403); refresh keeps its original origin.
+        Active membership is usable after a fresh credential login. Revoked Sync installation needs new binding/bootstrap.
       parameters:
         - {$ref: '#/components/parameters/FarmId'}
         - {$ref: '#/components/parameters/FarmHeader'}
@@ -267,9 +307,12 @@ paths:
       summary: Record that a worker left and close their access (FARM_OWNER only)
       description: >-
         Keeps history. Disables the membership, records date/reason/note, releases barns, revokes any
-        pending link or code and the membership's devices, ends sessions (unless the account still works
-        on another farm), and reassigns open standalone work tasks to `handoverMembershipId` when given.
+        pending activation link/code and the membership's devices/login origins, without revoking the shared account
+        even when this was its last farm. Reassigns open standalone work tasks to `handoverMembershipId` when given.
         Schedule-generated tasks follow their schedule; see `openScheduledTasks` in the summary.
+        This scoped security transition remains available in READ_ONLY, including only the departing
+        worker's existing standalone-task handover. Target/version/timing/overlap rules still apply;
+        ordinary task PATCH and worker-profile writes remain blocked. Task and access changes roll back together.
         Stale version or a worker who already left returns 409.
       parameters:
         - {$ref: '#/components/parameters/FarmId'}
@@ -300,10 +343,13 @@ paths:
     post:
       tags: [Farm workers]
       operationId: rehireFarmWorker
-      summary: Take back a worker who left (FARM_OWNER only)
+      deprecated: true
+      summary: Legacy direct rehire is refused; use an explicit REHIRE consent invitation
       description: >-
-        Reactivates the membership and clears the leaving record; same seat rules as reactivation.
-        A worker who never activated is then INVITE_EXPIRED and needs a new code or link.
+        Checks Owner authority and expectedVersion, then returns 409 CONFLICT without mutation.
+        Use POST /farms/{farmId}/worker-invitations with intent REHIRE, prior membershipId,
+        expectedVersion, reason and new startDate. The Worker must log in afresh and consent;
+        original membership/history remain, previous employment is snapshotted to audit.
       parameters:
         - {$ref: '#/components/parameters/FarmId'}
         - {$ref: '#/components/parameters/FarmHeader'}
@@ -319,12 +365,49 @@ paths:
               properties:
                 expectedVersion: {type: integer, format: int64, minimum: 0}
       responses:
-        '200': {$ref: '#/components/responses/WorkerSuccess'}
         '401': {$ref: './openapi-core-v1.yaml#/components/responses/Unauthorized'}
         '403': {$ref: './openapi-core-v1.yaml#/components/responses/Forbidden'}
         '404': {$ref: './openapi-core-v1.yaml#/components/responses/NotFound'}
         '409': {$ref: './openapi-core-v1.yaml#/components/responses/Conflict'}
         '503': {$ref: './openapi-core-v1.yaml#/components/responses/ExternalUnavailable'}
+  /farms/{farmId}/work-schedule:
+    get:
+      tags: [Farm workers]
+      operationId: getFarmWorkSchedule
+      summary: The farm's working day (any active member)
+      description: >-
+        Farm-local times. `data` is null until the owner sets a schedule; there is no implied default,
+        so clients show no work/break status then.
+      parameters:
+        - {$ref: '#/components/parameters/FarmId'}
+        - {$ref: '#/components/parameters/FarmHeader'}
+      responses:
+        '200': {$ref: '#/components/responses/WorkScheduleSuccess'}
+        '400': {$ref: './openapi-core-v1.yaml#/components/responses/InvalidInput'}
+        '401': {$ref: './openapi-core-v1.yaml#/components/responses/Unauthorized'}
+        '403': {$ref: './openapi-core-v1.yaml#/components/responses/Forbidden'}
+    put:
+      tags: [Farm workers]
+      operationId: replaceFarmWorkSchedule
+      summary: Replace the farm's working day (FARM_OWNER only)
+      description: >-
+        Full replace; breaks left out are removed. Whole minutes only, start before end (a shift does not
+        cross midnight), at most 4 breaks, each strictly inside the shift and not touching or overlapping
+        another. Breaks are returned in time order.
+      parameters:
+        - {$ref: '#/components/parameters/FarmId'}
+        - {$ref: '#/components/parameters/FarmHeader'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WorkScheduleRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/WorkScheduleSuccess'}
+        '400': {$ref: './openapi-core-v1.yaml#/components/responses/InvalidInput'}
+        '401': {$ref: './openapi-core-v1.yaml#/components/responses/Unauthorized'}
+        '403': {$ref: './openapi-core-v1.yaml#/components/responses/Forbidden'}
+        '429': {$ref: './openapi-core-v1.yaml#/components/responses/TooManyRequests'}
   /auth/worker-activations/preview:
     post:
       tags: [Farm workers]
@@ -439,6 +522,35 @@ components:
       required: true
       schema: {type: string, format: uuid}
   schemas:
+    WorkBreak:
+      type: object
+      additionalProperties: false
+      required: [startsAt, endsAt]
+      properties:
+        startsAt: {type: string, format: time, example: '11:00:00'}
+        endsAt: {type: string, format: time, example: '13:00:00'}
+    WorkScheduleRequest:
+      type: object
+      additionalProperties: false
+      required: [startsAt, endsAt, breaks]
+      properties:
+        startsAt: {type: string, format: time, example: '06:00'}
+        endsAt: {type: string, format: time, example: '18:00'}
+        breaks:
+          type: array
+          maxItems: 4
+          items: {$ref: '#/components/schemas/WorkBreak'}
+    WorkSchedule:
+      type: object
+      required: [startsAt, endsAt, breaks, updatedBy, updatedAt]
+      properties:
+        startsAt: {type: string, format: time, example: '06:00:00'}
+        endsAt: {type: string, format: time, example: '18:00:00'}
+        breaks:
+          type: array
+          items: {$ref: '#/components/schemas/WorkBreak'}
+        updatedBy: {type: string, format: uuid}
+        updatedAt: {type: string, format: date-time}
     WorkerProfileRequest:
       type: object
       additionalProperties: false
@@ -452,7 +564,6 @@ components:
           maxLength: 150
           description: Explicit null clears the alias; non-null value is stripped and validated.
         expectedVersion: {type: integer, format: int64, minimum: 0, maximum: 9223372036854775807}
-        displayName: {type: string, nullable: true, maxLength: 150}
         phone: {type: string, nullable: true, maxLength: 20}
         gender: {type: string, nullable: true, enum: [MALE, FEMALE, OTHER]}
         birthDate: {type: string, nullable: true, format: date}
@@ -504,6 +615,12 @@ components:
         code: {type: string, example: K7QM-4XPA, description: Shown once}
         expiresAt: {type: string, format: date-time}
         link: {type: string, description: 'Encoded in the QR; opens /worker-invitation#code=…'}
+    PasswordResetCode:
+      type: object
+      required: [code, expiresAt]
+      properties:
+        code: {type: string, example: K7QM-4XPA-9RTW, description: 'Shown once; 12 characters as XXXX-XXXX-XXXX'}
+        expiresAt: {type: string, format: date-time}
     BarnRef:
       type: object
       required: [id, name]
@@ -582,6 +699,18 @@ components:
               status: {type: string, enum: [ACTIVE, REVOKED]}
               lastSyncAt: {type: string, format: date-time, nullable: true}
   responses:
+    WorkScheduleSuccess:
+      description: The farm work schedule, or null data when none is set
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+              - type: object
+                properties:
+                  data:
+                    allOf: [{$ref: '#/components/schemas/WorkSchedule'}]
+                    nullable: true
     WorkerSuccess:
       description: Safe worker membership metadata; no password or session tokens
       content:

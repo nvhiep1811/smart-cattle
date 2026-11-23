@@ -37,8 +37,10 @@ public class LegacyEntitlementReviewRepository {
             """;
     private static final String COVERAGE = "WITH candidates AS (" + CANDIDATES + """
             ), coverage AS (
-                SELECT farm_id,service_plan_id,source_order_id,tstzrange(effective_at,expires_at,'[)') AS period
+                SELECT farm_id,service_plan_id,source_order_id,
+                    tstzrange(effective_at,LEAST(expires_at,COALESCE(converted_at,expires_at)),'[)') AS period
                 FROM farm_entitlement_terms
+                WHERE effective_at<LEAST(expires_at,COALESCE(converted_at,expires_at))
                 UNION ALL
                 SELECT farm_id,service_plan_id,source_order_id,tstzrange(effective_at,expires_at,'[)')
                 FROM candidates
@@ -123,6 +125,10 @@ public class LegacyEntitlementReviewRepository {
                     ELSE 'UNCOVERED_PAID_SUBSCRIPTION' END AS reason
                 FROM farm_subscriptions s JOIN service_plans p ON p.id=s.service_plan_id
                 WHERE NOT p.is_default AND (s.expires_at IS NULL OR s.expires_at>?)
+                    AND NOT (s.status='EXPIRED' AND EXISTS (
+                        SELECT 1 FROM farm_entitlement_terms t
+                        JOIN subscription_upgrade_applications a ON a.quote_id=t.converted_by_quote_id AND a.farm_id=t.farm_id
+                        WHERE t.subscription_id=s.id AND t.farm_id=s.farm_id))
                     AND (s.expires_at IS NULL OR NOT COALESCE((SELECT range_agg(c.period) FROM coverage c
                         WHERE c.farm_id=s.farm_id AND c.service_plan_id=s.service_plan_id)
                         @> tstzrange(GREATEST(s.started_at,?::timestamptz),s.expires_at,'[)'),false))

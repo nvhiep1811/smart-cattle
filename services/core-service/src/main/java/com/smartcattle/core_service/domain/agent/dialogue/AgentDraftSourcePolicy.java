@@ -18,9 +18,12 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
-import java.time.format.ResolverStyle;
+import com.smartcattle.core_service.domain.agent.dialogue.AgentDraftContext.CattleResolution;
+import com.smartcattle.core_service.domain.agent.dialogue.AgentDraftContext.ResolvedTimeline;
+import com.smartcattle.core_service.domain.agent.dialogue.AgentDraftContext.TurnEntry;
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -36,11 +39,6 @@ public class AgentDraftSourcePolicy {
     private static final Pattern VIETNAMESE = Pattern.compile("(?<![0-9])([0-9]{2}/[0-9]{2}/[0-9]{4})\\s+(?:lúc\\s+)?([0-9]{2}:[0-9]{2})(?![0-9])", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern ISO_DATE = Pattern.compile("(?<![A-Za-z0-9])[0-9]{4}-[0-9]{2}-[0-9]{2}(?![A-Za-z0-9])");
     private static final Pattern VIETNAMESE_DATE = Pattern.compile("(?<![0-9])[0-9]{2}/[0-9]{2}/[0-9]{4}(?![0-9])");
-    private static final Pattern EXPLICIT_FINISH = Pattern.compile("(?<![\\p{L}\\p{N}_])(?:kết\\s+thúc|hoàn\\s+tất|xong|finish(?:es)?|end(?:s)?|busy\\s*until)\\s*(?:lúc|at)?\\s*[:=]?\\s*$",Pattern.CASE_INSENSITIVE|Pattern.UNICODE_CASE);
-    private static final Pattern RANGE_FINISH = Pattern.compile("(?<![\\p{L}\\p{N}_])(?:đến|until|to)\\s*(?:lúc|at)?\\s*[:=]?\\s*$",Pattern.CASE_INSENSITIVE|Pattern.UNICODE_CASE);
-    private static final Pattern DEADLINE_LABEL = Pattern.compile("hạn|deadline|due",Pattern.CASE_INSENSITIVE|Pattern.UNICODE_CASE);
-    private static final DateTimeFormatter VIETNAMESE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/uuuu HH:mm")
-            .withResolverStyle(ResolverStyle.STRICT);
     private static final Pattern CLINICAL = Pattern.compile(
             "kê đơn|liều|thuốc|tiêm thuốc|tiêm phòng|vắc[ -]?xin|chẩn đoán|điều trị|"
                     + "prescrib|dosage|medication|treatment|diagnos|vaccin|immuniz",
@@ -52,13 +50,9 @@ public class AgentDraftSourcePolicy {
             "xóa|xoá|hủy|huỷ|bán|xuất bán|phân công|giao việc|chuyển chuồng|"
                     + "\\b(?:delete|remove|sell|assign|transfer|cancel)\\b",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
-    private static final Pattern RELATIVE_DATE = Pattern.compile(
-            "hôm nay|ngày mai|ngày mốt|hôm qua|tuần tới|tuần sau|tháng tới|tháng sau|"
-                    + "\\b(?:today|tomorrow|yesterday|next\\s+(?:week|month))\\b",
-            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern ROUTINE = Pattern.compile(
-            "vệ sinh(?:\\s+chuồng)?|kiểm tra chuồng|chăm sóc|\\bclean(?:\\s+barn)?\\b|"
-                    + "\\binspect(?:\\s+barn)?\\b|\\bcare\\b",
+            "chăm sóc(?:\\s+(?:vệ sinh|kiểm tra))?|vệ sinh(?:\\s+chuồng)?|kiểm tra chuồng|"
+                    + "\\bclean(?:\\s+barn)?\\b|\\binspect(?:\\s+barn)?\\b|\\bcare\\b",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern UNSAFE_WORK_ACTION = Pattern.compile(
             "thanh toán|trả tiền|xóa|xoá|điều trị|kê đơn|"
@@ -80,11 +74,13 @@ public class AgentDraftSourcePolicy {
             "feedTypeId", "scheduleId", "occurrenceAt", "actualQuantity", "fedAt", "note");
     private static final Set<String> VACCINATION_RECORD_FIELDS = Set.of("cattleId", "scheduleId",
             "targetId", "vaccineName", "dosage", "vaccinatedAt", "vaccineLot", "reaction", "note");
-    private static final Pattern CARE_RECORD_INTENT = Pattern.compile("ghi nhận chăm sóc|care record",
+    private static final Pattern CARE_RECORD_INTENT = Pattern.compile(
+            "ghi nhận chăm sóc|ghi nhận đã (?:chăm sóc|tắm|chải lông|vệ sinh|kiểm tra|cắt móng)|care record",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern FEEDING_LOG_INTENT = Pattern.compile("ghi nhận cho ăn|feeding log",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
-    private static final Pattern VACCINATION_RECORD_INTENT = Pattern.compile("ghi nhận tiêm phòng|vaccination record",
+    private static final Pattern VACCINATION_RECORD_INTENT = Pattern.compile(
+            "ghi nhận (?:đã )?tiêm(?:\\s+(?:phòng|vắc xin|vaccine))?|vaccination record",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern SALE_INTENT = Pattern.compile("xuất bán|kế hoạch bán|sale plan|sell plan",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
@@ -95,6 +91,7 @@ public class AgentDraftSourcePolicy {
     private static final Pattern UUID_TEXT = Pattern.compile("(?i)[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}");
     private static final Pattern TIME_TEXT = Pattern.compile("(?<![0-9])[0-9]{2}:[0-9]{2}(?![0-9])");
     private static final Pattern NUMBER_TEXT = Pattern.compile("(?<![A-Za-z0-9])\\d+(?:[.,]\\d+)?(?![A-Za-z0-9])");
+    private static final Pattern WEIGHT_KG = Pattern.compile("(?iu)(?<![\\p{L}\\p{N}.,+\\-−])([+-]?[0-9]+(?:[.,][0-9]+)?)\\s*kg(?![\\p{L}\\p{N}])");
     private static final Pattern DURATION_TEXT = Pattern.compile("(?iu)(?<![\\p{L}\\p{N}.,])([0-9]{1,4})\\s*(?:phút|minutes?|mins?)(?![\\p{L}\\p{N}])");
     private static final Pattern FEEDING_INTENT = Pattern.compile("cho ăn|\\bfeed(?:ing)?\\b",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
@@ -110,45 +107,48 @@ public class AgentDraftSourcePolicy {
 
     private final OperationsClock clock;
 
-    // Actual observations may include seconds; never accept a truncated prefix of their timestamp.
-    private static final Pattern ACTUAL_ISO = Pattern.compile("(?<![0-9])([0-9]{4}-[0-9]{2}-[0-9]{2})[ T]([0-9]{2}:[0-9]{2}(?::[0-9]{2})?)(?![0-9:.+Z-])");
-    private static final Pattern ACTUAL_ISO_DATE = Pattern.compile("(?<![A-Za-z0-9])[0-9]{4}-[0-9]{2}-[0-9]{2}(?=T|[^A-Za-z0-9]|$)");
-    private static final Pattern ACTUAL_VIETNAMESE = Pattern.compile("(?iu)(?<![0-9])([0-9]{2}/[0-9]{2}/[0-9]{4})\\s+(?:lúc\\s+)?([0-9]{2}:[0-9]{2}(?::[0-9]{2})?)(?![0-9:.+Z-])");
-    private static final DateTimeFormatter ACTUAL_VIETNAMESE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/uuuu HH:mm[:ss]")
-            .withResolverStyle(ResolverStyle.STRICT);
-
     public ValidatedDraft validate(String userText, AgentActionDraftChoice.Propose choice) {
+        return validate(userText, choice, AgentDraftContext.singleTurn(userText, clock.now(), clock.clock().getZone()));
+    }
+
+    ValidatedDraft validate(String userText, AgentActionDraftChoice.Propose choice, AgentDraftContext context) {
         if (userText == null || userText.isBlank() || userText.length() > 2000 || choice == null
                 || choice.cattleCode() == null || choice.cattleCode().isBlank()
                 || choice.cattleCode().length() > 80 || choice.taskContent() == null
                 || choice.taskContent().isBlank() || choice.taskContent().strip().length() > 2000
-                || choice.taskContent().indexOf('\0') >= 0 || choice.scheduledAt() == null) throw invalid();
-        if (CLINICAL.matcher(userText).find() || CLINICAL.matcher(choice.taskContent()).find()
-                || BARN_WIDE.matcher(userText).find()
-                || OTHER_MUTATION.matcher(userText).find() || OTHER_MUTATION.matcher(choice.taskContent()).find()
+                || choice.taskContent().indexOf('\0') >= 0 || choice.scheduledAt() == null
+                || context == null) throw invalid();
+        if (context.isActionCancelled()) throw unsupported();
+        String evidence = context.combinedEvidenceText();
+        if (evidence.isBlank() || evidence.length() > 8000) throw invalid();
+        if (CLINICAL.matcher(evidence).find() || CLINICAL.matcher(choice.taskContent()).find()
+                || BARN_WIDE.matcher(evidence).find()
+                || OTHER_MUTATION.matcher(evidence).find() || OTHER_MUTATION.matcher(choice.taskContent()).find()
                 || !ROUTINE.matcher(choice.taskContent()).find()) throw unsupported();
-        Matcher routine = ROUTINE.matcher(userText);
-        if (!routine.find()) throw unsupported();
-        String taskContent = routine.group();
-        if (routine.find()) throw invalid();
-        if (RELATIVE_DATE.matcher(userText).find()) throw invalid();
-        Pattern exactCode = Pattern.compile("(?<![A-Za-z0-9_-])" + Pattern.quote(choice.cattleCode())
-                + "(?![A-Za-z0-9_-])");
-        if (!exactCode.matcher(identityEvidenceText(userText)).find()) throw invalid();
+        String taskContent = resolveRoutineTask(context);
+        if (!context.cattleCandidates().isEmpty()) {
+            CattleResolution focus = context.resolveCattleFocus();
+            if (focus.ambiguous()) throw invalid();
+            if (focus.code() != null) {
+                if (!focus.code().equals(choice.cattleCode())) throw invalid();
+            } else {
+                verifyCattleCodeInEvidence(evidence, choice.cattleCode());
+            }
+        } else {
+            verifyCattleCodeInEvidence(evidence, choice.cattleCode());
+        }
 
-        List<LocalDateTime> dates = new ArrayList<>();
         try {
-            if (ISO_DATE.matcher(userText).results().count()
-                    + VIETNAMESE_DATE.matcher(userText).results().count() != 1) throw invalid();
-            collect(ISO.matcher(userText), dates, false);
-            collect(VIETNAMESE.matcher(userText), dates, true);
-            if (dates.size() != 1) throw invalid();
+            ResolvedTimeline timeline = context.resolveTemporalTimeline();
+            if (timeline.ambiguousOrContradictory()) throw invalid();
+            List<LocalDateTime> resolved = timeline.resolvedDateTimes();
+            if (resolved.size() != 1) throw invalid();
             LocalDateTime fromModel = LocalDateTime.parse(choice.scheduledAt(), DateTimeFormatter.ISO_LOCAL_DATE_TIME);
-            if (!dates.getFirst().equals(fromModel) || !fromModel.isAfter(clock.now())) throw invalid();
+            if (!resolved.getFirst().equals(fromModel) || !fromModel.isAfter(context.anchorNow())) throw invalid();
             if (choice.priority() != null) Priority.valueOf(choice.priority().toUpperCase(Locale.ROOT));
-            Priority priority = sourcePriority(userText);
+            Priority priority = resolveSourcePriority(context);
             String safeTask = taskContent.substring(0, 1).toUpperCase(Locale.ROOT) + taskContent.substring(1);
-            groundedDuration(userText, choice.durationMinutes());
+            resolveGroundedDuration(context, choice.durationMinutes());
             return new ValidatedDraft(choice.cattleCode(), safeTask, fromModel, priority, choice.durationMinutes());
         } catch (DateTimeException | IllegalArgumentException exception) {
             throw invalid();
@@ -156,19 +156,26 @@ public class AgentDraftSourcePolicy {
     }
 
     public ValidatedTypedDraft validateTyped(String userText, AgentActionDraftChoice.ProposeTyped choice) {
-        if (choice == null) throw unsupported();
+        return validateTyped(userText, choice, AgentDraftContext.singleTurn(userText, clock.now(), clock.clock().getZone()));
+    }
+
+    ValidatedTypedDraft validateTyped(String userText, AgentActionDraftChoice.ProposeTyped choice, AgentDraftContext context) {
+        if (choice == null || context == null) throw unsupported();
         if (userText == null || userText.isBlank() || userText.length() > 2000
                 || userText.indexOf('\0') >= 0 || choice.candidate() == null
                 || !choice.candidate().isObject()) throw invalid();
-        if ("feeding_schedule.create".equals(choice.toolName())) return validateFeeding(userText, choice);
-        if ("vaccination_schedule.create".equals(choice.toolName())) return validateVaccination(userText, choice);
-        if ("sale_plan.create".equals(choice.toolName())) return validateSalePlan(userText, choice);
-        if ("care_record.create".equals(choice.toolName())) return validateCareRecord(userText, choice);
-        if ("feeding_log.create".equals(choice.toolName())) return validateFeedingLog(userText, choice);
-        if ("vaccination_record.create".equals(choice.toolName())) return validateVaccinationRecord(userText, choice);
-        if (CattleActionPayloads.supports(choice.toolName())) return validateCattleActual(userText, choice);
+        if (context.isActionCancelled()) throw unsupported();
+        String evidence = context.combinedEvidenceText();
+        if (evidence.isBlank() || evidence.length() > 8000 || evidence.indexOf('\0') >= 0) throw invalid();
+        if ("feeding_schedule.create".equals(choice.toolName())) return validateFeeding(evidence, choice, context);
+        if ("vaccination_schedule.create".equals(choice.toolName())) return validateVaccination(evidence, choice, context);
+        if ("sale_plan.create".equals(choice.toolName())) return validateSalePlan(evidence, choice, context);
+        if ("care_record.create".equals(choice.toolName())) return validateCareRecord(evidence, choice, context);
+        if ("feeding_log.create".equals(choice.toolName())) return validateFeedingLog(evidence, choice, context);
+        if ("vaccination_record.create".equals(choice.toolName())) return validateVaccinationRecord(evidence, choice, context);
+        if (CattleActionPayloads.supports(choice.toolName())) return validateCattleActual(evidence, choice, context);
         if (!"work_task.create".equals(choice.toolName())) throw unsupported();
-        if (UNSAFE_WORK_ACTION.matcher(userText).find()) throw unsupported();
+        if (UNSAFE_WORK_ACTION.matcher(evidence).find()) throw unsupported();
         JsonNode candidate = choice.candidate();
         candidate.fieldNames().forEachRemaining(field -> {
             if (!WORK_TASK_FIELDS.contains(field)) throw invalid();
@@ -180,41 +187,41 @@ public class AgentDraftSourcePolicy {
         String dueText = typedText(candidate, "dueAt", 40, true);
         String busyText = typedText(candidate, "busyUntil", 40, true);
         String priorityText = typedText(candidate, "priority", 16, true);
-        if (RELATIVE_DATE.matcher(userText).find()
-                || !userText.toLowerCase(Locale.ROOT).contains(title.toLowerCase(Locale.ROOT))
-                || description != null && !userText.toLowerCase(Locale.ROOT)
+        if (!evidence.toLowerCase(Locale.ROOT).contains(title.toLowerCase(Locale.ROOT))
+                || description != null && !evidence.toLowerCase(Locale.ROOT)
                         .contains(description.toLowerCase(Locale.ROOT))) throw invalid();
+        if (!context.owner()) throw new AppException(ErrorCode.FORBIDDEN, "Owner role required");
         try {
-            UUID membership = UUID.fromString(assigned);
-            if (!membership.toString().equalsIgnoreCase(assigned)
-                    || !userText.toLowerCase(Locale.ROOT).contains(assigned.toLowerCase(Locale.ROOT))) throw invalid();
+            if (!context.supportsEntityUuid(assigned)) throw invalid();
             LocalDateTime start = LocalDateTime.parse(startText);
             LocalDateTime due = LocalDateTime.parse(dueText);
             LocalDateTime busy = LocalDateTime.parse(busyText);
-            if (!busy.isAfter(start) || Duration.between(start,busy).compareTo(Duration.ofDays(1))>0) throw invalid();
-            if (!start.isAfter(clock.now()) || due.isBefore(start)
-                    || Priority.valueOf(priorityText) != sourcePriority(userText)) throw invalid();
-            List<LocalDateTime> dates = new ArrayList<>();
-            long dateCount=ISO_DATE.matcher(userText).results().count()+VIETNAMESE_DATE.matcher(userText).results().count();
-            if(dateCount!=3 && !(busy.equals(due) && dateCount==2))throw invalid();
-            collect(ISO.matcher(userText), dates, false);
-            collect(VIETNAMESE.matcher(userText), dates, true);
-            if (dates.size()!=dateCount || !dates.contains(start) || !dates.contains(due) || !dates.contains(busy)
-                    || !groundedFinish(userText,busy,ISO.matcher(userText),false)
-                    && !groundedFinish(userText,busy,VIETNAMESE.matcher(userText),true)) throw invalid();
+            if (!busy.isAfter(start) || Duration.between(start, busy).compareTo(Duration.ofDays(1)) > 0) throw invalid();
+            if (!start.isAfter(context.anchorNow()) || due.isBefore(start)
+                    || Priority.valueOf(priorityText) != resolveSourcePriority(context)) throw invalid();
+            ResolvedTimeline timeline = context.resolveTemporalTimeline();
+            if (timeline.ambiguousOrContradictory()) throw invalid();
+            List<LocalDateTime> dates = timeline.resolvedDateTimes();
+            Set<LocalDateTime> uniqueDates = new java.util.LinkedHashSet<>(dates);
+            int expectedCount = busy.equals(due) ? 2 : 3;
+            if (dates.size() > 3 || uniqueDates.size() != expectedCount || !uniqueDates.contains(start)
+                    || !uniqueDates.contains(due) || !uniqueDates.contains(busy) || !timeline.isGroundedFinish(busy)) {
+                throw invalid();
+            }
             return new ValidatedTypedDraft(choice.toolName(), candidate.deepCopy());
         } catch (DateTimeException | IllegalArgumentException exception) {
             throw invalid();
         }
     }
 
-    private ValidatedTypedDraft validateCattleActual(String text, AgentActionDraftChoice.ProposeTyped choice) {
+    private ValidatedTypedDraft validateCattleActual(String text, AgentActionDraftChoice.ProposeTyped choice, AgentDraftContext context) {
         boolean movement = "cattle_movement.create".equals(choice.toolName());
         Pattern intent = Pattern.compile(movement ? "chuyển (?:chuồng|bò)|điều chuyển|\\b(?:move|transfer)\\b"
                 : "ghi (?:nhận )?cân|cân nặng|\\b(?:record weight|weigh(?:ed|ing)?)\\b", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
-        if (!intent.matcher(text).find() || RELATIVE_DATE.matcher(text).find() || CLINICAL.matcher(text).find()
+        if (!intent.matcher(text).find() || CLINICAL.matcher(text).find()
                 || UNSAFE_WORK_ACTION.matcher(text).find()
                 || Pattern.compile("bán|xuất bán|\\b(?:sell|sale|feeding|vaccination)\\b", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE).matcher(text).find()) throw unsupported();
+        if (movement && !context.owner()) throw new AppException(ErrorCode.FORBIDDEN, "Owner role required");
         JsonNode candidate = choice.candidate();
         Set<String> fields = movement ? Set.of("cattleId", "toBarnId", "movedAt", "reason")
                 : Set.of("cattleId", "measuredAt", "weightKg", "note");
@@ -222,40 +229,34 @@ public class AgentDraftSourcePolicy {
         try {
             Set<UUID> requested = new HashSet<>();
             String cattle = typedText(candidate, "cattleId", 36, true);
-            if (!sourceUuid(text, cattle)) throw invalid();
+            if (!context.supportsSingleCattleUuid(cattle)) throw invalid();
             requested.add(UUID.fromString(cattle));
             if (movement) {
                 String barn = typedText(candidate, "toBarnId", 36, true);
                 String reason = typedText(candidate, "reason", 1000, true);
-                if (!sourceUuid(text, barn) || !requested.add(UUID.fromString(barn)) || !sourcePhrase(text, reason)) throw invalid();
+                if (!context.supportsEntityUuid(barn) || !requested.add(UUID.fromString(barn)) || !sourcePhrase(text, reason)) throw invalid();
             } else {
                 if (!candidate.path("weightKg").isNumber()) throw invalid();
                 BigDecimal weight = candidate.path("weightKg").decimalValue();
-                Matcher kilograms = Pattern.compile("(?iu)(?<![\\p{L}\\p{N}.,+\\-−])([+-]?[0-9]+(?:[.,][0-9]+)?)\\s*kg(?![\\p{L}\\p{N}])").matcher(text);
-                if (!kilograms.find() || new BigDecimal(kilograms.group(1).replace(',', '.')).compareTo(weight) != 0 || kilograms.find()) throw invalid();
+                if (resolveGroundedDecimal(context, WEIGHT_KG, false, false, false, false).compareTo(weight) != 0) throw invalid();
                 String note = typedText(candidate, "note", 1000, false);
                 if (note != null && !sourcePhrase(text, note)) throw invalid();
             }
-            Set<UUID> supplied = new HashSet<>();
-            Matcher ids = UUID_TEXT.matcher(text);
-            while (ids.find()) supplied.add(UUID.fromString(ids.group()));
-            if (!supplied.equals(requested)) throw invalid();
+            verifyGroundedEntityIds(context, requested);
             LocalDateTime at = LocalDateTime.parse(typedText(candidate, movement ? "movedAt" : "measuredAt", 40, true));
-            List<LocalDateTime> dates = new ArrayList<>();
-            if (ACTUAL_ISO_DATE.matcher(text).results().count() + VIETNAMESE_DATE.matcher(text).results().count() != 1) throw invalid();
-            Matcher iso = ACTUAL_ISO.matcher(text);
-            while (iso.find()) dates.add(LocalDateTime.parse(iso.group(1) + "T" + iso.group(2)));
-            Matcher vietnamese = ACTUAL_VIETNAMESE.matcher(text);
-            while (vietnamese.find()) dates.add(LocalDateTime.parse(vietnamese.group(1) + " " + vietnamese.group(2), ACTUAL_VIETNAMESE_FORMAT));
-            if (dates.size() != 1 || !dates.getFirst().equals(at) || at.isAfter(clock.now())) throw invalid();
+            ResolvedTimeline timeline = context.resolveTemporalTimeline();
+            if (timeline.ambiguousOrContradictory()) throw invalid();
+            List<LocalDateTime> dates = timeline.resolvedDateTimes();
+            if (dates.size() != 1 || !dates.getFirst().equals(at) || at.isAfter(context.anchorNow())) throw invalid();
             return new ValidatedTypedDraft(choice.toolName(), candidate.deepCopy());
         } catch (DateTimeException | IllegalArgumentException invalidValue) { throw invalid(); }
     }
 
-    private ValidatedTypedDraft validateFeeding(String userText, AgentActionDraftChoice.ProposeTyped choice) {
+    private ValidatedTypedDraft validateFeeding(String userText, AgentActionDraftChoice.ProposeTyped choice, AgentDraftContext context) {
         if (UNSAFE_WORK_ACTION.matcher(userText).find() || !FEEDING_INTENT.matcher(userText).find()) throw unsupported();
+        if (!context.owner()) throw new AppException(ErrorCode.FORBIDDEN, "Owner role required");
         JsonNode candidate = choice.candidate();
-        groundedDuration(userText, typedDuration(candidate));
+        resolveGroundedDuration(context, typedDuration(candidate));
         candidate.fieldNames().forEachRemaining(field -> {
             if (!FEEDING_FIELDS.contains(field)) throw invalid();
         });
@@ -268,61 +269,47 @@ public class AgentDraftSourcePolicy {
         String timeText = typedText(candidate, "scheduledTime", 8, true);
         String frequency = typedText(candidate, "frequency", 8, true);
         JsonNode quantityNode = candidate.get("plannedQuantity");
-        if ((barn == null) == (batch == null) || quantityNode == null || !quantityNode.isNumber()
-                || RELATIVE_DATE.matcher(userText).find()) throw invalid();
+        if ((barn == null) == (batch == null) || quantityNode == null || !quantityNode.isNumber()) throw invalid();
         try {
+            Set<UUID> requested = new HashSet<>();
             String scope = barn == null ? batch : barn;
-            if (!sourceUuid(userText, scope) || !sourceUuid(userText, feed)
-                    || assignee != null && !sourceUuid(userText, assignee)) throw invalid();
+            if (!context.supportsEntityUuid(scope) || !context.supportsEntityUuid(feed)
+                    || assignee != null && !context.supportsEntityUuid(assignee)) throw invalid();
+            requested.add(UUID.fromString(scope));
+            requested.add(UUID.fromString(feed));
+            if (assignee != null) requested.add(UUID.fromString(assignee));
+            verifyGroundedEntityIds(context, requested);
             LocalDate start = LocalDate.parse(startText);
             LocalDate end = LocalDate.parse(endText);
             LocalTime time = LocalTime.parse(timeText);
-            if (!start.atTime(time).isAfter(clock.now()) || end.isBefore(start)) throw invalid();
+            if (!start.atTime(time).isAfter(context.anchorNow()) || end.isBefore(start)) throw invalid();
             boolean once = "ONCE".equals(frequency);
             boolean daily = "DAILY".equals(frequency);
             if (!once && !daily || once && !start.equals(end)
                     || once && !ONCE_INTENT.matcher(userText).find()
                     || daily && !DAILY_INTENT.matcher(userText).find()) throw invalid();
-            List<LocalDateTime> timestampEvidence = new ArrayList<>();
-            collect(ISO.matcher(userText), timestampEvidence, false);
-            collect(VIETNAMESE.matcher(userText), timestampEvidence, true);
+            ResolvedTimeline timeline = context.resolveTemporalTimeline();
+            if (timeline.ambiguousOrContradictory()) throw invalid();
+            List<LocalDateTime> timestampEvidence = timeline.resolvedDateTimes();
             if (timestampEvidence.size() != 1 || !timestampEvidence.getFirst().equals(start.atTime(time))) throw invalid();
-            List<LocalDate> dateEvidence = new ArrayList<>();
-            ISO_DATE.matcher(userText).results().forEach(match -> dateEvidence.add(LocalDate.parse(match.group())));
-            VIETNAMESE_DATE.matcher(userText).results().forEach(match -> dateEvidence.add(
-                    LocalDate.parse(match.group(), DateTimeFormatter.ofPattern("dd/MM/uuuu")
-                            .withResolverStyle(ResolverStyle.STRICT))));
-            if (dateEvidence.size() != (once ? 1 : 2) || !dateEvidence.contains(start)
-                    || !dateEvidence.contains(end)) throw invalid();
+            Set<LocalDate> dateEvidence = timeline.distinctDates();
+            int expectedDates = once ? 1 : (start.equals(end) ? 1 : 2);
+            if (dateEvidence.size() != expectedDates || !dateEvidence.contains(start)
+                    || !dateEvidence.contains(end) || (daily && start.equals(end) && timeline.dates().size() != 2)) throw invalid();
             BigDecimal quantity = quantityNode.decimalValue();
             if (quantity.signum() <= 0 || quantity.precision() > 12) throw invalid();
-            String evidence = UUID_TEXT.matcher(userText).replaceAll(" ");
-            evidence = ISO_DATE.matcher(VIETNAMESE_DATE.matcher(evidence).replaceAll(" ")).replaceAll(" ");
-            evidence = TIME_TEXT.matcher(evidence).replaceAll(" ");
-            evidence = DURATION_TEXT.matcher(evidence).replaceAll(" ");
-            if (once) evidence = ONCE_INTENT.matcher(evidence).replaceAll(" ");
-            List<BigDecimal> numbers = new ArrayList<>();
-            Matcher numeric = NUMBER_TEXT.matcher(evidence);
-            while (numeric.find()) numbers.add(new BigDecimal(numeric.group().replace(',', '.')));
-            if (numbers.size() != 1 || numbers.getFirst().compareTo(quantity) != 0) throw invalid();
+            if (resolveGroundedDecimal(context, NUMBER_TEXT, true, true, once, true).compareTo(quantity) != 0) throw invalid();
             return new ValidatedTypedDraft(choice.toolName(), candidate.deepCopy());
         } catch (DateTimeException | IllegalArgumentException exception) {
             throw invalid();
         }
     }
 
-    private boolean sourceUuid(String source, String value) {
-        UUID id = UUID.fromString(value);
-        return id.toString().equalsIgnoreCase(value)
-                && Pattern.compile("(?i)(?<![A-Za-z0-9_-])" + Pattern.quote(value) + "(?![A-Za-z0-9_-])")
-                .matcher(source).find();
-    }
-
-    private ValidatedTypedDraft validateVaccination(String userText, AgentActionDraftChoice.ProposeTyped choice) {
-        if (UNSAFE_WORK_ACTION.matcher(userText).find() || !VACCINATION_INTENT.matcher(userText).find()
-                || RELATIVE_DATE.matcher(userText).find()) throw unsupported();
+    private ValidatedTypedDraft validateVaccination(String userText, AgentActionDraftChoice.ProposeTyped choice, AgentDraftContext context) {
+        if (UNSAFE_WORK_ACTION.matcher(userText).find() || !VACCINATION_INTENT.matcher(userText).find()) throw unsupported();
+        if (!context.owner()) throw new AppException(ErrorCode.FORBIDDEN, "Owner role required");
         JsonNode candidate = choice.candidate();
-        groundedDuration(userText, typedDuration(candidate));
+        resolveGroundedDuration(context, typedDuration(candidate));
         candidate.fieldNames().forEachRemaining(field -> {
             if (!VACCINATION_FIELDS.contains(field)) throw invalid();
         });
@@ -338,30 +325,24 @@ public class AgentDraftSourcePolicy {
                 || cattle.isEmpty() || cattle.size() > 20 || candidate.has("barnId")) throw invalid();
         try {
             LocalDate date = LocalDate.parse(dateText);
-            LocalDateTime scheduled=date.atTime(LocalTime.parse(timeText));
-            List<LocalDateTime> timestamps=new ArrayList<>();
-            collect(ISO.matcher(userText),timestamps,false);
-            collect(VIETNAMESE.matcher(userText),timestamps,true);
-            if(timestamps.size()!=1 || !timestamps.getFirst().equals(scheduled) || !scheduled.isAfter(clock.now())) throw invalid();
-            List<LocalDate> dates = new ArrayList<>();
-            ISO_DATE.matcher(userText).results().forEach(match -> dates.add(LocalDate.parse(match.group())));
-            VIETNAMESE_DATE.matcher(userText).results().forEach(match -> dates.add(LocalDate.parse(
-                    match.group(), DateTimeFormatter.ofPattern("dd/MM/uuuu")
-                            .withResolverStyle(ResolverStyle.STRICT))));
-            if (!date.isAfter(clock.now().toLocalDate()) || dates.size() != 1 || !dates.getFirst().equals(date)
+            LocalDateTime scheduled = date.atTime(LocalTime.parse(timeText));
+            ResolvedTimeline timeline = context.resolveTemporalTimeline();
+            if (timeline.ambiguousOrContradictory()) throw invalid();
+            List<LocalDateTime> timestamps = timeline.resolvedDateTimes();
+            if (timestamps.size() != 1 || !timestamps.getFirst().equals(scheduled)
+                    || !scheduled.isAfter(context.anchorNow())) throw invalid();
+            Set<LocalDate> dates = timeline.distinctDates();
+            if (!date.isAfter(context.anchorNow().toLocalDate()) || dates.size() != 1 || !dates.contains(date)
                     || !sourcePhrase(userText, vaccine) || !sourcePhrase(userText, disease)
                     || !sourcePhrase(userText, dose)) throw invalid();
             Set<UUID> requested = new HashSet<>();
             for (JsonNode id : cattle) {
-                if (!id.isTextual() || !sourceUuid(userText, id.textValue())
+                if (!id.isTextual() || !context.supportsEntityUuid(id.textValue())
                         || !requested.add(UUID.fromString(id.textValue()))) throw invalid();
             }
-            if (assignee != null && (!sourceUuid(userText, assignee)
+            if (assignee != null && (!context.supportsEntityUuid(assignee)
                     || !requested.add(UUID.fromString(assignee)))) throw invalid();
-            Set<UUID> sourceIds = new HashSet<>();
-            Matcher ids = UUID_TEXT.matcher(userText);
-            while (ids.find()) sourceIds.add(UUID.fromString(ids.group()));
-            if (!sourceIds.equals(requested)) throw invalid();
+            verifyGroundedEntityIds(context, requested);
             return new ValidatedTypedDraft(choice.toolName(), candidate.deepCopy());
         } catch (DateTimeException | IllegalArgumentException exception) {
             throw invalid();
@@ -373,8 +354,9 @@ public class AgentDraftSourcePolicy {
                 + "(?![\\p{L}\\p{N}])").matcher(source).find();
     }
 
-    private ValidatedTypedDraft validateSalePlan(String userText, AgentActionDraftChoice.ProposeTyped choice) {
-        if (!SALE_INTENT.matcher(userText).find() || RELATIVE_DATE.matcher(userText).find()) throw unsupported();
+    private ValidatedTypedDraft validateSalePlan(String userText, AgentActionDraftChoice.ProposeTyped choice, AgentDraftContext context) {
+        if (!SALE_INTENT.matcher(userText).find()) throw unsupported();
+        if (!context.owner()) throw new AppException(ErrorCode.FORBIDDEN, "Owner role required");
         JsonNode candidate = choice.candidate();
         candidate.fieldNames().forEachRemaining(field -> {
             if (!SALE_PLAN_FIELDS.contains(field)) throw invalid();
@@ -390,20 +372,13 @@ public class AgentDraftSourcePolicy {
                 || note != null && !sourcePhrase(userText, note)) throw invalid();
         try {
             LocalDate date = LocalDate.parse(dateText);
-            List<LocalDate> dates = new ArrayList<>();
-            ISO_DATE.matcher(userText).results().forEach(match -> dates.add(LocalDate.parse(match.group())));
-            VIETNAMESE_DATE.matcher(userText).results().forEach(match -> dates.add(LocalDate.parse(
-                    match.group(), DateTimeFormatter.ofPattern("dd/MM/uuuu")
-                            .withResolverStyle(ResolverStyle.STRICT))));
-            if (dates.size() != 1 || !dates.getFirst().equals(date)) throw invalid();
+            ResolvedTimeline timeline = context.resolveTemporalTimeline();
+            if (timeline.ambiguousOrContradictory()) throw invalid();
+            Set<LocalDate> dates = timeline.distinctDates();
+            if (dates.size() != 1 || !dates.contains(date)) throw invalid();
             if (items.isEmpty() && !NO_CATTLE_YET.matcher(userText).find()) throw invalid();
             Set<UUID> requested = new HashSet<>();
-            String numericEvidence = UUID_TEXT.matcher(userText).replaceAll(" ");
-            numericEvidence = ISO_DATE.matcher(VIETNAMESE_DATE.matcher(numericEvidence).replaceAll(" "))
-                    .replaceAll(" ");
-            List<BigDecimal> numbers = new ArrayList<>();
-            Matcher numeric = NUMBER_TEXT.matcher(numericEvidence);
-            while (numeric.find()) numbers.add(new BigDecimal(numeric.group().replace(',', '.')));
+            List<JsonNode> itemList = new ArrayList<>();
             for (JsonNode item : items) {
                 if (!item.isObject()) throw invalid();
                 item.fieldNames().forEachRemaining(field -> {
@@ -412,24 +387,189 @@ public class AgentDraftSourcePolicy {
                 String idText = typedText(item, "cattleId", 36, true);
                 String status = typedText(item, "preparationStatus", 16, true);
                 String itemNote = typedText(item, "note", 2000, false);
-                if (!sourceUuid(userText, idText) || !requested.add(UUID.fromString(idText))
+                if (!context.supportsEntityUuid(idText) || !requested.add(UUID.fromString(idText))
                         || !("PLANNED".equals(status) || "READY".equals(status))
                         || "READY".equals(status) && !READY_INTENT.matcher(userText).find()
                         || itemNote != null && !sourcePhrase(userText, itemNote)) throw invalid();
-                for (String field : List.of("expectedWeightKg", "expectedPricePerKg")) {
-                    JsonNode value = item.get(field);
-                    if (value != null && !value.isNull()) {
-                        if (!value.isNumber() || !consumeNumber(numbers, value.decimalValue())) throw invalid();
-                    }
-                }
+                itemList.add(item);
             }
-            Set<UUID> sourceIds = new HashSet<>();
-            Matcher ids = UUID_TEXT.matcher(userText);
-            while (ids.find()) sourceIds.add(UUID.fromString(ids.group()));
-            if (!requested.equals(sourceIds)) throw invalid();
+            verifyGroundedSalePlanNumbers(context, requested, itemList);
+            verifyGroundedEntityIds(context, requested);
             return new ValidatedTypedDraft(choice.toolName(), candidate.deepCopy());
         } catch (DateTimeException | IllegalArgumentException exception) {
             throw invalid();
+        }
+    }
+
+    private void verifyGroundedSalePlanNumbers(AgentDraftContext context, Set<UUID> requested, List<JsonNode> itemList) {
+        boolean anyNumericField = itemList.stream().anyMatch(item ->
+                hasNonNullNode(item, "expectedWeightKg") || hasNonNullNode(item, "expectedPricePerKg"));
+        if (!anyNumericField) {
+            return;
+        }
+        // Scope weight/price numbers per cattle segment and separate kg weights from per-kg prices (F2).
+        java.util.Map<UUID, String> tagByCattle = new java.util.LinkedHashMap<>();
+        java.util.Map<String, UUID> cattleByTag = new java.util.LinkedHashMap<>();
+        int index = 0;
+        for (UUID cattleId : requested) {
+            String tag = encodeAlphaTag(index++);
+            tagByCattle.put(cattleId, tag);
+            cattleByTag.put(tag, cattleId);
+        }
+        List<com.smartcattle.core_service.domain.cattle.api.CattleCodeLookup.Candidate> matchedCodes = context.cattleCandidates().stream()
+                .filter(c -> tagByCattle.containsKey(c.id()) && c.code() != null && !c.code().isBlank())
+                .sorted((a, b) -> Integer.compare(b.code().length(), a.code().length()))
+                .toList();
+
+        StringBuilder markedEvidence = new StringBuilder();
+        for (TurnEntry turn : context.timelineTurns()) {
+            if (turn.text() == null || turn.text().isBlank()) continue;
+            if (!markedEvidence.isEmpty()) markedEvidence.append('\n');
+            String marked = turn.text();
+            for (UUID cattleId : requested) {
+                String marker = " @COW" + tagByCattle.get(cattleId) + "COW@ ";
+                marked = marked.replaceAll("(?i)" + Pattern.quote(cattleId.toString()), marker);
+            }
+            for (com.smartcattle.core_service.domain.cattle.api.CattleCodeLookup.Candidate candidate : matchedCodes) {
+                String marker = " @COW" + tagByCattle.get(candidate.id()) + "COW@ ";
+                Pattern codePattern = Pattern.compile("(?<![\\p{L}0-9-])" + Pattern.quote(candidate.code()) + "(?![\\p{L}0-9-])",
+                        Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+                marked = codePattern.matcher(marked).replaceAll(Matcher.quoteReplacement(marker));
+            }
+            markedEvidence.append(stripNumericNoise(marked, turn.anchorAt(), false, false));
+        }
+
+        Pattern markerPattern = Pattern.compile("@COW([A-Z]+)COW@");
+        Matcher markerMatcher = markerPattern.matcher(markedEvidence.toString());
+        StringBuilder sharedPrefix = new StringBuilder();
+        java.util.Map<UUID, StringBuilder> segmentTextByCattle = new java.util.LinkedHashMap<>();
+        UUID activeCattle = null;
+        int cursor = 0;
+        while (markerMatcher.find()) {
+            String slice = markedEvidence.substring(cursor, markerMatcher.start());
+            if (activeCattle == null) {
+                sharedPrefix.append(slice);
+            } else {
+                segmentTextByCattle.computeIfAbsent(activeCattle, k -> new StringBuilder()).append(' ').append(slice);
+            }
+            activeCattle = cattleByTag.get(markerMatcher.group(1));
+            cursor = markerMatcher.end();
+        }
+        String tail = markedEvidence.substring(cursor);
+        if (activeCattle == null) {
+            sharedPrefix.append(tail);
+        } else {
+            segmentTextByCattle.computeIfAbsent(activeCattle, k -> new StringBuilder()).append(' ').append(tail);
+        }
+
+        SaleNumbers sharedNumbers = extractSaleNumbers(sharedPrefix.toString());
+        java.util.Map<UUID, SaleNumbers> segmentNumbers = new java.util.LinkedHashMap<>();
+        for (UUID cattleId : requested) {
+            StringBuilder seg = segmentTextByCattle.get(cattleId);
+            segmentNumbers.put(cattleId, extractSaleNumbers(seg == null ? "" : seg.toString()));
+        }
+
+        for (JsonNode item : itemList) {
+            UUID cattleId = UUID.fromString(typedText(item, "cattleId", 36, true));
+            SaleNumbers seg = segmentNumbers.get(cattleId);
+            validateSaleNumberField(item.get("expectedWeightKg"), seg.weights(), sharedNumbers.weights());
+            validateSaleNumberField(item.get("expectedPricePerKg"), seg.prices(), sharedNumbers.prices());
+        }
+    }
+
+    private void validateSaleNumberField(JsonNode node, List<BigDecimal> ownedPool, List<BigDecimal> sharedPool) {
+        if (node == null || node.isNull()) return;
+        if (!node.isNumber()) throw invalid();
+        BigDecimal value = node.decimalValue();
+        if (value.signum() <= 0 || value.precision() > 12) throw invalid();
+        if (!ownedPool.isEmpty()) {
+            if (!consumeNumber(ownedPool, value)) throw invalid();
+            return;
+        }
+        if (!consumeNumber(sharedPool, value)) throw invalid();
+    }
+
+    private static boolean hasNonNullNode(JsonNode obj, String field) {
+        JsonNode child = obj.get(field);
+        return child != null && !child.isNull();
+    }
+
+    private static String encodeAlphaTag(int index) {
+        StringBuilder sb = new StringBuilder();
+        int n = index;
+        do {
+            sb.append((char) ('A' + (n % 26)));
+            n = (n / 26) - 1;
+        } while (n >= 0);
+        return sb.reverse().toString();
+    }
+
+    private record SaleNumbers(List<BigDecimal> weights, List<BigDecimal> prices) { }
+
+    private SaleNumbers extractSaleNumbers(String segment) {
+        if (segment == null || segment.isBlank()) {
+            return new SaleNumbers(new ArrayList<>(), new ArrayList<>());
+        }
+        StringBuilder masked = new StringBuilder(segment);
+        List<BigDecimal> prices = new ArrayList<>();
+        // Extract explicit per-kg rate expressions first so e.g. "90000 VND/kg" is never parsed as weight in kg.
+        Pattern ratePattern = Pattern.compile(
+                "(?<![\\p{L}0-9])(\\d+(?:[.,]\\d+)?)\\s*(?:(k|nghìn|nghin|ngàn|ngan|triệu|tr)\\b\\s*)?(?:đồng|dong|đ|vnd|vnđ|usd)?\\s*(?:/\\s*kg|trên\\s*kg|mỗi\\s*kg|per\\s*kg)(?![\\p{L}0-9])",
+                Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+        Matcher rateMatcher = ratePattern.matcher(masked.toString());
+        while (rateMatcher.find()) {
+            prices.add(scaleSaleNumber(rateMatcher.group(1), rateMatcher.group(2)));
+            maskSpan(masked, rateMatcher.start(), rateMatcher.end());
+        }
+
+        Pattern priceCuePattern = Pattern.compile(
+                "(?:đơn\\s*giá|giá\\s*bán|giá\\s*dự\\s*kiến|mức\\s*giá|giá|unit\\s*price|expected\\s*price|price)\\s*(?:dự\\s*kiến|là|:|=)?\\s*(\\d+(?:[.,]\\d+)?)(?:\\s*(k|nghìn|nghin|ngàn|ngan|triệu|tr)\\b)?(?!\\s*(?:kg|ký|ki-lô-gam|kilogam|kilograms?|cân)\\b)",
+                Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+        Matcher priceCueMatcher = priceCuePattern.matcher(masked.toString());
+        while (priceCueMatcher.find()) {
+            prices.add(scaleSaleNumber(priceCueMatcher.group(1), priceCueMatcher.group(2)));
+            maskSpan(masked, priceCueMatcher.start(), priceCueMatcher.end());
+        }
+
+        List<BigDecimal> weights = new ArrayList<>();
+        Pattern weightUnitPattern = Pattern.compile(
+                "(?<![\\p{L}0-9])(\\d+(?:[.,]\\d+)?)\\s*(?:kg|ký|ki-lô-gam|kilogam|kilograms?|cân)\\b(?!\\s*/)",
+                Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+        Matcher weightUnitMatcher = weightUnitPattern.matcher(masked.toString());
+        while (weightUnitMatcher.find()) {
+            weights.add(new BigDecimal(weightUnitMatcher.group(1).replace(',', '.')));
+            maskSpan(masked, weightUnitMatcher.start(), weightUnitMatcher.end());
+        }
+
+        Pattern weightCuePattern = Pattern.compile(
+                "(?:khối\\s*lượng|trọng\\s*lượng|cân\\s*nặng|nặng|expected\\s*weight|weight)\\s*(?:dự\\s*kiến|là|:|=)?\\s*(\\d+(?:[.,]\\d+)?)(?!\\s*(?:đồng|dong|đ|vnd|vnđ|usd|k\\b|nghìn|nghin|ngàn|triệu|/))",
+                Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+        Matcher weightCueMatcher = weightCuePattern.matcher(masked.toString());
+        while (weightCueMatcher.find()) {
+            weights.add(new BigDecimal(weightCueMatcher.group(1).replace(',', '.')));
+            maskSpan(masked, weightCueMatcher.start(), weightCueMatcher.end());
+        }
+        return new SaleNumbers(weights, prices);
+    }
+
+    private static BigDecimal scaleSaleNumber(String rawNumber, String multiplierToken) {
+        BigDecimal base = new BigDecimal(rawNumber.replace(',', '.'));
+        if (multiplierToken == null || multiplierToken.isBlank()) {
+            return base;
+        }
+        String norm = multiplierToken.toLowerCase(Locale.ROOT);
+        if (norm.equals("k") || norm.startsWith("ngh")) {
+            return base.multiply(BigDecimal.valueOf(1_000));
+        }
+        if (norm.startsWith("tr")) {
+            return base.multiply(BigDecimal.valueOf(1_000_000));
+        }
+        return base;
+    }
+
+    private static void maskSpan(StringBuilder sb, int start, int end) {
+        for (int i = start; i < end; i++) {
+            sb.setCharAt(i, ' ');
         }
     }
 
@@ -443,8 +583,8 @@ public class AgentDraftSourcePolicy {
         return false;
     }
 
-    private ValidatedTypedDraft validateCareRecord(String userText, AgentActionDraftChoice.ProposeTyped choice) {
-        if (!CARE_RECORD_INTENT.matcher(userText).find() || RELATIVE_DATE.matcher(userText).find()
+    private ValidatedTypedDraft validateCareRecord(String userText, AgentActionDraftChoice.ProposeTyped choice, AgentDraftContext context) {
+        if (!CARE_RECORD_INTENT.matcher(userText).find()
                 || CLINICAL.matcher(userText).find()) throw unsupported();
         JsonNode candidate = choice.candidate();
         candidate.fieldNames().forEachRemaining(field -> {
@@ -461,30 +601,30 @@ public class AgentDraftSourcePolicy {
                 || !sourcePhrase(userText, result) || note != null && !sourcePhrase(userText, note)) throw invalid();
         try {
             Set<UUID> requested = new HashSet<>();
-            for (String id : List.of(barn == null ? cattle : barn)) {
-                if (!sourceUuid(userText, id)) throw invalid();
-                requested.add(UUID.fromString(id));
+            if (barn == null) {
+                if (!context.supportsSingleCattleUuid(cattle)) throw invalid();
+                requested.add(UUID.fromString(cattle));
+            } else {
+                if (!context.supportsEntityUuid(barn)) throw invalid();
+                requested.add(UUID.fromString(barn));
             }
             if (schedule != null) {
-                if (!sourceUuid(userText, schedule) || !requested.add(UUID.fromString(schedule))) throw invalid();
+                if (!context.supportsEntityUuid(schedule) || !requested.add(UUID.fromString(schedule))) throw invalid();
             }
-            Set<UUID> sourceIds = new HashSet<>();
-            Matcher ids = UUID_TEXT.matcher(userText);
-            while (ids.find()) sourceIds.add(UUID.fromString(ids.group()));
-            if (!sourceIds.equals(requested)) throw invalid();
+            verifyGroundedEntityIds(context, requested);
             LocalDateTime at = LocalDateTime.parse(atText);
-            List<LocalDateTime> dates = new ArrayList<>();
-            collect(ISO.matcher(userText), dates, false);
-            collect(VIETNAMESE.matcher(userText), dates, true);
-            if (dates.size() != 1 || !dates.getFirst().equals(at) || at.isAfter(clock.now())) throw invalid();
+            ResolvedTimeline timeline = context.resolveTemporalTimeline();
+            if (timeline.ambiguousOrContradictory()) throw invalid();
+            List<LocalDateTime> dates = timeline.resolvedDateTimes();
+            if (dates.size() != 1 || !dates.getFirst().equals(at) || at.isAfter(context.anchorNow())) throw invalid();
             return new ValidatedTypedDraft(choice.toolName(), candidate.deepCopy());
         } catch (DateTimeException | IllegalArgumentException exception) {
             throw invalid();
         }
     }
 
-    private ValidatedTypedDraft validateFeedingLog(String userText, AgentActionDraftChoice.ProposeTyped choice) {
-        if (!FEEDING_LOG_INTENT.matcher(userText).find() || RELATIVE_DATE.matcher(userText).find()) throw unsupported();
+    private ValidatedTypedDraft validateFeedingLog(String userText, AgentActionDraftChoice.ProposeTyped choice, AgentDraftContext context) {
+        if (!FEEDING_LOG_INTENT.matcher(userText).find()) throw unsupported();
         JsonNode candidate = choice.candidate();
         candidate.fieldNames().forEachRemaining(field -> {
             if (!FEEDING_LOG_FIELDS.contains(field)) throw invalid();
@@ -503,31 +643,22 @@ public class AgentDraftSourcePolicy {
         try {
             Set<UUID> requested = new HashSet<>();
             for (String id : List.of(barn == null ? batch : barn, feed)) {
-                if (!sourceUuid(userText, id) || !requested.add(UUID.fromString(id))) throw invalid();
+                if (!context.supportsEntityUuid(id) || !requested.add(UUID.fromString(id))) throw invalid();
             }
-            if (schedule != null && (!sourceUuid(userText, schedule)
+            if (schedule != null && (!context.supportsEntityUuid(schedule)
                     || !requested.add(UUID.fromString(schedule)))) throw invalid();
-            Set<UUID> sourceIds = new HashSet<>();
-            Matcher ids = UUID_TEXT.matcher(userText);
-            while (ids.find()) sourceIds.add(UUID.fromString(ids.group()));
-            if (!sourceIds.equals(requested)) throw invalid();
+            verifyGroundedEntityIds(context, requested);
             LocalDateTime fedAt = LocalDateTime.parse(fedText);
             LocalDateTime occurrenceAt = occurrenceText == null ? null : LocalDateTime.parse(occurrenceText);
-            List<LocalDateTime> dates = new ArrayList<>();
-            collect(ISO.matcher(userText), dates, false);
-            collect(VIETNAMESE.matcher(userText), dates, true);
+            ResolvedTimeline timeline = context.resolveTemporalTimeline();
+            if (timeline.ambiguousOrContradictory()) throw invalid();
+            List<LocalDateTime> dates = timeline.resolvedDateTimes();
             if (dates.size() != (occurrenceAt == null ? 1 : 2) || !dates.contains(fedAt)
                     || occurrenceAt != null && !dates.contains(occurrenceAt)
-                    || fedAt.isAfter(clock.now()) || occurrenceAt != null && occurrenceAt.isAfter(fedAt)) throw invalid();
+                    || fedAt.isAfter(context.anchorNow()) || occurrenceAt != null && occurrenceAt.isAfter(fedAt)) throw invalid();
             BigDecimal quantity = quantityNode.decimalValue();
             if (quantity.signum() <= 0 || quantity.precision() > 12) throw invalid();
-            String evidence = UUID_TEXT.matcher(userText).replaceAll(" ");
-            evidence = ISO_DATE.matcher(VIETNAMESE_DATE.matcher(evidence).replaceAll(" ")).replaceAll(" ");
-            evidence = TIME_TEXT.matcher(evidence).replaceAll(" ");
-            List<BigDecimal> numbers = new ArrayList<>();
-            Matcher numeric = NUMBER_TEXT.matcher(evidence);
-            while (numeric.find()) numbers.add(new BigDecimal(numeric.group().replace(',', '.')));
-            if (numbers.size() != 1 || numbers.getFirst().compareTo(quantity) != 0) throw invalid();
+            if (resolveGroundedDecimal(context, NUMBER_TEXT, true, false, false, true).compareTo(quantity) != 0) throw invalid();
             return new ValidatedTypedDraft(choice.toolName(), candidate.deepCopy());
         } catch (DateTimeException | IllegalArgumentException exception) {
             throw invalid();
@@ -535,9 +666,8 @@ public class AgentDraftSourcePolicy {
     }
 
     private ValidatedTypedDraft validateVaccinationRecord(String userText,
-            AgentActionDraftChoice.ProposeTyped choice) {
-        if (!VACCINATION_RECORD_INTENT.matcher(userText).find()
-                || RELATIVE_DATE.matcher(userText).find()) throw unsupported();
+            AgentActionDraftChoice.ProposeTyped choice, AgentDraftContext context) {
+        if (!VACCINATION_RECORD_INTENT.matcher(userText).find()) throw unsupported();
         JsonNode candidate = choice.candidate();
         candidate.fieldNames().forEachRemaining(field -> {
             if (!VACCINATION_RECORD_FIELDS.contains(field)) throw invalid();
@@ -557,24 +687,19 @@ public class AgentDraftSourcePolicy {
                 || note != null && !sourcePhrase(userText, note)) throw invalid();
         try {
             Set<UUID> requested = new HashSet<>();
-            for (String id : List.of(cattle)) {
-                if (!sourceUuid(userText, id)) throw invalid();
-                requested.add(UUID.fromString(id));
-            }
+            if (!context.supportsSingleCattleUuid(cattle)) throw invalid();
+            requested.add(UUID.fromString(cattle));
             if (schedule != null) {
-                if (!sourceUuid(userText, schedule) || !sourceUuid(userText, target)
+                if (!context.supportsEntityUuid(schedule) || !context.supportsEntityUuid(target)
                         || !requested.add(UUID.fromString(schedule))
                         || !requested.add(UUID.fromString(target))) throw invalid();
             }
-            Set<UUID> sourceIds = new HashSet<>();
-            Matcher ids = UUID_TEXT.matcher(userText);
-            while (ids.find()) sourceIds.add(UUID.fromString(ids.group()));
-            if (!sourceIds.equals(requested)) throw invalid();
+            verifyGroundedEntityIds(context, requested);
             LocalDateTime at = LocalDateTime.parse(atText);
-            List<LocalDateTime> dates = new ArrayList<>();
-            collect(ISO.matcher(userText), dates, false);
-            collect(VIETNAMESE.matcher(userText), dates, true);
-            if (dates.size() != 1 || !dates.getFirst().equals(at) || at.isAfter(clock.now())) throw invalid();
+            ResolvedTimeline timeline = context.resolveTemporalTimeline();
+            if (timeline.ambiguousOrContradictory()) throw invalid();
+            List<LocalDateTime> dates = timeline.resolvedDateTimes();
+            if (dates.size() != 1 || !dates.getFirst().equals(at) || at.isAfter(context.anchorNow())) throw invalid();
             return new ValidatedTypedDraft(choice.toolName(), candidate.deepCopy());
         } catch (DateTimeException | IllegalArgumentException exception) {
             throw invalid();
@@ -587,23 +712,148 @@ public class AgentDraftSourcePolicy {
         return value.intValue();
     }
 
-    private boolean groundedFinish(String text,LocalDateTime finish,Matcher matcher,boolean vietnamese) {
-        int previousEnd=0;
-        while(matcher.find()) {
-            LocalDateTime at=vietnamese?LocalDateTime.parse(matcher.group(1)+" "+matcher.group(2),VIETNAMESE_FORMAT)
-                    :LocalDateTime.parse(matcher.group(1)+"T"+matcher.group(2));
-            String prefix=text.substring(Math.max(previousEnd,matcher.start()-64),matcher.start());
-            if(at.equals(finish) && (EXPLICIT_FINISH.matcher(prefix).find()
-                    || RANGE_FINISH.matcher(prefix).find() && !DEADLINE_LABEL.matcher(prefix).find()))return true;
-            previousEnd=matcher.end();
+    private void verifyGroundedEntityIds(AgentDraftContext context, Collection<UUID> requested) {
+        List<AgentDraftContext.TurnEntry> turns = context.timelineTurns();
+        if (!turns.isEmpty()) {
+            Set<UUID> latestIds = extractUuids(turns.getLast().text());
+            // When a follow-up turn supplies explicit entity UUIDs (replacement/correction), require those rather than stale rejected turn UUIDs.
+            if (!latestIds.isEmpty()) {
+                if (!requested.containsAll(latestIds)) throw invalid();
+                return;
+            }
         }
-        return false;
+        Set<UUID> sourceIds = extractUuids(context.combinedEvidenceText());
+        if (!requested.containsAll(sourceIds)) throw invalid();
     }
 
-    private void groundedDuration(String text,Integer minutes) {
-        if(minutes==null || minutes<1 || minutes>1440) throw invalid();
-        Matcher evidence=DURATION_TEXT.matcher(text);
-        if(!evidence.find() || Integer.parseInt(evidence.group(1))!=minutes || evidence.find()) throw invalid();
+    private Set<UUID> extractUuids(String text) {
+        Set<UUID> ids = new HashSet<>();
+        if (text == null || text.isBlank()) return ids;
+        Matcher matcher = UUID_TEXT.matcher(text);
+        while (matcher.find()) ids.add(UUID.fromString(matcher.group()));
+        return ids;
+    }
+
+    private void verifyCattleCodeInEvidence(String evidence, String cattleCode) {
+        String stripped = identityEvidenceText(evidence);
+        Pattern exactCode = Pattern.compile("(?<![A-Za-z0-9_-])" + Pattern.quote(cattleCode)
+                + "(?![A-Za-z0-9_-])");
+        if (!exactCode.matcher(stripped).find()) throw invalid();
+        Pattern negated = Pattern.compile(
+                "(?iu)(?:không\\s+phải|không\\s+chọn|đừng\\s+(?:dùng|chọn)|bỏ\\s+qua|trừ|not|except|don't\\s+use)\\s+(?:con\\s+|bò\\s+)?"
+                        + Pattern.quote(cattleCode) + "(?![A-Za-z0-9_-])");
+        if (negated.matcher(stripped).find()) throw invalid();
+    }
+
+    private String resolveRoutineTask(AgentDraftContext context) {
+        String resolved = null;
+        for (TurnEntry turn : context.timelineTurns()) {
+            String t = turn.text();
+            if (t == null || t.isBlank()) continue;
+            Matcher m = ROUTINE.matcher(t);
+            if (!m.find()) continue;
+            String found = m.group();
+            if (m.find()) throw invalid();
+            if (resolved == null || AgentDraftContext.hasCorrectionCue(t) || resolved.equalsIgnoreCase(found)) {
+                resolved = found;
+            } else {
+                throw invalid();
+            }
+        }
+        if (resolved == null) throw unsupported();
+        return resolved;
+    }
+
+    private Priority resolveSourcePriority(AgentDraftContext context) {
+        Priority current = null;
+        for (TurnEntry turn : context.timelineTurns()) {
+            String t = identityEvidenceText(turn.text() == null ? "" : turn.text());
+            boolean urgent = URGENT_PRIORITY.matcher(t).find();
+            boolean high = HIGH_PRIORITY.matcher(t).find();
+            boolean low = LOW_PRIORITY.matcher(t).find();
+            int count = (urgent ? 1 : 0) + (high ? 1 : 0) + (low ? 1 : 0);
+            if (count > 1) throw invalid();
+            if (count == 0) continue;
+            Priority found = urgent ? Priority.URGENT : (high ? Priority.HIGH : Priority.LOW);
+            if (current == null || AgentDraftContext.hasCorrectionCue(turn.text()) || current == found) {
+                current = found;
+            } else {
+                throw invalid();
+            }
+        }
+        return current == null ? Priority.NORMAL : current;
+    }
+
+    private void resolveGroundedDuration(AgentDraftContext context, Integer candidateMinutes) {
+        if (candidateMinutes == null || candidateMinutes < 1 || candidateMinutes > 1440) throw invalid();
+        Integer resolved = null;
+        for (TurnEntry turn : context.timelineTurns()) {
+            String t = turn.text();
+            if (t == null || t.isBlank()) continue;
+            Matcher m = DURATION_TEXT.matcher(t);
+            if (!m.find()) continue;
+            int found = Integer.parseInt(m.group(1));
+            if (m.find()) throw invalid();
+            if (resolved == null || AgentDraftContext.hasCorrectionCue(t) || resolved == found) {
+                resolved = found;
+            } else {
+                throw invalid();
+            }
+        }
+        if (resolved == null || resolved.intValue() != candidateMinutes.intValue()) throw invalid();
+    }
+
+    private BigDecimal resolveGroundedDecimal(
+            AgentDraftContext context,
+            Pattern tokenPattern,
+            boolean stripNumericMetadata,
+            boolean stripDuration,
+            boolean stripOnce,
+            boolean positive) {
+        BigDecimal resolved = null;
+        for (TurnEntry turn : context.timelineTurns()) {
+            String raw = turn.text();
+            if (raw == null || raw.isBlank()) continue;
+            String haystack = stripNumericMetadata
+                    ? stripNumericNoise(raw, turn.anchorAt(), stripDuration, stripOnce)
+                    : raw;
+            Matcher matcher = tokenPattern.matcher(haystack);
+            if (!matcher.find()) continue;
+            String captured = matcher.groupCount() >= 1 ? matcher.group(1) : matcher.group();
+            BigDecimal found = new BigDecimal(captured.replace(',', '.'));
+            if (matcher.find()) throw invalid();
+            if (resolved == null || AgentDraftContext.hasCorrectionCue(raw) || resolved.compareTo(found) == 0) {
+                resolved = found;
+            } else {
+                throw invalid();
+            }
+        }
+        if (resolved == null || positive && resolved.signum() <= 0) throw invalid();
+        return resolved;
+    }
+
+    private String stripForNumericEvidence(AgentDraftContext context) {
+        StringBuilder sb = new StringBuilder();
+        for (TurnEntry turn : context.timelineTurns()) {
+            if (turn.text() == null || turn.text().isBlank()) continue;
+            if (!sb.isEmpty()) sb.append('\n');
+            sb.append(stripNumericNoise(turn.text(), turn.anchorAt(), false, false));
+        }
+        return sb.toString();
+    }
+
+    private String stripNumericNoise(String turnText, LocalDateTime anchorAt, boolean stripDuration, boolean stripOnce) {
+        String evidence = AgentRelativeTimeParser.stripDateTimeMentions(turnText, anchorAt);
+        evidence = UUID_TEXT.matcher(evidence).replaceAll(" ");
+        evidence = ISO_DATE.matcher(VIETNAMESE_DATE.matcher(evidence).replaceAll(" ")).replaceAll(" ");
+        evidence = TIME_TEXT.matcher(evidence).replaceAll(" ");
+        if (stripDuration) {
+            evidence = DURATION_TEXT.matcher(evidence).replaceAll(" ");
+        }
+        if (stripOnce) {
+            evidence = ONCE_INTENT.matcher(evidence).replaceAll(" ");
+        }
+        return evidence;
     }
 
     private String typedText(JsonNode body, String field, int limit, boolean required) {
@@ -619,26 +869,6 @@ public class AgentDraftSourcePolicy {
     static String identityEvidenceText(String source) {
         String withoutSchedules = VIETNAMESE.matcher(ISO.matcher(source).replaceAll(" ")).replaceAll(" ");
         return VIETNAMESE_DATE.matcher(ISO_DATE.matcher(withoutSchedules).replaceAll(" ")).replaceAll(" ");
-    }
-
-    private Priority sourcePriority(String userText) {
-        String text = identityEvidenceText(userText);
-        boolean urgent = URGENT_PRIORITY.matcher(text).find();
-        boolean high = HIGH_PRIORITY.matcher(text).find();
-        boolean low = LOW_PRIORITY.matcher(text).find();
-        if ((urgent ? 1 : 0) + (high ? 1 : 0) + (low ? 1 : 0) > 1) throw invalid();
-        if (urgent) return Priority.URGENT;
-        if (high) return Priority.HIGH;
-        if (low) return Priority.LOW;
-        return Priority.NORMAL;
-    }
-
-    private void collect(Matcher matcher, List<LocalDateTime> dates, boolean vietnamese) {
-        while (matcher.find()) {
-            dates.add(vietnamese
-                    ? LocalDateTime.parse(matcher.group(1) + " " + matcher.group(2), VIETNAMESE_FORMAT)
-                    : LocalDateTime.parse(matcher.group(1) + "T" + matcher.group(2), DateTimeFormatter.ISO_LOCAL_DATE_TIME));
-        }
     }
 
     private static Rejected invalid() {

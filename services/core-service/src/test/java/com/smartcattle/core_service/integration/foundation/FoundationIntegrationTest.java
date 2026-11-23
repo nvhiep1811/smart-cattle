@@ -103,9 +103,14 @@ class FoundationIntegrationTest {
     @Test void duplicateAndMalformedRegistrationUseConsistentErrors() throws Exception {
         JsonNode auth = onboard();
         String body = json.writeValueAsString(Map.of("username", auth.path("user").path("username").asText(),
-                "email", auth.path("user").path("email").asText(), "password", "StrongPass!123", "farmName", "Duplicate"));
+                "email", auth.path("user").path("email").asText(), "password", "StrongPass!123", "farmName", "Duplicate", "acceptedTerms", true));
         mvc.perform(post("/onboarding/farms").contentType("application/json").content(body))
-                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("USERNAME_ALREADY_EXISTS"));
+                .andExpect(status().isAccepted()).andExpect(jsonPath("$.code").value("EMAIL_VERIFICATION_REQUIRED"))
+                .andExpect(jsonPath("$.data.status").value("EMAIL_VERIFICATION_REQUIRED"));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE username=?", Integer.class,
+                auth.path("user").path("username").asText())).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_registration_drafts WHERE username=?", Integer.class,
+                auth.path("user").path("username").asText())).isZero();
         mvc.perform(post("/onboarding/farms").contentType("application/json").content("{\"farmName\":\"\"}"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INPUT"));
     }

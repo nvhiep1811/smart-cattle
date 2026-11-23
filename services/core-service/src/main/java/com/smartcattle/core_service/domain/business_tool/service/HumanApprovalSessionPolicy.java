@@ -4,6 +4,9 @@ import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.config.properties.HumanApprovalProperties;
 import com.smartcattle.core_service.domain.auth.entity.User;
+import com.smartcattle.core_service.domain.auth.api.AuthenticatedSessionOrigins;
+import com.smartcattle.core_service.domain.auth.dto.AuthenticatedIdentity;
+import com.smartcattle.core_service.domain.farm.api.MembershipSessionAccess;
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
 import com.smartcattle.core_service.domain.business_tool.spi.HumanApprovalSessionConstraint;
 import java.net.URI;
@@ -24,19 +27,26 @@ public class HumanApprovalSessionPolicy {
     private final UserRepository users;
     private final HumanApprovalProperties properties;
     private final ObjectProvider<HumanApprovalSessionConstraint> constraints;
+    private final AuthenticatedSessionOrigins origins;
+    private final MembershipSessionAccess memberships;
 
     public User require(Authentication authentication) {
         if (authentication == null || !authentication.isAuthenticated() || !(authentication.getPrincipal() instanceof UserDetails)
                 || authentication.getAuthorities().stream().noneMatch(authority -> HumanApprovalAuthenticationProvider.AUTHORITY.equals(authority.getAuthority())
-                    || "MCP_BROWSER".equals(authority.getAuthority()))
-                || !(authentication.getDetails() instanceof String version) || !version.matches("0|[1-9][0-9]{0,18}")) throw denied();
+                    || "MCP_BROWSER".equals(authority.getAuthority()))) throw denied();
         try {
             UUID id = UUID.fromString(authentication.getName());
             if (!id.toString().equals(authentication.getName())) throw denied();
+            var identity = AuthenticatedIdentity.fromSessionDetails(id, authentication.getDetails());
             User user = users.findById(id).orElseThrow(this::denied);
-            if (!user.isEnabled() || !user.isEmailVerified() || user.getTokenVersion() != Long.parseLong(version)) throw denied();
+            if (!user.isEnabled() || !user.isEmailVerified() || user.getTokenVersion() != identity.tokenVersion()) throw denied();
             return user;
         } catch (IllegalArgumentException malformed) { throw denied(); }
+    }
+    public User requireFarm(Authentication authentication, UUID farm) {
+        User user = require(authentication);
+        memberships.require(farm, origins.from(authentication));
+        return user;
     }
     public Duration ttl() {
         var constraint = constraints.getIfAvailable();

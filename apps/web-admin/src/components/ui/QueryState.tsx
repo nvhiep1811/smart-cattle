@@ -1,5 +1,7 @@
+import { useLingui } from '@lingui/react/macro';
 import React from 'react';
 import { AlertTriangle } from 'lucide-react';
+import { errorMessage as apiErrorText } from '@smartcattle/i18n';
 import { ApiError } from '@/api/http';
 import { Button } from './Button';
 import { EmptyState } from './EmptyState';
@@ -9,21 +11,15 @@ interface QueryStateProps {
   error: unknown;
   isEmpty?: boolean;
   onRetry?: () => void;
-  empty?: { title: string; description?: string };
+  empty?: { title: string; description?: string; action?: React.ReactNode };
   /** Skeleton to show while loading; defaults to three grey bars. */
   skeleton?: React.ReactNode;
   children: React.ReactNode;
 }
 
-const errorMessage = (error: unknown) => {
-  if (error instanceof ApiError) {
-    if (error.status === 401) return 'Phiên đăng nhập đã hết hạn. Đăng nhập lại để tiếp tục.';
-    if (error.status === 403) return 'Tài khoản không có quyền xem dữ liệu này.';
-    if (error.status === 404) return 'Không tìm thấy dữ liệu.';
-    if (error.status === 429) return 'Thao tác quá nhanh. Đợi một chút rồi thử lại.';
-  }
-  return 'Không tải được dữ liệu. Kiểm tra kết nối hoặc trạng thái Core API rồi thử lại.';
-};
+// A Core error reads by its code; anything else (network down, CORS) is a connection problem.
+const errorMessage = (error: unknown) =>
+  error instanceof ApiError ? apiErrorText(error.code, error.status) : apiErrorText(null, 0);
 
 /** Every data block renders the same four states: loading, error, empty, data. */
 export const QueryState: React.FC<QueryStateProps> = ({
@@ -35,10 +31,11 @@ export const QueryState: React.FC<QueryStateProps> = ({
   skeleton,
   children,
 }) => {
+  const { t } = useLingui();
   if (isLoading) {
     return (
       skeleton ?? (
-        <div aria-busy="true" aria-label="Đang tải" className="flex flex-col gap-3">
+        <div aria-busy="true" aria-label={t`Đang tải`} className="flex flex-col gap-3">
           {[0, 1, 2].map((i) => (
             <div key={i} className="h-12 rounded-2xl bg-surface-sunken animate-pulse" />
           ))}
@@ -60,13 +57,14 @@ export const QueryState: React.FC<QueryStateProps> = ({
           <span className="text-sm leading-5 text-ink">{errorMessage(error)}</span>
           {onRetry && (
             <Button variant="secondary" size="sm" onClick={onRetry} className="self-start">
-              Thử lại
+              {t`Thử lại`}
             </Button>
           )}
         </div>
       </div>
     );
   }
-  if (isEmpty && empty) return <EmptyState title={empty.title} description={empty.description} />;
+  if (isEmpty && empty)
+    return <EmptyState title={empty.title} description={empty.description} action={empty.action} />;
   return <>{children}</>;
 };

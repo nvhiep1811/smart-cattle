@@ -406,8 +406,10 @@ class EmailTemplateRendererTest {
                 Map.entry(EmailTemplate.PASSWORD_RESET, Map.of("token", "abc", "actionUrl", "https://smartcattle.test/reset#token=abc")),
                 Map.entry(EmailTemplate.PASSWORD_RESET_NOTICE, Map.of("supportUrl", "https://smartcattle.test/support")),
                 Map.entry(EmailTemplate.FARM_EMAIL_VERIFICATION, Map.of("actionUrl", "https://smartcattle.test/verify#token=abc")),
+                Map.entry(EmailTemplate.ACCOUNT_EMAIL_VERIFICATION, Map.of("actionUrl", "https://smartcattle.test/verify-account#token=abc")),
                 Map.entry(EmailTemplate.SECURITY_EVENT_NOTICE, Map.of("event", "PASSKEY_ADDED", "supportUrl", "https://smartcattle.test/support")),
                 Map.entry(EmailTemplate.WORKER_INVITATION, Map.of("farmName", "Farm A", "actionUrl", "https://smartcattle.test/accept#token=abc")),
+                Map.entry(EmailTemplate.MEMBERSHIP_INVITATION, Map.of("farmName", "Farm A", "actionUrl", "https://smartcattle.test/membership-invitation#token=abc")),
                 Map.entry(EmailTemplate.PAYMENT_RECEIPT, Map.of("planName", "Plus", "amount", "100000", "currency", "VND", "reference", "R1", "appliedAt", "2026-09-29", "effectiveAt", "2026-10-01")),
                 Map.entry(EmailTemplate.SUBSCRIPTION_CANCELLATION_SCHEDULED, Map.of("planName", "Plus", "effectiveAt", "2026-10-01")),
                 Map.entry(EmailTemplate.SUBSCRIPTION_LIFECYCLE_RESOLVED, Map.of("status", "APPLIED", "planName", "Plus", "effectiveAt", "2026-10-01")),
@@ -415,14 +417,15 @@ class EmailTemplateRendererTest {
                 Map.entry(EmailTemplate.SUPPORT_TICKET_RECEIPT, Map.of("ticketId", "T1", "ticketUrl", "https://smartcattle.test/support/T1")),
                 Map.entry(EmailTemplate.SUPPORT_TICKET_PLATFORM_NOTICE, Map.of("ticketId", "T1", "ticketUrl", "https://smartcattle.test/support/T1")),
                 Map.entry(EmailTemplate.SUPPORT_TICKET_UPDATE, Map.of("ticketId", "T1", "status", "CLOSED", "ticketUrl", "https://smartcattle.test/support/T1")),
-                Map.entry(EmailTemplate.VACCINATION_REVIEW_NOTICE, Map.of("sessionId", "S1"))
+                Map.entry(EmailTemplate.VACCINATION_REVIEW_NOTICE, Map.of("sessionId", "S1")),
+                Map.entry(EmailTemplate.FARM_NOTIFICATION, Map.of("actionUrl", "https://smartcattle.test/notifications/event"))
         );
         for (EmailTemplate template : EmailTemplate.values()) {
             for (Locale locale : new Locale[] {Locale.forLanguageTag("vi"), Locale.ENGLISH}) {
                 Map<String, String> plain = new HashMap<>(values.get(template));
                 Map<String, String> secrets = new HashMap<>();
                 for (String name : new String[] {"token", "actionUrl"}) {
-                    if (plain.containsKey(name)) secrets.put(name, plain.remove(name));
+                    if (plain.containsKey(name) && template != EmailTemplate.FARM_NOTIFICATION) secrets.put(name, plain.remove(name));
                 }
                 EmailMessage message = renderer.render(new EmailTemplateRequest(template, "owner@example.test", locale,
                         plain, secrets, null));

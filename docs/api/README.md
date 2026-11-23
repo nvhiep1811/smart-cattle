@@ -1,5 +1,29 @@
 # Hướng dẫn bàn giao API cho Web/Mobile
 
+[Lịch sử giao dịch thanh toán Owner](payment-history-handoff.md) và
+[OpenAPI riêng](openapi-payment-history-v1.yaml): timeline chỉ đọc theo trại,
+từng provider event/hoàn tiền đã ghi nhận/biến động credit tách biệt; không cộng gộp cash với credit.
+
+[Đối soát và ghi nhận hoàn tiền theo giao dịch](payment-event-resolution-handoff.md),
+[OpenAPI operator](openapi-payment-event-resolution-v1.yaml): SUPER_ADMIN kiểm lại chứng cứ,
+áp dụng khoản đủ điều kiện hoặc ghi nhận hoàn thủ công; API không tự chuyển tiền.
+
+[Bàn giao thông báo đa kênh](notification-delivery-handoff.md) và [runbook](../operations/notification-delivery.md):
+sự kiện/kênh độc lập cho bảy nhóm nghiệp vụ; [registry thiết bị](openapi-notification-delivery-v1.yaml)
+có đăng ký/chuyển tài khoản và phục hồi secret, mặc định tắt; chưa nghiệm thu gửi push/email.
+Không diễn giải việc bật preference là đã có bảo đảm giao thông báo ra thiết bị/hộp thư.
+
+[Account → tạo trại và nhận việc đa trại](account-farm-onboarding-handoff.md):
+đăng ký tài khoản riêng, một suất Free bền vững, pending paid/read-only,
+lời mời EMAIL/CODE cho account hiện hữu và thu hồi phiên trong phạm vi từng trại.
+Luồng mới mặc định OFF, cần cutover được operator duyệt; không tự nâng Worker thành Owner.
+
+[Đo độ trễ preview chẩn đoán](diagnosis-performance-observability.md): timer từng chặng
+Core/AI/R2/DB, phân biệt request mới và replay; không đổi contract nghiệp vụ.
+
+[VI/EN phía BE](backend-i18n-handoff.md): chọn `Accept-Language`, phản hồi hệ thống
+Agent/draft, metadata thông báo mới và các trang MCP/phê duyệt; giữ nguyên lịch sử/replay.
+
 Tài liệu này là điểm bắt đầu khi tích hợp FE với Core API. [OpenAPI tổng hợp](openapi-core-v1.yaml) là mục lục máy đọc được cho các route ứng dụng đã triển khai trong Core Service; các Path Item theo miền được lưu ở những tệp OpenAPI lân cận và được tham chiếu bằng đường dẫn tương đối. Các endpoint framework như Swagger UI/OpenAPI và Actuator không thuộc contract ứng dụng này; API admin có kiểm soát quyền như attachment readiness vẫn được ghi trong contract. Nếu ghi chú nghiệp vụ và schema khác nhau, dùng request/response trong OpenAPI cùng ghi chú của miền tương ứng để xác định hành vi.
 
 [Checklist nghiệm thu Backend ↔ Web/Mobile](frontend-integration-acceptance.md)
@@ -192,6 +216,11 @@ Model hiện phân loại ảnh toàn bộ theo hai nhãn `HEALTHY` và `LSD`; c
 
 - AI Agent: [OpenAPI Agent](openapi-agent-v1.yaml), [phạm vi backend](phase3a-agent-contract.md), [tám action và checklist FE](uc11-agent-completion.md), [tư vấn dựa trên dữ liệu và danh mục](uc11-grounded-advice-handoff.md). Action routes tắt mặc định; đọc handoff để phân biệt checkpoint backend với nghiệm thu FE/mobile/provider.
 
+Nhánh đang phát triển về nâng gói có [contract báo giá/xác nhận bằng tín dụng](openapi-subscription-upgrades-v1.yaml),
+[contract xử lý khoản đã thu nhưng chưa áp dụng](openapi-paid-upgrade-resolution-v1.yaml)
+và [bàn giao nâng gói](subscription-upgrades-handoff.md). Mặc định tắt;
+chưa dùng làm căn cứ bật nâng gói có tiền mặt hoặc nghiệm thu toàn bộ luồng thương mại.
+
 ## Gate bàn giao và giới hạn đã biết
 
 Baseline kiểm chứng BE ngày 23/10/2026 nằm trong
@@ -209,6 +238,10 @@ AI Service có test và container smoke riêng, nhưng các kết quả đó kh�
 - [Queue telemetry contract](openapi-operations-health-v1.yaml): SUPER_ADMIN aggregate-only endpoint.
 - [Monitoring and approved retention](../operations/backend-operations-monitoring.md): 30-day email payload minimization; 90-day business replay window and `IDEMPOTENCY_REPLAY_EXPIRED` (409). FE must reconcile through read APIs, not silently resend with a new key.
 - [Production PostgreSQL roles](../operations/postgresql-roles.md): explicit existing-volume migration; no automatic reset.
+## Support flows
+
+- [Hai luồng hỗ trợ](support-flows-handoff.md): ticket có quy trình xử lý và hội thoại trao đổi; giữ quyền riêng, không tự đồng bộ hai luồng.
+
 # Worker → Owner delegated approval
 
 - [Contract](openapi-delegated-proposals-v1.yaml) — JWT source/read routes and separate native human forms.

@@ -8,17 +8,25 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
-    "fastapi[standard]>=0.141.1",
+    "fastapi>=0.141.1",
     "numpy>=2.5.1",
     "onnxruntime>=1.30.0",
-    "pillow>=12.3.0",
-    "pydantic-settings>=2.15.0",
+    "pillow>=13.0.0,<14",
     "python-multipart>=0.0.32",
+    "uvicorn>=0.52.1",
+]
+
+[dependency-groups]
+dev = ["watchfiles>=1.2.0"]
+test = [
+    "httpx2>=2,<3",
+    "ImageHash>=4.3,<5",
+    "scikit-learn>=1.4,<2",
 ]
 
 [project.scripts]
 ai-service = "ai_service.main:start"
 
 [build-system]
-requires = ["uv_build>=0.12.1,<0.13.0"]
+requires = ["uv_build>=0.13.6,<0.14.0"]
 build-backend = "uv_build"

@@ -23,6 +23,8 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -77,9 +79,9 @@ class CattleTwinIntegrationTest {
         assertThat(jdbc.queryForObject("select current_schema()", String.class)).isEqualTo("cattle_twin_verify");
         new TransactionTemplate(transactions).executeWithoutResult(tx -> {
             for (Actor a : owners) {
-                for (String t : List.of("diagnosis_records", "diagnosis_previews", "treatment_records", "medications",
+                for (String t : List.of("medication_doses", "work_task_specs", "clinical_record_changes", "diagnosis_records", "diagnosis_previews", "treatment_records", "medications",
                         "vaccination_records", "vaccination_targets", "vaccination_schedules", "care_schedules",
-                        "sale_plan_items", "sale_plans", "daily_feed_logs", "feed_types", "notifications",
+                        "sale_plan_items", "sale_plans", "daily_feed_logs", "feed_types", "notifications", "notification_deliveries", "notification_events",
                         "cattle_batch_memberships", "expense_records", "operations_audit_logs", "work_tasks", "health_records",
                         "cattle_command_receipts", "cattle_audit_logs", "growth_records", "cattle_movement_records",
                         "cattle_intake_records", "cattle", "barns", "production_batches", "farm_subscriptions", "farm_memberships")) {
@@ -207,6 +209,158 @@ class CattleTwinIntegrationTest {
     }
 
     @Test
+    void barnSlotsIgnoreVoidedHealthWhenSelectingLatestTemperatureAndWorstCase() throws Exception {
+        Actor a = owner();
+        String barn = pen(a, "Clinical slots");
+        String cow = cattle(a, "V-01", barn);
+        String active = health(a, cow, "2026-09-28T07:30:00", "Valid mild observation", "MILD", 38.5);
+        String voided = health(a, cow, "2026-09-29T07:30:00", "Mistaken severe fever", "SEVERE", 40.5);
+        voidClinical(a, "/health-records/" + voided);
+
+        JsonNode slot = read(a, "/barns/" + barn + "/slots").path("cattle").get(0);
+        assertThat(slot.path("latestHealth").path("id").asText()).isEqualTo(active);
+        assertThat(slot.path("latestHealth").path("severity").asText()).isEqualTo("MILD");
+        JsonNode index = slot.path("healthIndex");
+        assertThat(index.path("temperature").path("celsius").decimalValue()).isEqualByComparingTo("38.5");
+        assertThat(index.path("temperature").path("observedAt").asText()).isEqualTo("2026-09-28T07:30:00");
+        assertThat(index.path("cases").path("worst").asText()).isEqualTo("MILD");
+        assertThat(index.path("cases").path("symptoms").asText()).isEqualTo("Valid mild observation");
+        // Normal temperature: 25/25; mild case: 15/20; no other measured factors => 40/45.
+        assertThat(index.path("score").asInt()).isEqualTo(89);
+        assertThat(read(a, "/cattle/" + cow + "/twin").path("healthIndex")).isEqualTo(index);
+    }
+
+    @Test
+    void onlyVoidedClinicalDataProducesNoCurrentReadouts() throws Exception {
+        Actor a = owner();
+        String barn = pen(a, "Voided-only slots");
+        String cow = cattle(a, "V-02", barn);
+        String health = health(a, cow, "2026-09-29T07:30:00", "Mistaken severe fever", "SEVERE", 40.5);
+        String vaccine = call(as(post("/vaccination-records"), a), Map.of("cattleId", cow,
+                "vaccineName", "Mistaken dose", "dosage", "2 ml", "vaccinatedAt", "2026-09-29T08:00:00"), 201)
+                .path("id").asText();
+        voidClinical(a, "/health-records/" + health);
+        voidClinical(a, "/vaccination-records/" + vaccine);
+
+        JsonNode slot = read(a, "/barns/" + barn + "/slots").path("cattle").get(0);
+        assertThat(slot.path("latestHealth").isNull()).isTrue();
+        JsonNode index = slot.path("healthIndex");
+        assertThat(index.path("temperature").isNull()).isTrue();
+        assertThat(index.path("cases").path("worst").isNull()).isTrue();
+        assertThat(index.path("vaccination").isNull()).isTrue();
+        assertThat(index.path("score").asInt()).isEqualTo(100);
+
+        JsonNode twin = read(a, "/cattle/" + cow + "/twin");
+        assertThat(twin.path("healthIndex")).isEqualTo(index);
+        assertThat(twin.path("temperatures")).isEmpty();
+        assertThat(twin.path("cases")).isEmpty();
+        assertThat(twin.path("following").asBoolean()).isFalse();
+        assertThat(twin.path("vaccinations").path("given")).isEmpty();
+    }
+
+    @Test
+    void twinKeepsActiveClinicalHistoryWithoutVoidedCasesOrTemperatures() throws Exception {
+        Actor a = owner();
+        String barn = pen(a, "Historical observations");
+        String cow = cattle(a, "V-03", barn);
+        String active = health(a, cow, "2026-06-10T07:30:00", "Valid old observation", "MILD", 38.4);
+        String voided = health(a, cow, "2026-09-29T07:30:00", "Mistaken recent fever", "SEVERE", 40.5);
+        voidClinical(a, "/health-records/" + voided);
+
+        JsonNode twin = read(a, "/cattle/" + cow + "/twin");
+        assertThat(texts(twin.path("cases"), "id")).containsExactly(active);
+        assertThat(decimals(twin.path("temperatures"), "celsius")).containsExactly("38.4");
+        assertThat(twin.path("following").asBoolean()).isFalse();
+        assertThat(twin.path("healthIndex").path("temperature").isNull()).isTrue();
+        assertThat(twin.path("healthIndex").path("cases").path("worst").isNull()).isTrue();
+        // The latest valid observation remains visible even outside the score's 14-day window.
+        JsonNode slot = read(a, "/barns/" + barn + "/slots").path("cattle").get(0);
+        assertThat(slot.path("latestHealth").path("id").asText()).isEqualTo(active);
+    }
+
+    @Test
+    void twinKeepsOnlyActiveTreatmentsOnActiveCases() throws Exception {
+        Actor a = owner();
+        String cow = cattle(a, "V-04", pen(a, "Treatment observations"));
+        String first = health(a, cow, "2026-09-28T07:30:00", "First observation", "MILD", 38.4);
+        String second = health(a, cow, "2026-09-27T07:30:00", "Second observation", "MILD", 38.5);
+        treatment(a, cow, first, "Active first treatment", "2026-09-28T08:00:00");
+        String voided = treatment(a, cow, first, "Mistaken treatment", "2026-09-28T09:00:00");
+        treatment(a, cow, second, "Active second treatment", "2026-09-27T08:00:00");
+        voidClinical(a, "/treatment-records/" + voided);
+
+        JsonNode cases = read(a, "/cattle/" + cow + "/twin").path("cases");
+        assertThat(texts(cases, "id")).containsExactly(first, second);
+        assertThat(texts(cases.get(0).path("treatments"), "medicationName")).containsExactly("Active first treatment");
+        assertThat(texts(cases.get(1).path("treatments"), "medicationName")).containsExactly("Active second treatment");
+    }
+
+    @Test
+    void barnSlotsAndTwinUseLastActiveVaccinationWithoutChangingPendingPlans() throws Exception {
+        Actor a = owner();
+        String barn = pen(a, "Vaccination observations");
+        String cow = cattle(a, "V-05", barn);
+        call(as(post("/vaccination-records"), a), Map.of("cattleId", cow,
+                "vaccineName", "Valid historical dose", "dosage", "2 ml", "vaccinatedAt", "2026-06-10T08:00:00"), 201);
+        String voided = call(as(post("/vaccination-records"), a), Map.of("cattleId", cow,
+                "vaccineName", "Mistaken latest dose", "dosage", "2 ml", "vaccinatedAt", "2026-09-29T08:00:00"), 201)
+                .path("id").asText();
+        voidClinical(a, "/vaccination-records/" + voided);
+        UUID schedule = UUID.randomUUID();
+        jdbc.update("""
+                insert into vaccination_schedules(id,farm_id,target_scope,vaccine_name,prevented_disease,planned_dosage,scheduled_date,status,created_by)
+                values (?,?,'CATTLE','Pending next dose','LSD','2 ml','2026-10-08','PLANNED',?)""", schedule, a.farm(), a.user());
+        jdbc.update("insert into vaccination_targets(id,farm_id,schedule_id,cattle_id,selected,status) values (?,?,?,?::uuid,true,'PENDING')",
+                UUID.randomUUID(), a.farm(), schedule, cow);
+
+        JsonNode slot = read(a, "/barns/" + barn + "/slots").path("cattle").get(0);
+        JsonNode vaccination = slot.path("healthIndex").path("vaccination");
+        assertThat(vaccination.path("lastVaccine").asText()).isEqualTo("Valid historical dose");
+        assertThat(vaccination.path("lastVaccinatedAt").asText()).isEqualTo("2026-06-10T08:00:00");
+        assertThat(vaccination.path("nextVaccine").asText()).isEqualTo("Pending next dose");
+        assertThat(vaccination.path("nextDate").asText()).isEqualTo("2026-10-08");
+        assertThat(vaccination.path("overdue").asInt()).isZero();
+
+        JsonNode vaccines = read(a, "/cattle/" + cow + "/twin").path("vaccinations");
+        assertThat(texts(vaccines.path("given"), "vaccineName")).containsExactly("Valid historical dose");
+        assertThat(texts(vaccines.path("due"), "vaccineName")).containsExactly("Pending next dose");
+    }
+
+    @Test
+    void anAcceptedVaccinationTaskCountsAsAShotNamedByItsVaccine() throws Exception {
+        Actor a = owner();
+        String barn = pen(a, "Vaccination by task");
+        String cow = cattle(a, "V-06", barn);
+        UUID member = jdbc.queryForObject("select id from farm_memberships where farm_id=? and user_id=?", UUID.class,
+                a.farm(), a.user());
+        UUID task = UUID.randomUUID();
+        jdbc.update("insert into work_tasks(id,farm_id,title,status,priority,progress_percent,created_by,assigned_membership_id,"
+                + "scheduled_at,due_at) values (?,?,'Tiêm phòng · V-06','COMPLETED','NORMAL',100,?,?,"
+                + "'2026-10-01T08:00'::timestamp,'2026-10-01T10:00'::timestamp)", task, a.farm(), a.user(), member);
+        jdbc.update("insert into work_task_specs(work_task_id,farm_id,task_type,review_level,review_state) "
+                + "values (?,?,'vacc','verify','SUBMITTED')", task, a.farm());
+        jdbc.update("insert into medication_doses(id,farm_id,cattle_id,work_task_id,source,medication_name,given_at,created_by) "
+                + "values (?,?,?::uuid,?,'VACCINE','Vắc xin LMLM','2026-10-01T09:00'::timestamp,?)",
+                UUID.randomUUID(), a.farm(), cow, task, a.user());
+
+        // Handed in, not yet accepted: not a shot given.
+        JsonNode waiting = read(a, "/barns/" + barn + "/slots").path("cattle").get(0).path("healthIndex");
+        assertThat(waiting.path("vaccination").isNull()).isTrue();
+        assertThat(read(a, "/cattle/" + cow + "/twin").path("vaccinations").path("given")).isEmpty();
+
+        jdbc.update("update work_task_specs set review_state='ACCEPTED' where farm_id=? and work_task_id=?", a.farm(), task);
+        JsonNode index = read(a, "/barns/" + barn + "/slots").path("cattle").get(0).path("healthIndex");
+        assertThat(index.path("vaccination").path("lastVaccine").asText()).isEqualTo("Vắc xin LMLM");
+        assertThat(index.path("vaccination").path("lastVaccinatedAt").asText()).isEqualTo("2026-10-01T09:00:00");
+        JsonNode factor = null;
+        for (JsonNode f : index.path("factors")) if ("VACCINATION".equals(f.path("kind").asText())) factor = f;
+        assertThat(factor).isNotNull();
+        assertThat(factor.path("points").asInt()).isEqualTo(15);
+        assertThat(texts(read(a, "/cattle/" + cow + "/twin").path("vaccinations").path("given"), "vaccineName"))
+                .containsExactly("Vắc xin LMLM");
+    }
+
+    @Test
     void workersReadAndMarkTheirScansWhileOtherFarmsSeeNothing() throws Exception {
         Actor a = owner();
         Actor w = worker(a);
@@ -239,9 +393,96 @@ class CattleTwinIntegrationTest {
         assertThat(response.getContentType()).isEqualTo("image/jpeg");
         assertThat(response.getHeader("Cache-Control")).isEqualTo("no-store");
         assertThat(response.getContentAsByteArray()).isEqualTo(jpeg(key(a, id)));
+        // A thumbnail (long edge 160 or 480) goes the same private way; a photo it cannot shrink is served as it is.
+        var thumb = mvc.perform(as(get("/diagnoses/" + id + "/image").param("w", "160"), w)).andExpect(status().isOk())
+                .andReturn().getResponse();
+        assertThat(thumb.getHeader("Cache-Control")).isEqualTo("no-store");
+        assertThat(thumb.getHeader("X-Content-Type-Options")).isEqualTo("nosniff");
+        assertThat(thumb.getContentAsByteArray()).isEqualTo(jpeg(key(a, id)));
+        mvc.perform(as(get("/diagnoses/" + id + "/image").param("w", "999"), w)).andExpect(status().isBadRequest());
+        Actor foreign = owner();
+        mvc.perform(as(get("/diagnoses/" + id + "/image").param("w", "160"), foreign)).andExpect(status().isForbidden());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"true,false", "false,true", "true,true"})
+    void feedTotalsDistinguishKnownUnknownAndMixedUnits(boolean known, boolean unknown) throws Exception {
+        Actor a = owner();
+        String barn = pen(a, "Feed completeness");
+        String cow = cattle(a, "FEED-01", barn);
+        cattle(a, "FEED-02", barn);
+        UUID feed = UUID.randomUUID();
+        jdbc.update("insert into feed_types(id,farm_id,name,unit,reference_price,status) values (?,?,'Hay','kg',2000,'ACTIVE')",
+                feed, a.farm());
+        if (known) feedLog(a, barn, feed, "2026-09-30T07:00:00", 44, false);
+        if (unknown) unknownFeedLog(a, barn, feed, "2026-09-30T08:00:00", false);
+        // Neither voided logs, other barns/farms nor dates outside [24th, 30th] affect completeness.
+        unknownFeedLog(a, barn, feed, "2026-09-29T08:00:00", true);
+        unknownFeedLog(a, barn, feed, "2026-09-23T23:59:59", false);
+        unknownFeedLog(a, barn, feed, "2026-10-01T00:00:00", false);
+        unknownFeedLog(a, pen(a, "Other barn"), feed, "2026-09-30T08:00:00", false);
+        Actor foreign = owner();
+        UUID foreignFeed = UUID.randomUUID();
+        jdbc.update("insert into feed_types(id,farm_id,name,unit,reference_price,status) values (?,?,'Hay','bao',2000,'ACTIVE')",
+                foreignFeed, foreign.farm());
+        unknownFeedLog(foreign, pen(foreign, "Foreign barn"), foreignFeed, "2026-09-30T08:00:00", false);
+
+        JsonNode result = read(a, "/cattle/" + cow + "/twin").path("feed");
+        assertThat(result.path("headcount").asInt()).isEqualTo(2);
+        assertThat(result.path("days")).hasSize(7);
+        assertThat(result.path("complete").isBoolean()).isTrue();
+        assertThat(result.path("complete").asBoolean()).isEqualTo(!unknown);
+        JsonNode today = result.path("days").get(6);
+        assertThat(today.path("complete").isBoolean()).isTrue();
+        assertThat(today.path("complete").asBoolean()).isEqualTo(!unknown);
+        if (unknown) {
+            assertThat(today.path("kgPerHead").isNull()).isTrue();
+            assertThat(result.path("averageKgPerHead").isNull()).isTrue();
+        } else {
+            assertThat(today.path("kgPerHead").decimalValue()).isEqualByComparingTo("22");
+            assertThat(result.path("averageKgPerHead").decimalValue()).isEqualByComparingTo("3.14");
+        }
+        JsonNode yesterday = result.path("days").get(5);
+        assertThat(yesterday.path("kgPerHead").decimalValue()).isEqualByComparingTo("0");
+        assertThat(yesterday.path("complete").asBoolean()).isTrue();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"2026-01-01,12,20", "2026-05-31,3,7"})
+    void twinAgesBackdatedIntakeFromTheEstimatedBirthDate(String entry, int estimate, int expected) throws Exception {
+        Actor a = owner();
+        JsonNode created = call(as(post("/cattle"), a), Map.of("code", "AGE-01", "breed", "Brahman", "sex", "MALE",
+                "estimatedAgeMonths", estimate, "source", "Purchased", "entryDate", entry, "purchasePrice", 1000,
+                "initialWeightKg", 200, "initialHealthStatus", "HEALTHY"), 201);
+
+        JsonNode twin = read(a, "/cattle/" + created.path("id").asText() + "/twin");
+
+        assertThat(twin.path("ageMonths").asInt()).isEqualTo(expected);
+        assertThat(twin.path("intake").path("entryDate").asText()).isEqualTo(entry);
+    }
+
+    void unknownFeedLog(Actor a, String barn, UUID feed, String at, boolean voided) {
+        jdbc.update("""
+                insert into daily_feed_logs(id,farm_id,barn_id,feed_type_id,fed_at,quantity,unit,unit_price,quantity_kg,cost_amount,
+                  status,void_reason,voided_by,voided_at,created_by)
+                values (?,?,?::uuid,?,?::timestamp,2,'bao',2000,null,4000,?,?,?,?,?)""",
+                UUID.randomUUID(), a.farm(), barn, feed, at, voided ? "VOIDED" : "ACTIVE",
+                voided ? "Fixture entered in error" : null, voided ? a.user() : null,
+                voided ? java.sql.Timestamp.from(Instant.now()) : null, a.user());
     }
 
     // ---------------------------------------------------------------- helpers
+
+    void voidClinical(Actor a, String route) throws Exception {
+        call(as(post(route + "/void"), a), Map.of("expectedVersion", 0, "reason", "Fixture entered in error"), 200);
+        assertThat(read(a, route).path("recordStatus").asText()).isEqualTo("VOIDED");
+        assertThat(read(a, route + "/corrections").path("items")).hasSize(1);
+    }
+
+    String treatment(Actor a, String cattle, String health, String description, String startedAt) throws Exception {
+        return call(as(post("/treatment-records"), a), Map.of("cattleId", cattle, "healthRecordId", health,
+                "conditionDescription", description, "dosage", "Recorded dose", "startedAt", startedAt), 201).path("id").asText();
+    }
 
     static byte[] jpeg(String key) {
         byte[] name = key.getBytes(StandardCharsets.UTF_8);

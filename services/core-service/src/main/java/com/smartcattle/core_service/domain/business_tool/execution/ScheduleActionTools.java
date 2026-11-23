@@ -2,10 +2,8 @@ package com.smartcattle.core_service.domain.business_tool.execution;
 
 import com.smartcattle.core_service.domain.business_tool.api.ValidatedAction;
 
-import com.smartcattle.core_service.domain.business_tool.execution.BusinessActionRegistry;
 
 import com.smartcattle.core_service.domain.business_tool.api.BusinessActionCommand;
-import com.smartcattle.core_service.domain.business_tool.api.BusinessActionPayloads;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
@@ -38,6 +36,10 @@ import java.util.HashSet;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
+import com.smartcattle.core_service.domain.business_tool.api.FeedingInCarePlan;
+import com.smartcattle.core_service.domain.catalog.api.CatalogLookup;
+import com.smartcattle.core_service.domain.catalog.dto.CatalogDtos.BatchResponse;
+import com.smartcattle.core_service.domain.operations.careplan.CarePlanService;
 
 @Component("agentScheduleActionTools")
 @RequiredArgsConstructor
@@ -51,6 +53,8 @@ public class ScheduleActionTools {
     private final OperationsClock clock;
     private final JsonMapper json;
     private final WorkTimeService times;
+    private final CarePlanService carePlans;
+    private final CatalogLookup catalog;
 
     ValidatedAction validateWork(UUID farmId, CreateRequest request) {
         CreateRequest canonical = workDecoder.create(json.readTree(json.writeValueAsString(request)));
@@ -87,6 +91,11 @@ public class ScheduleActionTools {
         OperationsPolicy.valid(request.frequency() != Frequency.ONCE
                 || request.startDate().equals(request.endDate()), "ONCE requires equal start/end date");
         policy.scope(farmId, request.barnId(), request.productionBatchId(), false);
+        // A lot on its care calendar (Lịch lô) is fed by it: a second schedule here would feed it twice.
+        UUID lot = request.productionBatchId() != null ? request.productionBatchId()
+                : catalog.runningLot(farmId, request.barnId()).map(BatchResponse::id).orElse(null);
+        if (lot != null && carePlans.plans(farmId).stream().anyMatch(p -> lot.equals(p.productionBatchId())))
+            throw new FeedingInCarePlan();
         FeedType type = feedService.getType(farmId, request.feedTypeId());
         OperationsPolicy.available(type.status() == FeedStatus.ACTIVE, "Feed type inactive");
         policy.assignee(farmId, request.assignedMembershipId());

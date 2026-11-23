@@ -19,13 +19,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class AgentHistoryService {
-    /** Same split as AgentActionProposalService.requireToolRole. */
-    private static final Set<String> MEMBER_TOOLS = Set.of("feeding_log.create", "care_record.create",
-            "vaccination_record.create", "growth_record.create");
-    private static final Set<String> OWNER_TOOLS = Set.of("care_schedule.create", "feeding_schedule.create",
-            "vaccination_schedule.create", "work_task.create", "sale_plan.create", "cattle_movement.create",
-            "feeding_log.create", "care_record.create", "vaccination_record.create", "growth_record.create");
-
     private final TenantAccessPolicy access;
     private final ProposalRepository proposals;
     private final AgentActionProposalService proposalService;
@@ -37,7 +30,7 @@ public class AgentHistoryService {
         PageResponse.validate(page, size);
         var membership = requireFarm(farmId);
         UUID actor = membership.getUser().getId();
-        Set<String> tools = membership.getFarmRole() == FarmRole.FARM_OWNER ? OWNER_TOOLS : MEMBER_TOOLS;
+        Set<String> tools = AgentProposalToolRoles.toolsFor(membership.getFarmRole() == FarmRole.FARM_OWNER);
         String filter = status == null ? null : status.name();
         var rows = proposals.listOwned(farmId, actor, tools, conversationId, filter, page, size).stream()
                 .map(row -> new ProposalSummary(proposalService.response(row.proposal()), row.createdAt(), row.decidedAt()))

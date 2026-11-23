@@ -27,7 +27,9 @@ export const Button: React.FC<ButtonProps> = ({
       {...rest}
     >
       {icon}
-      {children != null && <span>{children}</span>}
+      {children != null && (
+        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">{children}</span>
+      )}
     </button>
   );
 };

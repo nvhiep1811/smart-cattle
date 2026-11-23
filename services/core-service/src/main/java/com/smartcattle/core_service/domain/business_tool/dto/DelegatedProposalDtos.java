@@ -1,12 +1,11 @@
 package com.smartcattle.core_service.domain.business_tool.dto;
 
-import com.smartcattle.core_service.domain.business_tool.api.ProposalDrafts;
 
-import com.smartcattle.core_service.domain.business_tool.proposal.ProposalRepository;
 
 import com.smartcattle.core_service.domain.business_tool.api.BusinessActionCommand;
 import com.smartcattle.core_service.domain.business_tool.api.ProposalDrafts.Kind;
 import com.smartcattle.core_service.domain.business_tool.api.ProposalSnapshot;
+import com.smartcattle.core_service.domain.auth.api.AuthenticationOrigin;
 import java.time.Instant;
 import java.util.UUID;
 import tools.jackson.databind.JsonNode;
@@ -41,7 +40,11 @@ public final class DelegatedProposalDtos {
                                    BusinessActionCommand command, String fingerprint) { }
     public record Stored(ProposalSnapshot proposal, RequesterSnapshot requester, OwnerSnapshot approver,
                          Decision decision, UUID decisionActorId) { }
-    public record AuthorizedDecision(Stored stored, OwnerSnapshot owner) { }
+    public record AuthorizedDecision(Stored stored, OwnerSnapshot owner, AuthenticationOrigin authenticationOrigin) {
+        public AuthorizedDecision(Stored stored, OwnerSnapshot owner) {
+            this(stored, owner, new AuthenticationOrigin(owner.userId(), owner.tokenVersion(), 0));
+        }
+    }
     public record Filter(String status, int page, int size) { }
     public record Reader(UUID userId, boolean owner) { }
     public record DraftResponse(Kind kind, String message, View proposal) { }

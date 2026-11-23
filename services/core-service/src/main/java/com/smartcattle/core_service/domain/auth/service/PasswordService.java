@@ -30,7 +30,4 @@ public class PasswordService {
         return passwordEncoder.matches(rawPassword, encodedPassword);
     }
 
-    public PasswordEncoder getPasswordEncoder() {
-        return passwordEncoder;
-    }
 }

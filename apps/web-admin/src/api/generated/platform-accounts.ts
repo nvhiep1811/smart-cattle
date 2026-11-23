@@ -38,6 +38,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/admin/users/{id}/farms': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The farms an account belongs to (SUPER_ADMIN only)
+     * @description Every membership of the account, owners first then by join time, with the farm's identity, place and state, the account's role and membership state, and the farm's current plan (planName null without an ACTIVE subscription). Platform metadata only, no farm business data.
+     */
+    get: operations['listPlatformAccountFarms'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/admin/users/{id}/status': {
     parameters: {
       query?: never;
@@ -63,6 +83,16 @@ export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
     Account: {
+      /**
+       * Format: int64
+       * @description ACTIVE memberships as FARM_OWNER.
+       */
+      ownedFarms: number;
+      /**
+       * Format: int64
+       * @description ACTIVE memberships as FIELD_WORKER.
+       */
+      workerFarms: number;
       /** Format: uuid */
       id: string;
       username: string;
@@ -76,6 +106,27 @@ export interface components {
       version: number;
       /** Format: date-time */
       createdAt: string;
+    };
+    AccountFarm: {
+      /** Format: uuid */
+      farmId: string;
+      farmName: string;
+      /** @enum {string} */
+      farmStatus: 'ACTIVE' | 'SUSPENDED' | 'CLOSED';
+      provinceName: string | null;
+      countryCode: string | null;
+      /** @enum {string} */
+      role: 'FARM_OWNER' | 'FIELD_WORKER';
+      /** @description Membership state, e.g. ACTIVE, DISABLED, LEFT. */
+      membershipStatus: string;
+      /** Format: date-time */
+      joinedAt: string;
+      /** @description Plan of the farm's ACTIVE subscription; null without one. */
+      planName: string | null;
+      /** @description The plan's price is above zero. */
+      planPaid: boolean;
+      /** Format: date-time */
+      subscriptionExpiresAt: string | null;
     };
     ApiResponse: {
       success: boolean;
@@ -195,6 +246,45 @@ export interface operations {
     requestBody?: never;
     responses: {
       200: components['responses']['AccountSuccess'];
+      401: components['responses']['Unauthorized'];
+      /** @description SUPER_ADMIN required */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description USER_NOT_FOUND */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  listPlatformAccountFarms: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: components['parameters']['AccountId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The account's farms */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['AccountFarm'][];
+          };
+        };
+      };
       401: components['responses']['Unauthorized'];
       /** @description SUPER_ADMIN required */
       403: {

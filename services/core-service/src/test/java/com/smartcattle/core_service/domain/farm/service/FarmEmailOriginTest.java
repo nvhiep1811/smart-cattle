@@ -5,6 +5,7 @@ import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.auth.api.AuthRegistrationAccounts;
+import com.smartcattle.core_service.domain.auth.api.RegistrationEmailThrottle;
 import com.smartcattle.core_service.domain.auth.api.AuthWorkerAccounts;
 import com.smartcattle.core_service.domain.auth.api.VerifiedAccountSessions;
 import com.smartcattle.core_service.domain.auth.entity.User;
@@ -18,7 +19,9 @@ import com.smartcattle.core_service.domain.farm.repository.FarmRepository;
 import com.smartcattle.core_service.domain.farm.repository.FarmWorkerAuditRepository;
 import com.smartcattle.core_service.domain.farm.repository.FarmWorkerInvitationRepository;
 import com.smartcattle.core_service.domain.farm.spi.FarmSubscriptionEnrollment;
+import com.smartcattle.core_service.domain.farm.spi.FarmFreeEligibility;
 import com.smartcattle.core_service.domain.farm.spi.WorkerCapacity;
+import com.smartcattle.core_service.domain.farm.spi.FarmSubscriptionAccess;
 import com.smartcattle.core_service.domain.geo.policy.CountryCodePolicy;
 import com.smartcattle.core_service.domain.geo.service.ProvinceService;
 import com.smartcattle.core_service.integration.email.EmailOutboxService;
@@ -100,15 +103,17 @@ class FarmEmailOriginTest {
     }
 
     private FarmEmailVerificationService verification(String origin) {
+        when(drafts.insert(any(Draft.class))).thenReturn(true);
         return new FarmEmailVerificationService(drafts, accounts, mock(FarmRepository.class),
-                mock(FarmMembershipRepository.class), mock(FarmSubscriptionEnrollment.class), countries,
-                mock(ProvinceService.class), mock(VerifiedAccountSessions.class), outbox, properties(origin));
+                mock(FarmMembershipRepository.class), mock(FarmSubscriptionEnrollment.class), mock(FarmFreeEligibility.class), countries,
+                mock(ProvinceService.class), mock(VerifiedAccountSessions.class), outbox, properties(origin),
+                mock(RegistrationEmailThrottle.class));
     }
 
     private FarmWorkerInvitationService invitation(String origin) {
         return new FarmWorkerInvitationService(invitations, mock(FarmMembershipRepository.class),
                 mock(AuthWorkerAccounts.class), mock(FarmCommandGuard.class), outbox, properties(origin),
-                mock(FarmWorkerAuditRepository.class), mock(WorkerCapacity.class));
+                mock(FarmWorkerAuditRepository.class), mock(WorkerCapacity.class), mock(FarmSubscriptionAccess.class));
     }
 
     private static EmailProperties properties(String origin) {
@@ -119,7 +124,7 @@ class FarmEmailOriginTest {
         Instant now = Instant.now();
         return new Draft(UUID.randomUUID(), "origin_owner", "owner@example.test", "fixture-hash", "Owner",
                 "Farm", null, "VN", null, "fixture-token-hash", now.plusSeconds(3600),
-                now.plusSeconds(86400), "fixture-old-email", now);
+                now.plusSeconds(86400), "fixture-old-email", now, null);
     }
 
     private static FarmMembership membership() {

@@ -48,7 +48,7 @@ class DiagnosisAssessmentRollingUpgradeIntegrationTest extends DiagnosisAssessme
             RESULT.predictedLabel(),RESULT.confidence(),RESULT.modelVersion(),RESULT.diseaseName(),
             RESULT.description(),RESULT.isHealthy(),RESULT.processingTimeMs(),RESULT.disclaimer()));
         JsonNode first=preview(key());
-        UUID id=UUID.fromString(first.path("id").asText());
+        UUID id=UUID.fromString(first.path("id").asString());
         oldWriter(id,first.path("result"));
         clearInvocations(vision);
         JsonNode saved=json.valueToTree(records.find(actor.farm(),id).orElseThrow().result().assessment());
@@ -60,7 +60,7 @@ class DiagnosisAssessmentRollingUpgradeIntegrationTest extends DiagnosisAssessme
 
     @Test void genuinelyOldPreviewStillCreatesNullAssessmentWithoutBackfill() throws Exception {
         JsonNode first=preview(key());
-        UUID id=UUID.fromString(first.path("id").asText());
+        UUID id=UUID.fromString(first.path("id").asString());
         jdbc.update("UPDATE diagnosis_previews SET result=result-'assessment' WHERE id=?",id);
         oldWriter(id,first.path("result"));
         assertThat(jdbc.queryForObject("SELECT assessment IS NULL FROM diagnosis_records WHERE id=?",Boolean.class,id)).isTrue();

@@ -23,5 +23,5 @@ public class Farm {
     @Column(nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
     @Version private long version;
-    public enum Status { ACTIVE, SUSPENDED, CLOSED }
+    public enum Status { ACTIVE, PENDING_ACTIVATION, SUSPENDED, CLOSED }
 }

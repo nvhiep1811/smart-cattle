@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.domain.support.service;
 
+import com.smartcattle.core_service.domain.auth.api.VerifiedMailboxes;
 import com.smartcattle.core_service.domain.support.repository.SupportTicketRepository;
 
 import com.smartcattle.core_service.integration.email.EmailOutboxService;
@@ -20,27 +21,17 @@ public class SupportTicketEmailPublisher {
     private final SupportTicketRepository tickets;
     private final EmailOutboxService outbox;
     private final EmailProperties properties;
+    private final VerifiedMailboxes mailboxes;
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void created(UUID ticketId) {
-        String recipient = tickets.findEligibleCreatorEmail(ticketId);
-        if (recipient != null) {
+        tickets.findEnabledCreatorId(ticketId).flatMap(mailboxes::current).ifPresent(recipient -> {
             enqueue("support-ticket:" + ticketId + ":receipt", EmailTemplate.SUPPORT_TICKET_RECEIPT,
                     recipient, Map.of("ticketId", ticketId.toString(), "ticketUrl", ticketUrl(ticketId)));
-        }
+        });
         if (!properties.supportTo().isBlank()) {
             enqueue("support-ticket:" + ticketId + ":platform", EmailTemplate.SUPPORT_TICKET_PLATFORM_NOTICE,
                     properties.supportTo(), Map.of("ticketId", ticketId.toString(), "ticketUrl", ticketUrl(ticketId)));
-        }
-    }
-
-    @Transactional(propagation = Propagation.MANDATORY)
-    public void adminUpdated(UUID ticketId, String eventKey, String status) {
-        String recipient = tickets.findEligibleCreatorEmail(ticketId);
-        if (recipient != null) {
-            enqueue("support-ticket:" + ticketId + ":update:" + eventKey, EmailTemplate.SUPPORT_TICKET_UPDATE,
-                    recipient, Map.of("ticketId", ticketId.toString(), "status", status,
-                            "ticketUrl", ticketUrl(ticketId)));
         }
     }
 

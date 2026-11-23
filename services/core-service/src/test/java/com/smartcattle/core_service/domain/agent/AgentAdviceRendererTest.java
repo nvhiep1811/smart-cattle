@@ -93,4 +93,23 @@ class AgentAdviceRendererTest {
         assertThat(rendered.content()).startsWith("No recorded image data is available.").contains("not a clinical probability");
         assertThat(rendered.data().facts()).isEmpty();
     }
+
+    @Test
+    void unsupportedValidLocaleFallsBackDeterministicallyToEnglishAndMalformedLocaleIsRejected() {
+        var context = new Grounding(ContextStatus.GENERAL, null, null, List.of(), List.of(), false,
+                List.of("REFERENCE_ONLY", "USER_INPUT_UNVERIFIED"), Set.of(GuidanceCode.RECORD_OBSERVATIONS));
+
+        var frenchFallback = renderer.fallback(new AdviceRequest("Explain", "fr-FR", context));
+        assertThat(frenchFallback.data().locale()).isEqualTo("en");
+        assertThat(frenchFallback.content())
+                .contains("Generated advice unavailable.", "For reference only", "not a diagnosis");
+
+        var vietnameseRegional = renderer.fallback(new AdviceRequest("Explain", "vi-VN", context));
+        assertThat(vietnameseRegional.data().locale()).isEqualTo("vi");
+        assertThat(vietnameseRegional.content())
+                .contains("Chưa tạo được tư vấn.", "Chỉ tham khảo");
+
+        assertThatThrownBy(() -> new AdviceRequest("Explain", "not a valid tag!", context))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
 }

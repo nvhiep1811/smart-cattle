@@ -9,11 +9,13 @@ import com.smartcattle.core_service.domain.auth.entity.WebAuthnCredential;
 import com.smartcattle.core_service.domain.auth.repository.RefreshTokenRepository;
 import com.smartcattle.core_service.domain.auth.repository.WebAuthnCredentialRepository;
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
+import com.smartcattle.core_service.domain.auth.repository.MailboxProofRepository;
 import com.smartcattle.core_service.domain.auth.api.AccountMemberships;
 import com.smartcattle.core_service.domain.auth.api.VerifiedAccountSessions;
 import com.smartcattle.core_service.domain.auth.api.AccountSessionRevocation;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -46,6 +48,7 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
     private final PasswordLoginThrottle passwordLoginThrottle;
     private final AuthEmailNotices emailNotices;
     private final EntityManager entities;
+    private final MailboxProofRepository mailboxProofs;
 
     @Transactional
     public AuthResponse passwordLogin(PasswordLoginRequest request) {
@@ -62,12 +65,12 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
     public AuthenticatedIdentity authenticatePassword(PasswordLoginRequest request) {
         User user = verifyPassword(request);
         User locked = lockUserForUpdate(user.getId());
-        entities.refresh(locked);
         if (!locked.isEnabled() || !locked.isEmailVerified()
                 || !passwordService.matches(request.getPassword(), locked.getPassword())) {
             throw new AppException(ErrorCode.INVALID_CREDENTIALS);
         }
-        return new AuthenticatedIdentity(locked.getId(), locked.getTokenVersion());
+        locked.setAuthenticationGeneration(Math.incrementExact(locked.getAuthenticationGeneration()));
+        return new AuthenticatedIdentity(locked.getId(), locked.getTokenVersion(), locked.getAuthenticationGeneration());
     }
 
     private User verifyPassword(PasswordLoginRequest request) {
@@ -96,11 +99,14 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
 
     @Transactional
     public AuthResponse createAuthResponse(User user) {
+        long verifiedVersion = user.getTokenVersion();
         User currentUser = lockUserForUpdate(user.getId());
-        if (!currentUser.isEnabled() || !currentUser.isEmailVerified())
+        if (!currentUser.isEnabled() || !currentUser.isEmailVerified() || currentUser.getTokenVersion() != verifiedVersion)
             throw new AppException(ErrorCode.INVALID_CREDENTIALS);
-        String accessToken = jwtService.generateToken(currentUser);
-        RefreshToken refreshToken = createRefreshToken(currentUser);
+        long generation = Math.incrementExact(currentUser.getAuthenticationGeneration());
+        currentUser.setAuthenticationGeneration(generation);
+        String accessToken = jwtService.generateToken(currentUser, generation);
+        RefreshToken refreshToken = createRefreshToken(currentUser, UUID.randomUUID(), generation);
 
         return AuthResponse.builder()
                 .token(accessToken)
@@ -122,15 +128,16 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
 
     @Transactional
     public RefreshToken createRefreshToken(User user) {
-        return createRefreshToken(user, UUID.randomUUID());
+        return createRefreshToken(user, UUID.randomUUID(), 0);
     }
 
-    private RefreshToken createRefreshToken(User user, UUID familyId) {
+    private RefreshToken createRefreshToken(User user, UUID familyId, long generation) {
         RefreshToken refreshToken = RefreshToken.builder()
                 .user(user)
                 .token(jwtService.generateRefreshTokenString())
                 .expiryDate(Instant.now().plusMillis(jwtService.getJwtRefreshExpirationMs()))
                 .tokenVersion(user.getTokenVersion())
+                .authenticationGeneration(generation)
                 .familyId(familyId)
                 .revoked(false)
                 .build();
@@ -165,12 +172,12 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
             throw new AppException(ErrorCode.UNAUTHORIZED, "Account has been disabled. Please contact administrator.");
         }
 
-        String newToken = jwtService.generateToken(user);
+        String newToken = jwtService.generateToken(user, refreshToken.getAuthenticationGeneration());
 
         // Refresh Token Rotation (OWASP Standard)
         refreshToken.setRevoked(true);
         refreshTokenRepository.save(refreshToken);
-        RefreshToken newRefreshToken = createRefreshToken(user, refreshToken.getFamilyId());
+        RefreshToken newRefreshToken = createRefreshToken(user, refreshToken.getFamilyId(), refreshToken.getAuthenticationGeneration());
 
         return AuthResponse.builder()
                 .token(newToken)
@@ -212,8 +219,11 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
 
     @Transactional
     public void changePassword(User user, ChangePasswordRequest request) {
+        passwordLoginThrottle.checkAllowedForAccount(user.getId());
         User currentUser = lockUserForUpdate(user.getId());
+        passwordLoginThrottle.checkAllowedForAccount(currentUser.getId());
         if (!passwordService.matches(request.getOldPassword(), currentUser.getPassword())) {
+            passwordLoginThrottle.recordFailureForAccount(currentUser.getId());
             throw new AppException(ErrorCode.INVALID_OLD_PASSWORD);
         }
         if (passwordService.matches(request.getNewPassword(), currentUser.getPassword())) {
@@ -226,6 +236,7 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
 
         refreshTokenRepository.deleteByUser(currentUser);
         emailNotices.securityEvent(currentUser, "PASSWORD_CHANGED");
+        passwordLoginThrottle.clearForAccount(currentUser.getId());
     }
 
     @Transactional
@@ -235,9 +246,11 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
         String identifier = request.getEmailOrUsername().trim();
         User user = userRepository.findByUsernameOrEmail(identifier, identifier.toLowerCase(Locale.ROOT))
                 .orElse(null);
-        if (user != null) user = lockResetUser(user.getId());
-        // A worker without email resets through the farm owner (new activation code), never by link.
-        if (user != null && user.isEnabled() && user.getEmail() != null) {
+        if (user != null) user = lockUserForUpdate(user.getId());
+        // Employers cannot use an unproved, provisioned mailbox to reset a Worker's shared identity.
+        // Unknown legacy identities keep their pre-existing recovery contract; activation/emailVerified is not proof.
+        if (user != null && user.isEnabled() && user.getEmail() != null
+                && (!mailboxProofs.workerProvisioned(user.getId()) || mailboxProofs.verified(user.getId()))) {
             String token = UUID.randomUUID() + "-" + UUID.randomUUID();
             Instant expiresAt = Instant.now().plusSeconds(RESET_TOKEN_TTL_MINUTES * 60);
             passwordResetRedisService.saveResetToken(token, user.getId(), user.getPassword(), RESET_TOKEN_TTL_MINUTES);
@@ -273,10 +286,14 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
     public void resetPassword(ResetPasswordRequest request) {
         passwordService.validateNewPassword(request.getNewPassword());
         String token = request.getResetToken().trim();
+        // A worker code typed from the owner's screen may carry dashes, spaces or lower case; emailed tokens never
+        // reduce to 12 letters/digits, so they are left as they are.
+        String compact = token.replaceAll("[\\s-]", "");
+        if (compact.matches("[A-Za-z0-9]{12}")) token = compact.toUpperCase(Locale.ROOT);
         UUID userId = passwordResetRedisService.getUserIdByResetToken(token)
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_RESET_TOKEN));
 
-        User user = lockResetUser(userId);
+        User user = lockUserForUpdate(userId);
 
         if (!user.isEnabled()) throw new AppException(ErrorCode.INVALID_RESET_TOKEN);
         var capability = passwordResetRedisService.consumeResetToken(token)
@@ -294,15 +311,12 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
     }
 
     private User lockUserForUpdate(UUID userId) {
-        return userRepository.findByIdForUpdate(userId)
+        User user = userRepository.findById(userId)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
-    }
-
-    private User lockResetUser(UUID userId) {
-        User user = lockUserForUpdate(userId);
-        // Identifier lookup (or another caller) may have cached the entity before the lock wait.
-        // Refresh under the acquired row lock so both issuance and redemption use the committed credential.
-        entities.refresh(user);
+        // A prior lookup may cache an older @Version before another device logs in.
+        // Refresh and lock together; a locking query first would reject that stale version.
+        // All account mutations in this service occur after this boundary.
+        entities.refresh(user, LockModeType.PESSIMISTIC_WRITE);
         return user;
     }
 
@@ -341,6 +355,7 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
                 .displayName(user.getDisplayName())
                 .hasPasskey(hasPasskey)
                 .platformRole(user.getPlatformRole())
+                .locale(userRepository.findLocale(user.getId()).orElse(null))
                 .memberships(memberships.listForUser(user.getId()))
                 .build();
     }

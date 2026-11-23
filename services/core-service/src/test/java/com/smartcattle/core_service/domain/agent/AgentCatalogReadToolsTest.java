@@ -4,6 +4,8 @@ import com.smartcattle.core_service.domain.agent.api.AgentIntent;
 import com.smartcattle.core_service.domain.agent.dialogue.AgentReadTools;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smartcattle.core_service.domain.business_tool.service.BusinessToolOutputPolicy;
+import tools.jackson.databind.json.JsonMapper;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.paging.PageResponse;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.ReplyKind;
@@ -36,7 +38,8 @@ import static org.mockito.Mockito.when;
 class AgentCatalogReadToolsTest {
     private final CatalogService catalog = mock(CatalogService.class);
     private final AgentReadTools tools = new AgentReadTools(new BusinessReadService(mock(CattleService.class), mock(CattleReadService.class),
-            mock(OperationsReadTools.class), mock(FarmReportReadTools.class), new CatalogReadTools(catalog)));
+            mock(OperationsReadTools.class), mock(FarmReportReadTools.class), new CatalogReadTools(catalog)),
+            new BusinessToolOutputPolicy(JsonMapper.builder().findAndAddModules().build()));
     private final ObjectMapper json = new ObjectMapper().findAndRegisterModules();
 
     @Test

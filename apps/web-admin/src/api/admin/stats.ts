@@ -1,82 +1,23 @@
-import { apiRequest, type PageResponse } from '@/api/http';
+import type { components } from '@/api/generated/platform-admin';
+import { apiRequest } from '@/api/http';
 
-/*
- * Admin dashboard statistics.
- *
- * These endpoints do NOT exist in Core API yet — they are the contract proposed to the backend
- * teammate. Until `features.adminRevenueStats` / `features.adminRegionStats` are enabled the
- * hooks in hooks/queries/admin/useDashboard.ts serve labelled sample data instead of calling them.
- *
- *   GET /admin/stats/revenue?from=YYYY-MM-DD&to=YYYY-MM-DD      → RevenueStats
- *   GET /admin/stats/regions?scope=world|vn&from=…&to=…        → RegionStats
- *   GET /admin/payments?page=0&size=5                           → PageResponse<PaymentRow>
- *
- * Money is integer VND, dates are ISO LocalDate, instants are UTC ISO strings.
- */
-
-export interface MonthlyRevenue {
-  /** First day of the month, YYYY-MM-01 */
-  month: string;
-  amount: number;
-}
-
-export interface PlanRevenue {
-  planCode: string;
-  planName: string;
-  amount: number;
-}
-
-export interface RevenueStats {
-  currency: 'VND';
-  currentMonth: { month: string; amount: number };
-  previousMonth: { month: string; amount: number };
-  /** Monthly recurring revenue from subscriptions active today. */
-  mrr: number;
-  activeSubscriptions: number;
-  payingFarms: number;
-  totalFarms: number;
-  /** Paid orders whose PayOS result still needs reconciliation. */
-  pendingReconciliation: number;
-  byMonth: MonthlyRevenue[];
-  byPlan: PlanRevenue[];
-}
-
+// Contract: docs/api/openapi-platform-admin-v1.yaml (SUPER_ADMIN only). Live platform figures: counts, applied
+// subscription money by month, farms by plan, order backlog, and farms/revenue by region. Money is integer VND.
+// (GET /admin/payments lists orders too; no screen uses it yet.)
+export type PlatformOverview = components['schemas']['PlatformOverview'];
+export type RegionItem = components['schemas']['RegionalStatsItem'];
 export type RegionScope = 'world' | 'vn';
 
-export interface RegionStat {
-  /** ISO 3166-1 alpha-2 for countries, province code for Vietnam */
-  code: string;
-  name: string;
-  farms: number;
-  revenue: number;
-}
+/** [from, to) as ISO dates on the Vietnam calendar. */
+export const getOverview = (from: string, to: string) =>
+  apiRequest<PlatformOverview>('/admin/stats/overview', { query: { from, to } });
 
-export interface RegionStats {
-  scope: RegionScope;
-  items: RegionStat[];
-  totalCustomers: number;
-  newCustomers: number;
-  domestic: number;
-  international: number;
-  byPlan: { planName: string; farms: number }[];
-}
-
-export type PaymentStatus = 'APPLIED' | 'PENDING' | 'RECONCILIATION_REQUIRED';
-
-export interface PaymentRow {
-  orderCode: string;
-  farmName: string;
-  planName: string;
-  amount: number;
-  status: PaymentStatus;
-  createdAt: string;
-}
-
-export const getRevenueStats = (from: string, to: string) =>
-  apiRequest<RevenueStats>('/admin/stats/revenue', { query: { from, to } });
-
-export const getRegionStats = (scope: RegionScope, from: string, to: string) =>
-  apiRequest<RegionStats>('/admin/stats/regions', { query: { scope, from, to } });
-
-export const listRecentPayments = (size = 5) =>
-  apiRequest<PageResponse<PaymentRow>>('/admin/payments', { query: { page: 0, size } });
+/** [from, to) as ISO dates; sent to the API as Vietnam-midnight instants. */
+export const getRegions = (scope: RegionScope, from: string, to: string) =>
+  apiRequest<{ from: string; to: string; items: RegionItem[] }>('/admin/stats/regions', {
+    query: {
+      scope,
+      from: new Date(`${from}T00:00:00+07:00`).toISOString(),
+      to: new Date(`${to}T00:00:00+07:00`).toISOString(),
+    },
+  });

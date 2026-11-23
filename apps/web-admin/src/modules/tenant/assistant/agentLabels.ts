@@ -1,0 +1,761 @@
+import { t as tr } from '@lingui/core/macro';
+import type { AgentMessage, AiMode, Proposal } from '@/api/tenant/agent';
+
+/** Names of the farm's things by id, so a reply never shows a raw uuid. */
+export interface Names {
+  cattle: Map<string, string>;
+  barns: Map<string, string>;
+  lots: Map<string, string>;
+  people: Map<string, string>;
+  feeds: Map<string, string>;
+}
+
+/** What each read tool looked up, as the line above its answer. */
+const READ_TITLES: Record<string, string> = {
+  get 'barn.get'() {
+    return tr`Xem chuồng`;
+  },
+  get 'barn.list'() {
+    return tr`Xem các chuồng`;
+  },
+  get 'care.record.get'() {
+    return tr`Xem ghi chăm sóc`;
+  },
+  get 'care.record.list'() {
+    return tr`Xem ghi chăm sóc`;
+  },
+  get 'care.schedule.get'() {
+    return tr`Xem lịch chăm sóc`;
+  },
+  get 'care.schedule.list'() {
+    return tr`Xem lịch chăm sóc`;
+  },
+  get 'cattle.get'() {
+    return tr`Xem hồ sơ bò`;
+  },
+  get 'health.case.list'() {
+    return tr`Xem sổ bệnh`;
+  },
+  get 'review.queue'() {
+    return tr`Xem việc chờ duyệt`;
+  },
+  get 'field.request.list'() {
+    return tr`Xem yêu cầu từ hiện trường`;
+  },
+  get 'stock.list'() {
+    return tr`Xem kho`;
+  },
+  get 'cattle.growth'() {
+    return tr`Xem tăng trọng`;
+  },
+  get 'cattle.history'() {
+    return tr`Xem lịch sử bò`;
+  },
+  get 'cattle.list'() {
+    return tr`Tìm bò`;
+  },
+  get 'diagnosis.history'() {
+    return tr`Xem lịch sử chẩn đoán`;
+  },
+  get 'expense.get'() {
+    return tr`Xem khoản chi`;
+  },
+  get 'expense.list'() {
+    return tr`Xem các khoản chi`;
+  },
+  get 'fcr.summary'() {
+    return tr`Xem hiệu quả thức ăn`;
+  },
+  get 'feeding.log.get'() {
+    return tr`Xem ghi cho ăn`;
+  },
+  get 'feeding.log.list'() {
+    return tr`Xem ghi cho ăn`;
+  },
+  get 'feeding.report'() {
+    return tr`Xem báo cáo cho ăn`;
+  },
+  get 'feeding.schedule.get'() {
+    return tr`Xem lịch cho ăn`;
+  },
+  get 'feeding.schedule.list'() {
+    return tr`Xem lịch cho ăn`;
+  },
+  'finance.summary': 'Xem thu chi',
+  get 'growth.report'() {
+    return tr`Xem báo cáo tăng trọng`;
+  },
+  get 'health.record.get'() {
+    return tr`Xem ca bệnh`;
+  },
+  get 'health.record.list'() {
+    return tr`Xem sổ bệnh`;
+  },
+  get 'health.report'() {
+    return tr`Xem báo cáo sức khoẻ`;
+  },
+  get 'herd.report'() {
+    return tr`Xem báo cáo đàn`;
+  },
+  get 'notifications.list'() {
+    return tr`Xem thông báo`;
+  },
+  get 'production_batch.get'() {
+    return tr`Xem lô nuôi`;
+  },
+  get 'production_batch.list'() {
+    return tr`Xem các lô nuôi`;
+  },
+  get 'sale.plan.get'() {
+    return tr`Xem kế hoạch bán`;
+  },
+  get 'sale.plan.list'() {
+    return tr`Xem kế hoạch bán`;
+  },
+  get 'sale.transaction.get'() {
+    return tr`Xem phiếu bán`;
+  },
+  get 'sale.transaction.list'() {
+    return tr`Xem các phiếu bán`;
+  },
+  get 'vaccination.record.get'() {
+    return tr`Xem ghi tiêm`;
+  },
+  get 'vaccination.record.list'() {
+    return tr`Xem ghi tiêm`;
+  },
+  get 'vaccination.schedule.get'() {
+    return tr`Xem lịch tiêm`;
+  },
+  get 'vaccination.schedule.list'() {
+    return tr`Xem lịch tiêm`;
+  },
+  get 'work.availability'() {
+    return tr`Xem ai đang rảnh`;
+  },
+  get 'work.get'() {
+    return tr`Xem việc`;
+  },
+  get 'work.list'() {
+    return tr`Xem việc`;
+  },
+};
+
+export const PROPOSAL_TITLES: Record<Proposal['toolName'], string> = {
+  get 'care_schedule.create'() {
+    return tr`Lịch chăm sóc`;
+  },
+  get 'work_task.create'() {
+    return tr`Giao việc`;
+  },
+  get 'feeding_schedule.create'() {
+    return tr`Lịch cho ăn`;
+  },
+  get 'vaccination_schedule.create'() {
+    return tr`Lịch tiêm phòng`;
+  },
+  get 'sale_plan.create'() {
+    return tr`Kế hoạch bán`;
+  },
+  get 'care_record.create'() {
+    return tr`Ghi chăm sóc`;
+  },
+  get 'feeding_log.create'() {
+    return tr`Ghi cho ăn`;
+  },
+  get 'vaccination_record.create'() {
+    return tr`Ghi tiêm`;
+  },
+  get 'growth_record.create'() {
+    return tr`Ghi cân bò`;
+  },
+  get 'cattle_movement.create'() {
+    return tr`Chuyển chuồng`;
+  },
+};
+
+/** The verb on the second step and on the button once confirmed. */
+export const proposalVerb = (tool: Proposal['toolName']) =>
+  tool.endsWith('schedule.create')
+    ? tr`Tạo lịch`
+    : tool === 'work_task.create'
+      ? tr`Giao việc`
+      : tool === 'sale_plan.create'
+        ? tr`Lập kế hoạch`
+        : tool === 'cattle_movement.create'
+          ? tr`Chuyển bò`
+          : tr`Ghi sổ`;
+
+/** The small line above an assistant turn: what it did or why it stopped. */
+export const turnLabel = (m: AgentMessage, proposal: Proposal | null) => {
+  if (proposal) return tr`Soạn đề xuất ${PROPOSAL_TITLES[proposal.toolName].toLowerCase()}`;
+  if (m.kind === 'READ' && m.toolName) return READ_TITLES[m.toolName] ?? tr`Tra cứu dữ liệu trại`;
+  if (m.kind === 'ADVICE') return tr`Gợi ý tham khảo`;
+  if (m.kind === 'UNSUPPORTED') return tr`Chưa làm được`;
+  if (m.kind === 'FAILURE') return tr`Có lỗi`;
+  return tr`Cần thêm thông tin`;
+};
+
+const pad = (n: number) => String(n).padStart(2, '0');
+const weekday = (day: number) => [tr`CN`, tr`T2`, tr`T3`, tr`T4`, tr`T5`, tr`T6`, tr`T7`][day];
+
+/** "T5, 08/10/2026 · 07:30" from a local "2026-10-08T07:30:00" (or a date only). */
+export const whenText = (local: string) => {
+  const d = new Date(local.length === 10 ? `${local}T00:00:00` : local);
+  if (Number.isNaN(d.getTime())) return local;
+  const day = `${weekday(d.getDay())}, ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+  return local.length === 10 ? day : `${day} · ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
+/** "09:20" for an instant. */
+export const clockOf = (at: string) => {
+  const d = new Date(at);
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
+/** "Hôm nay", "Hôm qua", "Tuần trước", "Cũ hơn" for grouping by local day. */
+export const dayGroup = (at: string, now = new Date()) => {
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const t = new Date(at).getTime();
+  if (t >= start) return tr`Hôm nay`;
+  if (t >= start - 86_400_000) return tr`Hôm qua`;
+  if (t >= start - 7 * 86_400_000) return tr`Tuần trước`;
+  return tr`Cũ hơn`;
+};
+/** The headings in display order, in the language dayGroup() answers in. */
+export const dayGroups = () => [tr`Hôm nay`, tr`Hôm qua`, tr`Tuần trước`, tr`Cũ hơn`];
+
+/** "08:42" left until an instant; null once passed. */
+export const countdown = (until: string, now: number) => {
+  const left = Math.floor((new Date(until).getTime() - now) / 1000);
+  return left > 0 ? `${pad(Math.floor(left / 60))}:${pad(left % 60)}` : null;
+};
+
+/** Where a proposal stands, as one status for the card, the steps and the activity list. */
+export type ProposalState = 'pending' | 'confirmed' | 'done' | 'rejected' | 'expired';
+export const proposalState = (p: Proposal, now: number): ProposalState => {
+  if (p.executionStatus === 'SUCCEEDED') return 'done';
+  if (p.confirmationStatus === 'REJECTED') return 'rejected';
+  if (p.confirmationStatus === 'EXPIRED' || p.executionStatus === 'EXPIRED') return 'expired';
+  if (new Date(p.expiresAt).getTime() <= now) return 'expired';
+  return p.confirmationStatus === 'CONFIRMED_PENDING_EXECUTION' ? 'confirmed' : 'pending';
+};
+
+const PRIORITY: Record<string, string> = {
+  get LOW() {
+    return tr`Thấp`;
+  },
+  get NORMAL() {
+    return tr`Bình thường`;
+  },
+  HIGH: 'Cao',
+  get URGENT() {
+    return tr`Gấp`;
+  },
+};
+
+export interface Row {
+  label: string;
+  value: string;
+  /** Cattle codes shown as tag chips. */
+  tags?: string[];
+}
+
+type Changes = Record<string, unknown>;
+const str = (v: unknown) => (typeof v === 'string' && v ? v : null);
+
+/** The proposal's fields a person checks before confirming, in names not ids. */
+export const proposalRows = (p: Proposal, names: Names): Row[] => {
+  const c = p.proposedChanges as Changes;
+  const rows: Row[] = [];
+  const add = (label: string, value: string | null | undefined) => {
+    if (value) rows.push({ label, value });
+  };
+  const cow = (id: unknown) =>
+    str(id) ? (names.cattle.get(id as string) ?? tr`Bò trong trại`) : null;
+  const cattleIds = Array.isArray(c.cattleIds) ? (c.cattleIds as string[]) : [];
+  const codes = [
+    ...cattleIds.map((id) => names.cattle.get(id) ?? '?'),
+    ...(str(c.cattleCode)
+      ? [c.cattleCode as string]
+      : str(c.cattleId)
+        ? [cow(c.cattleId) as string]
+        : []),
+  ];
+  if (codes.length) rows.push({ label: tr`Bò`, value: codes.join(', '), tags: codes });
+  if (str(c.barnId)) add(tr`Chuồng`, names.barns.get(c.barnId as string) ?? tr`Chuồng trong trại`);
+  if (str(c.productionBatchId))
+    add(tr`Lô`, names.lots.get(c.productionBatchId as string) ?? tr`Lô trong trại`);
+  if (str(c.toBarnId)) {
+    const from = str(c.fromBarnId) ? names.barns.get(c.fromBarnId as string) : null;
+    add(
+      tr`Chuyển`,
+      `${from ? `${from} → ` : ''}${names.barns.get(c.toBarnId as string) ?? tr`chuồng mới`}`,
+    );
+  }
+  add(tr`Việc`, str(c.taskContent) ?? str(c.title) ?? str(c.content) ?? str(c.name));
+  add(tr`Vắc-xin`, str(c.vaccineName));
+  add(tr`Phòng bệnh`, str(c.preventedDisease));
+  add(tr`Liều`, str(c.plannedDosage) ?? str(c.dosage));
+  if (str(c.feedTypeId))
+    add(tr`Thức ăn`, names.feeds.get(c.feedTypeId as string) ?? tr`Thức ăn trong kho`);
+  if (typeof c.plannedQuantity === 'number') add(tr`Mỗi lần`, `${c.plannedQuantity} kg`);
+  if (typeof c.actualQuantity === 'number') add(tr`Đã cho`, `${c.actualQuantity} kg`);
+  if (typeof c.weightKg === 'number') add(tr`Cân nặng`, `${c.weightKg} kg`);
+  add(tr`Kết quả`, str(c.result));
+  add(tr`Lý do`, str(c.reason));
+
+  const at =
+    str(c.scheduledAt) ??
+    str(c.performedAt) ??
+    str(c.fedAt) ??
+    str(c.vaccinatedAt) ??
+    str(c.measuredAt) ??
+    str(c.movedAt);
+  if (at) add(tr`Ngày giờ`, whenText(at));
+  else if (str(c.scheduledDate))
+    add(
+      tr`Ngày giờ`,
+      `${whenText(c.scheduledDate as string)}${str(c.scheduledTime) ? ` · ${c.scheduledTime}` : ''}`,
+    );
+  else if (str(c.startDate))
+    add(
+      tr`Thời gian`,
+      `${whenText(c.startDate as string)} → ${whenText(c.endDate as string)}${str(c.scheduledTime) ? ` · ${c.scheduledTime}` : ''}`,
+    );
+  else if (str(c.expectedSaleDate)) add(tr`Ngày bán`, whenText(c.expectedSaleDate as string));
+  if (str(c.dueAt)) add(tr`Hạn`, whenText(c.dueAt as string));
+  if (typeof c.durationMinutes === 'number') add(tr`Làm trong`, tr`${c.durationMinutes} phút`);
+  if (str(c.assignedMembershipId))
+    add(tr`Người làm`, names.people.get(c.assignedMembershipId as string) ?? tr`Thành viên trại`);
+  if (str(c.priority) && c.priority !== 'NORMAL') add(tr`Ưu tiên`, PRIORITY[c.priority as string]);
+  add(tr`Ghi chú`, str(c.note) ?? str(c.description));
+  return rows;
+};
+
+/** The proposal's short headline: "Lịch tiêm phòng · 3 con". */
+export const proposalHeadline = (p: Proposal, names: Names) => {
+  const c = p.proposedChanges as Changes;
+  const many = Array.isArray(c.cattleIds) ? c.cattleIds.length : 0;
+  const title = PROPOSAL_TITLES[p.toolName];
+  if (many > 1) return `${title} · ${tr`${many} con`}`;
+  const one =
+    str(c.cattleCode) ?? (str(c.cattleId) ? names.cattle.get(c.cattleId as string) : null);
+  if (one) return `${title} · ${one}`;
+  const barn = str(c.barnId) ? names.barns.get(c.barnId as string) : null;
+  if (barn) return `${title} · ${barn}`;
+  const who = str(c.assignedMembershipId)
+    ? names.people.get(c.assignedMembershipId as string)
+    : null;
+  return who ? `${title} · ${who}` : title;
+};
+
+/* ----- Read answers: the tool's own result, shown as a short list or a few facts. ----- */
+
+const FIELD_LABELS: Record<string, string> = {
+  get cattleCode() {
+    return tr`Mã bò`;
+  },
+  get cattleCodes() {
+    return tr`Bò`;
+  },
+  get severity() {
+    return tr`Mức độ`;
+  },
+  get barnName() {
+    return tr`Chuồng`;
+  },
+  get isolated() {
+    return tr`Cách ly`;
+  },
+  get contagious() {
+    return tr`Bệnh lây`;
+  },
+  get planName() {
+    return tr`Phác đồ`;
+  },
+  get lastTemperature() {
+    return tr`Nhiệt độ gần nhất`;
+  },
+  get openedAt() {
+    return tr`Mở ca`;
+  },
+  get assigneeName() {
+    return tr`Người làm`;
+  },
+  get handedInAt() {
+    return tr`Nộp lúc`;
+  },
+  get suspect() {
+    return tr`Nghi vấn`;
+  },
+  get urgency() {
+    return tr`Mức gấp`;
+  },
+  get requesterName() {
+    return tr`Người gửi`;
+  },
+  get toBarnName() {
+    return tr`Chuyển tới`;
+  },
+  get supplyName() {
+    return tr`Vật tư`;
+  },
+  get itemName() {
+    return tr`Mặt hàng`;
+  },
+  get onHandQuantity() {
+    return tr`Còn trong kho`;
+  },
+  get lowStock() {
+    return tr`Sắp thiếu`;
+  },
+  get code() {
+    return tr`Mã`;
+  },
+  get name() {
+    return tr`Tên`;
+  },
+  get breed() {
+    return tr`Giống`;
+  },
+  get sex() {
+    return tr`Giới tính`;
+  },
+  get status() {
+    return tr`Trạng thái`;
+  },
+  get capacity() {
+    return tr`Sức chứa`;
+  },
+  get occupancy() {
+    return tr`Đang nuôi`;
+  },
+  get birthDate() {
+    return tr`Ngày sinh`;
+  },
+  get entryDate() {
+    return tr`Ngày nhập`;
+  },
+  get initialWeightKg() {
+    return tr`Cân lúc nhập`;
+  },
+  get currentWeightKg() {
+    return tr`Cân hiện tại`;
+  },
+  get weightKg() {
+    return tr`Cân nặng`;
+  },
+  get initialHealthStatus() {
+    return tr`Sức khoẻ lúc nhập`;
+  },
+  get healthStatus() {
+    return tr`Sức khoẻ`;
+  },
+  get barnId() {
+    return tr`Chuồng`;
+  },
+  get productionBatchId() {
+    return tr`Lô`;
+  },
+  get source() {
+    return tr`Nguồn`;
+  },
+  get note() {
+    return tr`Ghi chú`;
+  },
+  get title() {
+    return tr`Việc`;
+  },
+  get taskContent() {
+    return tr`Việc`;
+  },
+  get scheduledAt() {
+    return tr`Lúc`;
+  },
+  get dueAt() {
+    return tr`Hạn`;
+  },
+  get priority() {
+    return tr`Ưu tiên`;
+  },
+  get vaccineName() {
+    return tr`Vắc-xin`;
+  },
+  get scheduledDate() {
+    return tr`Ngày`;
+  },
+  get diagnosis() {
+    return tr`Chẩn đoán`;
+  },
+  get symptoms() {
+    return tr`Triệu chứng`;
+  },
+  get amount() {
+    return tr`Số tiền`;
+  },
+  get totalAmount() {
+    return tr`Tổng tiền`;
+  },
+  get quantity() {
+    return tr`Số lượng`;
+  },
+  get plannedQuantity() {
+    return tr`Kế hoạch`;
+  },
+  get actualQuantity() {
+    return tr`Thực tế`;
+  },
+  get expectedSaleDate() {
+    return tr`Ngày bán`;
+  },
+  get purchasePrice() {
+    return tr`Giá mua`;
+  },
+};
+const ENUMS: Record<string, string> = Object.defineProperties(
+  {
+    get ACTIVE() {
+      return tr`Đang dùng`;
+    },
+    get INACTIVE() {
+      return tr`Ngưng`;
+    },
+    get MALE() {
+      return tr`Đực`;
+    },
+    get FEMALE() {
+      return tr`Cái`;
+    },
+    get HEALTHY() {
+      return tr`Khoẻ`;
+    },
+    get SICK() {
+      return tr`Ốm`;
+    },
+    get PENDING() {
+      return tr`Đang chờ`;
+    },
+    get SUSPECTED() {
+      return tr`Nghi bệnh`;
+    },
+    get MONITORING() {
+      return tr`Theo dõi`;
+    },
+    get TREATING() {
+      return tr`Đang điều trị`;
+    },
+    get REVIEW() {
+      return tr`Chờ đánh giá`;
+    },
+    get MILD() {
+      return tr`Nhẹ`;
+    },
+    get MODERATE() {
+      return tr`Vừa`;
+    },
+    get SEVERE() {
+      return tr`Nặng`;
+    },
+    get CATTLE_MOVE() {
+      return tr`Chuyển chuồng`;
+    },
+    get ISOLATION() {
+      return tr`Cách ly`;
+    },
+    get SUPPLY() {
+      return tr`Xin vật tư`;
+    },
+    get FEED() {
+      return tr`Thức ăn`;
+    },
+    get MEDICATION() {
+      return tr`Thuốc, vắc-xin`;
+    },
+    COMPLETED: 'Xong',
+    get CANCELLED() {
+      return tr`Đã huỷ`;
+    },
+    get IN_PROGRESS() {
+      return tr`Đang làm`;
+    },
+    get PLANNED() {
+      return tr`Đã lên lịch`;
+    },
+  },
+  // Getters, not a spread: a spread would read every label once, at import, before a language is active.
+  Object.getOwnPropertyDescriptors(PRIORITY),
+);
+const PRIMARY = [
+  'code',
+  'cattleCode',
+  'name',
+  'itemName',
+  'title',
+  'taskContent',
+  'vaccineName',
+  'diagnosis',
+  'cattleCodes',
+];
+const HIDDEN = /(^id$|Id$|^farmId$|At$|^deletedAt$|^version$|^createdBy|^updatedBy)/;
+const DATE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z?)?$/;
+
+const humanize = (key: string) => {
+  const words = key.replace(/([A-Z])/g, ' $1').toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
+const valueText = (key: string, v: unknown, names: Names): string | null => {
+  if (v == null || v === '') return null;
+  if (key === 'barnId') return names.barns.get(String(v)) ?? null;
+  if (key === 'productionBatchId') return names.lots.get(String(v)) ?? null;
+  if (typeof v === 'boolean') return v ? tr`Có` : tr`Không`;
+  if (typeof v === 'number')
+    return /Price|amount|Amount/.test(key)
+      ? tr`${v.toLocaleString('vi-VN')} đ`
+      : /Kg$/.test(key)
+        ? `${v.toLocaleString('vi-VN')} kg`
+        : v.toLocaleString('vi-VN');
+  if (typeof v === 'string') {
+    if (ENUMS[v]) return ENUMS[v];
+    if (DATE.test(v)) return v.endsWith('Z') ? `${whenText(v.slice(0, 10))}` : whenText(v);
+    return v;
+  }
+  return null;
+};
+
+const facts = (item: Record<string, unknown>, names: Names, skip: string[] = []): Row[] =>
+  Object.entries(item)
+    .filter(
+      ([k]) =>
+        !skip.includes(k) &&
+        (!HIDDEN.test(k) ||
+          k === 'barnId' ||
+          k === 'productionBatchId' ||
+          k === 'scheduledAt' ||
+          k === 'dueAt' ||
+          k === 'openedAt' ||
+          k === 'handedInAt'),
+    )
+    .map(([k, v]) => ({ label: FIELD_LABELS[k] ?? humanize(k), value: valueText(k, v, names) }))
+    .filter((r): r is Row => !!r.value);
+
+export interface ReadView {
+  /** "1 kết quả" / "7 chuồng" under the title; null for one record. */
+  count: string | null;
+  /** A list answer: one line per record. */
+  items: { key: string; title: string; sub: string; extra: string | null }[];
+  /** A one-record or summary answer. */
+  rows: Row[];
+}
+
+/** Turns a read tool's stored result into lines a farmer reads; ids become names, enums words. */
+export const readView = (m: AgentMessage, names: Names): ReadView => {
+  const data = (m.data ?? null) as Record<string, unknown> | null;
+  if (!data) return { count: null, items: [], rows: [] };
+  if (Array.isArray(data.items)) {
+    const list = data.items as Record<string, unknown>[];
+    const total =
+      (data.page as { totalElements?: number } | undefined)?.totalElements ?? list.length;
+    return {
+      count: tr`${total} kết quả`,
+      items: list.slice(0, 8).map((item, i) => {
+        const key = PRIMARY.find((k) => typeof item[k] === 'string' && item[k]);
+        const rest = facts(item, names, key ? [key, 'note'] : ['note']);
+        const occupancy =
+          typeof item.capacity === 'number' && typeof item.occupancy === 'number'
+            ? tr`${item.occupancy}/${item.capacity} con`
+            : null;
+        return {
+          key: String(item.id ?? i),
+          title: key ? String(item[key]) : (rest[0]?.value ?? tr`Mục ${i + 1}`),
+          sub: rest
+            .filter(
+              (r) =>
+                !(
+                  occupancy &&
+                  (r.label === FIELD_LABELS.capacity || r.label === FIELD_LABELS.occupancy)
+                ),
+            )
+            .slice(0, 3)
+            .map((r) => r.value)
+            .join(' · '),
+          extra: occupancy,
+        };
+      }),
+      rows: [],
+    };
+  }
+  return { count: null, items: [], rows: facts(data, names).slice(0, 10) };
+};
+
+/** The recorded facts an advice was grounded on. */
+export const adviceFacts = (m: AgentMessage): Row[] => {
+  const data = m.data as {
+    facts?: { label: string; value: unknown; unit: string | null }[];
+  } | null;
+  return (data?.facts ?? []).map((f) => ({
+    label: f.label,
+    value: `${String(f.value ?? '—')}${f.unit ? ` ${f.unit}` : ''}`,
+  }));
+};
+
+/** What a clarification asks for, so quick answers can be offered under it. */
+export type Missing = 'date' | 'time' | 'minutes' | null;
+export const missingOf = (text: string): Missing => {
+  const t = text.toLowerCase();
+  // Asking to re-check several things at once: no single quick answer fits.
+  if (/mã bò/.test(t) || (/phút|thời lượng/.test(t) && /ngày/.test(t))) return null;
+  if (/phút|thời lượng/.test(t)) return 'minutes';
+  if (/ngày/.test(t)) return 'date';
+  if (/giờ/.test(t)) return 'time';
+  return null;
+};
+
+// The answer text joins the request the server reads, so it keeps the server's Vietnamese date phrasing
+// (AgentDraftSourcePolicy); only the label is translated.
+/** The next weekdays as quick date answers: { label: "T2", day: "12/10", text: "ngày 12/10/2026" }. */
+export const nextDays = (count: number, from = new Date()) =>
+  Array.from({ length: count }, (_, i) => {
+    const d = new Date(from.getFullYear(), from.getMonth(), from.getDate() + i + 1);
+    return {
+      label: weekday(d.getDay()),
+      day: `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`,
+      // eslint-disable-next-line lingui/no-unlocalized-strings -- request text the server parses
+      text: `ngày ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`,
+    };
+  });
+
+/** "ngày 12/10/2026" from an <input type=date> value. */
+export const dateAnswer = (iso: string) =>
+  // eslint-disable-next-line lingui/no-unlocalized-strings -- request text the server parses
+  `ngày ${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+
+/**
+ * The request completed by a quick answer, in the order the assistant reads it: "… cho SC-01 ngày 12/10/2026
+ * lúc 08:30 trong 30 phút" (a date goes before "lúc", a clock before "trong").
+ */
+export const withAnswer = (request: string, addition: string) => {
+  /* eslint-disable lingui/no-unlocalized-strings -- the server's request phrasing, not display text */
+  const before = addition.startsWith('ngày ')
+    ? ' lúc '
+    : addition.startsWith('lúc ')
+      ? ' trong '
+      : null;
+  /* eslint-enable lingui/no-unlocalized-strings */
+  const at = before ? request.indexOf(before) : -1;
+  return at >= 0
+    ? `${request.slice(0, at)} ${addition}${request.slice(at)}`
+    : `${request} ${addition}`;
+};
+
+/** Who answers, as the panel names it. */
+export const MODE_LABEL: Record<AiMode, string> = {
+  PLATFORM: 'AI SmartCattle',
+  get BYOK() {
+    return tr`Khoá AI của trại`;
+  },
+  get HYBRID() {
+    return tr`Kết hợp`;
+  },
+};

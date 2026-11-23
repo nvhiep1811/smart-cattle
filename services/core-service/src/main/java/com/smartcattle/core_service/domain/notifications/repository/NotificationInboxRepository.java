@@ -10,11 +10,15 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.Map;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 
 @Repository
 @RequiredArgsConstructor
 public class NotificationInboxRepository {
     private final JdbcTemplate jdbc;
+    private final JsonMapper json;
 
     public PageResponse<NotificationView> list(UUID user, UUID farm, boolean unreadOnly, int page, int size) {
         String where = " WHERE recipient_user_id=? AND farm_id IS NOT DISTINCT FROM CAST(? AS uuid)"
@@ -38,6 +42,7 @@ public class NotificationInboxRepository {
         return new NotificationView(row.getObject("id", UUID.class), row.getObject("farm_id", UUID.class),
                 row.getString("type"), row.getString("title"), row.getString("content"), row.getString("priority"),
                 row.getTimestamp("sent_at").toInstant(), readAt == null ? null : readAt.toInstant(),
-                row.getString("related_resource_type"), row.getObject("related_resource_id", UUID.class));
+                row.getString("related_resource_type"), row.getObject("related_resource_id", UUID.class),
+                row.getString("event_code"), json.readValue(row.getString("event_params"), new TypeReference<Map<String, Object>>() { }));
     }
 }

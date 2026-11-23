@@ -1,4 +1,6 @@
 package com.smartcattle.core_service.config;
+import com.smartcattle.core_service.common.i18n.SpringMessageResolver;
+import org.springframework.context.MessageSource;
 
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
@@ -161,10 +163,11 @@ public class McpOAuthConfiguration {
                 .addFilterAfter(new HumanApprovalSessionFilter(browser), SecurityContextHolderFilter.class);
         return http.build();
     }
-    @Bean("mcpPageTemplates") TemplateEngine mcpPageTemplates() {
+    @Bean("mcpPageTemplates") TemplateEngine mcpPageTemplates(MessageSource messages) {
         var resolver = new ClassLoaderTemplateResolver(); resolver.setPrefix("templates/mcp/"); resolver.setSuffix(".html");
         resolver.setCharacterEncoding("UTF-8"); resolver.setTemplateMode("HTML");
-        var engine = new TemplateEngine(); engine.setTemplateResolver(resolver); return engine;
+        var engine = new TemplateEngine(); engine.setTemplateResolver(resolver);
+        engine.addMessageResolver(new SpringMessageResolver(messages)); return engine;
     }
     private String path(HttpServletRequest request) { return request.getRequestURI().substring(request.getContextPath().length()); }
 }

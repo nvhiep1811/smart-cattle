@@ -25,7 +25,7 @@ class CattleActionProposalInputTest {
                 {"cattleId":"%s","measuredAt":"2026-02-01T08:30:00","weightKg":234.567,"note":"Recorded weight"}
                 """.formatted(CATTLE)));
         var payload = json.valueToTree(command.payload());
-        assertThat(payload.path("cattleId").asText()).isEqualTo(CATTLE);
+        assertThat(payload.path("cattleId").asString()).isEqualTo(CATTLE);
         assertThat(payload.path("weightKg").decimalValue()).isEqualByComparingTo("234.567");
         assertThat(payload.has("executionBasis")).isFalse();
         assertThat(payload.has("adgKgPerDay")).isFalse();
@@ -42,9 +42,9 @@ class CattleActionProposalInputTest {
                 {"cattleId":"%s","toBarnId":"%s","movedAt":"2026-02-01T09:30:00","reason":"Observed relocation"}
                 """.formatted(CATTLE, BARN)));
         var payload = json.valueToTree(command.payload());
-        assertThat(payload.path("cattleId").asText()).isEqualTo(CATTLE);
-        assertThat(payload.path("toBarnId").asText()).isEqualTo(BARN);
-        assertThat(payload.path("reason").asText()).isEqualTo("Observed relocation");
+        assertThat(payload.path("cattleId").asString()).isEqualTo(CATTLE);
+        assertThat(payload.path("toBarnId").asString()).isEqualTo(BARN);
+        assertThat(payload.path("reason").asString()).isEqualTo("Observed relocation");
         assertThat(payload.has("fromBarnId")).isFalse();
     }
 

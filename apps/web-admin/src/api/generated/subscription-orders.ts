@@ -129,6 +129,34 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/farms/{farmId}/subscription/orders/{orderId}/cancel': {
+    parameters: {
+      query?: never;
+      header?: {
+        'X-Farm-Id'?: components['parameters']['Selector'];
+      };
+      path: {
+        farmId: components['parameters']['Farm'];
+        orderId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Cancel an open order the owner no longer wants to pay
+     * @description FARM_OWNER access is required. A never-dispatched order ends at once (status EXPIRED). A dispatched order
+     *     asks PayOS to cancel its link outside the database transaction, then a signed PayOS GET decides: the order
+     *     ends (checkoutResolvedAt is set and the farm may order again) only when nothing was paid. A payment that
+     *     arrived meanwhile is recorded and settled as usual, never dropped. Ended orders replay without effect.
+     */
+    post: operations['cancelSubscriptionOrder'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -155,8 +183,13 @@ export interface components {
       policyState: components['schemas']['PolicyState'];
       /** @description Immutable purchased policy, independent of offer marketing metadata; null for legacy/unconfigured history, never implicit unlimited */
       policySnapshot: components['schemas']['NullableSnapshot'];
+      /**
+       * Format: date-time
+       * @description Set once PayOS confirmed the link ended unpaid (cancelled, expired or failed); the order no longer blocks a new one.
+       */
+      checkoutResolvedAt?: string | null;
       /** @enum {string} */
-      operation: 'PURCHASE' | 'RENEW' | 'CHANGE';
+      operation: 'PURCHASE' | 'RENEW' | 'CHANGE' | 'UPGRADE';
       offer: {
         /** Format: uuid */
         id: string;
@@ -181,13 +214,31 @@ export interface components {
       basisExpiresAt: string | null;
       /**
        * @description Remote dispatch states do not prove payment. Local expiresAt never automatically terminates a dispatched order.
+       *     PAYMENT_RESOLVED means verified cash was resolved separately without applying this upgrade; do not show a payment link.
        * @enum {string}
        */
-      status: 'PREPARED' | 'EXPIRED' | 'CREATING' | 'PENDING' | 'RECONCILIATION_REQUIRED';
+      status:
+        | 'PREPARED'
+        | 'EXPIRED'
+        | 'CREATING'
+        | 'PENDING'
+        | 'RECONCILIATION_REQUIRED'
+        | 'CREDIT_APPLIED'
+        | 'PAYMENT_RESOLVED';
       /** Format: date-time */
       createdAt: string;
       /** Format: date-time */
       expiresAt: string;
+      /**
+       * Format: int64
+       * @description Present for upgrade orders; distinct from offer.price, which retains the full catalog offer.
+       */
+      payableVnd?: number;
+      /**
+       * Format: uuid
+       * @description Present for source-bound upgrade history; not accepted by plain order preparation.
+       */
+      upgradeQuoteId?: string;
     };
     Checkout: {
       /** Format: uuid */
@@ -595,6 +646,66 @@ export interface operations {
       };
       429: components['responses']['TooManyRequests'];
       /** @description PayOS reconciliation is disabled or unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  cancelSubscriptionOrder: {
+    parameters: {
+      query?: never;
+      header?: {
+        'X-Farm-Id'?: components['parameters']['Selector'];
+      };
+      path: {
+        farmId: components['parameters']['Farm'];
+        orderId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['Order'];
+      /** @description Invalid UUID or mismatched farm selector */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Authentication required */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Active farm owner access required */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Order not found within the authorized farm */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Payment already received */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      429: components['responses']['TooManyRequests'];
+      /** @description The order has a PayOS link but PayOS is disabled */
       503: {
         headers: {
           [name: string]: unknown;

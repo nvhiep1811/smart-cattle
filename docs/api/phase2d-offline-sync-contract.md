@@ -127,8 +127,11 @@ Kế hoạch và checkpoint nền tảng 2D.3a tại
 - nextCursor dùng được với ACK sau khi client lưu data và cursor nguyên tử.
   GET không thay lastSyncAt hoặc last_ack_sequence. Token trang snapshot không hợp lệ.
 - Khoảng trống journal hoặc DELETE thuộc loại chưa được producer hiện tại hỗ trợ
-  trả 410 yêu cầu bootstrap, không bỏ qua âm thầm. Hiện chỉ có CATTLE DELETE;
-  client xóa cattle và cache khối lượng phụ thuộc để tránh dữ liệu con mồ côi.
+  trả 410 yêu cầu bootstrap, không bỏ qua âm thầm. Hiện có CATTLE DELETE và
+  BARN DELETE (2026-10-30, chuồng tạo nhầm chưa từng dùng; mọi thành viên đều thấy
+  chuồng nên tombstone không cần luật hiển thị riêng). Client xóa cattle và cache
+  khối lượng phụ thuộc để tránh dữ liệu con mồ côi; với BARN chỉ xóa bản ghi chuồng,
+  vì server chỉ cho xóa chuồng không còn gì trỏ tới.
 - Chưa triển khai job retention; chưa chốt kiểm thử mobile hoặc Phase 2.
 - Kiểm chứng: 16 test feed mới pass; full Core regression 105 suites / 743 tests,
   0 failure/error, 2 skip (`VisionFastApiSmokeTest`, `Phase1CDemoSeedTest`), Maven exit 0.

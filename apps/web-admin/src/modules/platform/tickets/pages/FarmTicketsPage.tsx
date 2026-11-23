@@ -1,3 +1,6 @@
+import { t as tr } from '@lingui/core/macro';
+import { useLingui, Trans } from '@lingui/react/macro';
+import { t } from '@lingui/core/macro';
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Building2, ChevronLeft, Star } from 'lucide-react';
@@ -15,21 +18,28 @@ import { DESK_STATUS } from '../statusLabels';
 type Tab = 'ALL' | TicketStatus;
 
 const TABS: { key: Tab; label: string }[] = [
-  { key: 'ALL', label: 'Tất cả' },
-  { key: 'OPEN', label: DESK_STATUS.OPEN.label },
-  { key: 'IN_PROGRESS', label: DESK_STATUS.IN_PROGRESS.label },
-  { key: 'RESOLVED', label: DESK_STATUS.RESOLVED.label },
-  { key: 'CLOSED', label: DESK_STATUS.CLOSED.label },
+  {
+    key: 'ALL',
+    get label() {
+      return t`Tất cả`;
+    },
+  },
+  ...(['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'] as const).map((key) => ({
+    key,
+    get label() {
+      return DESK_STATUS[key].label;
+    },
+  })),
 ];
 
-const HEADERS = ['Mã', 'Đơn', 'Khách gửi', 'Trạng thái', 'Cập nhật', 'Đánh giá'];
+const headers = () => [t`Mã`, t`Đơn`, t`Khách gửi`, t`Trạng thái`, t`Cập nhật`, t`Đánh giá`];
 
 /** "09:41 · hôm nay", "12:10 · 24-09". */
 const updatedText = (iso: string) => {
   const d = new Date(iso);
   const today = new Date().toDateString() === d.toDateString();
   const day = today
-    ? 'hôm nay'
+    ? t`hôm nay`
     : `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}`;
   return `${formatTime(iso)} · ${day}`;
 };
@@ -41,6 +51,7 @@ interface BackState {
 }
 
 export const FarmTicketsPage: React.FC = () => {
+  const { t } = useLingui();
   const { farmId = '' } = useParams();
   const navigate = useNavigate();
   const back = (useLocation().state ?? {}) as BackState;
@@ -79,11 +90,11 @@ export const FarmTicketsPage: React.FC = () => {
     : null;
   const s = stats.data;
   const headline = [
-    { value: openCount ?? '—', label: 'đơn đang mở', brand: true },
-    { value: s ? s.closedCount : '—', label: 'đơn đã đóng' },
+    { value: openCount ?? '—', label: t`đơn đang mở`, brand: true },
+    { value: s ? s.closedCount : '—', label: t`đơn đã đóng` },
     {
       value: s?.avgRating != null ? `${s.avgRating.toFixed(1).replace('.', ',')} ★` : '—',
-      label: 'đánh giá trung bình',
+      label: t`đánh giá trung bình`,
     },
   ];
   const f = farm.data;
@@ -91,7 +102,7 @@ export const FarmTicketsPage: React.FC = () => {
 
   return (
     <section
-      aria-label={`Đơn hỗ trợ của ${f?.name ?? 'trang trại'}`}
+      aria-label={f?.name ? t`Đơn hỗ trợ của ${f.name}` : t`Đơn hỗ trợ của trang trại`}
       className="flex h-full min-w-0 min-h-0 flex-1 flex-col overflow-hidden bg-surface"
     >
       <div className="flex shrink-0 flex-wrap items-end justify-between gap-6 px-6 pb-3.5 pt-[18px]">
@@ -101,7 +112,7 @@ export const FarmTicketsPage: React.FC = () => {
             className="inline-flex w-fit items-center gap-1 text-xs font-semibold text-ink-muted no-underline hover:text-ink"
           >
             <ChevronLeft className="h-4 w-4" aria-hidden />
-            {back.label ?? 'Đơn hỗ trợ'}
+            {back.label ?? t`Đơn hỗ trợ`}
           </Link>
           <div className="flex items-center gap-3">
             <span
@@ -112,7 +123,7 @@ export const FarmTicketsPage: React.FC = () => {
             </span>
             <div className="flex min-w-0 flex-col">
               <h1 className="m-0 truncate text-[22px] font-extrabold leading-7 tracking-[-0.02em] text-ink">
-                {f?.name ?? 'Trang trại'}
+                {f?.name ?? t`Trang trại`}
               </h1>
               <span className="truncate text-[13px] leading-[18px] text-ink-muted">
                 {meta || '—'}
@@ -138,7 +149,7 @@ export const FarmTicketsPage: React.FC = () => {
       </div>
 
       <div className="flex shrink-0 items-center justify-between gap-4 border-b border-line px-6">
-        <div role="tablist" aria-label="Trạng thái đơn" className="flex gap-6">
+        <div role="tablist" aria-label={t`Trạng thái đơn`} className="flex gap-6">
           {TABS.map((t) => {
             const on = tab === t.key;
             const count = countOf(t.key);
@@ -172,7 +183,9 @@ export const FarmTicketsPage: React.FC = () => {
             );
           })}
         </div>
-        <span className="text-xs text-ink-muted">Mới cập nhật trước</span>
+        <span className="text-xs text-ink-muted">
+          <Trans>Mới cập nhật trước</Trans>
+        </span>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-6">
@@ -181,12 +194,12 @@ export const FarmTicketsPage: React.FC = () => {
           error={list.error}
           onRetry={() => void list.refetch()}
           isEmpty={tickets.length === 0}
-          empty={{ title: 'Không có đơn nào ở đây' }}
+          empty={{ title: t`Không có đơn nào ở đây` }}
         >
           <table className="w-full border-collapse text-left text-[13px] leading-[18px]">
             <thead className="sticky top-0 z-[1]">
               <tr className="text-[11px] font-bold uppercase tracking-[0.05em] text-ink-muted">
-                {HEADERS.map((h) => (
+                {headers().map((h) => (
                   <th
                     key={h}
                     scope="col"
@@ -224,7 +237,9 @@ export const FarmTicketsPage: React.FC = () => {
                       <span className="flex flex-col">
                         <span className="text-ink">{t.createdByName}</span>
                         <span className="text-xs text-ink-muted">
-                          {t.createdByRole ? MEMBER_ROLE[t.createdByRole] : 'Không còn trong trại'}
+                          {t.createdByRole
+                            ? MEMBER_ROLE[t.createdByRole]
+                            : tr`Không còn trong trại`}
                         </span>
                       </span>
                     </td>
@@ -244,7 +259,9 @@ export const FarmTicketsPage: React.FC = () => {
                           {t.rating}
                         </span>
                       ) : (
-                        <span className="text-ink-muted">Chưa có</span>
+                        <span className="text-ink-muted">
+                          <Trans>Chưa có</Trans>
+                        </span>
                       )}
                     </td>
                   </tr>
@@ -257,11 +274,13 @@ export const FarmTicketsPage: React.FC = () => {
 
       <div className="flex shrink-0 items-center justify-between gap-4 border-t border-line px-6 py-3 text-[13px] text-ink-muted">
         <span>
-          Hiển thị{' '}
-          <strong className="tabular-nums text-ink">
-            {first}–{last}
-          </strong>{' '}
-          trên <strong className="tabular-nums text-ink">{total}</strong> đơn
+          <Trans>
+            Hiển thị{' '}
+            <strong className="tabular-nums text-ink">
+              {first}–{last}
+            </strong>{' '}
+            trên <strong className="tabular-nums text-ink">{total}</strong> đơn
+          </Trans>
         </span>
         <span className="flex items-center gap-4">
           <button
@@ -270,7 +289,7 @@ export const FarmTicketsPage: React.FC = () => {
             disabled={page === 0}
             className="font-bold text-brand-ink cursor-pointer hover:underline disabled:cursor-default disabled:font-normal disabled:text-ink-muted disabled:no-underline"
           >
-            Trang trước
+            <Trans>Trang trước</Trans>
           </button>
           <span className="font-bold tabular-nums text-ink">
             {page + 1} / {pages}

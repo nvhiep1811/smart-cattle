@@ -14,8 +14,28 @@ const DOT: Record<Tone, string> = {
  * farm ticket table and the conversation panel use. Words come from @smartcattle/support-core.
  */
 export const DESK_STATUS: Record<TicketStatus, { label: string; dot: string }> = {
-  OPEN: { label: DESK.OPEN.label, dot: DOT[DESK.OPEN.tone] },
-  IN_PROGRESS: { label: DESK.IN_PROGRESS.label, dot: DOT[DESK.IN_PROGRESS.tone] },
-  RESOLVED: { label: DESK.RESOLVED.label, dot: DOT[DESK.RESOLVED.tone] },
-  CLOSED: { label: DESK.CLOSED.label, dot: DOT[DESK.CLOSED.tone] },
+  OPEN: {
+    get label() {
+      return DESK.OPEN.label;
+    },
+    dot: DOT[DESK.OPEN.tone],
+  },
+  IN_PROGRESS: {
+    get label() {
+      return DESK.IN_PROGRESS.label;
+    },
+    dot: DOT[DESK.IN_PROGRESS.tone],
+  },
+  RESOLVED: {
+    get label() {
+      return DESK.RESOLVED.label;
+    },
+    dot: DOT[DESK.RESOLVED.tone],
+  },
+  CLOSED: {
+    get label() {
+      return DESK.CLOSED.label;
+    },
+    dot: DOT[DESK.CLOSED.tone],
+  },
 };

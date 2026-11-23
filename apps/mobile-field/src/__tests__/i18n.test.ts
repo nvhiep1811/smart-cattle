@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { setupI18n } from '@lingui/core';
+import { messages as en } from '../i18n/locales/en.ts';
+import { messages as pseudo } from '../i18n/locales/pseudo.ts';
+import { messages as vi } from '../i18n/locales/vi.ts';
+
+test('i18n: every Vietnamese message has an English and a pseudo translation', () => {
+  const ids = Object.keys(vi).sort();
+  assert.ok(ids.length > 0, 'the Vietnamese catalog is empty: run `pnpm i18n`');
+  assert.deepEqual(Object.keys(en).sort(), ids);
+  assert.deepEqual(Object.keys(pseudo).sort(), ids);
+  for (const id of ids) {
+    assert.ok(
+      JSON.stringify(en[id]).length > 2,
+      `empty English translation for ${JSON.stringify(vi[id])}`,
+    );
+  }
+});
+
+test('i18n: placeholders survive translation', () => {
+  const i18n = setupI18n();
+  i18n.load({ vi, en });
+  const id = Object.keys(vi).find((key) => JSON.stringify(vi[key]).includes('ngày công'));
+  assert.ok(id, 'the work-days message is in the catalog');
+  i18n.activate('vi');
+  assert.equal(i18n._(id, { workedCount: 2, totalCount: 22 }), '2/22 ngày công');
+  i18n.activate('en');
+  assert.equal(i18n._(id, { workedCount: 2, totalCount: 22 }), '2/22 work days');
+});

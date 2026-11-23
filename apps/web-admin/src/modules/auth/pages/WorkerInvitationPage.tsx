@@ -1,3 +1,6 @@
+import { i18n } from '@lingui/core';
+import { msg } from '@lingui/core/macro';
+import { useLingui, Trans } from '@lingui/react/macro';
 import React, { useEffect, useState } from 'react';
 import { Input } from '@/components/ui/Input';
 import { Check, Eye, EyeOff, KeyRound, LinkIcon, ScanQrCode, Smartphone } from 'lucide-react';
@@ -24,11 +27,13 @@ const bytes = (value: string) => new TextEncoder().encode(value).length;
 type Phase = 'enter' | 'checking' | 'form' | 'done' | 'invalid';
 
 const previewError = (err: unknown) =>
-  err instanceof ApiError && err.status === 400
-    ? 'Mã không đúng hoặc đã hết hạn.'
-    : err instanceof ApiError && err.status === 429
-      ? 'Bạn thử quá nhiều lần. Đợi vài phút rồi thử lại.'
-      : 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.';
+  i18n._(
+    err instanceof ApiError && err.status === 400
+      ? msg`Mã không đúng hoặc đã hết hạn.`
+      : err instanceof ApiError && err.status === 429
+        ? msg`Bạn thử quá nhiều lần. Đợi vài phút rồi thử lại.`
+        : msg`Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.`,
+  );
 
 /** Shown in groups of four like the owner's screen: "K7QM-4XPA". */
 const formatCode = (raw: string) => {
@@ -56,6 +61,7 @@ const Rule: React.FC<{ ok: boolean; children: React.ReactNode }> = ({ ok, childr
 );
 
 export const WorkerInvitationPage: React.FC = () => {
+  const { t } = useLingui();
   // Read once, then the fragment is removed from the address bar.
   const [secrets] = useState(takeHashSecrets);
   const token = secrets.token;
@@ -121,14 +127,19 @@ export const WorkerInvitationPage: React.FC = () => {
       if (err instanceof ApiError && err.status === 400) {
         setPhase('invalid');
       } else if (err instanceof ApiError && err.status === 429) {
-        setError('Bạn thử quá nhiều lần. Đợi vài phút rồi thử lại.');
+        setError(t`Bạn thử quá nhiều lần. Đợi vài phút rồi thử lại.`);
       } else {
-        setError('Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.');
+        setError(t`Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.`);
       }
     } finally {
       setBusy(false);
     }
   };
+
+  // Named for the translations: "Chào {displayName}", "Tên đăng nhập: {username}".
+  const displayName = who?.displayName ?? '';
+  const username = who?.username ?? '';
+  const farmName = who?.farmName ?? '';
 
   if (phase === 'invalid') {
     return (
@@ -137,12 +148,22 @@ export const WorkerInvitationPage: React.FC = () => {
           <LinkIcon className="h-6 w-6" aria-hidden />
         </LinkPageIcon>
         <h1 className="m-0 text-xl font-black tracking-[-0.02em]">
-          {token ? 'Liên kết không còn dùng được' : 'Mã không còn dùng được'}
+          {token ? t`Liên kết không còn dùng được` : t`Mã không còn dùng được`}
         </h1>
         <p className="mb-0 mt-2 text-sm leading-6 text-ink-muted">
-          {token ? 'Liên kết mời' : 'Mã kích hoạt'} chỉ dùng được một lần và hết hạn sau 24 giờ. Nhờ
-          chủ trại mở mục <strong className="text-ink">Nhân viên</strong> và tạo{' '}
-          <strong className="text-ink">mã kích hoạt</strong> mới.
+          {token ? (
+            <Trans>
+              Liên kết mời chỉ dùng được một lần và hết hạn sau 24 giờ. Nhờ chủ trại mở mục{' '}
+              <strong className="text-ink">Nhân viên</strong> và tạo{' '}
+              <strong className="text-ink">mã kích hoạt</strong> mới.
+            </Trans>
+          ) : (
+            <Trans>
+              Mã kích hoạt chỉ dùng được một lần và hết hạn sau 24 giờ. Nhờ chủ trại mở mục{' '}
+              <strong className="text-ink">Nhân viên</strong> và tạo{' '}
+              <strong className="text-ink">mã kích hoạt</strong> mới.
+            </Trans>
+          )}
         </p>
       </LinkPageShell>
     );
@@ -154,18 +175,17 @@ export const WorkerInvitationPage: React.FC = () => {
         <LinkPageIcon>
           <Check className="h-6 w-6" strokeWidth={2.5} aria-hidden />
         </LinkPageIcon>
-        <h1 className="m-0 text-xl font-black tracking-[-0.02em]">Đã tạo mật khẩu</h1>
+        <h1 className="m-0 text-xl font-black tracking-[-0.02em]">{t`Đã tạo mật khẩu`}</h1>
         <p className="mb-0 mt-2 text-sm leading-6 text-ink-muted">
-          Tài khoản của bạn đã sẵn sàng. Đăng nhập ứng dụng SmartCattle trên điện thoại để bắt đầu
-          làm việc.
+          {t`Tài khoản của bạn đã sẵn sàng. Đăng nhập ứng dụng SmartCattle trên điện thoại để bắt đầu làm việc.`}
         </p>
         <ol className="mb-0 mt-5 flex list-none flex-col gap-3 rounded-2xl bg-surface-sunken p-4">
           {[
-            'Mở ứng dụng SmartCattle trên điện thoại.',
+            t`Mở ứng dụng SmartCattle trên điện thoại.`,
             who
-              ? `Đăng nhập bằng tên đăng nhập ${who.username}.`
-              : 'Đăng nhập bằng email đã nhận thư mời này.',
-            'Nhập mật khẩu vừa tạo và bấm Đăng nhập.',
+              ? t`Đăng nhập bằng tên đăng nhập ${username}.`
+              : t`Đăng nhập bằng email đã nhận thư mời này.`,
+            t`Nhập mật khẩu vừa tạo và bấm Đăng nhập.`,
           ].map((step, i) => (
             <li key={step} className="flex items-start gap-3 text-sm leading-5 text-ink">
               <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand text-[11px] font-bold text-on-brand">
@@ -177,7 +197,9 @@ export const WorkerInvitationPage: React.FC = () => {
         </ol>
         <p className="mb-0 mt-4 flex items-center gap-2 text-xs text-ink-muted">
           <Smartphone className="h-3.5 w-3.5 shrink-0" aria-hidden />
-          Có thể đóng trang này. {who ? 'Mã kích hoạt' : 'Liên kết mời'} đã hết hiệu lực.
+          {who
+            ? t`Có thể đóng trang này. Mã kích hoạt đã hết hiệu lực.`
+            : t`Có thể đóng trang này. Liên kết mời đã hết hiệu lực.`}
         </p>
       </LinkPageShell>
     );
@@ -189,7 +211,7 @@ export const WorkerInvitationPage: React.FC = () => {
         <LinkPageIcon>
           <ScanQrCode className="h-6 w-6" aria-hidden />
         </LinkPageIcon>
-        <h1 className="m-0 text-xl font-black tracking-[-0.02em]">Đang kiểm tra mã…</h1>
+        <h1 className="m-0 text-xl font-black tracking-[-0.02em]">{t`Đang kiểm tra mã…`}</h1>
       </LinkPageShell>
     );
   }
@@ -200,9 +222,9 @@ export const WorkerInvitationPage: React.FC = () => {
         <LinkPageIcon>
           <ScanQrCode className="h-6 w-6" aria-hidden />
         </LinkPageIcon>
-        <h1 className="m-0 text-xl font-black tracking-[-0.02em]">Nhập mã kích hoạt</h1>
+        <h1 className="m-0 text-xl font-black tracking-[-0.02em]">{t`Nhập mã kích hoạt`}</h1>
         <p className="mb-0 mt-2 text-sm leading-6 text-ink-muted">
-          Mã gồm 8 ký tự trên phiếu chủ trại đưa cho bạn.
+          {t`Mã gồm 8 ký tự trên phiếu chủ trại đưa cho bạn.`}
         </p>
         <form
           onSubmit={(e) => {
@@ -212,7 +234,7 @@ export const WorkerInvitationPage: React.FC = () => {
           className="mt-6 flex flex-col gap-4"
         >
           <input
-            aria-label="Mã kích hoạt"
+            aria-label={t`Mã kích hoạt`}
             value={formatCode(code)}
             onChange={(e) => setCode(e.target.value.replace(/[^A-Za-z0-9]/g, '').slice(0, 8))}
             autoFocus
@@ -232,7 +254,7 @@ export const WorkerInvitationPage: React.FC = () => {
             disabled={code.length !== 8 || busy}
             className="h-11 cursor-pointer rounded-xl bg-brand text-sm font-bold text-on-brand hover:enabled:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {busy ? 'Đang kiểm tra…' : 'Tiếp tục'}
+            {busy ? t`Đang kiểm tra…` : t`Tiếp tục`}
           </button>
         </form>
       </LinkPageShell>
@@ -245,23 +267,25 @@ export const WorkerInvitationPage: React.FC = () => {
         <KeyRound className="h-6 w-6" aria-hidden />
       </LinkPageIcon>
       <h1 className="m-0 text-xl font-black tracking-[-0.02em]">
-        {who ? `Chào ${who.displayName}` : 'Tạo mật khẩu đăng nhập'}
+        {who ? t`Chào ${displayName}` : t`Tạo mật khẩu đăng nhập`}
       </h1>
       <p className="mb-0 mt-2 text-sm leading-6 text-ink-muted">
         {who ? (
           <>
-            Bạn làm việc tại <strong className="text-ink">{who.farmName}</strong>. Tên đăng nhập:{' '}
-            <strong className="font-mono text-ink">{who.username}</strong>. Đặt mật khẩu để đăng
-            nhập ứng dụng trên điện thoại.
+            <Trans>
+              Bạn làm việc tại <strong className="text-ink">{farmName}</strong>. Tên đăng nhập:{' '}
+              <strong className="font-mono text-ink">{username}</strong>. Đặt mật khẩu để đăng nhập
+              ứng dụng trên điện thoại.
+            </Trans>
           </>
         ) : (
-          'Bạn được mời làm việc tại một trang trại trên SmartCattle. Đặt mật khẩu để đăng nhập ứng dụng trên điện thoại.'
+          t`Bạn được mời làm việc tại một trang trại trên SmartCattle. Đặt mật khẩu để đăng nhập ứng dụng trên điện thoại.`
         )}
       </p>
       <form onSubmit={(e) => void submit(e)} className="mt-6 flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
           <label htmlFor="invite-password" className="text-xs font-bold text-ink">
-            Mật khẩu mới
+            {t`Mật khẩu mới`}
           </label>
           <div className="relative">
             <Input
@@ -276,7 +300,7 @@ export const WorkerInvitationPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setShow((v) => !v)}
-              aria-label={show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+              aria-label={show ? t`Ẩn mật khẩu` : t`Hiện mật khẩu`}
               className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-surface-sunken hover:text-ink"
             >
               {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -285,7 +309,7 @@ export const WorkerInvitationPage: React.FC = () => {
         </div>
         <div className="flex flex-col gap-1.5">
           <label htmlFor="invite-repeat" className="text-xs font-bold text-ink">
-            Nhập lại mật khẩu
+            {t`Nhập lại mật khẩu`}
           </label>
           <Input
             id="invite-repeat"
@@ -295,10 +319,10 @@ export const WorkerInvitationPage: React.FC = () => {
             onChange={(e) => setRepeat(e.target.value)}
           />
         </div>
-        <ul className="m-0 flex list-none flex-col gap-1.5 p-0" aria-label="Yêu cầu mật khẩu">
-          <Rule ok={longEnough}>Từ {MIN} ký tự trở lên</Rule>
-          {!shortEnough && <Rule ok={false}>Mật khẩu quá dài, hãy rút ngắn lại</Rule>}
-          <Rule ok={matches}>Hai lần nhập giống nhau</Rule>
+        <ul className="m-0 flex list-none flex-col gap-1.5 p-0" aria-label={t`Yêu cầu mật khẩu`}>
+          <Rule ok={longEnough}>{t`Từ ${MIN} ký tự trở lên`}</Rule>
+          {!shortEnough && <Rule ok={false}>{t`Mật khẩu quá dài, hãy rút ngắn lại`}</Rule>}
+          <Rule ok={matches}>{t`Hai lần nhập giống nhau`}</Rule>
         </ul>
         {error && (
           <p role="alert" className="m-0 text-xs font-semibold text-danger">
@@ -310,7 +334,7 @@ export const WorkerInvitationPage: React.FC = () => {
           disabled={!canSubmit}
           className="h-11 cursor-pointer rounded-xl bg-brand text-sm font-bold text-on-brand hover:enabled:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {busy ? 'Đang tạo…' : 'Tạo mật khẩu'}
+          {busy ? t`Đang tạo…` : t`Tạo mật khẩu`}
         </button>
       </form>
     </LinkPageShell>

@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import React, { useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import { ThemeProvider } from '../contexts/ThemeContext';
@@ -18,6 +19,7 @@ const readCollapsed = () => {
 };
 
 export const PlatformLayout: React.FC = () => {
+  const { t } = useLingui();
   const [menuOpen, setMenuOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(readCollapsed);
 
@@ -48,7 +50,7 @@ export const PlatformLayout: React.FC = () => {
             <PlatformSidebar onNavigate={() => setMenuOpen(false)} />
             <button
               type="button"
-              aria-label="Đóng menu"
+              aria-label={t`Đóng menu`}
               className="flex-1 bg-black/40"
               onClick={() => setMenuOpen(false)}
             />

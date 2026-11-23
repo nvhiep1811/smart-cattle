@@ -12,6 +12,7 @@ import com.smartcattle.core_service.domain.farm.entity.FarmRole;
 import com.smartcattle.core_service.domain.fieldrequest.dto.FieldRequestDtos.AssignRequest;
 import com.smartcattle.core_service.domain.fieldrequest.dto.FieldRequestDtos.CattleRef;
 import com.smartcattle.core_service.domain.fieldrequest.dto.FieldRequestDtos.CreateRequest;
+import com.smartcattle.core_service.domain.fieldrequest.dto.FieldRequestDtos.CloseRequest;
 import com.smartcattle.core_service.domain.fieldrequest.dto.FieldRequestDtos.Decision;
 import com.smartcattle.core_service.domain.fieldrequest.dto.FieldRequestDtos.FieldRequestView;
 import com.smartcattle.core_service.domain.fieldrequest.dto.FieldRequestDtos.Filter;
@@ -22,12 +23,12 @@ import com.smartcattle.core_service.domain.fieldrequest.dto.FieldRequestDtos.Sta
 import com.smartcattle.core_service.domain.fieldrequest.dto.FieldRequestDtos.Type;
 import com.smartcattle.core_service.domain.fieldrequest.dto.FieldRequestDtos.Urgency;
 import com.smartcattle.core_service.domain.fieldrequest.dto.FieldRequestDtos.VersionRequest;
-import com.smartcattle.core_service.domain.fieldrequest.repository.FieldRequestNotificationRepository;
 import com.smartcattle.core_service.domain.fieldrequest.repository.FieldRequestRepository;
 import com.smartcattle.core_service.domain.operations.care.CareDtos.Priority;
 import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskLifecycleService;
+import com.smartcattle.core_service.domain.operations.work.WorkTaskTitles;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,7 +38,6 @@ import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 /**
  * Worker → owner requests. Decisions reuse the owner-only commands that already exist (work task creation and
@@ -46,15 +46,16 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 @Transactional
-public class FieldRequestService {
+public class FieldRequestService implements com.smartcattle.core_service.domain.operations.spi.AcceptedMoveEffects {
     private static final int MAX_CATTLE = 20;
     private final FarmCommandGuard guard;
     private final TenantAccessPolicy access;
     private final FieldRequestRepository requests;
-    private final FieldRequestNotificationRepository notifications;
+    private final FieldRequestNotificationPublisher notifications;
     private final WorkTaskLifecycleService workTasks;
     private final CattleService cattle;
     private final OperationsClock clock;
+    private final com.smartcattle.core_service.domain.operations.acceptance.AcceptanceService acceptance;
 
     public FieldRequestView create(UUID farm, String key, CreateRequest r) {
         return guard.execute(farm, false, "POST", "/field-requests", key, r, FieldRequestView.class, () -> {
@@ -95,17 +96,28 @@ public class FieldRequestService {
             invalid(r.assignedMembershipId() == null || r.scheduledAt() == null || r.busyUntil() == null,
                     "assignedMembershipId, scheduledAt and busyUntil are required");
             invalid(r.note() != null && r.note().length() > 500, "note is too long");
-            String codes = v.cattle().stream().map(CattleRef::code).collect(Collectors.joining(", "));
-            String title = (v.type() == Type.ISOLATION ? "Cách ly " : "Chuyển ") + codes + " sang " + v.toBarnName();
-            String description = "Từ yêu cầu của " + v.requesterName() + ": " + v.reason()
+            String title = WorkTaskTitles.move(v.cattle().stream().map(CattleRef::code).toList(), v.toBarnName());
+            String description = WorkTaskTitles.from(v.cattle().stream().map(CattleRef::fromBarnName).toList(),
+                    (v.type() == Type.ISOLATION ? "Cách ly · " : "") + "Yêu cầu của " + v.requesterName() + ": " + v.reason())
                     + (r.note() == null || r.note().isBlank() ? "" : "\nChủ trại: " + r.note().strip());
             var task = workTasks.create(farm, "field-request:" + id + ":assign", new WorkTaskDtos.CreateRequest(
-                    title.length() > 200 ? title.substring(0, 200) : title, description, r.scheduledAt(),
+                    title, description, r.scheduledAt(),
                     r.dueAt() == null ? r.busyUntil() : r.dueAt(), r.priority() == null ? priority(v.urgency()) : r.priority(),
                     r.assignedMembershipId(), r.busyUntil()));
+            // A move like any other: the worker's hand-in shows the cows in the barn, the owner's acceptance moves them.
+            acceptance.attachMove(farm, task.id(), v.toBarnId(), v.cattle().stream().map(CattleRef::cattleId).toList());
             requests.decide(farm, id, v.version(), Status.ASSIGNED, Decision.ASSIGN_TASK, blank(r.note()), actor, task.id(), null);
             notifications.decided(farm, id);
             return requests.get(farm, id);
+        });
+    }
+
+    @Override
+    public void moveAccepted(UUID farm, UUID task, LocalDateTime at, UUID owner) {
+        UUID[] id = new UUID[1];
+        requests.assignedByTask(farm, task, v -> id[0] = v).ifPresent(version -> {
+            requests.decide(farm, id[0], version[0], Status.COMPLETED, Decision.ASSIGN_TASK, null, owner, null, at);
+            notifications.decided(farm, id[0]);
         });
     }
 
@@ -116,9 +128,10 @@ public class FieldRequestService {
             movable(v);
             state(v.status() == Status.PENDING || v.status() == Status.ASSIGNED, "Request is already closed");
             LocalDateTime movedAt = r.movedAt() != null ? r.movedAt() : v.alreadyMovedAt();
-            if (movedAt == null && v.status() == Status.ASSIGNED) {
-                movedAt = requests.taskCompletedAt(farm, v.workTaskId());
-                state(movedAt != null, "The assigned work is not completed yet");
+            if (v.status() == Status.ASSIGNED) {
+                LocalDateTime completedAt = requests.taskCompletedAt(farm, v.workTaskId());
+                state(completedAt != null, "The assigned work is not completed yet");
+                if (movedAt == null) movedAt = completedAt;
             }
             if (movedAt == null) movedAt = clock.now();
             invalid(movedAt.isAfter(clock.now()), "movedAt cannot be in the future");
@@ -165,6 +178,19 @@ public class FieldRequestService {
             if (!v.requestedBy().equals(actor)) throw new AppException(ErrorCode.RESOURCE_NOT_FOUND, "Field request not found");
             state(v.status() == Status.PENDING, "Only pending requests can be cancelled");
             requests.decide(farm, id, v.version(), Status.CANCELLED, Decision.CANCEL, null, actor, null, null);
+            return requests.get(farm, id);
+        });
+    }
+
+    /** Explicit owner reconciliation, never a movement or task-completion command. */
+    public FieldRequestView close(UUID farm, UUID id, String key, CloseRequest r) {
+        return guard.execute(farm, true, "POST", "/field-requests/" + id + "/close", key, r, FieldRequestView.class, () -> {
+            UUID actor = guard.authorize(farm, true);
+            FieldRequestView v = current(farm, id, r == null ? null : r.expectedVersion());
+            state(v.status() == Status.ASSIGNED, "Only assigned requests can be closed");
+            invalid(r.reason() == null || r.reason().isBlank() || r.reason().length() > 500,
+                    "reason (1..500) is required");
+            requests.closeAssigned(farm, id, v.version(), actor, r.reason().strip());
             return requests.get(farm, id);
         });
     }

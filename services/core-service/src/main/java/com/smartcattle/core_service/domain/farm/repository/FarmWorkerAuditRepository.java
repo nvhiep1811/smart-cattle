@@ -10,6 +10,13 @@ import org.springframework.stereotype.Repository;
 public class FarmWorkerAuditRepository {
     private final JdbcTemplate jdbc;
 
+    public void recordMembershipInvitation(UUID farmId, UUID actorId, UUID invitationId, String action) {
+        jdbc.update("""
+                INSERT INTO operations_audit_logs(id,farm_id,actor_id,action,source_type,source_id)
+                VALUES (?,?,?,?,'MEMBERSHIP_INVITATION',?)
+                """, UUID.randomUUID(), farmId, actorId, action, invitationId);
+    }
+
     public void recordWorkerChange(UUID id, UUID farmId, UUID actorId, UUID membershipId, String action, String detail) {
         jdbc.update("""
                 insert into operations_audit_logs(id,farm_id,actor_id,action,source_type,source_id,detail)

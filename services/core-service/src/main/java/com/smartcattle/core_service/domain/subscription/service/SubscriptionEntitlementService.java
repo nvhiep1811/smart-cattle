@@ -32,6 +32,9 @@ public class SubscriptionEntitlementService {
 
     @Transactional
     public void apply(PendingSettlement settlement) {
+        if (settlement.operation() == Operation.UPGRADE) {
+            throw new AppException(ErrorCode.CONFLICT, "Upgrade payment requires its bound quote settlement flow");
+        }
         if (settlement.policyState() == PolicyState.UNCONFIGURED) {
             // Keep the verified payment journal retryable for explicit reconciliation;
             // a missing new policy is never a grant of legacy or unlimited rights.

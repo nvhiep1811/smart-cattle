@@ -5,6 +5,8 @@ import com.smartcattle.core_service.domain.reporting.dto.BarnSlotDtos.BarnSlots;
 import com.smartcattle.core_service.domain.reporting.dto.BarnSlotDtos.Cases;
 import com.smartcattle.core_service.domain.reporting.dto.BarnSlotDtos.SlotCattle;
 import com.smartcattle.core_service.domain.reporting.repository.BarnSlotReadRepository;
+import com.smartcattle.core_service.domain.reporting.repository.CowWatchRepository;
+import com.smartcattle.core_service.domain.reporting.repository.CowWatchRepository.Watch;
 import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
 import java.time.LocalDate;
@@ -20,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class BarnSlotReadService {
     private final FarmCommandGuard guard;
     private final BarnSlotReadRepository repo;
+    private final CowWatchRepository watches;
     private final CatalogLookup barns;
     private final OperationsClock clock;
 
@@ -36,10 +39,16 @@ public class BarnSlotReadService {
         var vaccinations = repo.vaccinations(farm, id, today);
         var scans = repo.skinScans(farm, id,
                 today.minusDays(HealthIndexRules.SKIN_SCAN_DAYS - 1L).atStartOfDay(clock.clock().getZone()).toInstant());
+        // The latest scan whatever its age, for its photo on the panel.
+        var lastScans = repo.skinScans(farm, id, java.time.Instant.EPOCH);
+        var watch = watches.barn(farm, id);
         var herd = repo.cattle(farm, id).stream().map(c -> new SlotCattle(c.id(), c.code(), c.breed(), c.sex(), c.slotNo(),
                 c.latestWeightKg(), c.lastWeighedAt(), c.latestHealth(), HealthIndexRules.index(temperatures.get(c.id()),
                         gains.get(c.id()), cases.getOrDefault(c.id(), new Cases(null, null, null)), vaccinations.get(c.id()),
-                        scans.get(c.id())))).toList();
-        return new BarnSlots(b.id(), b.name(), b.status(), b.capacity(), b.occupancy(), b.layout(), herd);
+                        scans.get(c.id())), lastScans.get(c.id()), watch.getOrDefault(c.id(), Watch.NONE).isolation(),
+                watch.getOrDefault(c.id(), Watch.NONE).pending(), watch.getOrDefault(c.id(), Watch.NONE).held(),
+                watch.getOrDefault(c.id(), Watch.NONE).waiting())).toList();
+        return new BarnSlots(b.id(), b.name(), b.status(), b.capacity(), b.occupancy(), b.layout(), herd,
+                herd.stream().filter(c -> c.isolation() != null).count());
     }
 }

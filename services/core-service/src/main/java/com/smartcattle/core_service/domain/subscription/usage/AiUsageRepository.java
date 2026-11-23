@@ -180,7 +180,11 @@ public class AiUsageRepository {
             throw new AppException(ErrorCode.CONFLICT);
         }
         boolean bound;
-        if (result.kind() == AiOperationKind.VISION_PREVIEW) {
+        if (result.kind() == AiOperationKind.INTAKE_SCAN) {
+            bound = Boolean.TRUE.equals(jdbc.queryForObject("""
+                    SELECT EXISTS(SELECT 1 FROM intake_line_scans WHERE id=? AND farm_id=? AND taken_by=? AND line_id=?)
+                    """, Boolean.class, result.resourceId(), operation.farm(), operation.actor(), operation.target()));
+        } else if (result.kind() == AiOperationKind.VISION_PREVIEW) {
             bound = Boolean.TRUE.equals(jdbc.queryForObject("""
                     SELECT EXISTS(SELECT 1 FROM diagnosis_previews WHERE id=? AND farm_id=? AND created_by=?
                         AND cattle_id=? AND storage_state='READY' AND state IN ('PENDING_SAVE','SAVING','SAVED'))

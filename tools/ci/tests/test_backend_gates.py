@@ -149,8 +149,8 @@ class BackendGatesTest(unittest.TestCase):
     def test_ai_runs_existing_suite_smoke_and_locked_build(self):
         steps = self.runner.plan('ai', Path('repo').resolve())
         commands = [step['command'] for step in steps]
-        self.assertIn(['uv', 'sync', '--locked', '--no-dev', '--no-editable'], commands)
-        self.assertIn(['uv', 'run', '--locked', '--no-dev', 'python', '-m', 'unittest',
+        self.assertIn(['uv', 'sync', '--locked', '--no-dev', '--group', 'test', '--no-editable'], commands)
+        self.assertIn(['uv', 'run', '--locked', '--no-dev', '--group', 'test', '--no-editable', 'python', '-m', 'unittest',
                        'discover', '-s', 'tests', '-v'], commands)
         self.assertTrue(any('../../tools/ci/ai_smoke.py' in command for command in commands))
         self.assertTrue(any(command[:2] == ['uv', 'build'] for command in commands))
@@ -176,6 +176,41 @@ class BackendGatesTest(unittest.TestCase):
         self.assertIn('test_backup_automation.py', result.stdout)
         self.assertIn('compose_contract_test.py', result.stdout)
         self.assertNotIn('test_role_isolation', result.stdout)
+
+    def test_mcp_ui_gate_executes_native_node_regressions_without_installing_packages(self):
+        root = Path('repo').resolve()
+        steps = self.runner.plan('mcp-ui', root)
+        self.assertEqual([step['command'] for step in steps], [
+            ['node', '--test', 'tools/mcp/tests/proposal-view.test.cjs'],
+        ])
+        self.assertEqual(steps[0]['cwd'], root)
+        self.assertEqual(steps[0]['environment'], {})
+
+    def test_ml_gate_runs_offline_tooling_with_the_locked_ai_test_environment(self):
+        root = Path('repo').resolve()
+        steps = self.runner.plan('ml', root)
+        self.assertEqual([step['command'] for step in steps], [
+            ['uv', 'sync', '--locked', '--no-dev', '--group', 'test', '--no-editable'],
+            ['uv', 'run', '--locked', '--no-dev', '--group', 'test', '--no-editable',
+             'python', '../../tools/ml/run_tests.py'],
+        ])
+        self.assertTrue(all(step['cwd'] == root / 'services/ai-service' for step in steps))
+        self.assertTrue(all(step['environment'] == {} for step in steps))
+
+    def test_all_gates_include_ml_and_mcp_ui_regressions(self):
+        steps = self.runner.plan('all', Path('repo').resolve())
+        commands = [step['command'] for step in steps]
+        self.assertIn(['node', '--test', 'tools/mcp/tests/proposal-view.test.cjs'], commands)
+        self.assertTrue(any('../../tools/ml/run_tests.py' in command for command in commands))
+
+    def test_ml_and_mcp_ui_cli_allow_dry_runs_without_service_opt_ins(self):
+        for gate, expected in (('ml', 'tools/ml/run_tests.py'),
+                               ('mcp-ui', 'tools/mcp/tests/proposal-view.test.cjs')):
+            with self.subTest(gate=gate):
+                result = subprocess.run([sys.executable, str(RUNNER), gate, '--dry-run'],
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(expected, result.stdout)
 
     def test_docker_builds_gateway_release_target_and_smokes_packaged_assets(self):
         root = Path('repo').resolve()

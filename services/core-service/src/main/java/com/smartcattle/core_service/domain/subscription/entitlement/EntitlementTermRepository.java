@@ -47,7 +47,7 @@ public class EntitlementTermRepository {
         }
         if (Boolean.TRUE.equals(jdbc.queryForObject("""
                 SELECT EXISTS(SELECT 1 FROM farm_entitlement_terms
-                    WHERE farm_id=? AND effective_at<? AND expires_at>?)
+                    WHERE farm_id=? AND effective_at<? AND LEAST(expires_at,COALESCE(converted_at,expires_at))>?)
                 """, Boolean.class, farm, Timestamp.from(end), Timestamp.from(start)))) {
             throw new AppException(ErrorCode.CONFLICT, "Purchased policy intervals overlap");
         }
@@ -67,7 +67,7 @@ public class EntitlementTermRepository {
         var scheduled = jdbc.query("""
                 SELECT t.id,t.effective_at,t.expires_at FROM farm_entitlement_terms t
                 JOIN farm_subscription_changes c ON c.farm_id=t.farm_id AND c.source_order_id=t.source_order_id
-                WHERE t.farm_id=? AND c.status='SCHEDULED' FOR UPDATE OF t
+                WHERE t.farm_id=? AND c.status='SCHEDULED' AND t.converted_at IS NULL FOR UPDATE OF t
                 """, (rs, row) -> new Scheduled(rs.getObject("id", UUID.class),
                 rs.getTimestamp("effective_at").toInstant(), rs.getTimestamp("expires_at").toInstant()), farm);
         for (Scheduled term : scheduled) {
@@ -104,7 +104,8 @@ public class EntitlementTermRepository {
             return;
         }
         if (Boolean.TRUE.equals(jdbc.queryForObject("""
-                SELECT EXISTS(SELECT 1 FROM farm_entitlement_terms WHERE farm_id=? AND effective_at<? AND expires_at>?)
+                SELECT EXISTS(SELECT 1 FROM farm_entitlement_terms WHERE farm_id=? AND effective_at<?
+                    AND LEAST(expires_at,COALESCE(converted_at,expires_at))>?)
                 """, Boolean.class, farm, Timestamp.from(end), Timestamp.from(start)))) {
             throw new AppException(ErrorCode.CONFLICT, "Purchased policy intervals overlap");
         }

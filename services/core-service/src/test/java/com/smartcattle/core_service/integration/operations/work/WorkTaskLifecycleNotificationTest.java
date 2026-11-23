@@ -5,18 +5,28 @@ import com.smartcattle.core_service.integration.operations.work.WorkTaskTestSupp
 import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.CompleteRequest;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.VersionRequest;
 import com.smartcattle.core_service.domain.notifications.repository.WorkReminderRepository;
+import com.smartcattle.core_service.domain.notifications.api.ReminderNotificationSource;
+import com.smartcattle.core_service.domain.notifications.api.NotificationEvents;
+import com.smartcattle.core_service.domain.notifications.api.NotificationEvent;
+import com.smartcattle.core_service.domain.notifications.api.NotificationEvent.Code;
+import com.smartcattle.core_service.domain.notifications.service.WorkReminderService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
+import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest
 @Transactional
 class WorkTaskLifecycleNotificationTest extends WorkTaskTestSupport {
     @Autowired WorkReminderRepository reminders;
+    @Autowired ReminderNotificationSource reminderSource;
+    @Autowired NotificationEvents events;
     private int notices(Fixture f,UUID recipient) { return jdbc.queryForObject("select count(*) from notifications where farm_id=? and recipient_user_id=? and type='WORK'",Integer.class,f.farm(),recipient); }
     @Test void workerCompletionNotifiesOwnerOnceWithoutSensitiveResult() {
         var f=fixture();var task=create(f);String key=UUID.randomUUID().toString();
@@ -37,10 +47,22 @@ class WorkTaskLifecycleNotificationTest extends WorkTaskTestSupport {
         as(f.worker(),()->lifecycle.complete(f.farm(),second.id(),"complete",new CompleteRequest(1,"Done")));
         assertThat(notices(f,f.owner())).isZero();
     }
+
+    @Test void workCompletionCannotClaimAnActiveWorkerWhoDidNotCompleteTheTask() {
+        var f = fixture();
+        var task = create(f);
+        as(f.owner(), () -> lifecycle.start(f.farm(), task.id(), "owner-start", new VersionRequest(0)));
+        var completed = as(f.owner(), () -> lifecycle.complete(f.farm(), task.id(), "owner-complete", new CompleteRequest(1, "Owner completed")));
+        var forged = new NotificationEvent(f.farm(), f.owner(), f.ownerMember(), Code.WORK_COMPLETED,
+                task.id(), Long.toString(completed.version()), f.worker(), Map.of(), Instant.now().plusSeconds(600));
+        assertThatThrownBy(() -> events.publish(forged)).isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Notification resource binding is not current");
+    }
     @Test void reminderIncludesInProgressAndKeepsExistingDeduplication() {
         var f=fixture();var task=create(f);as(f.worker(),()->lifecycle.start(f.farm(),task.id(),"start",new VersionRequest(0)));
         var at=LocalDateTime.of(2090,1,2,8,0);
-        assertThat(reminders.insertDue(f.farm(),at.minusMinutes(15),at)).isEqualTo(1);
-        assertThat(reminders.insertDue(f.farm(),at.minusMinutes(15),at)).isZero();
+        var scan=new WorkReminderService(reminders,reminderSource,events,()->at.minusMinutes(15),15);
+        assertThat(scan.remindFarm(f.farm())).isEqualTo(1);
+        assertThat(scan.remindFarm(f.farm())).isZero();
     }
 }

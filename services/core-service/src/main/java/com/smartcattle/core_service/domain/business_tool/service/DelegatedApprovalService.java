@@ -78,6 +78,8 @@ public class DelegatedApprovalService {
         if (decision.stored().decision() != Decision.APPROVE || decision.stored().approver() == null) throw conflict();
         domain(decision, () -> {
             lifecycle.execute(decision.stored().proposal(), decision.owner().userId(), () -> current(decision), () -> current(decision));
+            // Preserve the business authorization failure even if the write changed the source scope.
+            current(decision);
             notifications.succeeded(delegated.find(decision.stored().proposal().farmId(), id, false));
             return null;
         });
@@ -105,7 +107,9 @@ public class DelegatedApprovalService {
         try {
             var security = SecurityContextHolder.createEmptyContext();
             var owner = users.findById(decision.owner().userId()).orElseThrow(() -> new AppException(ErrorCode.UNAUTHORIZED));
-            security.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(owner, null, List.of()));
+            var authentication = UsernamePasswordAuthenticationToken.authenticated(owner, null, List.of());
+            authentication.setDetails(decision.authenticationOrigin());
+            security.setAuthentication(authentication);
             SecurityContextHolder.setContext(security);
             tenant.select(decision.stored().proposal().farmId(), decision.owner().membershipId(), FarmRole.FARM_OWNER);
             return action.get();

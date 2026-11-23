@@ -12,8 +12,11 @@ import com.smartcattle.core_service.domain.subscription.dto.PaymentRecoveryDtos.
 import com.smartcattle.core_service.domain.subscription.dto.PaymentRecoveryDtos.Kind;
 import com.smartcattle.core_service.domain.subscription.repository.PaymentDispatchRepository;
 import com.smartcattle.core_service.domain.subscription.repository.PaymentRecoveryRepository;
+import com.smartcattle.core_service.domain.subscription.upgrade.UpgradeCheckoutService;
+import com.smartcattle.core_service.domain.subscription.upgrade.SubscriptionUpgradeProperties;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.List;
+import java.util.HashSet;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -33,15 +36,17 @@ public class PaymentRecoveryService {
     private final PaymentRecoveryProperties settings;
     private final PayOsReconciliationProperties reconciliation;
     private final MeterRegistry metrics;
+    private final UpgradeCheckoutService upgrades;
+    private final SubscriptionUpgradeProperties upgradeSettings;
 
     public List<Candidate> candidates(Kind kind) {
-        return recovery.candidates(kind, settings.batchSize(), settings.dispatchGrace(), reconciliation.minInterval());
+        return recovery.candidates(kind, settings.batchSize(), settings.dispatchGrace(), reconciliation.minInterval(),upgradeSettings.enabled());
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW, timeout = 10)
     public Optional<Claim> claim(Candidate candidate) {
         recovery.lockOrder(candidate);
-        if (!recovery.eligible(candidate, settings.dispatchGrace(), reconciliation.minInterval())) return Optional.empty();
+        if (!recovery.eligible(candidate, settings.dispatchGrace(), reconciliation.minInterval(),upgradeSettings.enabled())) return Optional.empty();
         var attempt = recovery.lockAttempt(candidate);
         if (settings.policy().exhausted(attempt.count())) {
             park(candidate, "Automated retry budget exhausted, including abandoned leases");
@@ -68,6 +73,12 @@ public class PaymentRecoveryService {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW, timeout = 10)
     public boolean observed(Claim claim, Observation observation, VerifiedPaymentEvent evidence) {
+        return observed(claim, observation, evidence, List.of());
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW, timeout = 10)
+    public boolean observed(Claim claim, Observation observation, VerifiedPaymentEvent evidence,
+                            List<VerifiedPaymentEvent> transfers) {
         var candidate = claim.candidate();
         recovery.lockOrder(candidate);
         recovery.lockAttempt(candidate);
@@ -79,7 +90,17 @@ public class PaymentRecoveryService {
             return false;
         }
         validate(stored, observation, evidence);
+        validateTransfers(observation, transfers);
         dispatches.recordObservation(stored, observation);
+        if ("PAID".equals(observation.status()) && evidence == null) {
+            // Each authenticated individual fact retains its own amount/reference and existing duplicate guards.
+            // Partial amounts remain REJECTED by exact-order settlement and are available for manual refund;
+            // never turn the link's aggregate amount into one bank event.
+            for (var transfer : transfers) settlements.accept(stored.channel(), transfer);
+            park(candidate, "Paid provider aggregate does not prove one transfer; reconcile individual evidence and manual refunds");
+            return true;
+        }
+        upgrades.releaseResolved(candidate.farmId(), candidate.orderId());
         if (evidence != null) {
             var result = settlements.accept(stored.channel(), evidence);
             if (!Set.of("VERIFIED", "APPLIED").contains(result.state())) {
@@ -98,10 +119,27 @@ public class PaymentRecoveryService {
         return true;
     }
 
+    private void validateTransfers(Observation observation, List<VerifiedPaymentEvent> transfers) {
+        if (transfers == null) throw new AppException(ErrorCode.CONFLICT);
+        var references = new HashSet<String>();
+        for (var transfer : transfers) {
+            if (transfer == null || !"PAID".equals(observation.status()) || !transfer.success()
+                    || !"00".equals(transfer.providerCode()) || !"VND".equals(transfer.currency())
+                    || transfer.orderCode() != observation.orderCode() || transfer.amount() < 1
+                    || transfer.amount() > 9_007_199_254_740_991L
+                    || !Objects.equals(transfer.paymentLinkId(), observation.paymentLinkId())
+                    || transfer.reference() == null || transfer.reference().isBlank()
+                    || transfer.reference().length() > 128 || !references.add(transfer.reference())) {
+                throw new AppException(ErrorCode.CONFLICT, "Lookup transfer does not match its authenticated observation");
+            }
+        }
+    }
+
     @Transactional(propagation = Propagation.REQUIRES_NEW, timeout = 10)
     public boolean settle(Claim claim) {
         var candidate = claim.candidate();
         recovery.lockOrder(candidate);
+        if (paused(candidate)) return false; // Keep an existing claim/evidence intact; its lease may expire normally.
         recovery.lockAttempt(candidate);
         if (!recovery.current(claim)) return false;
         var result = settlements.apply(candidate.eventId());
@@ -114,10 +152,15 @@ public class PaymentRecoveryService {
     public void failed(Claim claim, String reason) {
         var candidate = claim.candidate();
         recovery.lockOrder(candidate);
+        if (paused(candidate)) return;
         recovery.lockAttempt(candidate);
         if (!recovery.current(claim)) return;
         if (candidate.kind() == Kind.SETTLEMENT) settlements.markRetryable(candidate.eventId(), reason);
         defer(claim, reason);
+    }
+
+    private boolean paused(Candidate candidate) {
+        return candidate.kind()==Kind.SETTLEMENT && !upgradeSettings.enabled() && recovery.upgrade(candidate);
     }
 
     private void defer(Claim claim, String reason) {
@@ -141,6 +184,8 @@ public class PaymentRecoveryService {
             throw new AppException(ErrorCode.CONFLICT, "Provider observation does not match stored payment identity");
         }
         if ("PAID".equals(observation.status())) {
+            // A signed aggregate may be retained for an operator, never promoted to an individual bank transfer.
+            if (evidence == null && (observation.reference() == null || observation.reference().isBlank())) return;
             if (evidence == null || !evidence.success() || !"VND".equals(evidence.currency())
                     || observation.amountPaid() != observation.amount() || observation.amountRemaining() != 0
                     || evidence.orderCode() != observation.orderCode() || evidence.amount() != observation.amount()

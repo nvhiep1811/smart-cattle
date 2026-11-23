@@ -29,9 +29,9 @@ class AdditionalReadToolsContractTest {
                 .put("recordVersion", 2).put("updatedAt", "2026-10-24T00:00:00Z")
                 .put("reason", "PRIVATE_REASON").put("before", "PRIVATE_HISTORY").put("costAmount", 123);
         var projected = json.valueToTree(outputs.project(new BusinessReadOperations.Result(name, "Historical actual", data)).data());
-        assertThat(projected.path("recordStatus").asText()).isEqualTo("VOIDED");
+        assertThat(projected.path("recordStatus").asString()).isEqualTo("VOIDED");
         assertThat(projected.path("recordVersion").asLong()).isEqualTo(2);
-        assertThat(projected.path("updatedAt").asText()).isEqualTo("2026-10-24T00:00:00Z");
+        assertThat(projected.path("updatedAt").asString()).isEqualTo("2026-10-24T00:00:00Z");
         assertThat(projected.toString()).doesNotContain("PRIVATE_", "costAmount");
     }
 
@@ -67,7 +67,7 @@ class AdditionalReadToolsContractTest {
                 .put("costAmount", 5000).put("reaction", "PRIVATE_REACTION").put("executionSessionId", "PRIVATE_PROOF")
                 .put("createdBy", "PRIVATE_ACTOR");
         var projected = json.valueToTree(outputs.project(new BusinessReadOperations.Result(name, "Recorded observation", data)).data());
-        assertThat(projected.path("id").asText()).isEqualTo("fixture-id");
+        assertThat(projected.path("id").asString()).isEqualTo("fixture-id");
         assertThat(projected.toString()).doesNotContain("PRIVATE_", "unitPrice", "costAmount", "executionSessionId", "createdBy", "reaction");
     }
 }

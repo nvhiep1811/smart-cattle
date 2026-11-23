@@ -1,5 +1,7 @@
 package com.smartcattle.core_service.domain.farm.repository;
 
+import com.smartcattle.core_service.domain.farm.dto.ExistingWorkerInvitationDtos.Channel;
+import com.smartcattle.core_service.domain.farm.dto.ExistingWorkerInvitationDtos.Outgoing;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -15,6 +17,22 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class FarmWorkerInvitationRepository {
     private final JdbcTemplate jdbc;
+
+    /** Safe recovery projection for existing-account invitations, not new-account activation capabilities. */
+    public List<Outgoing> listOutgoing(UUID farmId, Instant now, int size, long offset) {
+        return jdbc.query("""
+                SELECT id,channel,expires_at,
+                    CASE WHEN status='PENDING' AND expires_at<=? THEN 'EXPIRED' ELSE status END AS public_status
+                FROM farm_membership_invitations WHERE farm_id=?
+                ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?
+                """, (row, number) -> new Outgoing(row.getObject("id", UUID.class),
+                Channel.valueOf(row.getString("channel")), row.getString("public_status"),
+                row.getTimestamp("expires_at").toInstant()), Timestamp.from(now), farmId, size, offset);
+    }
+
+    public long countOutgoing(UUID farmId) {
+        return jdbc.queryForObject("SELECT count(*) FROM farm_membership_invitations WHERE farm_id=?", Long.class, farmId);
+    }
 
     public void insert(Invitation invitation) {
         jdbc.update("""

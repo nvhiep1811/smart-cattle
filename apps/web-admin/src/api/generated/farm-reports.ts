@@ -55,6 +55,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/production-batches/{batchId}/fattening': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Owner-only composite production-batch fattening summary
+     * @description Available to the selected farm owner only. Aggregates herd scope, operational FCR, feeding consumption/cost, active health observations & treatments (attributed strictly by batch membership at the exact event timestamp), and scoped financial summary over a closed historical datetime window [from, to) of at most 366 days. Because the financial ledger is day-scoped, financial metrics use [financialFromDate, financialToDate) where financialFromDate = from.toLocalDate() and financialToDate = to.toLocalDate() when to is midnight (00:00:00), or to.toLocalDate().plusDays(1) when to has a non-midnight time. Experimental healthIndex scores are always excluded (experimentalHealthIndexExcluded = true) and identified financial figures are NOT complete profit. Actor-scoped @RateLimit applies.
+     */
+    get: operations['getBatchFatteningSummary'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -211,6 +231,114 @@ export interface components {
        */
       cattleCount: number;
     };
+    FatteningSummary: {
+      /** Format: uuid */
+      farmId: string;
+      /** Format: uuid */
+      batchId: string;
+      batchName: string;
+      batchStatus: string;
+      /** @description Local business datetime without offset; ISO yyyy-MM-ddTHH:mm:ss. */
+      from: string;
+      /** @description Local business datetime without offset; ISO yyyy-MM-ddTHH:mm:ss. */
+      to: string;
+      herd: components['schemas']['FatteningHerdScope'];
+      fcr: components['schemas']['FatteningFcrSection'];
+      feeding: components['schemas']['FatteningFeedingSection'];
+      health: components['schemas']['FatteningHealthSection'];
+      financial: components['schemas']['FatteningFinancialSection'];
+      fcrBasis: components['schemas']['FatteningFcrBasis'];
+    };
+    /** @description What the FCR was computed over. A weighing counts for its business day (the round's day, not 00:00). Animals may join (intake weight or a weighing on the day they joined) or leave inside the period (sale weight; last weighing before death or cull, else no gain; a weighing on the day moved out); their feed stays in the ratio. */
+    FatteningFcrBasis: {
+      /** Format: int64 */
+      animals: number;
+      /** Format: int64 */
+      joined: number;
+      /** Format: int64 */
+      sold: number;
+      /** Format: int64 */
+      exited: number;
+      /** Format: int64 */
+      movedOut: number;
+      /** Format: int64 */
+      exitedWithoutWeighing: number;
+      missingWeights: {
+        /** Format: uuid */
+        cattleId: string;
+        /** @enum {string} */
+        side: 'FROM' | 'TO';
+      }[];
+    };
+    FatteningHerdScope: {
+      /** Format: int64 */
+      currentActiveHeadcount: number;
+      /** Format: int64 */
+      windowMemberCount: number;
+      /** Format: int64 */
+      soldInWindowCount: number;
+      /** @enum {string} */
+      denominatorRule: 'BATCH_MEMBERSHIPS_OVERLAPPING_WINDOW';
+    };
+    FatteningFcrSection: {
+      fcr: number | null;
+      totalFeedKg: number | null;
+      totalGainKg: number | null;
+      reasons: string[];
+    };
+    FatteningFeedingSection: {
+      /** Format: int64 */
+      activeLogCount: number;
+      /** Format: int64 */
+      convertedLogCount: number;
+      /** Format: int64 */
+      unconvertedLogCount: number;
+      knownQuantityKg: number;
+      recordedFeedCost: number;
+    };
+    FatteningHealthSection: {
+      /** Format: int64 */
+      observationCount: number;
+      /** Format: int64 */
+      severeObservationCount: number;
+      /** Format: int64 */
+      treatmentCount: number;
+      recordedTreatmentCost: number;
+      /** Format: int64 */
+      unknownPriceTreatmentCount: number;
+      /** @constant */
+      experimentalHealthIndexExcluded: true;
+      experimentalHealthPolicyVersion: string;
+      /** @enum {string} */
+      experimentalHealthLimitation: 'EXPERIMENTAL_HEALTH_INDEX_NOT_CLINICAL';
+    };
+    FatteningFinancialSection: {
+      /** @enum {string} */
+      currency: 'VND';
+      /**
+       * Format: date
+       * @description Inclusive start date (from.toLocalDate()).
+       */
+      financialFromDate: string;
+      /**
+       * Format: date
+       * @description Exclusive end date widened to cover non-midnight to timestamps.
+       */
+      financialToDate: string;
+      revenue: number;
+      directExpenses: number;
+      attributedCattleExpenses: number;
+      identifiedExpenses: number;
+      periodDifference: number;
+      /** Format: int64 */
+      unresolvedExpenseGroups: number;
+      /** Format: int64 */
+      unresolvedSaleGroups: number;
+      /** @enum {string} */
+      interpretation: 'IDENTIFIED_PERIOD_DIFFERENCE_NOT_PROFIT';
+      /** @enum {string} */
+      allocationPolicy: 'NO_AUTOMATIC_ALLOCATION';
+    };
   };
   responses: never;
   parameters: never;
@@ -347,6 +475,56 @@ export interface operations {
         };
       };
       /** @description 400 invalid input or excessive groups; 401 unauthenticated; 403 farm/role denied. */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            /** @constant */
+            success: false;
+            code: string;
+            message: string;
+            data: null;
+          };
+        };
+      };
+    };
+  };
+  getBatchFatteningSummary: {
+    parameters: {
+      query: {
+        /** @description Inclusive local business datetime (yyyy-MM-ddTHH:mm:ss). */
+        from: string;
+        /** @description Exclusive local business datetime (yyyy-MM-ddTHH:mm:ss); must not exceed current business clock. */
+        to: string;
+      };
+      header: {
+        'X-Farm-Id': string;
+      };
+      path: {
+        batchId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Composite batch fattening summary. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            /** @constant */
+            success: true;
+            code: string;
+            message: string;
+            data: components['schemas']['FatteningSummary'];
+          };
+        };
+      };
+      /** @description 400 invalid datetime window or header; 401 unauthenticated; 403 owner access denied; 404 batch missing or outside farm. */
       default: {
         headers: {
           [name: string]: unknown;

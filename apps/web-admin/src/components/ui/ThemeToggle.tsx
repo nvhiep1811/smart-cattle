@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { Moon, Sun } from 'lucide-react';
 import { useTheme } from '@/hooks/useTheme';
 
@@ -7,6 +8,7 @@ const base =
 /** Segmented light/dark switch (two buttons, current one raised). */
 export const ThemeToggle = () => {
   const { theme, setTheme } = useTheme();
+  const { t } = useLingui();
   const item = (value: 'light' | 'dark', label: string, Icon: typeof Sun) => (
     <button
       type="button"
@@ -22,11 +24,11 @@ export const ThemeToggle = () => {
   return (
     <div
       role="group"
-      aria-label="Giao diện"
+      aria-label={t`Giao diện`}
       className="flex gap-0.5 rounded-full border border-line bg-surface-sunken p-[3px]"
     >
-      {item('light', 'Giao diện sáng', Sun)}
-      {item('dark', 'Giao diện tối', Moon)}
+      {item('light', t`Giao diện sáng`, Sun)}
+      {item('dark', t`Giao diện tối`, Moon)}
     </div>
   );
 };

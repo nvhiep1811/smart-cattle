@@ -32,16 +32,16 @@ public final class BusinessToolCatalog {
     private final JsonMapper json;
     public BusinessToolCatalog(JsonMapper json) {
         this.json = json;
-        read("cattle.get", "Read an existing cattle profile without financial fields", false, "RESOURCE", "CATTLE_PROFILE");
+        read("cattle.get", "Read an existing cattle profile without financial fields by resourceId or cattleCode", false, "ANIMAL_RESOURCE", "CATTLE_PROFILE");
         read("cattle.list", "Search cattle by code or breed; first ten rows", false, "SEARCH", "BOUNDED_PAGE");
-        read("cattle.growth", "Read recorded growth measurements; first ten rows", false, "RESOURCE", "BOUNDED_PAGE");
-        read("cattle.history", "Read the first ten intake, movement and growth events without private or financial fields", false, "RESOURCE", "BOUNDED_PAGE");
+        read("cattle.growth", "Read latest recorded growth measurements (newest first, up to ten rows) by resourceId or cattleCode", false, "ANIMAL_RESOURCE", "BOUNDED_PAGE");
+        read("cattle.history", "Read the first ten intake, movement and growth events without private or financial fields by resourceId or cattleCode", false, "ANIMAL_RESOURCE", "BOUNDED_PAGE");
         read("barn.list", "Read barns; first ten rows", false, "EMPTY", "BOUNDED_PAGE");
         read("barn.get", "Read an existing barn", false, "RESOURCE", "BARN_PROFILE");
         read("production_batch.list", "Read production batches; first ten rows", false, "EMPTY", "BOUNDED_PAGE");
         read("production_batch.get", "Read an existing production batch", false, "RESOURCE", "BATCH_PROFILE");
-        read("feeding.schedule.list", "Read visible feeding schedules; first ten rows", false, "EMPTY", "BOUNDED_PAGE");
-        read("care.schedule.list", "Read visible care schedules; first ten rows", false, "EMPTY", "BOUNDED_PAGE");
+        read("feeding.schedule.list", "Read visible feeding schedules, or the lots' care calendar meals from today or for an optional date window [from,to) up to seven days; first ten rows", false, "OPTIONAL_PERIOD", "BOUNDED_PAGE");
+        read("care.schedule.list", "Read visible care schedules, or the lots' care calendar daily care (water, bath, hoof, herd check, cleaning) from today or for an optional date window [from,to) up to seven days; first ten rows", false, "OPTIONAL_PERIOD", "BOUNDED_PAGE");
         read("vaccination.schedule.list", "Read visible vaccination schedules; first ten rows", false, "EMPTY", "BOUNDED_PAGE");
         read("work.list", "Read visible assigned work; first ten rows", false, "EMPTY", "BOUNDED_PAGE");
         read("work.get", "Read one visible assigned work task", false, "RESOURCE", "WORK_PROFILE");
@@ -53,13 +53,17 @@ public final class BusinessToolCatalog {
         read("care.record.get", "Read a recorded care observation without private notes", false, "RESOURCE", "CARE_RECORD_PROFILE");
         read("feeding.log.list", "Read feeding logs; first ten rows, without financial fields or private notes", false, "EMPTY", "BOUNDED_PAGE");
         read("feeding.log.get", "Read a feeding log without financial fields or private notes", false, "RESOURCE", "FEEDING_LOG_PROFILE");
-        read("vaccination.record.list", "Read vaccination records; first ten rows, without verification evidence", false, "EMPTY", "BOUNDED_PAGE");
+        read("vaccination.record.list", "Read active vaccination records (newest first, up to ten rows), optionally filtered by one animal (resourceId or cattleCode) or farm-wide if omitted, without verification evidence", false, "OPTIONAL_ANIMAL", "BOUNDED_PAGE");
         read("vaccination.record.get", "Read a recorded vaccination, not evidence or verification", false, "RESOURCE", "VACCINATION_RECORD_PROFILE");
         read("herd.report", "Read a bounded current herd snapshot", true, "EMPTY", "BOUNDED_REPORT");
         read("feeding.report", "Read a bounded feeding report for [from,to)", true, "PERIOD", "BOUNDED_REPORT");
         read("health.report", "Read recorded health observations, not clinical conclusions", true, "PERIOD", "BOUNDED_REPORT");
-        read("growth.report", "Read recorded growth for [from,to), optionally one same-farm cattle; at most 366 days and ten measurements", true, "OPTIONAL_RESOURCE_PERIOD", "BOUNDED_REPORT");
+        read("growth.report", "Read recorded growth for [from,to), optionally one same-farm cattle (resourceId or cattleCode); at most 366 days and ten measurements", true, "OPTIONAL_ANIMAL_PERIOD", "BOUNDED_REPORT");
         read("fcr.summary", "Read operational FCR for a historical batch window up to 366 days; missing evidence remains null with reasons", false, "RESOURCE_TIME_WINDOW", "FCR_SUMMARY");
+        read("fattening.summary", "Read an owner-only composite batch fattening summary (headcount, FCR, feed conversion completeness, non-clinical health summary, and identified batch revenue/expenses) for a closed historical window up to 366 days", true, "RESOURCE_TIME_WINDOW", "FATTENING_SUMMARY");
+        read("stock.list", "Read tracked feed and medication inventory balances (up to ten rows), optionally filtered by item name or kind", false, "OPTIONAL_SEARCH", "BOUNDED_PAGE");
+        read("stock.get", "Read one tracked feed or medication inventory item by stock item UUID or catalog item UUID", false, "RESOURCE", "STOCK_ITEM_PROFILE");
+        read("stock.ledger", "Read owner-only append-only physical stock movement ledger entries for one tracked item (newest first, up to ten rows)", true, "RESOURCE", "STOCK_LEDGER_PAGE");
         write("work_task", WorkTaskDtos.CreateRequest.class, true, Set.of("title", "scheduledAt", "busyUntil", "dueAt", "priority", "assignedMembershipId"));
         write("feeding_schedule", FeedDtos.ScheduleRequest.class, true, Set.of("feedTypeId", "plannedQuantity", "scheduledTime", "startDate", "endDate", "frequency", "durationMinutes"));
         write("vaccination_schedule", VaccinationDtos.ScheduleRequest.class, true, Set.of("targetScope", "cattleIds", "vaccineName", "preventedDisease", "plannedDosage", "scheduledDate", "scheduledTime", "durationMinutes"));
@@ -88,11 +92,17 @@ public final class BusinessToolCatalog {
         return result;
     }
     private void read(String name, String description, boolean owner, String shape, String output) {
+        Map<String, Object> cattleCodeSchema = Map.of("type", "string", "minLength", 1, "maxLength", 64);
         Map<String, Object> properties = switch (shape) {
             case "RESOURCE" -> Map.of("resourceId", Map.of("type", "string", "format", "uuid"));
-            case "SEARCH" -> Map.of("search", Map.of("type", "string", "minLength", 1, "maxLength", 80));
-            case "PERIOD" -> Map.of("from", Map.of("type", "string", "format", "date"), "to", Map.of("type", "string", "format", "date"));
+            case "ANIMAL_RESOURCE" -> Map.of("resourceId", Map.of("type", "string", "format", "uuid"), "cattleCode", cattleCodeSchema);
+            case "OPTIONAL_ANIMAL" -> Map.of("resourceId", Map.of("type", "string", "format", "uuid"), "cattleCode", cattleCodeSchema);
+            case "SEARCH", "OPTIONAL_SEARCH" -> Map.of("search", Map.of("type", "string", "minLength", 1, "maxLength", 80));
+            case "PERIOD", "OPTIONAL_PERIOD" -> Map.of("from", Map.of("type", "string", "format", "date"), "to", Map.of("type", "string", "format", "date"));
             case "OPTIONAL_RESOURCE_PERIOD" -> Map.of("resourceId", Map.of("type", "string", "format", "uuid"),
+                    "from", Map.of("type", "string", "format", "date"), "to", Map.of("type", "string", "format", "date"));
+            case "OPTIONAL_ANIMAL_PERIOD" -> Map.of("resourceId", Map.of("type", "string", "format", "uuid"),
+                    "cattleCode", cattleCodeSchema,
                     "from", Map.of("type", "string", "format", "date"), "to", Map.of("type", "string", "format", "date"));
             case "TIME_WINDOW" -> timeProperties();
             case "RESOURCE_TIME_WINDOW" -> {
@@ -102,9 +112,22 @@ public final class BusinessToolCatalog {
             }
             default -> Map.of();
         };
-        String schema = json.writeValueAsString(Map.of("type", "object", "additionalProperties", false,
-                "properties", properties, "required", "OPTIONAL_RESOURCE_PERIOD".equals(shape)
-                        ? List.of("from", "to") : properties.keySet().stream().sorted().toList()));
+        List<String> required = switch (shape) {
+            case "ANIMAL_RESOURCE", "OPTIONAL_ANIMAL", "OPTIONAL_SEARCH", "OPTIONAL_PERIOD" -> List.of();
+            case "OPTIONAL_RESOURCE_PERIOD", "OPTIONAL_ANIMAL_PERIOD" -> List.of("from", "to");
+            default -> properties.keySet().stream().sorted().toList();
+        };
+        Map<String, Object> schemaMap = new LinkedHashMap<>();
+        schemaMap.put("type", "object");
+        schemaMap.put("additionalProperties", false);
+        schemaMap.put("properties", properties);
+        schemaMap.put("required", required);
+        if ("ANIMAL_RESOURCE".equals(shape)) {
+            schemaMap.put("oneOf", List.of(
+                    Map.of("required", List.of("resourceId")),
+                    Map.of("required", List.of("cattleCode"))));
+        }
+        String schema = json.writeValueAsString(schemaMap);
         reads.put(name, new Definition(name, description, Mode.READ, "mcp.read", owner, schema, output));
     }
     private static Map<String, Object> timeProperties() {

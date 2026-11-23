@@ -7,7 +7,6 @@ import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.common.paging.PageResponse;
 import com.smartcattle.core_service.domain.support.dto.SupportTicketDtos.Detail;
-import com.smartcattle.core_service.domain.support.dto.SupportTicketDtos.Status;
 import com.smartcattle.core_service.domain.support.dto.SupportTicketDtos.Summary;
 import com.smartcattle.core_service.domain.support.dto.SupportTicketDtos.AdminFilter;
 import com.smartcattle.core_service.domain.support.dto.SupportTicketDtos.Event;

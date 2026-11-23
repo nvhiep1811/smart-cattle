@@ -1,3 +1,4 @@
+import { t } from '@lingui/core/macro';
 import type { TicketSummary } from '@/api/admin/tickets';
 
 /** The desk works one status at a time; closed tickets live in the separate history view. */
@@ -15,23 +16,78 @@ export interface TicketFilters {
 }
 
 export const DESK_TABS: { key: DeskTab; label: string }[] = [
-  { key: 'OPEN', label: 'Mới' },
-  { key: 'IN_PROGRESS', label: 'Đang xử lý' },
-  { key: 'RESOLVED', label: 'Chờ xác nhận' },
+  {
+    key: 'OPEN',
+    get label() {
+      return t`Mới`;
+    },
+  },
+  {
+    key: 'IN_PROGRESS',
+    get label() {
+      return t`Đang xử lý`;
+    },
+  },
+  {
+    key: 'RESOLVED',
+    get label() {
+      return t`Chờ xác nhận`;
+    },
+  },
 ];
 
 export const CLOSE_FILTERS: { key: CloseFilter; label: string }[] = [
-  { key: 'ALL', label: 'Tất cả' },
-  { key: 'MEMBER_ACCEPTED', label: 'Khách xác nhận' },
-  { key: 'AUTO', label: 'Tự đóng' },
-  { key: 'ADMIN', label: 'Admin đóng' },
+  {
+    key: 'ALL',
+    get label() {
+      return t`Tất cả`;
+    },
+  },
+  {
+    key: 'MEMBER_ACCEPTED',
+    get label() {
+      return t`Khách xác nhận`;
+    },
+  },
+  {
+    key: 'AUTO',
+    get label() {
+      return t`Tự đóng`;
+    },
+  },
+  {
+    key: 'ADMIN',
+    get label() {
+      return t`Admin đóng`;
+    },
+  },
 ];
 
 export const HISTORY_PERIODS: { key: HistoryPeriod; label: string }[] = [
-  { key: '7', label: '7 ngày gần nhất' },
-  { key: '30', label: '30 ngày gần nhất' },
-  { key: '90', label: '90 ngày gần nhất' },
-  { key: 'all', label: 'Toàn bộ' },
+  {
+    key: '7',
+    get label() {
+      return t`7 ngày gần nhất`;
+    },
+  },
+  {
+    key: '30',
+    get label() {
+      return t`30 ngày gần nhất`;
+    },
+  },
+  {
+    key: '90',
+    get label() {
+      return t`90 ngày gần nhất`;
+    },
+  },
+  {
+    key: 'all',
+    get label() {
+      return t`Toàn bộ`;
+    },
+  },
 ];
 
 const DEFAULT_PERIOD: HistoryPeriod = '30';

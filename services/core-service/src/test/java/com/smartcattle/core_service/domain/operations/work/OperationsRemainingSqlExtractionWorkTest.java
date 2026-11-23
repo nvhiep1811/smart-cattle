@@ -1,9 +1,11 @@
 package com.smartcattle.core_service.domain.operations.work;
 
+import com.smartcattle.core_service.domain.farm.spi.FarmSubscriptionAccess;
+
 import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
 import com.smartcattle.core_service.domain.operations.shared.OperationsRepository;
 import com.smartcattle.core_service.domain.operations.shared.OperationsChangePublisher;
-import com.smartcattle.core_service.domain.notifications.repository.WorkNotificationRepository;
+import com.smartcattle.core_service.domain.notifications.api.WorkNotifications;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.SourceType;
 import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.Window;
 import java.sql.ResultSet;
@@ -89,9 +91,9 @@ class OperationsRemainingSqlExtractionWorkTest {
 
     @Test void missingOrInactiveFarmSkipsOwnerSourceReadsAndSideEffects() {
         var repo=mock(MaterializeRepository.class);var operations=mock(OperationsRepository.class);
-        var notifications=mock(WorkNotificationRepository.class);var sync=mock(OperationsChangePublisher.class);var times=mock(WorkTimeService.class);
+        var notifications=mock(WorkNotifications.class);var sync=mock(OperationsChangePublisher.class);var times=mock(WorkTimeService.class);
         when(repo.farmStatusesForUpdate(farm)).thenReturn(List.of("INACTIVE"));
-        assertThat(new WorkTaskMaterializationService(repo,operations,notifications,sync,times)
+        assertThat(new WorkTaskMaterializationService(repo,operations,notifications,sync,times,mock(FarmSubscriptionAccess.class))
                 .materializeFarmWindow(farm,at.toLocalDate(),at.toLocalDate())).isZero();
         verify(repo,never()).activeOwner(any());verify(repo,never()).schedulerSourcesPage(any(),any(),any(),any());
         verifyNoInteractions(operations,notifications,sync,times);

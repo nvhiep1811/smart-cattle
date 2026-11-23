@@ -42,9 +42,9 @@ public class GeminiAdviceDecoder {
             if (!candidates.isArray() || candidates.size() != 1) throw invalid();
             JsonNode candidate = candidates.get(0);
             JsonNode parts = candidate.path("content").path("parts");
-            if (!"STOP".equals(candidate.path("finishReason").asText()) || !parts.isArray() || parts.size() != 1
+            if (!"STOP".equals(candidate.path("finishReason").asString()) || !parts.isArray() || parts.size() != 1
                     || !parts.get(0).isObject() || parts.get(0).size() != 1 || !parts.get(0).path("text").isString()) throw invalid();
-            String text = parts.get(0).path("text").asText();
+            String text = parts.get(0).path("text").asString();
             return decodeContent(text, context);
         } catch (AppException exception) {
             throw exception;
@@ -86,7 +86,7 @@ public class GeminiAdviceDecoder {
         List<String> result = new ArrayList<>();
         for (JsonNode value : node) {
             if (!value.isString()) throw invalid();
-            String text = value.asText();
+            String text = value.asString();
             if (text.isBlank() || text.length() > maxLength || text.chars().anyMatch(Character::isISOControl)) throw invalid();
             result.add(text);
         }

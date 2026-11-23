@@ -5,6 +5,7 @@ import com.smartcattle.core_service.common.annotation.RateLimit;
 import com.smartcattle.core_service.common.paging.PageResponse;
 import com.smartcattle.core_service.domain.fieldrequest.dto.FieldRequestDtos.AssignRequest;
 import com.smartcattle.core_service.domain.fieldrequest.dto.FieldRequestDtos.CreateRequest;
+import com.smartcattle.core_service.domain.fieldrequest.dto.FieldRequestDtos.CloseRequest;
 import com.smartcattle.core_service.domain.fieldrequest.dto.FieldRequestDtos.FieldRequestView;
 import com.smartcattle.core_service.domain.fieldrequest.dto.FieldRequestDtos.Filter;
 import com.smartcattle.core_service.domain.fieldrequest.dto.FieldRequestDtos.NoteRequest;
@@ -77,6 +78,13 @@ public class FieldRequestController {
     public ApiResponse<FieldRequestView> reject(@RequestHeader(value = "X-Farm-Id", required = false) UUID farm, @PathVariable UUID id,
             @RequestHeader(value = "Idempotency-Key", required = false) String key, @RequestBody RejectRequest request) {
         return ApiResponse.success("SUCCESS", "Field request rejected", service.reject(farm, id, key, request));
+    }
+
+    @PostMapping("/{id}/close")
+    @RateLimit(limit = 30, keyPrefix = "field_request_close:")
+    public ApiResponse<FieldRequestView> close(@RequestHeader(value = "X-Farm-Id", required = false) UUID farm, @PathVariable UUID id,
+            @RequestHeader(value = "Idempotency-Key", required = false) String key, @RequestBody CloseRequest request) {
+        return ApiResponse.success("SUCCESS", "Field request closed", service.close(farm, id, key, request));
     }
 
     @PostMapping("/{id}/cancel")

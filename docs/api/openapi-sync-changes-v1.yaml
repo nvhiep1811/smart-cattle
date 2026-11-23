@@ -26,8 +26,10 @@ paths:
         Permission checks use current policy; data is the stored historical
         projection, not a reconstruction from current domain rows. Apply items
         in sequence order and store data plus cursor atomically before ACK.
-        DELETE data is null. Current producer supports CATTLE deletion only;
+        DELETE data is null. Current producers delete CATTLE and BARN only;
         discard that cattle and its dependent offline growth cache on deletion.
+        A BARN tombstone only follows DELETE /barns/{barnId}, which refuses any
+        barn something still references, so only the barn row is discarded.
         Reading does not update lastSyncAt or acknowledge progress.
         Rate limit 120 requests/minute/IP; transaction timeout 30 seconds.
       parameters:

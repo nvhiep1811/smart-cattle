@@ -15,7 +15,9 @@ from infrastructure.nginx.tests.gateway_smoke import GatewaySmoke, ROOT, docker
 
 
 class McpTlsGateway(GatewaySmoke):
-    config = ROOT / "infrastructure/nginx/nginx.prod.conf"
+    # Native protocol TLS is tested independently of the production REST TLS listener.
+    # The offline suite also checks coexistence with production configuration.
+    config = ROOT / "infrastructure/nginx/nginx.conf"
     extra_ports = (443,)
     temporary = None
 
@@ -29,6 +31,7 @@ class McpTlsGateway(GatewaySmoke):
                 executable = str(candidate)
         if not executable:
             raise AssertionError("Install/configure OpenSSL for the private TLS fixture; no automatic download")
+        (ROOT / 'tmp').mkdir(exist_ok=True)
         cls.temporary = tempfile.TemporaryDirectory(prefix="mcp-gateway-tls-", dir=ROOT / "tmp")
         cls.material = Path(cls.temporary.name)
         certificate, key = cls.material / "cert.pem", cls.material / "key.pem"

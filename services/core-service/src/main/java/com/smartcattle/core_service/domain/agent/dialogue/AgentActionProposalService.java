@@ -5,7 +5,6 @@ import com.smartcattle.core_service.domain.business_tool.api.ValidatedAction;
 import com.smartcattle.core_service.domain.business_tool.execution.BusinessActionRegistry;
 import com.smartcattle.core_service.domain.business_tool.execution.CareScheduleProposalPolicy;
 
-import com.smartcattle.core_service.domain.business_tool.api.BusinessActionPayloads;
 import com.smartcattle.core_service.domain.business_tool.api.CattleActionPayloads;
 import com.smartcattle.core_service.domain.business_tool.proposal.ProposalExpiredException;
 import com.smartcattle.core_service.domain.business_tool.api.ProposalDrafts;
@@ -13,6 +12,9 @@ import com.smartcattle.core_service.domain.business_tool.api.ProposalDrafts;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.common.tenant.TenantAccessPolicy;
+import com.smartcattle.core_service.common.command.FarmCommandGuard;
+import com.smartcattle.core_service.domain.farm.entity.FarmRole;
+import com.smartcattle.core_service.domain.farm.spi.FarmSubscriptionAccess;
 import com.smartcattle.core_service.domain.business_tool.api.BusinessActionPayloads.CreateRequest;
 import com.smartcattle.core_service.domain.business_tool.api.BusinessActionPayloads.ExecutionResult;
 import com.smartcattle.core_service.domain.business_tool.api.BusinessActionPayloads.ProposalResponse;
@@ -37,6 +39,8 @@ public class AgentActionProposalService {
     private final BusinessActionRegistry registry;
     private final SubscriptionFeatureGuard features;
     private final HumanProposalDecisions lifecycle;
+    private final FarmCommandGuard commandGuard;
+    private final FarmSubscriptionAccess farmLifecycle;
 
     private final boolean actionsEnabled;
 
@@ -45,6 +49,7 @@ public class AgentActionProposalService {
                                       BusinessActionRegistry registry,
                                       SubscriptionFeatureGuard features,
                                       HumanProposalDecisions lifecycle,
+                                      FarmCommandGuard commandGuard, FarmSubscriptionAccess farmLifecycle,
                                       @Value("${APP_AGENT_ACTIONS_ENABLED:false}") boolean actionsEnabled) {
         this.access = access;
         this.conversations = conversations;
@@ -53,6 +58,8 @@ public class AgentActionProposalService {
         this.registry = registry;
         this.features = features;
         this.lifecycle = lifecycle;
+        this.commandGuard = commandGuard;
+        this.farmLifecycle = farmLifecycle;
         this.actionsEnabled = actionsEnabled;
     }
 
@@ -73,6 +80,10 @@ public class AgentActionProposalService {
 
     private ProposalResponse createCareProposal(UUID farmId, UUID conversationId, CreateRequest request, Admission admission) {
         UUID actorId = owner(farmId);
+        if (admission == null) {
+            actorId = commandGuard.lock(farmId, true);
+            farmLifecycle.requireWriteAdmission(farmId);
+        }
         conversations.get(farmId, actorId, conversationId);
         policy.validate(farmId, request);
         if (admission == null) features.requireCapability(farmId, Capability.AI_AGENT);
@@ -97,6 +108,10 @@ public class AgentActionProposalService {
     private ProposalResponse createTypedProposal(UUID farmId, UUID conversationId, String toolName,
             ValidatedAction action, Admission admission) {
         UUID actorId = actor(farmId);
+        if (admission == null) {
+            actorId = commandGuard.lock(farmId, false);
+            farmLifecycle.requireWriteAdmission(farmId);
+        }
         conversations.get(farmId, actorId, conversationId);
         ValidatedAction current = registry.validateCommand(
                 farmId, actorId, toolName, action.command());
@@ -146,13 +161,15 @@ public class AgentActionProposalService {
         return access.require(farmId, false).getUser().getId();
     }
 
+    boolean isOwner(UUID farmId) {
+        ensureEnabled();
+        if (farmId == null) throw new AppException(ErrorCode.INVALID_INPUT, "X-Farm-Id is required");
+        return access.require(farmId, false).getFarmRole() == FarmRole.FARM_OWNER;
+    }
+
     void requireToolRole(UUID farmId, ProposalSnapshot row) {
-        switch (row.toolName()) {
-            case "care_schedule.create", "feeding_schedule.create", "vaccination_schedule.create",
-                    "work_task.create", "sale_plan.create", "cattle_movement.create" -> owner(farmId);
-            case "feeding_log.create", "care_record.create", "vaccination_record.create", "growth_record.create" -> actor(farmId);
-            default -> throw new AppException(ErrorCode.INVALID_INPUT, "Unknown action tool");
-        }
+        if (AgentProposalToolRoles.ownerOnly(row.toolName())) owner(farmId);
+        else actor(farmId);
     }
 
     ProposalResponse response(ProposalSnapshot row) {

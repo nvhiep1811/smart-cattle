@@ -1,3 +1,5 @@
+import { useLingui, Trans } from '@lingui/react/macro';
+import { t } from '@lingui/core/macro';
 import React, { useState } from 'react';
 import { Input, Textarea } from '@/components/ui/Input';
 import { Link, useNavigate } from 'react-router-dom';
@@ -27,18 +29,44 @@ import { ticketErrorText } from '../errors';
 const CATEGORIES: { key: TicketCategory; label: string; hint: string; icon: LucideIcon }[] = [
   {
     key: 'TECHNICAL',
-    label: 'Kỹ thuật',
-    hint: 'Lỗi ứng dụng, đồng bộ, ảnh chẩn đoán AI',
+    get label() {
+      return t`Kỹ thuật`;
+    },
+    get hint() {
+      return t`Lỗi ứng dụng, đồng bộ, ảnh chẩn đoán AI`;
+    },
     icon: Wrench,
   },
   {
     key: 'ACCOUNT',
-    label: 'Tài khoản',
-    hint: 'Đăng nhập, mật khẩu, tài khoản nhân viên',
+    get label() {
+      return t`Tài khoản`;
+    },
+    get hint() {
+      return t`Đăng nhập, mật khẩu, tài khoản nhân viên`;
+    },
     icon: UserRound,
   },
-  { key: 'BILLING', label: 'Thanh toán', hint: 'Gói dịch vụ, PayOS, hoá đơn', icon: CreditCard },
-  { key: 'OTHER', label: 'Khác', hint: 'Góp ý hoặc câu hỏi chưa thuộc nhóm nào', icon: CircleHelp },
+  {
+    key: 'BILLING',
+    get label() {
+      return t`Thanh toán`;
+    },
+    get hint() {
+      return t`Gói dịch vụ, PayOS, hoá đơn`;
+    },
+    icon: CreditCard,
+  },
+  {
+    key: 'OTHER',
+    get label() {
+      return t`Khác`;
+    },
+    get hint() {
+      return t`Góp ý hoặc câu hỏi chưa thuộc nhóm nào`;
+    },
+    icon: CircleHelp,
+  },
 ];
 const IMPACTS: TicketPriority[] = ['LOW', 'NORMAL', 'HIGH'];
 const TITLE_MAX = 200;
@@ -46,6 +74,7 @@ const CONTENT_MAX = 10_000;
 
 /** Create a ticket: points to an open ticket first, then category, impact, title and description. */
 export const NewTicketPane: React.FC = () => {
+  const { t } = useLingui();
   const navigate = useNavigate();
   const create = useCreateTicket();
   const { data: quota } = useTicketQuota();
@@ -77,7 +106,7 @@ export const NewTicketPane: React.FC = () => {
   return (
     <form
       onSubmit={(e) => void submit(e).catch(() => undefined)}
-      aria-label="Tạo yêu cầu"
+      aria-label={t`Tạo yêu cầu`}
       className="flex h-full min-h-0 flex-col overflow-hidden bg-surface"
     >
       <div className="flex shrink-0 flex-col gap-0.5 px-6 pb-3 pt-3.5">
@@ -86,11 +115,16 @@ export const NewTicketPane: React.FC = () => {
           className="mb-1 inline-flex items-center gap-1 text-xs font-semibold text-ink-muted no-underline lg:hidden"
         >
           <ChevronLeft className="h-4 w-4" aria-hidden />
-          Danh sách yêu cầu
+
+          <Trans>Danh sách yêu cầu</Trans>
         </Link>
-        <h2 className="m-0 text-lg font-extrabold tracking-[-0.01em] text-ink">Tạo yêu cầu mới</h2>
+        <h2 className="m-0 text-lg font-extrabold tracking-[-0.01em] text-ink">
+          <Trans>Tạo yêu cầu mới</Trans>
+        </h2>
         <span className="text-xs text-ink-muted">
-          Mô tả càng rõ, hỗ trợ xử lý càng nhanh · thường phản hồi trong 2 giờ làm việc
+          <Trans>
+            Mô tả càng rõ, hỗ trợ xử lý càng nhanh · thường phản hồi trong 2 giờ làm việc
+          </Trans>
         </span>
       </div>
 
@@ -99,9 +133,13 @@ export const NewTicketPane: React.FC = () => {
           <div className="flex items-start gap-3">
             <Lightbulb className="mt-px h-5 w-5 shrink-0 text-brand-ink" aria-hidden />
             <div className="flex flex-col gap-0.5">
-              <span className="text-[15px] font-bold text-ink">Có phải bạn gặp lại vấn đề cũ?</span>
+              <span className="text-[15px] font-bold text-ink">
+                <Trans>Có phải bạn gặp lại vấn đề cũ?</Trans>
+              </span>
               <span className="text-xs text-ink-muted">
-                Nhắn thêm vào yêu cầu đang mở sẽ được xử lý nhanh hơn tạo yêu cầu mới.
+                <Trans>
+                  Nhắn thêm vào yêu cầu đang mở sẽ được xử lý nhanh hơn tạo yêu cầu mới.
+                </Trans>
               </span>
             </div>
           </div>
@@ -131,7 +169,7 @@ export const NewTicketPane: React.FC = () => {
         <div className="flex w-full max-w-[720px] flex-col gap-5">
           <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
             <legend className="mb-2 p-0 text-[13px] font-bold text-ink">
-              Vấn đề liên quan đến
+              <Trans>Vấn đề liên quan đến</Trans>
             </legend>
             <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
               {CATEGORIES.map(({ key, label, hint, icon: Icon }) => {
@@ -167,13 +205,15 @@ export const NewTicketPane: React.FC = () => {
               })}
             </div>
             {touched && !category && (
-              <span className="text-xs font-medium text-danger">Chọn loại vấn đề.</span>
+              <span className="text-xs font-medium text-danger">
+                <Trans>Chọn loại vấn đề.</Trans>
+              </span>
             )}
           </fieldset>
 
           <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
             <legend className="mb-2 p-0 text-[13px] font-bold text-ink">
-              Vấn đề ảnh hưởng thế nào?
+              <Trans>Vấn đề ảnh hưởng thế nào?</Trans>
             </legend>
             <div className="flex gap-1 rounded-xl bg-surface-sunken p-1">
               {IMPACTS.map((p) => {
@@ -211,7 +251,7 @@ export const NewTicketPane: React.FC = () => {
 
           <label className="flex flex-col gap-2">
             <span className="flex items-baseline justify-between text-[13px] font-bold text-ink">
-              Tiêu đề
+              <Trans>Tiêu đề</Trans>
               <span className="text-xs font-medium tabular-nums text-ink-muted">
                 {title.length}/{TITLE_MAX}
               </span>
@@ -220,16 +260,18 @@ export const NewTicketPane: React.FC = () => {
               value={title}
               maxLength={TITLE_MAX}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Ví dụ: Không thêm được tài khoản nhân viên"
+              placeholder={t`Ví dụ: Không thêm được tài khoản nhân viên`}
             />
             {touched && !title.trim() && (
-              <span className="text-xs font-medium text-danger">Nhập tiêu đề.</span>
+              <span className="text-xs font-medium text-danger">
+                <Trans>Nhập tiêu đề.</Trans>
+              </span>
             )}
           </label>
 
           <label className="flex flex-col gap-2">
             <span className="flex items-baseline justify-between text-[13px] font-bold text-ink">
-              Mô tả chi tiết
+              <Trans>Mô tả chi tiết</Trans>
               <span className="text-xs font-medium tabular-nums text-ink-muted">
                 {content.length}/{CONTENT_MAX}
               </span>
@@ -239,11 +281,13 @@ export const NewTicketPane: React.FC = () => {
               value={content}
               maxLength={CONTENT_MAX}
               onChange={(e) => setContent(e.target.value)}
-              placeholder="Bạn đã làm gì, thấy thông báo gì, xảy ra từ lúc nào…"
+              placeholder={t`Bạn đã làm gì, thấy thông báo gì, xảy ra từ lúc nào…`}
               className="resize-none"
             />
             {touched && !content.trim() && (
-              <span className="text-xs font-medium text-danger">Nhập mô tả.</span>
+              <span className="text-xs font-medium text-danger">
+                <Trans>Nhập mô tả.</Trans>
+              </span>
             )}
           </label>
         </div>
@@ -254,14 +298,14 @@ export const NewTicketPane: React.FC = () => {
           <Bell className="h-3.5 w-3.5" aria-hidden />
           {quota ? (
             <span>
-              Bạn sẽ nhận thông báo khi hỗ trợ phản hồi · còn{' '}
+              <Trans>Bạn sẽ nhận thông báo khi hỗ trợ phản hồi · còn</Trans>{' '}
               <strong className="tabular-nums text-ink">
                 {Math.max(0, quota.dailyLimit - quota.createdToday)}/{quota.dailyLimit}
               </strong>{' '}
-              lượt tạo hôm nay
+              <Trans>lượt tạo hôm nay</Trans>
             </span>
           ) : (
-            'Bạn sẽ nhận thông báo khi hỗ trợ phản hồi'
+            t`Bạn sẽ nhận thông báo khi hỗ trợ phản hồi`
           )}
         </span>
         <div className="flex items-center gap-2">
@@ -271,14 +315,14 @@ export const NewTicketPane: React.FC = () => {
             </span>
           ) : full ? (
             <span className="max-w-80 text-xs font-medium text-danger">
-              Bạn đã đạt giới hạn tạo yêu cầu.
+              <Trans>Bạn đã đạt giới hạn tạo yêu cầu.</Trans>
             </span>
           ) : null}
           <Link
             to="/app/support"
             className="rounded-xl border border-line-strong bg-surface px-4 py-2.5 text-xs font-bold text-ink no-underline hover:bg-surface-sunken"
           >
-            Huỷ
+            <Trans>Huỷ</Trans>
           </Link>
           <Button
             type="submit"
@@ -287,7 +331,7 @@ export const NewTicketPane: React.FC = () => {
             disabled={create.isPending || full}
             icon={<Send className="h-3.5 w-3.5" />}
           >
-            {create.isPending ? 'Đang gửi…' : 'Gửi yêu cầu'}
+            {create.isPending ? t`Đang gửi…` : t`Gửi yêu cầu`}
           </Button>
         </div>
       </div>

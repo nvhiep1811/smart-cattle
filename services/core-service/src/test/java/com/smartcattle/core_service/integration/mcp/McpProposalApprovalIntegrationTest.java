@@ -3,6 +3,8 @@ package com.smartcattle.core_service.integration.mcp;
 import com.smartcattle.core_service.testsupport.ai.AiMeteredAgentHttpTestDatabase;
 import com.smartcattle.core_service.testsupport.ai.AiMeteredAgentHttpTestDatabase.Actor;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
+import com.smartcattle.core_service.testsupport.mcp.NativeBrowserFixture;
+import org.junit.jupiter.api.AutoClose;
 
 import com.smartcattle.core_service.integration.mcp.McpToolAdapter;
 import com.smartcattle.core_service.integration.mcp.McpAccessProperties;
@@ -69,6 +71,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** Committed PostgreSQL fixtures in a class-owned disposable schema; no provider ports run. */
 class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase {
+    @AutoClose private final NativeBrowserFixture browserFixture = new NativeBrowserFixture();
     private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
     static final String CLIENT = "approval-fixture-client";
     static final String ISSUER = "https://core.example.test/api/v1";
@@ -115,7 +118,7 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
         cattle = UUID.fromString(call(as(post("/cattle"), actor).header("Idempotency-Key", UUID.randomUUID()),
                 Map.of("code", "APPROVAL-" + UUID.randomUUID(), "breed", "Brahman", "sex", "FEMALE", "birthDate", "2024-01-01",
                         "source", "Fixture", "entryDate", "2026-01-01", "purchasePrice", 1000,
-                        "initialWeightKg", 200, "initialHealthStatus", "Normal"), 201).at("/data/id").asText());
+                        "initialWeightKg", 200, "initialHealthStatus", "Normal"), 201).at("/data/id").asString());
     }
     private void insertValidGrant(UUID id, UUID farmId, String clientId, Duration ttl) {
         // Consent uses the application clock. DB/JVM clock skew must not invalidate a valid-grant fixture.
@@ -133,7 +136,7 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
         var specification = adapter.specifications(new JacksonMcpJsonMapper(json)).stream()
                 .filter(spec -> spec.tool().name().equals(name)).findFirst().orElse(null);
         assertThat(specification).as("implemented proposal/status tool %s", name).isNotNull();
-        var result = specification.callHandler().apply(context, new CallToolRequest(name, arguments));
+        var result = specification.callHandler().apply(context, toolRequest(name, arguments));
         assertThat(Boolean.TRUE.equals(result.isError())).as("tool error: %s", result.structuredContent()).isEqualTo(error);
         return json.valueToTree(result.structuredContent());
     }
@@ -144,8 +147,29 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
     private JsonNode propose(UUID key, Map<String, Object> arguments) {
         return tool("care_schedule.propose_create", Map.of("idempotencyKey", key.toString(), "arguments", arguments), false);
     }
+
+    @Test void readOnlyFarmKeepsMcpProposalReplayAndStatusButCannotCreateNewProposal() {
+        UUID key = UUID.randomUUID();
+        var arguments = care("Previously accepted proposal");
+        var accepted = propose(key, arguments);
+        new TransactionTemplate(transactions).executeWithoutResult(tx -> {
+            tx.setRollbackOnly(); // Restore the policy singleton even if an assertion fails.
+            jdbc.update("""
+                    UPDATE onboarding_policy_cutovers SET phase='ACTIVE',cutoff_at=CURRENT_TIMESTAMP,manifest_sha256=?,
+                        captured_farm_count=0,activated_at=CURRENT_TIMESTAMP WHERE singleton
+                    """, "c".repeat(64));
+            assertThat(propose(key, arguments).path("proposalId").asString()).isEqualTo(accepted.path("proposalId").asString());
+            tool("proposal.get_status", Map.of("proposalId", accepted.path("proposalId").asString()), false);
+            var denied = tool("care_schedule.propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(),
+                    "arguments", care("New unpaid proposal")), true);
+            assertThat(denied.path("code").asString()).isEqualTo("SUBSCRIPTION_REQUIRED");
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_action_proposals WHERE farm_id=?", Integer.class, actor.farm())).isEqualTo(1);
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM care_schedules WHERE farm_id=?", Integer.class, actor.farm())).isZero();
+        });
+    }
     private ResultActions perform(MockHttpServletRequestBuilder request) throws Exception {
         return mvc.perform(request.with(servlet -> {
+            servlet.setRemoteAddr(browserFixture.remoteAddress());
             servlet.setServerName("core.example.test"); servlet.setServerPort(443); servlet.setScheme("https"); servlet.setSecure(true); return servlet;
         }));
     }
@@ -166,7 +190,7 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
                 .param(browser.csrf().getParameterName(), browser.csrf().getToken())).andExpect(status().isSeeOther());
     }
     @Test void genericHumanLoginReturnsToLegacyMcpPreviewWhenBothFeaturesAreEnabled() throws Exception {
-        String id = propose(UUID.randomUUID(), care("Shared browser realm fixture")).path("proposalId").asText();
+        String id = propose(UUID.randomUUID(), care("Shared browser realm fixture")).path("proposalId").asString();
         var saved = perform(get("/approvals/mcp/{id}", id)).andExpect(status().is3xxRedirection()).andReturn();
         var session = (MockHttpSession) saved.getRequest().getSession();
         var page = perform(get("/approvals/login").session(session)).andExpect(status().isOk()).andReturn();
@@ -186,8 +210,8 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
         var first = propose(key, payload);
         var normalized = new LinkedHashMap<>(payload); normalized.put("taskContent", "Inspect cattle");
         var replay = propose(key, normalized);
-        assertThat(replay.path("proposalId").asText()).isEqualTo(first.path("proposalId").asText());
-        assertThat(first.path("approvalUrl").asText()).isEqualTo(ISSUER + "/approvals/mcp/" + first.path("proposalId").asText());
+        assertThat(replay.path("proposalId").asString()).isEqualTo(first.path("proposalId").asString());
+        assertThat(first.path("approvalUrl").asString()).isEqualTo(ISSUER + "/approvals/mcp/" + first.path("proposalId").asString());
         assertThat(first.path("executed").asBoolean()).isFalse();
         normalized.put("taskContent", "Different command");
         tool("care_schedule.propose_create", Map.of("idempotencyKey", key.toString(), "arguments", normalized), true);
@@ -196,7 +220,7 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
         assertThat(counter("used")).isZero(); verifyNoInteractions(planner, drafts, generator);
     }
     @Test void getIsReadOnlyEscapedAndCsrfPostCreatesExactlyOneResourceAndSuccessAuditEvenAfterLostAck() throws Exception {
-        String id = propose(UUID.randomUUID(), care("<script>alert('preview')</script>")).path("proposalId").asText();
+        String id = propose(UUID.randomUUID(), care("<script>alert('preview')</script>")).path("proposalId").asString();
         var browser = login();
         var page = perform(get("/approvals/mcp/{id}", id).session(browser.session())).andExpect(status().isOk()).andReturn().getResponse();
         assertThat(page.getContentAsString()).contains("&lt;script&gt;").doesNotContain("<script>");
@@ -207,13 +231,13 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
         approve(browser, id); approve(browser, id);
         var result = tool("proposal.get_status", Map.of("proposalId", id), false);
         assertThat(result.path("executed").asBoolean()).isTrue();
-        assertThat(result.at("/result/resourceId").asText()).isNotBlank();
+        assertThat(result.at("/result/resourceId").asString()).isNotBlank();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM care_schedules WHERE farm_id=?", Long.class, actor.farm())).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_action_proposal_events WHERE proposal_id=?::uuid AND event_type='EXEC_OK'", Long.class, id)).isEqualTo(1);
         verifyNoInteractions(planner, drafts, generator);
     }
     @Test void locatorRequiresOriginalHumanSessionAndLoginReturnsOnlyToItsSafeInternalPath() throws Exception {
-        String id = propose(UUID.randomUUID(), care("Inspect")).path("proposalId").asText();
+        String id = propose(UUID.randomUUID(), care("Inspect")).path("proposalId").asString();
         perform(get("/approvals/mcp/{id}", id).header("Authorization", actor.bearer())).andExpect(status().is3xxRedirection());
         var response = perform(get("/approvals/mcp/{id}", id)).andExpect(status().is3xxRedirection()).andReturn();
         var session = (MockHttpSession) response.getRequest().getSession();
@@ -225,16 +249,16 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
         assertThat(logged.getResponse().getHeader("Location")).isEqualTo("/approvals/mcp/" + id);
     }
     @Test void rejectedAndExpiredProposalsNeverExecuteAndOriginalRevokedGrantCannotBeReplaced() throws Exception {
-        String id = propose(UUID.randomUUID(), care("Inspect")).path("proposalId").asText(); var browser = login();
+        String id = propose(UUID.randomUUID(), care("Inspect")).path("proposalId").asString(); var browser = login();
         perform(post("/approvals/mcp/{id}/reject", id).session(browser.session())
                 .param(browser.csrf().getParameterName(), browser.csrf().getToken())).andExpect(status().isSeeOther());
         perform(post("/approvals/mcp/{id}/approve", id).session(browser.session())
                 .param(browser.csrf().getParameterName(), browser.csrf().getToken())).andExpect(status().isConflict());
-        String expired = propose(UUID.randomUUID(), care("Inspect")).path("proposalId").asText();
+        String expired = propose(UUID.randomUUID(), care("Inspect")).path("proposalId").asString();
         jdbc.update("UPDATE agent_action_proposals SET expires_at=now()-interval '1 second' WHERE id=?::uuid", expired);
         perform(post("/approvals/mcp/{id}/approve", expired).session(browser.session())
                 .param(browser.csrf().getParameterName(), browser.csrf().getToken())).andExpect(status().isGone());
-        String revoked = propose(UUID.randomUUID(), care("Inspect")).path("proposalId").asText();
+        String revoked = propose(UUID.randomUUID(), care("Inspect")).path("proposalId").asString();
         jdbc.update("UPDATE mcp_grants SET revoked_at=now() WHERE id=?", grant);
         perform(get("/approvals/mcp/{id}", revoked).session(browser.session())).andExpect(status().isForbidden());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM care_schedules WHERE farm_id=?", Long.class, actor.farm())).isZero();
@@ -272,8 +296,8 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
                 "care_schedule", "care_schedules", "sale_plan", "sale_plans", "care_record", "care_records", "feeding_log", "daily_feed_logs", "vaccination_record", "vaccination_records");
         for (var entry : payloads.entrySet()) {
             var result = tool(entry.getKey() + ".propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(), "arguments", entry.getValue()), false);
-            assertThat(result.path("toolName").asText()).isEqualTo(entry.getKey() + ".create");
-            proposalIds.put(entry.getKey(), result.path("proposalId").asText());
+            assertThat(result.path("toolName").asString()).isEqualTo(entry.getKey() + ".create");
+            proposalIds.put(entry.getKey(), result.path("proposalId").asString());
         }
         for (String table : tables.values()) assertThat(jdbc.queryForObject("SELECT count(*) FROM " + table + " WHERE farm_id=?", Long.class, actor.farm())).as(table).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM work_time_plans WHERE farm_id=?", Long.class, actor.farm())).isZero();
@@ -287,7 +311,7 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
         assertThat(counter("used")).isZero(); verifyNoInteractions(planner, drafts, generator);
     }
     @Test void simultaneousApprovalsSerializeToOneResourceOneConfirmAndOneSuccess() throws Exception {
-        String id = propose(UUID.randomUUID(), care("Inspect")).path("proposalId").asText();
+        String id = propose(UUID.randomUUID(), care("Inspect")).path("proposalId").asString();
         var first = login(); var second = login(); var start = new CountDownLatch(1);
         try (var pool = Executors.newFixedThreadPool(2)) {
             var a = pool.submit(() -> { start.await(); approve(first, id); return true; });
@@ -300,7 +324,7 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
     }
     @Test void mcpDoesNotRequireAgentCapabilityOrChargeInferenceAndAgentCannotAddressItsRows() throws Exception {
         policy(0, false);
-        String id = propose(UUID.randomUUID(), care("Inspect")).path("proposalId").asText();
+        String id = propose(UUID.randomUUID(), care("Inspect")).path("proposalId").asString();
         call(as(post("/agent/action-proposals/{id}/confirm", id), actor), null, 404);
         approve(login(), id);
         assertThat(counter("used")).isZero(); assertThat(counter("reserved")).isZero(); verifyNoInteractions(planner, drafts, generator);
@@ -315,7 +339,7 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
         assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_action_proposals WHERE origin='MCP' AND farm_id=?", Long.class, actor.farm())).isZero();
     }
     @Test void creatorOnlyAndCurrentMembershipRoleFarmAccountVersionAndClientScopesAreRequired() throws Exception {
-        String id = propose(UUID.randomUUID(), care("Inspect")).path("proposalId").asText(); var browser = login();
+        String id = propose(UUID.randomUUID(), care("Inspect")).path("proposalId").asString(); var browser = login();
         Actor original = actor; actor = owner();
         perform(get("/approvals/mcp/{id}", id).session(login().session())).andExpect(status().isNotFound()); actor = original;
         jdbc.update("UPDATE farm_memberships SET status='DISABLED' WHERE farm_id=? AND user_id=?", actor.farm(), actor.user());
@@ -364,20 +388,20 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
                 "sale_plan", Map.of("name", "Fixture sale", "expectedSaleDate", future.toLocalDate().toString(), "items", List.of(Map.of("cattleId", cattle.toString(), "preparationStatus", "PLANNED"))));
         for (var entry : ownerOnly.entrySet()) {
             var denied = tool(entry.getKey() + ".propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(), "arguments", entry.getValue()), true);
-            assertThat(denied.path("code").asText()).isEqualTo("FORBIDDEN");
+            assertThat(denied.path("code").asString()).isEqualTo("FORBIDDEN");
         }
         var transport = McpTransportContext.create(Map.of(McpToolAdapter.BINDING, new VerifiedToken(grant, actor.user(), CLIENT, Set.of("mcp.propose"), 0),
                 McpToolAdapter.REQUEST, new ServletRequestAttributes(new MockHttpServletRequest())));
         assertThat(adapter.visible(transport)).containsExactlyInAnyOrder("care_record.propose_create", "feeding_log.propose_create", "vaccination_record.propose_create", "growth_record.propose_create", "proposal.get_status");
         var record = tool("care_record.propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(), "arguments",
                 Map.of("cattleId", cattle.toString(), "performedAt", LocalDateTime.now().minusMinutes(1).withNano(0).toString(), "content", "Inspect", "result", "Normal")), false);
-        approve(browser, record.path("proposalId").asText());
+        approve(browser, record.path("proposalId").asString());
         var feeding = tool("feeding_log.propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(), "arguments",
                 Map.of("barnId", barn.toString(), "feedTypeId", feed.toString(), "actualQuantity", 2, "fedAt", LocalDateTime.now().minusMinutes(1).withNano(0).toString())), false);
-        approve(browser, feeding.path("proposalId").asText());
+        approve(browser, feeding.path("proposalId").asString());
         var vaccination = tool("vaccination_record.propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(), "arguments",
                 Map.of("cattleId", cattle.toString(), "vaccineName", "Fixture vaccine", "dosage", "1 ml", "vaccinatedAt", LocalDateTime.now().minusMinutes(1).withNano(0).toString())), false);
-        approve(browser, vaccination.path("proposalId").asText());
+        approve(browser, vaccination.path("proposalId").asString());
         assertThat(jdbc.queryForObject("SELECT created_by FROM care_records WHERE farm_id=?", UUID.class, actor.farm())).isEqualTo(actor.user());
         assertThat(jdbc.queryForObject("SELECT created_by FROM daily_feed_logs WHERE farm_id=?", UUID.class, actor.farm())).isEqualTo(actor.user());
         assertThat(jdbc.queryForObject("SELECT created_by FROM vaccination_records WHERE farm_id=?", UUID.class, actor.farm())).isEqualTo(actor.user());
@@ -386,8 +410,8 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
     @Test void simultaneousStructuredRetriesReturnOneImmutableProposalWithoutDomainWrites() throws Exception {
         UUID key = UUID.randomUUID(); var payload = care("Inspect"); var start = new CountDownLatch(1);
         try (var pool = Executors.newFixedThreadPool(2)) {
-            var a = pool.submit(() -> { start.await(); return propose(key, payload).path("proposalId").asText(); });
-            var b = pool.submit(() -> { start.await(); return propose(key, payload).path("proposalId").asText(); });
+            var a = pool.submit(() -> { start.await(); return propose(key, payload).path("proposalId").asString(); });
+            var b = pool.submit(() -> { start.await(); return propose(key, payload).path("proposalId").asString(); });
             start.countDown(); assertThat(a.get(15, TimeUnit.SECONDS)).isEqualTo(b.get(15, TimeUnit.SECONDS));
         }
         assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_action_proposals WHERE origin='MCP' AND farm_id=?", Long.class, actor.farm())).isEqualTo(1);
@@ -395,14 +419,14 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
     }
     @Test void originalRevocationCannotBeRevivedByReauthorizationAndStatusIsClientUserFarmBound() {
         UUID key = UUID.randomUUID(); var payload = care("Inspect");
-        String id = propose(key, payload).path("proposalId").asText(); UUID original = grant;
+        String id = propose(key, payload).path("proposalId").asString(); UUID original = grant;
         jdbc.update("UPDATE mcp_grants SET revoked_at=now() WHERE id=?", original);
         grant = UUID.randomUUID();
         insertValidGrant(grant, actor.farm(), CLIENT, Duration.ofDays(1));
         tool("care_schedule.propose_create", Map.of("idempotencyKey", key.toString(), "arguments", payload), true);
         tool("proposal.get_status", Map.of("proposalId", id), true);
         assertThat(jdbc.queryForObject("SELECT mcp_grant_id FROM agent_action_proposals WHERE id=?::uuid", UUID.class, id)).isEqualTo(original);
-        id = propose(UUID.randomUUID(), payload).path("proposalId").asText(); // A genuinely new proposal, not a revived original grant.
+        id = propose(UUID.randomUUID(), payload).path("proposalId").asString(); // A genuinely new proposal, not a revived original grant.
         String otherClient = "other-approval-fixture-client";
         var registered = RegisteredClient.from(clients.findByClientId(CLIENT)).id(UUID.randomUUID().toString()).clientId(otherClient).build();
         ((InMemoryRegisteredClientRepository) clients).save(registered);
@@ -415,12 +439,12 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
     @Test void expiryIsCappedByTenMinutesAndOriginalGrantAndReloadNeverExtendsIt() throws Exception {
         grant = UUID.randomUUID();
         insertValidGrant(grant, actor.farm(), CLIENT, Duration.ofMinutes(1));
-        var proposal = propose(UUID.randomUUID(), care("Inspect")); String id = proposal.path("proposalId").asText();
-        Instant expiry = Instant.parse(proposal.path("expiresAt").asText());
+        var proposal = propose(UUID.randomUUID(), care("Inspect")); String id = proposal.path("proposalId").asString();
+        Instant expiry = Instant.parse(proposal.path("expiresAt").asString());
         Instant grantExpiry = jdbc.queryForObject("SELECT expires_at FROM mcp_grants WHERE id=?", Timestamp.class, grant).toInstant();
         assertThat(expiry).isEqualTo(grantExpiry).isBefore(Instant.now().plusSeconds(600));
         var browser = login(); perform(get("/approvals/mcp/{id}", id).session(browser.session())).andExpect(status().isOk());
-        assertThat(Instant.parse(tool("proposal.get_status", Map.of("proposalId", id), false).path("expiresAt").asText())).isEqualTo(expiry);
+        assertThat(Instant.parse(tool("proposal.get_status", Map.of("proposalId", id), false).path("expiresAt").asString())).isEqualTo(expiry);
     }
     private void installCareTrigger(String body) {
         jdbc.execute("CREATE FUNCTION phase4_care_gate() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.farm_id='" + actor.farm()
@@ -431,7 +455,7 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
         jdbc.execute("DROP TRIGGER phase4_care_gate ON care_schedules"); jdbc.execute("DROP FUNCTION phase4_care_gate()");
     }
     @Test void failedExecutionRetainsConfirmedStateAndSafeRetryCreatesOneResourceAndAudit() throws Exception {
-        String id = propose(UUID.randomUUID(), care("Inspect")).path("proposalId").asText(); var browser = login();
+        String id = propose(UUID.randomUUID(), care("Inspect")).path("proposalId").asString(); var browser = login();
         installCareTrigger("RAISE EXCEPTION 'owned fixture execution failure';");
         try {
             perform(post("/approvals/mcp/{id}/approve", id).session(browser.session()).param(browser.csrf().getParameterName(), browser.csrf().getToken()))
@@ -445,7 +469,7 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
         assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_action_proposal_events WHERE proposal_id=?::uuid AND event_type='EXEC_OK'", Long.class, id)).isEqualTo(1);
     }
     @Test void commitFenceRollsBackResourceWhenOriginalAccountVersionChangesInsideTheTransaction() throws Exception {
-        String id = propose(UUID.randomUUID(), care("Inspect")).path("proposalId").asText(); var browser = login();
+        String id = propose(UUID.randomUUID(), care("Inspect")).path("proposalId").asString(); var browser = login();
         installCareTrigger("UPDATE users SET token_version=token_version+1 WHERE id='" + actor.user() + "'::uuid;");
         try {
             perform(post("/approvals/mcp/{id}/approve", id).session(browser.session()).param(browser.csrf().getParameterName(), browser.csrf().getToken()))
@@ -457,7 +481,7 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
         approve(browser, id);
     }
     @Test void expiryDuringExecutionRollsBackTheResourceAndRecordsExactlyOneExecutionExpiry() throws Exception {
-        String id = propose(UUID.randomUUID(), care("Inspect")).path("proposalId").asText(); var browser = login();
+        String id = propose(UUID.randomUUID(), care("Inspect")).path("proposalId").asString(); var browser = login();
         jdbc.update("UPDATE agent_action_proposals SET expires_at=clock_timestamp()+interval '1 second' WHERE id=?::uuid", id);
         installCareTrigger("PERFORM pg_sleep(1.2);");
         try {
@@ -473,7 +497,7 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
     }
     @Test void completedWriteWorkflowPublishesOnlyEightProposalsAndScopedStatusNeverExecution() {
         var names = adapter.specifications(new JacksonMcpJsonMapper(json)).stream().map(spec -> spec.tool().name()).toList();
-        assertThat(names).hasSize(39).contains("proposal.get_status", "care_schedule.propose_create",
+        assertThat(names).hasSize(43).contains("proposal.get_status", "care_schedule.propose_create",
                 "work_task.propose_create", "feeding_schedule.propose_create", "vaccination_schedule.propose_create",
                 "sale_plan.propose_create", "care_record.propose_create", "feeding_log.propose_create", "vaccination_record.propose_create")
                 .noneMatch(name -> name.contains("confirm") || name.contains("execute") || name.contains("approve"));
@@ -500,7 +524,7 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
     }
     @ParameterizedTest @ValueSource(strings = {"account-version", "membership", "role", "grant"})
     void freshSqlRightsAfterFarmWaitRejectStaleJpaAndNeverExecute(String change) throws Exception {
-        String id = propose(UUID.randomUUID(), care("Inspect")).path("proposalId").asText(); var browser = login();
+        String id = propose(UUID.randomUUID(), care("Inspect")).path("proposalId").asString(); var browser = login();
         try (var pool = Executors.newSingleThreadExecutor()) {
             var result = new AtomicReference<Future<Integer>>();
             new TransactionTemplate(transactions).executeWithoutResult(transaction -> {
@@ -537,7 +561,7 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
                 .param("grant_type", "authorization_code").param("client_id", CLIENT).param("redirect_uri", "https://client.example.test/callback")
                 .param("code", code).param("code_verifier", verifier).param("resource", ISSUER + "/mcp"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        return json.readTree(response).path("access_token").asText();
+        return json.readTree(response).path("access_token").asString();
     }
     private JsonNode rpc(String token, String method, Object parameters) throws Exception {
         String response = perform(post("/mcp").header("Host", "core.example.test").header("MCP-Protocol-Version", "2025-11-25")
@@ -553,7 +577,7 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
         var listed = rpc(token, "tools/list", Map.of()); assertThat(listed.at("/result/tools").size()).isEqualTo(11);
         var result = rpc(token, "tools/call", Map.of("name", "care_schedule.propose_create", "arguments",
                 Map.of("idempotencyKey", UUID.randomUUID().toString(), "arguments", care("Inspect"))));
-        assertThat(result.at("/result/isError").asBoolean()).isFalse(); String id = result.at("/result/structuredContent/proposalId").asText();
+        assertThat(result.at("/result/isError").asBoolean()).isFalse(); String id = result.at("/result/structuredContent/proposalId").asString();
         assertThat(id).isNotBlank();
         assertThat(rpc(token, "tools/call", Map.of("name", "proposal.execute", "arguments", Map.of("proposalId", id))).path("error").isMissingNode()).isFalse();
         perform(get("/approvals/mcp/{id}", id).header("Authorization", "Bearer " + token)).andExpect(status().is3xxRedirection());
@@ -565,7 +589,7 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
         verifyNoInteractions(planner, drafts, generator);
     }
     @Test void emptyOperatorAllowlistAndReadOnlyGrantCannotCreateOrPollProposals() {
-        String id = propose(UUID.randomUUID(), care("Inspect")).path("proposalId").asText();
+        String id = propose(UUID.randomUUID(), care("Inspect")).path("proposalId").asString();
         when(accessProperties.allowedFarms()).thenReturn(Set.of());
         tool("care_schedule.propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(), "arguments", care("Inspect")), true);
         tool("proposal.get_status", Map.of("proposalId", id), true);
@@ -579,10 +603,10 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
         Actor foreign = owner();
         String foreignCattle = call(as(post("/cattle"), foreign).header("Idempotency-Key", UUID.randomUUID()), Map.of(
                 "code", "FOREIGN-PHASE4-" + UUID.randomUUID(), "breed", "Brahman", "sex", "FEMALE", "birthDate", "2024-01-01",
-                "source", "Fixture", "entryDate", "2026-01-01", "purchasePrice", 1000, "initialWeightKg", 200, "initialHealthStatus", "Normal"), 201).at("/data/id").asText();
+                "source", "Fixture", "entryDate", "2026-01-01", "purchasePrice", 1000, "initialWeightKg", 200, "initialHealthStatus", "Normal"), 201).at("/data/id").asString();
         var payload = new LinkedHashMap<>(care("Inspect")); payload.put("cattleId", foreignCattle);
         tool("care_schedule.propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(), "arguments", payload), true);
-        String id = propose(UUID.randomUUID(), care("Inspect")).path("proposalId").asText(); var browser = login();
+        String id = propose(UUID.randomUUID(), care("Inspect")).path("proposalId").asString(); var browser = login();
         perform(post("/approvals/mcp/{id}/approve", id).session(browser.session()).param(browser.csrf().getParameterName(), browser.csrf().getToken())
                 .param("actorId", UUID.randomUUID().toString()).param("farmId", UUID.randomUUID().toString()).param("taskContent", "Tampered command"))
                 .andExpect(status().isSeeOther());
@@ -590,7 +614,7 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
         assertThat(jdbc.queryForObject("SELECT created_by FROM care_schedules WHERE farm_id=?", UUID.class, actor.farm())).isEqualTo(actor.user());
     }
     @Test void validGrantForAnotherFarmCannotPollAnExistingProposalFromTheOriginalFarm() throws Exception {
-        String id = propose(UUID.randomUUID(), care("Inspect")).path("proposalId").asText(); Actor otherFarm = owner();
+        String id = propose(UUID.randomUUID(), care("Inspect")).path("proposalId").asString(); Actor otherFarm = owner();
         jdbc.update("INSERT INTO farm_memberships(id,farm_id,user_id,farm_role,status) VALUES (?,?,?,'FIELD_WORKER','ACTIVE')",
                 UUID.randomUUID(), otherFarm.farm(), actor.user());
         when(accessProperties.allowedFarms()).thenReturn(Set.of(actor.farm(), otherFarm.farm()));
@@ -599,11 +623,11 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
         var binding = new VerifiedToken(foreignGrant, actor.user(), CLIENT, Set.of("mcp.read", "mcp.propose"), 0);
         assertThat(grantAccess.authorize(binding).context().farmId()).isEqualTo(otherFarm.farm());
         var denied = tool(binding, "proposal.get_status", Map.of("proposalId", id), true);
-        assertThat(denied.path("code").asText()).isEqualTo("RESOURCE_NOT_FOUND");
+        assertThat(denied.path("code").asString()).isEqualTo("RESOURCE_NOT_FOUND");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM care_schedules WHERE farm_id=?", Long.class, otherFarm.farm())).isZero();
     }
     @Test void originalGrantRevocationInsideExecutionIsFencedBeforeCommitAndRollsBackAllEffects() throws Exception {
-        String id = propose(UUID.randomUUID(), care("Inspect")).path("proposalId").asText(); var browser = login();
+        String id = propose(UUID.randomUUID(), care("Inspect")).path("proposalId").asString(); var browser = login();
         installCareTrigger("UPDATE mcp_grants SET revoked_at=clock_timestamp() WHERE id='" + grant + "'::uuid;");
         try {
             perform(post("/approvals/mcp/{id}/approve", id).session(browser.session()).param(browser.csrf().getParameterName(), browser.csrf().getToken()))
@@ -618,8 +642,8 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
     @Test void selfGrowthProposalRequiresHumanApprovalAndPersistsExactWeightOnlyOnce() throws Exception {
         CattleEffects before = cattleEffects();
         var proposed = cattleProposal("growth_record", growthArguments(), false);
-        String id = proposed.path("proposalId").asText();
-        assertThat(proposed.path("toolName").asText()).isEqualTo("growth_record.create");
+        String id = proposed.path("proposalId").asString();
+        assertThat(proposed.path("toolName").asString()).isEqualTo("growth_record.create");
         assertThat(proposed.path("executed").asBoolean()).isFalse();
         assertThat(cattleEffects()).isEqualTo(before);
         assertThat(jdbc.queryForObject("SELECT (proposed_changes->>'weightKg')::numeric FROM agent_action_proposals WHERE id=?::uuid",
@@ -654,11 +678,11 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
         manualCattleMove(source, "2026-02-01T08:00:00");
         CattleEffects before = cattleEffects();
         var proposed = cattleProposal("cattle_movement", movementArguments(destination), false);
-        String id = proposed.path("proposalId").asText();
-        assertThat(proposed.path("toolName").asText()).isEqualTo("cattle_movement.create");
+        String id = proposed.path("proposalId").asString();
+        assertThat(proposed.path("toolName").asString()).isEqualTo("cattle_movement.create");
         assertThat(cattleEffects()).isEqualTo(before);
         JsonNode basis = cattleExecutionBasis(id);
-        assertThat(basis.path("fromBarnId").asText()).isEqualTo(source.toString());
+        assertThat(basis.path("fromBarnId").asString()).isEqualTo(source.toString());
         JsonNode payload = json.readTree(jdbc.queryForObject("SELECT proposed_changes::text FROM agent_action_proposals WHERE id=?::uuid", String.class, id));
         assertThat(payload.propertyNames()).doesNotContain("fromBarnId", "execution_basis", "executionBasis", "movementCount");
         Browser browser = login();
@@ -740,7 +764,7 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
         UUID source = cattleBarn("Round trip A"), intermediate = cattleBarn("Round trip B"), destination = cattleBarn("Proposed C");
         String sameTimestamp = "2026-02-01T08:00:00";
         manualCattleMove(source, sameTimestamp);
-        String id = cattleProposal("cattle_movement", movementArguments(destination), false).path("proposalId").asText();
+        String id = cattleProposal("cattle_movement", movementArguments(destination), false).path("proposalId").asString();
         JsonNode basis = cattleExecutionBasis(id);
         Timestamp originalLastMove = jdbc.queryForObject("SELECT max(moved_at) FROM cattle_movement_records WHERE farm_id=? AND cattle_id=?",
                 Timestamp.class, actor.farm(), cattle);
@@ -767,15 +791,15 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
 
     @Test void movementApprovalRechecksOwnerRoleWhileSelfGrowthRemainsAvailableToCurrentWorker() throws Exception {
         UUID destination = cattleBarn("Role destination");
-        String move = cattleProposal("cattle_movement", movementArguments(destination), false).path("proposalId").asText();
-        String growth = cattleProposal("growth_record", growthArguments(), false).path("proposalId").asText();
+        String move = cattleProposal("cattle_movement", movementArguments(destination), false).path("proposalId").asString();
+        String growth = cattleProposal("growth_record", growthArguments(), false).path("proposalId").asString();
         Browser browser = login();
         CattleEffects before = cattleEffects();
         jdbc.update("UPDATE farm_memberships SET farm_role='FIELD_WORKER' WHERE farm_id=? AND user_id=?", actor.farm(), actor.user());
         perform(get("/approvals/mcp/{id}", move).session(browser.session())).andExpect(status().isForbidden());
         perform(post("/approvals/mcp/{id}/approve", move).session(browser.session())
                 .param(browser.csrf().getParameterName(), browser.csrf().getToken())).andExpect(status().isForbidden());
-        assertThat(cattleProposal("cattle_movement", movementArguments(destination), true).path("code").asText()).isEqualTo("FORBIDDEN");
+        assertThat(cattleProposal("cattle_movement", movementArguments(destination), true).path("code").asString()).isEqualTo("FORBIDDEN");
         assertThat(cattleEffects()).isEqualTo(before);
         approve(browser, growth);
         assertThat(cattleEffects()).isEqualTo(new CattleEffects(before.growth() + 1, before.movements(),
@@ -785,8 +809,8 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
 
     @Test void cattleSelfApprovalsRequireOriginalUnrevokedGrantAndNeverWriteOnRevocation() throws Exception {
         UUID destination = cattleBarn("Revoke destination");
-        String growth = cattleProposal("growth_record", growthArguments(), false).path("proposalId").asText();
-        String move = cattleProposal("cattle_movement", movementArguments(destination), false).path("proposalId").asText();
+        String growth = cattleProposal("growth_record", growthArguments(), false).path("proposalId").asString();
+        String move = cattleProposal("cattle_movement", movementArguments(destination), false).path("proposalId").asString();
         Browser browser = login();
         CattleEffects before = cattleEffects();
         jdbc.update("UPDATE mcp_grants SET revoked_at=now() WHERE id=?", grant);
@@ -817,7 +841,7 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
 
     private UUID cattleBarn(String label) throws Exception {
         return UUID.fromString(call(as(post("/barns"), actor).header("Idempotency-Key", UUID.randomUUID()),
-                Map.of("name", label + " " + UUID.randomUUID(), "capacity", 30), 201).at("/data/id").asText());
+                Map.of("name", label + " " + UUID.randomUUID(), "capacity", 30), 201).at("/data/id").asString());
     }
 
     private void manualCattleMove(UUID destination, String time) throws Exception {
@@ -869,7 +893,7 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
     void concurrentCattleApprovalPostsCreateOneDomainReceiptAuditAndSyncChange(String toolName) throws Exception {
         UUID destination = cattleBarn("Concurrent destination");
         String id = cattleProposal(toolName, toolName.equals("growth_record") ? growthArguments() : movementArguments(destination), false)
-                .path("proposalId").asText();
+                .path("proposalId").asString();
         Browser browser = login(); CattleEffects before = cattleEffects();
         CountDownLatch ready = new CountDownLatch(2), go = new CountDownLatch(1);
         try (var pool = Executors.newFixedThreadPool(2)) {
@@ -893,7 +917,7 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
     void failedCattleAuditRollsBackDomainReceiptSyncAndSuccessThenCanRetry(String toolName) throws Exception {
         UUID destination = cattleBarn("Rollback destination");
         String id = cattleProposal(toolName, toolName.equals("growth_record") ? growthArguments() : movementArguments(destination), false)
-                .path("proposalId").asText();
+                .path("proposalId").asString();
         JsonNode basis = cattleExecutionBasis(id);
         Browser browser = login(); CattleEffects before = cattleEffects();
         jdbc.execute("CREATE FUNCTION cattle_proposal_audit_failure_fixture() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'Fixture audit failure' USING ERRCODE='23514'; END $$");
@@ -918,8 +942,8 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
 
     @Test void movementRechecksDestinationStateAndCattleStatusAfterPreviewBeforeMutation() throws Exception {
         UUID destination = cattleBarn("Destination becomes inactive");
-        String move = cattleProposal("cattle_movement", movementArguments(destination), false).path("proposalId").asText();
-        String growth = cattleProposal("growth_record", growthArguments(), false).path("proposalId").asText();
+        String move = cattleProposal("cattle_movement", movementArguments(destination), false).path("proposalId").asString();
+        String growth = cattleProposal("growth_record", growthArguments(), false).path("proposalId").asString();
         Browser browser = login(); CattleEffects before = cattleEffects();
         jdbc.update("UPDATE barns SET status='INACTIVE' WHERE farm_id=? AND id=?", actor.farm(), destination);
         perform(post("/approvals/mcp/{id}/approve", move).session(browser.session())
@@ -932,14 +956,14 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
 
     @Test void twoMovementApprovalsCannotOverfillTheLastDestinationPlace() throws Exception {
         UUID destination = UUID.fromString(call(as(post("/barns"), actor).header("Idempotency-Key", UUID.randomUUID()),
-                Map.of("name", "One place " + UUID.randomUUID(), "capacity", 1), 201).at("/data/id").asText());
+                Map.of("name", "One place " + UUID.randomUUID(), "capacity", 1), 201).at("/data/id").asString());
         UUID other = UUID.fromString(call(as(post("/cattle"), actor).header("Idempotency-Key", UUID.randomUUID()),
                 Map.of("code", "CAPACITY-" + UUID.randomUUID(), "breed", "Brahman", "sex", "FEMALE", "birthDate", "2024-01-01",
                         "source", "Fixture", "entryDate", "2026-01-01", "purchasePrice", 1000,
-                        "initialWeightKg", 200, "initialHealthStatus", "Normal"), 201).at("/data/id").asText());
-        var first = cattleProposal("cattle_movement", movementArguments(destination), false).path("proposalId").asText();
+                        "initialWeightKg", 200, "initialHealthStatus", "Normal"), 201).at("/data/id").asString());
+        var first = cattleProposal("cattle_movement", movementArguments(destination), false).path("proposalId").asString();
         var otherArguments = new LinkedHashMap<>(movementArguments(destination)); otherArguments.put("cattleId", other.toString());
-        var second = cattleProposal("cattle_movement", otherArguments, false).path("proposalId").asText();
+        var second = cattleProposal("cattle_movement", otherArguments, false).path("proposalId").asString();
         Browser browser = login();
         long receipts = jdbc.queryForObject("SELECT count(*) FROM cattle_command_receipts WHERE farm_id=?", Long.class, actor.farm());
         long sync = jdbc.queryForObject("SELECT count(*) FROM sync_change_logs WHERE farm_id=?", Long.class, actor.farm());
@@ -964,7 +988,7 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
     }
 
     @Test void clientProposalScopeRemovedDuringExecutionIsRecheckedAtCommitNotOnlyAtTheInitialPage() throws Exception {
-        String id = propose(UUID.randomUUID(), care("Inspect")).path("proposalId").asText(); var browser = login();
+        String id = propose(UUID.randomUUID(), care("Inspect")).path("proposalId").asString(); var browser = login();
         var registered = clients.findByClientId(CLIENT); var memory = (InMemoryRegisteredClientRepository) clients;
         installCareTrigger("PERFORM pg_sleep(2);");
         try (var pool = Executors.newSingleThreadExecutor()) {
@@ -987,4 +1011,7 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
         assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_action_proposal_events WHERE proposal_id=?::uuid AND event_type='EXEC_OK'", Long.class, id)).isZero();
         approve(browser, id);
     }
-}
+
+    private static CallToolRequest toolRequest(String name, Map<String, Object> arguments) {
+        return CallToolRequest.builder(name).arguments(arguments).build();
+    }}

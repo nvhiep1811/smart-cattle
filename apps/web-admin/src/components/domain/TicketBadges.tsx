@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro';
 import React from 'react';
 import { ArrowUp } from 'lucide-react';
 import type { TicketPriority, TicketStatus } from '@/api/tickets';
@@ -14,6 +15,6 @@ export const TicketStatusBadge: React.FC<{ status: TicketStatus }> = ({ status }
 export const HighPriorityBadge: React.FC<{ priority: TicketPriority }> = ({ priority }) =>
   priority === 'HIGH' ? (
     <Badge tone="danger" icon={<ArrowUp className="w-3 h-3" aria-hidden="true" />}>
-      Ưu tiên cao
+      <Trans>Ưu tiên cao</Trans>
     </Badge>
   ) : null;

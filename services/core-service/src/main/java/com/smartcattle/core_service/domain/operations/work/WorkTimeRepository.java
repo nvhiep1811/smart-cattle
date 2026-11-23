@@ -123,6 +123,9 @@ public class WorkTimeRepository {
                   from work_tasks t left join work_time_plans p on p.farm_id=t.farm_id and p.work_task_id=t.id
                   where t.farm_id=? and t.assigned_membership_id=? and t.source_type='STANDALONE' and t.status in ('PLANNED','IN_PROGRESS')
                   and (p.id is null or (p.first_date is null and p.standalone_starts_at is null))
+                  -- Work handed in (a worker's own readings, a report) waits for review only: its time is behind it.
+                  and not exists (select 1 from work_task_specs s where s.farm_id=t.farm_id and s.work_task_id=t.id
+                                  and s.review_state in ('SUBMITTED','ACCEPTED'))
                   union all
                   select 'FEEDING',f.id,f.start_date,case when p.first_date is not null then least(coalesce(f.end_date,p.effective_from-1),p.effective_from-1)
                     when f.frequency='DAILY' then f.end_date else f.start_date end
@@ -169,6 +172,9 @@ public class WorkTimeRepository {
                   from work_tasks t left join work_time_plans p on p.farm_id=t.farm_id and p.work_task_id=t.id
                   where t.farm_id=? and t.assigned_membership_id in (%s) and t.source_type='STANDALONE' and t.status in ('PLANNED','IN_PROGRESS')
                   and (p.id is null or (p.first_date is null and p.standalone_starts_at is null))
+                  -- Work handed in (a worker's own readings, a report) waits for review only: its time is behind it.
+                  and not exists (select 1 from work_task_specs s where s.farm_id=t.farm_id and s.work_task_id=t.id
+                                  and s.review_state in ('SUBMITTED','ACCEPTED'))
                   union all
                   select f.assigned_membership_id,'FEEDING',f.id,f.start_date,case when p.first_date is not null then least(coalesce(f.end_date,p.effective_from-1),p.effective_from-1)
                     when f.frequency='DAILY' then f.end_date else f.start_date end
@@ -334,11 +340,6 @@ public class WorkTimeRepository {
         return PageResponse.of(List.copyOf(rows),page,size,total);
     }
 
-    public List<Plan> plansForMember(UUID farm, UUID member) {
-        return jdbc.query("select * from work_time_plans where farm_id=? and assigned_membership_id=? order by id",
-                this::plan, farm, member);
-    }
-
     public List<Plan> activePlansForMember(UUID farm, UUID member) {
         return activePlansForMember(farm,member,null,null);
     }
@@ -435,12 +436,6 @@ public class WorkTimeRepository {
         return jdbc.query("select * from work_time_slots where farm_id=? and assigned_membership_id=? and state='RESERVED' order by starts_at,id",this::slot,farm,member);
     }
 
-    public List<Slot> slotsForPeriod(UUID farm,UUID member,LocalDateTime from,LocalDateTime until) {
-        var rows=jdbc.query("select * from work_time_slots where farm_id=? and assigned_membership_id=? and starts_at<? and ends_at>? order by starts_at,id limit 10001",this::slot,farm,member,until,from);
-        if(rows.size()>10000)throw new WorkTimeConflictException(Reason.UNVERIFIED,member,null,List.of());
-        return rows;
-    }
-
     public Optional<Slot> occurrenceSlot(Plan plan,Window window) {
         return jdbc.query("select * from work_time_slots where farm_id=? and (plan_id=? or round_id=?) and occurrence_at=?",
                 this::slot,plan.farmId(),plan.executionRoundId()==null?plan.id():null,plan.executionRoundId(),window.startsAt()).stream().findFirst();
@@ -516,14 +511,6 @@ public class WorkTimeRepository {
                 select * from work_time_slots where farm_id=? and assigned_membership_id=? and state='RESERVED'
                 and starts_at<? and ends_at>? order by starts_at,id
                 """, this::slot, farm, member, window.endsAt(), window.startsAt());
-    }
-
-    public Set<LocalDate> releasedOccurrences(UUID farm, UUID owner, LocalDate from, LocalDate to) {
-        if (from == null || to == null || to.isBefore(from)) throw new IllegalArgumentException("Invalid occurrence bounds");
-        return new HashSet<>(jdbc.query("""
-                select occurrence_at::date from work_time_slots where farm_id=? and (plan_id=? or round_id=?)
-                and state='RELEASED' and occurrence_at>=? and occurrence_at<?
-                """, (row, index) -> row.getObject(1, LocalDate.class), farm, owner, owner, from.atStartOfDay(), to.plusDays(1).atStartOfDay()));
     }
 
     @Transactional(propagation = Propagation.MANDATORY)

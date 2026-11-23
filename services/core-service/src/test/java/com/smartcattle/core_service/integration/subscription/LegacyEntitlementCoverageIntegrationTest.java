@@ -6,6 +6,8 @@ import com.smartcattle.core_service.testsupport.database.DedicatedTestDatabase;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartcattle.core_service.common.exception.AppException;
+import com.smartcattle.core_service.domain.farm.repository.FarmBillingAccessRepository;
+import com.smartcattle.core_service.domain.farm.service.FarmPaidActivationService;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.subscription.repository.DefaultSubscriptionRepository;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementDtos.EnforcementMode;
@@ -14,6 +16,7 @@ import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementP
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementReadinessRepository;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementReadinessService;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementResolver;
+import com.smartcattle.core_service.domain.subscription.repository.OwnerFreeAllocationRepository;
 import com.smartcattle.core_service.domain.subscription.entitlement.EntitlementTermRepository;
 import com.smartcattle.core_service.domain.subscription.entitlement.LegacyEntitlementReviewRepository;
 import com.smartcattle.core_service.domain.subscription.entitlement.LegacyEntitlementReviewService;
@@ -22,6 +25,7 @@ import com.smartcattle.core_service.domain.subscription.repository.PaymentSettle
 import com.smartcattle.core_service.domain.subscription.repository.SubscriptionEntitlementRepository;
 import com.smartcattle.core_service.domain.subscription.service.PaymentReceiptEmailPublisher;
 import com.smartcattle.core_service.domain.subscription.service.PaymentSettlementService;
+import com.smartcattle.core_service.domain.subscription.upgrade.UpgradeCashSettlementService;
 import com.smartcattle.core_service.domain.subscription.service.SubscriptionEntitlementService;
 import com.smartcattle.core_service.domain.subscription.service.SubscriptionLifecycleEmailPublisher;
 import java.sql.Timestamp;
@@ -105,7 +109,7 @@ class LegacyEntitlementCoverageIntegrationTest {
         subscription(cutoff.minusSeconds(2592000), end, "ACTIVE");
         migrate(null); configurePolicies();
         review(); review();
-        var resolver = new EntitlementResolver(jdbc, new EntitlementPolicyCodec());
+        var resolver = new EntitlementResolver(jdbc, new EntitlementPolicyCodec(), new OwnerFreeAllocationRepository(jdbc));
         assertThatCode(() -> resolver.resolve(farm, cutoff)).doesNotThrowAnyException();
         assertThat(resolver.resolve(farm, cutoff).state()).isEqualTo(PolicyState.LEGACY_COMPAT);
         assertThat(resolver.resolve(farm, end).state()).isEqualTo(PolicyState.EXPLICIT);
@@ -129,7 +133,7 @@ class LegacyEntitlementCoverageIntegrationTest {
                 """, UUID.randomUUID(), farm, order, changePlan, Timestamp.from(boundary),
                 Timestamp.from(boundary.plusSeconds(2592000)), Timestamp.from(cutoff.minusSeconds(20)));
         migrate(null); configurePolicies(); review();
-        var resolver = new EntitlementResolver(jdbc, new EntitlementPolicyCodec());
+        var resolver = new EntitlementResolver(jdbc, new EntitlementPolicyCodec(), new OwnerFreeAllocationRepository(jdbc));
         assertThatCode(() -> resolver.resolve(farm, boundary)).doesNotThrowAnyException();
         assertThat(resolver.resolve(farm, boundary).state()).isEqualTo(PolicyState.LEGACY_COMPAT);
         assertThat(resolver.resolve(farm, boundary).planId()).isEqualTo(changePlan);
@@ -195,7 +199,7 @@ class LegacyEntitlementCoverageIntegrationTest {
                 FROM subscription_orders WHERE id=?
                 """, UUID.randomUUID(), farm, plan, subscription, Timestamp.from(boundary), Timestamp.from(end), order);
         migrate(null); review();
-        var resolver = new EntitlementResolver(jdbc, new EntitlementPolicyCodec());
+        var resolver = new EntitlementResolver(jdbc, new EntitlementPolicyCodec(), new OwnerFreeAllocationRepository(jdbc));
         assertThat(resolver.resolve(farm, boundary.minusNanos(1000)).state()).isEqualTo(PolicyState.LEGACY_COMPAT);
         assertThat(resolver.resolve(farm, boundary).state()).isEqualTo(PolicyState.EXPLICIT);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_entitlement_terms", Integer.class)).isEqualTo(2);
@@ -233,7 +237,7 @@ class LegacyEntitlementCoverageIntegrationTest {
         tx().executeWithoutResult(status -> payments.apply(event));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM farm_entitlement_terms WHERE source_order_id=?", Integer.class, order)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT status FROM subscription_payment_settlements", String.class)).isEqualTo("APPLIED");
-        var resolver = new EntitlementResolver(jdbc, new EntitlementPolicyCodec());
+        var resolver = new EntitlementResolver(jdbc, new EntitlementPolicyCodec(), new OwnerFreeAllocationRepository(jdbc));
         assertThat(resolver.resolve(farm, Instant.now()).state()).isEqualTo(PolicyState.LEGACY_COMPAT);
         configurePolicies(); review();
         assertThat(readiness().validate().ready()).isTrue();
@@ -271,6 +275,7 @@ class LegacyEntitlementCoverageIntegrationTest {
             try (var context = new AnnotationConfigApplicationContext()) {
                 context.registerBean(JdbcTemplate.class, () -> jdbc);
                 context.registerBean(SubscriptionPolicyProperties.class, () -> new SubscriptionPolicyProperties(mode));
+                context.registerBean(OwnerFreeAllocationRepository.class, () -> new OwnerFreeAllocationRepository(jdbc));
                 context.registerBean(DefaultSubscriptionRepository.class);
                 context.refresh();
                 var defaults = context.getBean(DefaultSubscriptionRepository.class);
@@ -320,7 +325,7 @@ class LegacyEntitlementCoverageIntegrationTest {
         UUID renewalEvent = tx().execute(status -> payments.accept("legacy-test", PaymentGatewayTestFixtures.recovered(renewCode,120000,"renew-link","renew-reference")).eventId());
         tx().executeWithoutResult(status -> payments.apply(renewalEvent));
         assertThatCode(this::review).doesNotThrowAnyException();
-        var resolver = new EntitlementResolver(jdbc, new EntitlementPolicyCodec());
+        var resolver = new EntitlementResolver(jdbc, new EntitlementPolicyCodec(), new OwnerFreeAllocationRepository(jdbc));
         assertThat(resolver.resolve(farm, oldChangeEnd.minusNanos(1000)).state()).isEqualTo(PolicyState.EXPLICIT);
         assertThat(resolver.resolve(farm, oldChangeEnd).state()).isEqualTo(PolicyState.LEGACY_COMPAT);
         assertThat(resolver.resolve(farm, oldChangeEnd).planId()).isEqualTo(next);
@@ -350,7 +355,7 @@ class LegacyEntitlementCoverageIntegrationTest {
                 INSERT INTO farm_entitlement_terms(id,farm_id,service_plan_id,effective_at,expires_at,policy_origin)
                 VALUES (?,?,?,?,?,'LEGACY_COMPAT')
                 """, UUID.randomUUID(), farm, plan, Timestamp.from(cutoff.minusSeconds(60)), Timestamp.from(cutoff.plusSeconds(2592000)));
-        var resolver = new EntitlementResolver(jdbc, new EntitlementPolicyCodec());
+        var resolver = new EntitlementResolver(jdbc, new EntitlementPolicyCodec(), new OwnerFreeAllocationRepository(jdbc));
         assertThatThrownBy(() -> resolver.resolve(farm, Instant.now())).isInstanceOf(AppException.class);
         assertThat(readiness().validate().blockers()).extracting("reason").contains("UNCAPTURED_LEGACY_TERM");
     }
@@ -363,7 +368,7 @@ class LegacyEntitlementCoverageIntegrationTest {
                 VALUES (?,?,?,?,?,?,'RETRYABLE',?)
                 """, UUID.randomUUID(), farm, order, plan, Timestamp.from(cutoff.minusSeconds(60)),
                 Timestamp.from(cutoff.plusSeconds(2592000)), Timestamp.from(cutoff.plusSeconds(1)));
-        var resolver = new EntitlementResolver(jdbc, new EntitlementPolicyCodec());
+        var resolver = new EntitlementResolver(jdbc, new EntitlementPolicyCodec(), new OwnerFreeAllocationRepository(jdbc));
         assertThatThrownBy(() -> resolver.resolve(farm, Instant.now())).isInstanceOf(AppException.class)
                 .extracting(failure -> ((AppException) failure).getErrorCode()).isEqualTo(ErrorCode.SERVICE_UNAVAILABLE);
     }
@@ -374,7 +379,7 @@ class LegacyEntitlementCoverageIntegrationTest {
         // delivery publishers are outside this owned-schema coverage test boundary.
         return new PaymentSettlementService(new PaymentSettlementRepository(jdbc, new ObjectMapper().findAndRegisterModules(), codec),
                 new SubscriptionEntitlementService(new SubscriptionEntitlementRepository(jdbc), mock(SubscriptionLifecycleEmailPublisher.class), new EntitlementTermRepository(jdbc, codec)),
-                mock(PaymentReceiptEmailPublisher.class));
+                mock(PaymentReceiptEmailPublisher.class), new FarmPaidActivationService(new FarmBillingAccessRepository(jdbc)),mock(UpgradeCashSettlementService.class));
     }
     private TransactionTemplate tx() { return new TransactionTemplate(new DataSourceTransactionManager(jdbc.getDataSource())); }
 

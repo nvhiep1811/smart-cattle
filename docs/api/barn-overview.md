@@ -43,7 +43,25 @@ Barns come in creation order and include INACTIVE ones.
 - `TIE_STALL` (buộc cố định) and `PEN` (chia ô riêng): capacity is `rowCount × slotsPerRow`; omit it or send the same number, anything else is 400.
 - `lengthM` and `widthM` go together or not at all (400).
 - On `PATCH`, `layout` replaces the whole setup; an omitted `capacity` keeps the current one unless a new slotted layout derives it. Capacity below the cattle in the barn stays 409. Every barn response now carries `layout`; old clients that send only `name`/`capacity` keep working (GROUP).
-- `GET /barns/area-norms` → `[{purpose, areaPerHeadM2}]`, owners and workers. Configured under `app.barns.area-per-head.*` (placeholder values: FATTENING 4.5, YOUNG_STOCK 3.5, WEANED_CALF 2.5, BREEDING 5, PRE_SALE 4, ISOLATION 6, OTHER 4.5 m²) until a livestock adviser confirms them. The UI warns, but does not block, when capacity exceeds area ÷ norm.
+- `GET /barns/area-norms` → `[{purpose, areaPerHeadM2}]`, owners and workers. Configured under `app.barns.area-per-head.*`. The UI warns, but does not block, when capacity exceeds area ÷ norm, and lengthens the barn (width kept) when the owner raises capacity past it.
+
+### Area per head (m², whole barn floor incl. feeding/loafing)
+
+| Purpose | m²/head | Basis |
+| --- | --- | --- |
+| FATTENING (vỗ béo) | 5 | Red Tractor 400–499 kg total 4.9, raised to TCVN 9121 adult 5 |
+| YOUNG_STOCK (bò tơ) | 3.95 | Red Tractor growing 300–399 kg total |
+| WEANED_CALF (bê cai sữa) | 2.4 | Red Tractor calves 140–200 kg (TCVN young stock 2–4) |
+| BREEDING (sinh sản) | 5.85 | Red Tractor suckler cow 500 kg total |
+| PRE_SALE (chờ xuất) | 5.85 | Red Tractor finishing 500–599 kg total |
+| ISOLATION (cách ly) | 7.5 | Fattening + 50% for sick-cattle pens (MLA) |
+| OTHER (khác) | 5 | TCVN 9121 adult minimum |
+
+Sources:
+- TCVN 9121:2012 *Trại chăn nuôi gia súc lớn – Yêu cầu chung*, §2.2: adults at least 4–5 m² excluding troughs and feed alleys, young stock 2–4 m²; isolation and new-arrival (tân đáo) pens kept apart from the herd.
+- Red Tractor Assurance for Farms, Beef & Lamb Standards (2020), Appendix HF.f *Housing space allowances*, loose housing, solid floor "Total (inc. bedding, feeding/loafing)".
+- MLA, *Feedlot Design and Construction*, 36. Hospital and recovery pens (Tucker, 2016): about 50% more pen space for sick cattle than production pens; overcrowding is a major cause of hospital-pen failure.
+- EFSA AHAW Panel (2025), *Welfare of beef cattle*, EFSA Journal 23(7):e9518 — recommends more space than current practice; welfare effects above 6 m²/animal still to be studied.
 - Mobile sync projections are unchanged in this release.
 
 Tests: `BarnLayoutIntegrationTest`.

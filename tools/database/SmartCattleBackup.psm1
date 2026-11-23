@@ -196,7 +196,14 @@ function New-BackupContext {
         $context.ServerMajor=[int][Math]::Floor([int](Invoke-OwnedSql $context 'postgres' 'SHOW server_version_num')/10000)
         if ($context.ServerMajor -ne $context.DumpMajor) { throw 'Server/client major mismatch' }
         return $context
-    } catch { Remove-OwnedBackupArtifacts $context | Out-Null; throw }
+    } catch {
+        # Assignment in the caller never completes on initialization failure.
+        # Finalize here while the exact owned context is still available, and
+        # preserve the original failure even if evidence cannot be created.
+        $initializationError=$_
+        try { Complete-BackupResult $context $null -ContextInitializationFailed | Out-Null }
+        finally { throw $initializationError }
+    }
 }
 
 function Invoke-OwnedPostgresJob {
@@ -394,18 +401,26 @@ function Remove-OwnedBackupArtifacts {
 }
 
 function Complete-BackupResult {
-    param($Context,$Result)
+    param($Context,$Result,[switch]$ContextInitializationFailed)
     $cleanup=Remove-OwnedBackupArtifacts $Context
     if ($Result) {
         $Result | Add-Member -NotePropertyName CleanupStatus -NotePropertyValue $cleanup.CleanupStatus -Force
         $Result | Add-Member -NotePropertyName RemainingTargets -NotePropertyValue $cleanup.RemainingTargets -Force
         if ($cleanup.CleanupStatus -ne 'PENDING') { $Result }
     }
-    if ($cleanup.CleanupStatus -eq 'PENDING') {
+    if ($cleanup.CleanupStatus -eq 'PENDING' -or $ContextInitializationFailed) {
         # PowerShell formatting/pipeline assignment can discard success objects
         # when a later terminating error occurs. Keep bounded, nonsecret completion
         # evidence on disk and write JSON directly before raising the exit failure.
-        $summary=[ordered]@{RunId=$Context.RunId;CleanupStatus='PENDING';RemainingTargets=$cleanup.RemainingTargets}
+        $summary=[ordered]@{RunId=$Context.RunId;CleanupStatus=$cleanup.CleanupStatus;RemainingTargets=$cleanup.RemainingTargets}
+        if ($ContextInitializationFailed) {
+            # Whitelist ownership facts only; never serialize the context/password
+            # or raw filesystem/provider exception text into recovery evidence.
+            $summary.InitializationStatus='FAILED'
+            $summary.ContainerId=$Context.ContainerId
+            $summary.RunDirectory=$Context.RunDirectory
+            $summary.RemoteDirectory=$Context.RemoteDirectory
+        }
         if ($Result) {
             foreach ($name in @('BackupStatus','RestoreStatus','TargetDatabase','ArchivePath','ManifestPath')) {
                 if ($Result.PSObject.Properties[$name]) { $summary[$name]=$Result.$name }
@@ -416,7 +431,9 @@ function Complete-BackupResult {
         $path=Assert-OwnedBackupPath $Context.RunDirectory (Join-Path $Context.RunDirectory 'operation-result.json')
         $stream=[IO.File]::Open($path,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
         try { $data=[Text.Encoding]::UTF8.GetBytes($json); $stream.Write($data) } finally { $stream.Dispose() }
-        throw ("Owned staging cleanup pending; run=$($Context.RunId); remaining=" + ($cleanup.RemainingTargets -join ', '))
+        if (!$ContextInitializationFailed) {
+            throw ("Owned staging cleanup pending; run=$($Context.RunId); remaining=" + ($cleanup.RemainingTargets -join ', '))
+        }
     }
 }
 

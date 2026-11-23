@@ -35,7 +35,7 @@ import static com.smartcattle.core_service.integration.payment.PayOsClientExcept
 import static com.smartcattle.core_service.integration.payment.PayOsClientException.Reason.UNKNOWN_OUTCOME;
 
 /** Bounded PayOS HTTP transport used only after explicit merchant configuration. */
-public final class HttpPayOsClient implements PayOsClient, PayOsQueryClient, AutoCloseable {
+public final class HttpPayOsClient implements PayOsClient, PayOsQueryClient, PayOsCancelClient, AutoCloseable {
     private static final int BODY_LIMIT = 65536;
     private static final long MAX_SAFE_INTEGER = 9007199254740991L;
     private final PayOsSettings settings;
@@ -142,6 +142,46 @@ public final class HttpPayOsClient implements PayOsClient, PayOsQueryClient, Aut
         }
     }
 
+    /** Success only on HTTP 200 with code "00"; anything else is an unknown outcome for the lookup to settle. */
+    @Override public void cancel(long orderCode, long expectedAmount) {
+        if (closed) throw new PayOsClientException(UNAVAILABLE);
+        if (!settings.enabled()) throw new PayOsClientException(DISABLED);
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            throw new IllegalStateException("Leave the transaction before cancelling a payOS link");
+        }
+        if (orderCode <= 0 || orderCode > MAX_SAFE_INTEGER || expectedAmount <= 0 || expectedAmount > MAX_SAFE_INTEGER) {
+            throw new PayOsClientException(INVALID_INPUT);
+        }
+        if (!slots.tryAcquire()) throw new PayOsClientException(UNAVAILABLE);
+        CompletableFuture<HttpResponse<byte[]>> future = null;
+        try {
+            HttpRequest outbound = HttpRequest.newBuilder(settings.baseUrl().resolve("/v2/payment-requests/" + orderCode + "/cancel"))
+                    .timeout(settings.timeout()).header("x-client-id", settings.clientId()).header("x-api-key", settings.apiKey())
+                    .header("Content-Type", "application/json").header("Accept", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(Map.of("cancellationReason", "Owner cancelled"))))
+                    .build();
+            synchronized (lifecycle) {
+                if (closed) throw new PayOsClientException(UNAVAILABLE);
+                future = http.sendAsync(outbound, ignored -> new LimitedBody());
+                pending.add(future);
+            }
+            HttpResponse<byte[]> response = future.get(settings.timeout().toMillis(), TimeUnit.MILLISECONDS);
+            if (response.statusCode() != 200) throw unknown();
+            JsonNode root = json.readTree(response.body());
+            if (root == null || !"00".equals(root.path("code").asText())) throw unknown();
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw unknown();
+        } catch (PayOsClientException known) {
+            throw known;
+        } catch (Exception failure) {
+            throw unknown();
+        } finally {
+            if (future != null) { future.cancel(true); pending.remove(future); }
+            slots.release();
+        }
+    }
+
     private Observation decodeObservation(byte[] body, long orderCode, long expectedAmount) throws Exception {
         JsonNode root = json.readTree(body);
         if (root == null || !"00".equals(root.path("code").asText())) throw unknown();
@@ -182,15 +222,33 @@ public final class HttpPayOsClient implements PayOsClient, PayOsQueryClient, Aut
         // No currency field in the GET model: bind to the persisted VND request amount upstream.
         // Observation is deliberately not a settlement decision, including PAID and partial cancellation.
         String reference = null;
-        if (data.path("transactions").isArray() && !data.path("transactions").isEmpty()) {
+        // A bank reference identifies one transfer, not the payment link's aggregate amount.
+        // Split payments retain individual facts for operator reconciliation; never manufacture one full transfer.
+        if (data.path("transactions").isArray() && data.path("transactions").size() == 1) {
             JsonNode first = data.path("transactions").get(0);
             JsonNode transactionReference = first.get("reference");
-            if (transactionReference != null && transactionReference.isTextual() && !transactionReference.textValue().isBlank()) {
+            JsonNode transactionAmount = first.get("amount");
+            if (transactionReference != null && transactionReference.isTextual() && !transactionReference.textValue().isBlank()
+                    && transactionAmount != null && transactionAmount.isIntegralNumber() && transactionAmount.canConvertToLong()
+                    && transactionAmount.longValue() == safeAmount(data, "amountPaid")) {
                 reference = transactionReference.textValue();
             }
         }
+        List<Transfer> transfers = new ArrayList<>();
+        // Parse only after authenticating the whole body, including the original transaction array order.
+        // The existing response byte/deadline limits bound this list; do not truncate financial facts.
+        for (JsonNode transaction : data.path("transactions")) {
+            long amount = safeAmount(transaction, "amount");
+            String transferReference = text(transaction, "reference");
+            JsonNode rawTime = transaction.get("transactionDateTime");
+            if (amount == 0 || transferReference.length() > 128
+                    || (rawTime != null && !rawTime.isNull() && !rawTime.isTextual())) throw unknown();
+            String time = rawTime == null || rawTime.isNull() ? null : rawTime.textValue();
+            if (time != null && time.length() > 64) throw unknown();
+            transfers.add(new Transfer(amount, transferReference, time));
+        }
         return new Observation(orderCode, expectedAmount, text(data, "id"), status,
-                safeAmount(data, "amountPaid"), safeAmount(data, "amountRemaining"), reference);
+                safeAmount(data, "amountPaid"), safeAmount(data, "amountRemaining"), reference, transfers);
     }
 
     private long safeAmount(JsonNode data, String key) {

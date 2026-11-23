@@ -1,5 +1,6 @@
 """Server-owned limits; never sourced from an inference request."""
 
+import math
 import os
 from dataclasses import dataclass, field
 
@@ -16,6 +17,7 @@ class Settings:
     scope_gate_metadata_path: str = field(default='', repr=False)
     scope_gate_policy_path: str = field(default='', repr=False)
     scope_gate_threads: int = 1
+    body_receive_timeout_seconds: float = 10.0
 
     def __post_init__(self):
         if min(self.max_file_bytes, self.max_request_bytes, self.max_pixels) <= 0:
@@ -30,6 +32,10 @@ class Settings:
             raise ValueError('Unknown input gate mode')
         if type(self.scope_gate_threads) is not int or not 1 <= self.scope_gate_threads <= 16:
             raise ValueError('Invalid scope gate thread limit')
+        if (type(self.body_receive_timeout_seconds) not in (int, float)
+                or not math.isfinite(self.body_receive_timeout_seconds)
+                or not 0 < self.body_receive_timeout_seconds <= 120):
+            raise ValueError('Body receive timeout must be finite and between 0 and 120 seconds (exclusive of 0)')
 
     @classmethod
     def from_env(cls):
@@ -44,4 +50,5 @@ class Settings:
             scope_gate_metadata_path=os.getenv('AI_SCOPE_GATE_METADATA_PATH', ''),
             scope_gate_policy_path=os.getenv('AI_SCOPE_GATE_POLICY_PATH', ''),
             scope_gate_threads=int(os.getenv('AI_SCOPE_GATE_THREADS', '1')),
+            body_receive_timeout_seconds=float(os.getenv('AI_BODY_RECEIVE_TIMEOUT_SECONDS', '10')),
         )

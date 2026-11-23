@@ -4,7 +4,6 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 from html.parser import HTMLParser
-import io
 import json
 from pathlib import Path, PurePosixPath
 import re

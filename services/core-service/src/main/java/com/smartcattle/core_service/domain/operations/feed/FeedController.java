@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.domain.operations.feed;
 import com.smartcattle.core_service.common.ApiResponse;
+import com.smartcattle.core_service.common.annotation.RateLimit;
 import com.smartcattle.core_service.common.paging.PageResponse;
 import com.smartcattle.core_service.domain.operations.feed.FeedDtos.*;
 import jakarta.validation.Valid;
@@ -30,6 +31,9 @@ public class FeedController {
     public ApiResponse<FeedLog> createLog(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@RequestHeader(value="Idempotency-Key",required=false) String key,@Valid @RequestBody LogRequest r) {return ok(service.createLog(farm,key,r));}
     @PostMapping("/daily-feed-logs/{id}/void")
     public ApiResponse<FeedLog> voidLog(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false) String key,@Valid @RequestBody VoidRequest r) {return ok(service.voidLog(farm,id,key,r));}
+    @PostMapping("/daily-feed-logs/{id}/replace") @ResponseStatus(HttpStatus.CREATED)
+    @RateLimit(limit=30,keyPrefix="feed_log_replace:")
+    public ApiResponse<FeedLog> replaceLog(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id,@RequestHeader(value="Idempotency-Key",required=false) String key,@Valid @RequestBody ReplaceRequest r) {return ok(service.replaceLog(farm,id,key,r));}
     @GetMapping("/daily-feed-logs")
     public ApiResponse<PageResponse<FeedLog>> logs(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size) {return ok(service.logs(farm,page,size));}
     @GetMapping("/daily-feed-logs/{id}")

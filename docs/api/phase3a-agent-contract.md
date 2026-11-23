@@ -15,6 +15,12 @@ trở thành nguồn cấp quyền hoặc nguồn truy cập trực tiếp dữ 
 
 ## 1. Nguyên tắc authorization
 
+- Kết quả READ của Agent và MCP dùng chung danh sách trường đầu ra được phép.
+  Các tool `cattle.get/list` không trả giá mua hoặc ghi chú nội bộ; kết quả mới
+  được lọc trước khi lưu hội thoại. Khi đọc lịch sử hoặc replay, backend lọc lại
+  snapshot cũ trước khi trả response, không thực thi lại tool hay sửa bản ghi gốc.
+  Projection không thay thế kiểm quyền hiện tại trên farm và nguồn dữ liệu.
+
 - Mọi yêu cầu AI Agent phải đi qua xác thực JWT hiện hành.
 - Phạm vi farm được xác định từ membership đang hoạt động và `X-Farm-Id`; không lấy
   `users.role` hoặc claim `role` legacy để cấp quyền.

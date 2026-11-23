@@ -51,6 +51,23 @@ public class FarmWorkerProfileRepository {
 
     private final JdbcTemplate jdbc;
 
+    public record EmploymentSnapshot(String employeeCode, String employmentType, LocalDate startDate,
+                                     LocalDate endDate, LocalDate leftOn, String leaveReason, String leaveNote) { }
+
+    public EmploymentSnapshot employmentSnapshot(UUID membershipId) {
+        return jdbc.queryForObject("SELECT * FROM farm_worker_profiles WHERE membership_id=?", (r, n) ->
+                new EmploymentSnapshot(r.getString("employee_code"), r.getString("employment_type"),
+                        localDate(r, "start_date"), localDate(r, "end_date"), localDate(r, "left_on"),
+                        r.getString("leave_reason"), r.getString("leave_note")), membershipId);
+    }
+
+    public void startEmploymentPeriod(UUID membershipId, EmploymentType type, LocalDate start, LocalDate end) {
+        jdbc.update("""
+                UPDATE farm_worker_profiles SET employment_type=?,start_date=?,end_date=?,
+                    left_on=NULL,leave_reason=NULL,leave_note=NULL,updated_at=now() WHERE membership_id=?
+                """, type.name(), date(start), date(end), membershipId);
+    }
+
     public List<WorkerView> page(UUID farmId, int page, int size, Instant now) {
         List<Row> rows = jdbc.query(DIRECTORY + " ORDER BY m.created_at DESC, m.id DESC LIMIT ? OFFSET ?",
                 this::row, farmId, size, (long) page * size);
@@ -117,13 +134,6 @@ public class FarmWorkerProfileRepository {
                 """, Date.valueOf(leftOn), reason.name(), note, membershipId);
     }
 
-    public void clearLeft(UUID membershipId) {
-        jdbc.update("""
-                UPDATE farm_worker_profiles SET left_on=NULL,leave_reason=NULL,leave_note=NULL,updated_at=now()
-                WHERE membership_id=?
-                """, membershipId);
-    }
-
     public boolean hasLeft(UUID membershipId) {
         return Boolean.TRUE.equals(jdbc.queryForObject("""
                 SELECT EXISTS(SELECT 1 FROM farm_worker_profiles WHERE membership_id=? AND left_on IS NOT NULL)
@@ -153,18 +163,15 @@ public class FarmWorkerProfileRepository {
                 """, membershipId);
     }
 
-    public boolean hasOtherActiveMembership(UUID userId, UUID membershipId) {
-        return Boolean.TRUE.equals(jdbc.queryForObject("""
-                SELECT EXISTS(SELECT 1 FROM farm_memberships WHERE user_id=? AND id<>? AND status='ACTIVE')
-                """, Boolean.class, userId, membershipId));
-    }
-
     /** Open standalone tasks, oldest first, as (id, version). */
     public List<Map.Entry<UUID, Long>> openStandaloneTasks(UUID farmId, UUID membershipId) {
         return jdbc.query("""
                 SELECT id,version FROM work_tasks
                 WHERE farm_id=? AND assigned_membership_id=? AND source_type='STANDALONE'
                   AND status IN ('PLANNED','IN_PROGRESS')
+                  -- Work already handed in stays with its review; the owner decides it as it is.
+                  AND NOT EXISTS (SELECT 1 FROM work_task_specs s WHERE s.farm_id=work_tasks.farm_id
+                      AND s.work_task_id=work_tasks.id AND s.review_state='SUBMITTED')
                 ORDER BY scheduled_at,id
                 """, (rs, n) -> Map.entry(rs.getObject(1, UUID.class), rs.getLong(2)), farmId, membershipId);
     }

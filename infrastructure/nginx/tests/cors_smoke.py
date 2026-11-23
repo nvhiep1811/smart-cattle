@@ -5,19 +5,25 @@ Core must allow http://localhost:5173 and reject https://cors-test.invalid.
 No JWT, database writes or third-party requests are needed.
 """
 
+import ssl
 import sys
 import unittest
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 BASE_URL = sys.argv.pop(1).rstrip("/") if len(sys.argv) > 1 else "http://127.0.0.1:18081"
+TLS_CONTEXT = None
+if '--ca-file' in sys.argv:
+    ca_index = sys.argv.index('--ca-file')
+    TLS_CONTEXT = ssl.create_default_context(cafile=sys.argv[ca_index + 1])
+    del sys.argv[ca_index:ca_index + 2]
 ORIGIN = "http://localhost:5173"
 
 
 def request(path, method="GET", **headers):
     req = Request(BASE_URL + "/api/v1" + path, method=method, headers=headers)
     try:
-        response = urlopen(req, timeout=10)
+        response = urlopen(req, timeout=10, context=TLS_CONTEXT)
     except HTTPError as error:
         response = error
     with response:

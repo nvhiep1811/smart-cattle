@@ -62,8 +62,8 @@ public abstract class MultiFarmTestFixture {
     protected Actor created(Actor actor) throws Exception {
         var result = data(create(actor, UUID.randomUUID().toString(), "{\"name\":\"Second\"}")
                 .andExpect(status().isCreated()));
-        return new Actor(actor.user(), UUID.fromString(result.path("farmId").asText()),
-                UUID.fromString(result.path("membershipId").asText()), actor.bearer());
+        return new Actor(actor.user(), UUID.fromString(result.path("farmId").asString()),
+                UUID.fromString(result.path("membershipId").asString()), actor.bearer());
     }
 
     protected int owned(Actor actor) {

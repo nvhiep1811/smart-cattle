@@ -42,6 +42,8 @@ public class WorkTaskLifecycleService {
     private final OperationsPolicy policy;
     private final FarmCommandGuard guard;
     private final TenantContext tenant;
+    /** How early a worker may start work under review. */
+    static final java.time.Duration EARLY_START=java.time.Duration.ofMinutes(30);
     private final OperationsClock clock;
     private final WorkNotifications notifications;
     private final OperationsChangePublisher sync;
@@ -70,47 +72,69 @@ public class WorkTaskLifecycleService {
         UUID actor=guard.authorize(farm,false);
         var role=tasks.currentActorRole(farm,actor);
         var task=tasks.get(farm,id);
-        if(!FarmRole.FARM_OWNER.name().equals(role)&&!task.assignedMembershipId().equals(tenant.getMembershipId()))
+        if(!FarmRole.FARM_OWNER.name().equals(role)&&!task.assignedMembershipId().equals(tenant.getMembershipId())
+                &&!tasks.sharedWith(farm,id,tenant.getMembershipId()))
             throw new OperationsNotFoundException();
         return task;
     }
     public WorkTask patch(UUID farm,UUID id,String key,PatchRequest request) {
-        return command(farm,id,key,true,"PATCH","",request,request.expectedVersion(),(before,actor)->{
-            standalone(before);unfinished(before);
-            var changes=new WorkTaskPatch();
-            if(request.title()!=null)changes.title(request.title());
-            if(request.descriptionPresent())changes.description(request.description());
-            if(request.scheduledAt()!=null)changes.scheduledAt(request.scheduledAt());
-            if(request.dueAt()!=null)changes.dueAt(request.dueAt());
-            if(request.priority()!=null)changes.priority(request.priority());
-            var scheduled=request.scheduledAt()==null?before.scheduledAt():request.scheduledAt();
-            var due=request.dueAt()==null?before.dueAt():request.dueAt();valid(!due.isBefore(scheduled),"dueAt must not precede scheduledAt");
-            if(request.assignedMembershipId()!=null&&!request.assignedMembershipId().equals(before.assignedMembershipId())) {
-                policy.assignee(farm,request.assignedMembershipId());
-                changes.assignedMembershipId(request.assignedMembershipId()).status("PLANNED").progressPercent(0).progressNote(null).startedAt(null);
-            }
-            boolean timingChanged=(request.scheduledAt()!=null&&!request.scheduledAt().equals(before.scheduledAt()))
-                    ||(request.busyUntil()!=null&&!request.busyUntil().equals(before.plannedEndsAt()))
-                    ||(request.assignedMembershipId()!=null&&!request.assignedMembershipId().equals(before.assignedMembershipId()));
-            if(timingChanged) {
-                var end=request.busyUntil()==null?before.plannedEndsAt():request.busyUntil();
-                valid(end!=null,"Explicit busyUntil is required to replan legacy work");
-                Window window=new Window(scheduled,end);
-                UUID member=request.assignedMembershipId()==null?before.assignedMembershipId():request.assignedMembershipId();
-                var plan=timeService.planStandaloneAssignment(farm,id,member,window,null);
-                var slot=times.reserveStandaloneSlot(plan,window);
-                changes.timeSlotId(slot.id()).timingState(TimingState.RESERVED).plannedStartsAt(window.startsAt()).plannedEndsAt(window.endsAt()).timePlanVersion(plan.version());
-            }
-            var result=save(before,changes,actor,"UPDATE");
-            if(!result.assignedMembershipId().equals(before.assignedMembershipId())) {
-                scopes.touch(farm,before.assignedMembershipId());scopes.touch(farm,result.assignedMembershipId());notifications.assigned(farm,id);
-            }
-            return result;
-        });
+        return command(farm,id,key,true,"PATCH","",request,request.expectedVersion(),
+                (before,actor)->patchLocked(before,actor,request));
+    }
+    /** Only the package-local offboarding adapter calls this, inside Farm's versioned security transaction.
+     * No REST/Sync/tool flag bypasses admission. Only reassignment of this departing member's existing work
+     * is allowed; ordinary patch retains lifecycle admission and its own receipt.
+     */
+    @Transactional(propagation=Propagation.MANDATORY)
+    WorkTask handoverForOffboarding(UUID farm,UUID id,long expectedVersion,UUID fromMembership,UUID toMembership) {
+        UUID actor=guard.lock(farm,true);
+        var before=requireCurrentTaskAccess(farm,id);
+        available(before.version()==expectedVersion,"Work task version conflict");
+        available(before.assignedMembershipId().equals(fromMembership),"Task is not assigned to the departing worker");
+        valid(toMembership!=null&&!toMembership.equals(fromMembership),"A different handover worker is required");
+        return patchLocked(before,actor,new PatchRequest(expectedVersion,null,null,false,null,null,null,toMembership));
+    }
+    private WorkTask patchLocked(WorkTask before,UUID actor,PatchRequest request) {
+        UUID farm=before.farmId(),id=before.id();
+        standalone(before);unfinished(before);
+        var changes=new WorkTaskPatch();
+        if(request.title()!=null)changes.title(request.title());
+        if(request.descriptionPresent())changes.description(request.description());
+        if(request.scheduledAt()!=null)changes.scheduledAt(request.scheduledAt());
+        if(request.dueAt()!=null)changes.dueAt(request.dueAt());
+        if(request.priority()!=null)changes.priority(request.priority());
+        var scheduled=request.scheduledAt()==null?before.scheduledAt():request.scheduledAt();
+        var due=request.dueAt()==null?before.dueAt():request.dueAt();valid(!due.isBefore(scheduled),"dueAt must not precede scheduledAt");
+        if(request.assignedMembershipId()!=null&&!request.assignedMembershipId().equals(before.assignedMembershipId())) {
+            policy.assignee(farm,request.assignedMembershipId());
+            changes.assignedMembershipId(request.assignedMembershipId()).status("PLANNED").progressPercent(0).progressNote(null).startedAt(null);
+        }
+        boolean timingChanged=(request.scheduledAt()!=null&&!request.scheduledAt().equals(before.scheduledAt()))
+                ||(request.busyUntil()!=null&&!request.busyUntil().equals(before.plannedEndsAt()))
+                ||(request.assignedMembershipId()!=null&&!request.assignedMembershipId().equals(before.assignedMembershipId()));
+        if(timingChanged) {
+            available(!tasks.awaitingReview(farm,id),"Handed-in work is reviewed before it is moved or given to another");
+            tasks.clearBlocked(farm,id);
+            var end=request.busyUntil()==null?before.plannedEndsAt():request.busyUntil();
+            valid(end!=null,"Explicit busyUntil is required to replan legacy work");
+            Window window=new Window(scheduled,end);
+            UUID member=request.assignedMembershipId()==null?before.assignedMembershipId():request.assignedMembershipId();
+            var plan=timeService.planStandaloneAssignment(farm,id,member,window,null);
+            var slot=times.reserveStandaloneSlot(plan,window);
+            changes.timeSlotId(slot.id()).timingState(TimingState.RESERVED).plannedStartsAt(window.startsAt()).plannedEndsAt(window.endsAt()).timePlanVersion(plan.version());
+        }
+        var result=save(before,changes,actor,"UPDATE");
+        if(!result.assignedMembershipId().equals(before.assignedMembershipId())) {
+            scopes.touch(farm,before.assignedMembershipId());scopes.touch(farm,result.assignedMembershipId());notifications.assigned(farm,id);
+        }
+        return result;
     }
     public WorkTask start(UUID farm,UUID id,String key,VersionRequest request) {
         return command(farm,id,key,false,"POST","/start",request,request.expectedVersion(),(before,actor)->{
             available(before.status().equals("PLANNED"),"Only planned work can start");
+            // A worker opens work under review from half an hour before its time (the field app shows "Mở lúc").
+            available(tenant.getRole()==FarmRole.FARM_OWNER||before.scheduledAt()==null||!tasks.reviewed(farm,id)
+                    ||!clock.now().isBefore(before.scheduledAt().minus(EARLY_START)),"This work opens 30 minutes before its time");
             return save(before,new WorkTaskPatch().status("IN_PROGRESS").progressPercent(0).startedAt(clock.now()),actor,"START");
         });
     }
@@ -124,15 +148,52 @@ public class WorkTaskLifecycleService {
     public WorkTask complete(UUID farm,UUID id,String key,CompleteRequest request) {
         return command(farm,id,key,false,"POST","/complete",request,request.expectedVersion(),(before,actor)->{
             standalone(before);available(before.status().equals("IN_PROGRESS"),"Work must be in progress");
+            available(tenant.getRole()==FarmRole.FARM_OWNER||!tasks.reviewed(farm,id),"Hand this task in for review");
             var changes=new WorkTaskPatch().status("COMPLETED").progressPercent(100).result(request.result()).completedAt(clock.now());
             changes.merge(timeService.timingChanges(before,"COMPLETED",before.assignedMembershipId(),before.scheduledAt(),false));
             var result=save(before,changes,actor,"COMPLETE");
             notifications.completed(farm,id,actor);return result;
         });
     }
+    /**
+     * Work done in one go by its assignee and handed in at once (a re-check of a cow's readings): a planned task starts
+     * as it is handed in. The caller holds the farm lock; started work is left alone.
+     */
+    @Transactional(propagation=Propagation.MANDATORY)
+    public void startForHandIn(UUID farm,UUID id,UUID actor) {
+        var before=tasks.get(farm,id);
+        if(!before.status().equals("PLANNED"))return;
+        save(before,new WorkTaskPatch().status("IN_PROGRESS").progressPercent(0).startedAt(clock.now()),actor,"START");
+    }
+    /**
+     * Acceptance: a handed-in task the review accepted completes at the time it was handed in. The caller holds the
+     * farm lock and records the review; the completion is audited and synced like any other.
+     */
+    @Transactional(propagation=Propagation.MANDATORY)
+    public WorkTask completeAccepted(UUID farm,UUID id,UUID actor,java.time.LocalDateTime handedInAt) {
+        var before=tasks.get(farm,id);
+        standalone(before);available(before.status().equals("IN_PROGRESS"),"Work must be in progress");
+        var changes=new WorkTaskPatch().status("COMPLETED").progressPercent(100).completedAt(handedInAt);
+        changes.merge(timeService.timingChanges(before,"COMPLETED",before.assignedMembershipId(),before.scheduledAt(),false));
+        var result=save(before,changes,actor,"COMPLETE");
+        notifications.completed(farm,id,actor);return result;
+    }
+    /**
+     * Work voided by the review it belonged to (a cow's readings on a sale run done again): cancelled although handed
+     * in, saying why. The caller holds the farm lock and records the review; cancelled work is never charged late.
+     */
+    @Transactional(propagation=Propagation.MANDATORY)
+    public WorkTask cancelVoided(UUID farm,UUID id,UUID actor,String reason) {
+        var before=tasks.get(farm,id);
+        standalone(before);unfinished(before);
+        var changes=new WorkTaskPatch().status("CANCELLED").cancellationReason(reason);
+        changes.merge(timeService.timingChanges(before,"CANCELLED",before.assignedMembershipId(),before.scheduledAt(),false));
+        return save(before,changes,actor,"CANCEL");
+    }
     public WorkTask cancel(UUID farm,UUID id,String key,CancelRequest request) {
         return command(farm,id,key,true,"POST","/cancel",request,request.expectedVersion(),(before,actor)->{
             standalone(before);unfinished(before);
+            available(!tasks.awaitingReview(farm,id),"Handed-in work is reviewed before it is cancelled");
             var changes=new WorkTaskPatch().status("CANCELLED").cancellationReason(request.reason());
             changes.merge(timeService.timingChanges(before,"CANCELLED",before.assignedMembershipId(),before.scheduledAt(),false));
             return save(before,changes,actor,"CANCEL");

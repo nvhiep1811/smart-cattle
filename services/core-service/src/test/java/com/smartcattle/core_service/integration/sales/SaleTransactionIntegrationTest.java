@@ -3,10 +3,21 @@ package com.smartcattle.core_service.integration.sales;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.AfterAll;
+import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import javax.sql.DataSource;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
+import java.sql.Connection;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import com.smartcattle.core_service.domain.sales.service.SalePreviewRetentionService;
@@ -18,19 +29,80 @@ import static org.assertj.core.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.mockito.Mockito.doAnswer;
 
-@SpringBootTest(properties={"spring.flyway.default-schema=phase2a2_sales_verify",
-        "spring.jpa.properties.hibernate.default_schema=phase2a2_sales_verify",
-        "spring.datasource.hikari.schema=phase2a2_sales_verify","spring.data.redis.database=15"})
+@SpringBootTest(properties="spring.data.redis.database=15")
 @AutoConfigureMockMvc
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class SaleTransactionIntegrationTest {
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+    @DynamicPropertySource static void schema(DynamicPropertyRegistry registry) { SCHEMA.bind(registry); }
+    @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
     @Autowired SalePreviewRetentionService previewRetention;
+    @MockitoSpyBean DataSource dataSource;
     record Actor(String token,UUID farm,UUID user) {}
+    @Test void previewReadsDoNotGrowPerAnimalAtOneHundredCattle() throws Exception {
+        Actor actor = owner();
+        var lines = new ArrayList<Map<String,Object>>();
+        for (int index=0; index<100; index++) lines.add(line(cattle(actor)));
+        AtomicInteger reads = countPreparedReadsOnCurrentThread();
+        preview(actor, List.of(lines.getFirst()));
+        int singleReads = reads.getAndSet(0);
+        JsonNode hundred = preview(actor, lines);
+        int hundredReads = reads.get();
+        assertThat(hundred.path("cattleCount").asInt()).isEqualTo(100);
+        assertThat(hundred.path("totalAmount").decimalValue()).isEqualByComparingTo("2551077506.00");
+        System.out.printf("SALE_PREVIEW_READS rows=1 statements=%d rows=100 statements=%d%n", singleReads, hundredReads);
+        assertThat(hundredReads).as("Real JDBC SELECT preparations must not grow per animal")
+                .isLessThanOrEqualTo(singleReads + 4);
+    }
+
+    private AtomicInteger countPreparedReadsOnCurrentThread() throws Exception {
+        AtomicInteger reads = new AtomicInteger();
+        long ownerThread = Thread.currentThread().threadId();
+        doAnswer(call -> {
+            Connection connection = (Connection) call.callRealMethod();
+            return Proxy.newProxyInstance(Connection.class.getClassLoader(), new Class<?>[]{Connection.class},
+                    (proxy, method, args) -> {
+                        if (Thread.currentThread().threadId()==ownerThread && method.getName().equals("prepareStatement")
+                                && args[0] instanceof String sql && sql.stripLeading().toLowerCase(Locale.ROOT).startsWith("select")) reads.incrementAndGet();
+                        try { return method.invoke(connection,args); }
+                        catch (InvocationTargetException failure) { throw failure.getCause(); }
+                    });
+        }).when(dataSource).getConnection();
+        return reads;
+    }
+
+    @Test void linkedPlanPreviewReadsDoNotGrowPerAnimalAtOneHundredCattle() throws Exception {
+        Actor actor = owner();
+        var ids = new ArrayList<String>();
+        for (int index=0; index<100; index++) ids.add(cattle(actor));
+        JsonNode linkedPlan = plan(actor, ids.toArray(String[]::new));
+        var lines = new ArrayList<Map<String,Object>>();
+        for (JsonNode item : linkedPlan.path("items")) {
+            var row = line(item.path("cattleId").asText());
+            row.put("salePlanItemId", item.path("id").asText());
+            lines.add(row);
+        }
+        assertThat(lines).hasSize(100);
+        AtomicInteger reads = countPreparedReadsOnCurrentThread();
+        preview(actor, List.of(lines.getFirst()));
+        int singleReads = reads.getAndSet(0);
+        JsonNode hundred = preview(actor, lines);
+        int hundredReads = reads.get();
+        assertThat(hundred.path("cattleCount").asInt()).isEqualTo(100);
+        assertThat(hundred.path("totalAmount").decimalValue()).isEqualByComparingTo("2551077506.00");
+        for (JsonNode item : hundred.path("items")) assertThat(item.path("planVersion").asLong(-1)).isZero();
+        System.out.printf("SALE_LINKED_PREVIEW_READS rows=1 statements=%d rows=100 statements=%d%n", singleReads, hundredReads);
+        assertThat(hundredReads).as("Linked plan reads must also be batched")
+                .isLessThanOrEqualTo(singleReads + 4);
+    }
     Actor owner() throws Exception {
-        assertThat(jdbc.queryForObject("select current_schema()",String.class)).isEqualTo("phase2a2_sales_verify");
+        assertThat(jdbc.queryForObject("select current_database()",String.class)).isEqualTo("smartcattle_test");
+        assertThat(jdbc.queryForObject("select current_schema()",String.class)).matches("agent_quota_it_[a-f0-9]{32}");
         String n="sale_"+UUID.randomUUID().toString().replace("-","");
         var data=call(post("/test/farms").with(r->{r.setRemoteAddr(n);return r;}),
                 Map.of("username",n,"email",n+"@example.test","password","StrongPass!123","farmName",n),201);
@@ -154,7 +226,24 @@ class SaleTransactionIntegrationTest {
                 + "and route='/sale-transactions/preview' and response->>'id'=?",Integer.class,a.farm(),previewId.toString())).isZero();
         jdbc.update("update sale_previews set tombstone_expires_at=now()-interval '1 second' where id=?",previewId);
         previewRetention.reconcileNow();
-        assertThat(jdbc.queryForObject("select count(*) from sale_previews where id=?",Integer.class,previewId)).isZero();
+        try {
+            assertThat(jdbc.queryForObject("select count(*) from sale_previews where id=?",Integer.class,previewId)).isZero();
+        } catch (AssertionError failure) {
+            // Metadata only: never include preview payloads, receipts, credentials or SQL text.
+            try {
+                failure.addSuppressed(new IllegalStateException("Purge diagnostics: preview="
+                        + jdbc.queryForList("select payload is null as scrubbed,sale_transaction_id is null as unlinked,"
+                        + "tombstone_expires_at,clock_timestamp() as db_now from sale_previews where id=?",previewId)
+                        + "; pending=" + jdbc.queryForObject("select count(*) from sale_previews where payload is null "
+                        + "and sale_transaction_id is null and tombstone_expires_at<=clock_timestamp()",Long.class)
+                        + "; relationLocks=" + jdbc.queryForList("select mode,granted,count(*) as total from pg_locks "
+                        + "where relation='sale_previews'::regclass group by mode,granted")));
+            } catch (RuntimeException diagnosticsFailure) {
+                failure.addSuppressed(new IllegalStateException("Purge diagnostics unavailable: "
+                        + diagnosticsFailure.getClass().getSimpleName()));
+            }
+            throw failure;
+        }
     }
     @Test void tenantRoleAndCreatorBindingsAreEnforced() throws Exception {
         Actor a=owner(),b=owner();String c=cattle(a);var p=preview(a,List.of(line(c)));

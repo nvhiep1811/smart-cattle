@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { resultCopy, scanError } from '../features/scan/labels.ts';
+import { resultCopy, scanError } from '../features/scan/utils/labels.ts';
 import { ApiError } from '../api/errors.ts';
-import type { VisionResult } from '../features/scan/api.ts';
-import { InvariantViolationError } from '../lib/invariants.ts';
+import type { VisionResult } from '../api/scan.api.ts';
+import { InvariantViolationError } from '../utils/invariants.ts';
 
 test('resultCopy returns tone "ok", normal skin title and monitoring advice for healthy cattle', () => {
   const healthyResult: VisionResult = {
@@ -61,6 +61,21 @@ test('scanError maps HTTP 403 to plan and entitlement message', () => {
 test('scanError maps HTTP 409 to cattle departed message', () => {
   const err = new ApiError(409, 'CONFLICT', 'Conflict');
   assert.equal(scanError(err), 'Con bò này không còn trong trại.');
+});
+
+test('scanError maps HTTP 422 IMAGE_OUT_OF_SCOPE and IMAGE_SCOPE_UNCERTAIN to friendly guidance', () => {
+  assert.equal(
+    scanError(new ApiError(422, 'IMAGE_OUT_OF_SCOPE', 'Out of scope')),
+    'Ảnh không phải là bò hoặc vùng da bò. Vui lòng chụp rõ vùng da của bò.',
+  );
+  assert.equal(
+    scanError(new ApiError(422, 'IMAGE_SCOPE_UNCERTAIN', 'Uncertain scope')),
+    'Không xác định rõ vùng da bò trong ảnh. Vui lòng chụp lại gần và rõ hơn.',
+  );
+  assert.equal(
+    scanError(new ApiError(422, 'OTHER_422', 'Validation error')),
+    'Ảnh chụp không đúng phạm vi vùng da bò. Vui lòng chụp lại.',
+  );
 });
 
 test('scanError maps HTTP 429 to rate limit message', () => {

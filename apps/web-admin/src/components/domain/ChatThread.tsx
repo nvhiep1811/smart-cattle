@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import React, { useLayoutEffect, useRef } from 'react';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
@@ -49,6 +50,7 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
   onLoadOlder,
   stickToBottom,
 }) => {
+  const { t } = useLingui();
   const scrollRef = useRef<HTMLDivElement>(null);
   const firstId = messages[0]?.id;
   const lastId = messages[messages.length - 1]?.id;
@@ -86,12 +88,12 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
       onScroll={onScroll}
       className="relative flex-1 min-h-0 overflow-y-auto px-4 py-5 sm:px-6"
       role="log"
-      aria-label={`Tin nhắn với ${customerName}`}
+      aria-label={t`Tin nhắn với ${customerName}`}
     >
       {hasOlder && (
         <div className="flex justify-center pb-4">
           <Button variant="secondary" size="sm" onClick={onLoadOlder} disabled={isLoadingOlder}>
-            {isLoadingOlder ? 'Đang tải…' : 'Xem tin nhắn cũ hơn'}
+            {isLoadingOlder ? t`Đang tải…` : t`Xem tin nhắn cũ hơn`}
           </Button>
         </div>
       )}
@@ -107,7 +109,7 @@ export const ChatThread: React.FC<ChatThreadProps> = ({
             sameGroup(m, next);
           const fromCustomer = m.senderUserId === customerId;
           const mine = !fromCustomer && m.senderUserId === currentUserId;
-          const sender = fromCustomer ? customerName : mine ? 'Bạn' : 'Quản trị viên khác';
+          const sender = fromCustomer ? customerName : mine ? t`Bạn` : t`Quản trị viên khác`;
           return (
             <li key={m.id} className="flex flex-col">
               {newDay && (

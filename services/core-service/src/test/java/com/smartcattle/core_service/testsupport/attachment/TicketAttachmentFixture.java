@@ -47,6 +47,8 @@ public abstract class TicketAttachmentFixture extends SupportAttachmentFixture {
             if(existsTable("support_ticket_draft_consumptions")) jdbc.update("DELETE FROM support_ticket_draft_consumptions WHERE farm_id=?",farm);
             jdbc.update("DELETE FROM email_outbox WHERE idempotency_key IN (SELECT idempotency_key FROM email_outbox e JOIN support_tickets t ON e.idempotency_key LIKE 'support-ticket:'||t.id||':%' WHERE t.farm_id=?)",farm);
             jdbc.update("DELETE FROM notifications WHERE farm_id=?",farm);
+            jdbc.update("DELETE FROM notification_deliveries WHERE farm_id=?",farm);
+            jdbc.update("DELETE FROM notification_events WHERE farm_id=?",farm);
             jdbc.update("DELETE FROM support_ticket_audit_logs WHERE farm_id=?",farm);
             jdbc.update("DELETE FROM support_ticket_messages WHERE ticket_id IN (SELECT id FROM support_tickets WHERE farm_id=?)",farm);
             // Parent-scoped unbound manifests must be removed by the superclass first.

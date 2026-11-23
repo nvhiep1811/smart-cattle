@@ -1341,6 +1341,7 @@ class AgentActionDraftIntegrationTest {
     private String draft(Actor actor, UUID selectedFarm, UUID conversation,
                          String content, int expectedStatus) throws Exception {
         return mvc.perform(post("/agent/conversations/{id}/action-drafts", conversation)
+                        .header("Accept-Language", "vi")
                         .header("Idempotency-Key", AgentRetryTestFixtures.key())
                         .with(request -> { request.setRemoteAddr("198.51.100." + IP.incrementAndGet()); return request; })
                         .header("Authorization", "Bearer " + actor.token())

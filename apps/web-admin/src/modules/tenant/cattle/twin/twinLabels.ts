@@ -1,19 +1,43 @@
+import { t } from '@lingui/core/macro';
 import type { CattleTwin, LesionLocation } from '@/api/tenant/cattleTwin';
 import { scoreTone, type Tone } from '../../barns/barnLabels';
 
 export const REGION_LABEL: Record<LesionLocation['region'], string> = {
-  HEAD: 'Đầu',
-  NECK: 'Cổ',
+  get HEAD() {
+    return t`Đầu`;
+  },
+  get NECK() {
+    return t`Cổ`;
+  },
   SHOULDER: 'Vai',
-  BACK: 'Lưng',
-  FLANK: 'Sườn',
-  BELLY: 'Bụng',
-  RUMP: 'Mông',
-  LEG: 'Chân',
-  TAIL: 'Đuôi',
+  get BACK() {
+    return t`Lưng`;
+  },
+  get FLANK() {
+    return t`Sườn`;
+  },
+  get BELLY() {
+    return t`Bụng`;
+  },
+  get RUMP() {
+    return t`Mông`;
+  },
+  get LEG() {
+    return t`Chân`;
+  },
+  get TAIL() {
+    return t`Đuôi`;
+  },
 };
 
-export const SIDE_LABEL: Record<LesionLocation['side'], string> = { LEFT: 'trái', RIGHT: 'phải' };
+export const SIDE_LABEL: Record<LesionLocation['side'], string> = {
+  get LEFT() {
+    return t`trái`;
+  },
+  get RIGHT() {
+    return t`phải`;
+  },
+};
 
 export const placeOf = (l: Pick<LesionLocation, 'side' | 'region'>) =>
   `${REGION_LABEL[l.region]} ${SIDE_LABEL[l.side]}`;
@@ -29,13 +53,20 @@ export const twinTone = (t: CattleTwin): Tone => {
 };
 
 export const TWIN_TONE_LABEL: Record<Tone, string> = {
-  ok: 'Khoẻ mạnh',
-  moderate: 'Cần theo dõi',
-  severe: 'Nguy cơ cao',
+  get ok() {
+    return t`Khoẻ mạnh`;
+  },
+  get moderate() {
+    return t`Cần theo dõi`;
+  },
+  get severe() {
+    return t`Nguy cơ cao`;
+  },
 };
 
 /** "LSD" → "Nghi LSD", healthy → "Bình thường". */
-export const scanLabel = (label: string) => (label === 'HEALTHY' ? 'Bình thường' : `Nghi ${label}`);
+export const scanLabel = (label: string) =>
+  label === 'HEALTHY' ? t`Bình thường` : `Nghi ${label}`;
 
 export const pct = (n: number) => `${Math.round(n)}%`;
 

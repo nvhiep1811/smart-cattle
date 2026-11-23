@@ -5,7 +5,6 @@ import com.smartcattle.core_service.domain.support.exception.SupportTicketNotFou
 import com.smartcattle.core_service.domain.support.repository.SupportTicketRepository;
 import com.smartcattle.core_service.domain.support.repository.SupportTicketWorkflowRepository;
 import com.smartcattle.core_service.domain.support.repository.SupportAdminRepository;
-import com.smartcattle.core_service.domain.support.repository.SupportTicketNotificationRepository;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
@@ -22,7 +21,7 @@ import com.smartcattle.core_service.domain.support.dto.SupportTicketWorkflowDtos
 import com.smartcattle.core_service.domain.support.dto.SupportTicketWorkflowDtos.Reply;
 import com.smartcattle.core_service.domain.support.dto.SupportTicketWorkflowDtos.Reopen;
 import com.smartcattle.core_service.domain.support.repository.SupportTicketWorkflowRepository.State;
-import com.smartcattle.core_service.domain.support.repository.SupportTicketNotificationRepository.Event;
+import com.smartcattle.core_service.domain.support.service.SupportTicketNotificationPublisher.Event;
 import com.smartcattle.core_service.domain.support.dto.SupportTicketDtos.CloseReason;
 import jakarta.validation.Validator;
 import java.util.UUID;
@@ -47,8 +46,7 @@ public class SupportTicketWorkflowService {
     private final SupportTicketRepository tickets;
     private final SupportTicketWorkflowRepository workflow;
     private final SupportAdminRepository admins;
-    private final SupportTicketNotificationRepository notifications;
-    private final SupportTicketEmailPublisher emails;
+    private final SupportTicketNotificationPublisher notifications;
     private final Validator validator;
     private final SupportTicketPolicy policy;
     private final AttachmentBindings bindings;
@@ -137,7 +135,6 @@ public class SupportTicketWorkflowService {
         workflow.updateAndAudit(before, actor, "REPLY", before.status(), before.assignee());
         if (adminReply) {
             notifications.changed(before.id(), actor, Event.REPLY);
-            emails.adminUpdated(before.id(), "reply:" + message.id(), "ADMIN_REPLY");
         }
         return message;
     }
@@ -180,7 +177,6 @@ public class SupportTicketWorkflowService {
         if (!allowed) throw new AppException(ErrorCode.CONFLICT, "Ticket status transition is not allowed");
         workflow.updateAndAudit(before, actor, "CHANGE_STATUS", request.status(), before.assignee());
         notifications.changed(before.id(), actor, Event.STATUS_CHANGED);
-        emails.adminUpdated(before.id(), "status:" + (before.version() + 1), request.status().name());
         return attachmentDetails.detail(tickets.findAdmin(id).orElseThrow(SupportTicketNotFoundException::new),new Caller(actor,before.farmId(),AccessChannel.ADMIN));
     }
 

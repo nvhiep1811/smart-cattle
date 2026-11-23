@@ -1,7 +1,6 @@
 package com.smartcattle.core_service.domain.business_tool.proposal;
 
 import com.smartcattle.core_service.domain.business_tool.api.BusinessActionCommand;
-import com.smartcattle.core_service.domain.business_tool.api.BusinessActionPayloads;
 import com.smartcattle.core_service.domain.business_tool.api.CattleActionPayloads;
 
 import com.smartcattle.core_service.common.exception.AppException;
@@ -81,14 +80,14 @@ public class ActionPayloadCodec {
 
     private void canonicalUuid(JsonNode body, String field) {
         JsonNode value = body.path(field);
-        if (!value.isString() || !UUID.fromString(value.asText()).toString().equalsIgnoreCase(value.asText())) throw invalid();
+        if (!value.isString() || !UUID.fromString(value.asString()).toString().equalsIgnoreCase(value.asString())) throw invalid();
     }
 
     private void localTimestamp(JsonNode body, String field) {
         JsonNode value = body.path(field);
-        if (!value.isString() || value.asText().length() > 40) throw invalid();
+        if (!value.isString() || value.asString().length() > 40) throw invalid();
         // Jackson can coerce a Z timestamp/array to LocalDateTime. Do not silently discard its timezone/type.
-        LocalDateTime.parse(value.asText());
+        LocalDateTime.parse(value.asString());
     }
 
     private SalePlanDtos.CreateRequest salePlan(JsonNode body) {

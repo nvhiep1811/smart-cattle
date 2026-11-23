@@ -4,14 +4,16 @@ import com.smartcattle.core_service.domain.auth.service.UserAccountProvisioning;
 import com.smartcattle.core_service.domain.subscription.entitlement.SubscriptionWorkerCapacity;
 import jakarta.persistence.EntityManager;
 import com.smartcattle.core_service.common.time.BusinessClock;
-import com.smartcattle.core_service.domain.auth.api.AccountSessionRevocation;
+import com.smartcattle.core_service.domain.farm.api.MembershipSessionAccess;
 import com.smartcattle.core_service.domain.farm.spi.WorkerTaskHandover;
+import com.smartcattle.core_service.domain.farm.spi.FarmSubscriptionAccess;
 import com.smartcattle.core_service.domain.farm.repository.FarmWorkerProfileRepository;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.common.tenant.TenantAccessPolicy;
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
+import com.smartcattle.core_service.domain.auth.repository.MailboxProofRepository;
 import com.smartcattle.core_service.domain.auth.service.PasswordService;
 import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.domain.farm.dto.FarmWorkerDtos.ProfileRequest;
@@ -44,7 +46,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -89,7 +90,7 @@ class FarmDiagnosisRemainingSqlExtractionFarmTest {
     private final EntitlementUsageRepository usage = mock(EntitlementUsageRepository.class);
     private final FarmWorkerProfileRepository profiles = mock(FarmWorkerProfileRepository.class);
     private final WorkerTaskHandover handover = mock(WorkerTaskHandover.class);
-    private final AccountSessionRevocation sessions = mock(AccountSessionRevocation.class);
+    private final MembershipSessionAccess sessions = mock(MembershipSessionAccess.class);
     private final BusinessClock clock = mock(BusinessClock.class);
     private final EntityManager entities = mock(EntityManager.class);
     private FarmMembership current;
@@ -245,15 +246,16 @@ class FarmDiagnosisRemainingSqlExtractionFarmTest {
                         m.getUser().getDisplayName(), m.getFarmRole(), m.getStatus(), false, m.getVersion(), null,
                         m.getFarmDisplayName(), null, null, null, null, null, null, null, null, List.of(), null, null,
                         null, null, null, null, null)));
-        return new FarmWorkerService(access, guard, new UserAccountProvisioning(users, passwords), memberships, scopes,
-                new FarmWorkerAuditRepository(jdbc), invitationService(), new SubscriptionWorkerCapacity(usage, features),
-                profiles, handover, sessions, clock, entities);
+        return new FarmWorkerService(access, guard, new UserAccountProvisioning(users, passwords, new MailboxProofRepository(jdbc), entities), memberships, scopes,
+                new FarmWorkerAuditRepository(jdbc), invitationService(), new SubscriptionWorkerCapacity(usage, features, mock(FarmSubscriptionAccess.class)),
+                profiles, handover, sessions, clock, entities, mock(FarmSubscriptionAccess.class),
+                mock(com.smartcattle.core_service.domain.auth.api.AuthWorkerPasswordResets.class));
     }
 
     private FarmWorkerInvitationService invitationService() {
-        return new FarmWorkerInvitationService(invitations, memberships, new UserAccountProvisioning(users, passwords), guard, outbox,
+        return new FarmWorkerInvitationService(invitations, memberships, new UserAccountProvisioning(users, passwords, new MailboxProofRepository(jdbc), entities), guard, outbox,
                 new EmailProperties("smtp", "", "", "https://app.example.test", "vi", null),
-                new FarmWorkerAuditRepository(jdbc), new SubscriptionWorkerCapacity(usage, features));
+                new FarmWorkerAuditRepository(jdbc), new SubscriptionWorkerCapacity(usage, features, mock(FarmSubscriptionAccess.class)), mock(FarmSubscriptionAccess.class));
     }
 
     private FarmMembership membership(boolean enabled) {

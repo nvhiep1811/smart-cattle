@@ -23,6 +23,8 @@ import com.smartcattle.core_service.domain.operations.expense.SourceExpenseServi
 import com.smartcattle.core_service.domain.operations.fcr.FeedConfirmationService;
 import com.smartcattle.core_service.domain.operations.shared.OperationsChangePublisher;
 import com.smartcattle.core_service.common.sync.ScopeVersionUpdater;
+import com.smartcattle.core_service.domain.operations.stock.StockDtos.StockItemKind;
+import com.smartcattle.core_service.domain.operations.stock.StockService;
 
 @Service @RequiredArgsConstructor
 public class FeedService {
@@ -38,6 +40,7 @@ public class FeedService {
     private final OperationsChangePublisher sync;
     private final ScopeVersionUpdater scopeVersions;
     private final WorkTimeService times;
+    private final StockService stock;
 
     @Transactional public FeedType createType(UUID farm,String key,TypeRequest r) {
         return guard.execute(farm,true,"POST","/feed-types",key,r,FeedType.class,()->{
@@ -60,7 +63,8 @@ public class FeedService {
             boolean unitChanged=!unit.equals(old.unit());
             var conversion=r.kgPerUnit()==null?old.kgPerUnit():r.kgPerUnit();
             if(unitChanged) {
-                available(!feeds.typeReferenced(farm,id),"Unit cannot change after a schedule or log references the feed type");
+                available(!feeds.typeReferenced(farm,id) && !stock.isTracked(farm,StockItemKind.FEED,id),
+                        "Unit cannot change after a schedule, log, or stock tracking references the feed type");
                 valid(r.referencePrice()!=null,"Changing unit requires an explicit new referencePrice");
                 // A missing conversion for a new unit means unknown, never the prior unit's factor.
                 conversion=r.kgPerUnit();
@@ -140,6 +144,7 @@ public class FeedService {
             } else valid(r.occurrenceAt()==null,"Direct record has no scheduled occurrence");
             UUID id=UUID.randomUUID(),actor=guard.authorize(farm,false);
             repo.insertFeedLog(farm,id,actor,new FeedLogWrite(r.barnId(),r.productionBatchId(),r.feedTypeId(),r.scheduleId(),r.occurrenceAt(),r.fedAt(),r.actualQuantity(),type.unit(),type.referencePrice(),type.kgPerUnit()==null?null:r.actualQuantity().multiply(type.kgPerUnit()),r.actualQuantity().multiply(type.referencePrice()),r.note()));
+            stock.recordFeedIssue(farm,r.feedTypeId(),r.actualQuantity(),id,actor);
             repo.audit(farm,actor,"CREATE",FEED_LOG,id,null);
             if(schedule!=null) {
                 repo.updateFeedScheduleStatus(farm,schedule.id(),feeds.resultStatus(farm,schedule));
@@ -197,6 +202,28 @@ public class FeedService {
             var row=repo.getFeedLog(farm,id);sync.feedLog(actor,row);return row;
         });
     }
+    /** Owner-only historical correction. The cancelled source and all work chronology stay untouched. */
+    @Transactional public FeedLog replaceLog(UUID farm,UUID predecessor,String key,ReplaceRequest r) {
+        return guard.execute(farm,true,"POST","/daily-feed-logs/"+predecessor+"/replace",key,r,FeedLog.class,()->{
+            UUID actor=guard.authorize(farm,true);
+            var old=repo.getFeedLog(farm,predecessor);
+            valid(r!=null&&r.actualQuantity()!=null&&r.actualQuantity().signum()>0,"Positive actualQuantity is required");
+            valid(r.reason()!=null&&!r.reason().isBlank()&&r.reason().length()<=1000,"reason (1..1000) is required");
+            available(old.status().equals("VOIDED")&&old.scheduleId()!=null&&old.occurrenceAt()!=null,
+                    "Only a voided scheduled actual can be replaced");
+            policy.actual(r.fedAt());
+            valid(!r.fedAt().isBefore(old.occurrenceAt()),"Result cannot precede occurrence");
+            UUID id=UUID.randomUUID();
+            feeds.insertReplacement(farm,predecessor,id,actor,r);
+            stock.recordFeedReplacement(farm,old.feedTypeId(),r.actualQuantity(),predecessor,id,actor);
+            repo.audit(farm,actor,"REPLACE",FEED_LOG,id,"Replaces "+predecessor+": "+r.reason().strip());
+            expenses.feed(farm,id,actor);
+            confirmations.invalidate(farm,old.productionBatchId(),old.fedAt());
+            if(!old.fedAt().equals(r.fedAt()))confirmations.invalidate(farm,old.productionBatchId(),r.fedAt());
+            var row=repo.getFeedLog(farm,id);sync.feedLog(actor,row);return row;
+        });
+    }
+
     @Transactional(readOnly=true) public PageResponse<FeedType> types(UUID farm,int page,int size) {
         guard.authorize(farm,false);return repo.listFeedTypes(farm,page,size);
     }

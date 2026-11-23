@@ -54,7 +54,7 @@ class AuthRegistrationRouteIntegrationTest {
     void farmOnboardingRemainsThePublicRegistrationFlow() throws Exception {
         String username = "farm_onboarding_" + UUID.randomUUID().toString().replace("-", "");
         String body = """
-                {"username":"%s","email":"%s@example.test","password":"StrongPass!123", "farmName":"Test farm"}
+                {"username":"%s","email":"%s@example.test","password":"StrongPass!123", "farmName":"Test farm","acceptedTerms":true}
                 """.formatted(username, username);
 
         mvc.perform(post("/onboarding/farms")

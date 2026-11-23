@@ -7,4 +7,8 @@ public interface AgentActionDraftPlanner {
     default AgentActionDraftChoice plan(AiInvocationContext context, String content) {
         context.requireLegacyAllowed(); return plan(content);
     }
+
+    default AgentActionDraftChoice plan(AiInvocationContext context, String content, AgentDraftPromptContext draftContext) {
+        return plan(context, content);
+    }
 }

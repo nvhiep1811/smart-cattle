@@ -1,21 +1,13 @@
 import { useContext } from 'react';
-import {
-  LanguageContext,
-  translations,
-  type LanguageContextType,
-} from '../contexts/language-context';
+import { formatters } from '@smartcattle/i18n';
+import { LanguageContext, type LanguageContextType } from '../contexts/language-context';
 
-export const useLanguage = (): LanguageContextType => {
-  const context = useContext(LanguageContext);
-  if (!context) {
-    // Fallback nếu component nằm ngoài Provider
-    const fallbackT = (key: string) => translations.vi[key] || key;
-    return {
-      language: 'vi',
-      setLanguage: () => {},
-      toggleLanguage: () => {},
-      t: fallbackT,
-    };
-  }
-  return context;
+const FALLBACK: LanguageContextType = {
+  language: 'vi',
+  setLanguage: () => {},
+  toggleLanguage: () => {},
+  format: formatters('vi'),
 };
+
+/** The chosen language, a setter and locale-bound formatters. For text use `useLingui()` from '@lingui/react/macro'. */
+export const useLanguage = (): LanguageContextType => useContext(LanguageContext) ?? FALLBACK;

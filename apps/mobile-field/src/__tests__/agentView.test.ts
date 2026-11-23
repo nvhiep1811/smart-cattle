@@ -1,0 +1,119 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import type { AgentMessage, Proposal } from '../api/agent.api.ts';
+import {
+  countdown,
+  pairProposals,
+  pickMode,
+  proposalFields,
+  proposalState,
+  readView,
+  toServerText,
+} from '../features/assistant/utils/agentView.ts';
+
+const proposal = (over: Partial<Proposal> = {}): Proposal => ({
+  proposalId: 'p1',
+  conversationId: 'c1',
+  farmId: 'f1',
+  toolName: 'growth_record.create',
+  targetResource: { kind: 'CATTLE', id: 'cow-1' },
+  proposedChanges: {
+    cattleId: 'cow-1',
+    cattleCode: 'SC-27001',
+    measuredAt: '2026-11-23T08:00:00',
+    weightKg: 352,
+    note: '',
+  },
+  confirmationStatus: 'PENDING',
+  executionStatus: 'NOT_EXECUTED',
+  expiresAt: '2026-11-23T08:10:00Z',
+  ...over,
+});
+const msg = (over: Partial<AgentMessage>): AgentMessage => ({
+  id: 'm',
+  role: 'ASSISTANT',
+  content: '',
+  createdAt: '2026-11-23T08:00:00Z',
+  ...over,
+});
+const at = (iso: string) => new Date(iso).getTime();
+
+describe("the worker's assistant", () => {
+  it('tells where a record stands, the clock deciding when the server has not said yet', () => {
+    const now = at('2026-11-23T08:05:00Z');
+    assert.equal(proposalState(proposal(), now), 'pending');
+    assert.equal(proposalState(proposal({ confirmationStatus: 'CONFIRMED_PENDING_EXECUTION' }), now), 'confirmed');
+    assert.equal(proposalState(proposal({ executionStatus: 'SUCCEEDED' }), now), 'done');
+    assert.equal(proposalState(proposal({ confirmationStatus: 'REJECTED' }), now), 'rejected');
+    assert.equal(proposalState(proposal(), at('2026-11-23T08:10:01Z')), 'expired');
+    assert.equal(countdown('2026-11-23T08:10:00Z', now), '05:00');
+    assert.equal(countdown('2026-11-23T08:10:00Z', at('2026-11-23T08:11:00Z')), null);
+  });
+
+  it('lists what a weight record writes, the cow by its ear tag, empty notes left out', () => {
+    assert.deepEqual(proposalFields(proposal()), [
+      { field: 'cow', id: 'cow-1', code: 'SC-27001' },
+      { field: 'weight', kg: 352 },
+      { field: 'when', at: '2026-11-23T08:00:00' },
+    ]);
+  });
+
+  it('turns a sentence that says what was done into a record, and leaves questions as questions', () => {
+    assert.equal(pickMode('Ghi cân bò SC-27001 nặng 352 kg', 'ask'), 'act');
+    assert.equal(pickMode('Đã cho ăn chuồng A 40 kg', 'ask'), 'act');
+    assert.equal(pickMode('Bò SC-27001 đang thế nào?', 'ask'), 'ask');
+    assert.equal(pickMode('Bò SC-27001 đang thế nào?', 'act'), 'act');
+  });
+
+  it('pairs each proposal with the draft turn written with it, never with an answer to a question', () => {
+    const messages = [
+      msg({ id: 'q', role: 'USER', createdAt: '2026-11-23T08:00:00Z' }),
+      msg({ id: 'read', kind: 'READ', createdAt: '2026-11-23T08:00:01Z' }),
+      msg({ id: 'draft', kind: null, createdAt: '2026-11-23T08:02:00Z' }),
+    ];
+    const paired = pairProposals(messages, [
+      { proposal: proposal(), createdAt: '2026-11-23T08:02:01Z' },
+      { proposal: proposal({ proposalId: 'old' }), createdAt: '2026-11-22T08:00:00Z' },
+    ]);
+    assert.deepEqual([...paired.entries()].map(([m, p]) => [m, p.proposalId]), [['draft', 'p1']]);
+  });
+
+  it('shows a lookup as short lines and never a price, even if a tool returns one', () => {
+    const view = readView(
+      msg({
+        kind: 'READ',
+        data: {
+          items: [
+            { id: 'a', code: 'SC-27001', status: 'ACTIVE', purchasePrice: 18000000, barnId: 'b' },
+            { id: 'b', code: 'SC-27002', currentWeightKg: 340, note: 'x' },
+          ],
+          page: { totalElements: 12 },
+        },
+      }),
+    );
+    assert.equal(view.total, 12);
+    assert.deepEqual(view.items, [
+      { key: 'a', title: 'SC-27001', facts: [{ key: 'status', value: 'ACTIVE' }] },
+      { key: 'b', title: 'SC-27002', facts: [{ key: 'currentWeightKg', value: 340 }] },
+    ]);
+    const one = readView(msg({ kind: 'READ', data: { code: 'SC-27001', purchasePrice: 1, totalAmount: 2 } }));
+    assert.deepEqual(one.facts, [{ key: 'code', value: 'SC-27001' }]);
+  });
+
+  it('gives a record its absolute moment: words become the date, and now is added when none was said', () => {
+    const now = new Date(2026, 10, 23, 9, 46);
+    assert.equal(
+      toServerText('Ghi cân bò SC-27001 nặng 352 kg', now),
+      'Ghi cân bò SC-27001 nặng 352 kg ngày 23/11/2026 lúc 09:46',
+    );
+    assert.equal(
+      toServerText('Đã cho ăn chuồng A 40 kg hôm qua lúc 16:30', now),
+      'Đã cho ăn chuồng A 40 kg ngày 22/11/2026 lúc 16:30',
+    );
+    assert.equal(toServerText('Ghi tiêm SC-27001 ngày 20/11 9h30', now), 'Ghi tiêm SC-27001 ngày 20/11 9h30');
+    assert.equal(
+      toServerText('Ghi cân SC-27001 350 kg ngày hôm nay 8h15', now),
+      'Ghi cân SC-27001 350 kg ngày 23/11/2026 8h15',
+    );
+  });
+});

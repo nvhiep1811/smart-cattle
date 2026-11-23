@@ -44,14 +44,20 @@ public class BarnSlotReadRepository {
 
     public List<SlotCattle> cattle(UUID farm, UUID barn) {
         return jdbc.query("""
-                SELECT c.id,c.code,c.breed,c.sex,c.slot_no,coalesce(g.weight_kg,i.initial_weight_kg) weight,g.measured_at,
+                SELECT c.id,c.code,c.breed,c.sex,c.slot_no,coalesce(g.weight_kg,i.initial_weight_kg) weight,
+                  -- Not weighed since: the intake weight, weighed when the worker recorded the cow (its entry day when typed in).
+                  CASE WHEN g.measured_at IS NOT NULL THEN g.measured_at
+                       WHEN i.initial_weight_kg IS NOT NULL THEN coalesce(il.recorded_at, i.entry_date::timestamp) END measured_at,
                   h.id health_id,h.severity,h.observed_at,h.symptoms,h.temperature
                 FROM cattle c
                 LEFT JOIN LATERAL (SELECT x.weight_kg,x.measured_at FROM growth_records x
                     WHERE x.farm_id=c.farm_id AND x.cattle_id=c.id ORDER BY x.measured_at DESC LIMIT 1) g ON true
                 LEFT JOIN cattle_intake_records i ON i.farm_id=c.farm_id AND i.cattle_id=c.id
+                LEFT JOIN LATERAL (SELECT date_trunc('second', l.recorded_at) recorded_at FROM intake_order_lines l
+                    WHERE l.farm_id=c.farm_id AND l.cattle_id=c.id LIMIT 1) il ON true
                 LEFT JOIN LATERAL (SELECT x.id,x.severity,x.observed_at,x.symptoms,x.temperature FROM health_records x
-                    WHERE x.farm_id=c.farm_id AND x.cattle_id=c.id ORDER BY x.observed_at DESC,x.created_at DESC LIMIT 1) h ON true
+                    WHERE x.farm_id=c.farm_id AND x.cattle_id=c.id AND x.record_status='ACTIVE'
+                    ORDER BY x.observed_at DESC,x.created_at DESC LIMIT 1) h ON true
                 WHERE c.farm_id=? AND c.barn_id=? AND %s
                 ORDER BY c.slot_no NULLS LAST,c.code
                 """.formatted(ACTIVE_CATTLE), (r, n) -> {
@@ -61,7 +67,7 @@ public class BarnSlotReadRepository {
                     r.getObject("measured_at", LocalDateTime.class),
                     health == null ? null : new LatestHealth(health, Severity.valueOf(r.getString("severity")),
                             r.getObject("observed_at", LocalDateTime.class), r.getString("symptoms"), r.getBigDecimal("temperature")),
-                    null);
+                    null, null, null, List.of(), List.of(), null);
         }, farm, barn);
     }
 
@@ -72,7 +78,8 @@ public class BarnSlotReadRepository {
         Map<UUID, Temperature> out = new HashMap<>();
         jdbc.query("""
                 SELECT DISTINCT ON (h.cattle_id) h.cattle_id,h.temperature,h.observed_at FROM health_records h
-                WHERE h.farm_id=? AND h.cattle_id IN (%s) AND h.temperature IS NOT NULL AND h.observed_at>=?
+                WHERE h.farm_id=? AND h.cattle_id IN (%s) AND h.record_status='ACTIVE'
+                  AND h.temperature IS NOT NULL AND h.observed_at>=?
                 ORDER BY h.cattle_id,h.observed_at DESC,h.created_at DESC
                 """.formatted(IN_BARN), r -> {
             out.put(r.getObject("cattle_id", UUID.class),
@@ -102,12 +109,16 @@ public class BarnSlotReadRepository {
         return out;
     }
 
-    /** Worst health record in [from, to), latest first among equals, per animal of the barn. */
+    /**
+     * Worst health record in [from, to), latest first among equals, per animal of the barn. Only reports of a case
+     * still open count: a cow recovered or found not sick keeps its reports in the history but is not followed as sick.
+     */
     public Map<UUID, Cases> cases(UUID farm, UUID barn, LocalDateTime from, LocalDateTime to) {
         Map<UUID, Cases> out = new HashMap<>();
         jdbc.query("""
                 SELECT DISTINCT ON (h.cattle_id) h.cattle_id,h.severity,h.symptoms,h.observed_at FROM health_records h
-                WHERE h.farm_id=? AND h.cattle_id IN (%s) AND h.observed_at>=? AND h.observed_at<?
+                WHERE h.farm_id=? AND h.cattle_id IN (%s) AND h.record_status='ACTIVE' AND h.observed_at>=? AND h.observed_at<?
+                  AND EXISTS (SELECT 1 FROM health_cases v WHERE v.farm_id=h.farm_id AND v.id=h.case_id AND v.status<>'CLOSED')
                 ORDER BY h.cattle_id,CASE h.severity WHEN 'SEVERE' THEN 0 WHEN 'MODERATE' THEN 1 ELSE 2 END,h.observed_at DESC
                 """.formatted(IN_BARN), r -> {
             out.put(r.getObject("cattle_id", UUID.class), new Cases(Severity.valueOf(r.getString("severity")),
@@ -134,8 +145,9 @@ public class BarnSlotReadRepository {
                     WHERE t.farm_id=c.farm_id AND t.cattle_id=c.id AND t.selected AND t.status='PENDING'
                       AND s.status IN ('PLANNED','IN_PROGRESS') AND s.scheduled_date>=?
                     ORDER BY s.scheduled_date LIMIT 1) n ON true
-                LEFT JOIN LATERAL (SELECT x.vaccine_name,x.vaccinated_at FROM vaccination_records x
-                    WHERE x.farm_id=c.farm_id AND x.cattle_id=c.id ORDER BY x.vaccinated_at DESC LIMIT 1) v ON true
+                LEFT JOIN LATERAL (SELECT x.vaccine_name,x.vaccinated_at FROM vaccinations_given x
+                    WHERE x.farm_id=c.farm_id AND x.cattle_id=c.id
+                    ORDER BY x.vaccinated_at DESC NULLS LAST LIMIT 1) v ON true
                 WHERE c.farm_id=? AND c.barn_id=? AND %s
                   AND (v.vaccinated_at IS NOT NULL OR EXISTS (SELECT 1 FROM vaccination_targets t
                     WHERE t.farm_id=c.farm_id AND t.cattle_id=c.id AND t.selected))
@@ -147,17 +159,27 @@ public class BarnSlotReadRepository {
         return out;
     }
 
-    /** Latest AI skin scan since {@code from}, per animal of the barn. */
+    /** Latest AI skin scan since {@code from}, per animal of the barn: an accepted diagnosis, or a scan taken at its intake. */
     public Map<UUID, SkinScan> skinScans(UUID farm, UUID barn, Instant from) {
         Map<UUID, SkinScan> out = new HashMap<>();
         jdbc.query("""
-                SELECT DISTINCT ON (d.cattle_id) d.cattle_id,d.predicted_label,d.disease_name,d.confidence,d.analyzed_at
-                FROM diagnosis_records d WHERE d.farm_id=? AND d.cattle_id IN (%s) AND d.analyzed_at>=?
-                ORDER BY d.cattle_id,d.analyzed_at DESC
+                SELECT DISTINCT ON (x.cattle_id) x.* FROM (
+                    SELECT d.cattle_id,d.predicted_label,d.disease_name,d.confidence,d.analyzed_at,d.id,'DIAGNOSIS' AS source,
+                           d.work_task_id
+                    FROM diagnosis_records d WHERE d.farm_id=? AND d.cattle_id IN (%1$s) AND d.analyzed_at>=?
+                      AND d.review_state='ACCEPTED'
+                    UNION ALL
+                    SELECT l.cattle_id,s.predicted_label,
+                           CASE WHEN s.predicted_label='LSD' THEN 'Lumpy Skin Disease' ELSE 'Healthy' END,s.confidence,
+                           (s.taken_at AT TIME ZONE 'Asia/Ho_Chi_Minh'),s.id,'INTAKE',o.work_task_id
+                    FROM intake_line_scans s JOIN intake_order_lines l ON l.id=s.line_id JOIN intake_orders o ON o.id=l.order_id
+                    WHERE s.farm_id=? AND s.kind='AI' AND l.cattle_id IN (%1$s) AND (s.taken_at AT TIME ZONE 'Asia/Ho_Chi_Minh')>=?) x
+                ORDER BY x.cattle_id,x.analyzed_at DESC
                 """.formatted(IN_BARN), r -> {
             out.put(r.getObject("cattle_id", UUID.class), new SkinScan(r.getString("predicted_label"), r.getString("disease_name"),
-                    r.getBigDecimal("confidence"), r.getTimestamp("analyzed_at").toInstant()));
-        }, farm, farm, barn, Timestamp.from(from));
+                    r.getBigDecimal("confidence"), r.getTimestamp("analyzed_at").toInstant(), r.getObject("id", UUID.class),
+                    r.getString("source"), r.getObject("work_task_id", UUID.class)));
+        }, farm, farm, barn, Timestamp.from(from), farm, farm, barn, Timestamp.from(from));
         return out;
     }
 }

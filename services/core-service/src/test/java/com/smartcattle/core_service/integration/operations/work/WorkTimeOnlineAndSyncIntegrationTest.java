@@ -1,6 +1,5 @@
 package com.smartcattle.core_service.integration.operations.work;
 
-import com.smartcattle.core_service.integration.operations.work.WorkTaskTestSupport.Fixture;
 
 import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
 import com.smartcattle.core_service.domain.operations.work.WorkService;
@@ -42,7 +41,7 @@ class WorkTimeOnlineAndSyncIntegrationTest extends WorkTaskTestSupport {
         var wire=json.valueToTree(as(f.worker(),()->work.get(f.farm(),task.id())));
         assertThat(wire.path("executionOverrun").asBoolean()).isTrue();
         assertThat(wire.path("deadlineOverdue").asBoolean()).isFalse();
-        assertThat(wire.path("evaluatedAt").isTextual()).isTrue();
+        assertThat(wire.path("evaluatedAt").isString()).isTrue();
         assertThat(jdbc.queryForObject("select payload::text from sync_change_logs where farm_id=? and sequence=(select max(sequence) from sync_change_logs where farm_id=?)",String.class,f.farm(),f.farm()))
                 .doesNotContain("executionOverrun","deadlineOverdue","evaluatedAt");
     }
@@ -55,7 +54,7 @@ class WorkTimeOnlineAndSyncIntegrationTest extends WorkTaskTestSupport {
             assertThat(snapshot.hasNonNull(name)).as("snapshot contains %s",name).isTrue();
             assertThat(event.get(name).toString()).as("event parity for %s",name).isEqualTo(snapshot.get(name).toString());
         }
-        assertThat(event.path("timingState").asText()).isEqualTo("RESERVED");
+        assertThat(event.path("timingState").asString()).isEqualTo("RESERVED");
     }
     @Test void sourcePlanFactsMatchBootstrapAndChangeLogForEveryScheduleType() {
         var f=fixture();UUID barn=UUID.randomUUID(),type=UUID.randomUUID(),cow=UUID.randomUUID();
@@ -74,7 +73,7 @@ class WorkTimeOnlineAndSyncIntegrationTest extends WorkTaskTestSupport {
                 assertThat(snapshot.hasNonNull(name)).as("%s snapshot contains %s",projection,name).isTrue();
                 assertThat(event.get(name).toString()).as("%s event parity for %s",projection,name).isEqualTo(snapshot.get(name).toString());
             }
-            if(projection==SyncSnapshotProjectionReader.Projection.VACCINATION_SCHEDULE)assertThat(snapshot.path("scheduledTime").asText()).isEqualTo("14:00:00");
+            if(projection==SyncSnapshotProjectionReader.Projection.VACCINATION_SCHEDULE)assertThat(snapshot.path("scheduledTime").asString()).isEqualTo("14:00:00");
         }
     }
 }

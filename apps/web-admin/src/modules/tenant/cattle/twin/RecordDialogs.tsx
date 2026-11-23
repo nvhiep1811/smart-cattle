@@ -1,3 +1,5 @@
+import { useLingui, Trans } from '@lingui/react/macro';
+import { t as tr } from '@lingui/core/macro';
 import React, { useState } from 'react';
 import { Dialog } from '@/components/ui/Dialog';
 import { closeDialog } from '@/components/ui/dialogActions';
@@ -17,18 +19,19 @@ const nowLocal = () => {
 
 const failure = (err: unknown) =>
   err instanceof ApiError && err.status === 403
-    ? 'Bạn không có quyền ghi cho con bò này.'
+    ? tr`Bạn không có quyền ghi cho con bò này.`
     : err instanceof ApiError && err.status === 409
-      ? 'Con bò không còn trong trại.'
+      ? tr`Con bò không còn trong trại.`
       : err instanceof ApiError && err.status === 400
-        ? 'Thông tin chưa hợp lệ.'
-        : 'Không lưu được. Thử lại sau.';
+        ? tr`Thông tin chưa hợp lệ.`
+        : tr`Không lưu được. Thử lại sau.`;
 
 export const WeightDialog: React.FC<{ cattleId: string; code: string; onClose: () => void }> = ({
   cattleId,
   code,
   onClose,
 }) => {
+  const { t: tr } = useLingui();
   const save = useRecordWeight(cattleId);
   const [key] = useState(newIdempotencyKey);
   const [at, setAt] = useState(nowLocal);
@@ -50,7 +53,7 @@ export const WeightDialog: React.FC<{ cattleId: string; code: string; onClose: (
 
   return (
     <Dialog
-      title={`Ghi cân nặng · ${code}`}
+      title={tr`Ghi cân nặng · ${code}`}
       onClose={onClose}
       width="440px"
       as="form"
@@ -64,18 +67,21 @@ export const WeightDialog: React.FC<{ cattleId: string; code: string; onClose: (
           )}
           <span className="flex-1" />
           <Button type="button" onClick={closeDialog} variant="secondary" size="compact">
-            Huỷ
+            <Trans>Huỷ</Trans>
           </Button>
           <Button type="submit" disabled={!valid || save.isPending} variant="brand" size="compact">
             <Scale className="h-[18px] w-[18px]" aria-hidden />
-            Lưu
+
+            <Trans>Lưu</Trans>
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-4">
         <label className="flex flex-col gap-2">
-          <FieldLabel as="span">Cân nặng (kg)</FieldLabel>
+          <FieldLabel as="span">
+            <Trans>Cân nặng (kg)</Trans>
+          </FieldLabel>
           <Input
             inputMode="decimal"
             autoFocus
@@ -86,7 +92,9 @@ export const WeightDialog: React.FC<{ cattleId: string; code: string; onClose: (
           />
         </label>
         <label className="flex flex-col gap-2">
-          <FieldLabel as="span">Lúc cân</FieldLabel>
+          <FieldLabel as="span">
+            <Trans>Lúc cân</Trans>
+          </FieldLabel>
           <Input
             type="datetime-local"
             value={at}
@@ -100,9 +108,24 @@ export const WeightDialog: React.FC<{ cattleId: string; code: string; onClose: (
 };
 
 const SEVERITIES = [
-  { key: 'MILD', label: 'Nhẹ' },
-  { key: 'MODERATE', label: 'Vừa' },
-  { key: 'SEVERE', label: 'Nặng' },
+  {
+    key: 'MILD',
+    get label() {
+      return tr`Nhẹ`;
+    },
+  },
+  {
+    key: 'MODERATE',
+    get label() {
+      return tr`Vừa`;
+    },
+  },
+  {
+    key: 'SEVERE',
+    get label() {
+      return tr`Nặng`;
+    },
+  },
 ] as const;
 
 export const HealthDialog: React.FC<{ cattleId: string; code: string; onClose: () => void }> = ({
@@ -110,6 +133,7 @@ export const HealthDialog: React.FC<{ cattleId: string; code: string; onClose: (
   code,
   onClose,
 }) => {
+  const { t: tr } = useLingui();
   const save = useRecordHealth(cattleId);
   const [key] = useState(newIdempotencyKey);
   const [at, setAt] = useState(nowLocal);
@@ -147,7 +171,7 @@ export const HealthDialog: React.FC<{ cattleId: string; code: string; onClose: (
 
   return (
     <Dialog
-      title={`Ghi sức khoẻ · ${code}`}
+      title={tr`Ghi sức khoẻ · ${code}`}
       onClose={onClose}
       width="520px"
       as="form"
@@ -161,29 +185,32 @@ export const HealthDialog: React.FC<{ cattleId: string; code: string; onClose: (
           )}
           <span className="flex-1" />
           <Button type="button" onClick={closeDialog} variant="secondary" size="compact">
-            Huỷ
+            <Trans>Huỷ</Trans>
           </Button>
           <Button type="submit" disabled={!valid || save.isPending} variant="brand" size="compact">
             <Activity className="h-[18px] w-[18px]" aria-hidden />
-            Lưu
+
+            <Trans>Lưu</Trans>
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-4">
         <label className="flex flex-col gap-2">
-          <FieldLabel as="span">Triệu chứng</FieldLabel>
+          <FieldLabel as="span">
+            <Trans>Triệu chứng</Trans>
+          </FieldLabel>
           <Input
             autoFocus
             value={symptoms}
             maxLength={1000}
             onChange={(e) => setSymptoms(e.target.value)}
-            placeholder="Ho khan, chảy nước mũi"
+            placeholder={tr`Ho khan, chảy nước mũi`}
           />
         </label>
         <div className="flex flex-col gap-2">
           <FieldLabel as="span" id="sev-label">
-            Mức độ
+            <Trans>Mức độ</Trans>
           </FieldLabel>
           <div
             role="radiogroup"
@@ -210,7 +237,9 @@ export const HealthDialog: React.FC<{ cattleId: string; code: string; onClose: (
         </div>
         <div className="grid grid-cols-2 gap-3">
           <label className="flex flex-col gap-2">
-            <FieldLabel as="span">Nhiệt độ (°C)</FieldLabel>
+            <FieldLabel as="span">
+              <Trans>Nhiệt độ (°C)</Trans>
+            </FieldLabel>
             <Input
               inputMode="decimal"
               value={temp}
@@ -220,7 +249,9 @@ export const HealthDialog: React.FC<{ cattleId: string; code: string; onClose: (
             />
           </label>
           <label className="flex flex-col gap-2">
-            <FieldLabel as="span">Lúc ghi</FieldLabel>
+            <FieldLabel as="span">
+              <Trans>Lúc ghi</Trans>
+            </FieldLabel>
             <Input
               type="datetime-local"
               value={at}
@@ -230,12 +261,14 @@ export const HealthDialog: React.FC<{ cattleId: string; code: string; onClose: (
           </label>
         </div>
         <label className="flex flex-col gap-2">
-          <FieldLabel as="span">Theo dõi</FieldLabel>
+          <FieldLabel as="span">
+            <Trans>Theo dõi</Trans>
+          </FieldLabel>
           <Input
             value={followUp}
             maxLength={1000}
             onChange={(e) => setFollowUp(e.target.value)}
-            placeholder="Đo nhiệt 2 lần/ngày trong 3 ngày"
+            placeholder={tr`Đo nhiệt 2 lần/ngày trong 3 ngày`}
           />
         </label>
       </div>

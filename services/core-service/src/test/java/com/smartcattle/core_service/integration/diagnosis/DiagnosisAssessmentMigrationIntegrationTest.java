@@ -42,7 +42,7 @@ class DiagnosisAssessmentMigrationIntegrationTest extends DiagnosisAssessmentTes
     @Autowired DiagnosisRecordRepository records;
 
     @Test void upgradePreservesLegacySnapshotAndDoesNotReevaluateAtSaveOrHistory() throws Exception {
-        UUID id=UUID.fromString(preview(key()).path("id").asText()); save(id);
+        UUID id=UUID.fromString(preview(key()).path("id").asString()); save(id);
         String current=jdbc.queryForObject("SELECT current_schema()",String.class);
         String schema="uc10_upgrade_"+UUID.randomUUID().toString().replace("-","");
         try {
@@ -66,8 +66,8 @@ class DiagnosisAssessmentMigrationIntegrationTest extends DiagnosisAssessmentTes
                 assertThat(records.find(actor.farm(),id).orElseThrow().result().assessment().status()).isEqualTo(VisionAssessment.Status.NOT_ASSESSED);
                 assertThat(previews.find(actor.farm(),actor.user(),id).orElseThrow().result().assessment().status()).isEqualTo(VisionAssessment.Status.NOT_ASSESSED);
                 try {
-                    assertThat(save(id).at("/result/assessment/reasonCodes/0").asText()).isEqualTo("LEGACY_NOT_ASSESSED");
-                    assertThat(call(as(get("/diagnoses"),actor),null,200).at("/data/items/0/result/assessment/status").asText()).isEqualTo("NOT_ASSESSED");
+                    assertThat(save(id).at("/result/assessment/reasonCodes/0").asString()).isEqualTo("LEGACY_NOT_ASSESSED");
+                    assertThat(call(as(get("/diagnoses"),actor),null,200).at("/data/items/0/result/assessment/status").asString()).isEqualTo("NOT_ASSESSED");
                 } catch(Exception failure) {throw new IllegalStateException("Legacy API snapshot failed",failure);}
             });
             assertThatThrownBy(() -> jdbc.update("UPDATE "+schema+".diagnosis_records SET assessment='[]'::jsonb WHERE id=?",id))

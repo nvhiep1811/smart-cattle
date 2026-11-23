@@ -18,7 +18,7 @@ class AiByokDisabledIntegrationTest extends AiMeteredAgentHttpTestDatabase {
     @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
     @Test void disabledByokCannotFallThroughToLegacyAndUndispatchedQuotaIsSettled() throws Exception {
         jdbc.update("INSERT INTO farm_ai_policies(farm_id,mode,revision,updated_by) VALUES (?,'BYOK',1,?)", actor.farm(), actor.user());
-        assertThat(message(key(), "Tư vấn chăm sóc", 503).path("code").asText()).isEqualTo("SERVICE_UNAVAILABLE");
+        assertThat(message(key(), "Tư vấn chăm sóc", 503).path("code").asString()).isEqualTo("SERVICE_UNAVAILABLE");
         assertThat(counter("used")).isZero(); assertThat(counter("reserved")).isZero();
         verifyNoInteractions(planner, drafts, generator);
     }

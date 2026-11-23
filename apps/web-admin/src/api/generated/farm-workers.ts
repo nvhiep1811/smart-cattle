@@ -57,7 +57,7 @@ export interface paths {
     head?: never;
     /**
      * Set the farm-local worker name and, optionally, replace the field-staff profile (FARM_OWNER only)
-     * @description farmDisplayName and expectedVersion are always required. With only those two keys it changes only this FIELD_WORKER membership's farmDisplayName, never the shared account displayName, credentials or role. Adding any profile key (displayName, phone, gender, birthDate, employmentType, startDate, endDate, barnIds, emergencyName, emergencyRelation, emergencyPhone) also replaces the whole profile and assigned barns: omitted profile keys are cleared, except displayName, which when present renames the account and when omitted keeps it. Unknown or foreign barns, or endDate before startDate, return 400; a phone already used by another worker of this farm returns 409; a worker who left cannot be assigned barns (409). A profile replace always increments the membership version and records UPDATE_PROFILE. Allowed for active, disabled and pending workers. Both fields are required; explicit null clears the alias, omission, duplicate or unknown properties and coerced values return 400. Non-null names are stripped, nonblank, at most 150 Java string units, without internal ISO controls. expectedVersion is checked before no-op: stale returns 409; an unchanged value at the current version returns 200 without audit/version changes. A real change increments membership version and records UPDATE_PROFILE atomically. Lost-response retries may return 409; GET the latest membership before retrying. The alias alone does not change invitation, seats, sync scope or offline feed. Online-only. Rate limit 30 requests per minute per actor. Display fallback is farmDisplayName ?? displayName ?? username; status edits share the same version.
+     * @description farmDisplayName and expectedVersion are always required. With only those two keys it changes only this FIELD_WORKER membership's farmDisplayName, never the shared account displayName, credentials or role. Adding any profile key (phone, gender, birthDate, employmentType, startDate, endDate, barnIds, emergencyName, emergencyRelation, emergencyPhone) also replaces the whole profile and assigned barns: omitted profile keys are cleared. displayName is rejected; use farmDisplayName for the local alias. Unknown or foreign barns, or endDate before startDate, return 400; a phone already used by another worker of this farm returns 409; a worker who left cannot be assigned barns (409). A profile replace always increments the membership version and records UPDATE_PROFILE. Allowed for active, disabled and pending workers. Both fields are required; explicit null clears the alias, omission, duplicate or unknown properties and coerced values return 400. Non-null names are stripped, nonblank, at most 150 Java string units, without internal ISO controls. expectedVersion is checked before no-op: stale returns 409; an unchanged value at the current version returns 200 without audit/version changes. A real change increments membership version and records UPDATE_PROFILE atomically. Lost-response retries may return 409; GET the latest membership before retrying. The alias alone does not change invitation, seats, sync scope or offline feed. Online-only. Rate limit 30 requests per minute per actor. Display fallback is farmDisplayName ?? displayName ?? username; status edits share the same version. READ_ONLY rejects actual alias/employment/barn mutations with SUBSCRIPTION_REQUIRED (403); a true current-version alias no-op is still readable without mutation.
      */
     patch: operations['updateFarmWorkerProfile'];
     trace?: never;
@@ -77,7 +77,7 @@ export interface paths {
     head?: never;
     /**
      * Disable or reactivate a farm worker membership (FARM_OWNER only)
-     * @description Does not disable the global account or remove other farm memberships. Disabled membership immediately fails tenant authorization and sync binding; the worker's global login can still succeed. A successful transition bumps the sync scope version and writes a farm-scoped audit event. Stale version or unchanged state returns 409. FE should clear inaccessible offline farm data. A positive worker-seat delta in ENFORCE also requires available capacity (409 SUBSCRIPTION_LIMIT_EXCEEDED; unresolved policy is 503 SUBSCRIPTION_POLICY_UNAVAILABLE). Disabling or a capacity-neutral change is not gated.
+     * @description Does not disable the global account or remove other farm memberships. Disabling revokes that membership's activation invitations, devices and old login origins; enabling never resurrects an old bearer/refresh/MCP/browser origin. Fresh credential login is required. Disabled membership immediately fails tenant authorization and sync binding; the worker's global login can still succeed. A successful transition bumps the sync scope version and writes a farm-scoped audit event. Stale version or unchanged state returns 409. FE should clear inaccessible offline farm data. A positive worker-seat delta in ENFORCE also requires available capacity (409 SUBSCRIPTION_LIMIT_EXCEEDED; unresolved policy is 503 SUBSCRIPTION_POLICY_UNAVAILABLE). Disabling or a capacity-neutral change is not gated.
      */
     patch: operations['changeFarmWorkerStatus'];
     trace?: never;
@@ -139,6 +139,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/farms/{farmId}/workers/{membershipId}/password-reset-code': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Issue a one-time password reset code for an activated worker (FARM_OWNER only)
+     * @description For a worker who forgot their password. The worker enters the code with a new password in the field app, which calls POST /auth/reset-password (the code is the resetToken; dashes, spaces and case are ignored). Valid 24 hours, single use, bound to the current password; issuing a new code voids the previous one, and a successful reset ends every session. 409 when the worker is not activated yet (issue an activation code), has left, or the account is shared (a platform role or any other ACTIVE membership): another farm relies on the same identity, so that worker resets by email instead.
+     */
+    post: operations['issueFarmWorkerPasswordResetCode'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/farms/{farmId}/workers/{membershipId}/sign-out': {
     parameters: {
       query?: never;
@@ -149,8 +169,11 @@ export interface paths {
     get?: never;
     put?: never;
     /**
-     * End every session and unbind every phone of the worker (FARM_OWNER only)
-     * @description Revokes the membership's sync devices and all refresh tokens; the worker signs in again with their password.
+     * Require fresh authentication for this farm and revoke its worker device bindings (FARM_OWNER only)
+     * @description Advances only this membership's authentication-origin cutoff and revokes only its Sync devices.
+     *     Does not change global tokenVersion/password/profile or revoke other farms. Old bearer/refresh/browser/MCP
+     *     origins fail this farm with FARM_REAUTHENTICATION_REQUIRED (403); refresh keeps its original origin.
+     *     Active membership is usable after a fresh credential login. Revoked Sync installation needs new binding/bootstrap.
      */
     post: operations['signOutFarmWorker'];
     delete?: never;
@@ -170,7 +193,7 @@ export interface paths {
     put?: never;
     /**
      * Record that a worker left and close their access (FARM_OWNER only)
-     * @description Keeps history. Disables the membership, records date/reason/note, releases barns, revokes any pending link or code and the membership's devices, ends sessions (unless the account still works on another farm), and reassigns open standalone work tasks to `handoverMembershipId` when given. Schedule-generated tasks follow their schedule; see `openScheduledTasks` in the summary. Stale version or a worker who already left returns 409.
+     * @description Keeps history. Disables the membership, records date/reason/note, releases barns, revokes any pending activation link/code and the membership's devices/login origins, without revoking the shared account even when this was its last farm. Reassigns open standalone work tasks to `handoverMembershipId` when given. Schedule-generated tasks follow their schedule; see `openScheduledTasks` in the summary. This scoped security transition remains available in READ_ONLY, including only the departing worker's existing standalone-task handover. Target/version/timing/overlap rules still apply; ordinary task PATCH and worker-profile writes remain blocked. Task and access changes roll back together. Stale version or a worker who already left returns 409.
      */
     post: operations['offboardFarmWorker'];
     delete?: never;
@@ -189,10 +212,35 @@ export interface paths {
     get?: never;
     put?: never;
     /**
-     * Take back a worker who left (FARM_OWNER only)
-     * @description Reactivates the membership and clears the leaving record; same seat rules as reactivation. A worker who never activated is then INVITE_EXPIRED and needs a new code or link.
+     * Legacy direct rehire is refused; use an explicit REHIRE consent invitation
+     * @deprecated
+     * @description Checks Owner authority and expectedVersion, then returns 409 CONFLICT without mutation. Use POST /farms/{farmId}/worker-invitations with intent REHIRE, prior membershipId, expectedVersion, reason and new startDate. The Worker must log in afresh and consent; original membership/history remain, previous employment is snapshotted to audit.
      */
     post: operations['rehireFarmWorker'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/farms/{farmId}/work-schedule': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The farm's working day (any active member)
+     * @description Farm-local times. `data` is null until the owner sets a schedule; there is no implied default, so clients show no work/break status then.
+     */
+    get: operations['getFarmWorkSchedule'];
+    /**
+     * Replace the farm's working day (FARM_OWNER only)
+     * @description Full replace; breaks left out are removed. Whole minutes only, start before end (a shift does not cross midnight), at most 4 breaks, each strictly inside the shift and not touching or overlapping another. Breaks are returned in time order.
+     */
+    put: operations['replaceFarmWorkSchedule'];
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -263,13 +311,54 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    WorkBreak: {
+      /**
+       * Format: time
+       * @example 11:00:00
+       */
+      startsAt: string;
+      /**
+       * Format: time
+       * @example 13:00:00
+       */
+      endsAt: string;
+    };
+    WorkScheduleRequest: {
+      /**
+       * Format: time
+       * @example 06:00
+       */
+      startsAt: string;
+      /**
+       * Format: time
+       * @example 18:00
+       */
+      endsAt: string;
+      breaks: components['schemas']['WorkBreak'][];
+    };
+    WorkSchedule: {
+      /**
+       * Format: time
+       * @example 06:00:00
+       */
+      startsAt: string;
+      /**
+       * Format: time
+       * @example 18:00:00
+       */
+      endsAt: string;
+      breaks: components['schemas']['WorkBreak'][];
+      /** Format: uuid */
+      updatedBy: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
     /** @description Any profile key turns the request into a full profile replace (see the operation). */
     WorkerProfileRequest: {
       /** @description Explicit null clears the alias; non-null value is stripped and validated. */
       farmDisplayName: string | null;
       /** Format: int64 */
       expectedVersion: number;
-      displayName?: string | null;
       phone?: string | null;
       /** @enum {string|null} */
       gender?: 'MALE' | 'FEMALE' | 'OTHER' | null;
@@ -329,6 +418,15 @@ export interface components {
       expiresAt: string;
       /** @description Encoded in the QR; opens /worker-invitation#code=… */
       link: string;
+    };
+    PasswordResetCode: {
+      /**
+       * @description Shown once; 12 characters as XXXX-XXXX-XXXX
+       * @example K7QM-4XPA-9RTW
+       */
+      code: string;
+      /** Format: date-time */
+      expiresAt: string;
     };
     BarnRef: {
       /** Format: uuid */
@@ -432,6 +530,17 @@ export interface components {
     };
   };
   responses: {
+    /** @description The farm work schedule, or null data when none is set */
+    WorkScheduleSuccess: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['ApiResponse'] & {
+          data?: components['schemas']['WorkSchedule'] | null;
+        };
+      };
+    };
     /** @description Safe worker membership metadata; no password or session tokens */
     WorkerSuccess: {
       headers: {
@@ -779,6 +888,39 @@ export interface operations {
       503: components['responses']['ExternalUnavailable'];
     };
   };
+  issueFarmWorkerPasswordResetCode: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Must equal path farmId; does not grant membership. */
+        'X-Farm-Id': components['parameters']['FarmHeader'];
+      };
+      path: {
+        farmId: components['parameters']['FarmId'];
+        membershipId: components['parameters']['MembershipId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description New password reset code */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ApiResponse'] & {
+            data?: components['schemas']['PasswordResetCode'];
+          };
+        };
+      };
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['Conflict'];
+      429: components['responses']['TooManyRequests'];
+    };
+  };
   signOutFarmWorker: {
     parameters: {
       query?: never;
@@ -864,12 +1006,56 @@ export interface operations {
       };
     };
     responses: {
-      200: components['responses']['WorkerSuccess'];
       401: components['responses']['Unauthorized'];
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
       409: components['responses']['Conflict'];
       503: components['responses']['ExternalUnavailable'];
+    };
+  };
+  getFarmWorkSchedule: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Must equal path farmId; does not grant membership. */
+        'X-Farm-Id': components['parameters']['FarmHeader'];
+      };
+      path: {
+        farmId: components['parameters']['FarmId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['WorkScheduleSuccess'];
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+    };
+  };
+  replaceFarmWorkSchedule: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Must equal path farmId; does not grant membership. */
+        'X-Farm-Id': components['parameters']['FarmHeader'];
+      };
+      path: {
+        farmId: components['parameters']['FarmId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WorkScheduleRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['WorkScheduleSuccess'];
+      400: components['responses']['InvalidInput'];
+      401: components['responses']['Unauthorized'];
+      403: components['responses']['Forbidden'];
+      429: components['responses']['TooManyRequests'];
     };
   };
   previewFarmWorkerActivation: {

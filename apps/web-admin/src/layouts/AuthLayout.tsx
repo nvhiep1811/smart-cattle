@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { Sun, Moon } from 'lucide-react';
@@ -5,14 +6,13 @@ import authCommunityImg from '../assets/auth-community-farm.jpg';
 import { CowHeadIcon } from '../components/ui/CowHeadIcon';
 import { AgritechGlobalNetworkBackground } from '../components/ui/AgritechGlobalNetworkBackground';
 import { LanguageSwitcher } from '../components/ui/LanguageSwitcher';
-import { useLanguage } from '../hooks/useLanguage';
 import { LoginForm } from '../modules/auth/components/LoginForm';
 import { RegisterFarmForm } from '../modules/auth/components/RegisterFarmForm';
 
 export const AuthLayout: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { t } = useLanguage();
+  const { t } = useLingui();
 
   // Khởi tạo trạng thái Sáng / Tối (Mặc định Sáng)
   const [isDark, setIsDark] = useState<boolean>(() => {
@@ -56,7 +56,7 @@ export const AuthLayout: React.FC = () => {
               <Link
                 to="/"
                 className="inline-flex items-center gap-2.5 group transition-transform hover:scale-105"
-                title={t('backToHome')}
+                title={t`Quay về Trang chủ`}
               >
                 <div className="w-10 h-10 rounded-xl overflow-hidden bg-white border border-emerald-600/30 shadow-sm flex items-center justify-center shrink-0">
                   <CowHeadIcon className="w-full h-full object-cover" />
@@ -82,7 +82,7 @@ export const AuthLayout: React.FC = () => {
                       ? 'bg-zinc-800 border-zinc-700 text-amber-300 hover:bg-zinc-700'
                       : 'bg-zinc-100 border-zinc-200 text-zinc-700 hover:bg-zinc-200'
                   }`}
-                  title={isDark ? t('themeLight') : t('themeDark')}
+                  title={isDark ? t`Chuyển sang Chế độ Sáng` : t`Chuyển sang Chế độ Tối`}
                 >
                   {isDark ? (
                     <Sun className="w-4 h-4 text-amber-300" />
@@ -100,8 +100,8 @@ export const AuthLayout: React.FC = () => {
 
             {/* Footer bản quyền & hỗ trợ */}
             <div className="flex items-center justify-between text-[11px] text-zinc-400 dark:text-zinc-600 pt-2 border-t border-zinc-100 dark:border-zinc-800/60">
-              <span>{t('support')}</span>
-              <span>{t('copyright')}</span>
+              <span>{t`Hỗ trợ: support@smartcattle.vn`}</span>
+              <span>{t`© 2026 SmartCattle Inc.`}</span>
             </div>
           </div>
 
@@ -112,7 +112,7 @@ export const AuthLayout: React.FC = () => {
               <Link
                 to="/"
                 className="inline-flex items-center gap-2.5 group transition-transform hover:scale-105"
-                title={t('backToHome')}
+                title={t`Quay về Trang chủ`}
               >
                 <div className="w-10 h-10 rounded-xl overflow-hidden bg-white border border-emerald-600/30 shadow-sm flex items-center justify-center shrink-0">
                   <CowHeadIcon className="w-full h-full object-cover" />
@@ -138,7 +138,7 @@ export const AuthLayout: React.FC = () => {
                       ? 'bg-zinc-800 border-zinc-700 text-amber-300 hover:bg-zinc-700'
                       : 'bg-zinc-100 border-zinc-200 text-zinc-700 hover:bg-zinc-200'
                   }`}
-                  title={isDark ? t('themeLight') : t('themeDark')}
+                  title={isDark ? t`Chuyển sang Chế độ Sáng` : t`Chuyển sang Chế độ Tối`}
                 >
                   {isDark ? (
                     <Sun className="w-4 h-4 text-amber-300" />
@@ -156,8 +156,8 @@ export const AuthLayout: React.FC = () => {
 
             {/* Footer bản quyền & hỗ trợ */}
             <div className="flex items-center justify-between text-[11px] text-zinc-400 dark:text-zinc-600 pt-2 border-t border-zinc-100 dark:border-zinc-800/60">
-              <span>{t('support')}</span>
-              <span>{t('copyright')}</span>
+              <span>{t`Hỗ trợ: support@smartcattle.vn`}</span>
+              <span>{t`© 2026 SmartCattle Inc.`}</span>
             </div>
           </div>
 
@@ -184,14 +184,14 @@ export const AuthLayout: React.FC = () => {
               <div className="relative z-10 text-white">
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-black/40 backdrop-blur-md border border-white/20 text-xs font-bold text-white mb-3">
                   <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                  <span>{t('sloganPill')}</span>
+                  <span>{t`SmartCattle Community`}</span>
                 </div>
                 <h2 className="text-2xl xl:text-3xl font-black uppercase tracking-tight leading-snug drop-shadow-md">
-                  {t('sloganTitle')} <br />
-                  <span className="text-[#34d399]">{t('sloganHighlight')}</span>
+                  {t`Quản lý Thông minh.`} <br />
+                  <span className="text-[#34d399]">{t`Chuẩn hóa từng cá thể.`}</span>
                 </h2>
                 <p className="text-xs sm:text-sm text-white/90 font-medium mt-1.5 drop-shadow-sm max-w-md">
-                  {t('sloganDesc')}
+                  {t`Cộng đồng số hóa trang trại • Đồng hành cùng chủ trại & nhân viên chuồng`}
                 </p>
               </div>
             </div>
@@ -221,7 +221,7 @@ export const AuthLayout: React.FC = () => {
                     ? 'bg-zinc-800 border-zinc-700 text-amber-300'
                     : 'bg-zinc-100 border-zinc-200 text-zinc-700'
                 }`}
-                title={isDark ? t('themeLight') : t('themeDark')}
+                title={isDark ? t`Chuyển sang Chế độ Sáng` : t`Chuyển sang Chế độ Tối`}
               >
                 {isDark ? (
                   <Sun className="w-4 h-4 text-amber-300" />
@@ -242,7 +242,8 @@ export const AuthLayout: React.FC = () => {
 
             <div className="relative z-10 text-white">
               <h4 className="text-sm sm:text-base font-black leading-tight drop-shadow-sm">
-                {t('sloganTitle')} <span className="text-[#34d399]">{t('sloganHighlight')}</span>
+                {t`Quản lý Thông minh.`}{' '}
+                <span className="text-[#34d399]">{t`Chuẩn hóa từng cá thể.`}</span>
               </h4>
             </div>
           </div>
@@ -264,7 +265,7 @@ export const AuthLayout: React.FC = () => {
                     : 'text-zinc-600 hover:text-[#111827]'
               }`}
             >
-              {t('loginBtn')}
+              {t`Đăng Nhập`}
             </button>
             <button
               type="button"
@@ -277,7 +278,7 @@ export const AuthLayout: React.FC = () => {
                     : 'text-zinc-600 hover:text-[#111827]'
               }`}
             >
-              {t('registerWelcome')}
+              {t`Tạo Trang Trại Mới`}
             </button>
           </div>
 

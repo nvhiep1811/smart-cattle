@@ -1,8 +1,10 @@
 package com.smartcattle.core_service.domain.agent.advice;
 
 import com.smartcattle.core_service.domain.agent.api.AgentIntent;
-import com.smartcattle.core_service.domain.agent.dialogue.AgentReadTools;
 import com.smartcattle.core_service.domain.agent.planning.AgentAdviceGenerator;
+import com.smartcattle.core_service.domain.business_tool.api.BusinessReadOperations;
+import com.smartcattle.core_service.domain.business_tool.api.ReadArguments;
+import com.smartcattle.core_service.domain.business_tool.read.ToolQueryPolicy;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
@@ -22,7 +24,7 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class AgentAdviceService {
-    private final AgentReadTools reads;
+    private final BusinessReadOperations reads;
     private final AgentAdviceGrounding grounding;
     private final AgentAdviceSourcePolicy sources;
     private final AgentAdviceGenerator generator;
@@ -33,12 +35,15 @@ public class AgentAdviceService {
         boolean general = "none".equals(intent.toolName());
         sources.requireActor(farm, actor, general ? null : intent.toolName());
         if (general) {
-            if (intent.resourceId() != null || intent.search() != null || intent.from() != null || intent.to() != null
+            if (intent.resourceId() != null || intent.cattleCode() != null || intent.search() != null || intent.from() != null || intent.to() != null
                     || intent.unreadOnly() != null || intent.missingField() != null) throw new AppException(ErrorCode.SERVICE_UNAVAILABLE);
             return grounding.general();
         }
         AgentIntent read = intent.asRead();
-        Grounding context = grounding.project(farm, read, reads.execute(farm, read), Instant.now());
+        var query = ToolQueryPolicy.parse(new ReadArguments(read.toolName(), read.resourceId(), read.search(),
+                read.from(), read.to(), read.unreadOnly(), read.missingField(), read.cattleCode()));
+        // Grounding owns the provider-facing whitelist and needs typed pages/DTOs, not the public READ JSON projection.
+        Grounding context = grounding.project(farm, read, reads.read(farm, query), Instant.now());
         // Projected snapshot remains server-owned. Rendering here has no provider call.
         RenderedAdvice snapshot = renderer.fallback(new AdviceRequest("Validate context", "vi", context));
         sources.requireVisible(farm, actor, snapshot.data(), snapshot.sources());

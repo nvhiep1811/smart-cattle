@@ -5,7 +5,7 @@ import com.smartcattle.core_service.domain.mcp.service.McpApprovalService;
 import com.smartcattle.core_service.domain.mcp.service.McpProposalService;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
-import java.util.Locale;
+import com.smartcattle.core_service.common.i18n.UiLocale;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -34,7 +34,7 @@ public class McpApprovalController {
     }
     @GetMapping("/approvals/mcp/{id}")
     public ResponseEntity<String> page(Authentication authentication, HttpServletRequest request, @PathVariable UUID id) {
-        var context = new Context(Locale.forLanguageTag("vi"));
+        var context = new Context(UiLocale.from(request));
         CsrfToken csrf = (CsrfToken) request.getAttribute(CsrfToken.class.getName()); csrf.getToken();
         context.setVariable("csrf", csrf); context.setVariable("base", request.getContextPath());
         context.setVariable("page", proposals.page(authentication, id));
@@ -49,8 +49,8 @@ public class McpApprovalController {
         proposals.reject(authentication, id); return redirect(request, id);
     }
     @ExceptionHandler(ProposalExpiredException.class)
-    public ResponseEntity<String> expired() {
-        return html(410, "<!doctype html><html lang=\"vi\"><head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Đề xuất đã hết hạn</title></head><body><main><h1>Đề xuất đã hết hạn</h1><p>Không có dữ liệu nghiệp vụ được tạo. Hãy tạo đề xuất mới nếu vẫn cần thao tác này.</p></main></body></html>");
+    public ResponseEntity<String> expired(HttpServletRequest request) {
+        return html(410, pages.process("expired", new Context(UiLocale.from(request))));
     }
     private ResponseEntity<Void> redirect(HttpServletRequest request, UUID id) {
         return ResponseEntity.status(303).location(URI.create(request.getContextPath() + "/approvals/mcp/" + id))

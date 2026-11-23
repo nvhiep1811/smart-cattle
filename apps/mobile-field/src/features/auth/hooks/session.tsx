@@ -1,0 +1,142 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import {
+  clearAuthSession,
+  getStorageItem,
+  getStoredRefreshToken,
+  getStoredToken,
+  removeStorageItem,
+  setAuthSession,
+  setStorageItem,
+} from '@/lib/auth/token-storage';
+import { setFarmForbiddenHandler, setSessionEndedHandler } from '@/api/client';
+import { getInstallationId } from '@/lib/device';
+import { forgetImages } from '@/lib/protectedImages';
+import { revokeThisPhone } from '@/lib/push';
+import { withTimeout } from '@/lib/timeout';
+import { getMe, login, logout } from '@/api/auth.api';
+import { toProfile, type Profile } from './profile';
+
+type State =
+  | { status: 'loading' }
+  | { status: 'signedOut'; endedRemotely: boolean }
+  | { status: 'signedIn'; profile: Profile };
+
+type Session = {
+  state: State;
+  signIn: (username: string, password: string) => Promise<Profile>;
+  signOut: () => Promise<void>;
+};
+
+const PROFILE_KEY = 'smartcattle_profile';
+
+const SessionContext = createContext<Session | null>(null);
+
+export function SessionProvider({ children }: { children: React.ReactNode }) {
+  const [state, setState] = useState<State>({ status: 'loading' });
+
+  // A stored token and profile are enough to open the app offline; the API refreshes or ends it later.
+  // Android's keystore can refuse to decrypt (common in Expo Go): that must land on sign-in, not
+  // leave the splash up forever.
+  useEffect(() => {
+    (async () => {
+      try {
+        const [token, raw] = await withTimeout(
+          Promise.all([getStoredToken(), getStorageItem(PROFILE_KEY)]),
+          4000,
+          [null, null],
+          'Session restore',
+        );
+        if (token && raw) {
+          setState({ status: 'signedIn', profile: JSON.parse(raw) as Profile });
+          return;
+        }
+      } catch (err) {
+        console.warn('Could not restore the session; signing in again.', err);
+      }
+      setState({ status: 'signedOut', endedRemotely: false });
+    })();
+  }, []);
+
+  useEffect(() => {
+    setSessionEndedHandler(() => {
+      void removeStorageItem(PROFILE_KEY);
+      forgetImages();
+      setState({ status: 'signedOut', endedRemotely: true });
+    });
+    return () => setSessionEndedHandler(null);
+  }, []);
+
+  // A 403 from the farm: ask the server whether this person still works there (one check at a time). Disabled in
+  // the farm → the session ends on this phone and the farm's data leaves it, as the server already ended it there.
+  const farmId = state.status === 'signedIn' ? state.profile.farmId : null;
+  useEffect(() => {
+    if (!farmId) return;
+    let checking = false;
+    setFarmForbiddenHandler((forbidden) => {
+      if (checking || forbidden !== farmId) return;
+      checking = true;
+      void getMe()
+        .then(async (me) => {
+          const still = me.memberships.some(
+            (m) => m.farmId === farmId && m.status === 'ACTIVE' && m.farmStatus === 'ACTIVE',
+          );
+          if (still) return;
+          await clearAuthSession().catch(() => undefined);
+          await removeStorageItem(PROFILE_KEY).catch(() => undefined);
+          forgetImages();
+          setState({ status: 'signedOut', endedRemotely: true });
+        })
+        .catch(() => undefined) // no answer: checked again on the next 403
+        .finally(() => {
+          checking = false;
+        });
+    });
+    return () => setFarmForbiddenHandler(null);
+  }, [farmId]);
+
+  const signIn = useCallback(async (username: string, password: string) => {
+    const res = await login(username, password, await getInstallationId());
+    const profile = toProfile(res.user);
+    await setAuthSession(res.token, res.refreshToken);
+    await setStorageItem(PROFILE_KEY, JSON.stringify(profile));
+    setState({ status: 'signedIn', profile });
+    return profile;
+  }, []);
+
+  const signOut = useCallback(async () => {
+    try {
+      // The server stops pushing to this phone while the session still holds (best effort, never in the way).
+      await withTimeout(
+        revokeThisPhone().catch(() => undefined),
+        3000,
+        undefined,
+        'Push revoke',
+      );
+      const refreshToken = await getStoredRefreshToken();
+      // Best effort: the server may be unreachable (offline, a network error); the phone is cleared anyway.
+      if (refreshToken) await logout(refreshToken).catch(() => undefined);
+    } finally {
+      await clearAuthSession().catch(() => undefined);
+      await removeStorageItem(PROFILE_KEY).catch(() => undefined);
+      // The farm's photos kept on this phone go with the person.
+      forgetImages();
+      setState({ status: 'signedOut', endedRemotely: false });
+    }
+  }, []);
+
+  const value = useMemo(() => ({ state, signIn, signOut }), [state, signIn, signOut]);
+  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+}
+
+export function useSession(): Session {
+  const ctx = useContext(SessionContext);
+  if (!ctx) throw new Error('useSession outside SessionProvider');
+  return ctx;
+}
+
+/** Narrowed accessor for screens under the signed-in route group. */
+export function useProfile(): Profile {
+  const { state } = useSession();
+  if (state.status !== 'signedIn') throw new Error('useProfile without a signed-in session');
+  return state.profile;
+}

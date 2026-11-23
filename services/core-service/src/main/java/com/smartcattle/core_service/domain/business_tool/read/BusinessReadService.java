@@ -2,6 +2,7 @@ package com.smartcattle.core_service.domain.business_tool.read;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
+import com.smartcattle.core_service.domain.cattle.api.CattleCodeLookup;
 import com.smartcattle.core_service.domain.cattle.dto.CattleDtos.CattleFilter;
 import com.smartcattle.core_service.domain.cattle.service.CattleService;
 import com.smartcattle.core_service.domain.cattle.service.CattleReadService;
@@ -15,7 +16,7 @@ import com.smartcattle.core_service.domain.business_tool.api.ReadArguments;
 import com.smartcattle.core_service.domain.business_tool.api.ToolQuery;
 import com.smartcattle.core_service.domain.business_tool.api.BusinessReadOperations;
 import com.smartcattle.core_service.domain.business_tool.api.BusinessReadOperations.Result;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.UUID;
@@ -24,13 +25,29 @@ import java.util.Map;
 import java.util.LinkedHashMap;
 
 @Component
-@RequiredArgsConstructor
 public class BusinessReadService implements BusinessReadOperations {
     private final CattleService cattle;
     private final CattleReadService cattleReads;
     private final OperationsReadTools operations;
     private final FarmReportReadTools reports;
     private final CatalogReadTools catalog;
+    private final CattleCodeLookup cattleCodes;
+
+    public BusinessReadService(CattleService cattle, CattleReadService cattleReads, OperationsReadTools operations,
+                               FarmReportReadTools reports, CatalogReadTools catalog) {
+        this(cattle, cattleReads, operations, reports, catalog, null);
+    }
+
+    @Autowired
+    public BusinessReadService(CattleService cattle, CattleReadService cattleReads, OperationsReadTools operations,
+                               FarmReportReadTools reports, CatalogReadTools catalog, CattleCodeLookup cattleCodes) {
+        this.cattle = cattle;
+        this.cattleReads = cattleReads;
+        this.operations = operations;
+        this.reports = reports;
+        this.catalog = catalog;
+        this.cattleCodes = cattleCodes;
+    }
 
     @Override
     public Result read(UUID farmId, ToolQuery query) {
@@ -45,32 +62,33 @@ public class BusinessReadService implements BusinessReadOperations {
         return switch (intent.toolName()) {
             case "cattle.history" -> {
                 ToolQueryPolicy.validateRead(intent);
-                UUID id = cattleId(intent);
+                UUID id = CattleReadIdentifiers.require(cattleCodes, farmId, intent);
                 var page = cattleReads.history(farmId, id, null, 0, 10);
                 yield new Result(intent.toolName(), "First ten recorded cattle history events retrieved.",
                         new PageResponse<>(page.items().stream().map(this::history).toList(), page.page()),
                         List.of(new SourceRef("CATTLE", id)));
             }
             case "cattle.get" -> {
-                UUID id = cattleId(intent);
-                var record = cattle.get(farmId, id);
+                UUID id = CattleReadIdentifiers.require(cattleCodes, farmId, intent);
+                // The same role-aware read as REST: a worker never sees purchase prices.
+                var record = cattleReads.get(farmId, id);
                 yield new Result("cattle.get", "Cattle record retrieved.", record, List.of(new SourceRef("CATTLE", record.id())));
             }
             case "cattle.list" -> {
-                if (intent.resourceId() != null || intent.search() == null
+                if (intent.resourceId() != null || intent.cattleCode() != null || intent.search() == null
                         || intent.search().isBlank() || intent.search().strip().length() > 80) {
                     throw new AppException(ErrorCode.INVALID_INPUT, "Invalid cattle search");
                 }
                 String search = intent.search().strip();
                 CattleFilter filter = new CattleFilter(null, search, null, null, null, null, null, null);
-                var page = cattle.list(farmId, filter, 0, 10);
+                var page = cattleReads.list(farmId, filter, 0, 10);
                 yield new Result("cattle.list", "Cattle search completed.", page,
                         page.items().stream().map(row -> new SourceRef("CATTLE", row.id())).toList());
             }
             case "cattle.growth" -> {
-                UUID id = cattleId(intent);
-                var page = cattle.growth(farmId, id, 0, 10);
-                yield new Result("cattle.growth", "Growth records retrieved.", page,
+                UUID id = CattleReadIdentifiers.require(cattleCodes, farmId, intent);
+                var page = cattle.latestGrowth(farmId, id, 0, 10);
+                yield new Result("cattle.growth", "Latest growth records retrieved.", page,
                         page.items().stream().map(row -> new SourceRef("GROWTH_RECORD", row.id())).toList());
             }
             default -> {
@@ -114,16 +132,5 @@ public class BusinessReadService implements BusinessReadOperations {
 
     private static AppException invalidHistory() {
         return new AppException(ErrorCode.SERVICE_UNAVAILABLE, "Cattle history result unavailable");
-    }
-
-    private static UUID cattleId(ReadArguments intent) {
-        if (intent.resourceId() == null || intent.search() != null) {
-            throw new AppException(ErrorCode.INVALID_INPUT, "Invalid cattle identifier");
-        }
-        try {
-            return UUID.fromString(intent.resourceId());
-        } catch (IllegalArgumentException exception) {
-            throw new AppException(ErrorCode.INVALID_INPUT, "Invalid cattle identifier");
-        }
     }
 }

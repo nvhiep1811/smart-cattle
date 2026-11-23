@@ -8,6 +8,7 @@ import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.auth.repository.RefreshTokenRepository;
 import com.smartcattle.core_service.domain.auth.repository.WebAuthnCredentialRepository;
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
+import com.smartcattle.core_service.domain.auth.repository.MailboxProofRepository;
 import com.smartcattle.core_service.domain.auth.api.AccountMemberships;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -18,6 +19,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import com.smartcattle.core_service.domain.auth.service.PasswordResetRedisService.ResetToken;
 
 import java.util.Arrays;
@@ -69,6 +71,9 @@ class AuthServiceTest {
     @Mock
     private EntityManager entities;
 
+    @Mock
+    private MailboxProofRepository mailboxProofs;
+
     @InjectMocks
     private AuthService authService;
 
@@ -103,9 +108,9 @@ class AuthServiceTest {
         request.setPassword("password123");
 
         when(userRepository.findByUsernameOrEmail("testuser", "testuser")).thenReturn(Optional.of(sampleUser));
-        when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(sampleUser));
+        when(userRepository.findById(userId)).thenReturn(Optional.of(sampleUser));
         when(passwordService.matches("password123", "encodedPassword")).thenReturn(true);
-        when(jwtService.generateToken(sampleUser)).thenReturn("jwt_access_token");
+        when(jwtService.generateToken(sampleUser, 1)).thenReturn("jwt_access_token");
         when(jwtService.generateRefreshTokenString()).thenReturn("refresh_token_string");
         when(refreshTokenRepository.save(any(RefreshToken.class))).thenAnswer(i -> i.getArgument(0));
 
@@ -113,6 +118,10 @@ class AuthServiceTest {
 
         assertNotNull(response);
         assertEquals("jwt_access_token", response.getToken());
+        assertEquals(1, sampleUser.getAuthenticationGeneration());
+        var issuedRefresh = ArgumentCaptor.forClass(RefreshToken.class);
+        verify(refreshTokenRepository).save(issuedRefresh.capture());
+        assertEquals(1, issuedRefresh.getValue().getAuthenticationGeneration());
         verify(passwordLoginThrottle).checkAllowed("testuser");
         verify(passwordLoginThrottle).clear("testuser");
     }
@@ -139,7 +148,7 @@ class AuthServiceTest {
         request.setUsernameOrEmail("testuser"); request.setPassword("password123");
         sampleUser.setTokenVersion(7);
         when(userRepository.findByUsernameOrEmail("testuser", "testuser")).thenReturn(Optional.of(sampleUser));
-        when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(sampleUser));
+        when(userRepository.findById(userId)).thenReturn(Optional.of(sampleUser));
         when(passwordService.matches("password123", "encodedPassword")).thenReturn(true);
         var identity = authService.authenticatePassword(request);
         assertEquals(userId, identity.userId()); assertEquals(7, identity.tokenVersion());
@@ -153,9 +162,10 @@ class AuthServiceTest {
         PasswordLoginRequest request = new PasswordLoginRequest();
         request.setUsernameOrEmail("testuser"); request.setPassword("password123");
         when(userRepository.findByUsernameOrEmail("testuser", "testuser")).thenReturn(Optional.of(sampleUser));
-        when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(sampleUser));
+        when(userRepository.findById(userId)).thenReturn(Optional.of(sampleUser));
         when(passwordService.matches("password123", "encodedPassword")).thenReturn(true);
-        doAnswer(call -> { sampleUser.setPassword("changedWhileWaiting"); return null; }).when(entities).refresh(sampleUser);
+        doAnswer(call -> { sampleUser.setPassword("changedWhileWaiting"); return null; })
+                .when(entities).refresh(sampleUser, LockModeType.PESSIMISTIC_WRITE);
         assertThrows(AppException.class, () -> authService.authenticatePassword(request));
         verifyNoInteractions(jwtService, refreshTokenRepository);
     }
@@ -168,7 +178,7 @@ class AuthServiceTest {
 
         when(resetDelivery.available()).thenReturn(true);
         when(userRepository.findByUsernameOrEmail("testuser", "testuser")).thenReturn(Optional.of(sampleUser));
-        when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(sampleUser));
+        when(userRepository.findById(userId)).thenReturn(Optional.of(sampleUser));
         when(resetDelivery.send(eq("test@smartcattle.com"), anyString(), any(Instant.class)))
                 .thenReturn(CompletableFuture.completedFuture(null));
 
@@ -193,7 +203,7 @@ class AuthServiceTest {
         };
         ReflectionTestUtils.setField(authService, "resetDelivery", capturing);
         when(userRepository.findByUsernameOrEmail("testuser", "testuser")).thenReturn(Optional.of(sampleUser));
-        when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(sampleUser));
+        when(userRepository.findById(userId)).thenReturn(Optional.of(sampleUser));
         ForgotPasswordRequest request = new ForgotPasswordRequest();
         request.setEmailOrUsername("testuser");
         Instant before = Instant.now();
@@ -213,7 +223,7 @@ class AuthServiceTest {
 
         when(resetDelivery.available()).thenReturn(true);
         when(userRepository.findByUsernameOrEmail("testuser", "testuser")).thenReturn(Optional.of(sampleUser));
-        when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(sampleUser));
+        when(userRepository.findById(userId)).thenReturn(Optional.of(sampleUser));
         when(resetDelivery.send(eq("test@smartcattle.com"), anyString(), any(Instant.class)))
                 .thenReturn(CompletableFuture.failedFuture(new IllegalStateException("smtp unavailable")));
 
@@ -234,7 +244,7 @@ class AuthServiceTest {
         when(passwordResetRedisService.getUserIdByResetToken("valid_reset_token")).thenReturn(Optional.of(userId));
         when(passwordResetRedisService.consumeResetToken("valid_reset_token"))
                 .thenReturn(Optional.of(ResetToken.forCredential(userId, sampleUser.getPassword())));
-        when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(sampleUser));
+        when(userRepository.findById(userId)).thenReturn(Optional.of(sampleUser));
         when(passwordService.encode("newPassword123")).thenReturn("newEncodedPassword");
 
         authService.resetPassword(request);

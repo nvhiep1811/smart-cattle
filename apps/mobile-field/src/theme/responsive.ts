@@ -2,6 +2,7 @@ import { useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export { type, DISPLAY_TRACKING, MAX_SCALE } from './typography';
+export { iosText, IOS, type TextRole } from '@/constants/typography';
 
 /** The canvas frame every screen was drawn on, and the safe areas it assumed (iPhone 14). */
 const FRAME = { width: 390, height: 844, top: 47, bottom: 34 };

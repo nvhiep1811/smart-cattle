@@ -1,22 +1,25 @@
 # ==================================================
 # Stage 1: Build React Vite Application
 # ==================================================
-FROM node:22.23.2-alpine3.24 AS builder
+FROM node:24.22.1-alpine3.24 AS builder
 
 # Enable the package-manager version declared by the workspace
-RUN corepack enable && corepack install --global pnpm@12.3.4
+RUN corepack enable
 
 WORKDIR /app
 
 # Copy root workspace files for PNPM Monorepo support
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+RUN corepack install
 COPY apps/web-admin/package.json ./apps/web-admin/package.json
+COPY packages/support-core/package.json ./packages/support-core/package.json
 
 # Install workspace dependencies before copying source so this layer can be reused
 RUN pnpm install --frozen-lockfile --filter web-admin...
 
 # Copy source code after dependencies are installed
 COPY apps/web-admin ./apps/web-admin
+COPY packages/support-core ./packages/support-core
 
 # Re-link the workspace package after the full manifest is present
 RUN pnpm install --offline --frozen-lockfile --filter web-admin...
@@ -42,3 +45,4 @@ CMD ["nginx", "-g", "daemon off;"]
 # ==================================================
 FROM runner AS gateway
 COPY infrastructure/nginx/nginx.prod.conf /etc/nginx/nginx.conf
+EXPOSE 443

@@ -1,16 +1,28 @@
 package com.smartcattle.core_service.domain.agent.dialogue;
 
+import com.smartcattle.core_service.domain.agent.planning.AgentReadAnswerComposer;
+
 import com.smartcattle.core_service.domain.agent.advice.AgentAdviceService;
 import com.smartcattle.core_service.domain.agent.advice.AgentAdviceSourcePolicy;
 import com.smartcattle.core_service.domain.agent.api.AgentIntent;
+import com.smartcattle.core_service.common.i18n.UiLocale;
+import org.springframework.context.MessageSource;
 import com.smartcattle.core_service.domain.agent.planning.AgentIntentPlanner;
 
 import com.smartcattle.core_service.domain.business_tool.api.BusinessReadOperations;
+import com.smartcattle.core_service.domain.business_tool.service.BusinessReadAuthorization;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.common.tenant.TenantAccessPolicy;
 import com.smartcattle.core_service.common.paging.PageResponse;
+import com.smartcattle.core_service.common.command.FarmCommandGuard;
+import com.smartcattle.core_service.domain.farm.entity.FarmMembership;
+import com.smartcattle.core_service.domain.farm.entity.FarmRole;
+import com.smartcattle.core_service.domain.farm.spi.FarmSubscriptionAccess;
+import com.smartcattle.core_service.domain.agent.dialogue.AgentConversationRepository.StoredConversation;
+import com.smartcattle.core_service.domain.agent.dialogue.AgentConversationRepository.StoredMessage;
+import com.smartcattle.core_service.domain.agent.api.AgentDtos.ConversationTitleRequest;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.ConversationSummary;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.Conversation;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.AgentTurn;
@@ -31,20 +43,20 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.annotation.Isolation;
-import org.springframework.context.i18n.LocaleContextHolder;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 public class AgentConversationService {
-    private static final String PLANNER_FAILURE_REPLY =
-            "AI Agent hiện không thể xử lý yêu cầu. Vui lòng thử lại sau.";
+    private final MessageSource messages;
     private final TenantAccessPolicy access;
     private final AgentConversationRepository conversations;
     private final AgentIntentPlanner planner;
     private final AgentReadTools tools;
+    private final BusinessReadAuthorization readAuthorization;
     private final SubscriptionFeatureGuard features;
     private final AiUsageService usage;
     private final AgentMessagePersistence persistence;
@@ -52,19 +64,71 @@ public class AgentConversationService {
     private final AgentAdviceService advice;
     private final AgentAdviceSourcePolicy adviceSources;
     private final AiInvocationCoordinator invocations;
+    private final FarmCommandGuard commandGuard;
+    private final FarmSubscriptionAccess farmLifecycle;
+    private final AgentReadPresentation readPresentation;
+    private final AgentConversationPresentation presentation;
+    /** Writes READ answers in the user's words, locked to the tool's values; absent where no gateway is set up. */
+    private AgentReadAnswerComposer readAnswers;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setReadAnswers(AgentReadAnswerComposer readAnswers) {
+        this.readAnswers = readAnswers;
+    }
+
+    @Transactional
+    public ConversationSummary rename(UUID farmId, UUID id, ConversationTitleRequest request) {
+        UUID actor = commandGuard.lock(farmId, false);
+        return conversations.rename(farmId, actor, id, AgentConversationTitle.manual(request == null ? null : request.title()));
+    }
 
     @Transactional
     public Conversation create(UUID farmId) {
-        UUID actorId = user(farmId);
+        UUID actorId = commandGuard.lock(farmId, false);
+        farmLifecycle.requireWriteAdmission(farmId);
         features.requireCapability(farmId, Capability.AI_AGENT);
         return conversations.create(farmId, actorId);
     }
 
     public Conversation get(UUID farmId, UUID id) {
-        UUID actor = user(farmId);
-        Conversation conversation = conversations.get(farmId, actor, id);
-        adviceSources.requireHistoryVisible(farmId, actor, conversation.messages());
-        return conversation;
+        return get(farmId, id, UiLocale.current());
+    }
+
+    public Conversation get(UUID farmId, UUID id, Locale uiLocale) {
+        FarmMembership member = membership(farmId);
+        UUID actor = member.getUser().getId();
+        boolean owner = member.getFarmRole() == FarmRole.FARM_OWNER;
+        StoredConversation stored = conversations.getStored(farmId, actor, id);
+        adviceSources.requireHistoryVisible(farmId, actor, stored.conversation().messages());
+        Locale resolved = uiLocale == null ? UiLocale.current() : UiLocale.bundleLocale(uiLocale);
+        List<Message> formatted = stored.messages().stream()
+                .map(row -> presentation.presentStored(row, resolved, owner))
+                .toList();
+        return new Conversation(stored.conversation().id(), stored.conversation().farmId(),
+                stored.conversation().createdAt(), stored.conversation().updatedAt(),
+                formatted, stored.conversation().title());
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public PageResponse<Message> messages(UUID farmId, UUID id, int page, int size) {
+        return messages(farmId, id, page, size, UiLocale.current());
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public PageResponse<Message> messages(UUID farmId, UUID id, int page, int size, Locale uiLocale) {
+        FarmMembership member = membership(farmId);
+        UUID actor = member.getUser().getId();
+        boolean owner = member.getFarmRole() == FarmRole.FARM_OWNER;
+        // Conversation capacity is 100; keep the shared 50-item paging policy unchanged elsewhere.
+        if (page < 0 || size < 1 || size > 100) throw new AppException(ErrorCode.INVALID_INPUT);
+        conversations.requireOwned(farmId, actor, id);
+        List<StoredMessage> rows = conversations.listStoredMessages(farmId, actor, id, size, (long) page * size);
+        adviceSources.requireHistoryVisible(farmId, actor, rows.stream().map(StoredMessage::message).toList());
+        Locale resolved = uiLocale == null ? UiLocale.current() : UiLocale.bundleLocale(uiLocale);
+        List<Message> formatted = rows.stream()
+                .map(row -> presentation.presentStored(row, resolved, owner))
+                .toList();
+        return PageResponse.of(formatted, page, size, conversations.countMessages(farmId, actor, id));
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -76,16 +140,24 @@ public class AgentConversationService {
     }
 
     public Message send(UUID farmId, UUID conversationId, MessageRequest request, String requestKey) {
+        return send(farmId, conversationId, request, requestKey, UiLocale.current());
+    }
+
+    public Message send(UUID farmId, UUID conversationId, MessageRequest request, String requestKey, Locale uiLocale) {
         if (request == null || request.content() == null || request.content().isBlank()
                 || request.content().length() > 2000 || request.content().indexOf('\0') >= 0) {
             throw new AppException(ErrorCode.INVALID_INPUT, "Invalid agent message");
         }
+        Locale negotiated = uiLocale == null ? UiLocale.current() : UiLocale.bundleLocale(uiLocale);
+        String adviceLocale = UiLocale.resolveAdviceLanguage(request.locale(), negotiated);
         String prompt = request.content().strip();
         if (AgentPromptPrivacyPolicy.containsSensitiveData(prompt)) {
             throw new AppException(ErrorCode.INVALID_INPUT,
                     "Do not include credentials or payment details in agent messages");
         }
-        UUID userId = user(farmId);
+        FarmMembership membership = membership(farmId);
+        UUID userId = membership.getUser().getId();
+        boolean owner = membership.getFarmRole() == FarmRole.FARM_OWNER;
         conversations.get(farmId, userId, conversationId);
         var admission = usage.admit(new AiRequest(farmId, userId, AiOperationKind.AGENT_MESSAGE,
                 conversationId, requestKey, AiRequestFingerprint.agent(AiOperationKind.AGENT_MESSAGE, conversationId, prompt)));
@@ -114,60 +186,89 @@ public class AgentConversationService {
                 // if result finalization fails after a possible second call, retain UNKNOWN.
                 evidence = AiFailureEvidence.UNKNOWN;
                 invocations.requireCurrent(invocation, null);
-                var result = advice.generate(invocation, prompt, LocaleContextHolder.getLocale().getLanguage(), context);
-                turn = new AgentTurn(ReplyKind.ADVICE, null, result.content(), result.data(), result.sources());
-            } else turn = turn(farmId, intent);
+                var result = advice.generate(invocation, prompt, adviceLocale, context);
+                turn = new AgentTurn(ReplyKind.ADVICE, null, result.content(), result.data(), result.sources(),
+                        null, adviceLocale, null);
+            } else {
+                turn = turn(farmId, userId, owner, intent, negotiated, request.wantsActionSuggestion());
+                if (turn.kind() == ReplyKind.READ && readAnswers != null && turn.data() != null) {
+                    // A second model call on the same admission: its outcome is unknown until it returns.
+                    evidence = AiFailureEvidence.UNKNOWN;
+                    invocations.requireCurrent(invocation, null);
+                    var answer = readAnswers.compose(invocation, prompt, turn.toolName(), turn.data(), negotiated);
+                    if (answer.isPresent())
+                        turn = new AgentTurn(ReplyKind.READ, turn.toolName(), answer.get(), turn.data(), turn.sources(),
+                                turn.suggestedToolName(), turn.replyLocale(), AgentReadPresentation.COMPOSED_VERSION);
+                }
+            }
             user(farmId);
             invocations.requireCurrent(invocation, null);
             return persistence.complete(handle, conversationId, prompt, turn, invocation);
         } catch (RuntimeException error) {
             Runnable history = plannerFinished ? null : () -> conversations.saveExchange(
                     farmId, userId, conversationId, prompt,
-                    new AgentTurn(ReplyKind.FAILURE, null, PLANNER_FAILURE_REPLY, null, null));
+                    new AgentTurn(ReplyKind.FAILURE, null, text(negotiated, "agent.reply.failure"), null, null,
+                            null, negotiated.getLanguage(), null));
             throw failures.settle(handle, error, evidence, history);
         }
     }
 
-    private AgentTurn turn(UUID farmId, AgentIntent intent) {
+    private AgentTurn turn(UUID farmId, UUID userId, boolean owner, AgentIntent intent, Locale locale,
+                           boolean includeActionSuggestion) {
         return switch (intent.kind()) {
             case READ -> {
+                readAuthorization.authorizeAgentRead(farmId, userId, intent.toolName());
                 BusinessReadOperations.Result result = tools.execute(farmId, intent);
-                yield new AgentTurn(ReplyKind.READ, result.toolName(), result.reply(),
-                        result.data(), result.sources());
+                String formatted = readPresentation.format(result, locale);
+                String suggestedTool = includeActionSuggestion ? readPresentation.suggestTool(result.toolName(), owner) : null;
+                yield new AgentTurn(ReplyKind.READ, result.toolName(), formatted, result.data(), result.sources(),
+                        suggestedTool, locale.getLanguage(), AgentReadPresentation.CURRENT_VERSION);
             }
             case ADVICE -> throw new IllegalStateException("Advice requires grounded orchestration");
-            case CLARIFICATION -> noToolTurn(intent, ReplyKind.CLARIFICATION,
-                    "Vui lòng cung cấp " + missingField(intent.missingField()) + " để tôi hỗ trợ chính xác hơn.");
+            case CLARIFICATION -> clarificationTurn(farmId, userId, intent, locale);
             case UNSUPPORTED -> noToolTurn(intent, ReplyKind.UNSUPPORTED,
-                    "Tôi chưa thể thực hiện yêu cầu này. Vui lòng dùng chức năng phù hợp trong ứng dụng.");
+                    text(locale, "agent.reply.unsupported"), locale.getLanguage());
             case FAILURE -> throw new AppException(ErrorCode.SERVICE_UNAVAILABLE,
                     "Agent planner returned an invalid reply kind");
         };
 
     }
 
-    private static AgentTurn noToolTurn(AgentIntent intent, ReplyKind kind, String reply) {
+    private AgentTurn clarificationTurn(UUID farmId, UUID userId, AgentIntent intent, Locale locale) {
+        String reply = text(locale, "agent.reply.clarification", missingField(intent.missingField(), locale));
+        if ("none".equals(intent.toolName())) {
+            return noToolTurn(intent, ReplyKind.CLARIFICATION, reply, locale.getLanguage());
+        }
+        readAuthorization.authorizeAgentRead(farmId, userId, intent.toolName());
+        return new AgentTurn(ReplyKind.CLARIFICATION, intent.toolName(), reply, null, List.of(),
+                null, locale.getLanguage(), null);
+    }
+
+    private static AgentTurn noToolTurn(AgentIntent intent, ReplyKind kind, String reply, String replyLocale) {
         if (!"none".equals(intent.toolName())) {
             throw new AppException(ErrorCode.SERVICE_UNAVAILABLE, "Agent planner returned an unsafe intent");
         }
-        return new AgentTurn(kind, null, reply, null, List.of());
+        return new AgentTurn(kind, null, reply, null, List.of(), null, replyLocale, null);
     }
 
-    private static String missingField(String field) {
+    private String missingField(String field, Locale locale) {
         return switch (field == null ? "" : field) {
-            case "OBJECT" -> "đối tượng (bò, lịch hoặc bản ghi)";
-            case "DATE" -> "ngày cụ thể";
-            case "TIME" -> "thời gian cụ thể";
-            case "SCOPE" -> "phạm vi tra cứu";
-            case "QUANTITY" -> "số lượng cụ thể";
-            case "RESULT" -> "kết quả đã ghi nhận";
+            case "OBJECT", "DATE", "TIME", "SCOPE", "QUANTITY", "RESULT" -> text(locale, "agent.missing." + field);
             default -> throw new AppException(ErrorCode.SERVICE_UNAVAILABLE,
                     "Agent planner returned an invalid clarification");
         };
     }
 
+    private String text(Locale locale, String key, Object... arguments) {
+        return messages.getMessage(key, arguments, locale);
+    }
+
     private UUID user(UUID farmId) {
+        return membership(farmId).getUser().getId();
+    }
+
+    private FarmMembership membership(UUID farmId) {
         if (farmId == null) throw new AppException(ErrorCode.INVALID_INPUT, "X-Farm-Id is required");
-        return access.require(farmId, false).getUser().getId();
+        return access.require(farmId, false);
     }
 }

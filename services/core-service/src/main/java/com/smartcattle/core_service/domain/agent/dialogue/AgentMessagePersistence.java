@@ -1,33 +1,65 @@
 package com.smartcattle.core_service.domain.agent.dialogue;
 
-import com.smartcattle.core_service.domain.agent.advice.AgentAdviceSourcePolicy;
-
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
+import com.smartcattle.core_service.common.i18n.UiLocale;
+import com.smartcattle.core_service.domain.agent.advice.AgentAdviceSourcePolicy;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.AgentTurn;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.Message;
 import com.smartcattle.core_service.domain.agent.api.AgentDtos.ReplyKind;
+import com.smartcattle.core_service.domain.agent.dialogue.AgentConversationRepository.StoredReplay;
+import com.smartcattle.core_service.domain.ai_settings.service.AiInvocationCoordinator;
 import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.subscription.usage.AiAdmissionHandle;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiCompletion;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiOperationKind;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiResultRef;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageService;
-import com.smartcattle.core_service.domain.ai_settings.service.AiInvocationCoordinator;
 import com.smartcattle.core_service.integration.ai.gateway.AiInvocationContext;
-import java.util.UUID;
-import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.support.ResourceBundleMessageSource;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Service;
+
+import java.util.Locale;
+import java.util.UUID;
 
 /** SQL-only result finalization; callers must finish provider/read-tool work beforehand. */
 @Service
-@RequiredArgsConstructor
 public class AgentMessagePersistence {
     private final AiUsageService usage;
     private final AgentConversationRepository conversations;
     private final AgentAdviceSourcePolicy adviceSources;
     private final AiInvocationCoordinator invocations;
+    private final AgentConversationPresentation presentation;
+
+    @Autowired
+    AgentMessagePersistence(AiUsageService usage,
+                            AgentConversationRepository conversations,
+                            AgentAdviceSourcePolicy adviceSources,
+                            AiInvocationCoordinator invocations,
+                            AgentConversationPresentation presentation) {
+        this.usage = usage;
+        this.conversations = conversations;
+        this.adviceSources = adviceSources;
+        this.invocations = invocations;
+        this.presentation = presentation;
+    }
+
+    protected AgentMessagePersistence(AiUsageService usage,
+                                      AgentConversationRepository conversations,
+                                      AgentAdviceSourcePolicy adviceSources,
+                                      AiInvocationCoordinator invocations) {
+        this(usage, conversations, adviceSources, invocations, defaultPresentation());
+    }
+
+    private static AgentConversationPresentation defaultPresentation() {
+        var bundle = new ResourceBundleMessageSource();
+        bundle.setBasename("messages");
+        bundle.setDefaultEncoding("UTF-8");
+        bundle.setFallbackToSystemLocale(false);
+        return new AgentConversationPresentation(bundle, result -> result);
+    }
 
     public Message complete(AiAdmissionHandle handle, UUID conversationId, String normalizedPrompt, AgentTurn turn, AiInvocationContext invocation) {
         if (handle == null) throw new AppException(ErrorCode.INVALID_INPUT);
@@ -58,11 +90,15 @@ public class AgentMessagePersistence {
                 || result.draftKind() != null || result.safeDraftMessage() != null || result.proposalId() != null) {
             throw new AppException(ErrorCode.CONFLICT);
         }
-        Message message = conversations.getMessage(farmId, actorId, conversationId, result.resourceId());
+        StoredReplay replayed = conversations.getStoredReplay(farmId, actorId, conversationId, result.resourceId());
+        Message message = replayed.stored().message();
         if (message.kind() == ReplyKind.READ)
             adviceSources.requireReadVisible(farmId, actorId, message.toolName(), message.data(), message.sources());
         else if (message.kind() == ReplyKind.ADVICE && message.data() != null)
             adviceSources.requireVisible(farmId, actorId, adviceSources.decode(message.data()), message.sources());
-        return message;
+        Locale replayLocale = replayed.stored().replyLocale() == null
+                ? UiLocale.DEFAULT_FALLBACK
+                : UiLocale.bundleLocale(UiLocale.parseBcp47Tag(replayed.stored().replyLocale()).orElse(UiLocale.DEFAULT_FALLBACK));
+        return presentation.presentStored(replayed.stored(), replayLocale, replayed.activeOwner());
     }
 }

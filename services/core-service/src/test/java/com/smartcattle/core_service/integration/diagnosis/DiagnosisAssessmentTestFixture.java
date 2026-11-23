@@ -67,8 +67,8 @@ abstract class DiagnosisAssessmentTestFixture {
         String name = "uc10_"+UUID.randomUUID().toString().replace("-", "");
         var data = call(post("/test/farms").with(r -> {r.setRemoteAddr(name); return r;}),
             Map.of("username",name,"email",name+"@example.test","password","StrongPass!123","farmName",name),201).path("data");
-        return new Actor(UUID.fromString(data.at("/user/id").asText()),
-            UUID.fromString(data.at("/user/memberships/0/farmId").asText()),"Bearer "+data.path("token").asText());
+        return new Actor(UUID.fromString(data.at("/user/id").asString()),
+            UUID.fromString(data.at("/user/memberships/0/farmId").asString()),"Bearer "+data.path("token").asString());
     }
     JsonNode preview(String key) throws Exception {
         return call(as(multipart("/diagnoses/preview").file(new MockMultipartFile("image","skin.png","image/png",PNG))

@@ -5,7 +5,6 @@ import com.smartcattle.core_service.testsupport.attachment.TicketAttachmentFixtu
 import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.Purpose;
 import com.smartcattle.core_service.domain.attachment.api.AttachmentDtos.IntentRequest;
 import com.smartcattle.core_service.domain.attachment.internal.AttachmentDownloadService;
-import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.domain.auth.entity.User;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;

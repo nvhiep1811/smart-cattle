@@ -76,8 +76,8 @@ class GeminiIntentDecoderTest {
                 "{\"kind\":\"ADVICE\",\"toolName\":\"cattle.delete\",\"arguments\":{}}",
                 "{\"kind\":\"ADVICE\",\"toolName\":\"none\",\"arguments\":{\"resourceId\":\"" + id + "\"}}",
                 "{\"kind\":\"ADVICE\",\"toolName\":\"finance.summary\",\"arguments\":{\"from\":\"2026-02-30\",\"to\":\"2026-03-01\"}}",
-                "{\"kind\":\"ADVICE\",\"toolName\":\"barn.list\",\"arguments\":{\"resourceId\":null}}",
-                "{\"kind\":\"ADVICE\",\"toolName\":\"barn.list\",\"arguments\":{\"search\":null,\"search\":null}}"}) {
+                "{\"kind\":\"ADVICE\",\"toolName\":\"barn.list\",\"arguments\":{\"resourceId\":\"" + id + "\"}}",
+                "{\"kind\":\"ADVICE\",\"toolName\":\"barn.list\",\"arguments\":{\"search\":\"all\",\"search\":\"all\"}}"}) {
             assertUnavailable(wrapper(bad));
         }
     }
@@ -134,6 +134,15 @@ class GeminiIntentDecoderTest {
                 {"kind":"READ","toolName":"notifications.list","arguments":{"unreadOnly":true}}
                 """));
         assertThat(inbox.unreadOnly()).isTrue();
+        assertThat(decoder.decode(wrapper("""
+                {"kind":"READ","toolName":"notifications.list","arguments":{"unreadOnly":null}}
+                """)).unreadOnly()).isNull();
+        assertThat(decoder.decode(wrapper("""
+                {"kind":"READ","toolName":"barn.list","arguments":{"search":null}}
+                """)).toolName()).isEqualTo("barn.list");
+        assertThat(decoder.decode(wrapper("""
+                {"kind":"ADVICE","toolName":"none","arguments":{"missingField":null}}
+                """)).toolName()).isEqualTo("none");
         assertUnavailable(wrapper("""
                 {"kind":"READ","toolName":"work.list","arguments":{"search":"all"}}
                 """));
@@ -304,6 +313,56 @@ class GeminiIntentDecoderTest {
     void rejectsTrailingJsonAfterProviderEnvelopeOrIntent() {
         assertUnavailable(wrapper("{\"toolName\":\"none\"}") + " {\"candidates\":[]}");
         assertUnavailable(wrapper("{\"toolName\":\"none\"} {\"toolName\":\"cattle.list\"}"));
+    }
+
+    @Test
+    void cattleCodeIsAdvertisedSupportedOnAnimalReadsAndAdviceAndRejectedWhenInvalidOrUnsupported() throws Exception {
+        var request = AgentModelPrompts.intent("Xem lịch sử bò SC-001", List.of());
+        var argsSchema = new ObjectMapper().readTree(request.outputSchema()).at("/properties/arguments/properties");
+        assertThat(argsSchema.has("cattleCode")).isTrue();
+
+        for (String kind : new String[]{"READ", "ADVICE"}) {
+            for (String tool : List.of("cattle.get", "cattle.growth", "cattle.history", "vaccination.record.list", "growth.report")) {
+                String args = "growth.report".equals(tool)
+                        ? "{\"cattleCode\":\"SC-001\",\"from\":\"2026-09-01\",\"to\":\"2026-10-01\"}"
+                        : "{\"cattleCode\":\"SC-001\"}";
+                AgentIntent intent = decoder.decodeContent("""
+                        {"kind":"%s","toolName":"%s","arguments":%s}
+                        """.formatted(kind, tool, args));
+                assertThat(intent.cattleCode()).isEqualTo("SC-001");
+                if ("ADVICE".equals(kind)) {
+                    assertThat(intent.asRead().cattleCode()).isEqualTo("SC-001");
+                }
+            }
+        }
+
+        AgentIntent clarification = decoder.decodeContent("""
+                {"kind":"CLARIFICATION","toolName":"none","arguments":{"missingField":"OBJECT"}}
+                """);
+        assertThat(clarification.cattleCode()).isNull();
+        AgentIntent partialClarification = decoder.decodeContent("""
+                {"kind":"CLARIFICATION","toolName":"growth.report","arguments":{"cattleCode":"SC-001","missingField":"SCOPE"}}
+                """);
+        assertThat(partialClarification.cattleCode()).isEqualTo("SC-001");
+
+        assertUnavailable(wrapper("{\"kind\":\"CLARIFICATION\",\"toolName\":\"none\",\"arguments\":{\"cattleCode\":\"SC-001\",\"missingField\":\"OBJECT\"}}"));
+        assertUnavailable(wrapper("{\"kind\":\"READ\",\"toolName\":\"none\",\"arguments\":{\"cattleCode\":\"SC-001\"}}"));
+        assertUnavailable(wrapper("{\"kind\":\"READ\",\"toolName\":\"cattle.get\",\"arguments\":{\"resourceId\":\"00000000-0000-0000-0000-000000000001\",\"cattleCode\":\"SC-001\"}}"));
+        assertUnavailable(wrapper("{\"kind\":\"READ\",\"toolName\":\"barn.get\",\"arguments\":{\"cattleCode\":\"SC-001\"}}"));
+        assertUnavailable(wrapper("{\"kind\":\"READ\",\"toolName\":\"cattle.list\",\"arguments\":{\"cattleCode\":\"SC-001\"}}"));
+        assertUnavailable(wrapper("{\"kind\":\"READ\",\"toolName\":\"cattle.get\",\"arguments\":{\"cattleCode\":\"   \"}}"));
+        assertUnavailable(wrapper("{\"kind\":\"READ\",\"toolName\":\"cattle.get\",\"arguments\":{\"cattleCode\":\"" + "A".repeat(65) + "\"}}"));
+        assertUnavailable(wrapper("{\"kind\":\"READ\",\"toolName\":\"cattle.get\",\"arguments\":{\"cattleCode\":\"SC\\n01\"}}"));
+
+        ObjectMapper mapper = new ObjectMapper();
+        AgentIntent legacySnapshot = mapper.readValue("""
+                {"kind":"READ","toolName":"cattle.get","resourceId":"00000000-0000-0000-0000-000000000001","search":null,"from":null,"to":null,"unreadOnly":null,"missingField":null}
+                """, AgentIntent.class);
+        assertThat(legacySnapshot.cattleCode()).isNull();
+        assertThat(legacySnapshot.resourceId()).isEqualTo("00000000-0000-0000-0000-000000000001");
+        assertThatThrownBy(() -> mapper.readValue("""
+                {"kind":"READ","toolName":"cattle.get","unknownField":"bad"}
+                """, AgentIntent.class)).isInstanceOf(Exception.class);
     }
 
     private void assertUnavailable(String response) {

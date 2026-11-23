@@ -6,8 +6,6 @@ import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 import com.smartcattle.core_service.domain.ai_settings.repository.FarmAiRepository;
 import com.smartcattle.core_service.domain.ai_settings.service.FarmAiCredentialRewrapService;
 import com.smartcattle.core_service.integration.ai.credentials.FarmAiCredentialCipher;
-import com.smartcattle.core_service.integration.ai.credentials.FarmAiCredentialCipher.CredentialBinding;
-import com.smartcattle.core_service.integration.ai.credentials.FarmAiCredentialCipher.EncryptedCredential;
 import com.smartcattle.core_service.integration.ai.gateway.AiGatewayDtos.Provider;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,7 +20,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Base64;
 import java.util.Map;
-import java.util.UUID;
 import static org.assertj.core.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -59,10 +56,10 @@ class FarmAiSettingsIntegrationTest extends AiMeteredAgentHttpTestDatabase {
     }
     @Test void defaultsAndEncryptedStorageNeverExposeKeyOrEnableByok() throws Exception {
         var initial = call(owned(get(settingsPath())), null, 200).path("data");
-        assertThat(initial.path("mode").asText()).isEqualTo("PLATFORM"); assertThat(initial.path("revision").asLong()).isZero();
+        assertThat(initial.path("mode").asString()).isEqualTo("PLATFORM"); assertThat(initial.path("revision").asLong()).isZero();
         save("fixture-private-key", 0, 200);
         var metadata = call(owned(get(settingsPath())), null, 200).path("data");
-        assertThat(metadata.path("mode").asText()).isEqualTo("PLATFORM");
+        assertThat(metadata.path("mode").asString()).isEqualTo("PLATFORM");
         assertThat(metadata.toString()).doesNotContain("fixture-private-key", "ciphertext", "payload", "wrappingKeyId");
         byte[] encrypted = jdbc.queryForObject("SELECT encrypted_key FROM farm_ai_provider_keys WHERE farm_id=?", byte[].class, actor.farm());
         assertThat(new String(encrypted)).doesNotContain("fixture-private-key");
@@ -74,7 +71,7 @@ class FarmAiSettingsIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         call(owned(put(settingsPath())), Map.of("mode", "HYBRID", "expectedRevision", 1, "platformFallbackConsent", false), 400);
         call(owned(put(settingsPath())), Map.of("mode", "HYBRID", "expectedRevision", 1, "platformFallbackConsent", true), 200);
         call(owned(put(settingsPath())), Map.of("mode", "PLATFORM", "expectedRevision", 1), 409);
-        assertThat(call(owned(get(settingsPath())), null, 200).at("/data/mode").asText()).isEqualTo("HYBRID");
+        assertThat(call(owned(get(settingsPath())), null, 200).at("/data/mode").asString()).isEqualTo("HYBRID");
     }
     @Test void revokeIsIdempotentButCannotEraseReplacementAndDoesNotChangeMode() throws Exception {
         save("fixture-private-key", 0, 200);
@@ -82,7 +79,7 @@ class FarmAiSettingsIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         call(owned(delete(keyPath()).param("expectedRevision", "1")), null, 200);
         call(owned(delete(keyPath()).param("expectedRevision", "1")), null, 200);
         assertThat(jdbc.queryForObject("SELECT encrypted_key IS NULL FROM farm_ai_provider_keys WHERE farm_id=?", Boolean.class, actor.farm())).isTrue();
-        assertThat(call(owned(get(settingsPath())), null, 200).at("/data/mode").asText()).isEqualTo("BYOK");
+        assertThat(call(owned(get(settingsPath())), null, 200).at("/data/mode").asString()).isEqualTo("BYOK");
         save("replacement-private-key", 2, 200);
         call(owned(delete(keyPath()).param("expectedRevision", "1")), null, 409);
         assertThat(jdbc.queryForObject("SELECT status FROM farm_ai_provider_keys WHERE farm_id=?", String.class, actor.farm())).isEqualTo("CONFIGURED");

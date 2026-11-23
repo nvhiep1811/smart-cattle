@@ -31,7 +31,7 @@ public class HumanApprovalAuthenticationProvider implements AuthenticationProvid
             var authorities = List.of(new SimpleGrantedAuthority(AUTHORITY));
             var principal = new User(identity.userId().toString(), "", authorities);
             var result = UsernamePasswordAuthenticationToken.authenticated(principal, null, authorities);
-            result.setDetails(Long.toString(identity.tokenVersion()));
+            result.setDetails(identity.sessionDetails());
             return result;
         } catch (AppException denied) { throw invalid(); }
         finally { request.setPassword(null); }

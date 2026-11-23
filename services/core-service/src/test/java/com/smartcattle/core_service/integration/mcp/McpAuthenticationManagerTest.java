@@ -10,6 +10,8 @@ import com.smartcattle.core_service.domain.mcp.dto.McpGrantDtos.HttpIdentity;
 import com.smartcattle.core_service.domain.mcp.service.McpGrantAccessService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -52,13 +54,16 @@ class McpAuthenticationManagerTest {
                 .isInstanceOf(OAuth2AuthenticationException.class).hasMessageNotContaining("PRIVATE_ERROR").hasNoCause();
         verifyNoInteractions(grants);
     }
-    @Test void currentPermissionDenialKeeps403WithoutExposingInternalDetails() {
+    @ParameterizedTest @EnumSource(value = ErrorCode.class, names = {"FORBIDDEN", "FARM_REAUTHENTICATION_REQUIRED"})
+    void currentPermissionDenialKeeps403WithoutExposingInternalDetails(ErrorCode code) {
         var token = new VerifiedToken(UUID.randomUUID(), UUID.randomUUID(), "fixture-client", Set.of("mcp.read"), 0);
         when(tokens.decode("fixture-bearer")).thenReturn(token);
-        when(grants.authorize(token)).thenThrow(new AppException(ErrorCode.FORBIDDEN, "PRIVATE_DENIAL"));
-        OAuth2AuthenticationException failure = catchThrowableOfType(OAuth2AuthenticationException.class,
-                () -> manager.authenticate(new BearerTokenAuthenticationToken("fixture-bearer")));
+        when(grants.authorize(token)).thenThrow(new AppException(code, "PRIVATE_DENIAL"));
+        Throwable thrown = catchThrowable(() -> manager.authenticate(new BearerTokenAuthenticationToken("fixture-bearer")));
+        assertThat(thrown).isInstanceOf(OAuth2AuthenticationException.class);
+        OAuth2AuthenticationException failure = (OAuth2AuthenticationException) thrown;
         assertThat(failure).isNotNull().hasMessageNotContaining("PRIVATE_DENIAL").hasNoCause();
+        assertThat(failure.getError()).isInstanceOf(BearerTokenError.class);
         assertThat(((BearerTokenError) failure.getError()).getHttpStatus()).isEqualTo(HttpStatus.FORBIDDEN);
     }
 }

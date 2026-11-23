@@ -191,6 +191,9 @@ public class AttachmentUploadJournal {
     @Transactional(timeout = 10)
     public Work claimWork(UUID id, Instant now) {
         Manifest manifest = systemLock(id);
+        // Account for a blocking row-lock wait before checking or granting a lease.
+        Instant acquiredAt=Instant.now();
+        if (acquiredAt.isAfter(now)) now=acquiredAt;
         if (manifest.state() == State.BOUND || manifest.state() == State.DELETED) return null;
         boolean lease = Boolean.TRUE.equals(jdbc.queryForObject("SELECT io_lease_until>? OR next_io_at>? FROM attachments WHERE id=?",
                 Boolean.class,Timestamp.from(now),Timestamp.from(now),id));
@@ -264,6 +267,8 @@ public class AttachmentUploadJournal {
             case SUPPORT_TICKET_MESSAGE -> "support_tickets";
             case SUPPORT_CONVERSATION_CREATE, SUPPORT_TICKET_CREATE -> "attachment_drafts";
             case VACCINATION_EVIDENCE -> "vaccination_execution_sessions";
+            case WORK_TASK_EVIDENCE, LOT_DOCUMENT -> "work_tasks";
+            case HEALTH_RECORD_EVIDENCE -> "health_records";
             default -> throw conflict();
         };
         UUID parent = before.scope().draftId() != null ? before.scope().draftId() : before.scope().parentId();

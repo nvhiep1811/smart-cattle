@@ -101,7 +101,7 @@ public final class FarmWorkerDtos {
 
     /** Strict: no unknown, duplicate or coerced keys, so malformed JSON cannot clear the alias or touch other fields. */
     public static final class ProfileRequestDeserializer extends ValueDeserializer<ProfileRequest> {
-        private static final Set<String> PROFILE_FIELDS = Set.of("displayName", "phone", "gender", "birthDate",
+        private static final Set<String> PROFILE_FIELDS = Set.of("phone", "gender", "birthDate",
                 "employmentType", "startDate", "endDate", "barnIds", "emergencyName", "emergencyRelation",
                 "emergencyPhone");
 
@@ -186,6 +186,9 @@ public final class FarmWorkerDtos {
 
     /** Shown once to the owner; only its hash is stored. {@code link} is what the QR code encodes. */
     public record ActivationCode(String code, Instant expiresAt, String link) { }
+
+    /** A one-time code (XXXX-XXXX-XXXX) an activated worker enters in the field app to set a new password. */
+    public record PasswordResetCode(String code, Instant expiresAt) { }
 
     public record ActivationPreviewRequest(@NotBlank @Size(max = 20) String code) { }
 

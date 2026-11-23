@@ -19,6 +19,8 @@ import java.util.UUID;
 public class RefreshToken {
     @Column(nullable = false)
     private long tokenVersion;
+    @Column(name = "authentication_generation", nullable = false)
+    private long authenticationGeneration;
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)

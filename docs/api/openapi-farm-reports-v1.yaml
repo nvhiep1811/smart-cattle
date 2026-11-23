@@ -161,6 +161,65 @@ paths:
                   code: {type: string}
                   message: {type: string}
                   data: {type: 'null'}
+  /production-batches/{batchId}/fattening:
+    get:
+      operationId: getBatchFatteningSummary
+      tags: [Reports]
+      summary: Owner-only composite production-batch fattening summary
+      description: >-
+        Available to the selected farm owner only. Aggregates herd scope, operational FCR,
+        feeding consumption/cost, active health observations & treatments (attributed strictly
+        by batch membership at the exact event timestamp), and scoped financial summary over a
+        closed historical datetime window [from, to) of at most 366 days. Because the financial
+        ledger is day-scoped, financial metrics use [financialFromDate, financialToDate) where
+        financialFromDate = from.toLocalDate() and financialToDate = to.toLocalDate() when to is
+        midnight (00:00:00), or to.toLocalDate().plusDays(1) when to has a non-midnight time.
+        Experimental healthIndex scores are always excluded (experimentalHealthIndexExcluded = true)
+        and identified financial figures are NOT complete profit. Actor-scoped @RateLimit applies.
+      parameters:
+        - in: header
+          name: X-Farm-Id
+          required: true
+          schema: {type: string, format: uuid}
+        - in: path
+          name: batchId
+          required: true
+          schema: {type: string, format: uuid}
+        - in: query
+          name: from
+          required: true
+          description: Inclusive local business datetime (yyyy-MM-ddTHH:mm:ss).
+          schema: {type: string, format: date-time}
+        - in: query
+          name: to
+          required: true
+          description: Exclusive local business datetime (yyyy-MM-ddTHH:mm:ss); must not exceed current business clock.
+          schema: {type: string, format: date-time}
+      responses:
+        '200':
+          description: Composite batch fattening summary.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, code, message, data]
+                properties:
+                  success: {type: boolean, const: true}
+                  code: {type: string}
+                  message: {type: string}
+                  data: {$ref: '#/components/schemas/FatteningSummary'}
+        default:
+          description: '400 invalid datetime window or header; 401 unauthenticated; 403 owner access denied; 404 batch missing or outside farm.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, code, message, data]
+                properties:
+                  success: {type: boolean, const: false}
+                  code: {type: string}
+                  message: {type: string}
+                  data: {type: 'null'}
 components:
   securitySchemes:
     bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
@@ -294,3 +353,116 @@ components:
         name: {type: [string, 'null'], description: Null for the unassigned group.}
         unassigned: {type: boolean, description: True only for the explicit null-ID group.}
         cattleCount: {type: integer, format: int64, minimum: 0, description: Count of active, non-deleted cattle.}
+    FatteningSummary:
+      type: object
+      required: [farmId, batchId, batchName, batchStatus, from, to, herd, fcr, feeding, health, financial, fcrBasis]
+      properties:
+        farmId: {type: string, format: uuid}
+        batchId: {type: string, format: uuid}
+        batchName: {type: string}
+        batchStatus: {type: string}
+        from: {type: string, description: Local business datetime without offset; ISO yyyy-MM-ddTHH:mm:ss.}
+        to: {type: string, description: Local business datetime without offset; ISO yyyy-MM-ddTHH:mm:ss.}
+        herd: {$ref: '#/components/schemas/FatteningHerdScope'}
+        fcr: {$ref: '#/components/schemas/FatteningFcrSection'}
+        feeding: {$ref: '#/components/schemas/FatteningFeedingSection'}
+        health: {$ref: '#/components/schemas/FatteningHealthSection'}
+        financial: {$ref: '#/components/schemas/FatteningFinancialSection'}
+        fcrBasis: {$ref: '#/components/schemas/FatteningFcrBasis'}
+    FatteningFcrBasis:
+      type: object
+      description: >-
+        What the FCR was computed over. A weighing counts for its business day (the round's day, not 00:00). Animals
+        may join (intake weight or a weighing on the day they joined) or leave inside the period (sale weight; last
+        weighing before death or cull, else no gain; a weighing on the day moved out); their feed stays in the ratio.
+      required: [animals, joined, sold, exited, movedOut, exitedWithoutWeighing, missingWeights]
+      properties:
+        animals: {type: integer, format: int64, minimum: 0}
+        joined: {type: integer, format: int64, minimum: 0}
+        sold: {type: integer, format: int64, minimum: 0}
+        exited: {type: integer, format: int64, minimum: 0}
+        movedOut: {type: integer, format: int64, minimum: 0}
+        exitedWithoutWeighing: {type: integer, format: int64, minimum: 0}
+        missingWeights:
+          type: array
+          items:
+            type: object
+            required: [cattleId, side]
+            properties:
+              cattleId: {type: string, format: uuid}
+              side: {type: string, enum: [FROM, TO]}
+    FatteningHerdScope:
+      type: object
+      required: [currentActiveHeadcount, windowMemberCount, soldInWindowCount, denominatorRule]
+      properties:
+        currentActiveHeadcount: {type: integer, format: int64, minimum: 0}
+        windowMemberCount: {type: integer, format: int64, minimum: 0}
+        soldInWindowCount: {type: integer, format: int64, minimum: 0}
+        denominatorRule: {type: string, enum: [BATCH_MEMBERSHIPS_OVERLAPPING_WINDOW]}
+    FatteningFcrSection:
+      type: object
+      required: [fcr, totalFeedKg, totalGainKg, reasons]
+      properties:
+        fcr: {type: [number, 'null']}
+        totalFeedKg: {type: [number, 'null']}
+        totalGainKg: {type: [number, 'null']}
+        reasons:
+          type: array
+          items: {type: string}
+    FatteningFeedingSection:
+      type: object
+      required: [activeLogCount, convertedLogCount, unconvertedLogCount, knownQuantityKg, recordedFeedCost]
+      properties:
+        activeLogCount: {type: integer, format: int64, minimum: 0}
+        convertedLogCount: {type: integer, format: int64, minimum: 0}
+        unconvertedLogCount: {type: integer, format: int64, minimum: 0}
+        knownQuantityKg: {type: number, minimum: 0}
+        recordedFeedCost: {type: number, minimum: 0}
+    FatteningHealthSection:
+      type: object
+      required:
+        - observationCount
+        - severeObservationCount
+        - treatmentCount
+        - recordedTreatmentCost
+        - unknownPriceTreatmentCount
+        - experimentalHealthIndexExcluded
+        - experimentalHealthPolicyVersion
+        - experimentalHealthLimitation
+      properties:
+        observationCount: {type: integer, format: int64, minimum: 0}
+        severeObservationCount: {type: integer, format: int64, minimum: 0}
+        treatmentCount: {type: integer, format: int64, minimum: 0}
+        recordedTreatmentCost: {type: number, minimum: 0}
+        unknownPriceTreatmentCount: {type: integer, format: int64, minimum: 0}
+        experimentalHealthIndexExcluded: {type: boolean, const: true}
+        experimentalHealthPolicyVersion: {type: string}
+        experimentalHealthLimitation: {type: string, enum: [EXPERIMENTAL_HEALTH_INDEX_NOT_CLINICAL]}
+    FatteningFinancialSection:
+      type: object
+      required:
+        - currency
+        - financialFromDate
+        - financialToDate
+        - revenue
+        - directExpenses
+        - attributedCattleExpenses
+        - identifiedExpenses
+        - periodDifference
+        - unresolvedExpenseGroups
+        - unresolvedSaleGroups
+        - interpretation
+        - allocationPolicy
+      properties:
+        currency: {type: string, enum: [VND]}
+        financialFromDate: {type: string, format: date, description: Inclusive start date (from.toLocalDate()).}
+        financialToDate: {type: string, format: date, description: Exclusive end date widened to cover non-midnight to timestamps.}
+        revenue: {type: number, minimum: 0}
+        directExpenses: {type: number, minimum: 0}
+        attributedCattleExpenses: {type: number, minimum: 0}
+        identifiedExpenses: {type: number, minimum: 0}
+        periodDifference: {type: number}
+        unresolvedExpenseGroups: {type: integer, format: int64, minimum: 0}
+        unresolvedSaleGroups: {type: integer, format: int64, minimum: 0}
+        interpretation: {type: string, enum: [IDENTIFIED_PERIOD_DIFFERENCE_NOT_PROFIT]}
+        allocationPolicy: {type: string, enum: [NO_AUTOMATIC_ALLOCATION]}

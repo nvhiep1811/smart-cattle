@@ -15,7 +15,7 @@ MODULE = ROOT / 'tools/ml/cattle_pipeline.py'
 class NotebookSyntaxTest(unittest.TestCase):
     def test_every_python_cell_compiles(self):
         for name in ('SkinDiseaseDiagnosis_FINAL.ipynb', 'SmartCattle_ModelBenchmark_5Models.ipynb'):
-            notebook = json.loads((ROOT / name).read_text(encoding='utf-8'))
+            notebook = json.loads((ROOT / 'tools/ml/notebooks' / name).read_text(encoding='utf-8'))
             for index, cell in enumerate(notebook['cells']):
                 if cell['cell_type'] == 'code':
                     with self.subTest(notebook=name, cell=index):
@@ -26,7 +26,7 @@ class NotebookSyntaxTest(unittest.TestCase):
 
     def test_embedded_protocol_runs_without_training_or_downloads(self):
         for name in ('SkinDiseaseDiagnosis_FINAL.ipynb', 'SmartCattle_ModelBenchmark_5Models.ipynb'):
-            notebook = json.loads((ROOT / name).read_text(encoding='utf-8'))
+            notebook = json.loads((ROOT / 'tools/ml/notebooks' / name).read_text(encoding='utf-8'))
             shared = [cell for cell in notebook['cells'] if 'shared-protocol' in cell['metadata'].get('tags', [])]
             self.assertEqual(len(shared), 1)
             namespace = {}

@@ -59,6 +59,21 @@ public class SubscriptionOrderRepository {
                 farm, Timestamp.from(now));
     }
 
+    /** The owner ends an order that never reached the provider; dispatched orders end only on provider evidence. */
+    public void expireUnsent(UUID farm, UUID order) {
+        jdbc.update("""
+                UPDATE subscription_orders SET status='EXPIRED'
+                WHERE farm_id=? AND id=? AND status='PREPARED' AND dispatch_token IS NULL
+                """, farm, order);
+    }
+
+    /** Any settlement (applied or still being applied) means money arrived: the order can no longer be cancelled. */
+    public boolean hasSettlement(UUID order) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS(SELECT 1 FROM subscription_payment_settlements WHERE subscription_order_id=?)",
+                Boolean.class, order));
+    }
+
     public boolean hasUnresolved(UUID farm) {
         return Boolean.TRUE.equals(jdbc.queryForObject(
                 """
@@ -81,6 +96,13 @@ public class SubscriptionOrderRepository {
                           AND o.provider_observation->'amountRemaining'=o.provider_observation->'amount', false))
                 )
                 """, Boolean.class, farm));
+    }
+
+    /** Checked only for a cash upgrade, under the same farm lock as customer resolution. */
+    public boolean hasPaymentResolution(UUID farm, UUID order) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM subscription_payment_resolutions WHERE farm_id=? AND order_id=?)
+                """, Boolean.class, farm, order));
     }
 
     public void requireExplicitPolicyForDispatch(UUID farm, UUID order) {
@@ -144,12 +166,15 @@ public class SubscriptionOrderRepository {
         if ("PREPARED".equals(status) && !expiry.isAfter(now)) status = "EXPIRED";
         ServicePlanDto offer = storedOffer(rs);
         String policy = rs.getString("entitlement_policy_snapshot");
+        Timestamp resolved = rs.getTimestamp("checkout_resolved_at");
         return new SubscriptionOrderDto(rs.getObject("id", UUID.class), rs.getObject("farm_id", UUID.class),
                 rs.getLong("plan_version"), Operation.valueOf(rs.getString("operation")), offer,
                 rs.getObject("basis_subscription_id", UUID.class), basisExpiry == null ? null : basisExpiry.toInstant(),
                 status, rs.getTimestamp("created_at").toInstant(), expiry,
                 PolicyState.valueOf(rs.getString("entitlement_policy_origin")),
-                policy == null ? null : new PolicySnapshot(offer.id(), rs.getLong("entitlement_policy_revision"), policies.decode(policy)));
+                policy == null ? null : new PolicySnapshot(offer.id(), rs.getLong("entitlement_policy_revision"), policies.decode(policy)),
+                rs.getObject("payable_vnd", Long.class), rs.getObject("upgrade_quote_id", UUID.class),
+                resolved == null ? null : resolved.toInstant());
     }
 
     private ServicePlanDto storedOffer(ResultSet rs) throws SQLException {

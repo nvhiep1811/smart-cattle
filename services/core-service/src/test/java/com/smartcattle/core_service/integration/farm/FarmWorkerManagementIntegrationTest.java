@@ -5,6 +5,7 @@ import com.smartcattle.core_service.domain.auth.entity.User;
 import com.smartcattle.core_service.domain.auth.repository.UserRepository;
 import com.smartcattle.core_service.domain.auth.service.JwtService;
 import com.smartcattle.core_service.domain.auth.service.PasswordResetRedisService;
+import com.smartcattle.core_service.domain.auth.service.PasswordService;
 import com.smartcattle.core_service.domain.farm.entity.Farm;
 import com.smartcattle.core_service.domain.farm.entity.FarmMembership;
 import com.smartcattle.core_service.domain.farm.entity.FarmRole;
@@ -47,6 +48,7 @@ class FarmWorkerManagementIntegrationTest {
     @Autowired FarmMembershipRepository memberships;
     @Autowired JwtService jwt;
     @Autowired PasswordResetRedisService resetTokens;
+    @Autowired PasswordService passwords;
     @Autowired JdbcTemplate jdbc;
     @Autowired EmailOutboxPayloadCipher emailCipher;
     @Autowired FarmWorkerInvitationService invitations;
@@ -355,6 +357,8 @@ class FarmWorkerManagementIntegrationTest {
     @Test void disabledWorkerLosesFarmAccessAndStaleStatusCommandCannotRestoreIt() throws Exception {
         User owner = account(null);
         User worker = account(null);
+        worker.setPassword(passwords.encode("FixturePrivatePass123!"));
+        users.saveAndFlush(worker);
         Farm farm = farm(owner);
         FarmMembership membership = membership(farm, worker, FarmRole.FIELD_WORKER);
         String path = "/farms/" + farm.getId() + "/workers/" + membership.getId() + "/status";
@@ -382,6 +386,15 @@ class FarmWorkerManagementIntegrationTest {
         em.flush();
         em.clear();
         mvc.perform(get("/farms/{farmId}", farm.getId()).header("Authorization", workerToken))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FARM_REAUTHENTICATION_REQUIRED"));
+        mvc.perform(get("/auth/me").header("Authorization", workerToken)).andExpect(status().isOk());
+        String login = mvc.perform(post("/auth/login").with(isolatedLoginClient()).contentType(APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("usernameOrEmail", worker.getUsername(),
+                                "password", "FixturePrivatePass123!"))))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String fresh = json.readTree(login).at("/data/token").asString();
+        mvc.perform(get("/farms/{farmId}", farm.getId()).header("Authorization", "Bearer " + fresh))
                 .andExpect(status().isOk());
     }
 

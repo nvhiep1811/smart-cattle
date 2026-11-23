@@ -52,7 +52,7 @@ class FeedingCareIntegrationTest {
             for(Actor a:owners) {
                 jdbc.update("update work_tasks set time_slot_id=null,execution_round_id=null,planned_starts_at=null,planned_ends_at=null,timing_state='UNSCHEDULED' where farm_id=?",a.farm());
                 for(String t:List.of("work_time_slots","work_time_plan_history","work_time_plans","work_execution_rounds"))jdbc.update("delete from "+t+" where farm_id=?",a.farm());
-                for(String t:List.of("notifications","feed_completeness_confirmations","batch_feed_revisions","cattle_batch_memberships","expense_records","operations_audit_logs","work_tasks","care_records","care_schedules","daily_feed_logs","feeding_schedules","feed_types",
+                for(String t:List.of("notifications","notification_deliveries","notification_events","feed_completeness_confirmations","batch_feed_revisions","cattle_batch_memberships","expense_records","operations_audit_logs","work_tasks","care_records","care_schedules","daily_feed_logs","feeding_schedules","feed_types",
                         "cattle_command_receipts","cattle_audit_logs","growth_records","cattle_movement_records","cattle_intake_records","cattle","barns","production_batches","farm_subscriptions","farm_memberships")) {
                     if(Boolean.TRUE.equals(jdbc.queryForObject("select to_regclass(?) is not null",Boolean.class,"phase1d_feed_verify."+t)))
                         jdbc.update("delete from "+t+" where farm_id=?",a.farm());

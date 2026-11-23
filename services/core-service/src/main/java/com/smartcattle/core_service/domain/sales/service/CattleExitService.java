@@ -1,6 +1,7 @@
 package com.smartcattle.core_service.domain.sales.service;
 
 import com.smartcattle.core_service.domain.sales.repository.CattleExitRepository;
+import com.smartcattle.core_service.domain.catalog.api.LotCompletion;
 import com.smartcattle.core_service.domain.sales.policy.SaleChronologyPolicy;
 
 import com.smartcattle.core_service.domain.cattle.repository.CattleRepository;
@@ -19,13 +20,15 @@ import static com.smartcattle.core_service.domain.operations.shared.OperationsPo
 
 @Service
 @RequiredArgsConstructor
-public class CattleExitService {
+public class CattleExitService implements com.smartcattle.core_service.domain.operations.spi.CullExitEffects {
     private final CattleRepository cattleRepository;
     private final CattleChangePublisher changes;
     private final FarmCommandGuard guard;
     private final SaleChronologyPolicy chronology;
     private final CattleExitRepository repo;
     private final Validator validator;
+    private final LotCompletion lots;
+    private final com.smartcattle.core_service.domain.operations.careplan.LotWorkAfterExit lotWork;
 
     @Transactional
     public Exit confirm(UUID farm,String key,Request request) {
@@ -37,11 +40,26 @@ public class CattleExitService {
             chronology.check(farm,request.cattleId(),request.exitedAt());
             UUID id=UUID.randomUUID();
             repo.insert(farm,actor,id,request);
-            chronology.closeAt(farm,request.cattleId(),request.exitedAt());
+            UUID lot=chronology.closeAt(farm,request.cattleId(),request.exitedAt());
             repo.markExited(farm,request.cattleId(),actor,id);
+            if(lot!=null)lotWork.cowsLeft(farm,lot,lots.completeIfEmpty(farm,lot,actor));
             changes.cattle(actor,cattleRepository.get(farm,request.cattleId()));
             return repo.get(farm,id);
         });
+    }
+
+    @Override
+    @Transactional(propagation=Propagation.MANDATORY)
+    public void exitByWork(UUID farm,UUID cattle,String exitType,java.time.LocalDateTime at,String reason,UUID confirmedBy) {
+        if(cattleRepository.get(farm,cattle).status()!=com.smartcattle.core_service.domain.cattle.dto.CattleDtos.Status.ACTIVE) return;
+        var request=new Request(cattle,exitType,at,reason,null);
+        chronology.check(farm,cattle,at);
+        UUID id=UUID.randomUUID();
+        repo.insert(farm,confirmedBy,id,request);
+        UUID lot=chronology.closeAt(farm,cattle,at);
+        repo.markExited(farm,cattle,confirmedBy,id);
+        if(lot!=null)lotWork.cowsLeft(farm,lot,lots.completeIfEmpty(farm,lot,confirmedBy));
+        changes.cattle(confirmedBy,cattleRepository.get(farm,cattle));
     }
 
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)

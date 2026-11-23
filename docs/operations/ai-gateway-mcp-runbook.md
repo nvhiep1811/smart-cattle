@@ -6,7 +6,7 @@ Status: backend technical implementation and final related verification passed, 
 
 | Surface | Control | Consequence of disabling |
 | --- | --- | --- |
-| Multi-provider inference | `app.ai.gateway.enabled` / `AI_GATEWAY_ENABLED` | Existing Gemini intent/draft/advice adapters remain selected. |
+| Explicit multi-provider routing | `app.ai.gateway.enabled` / `AI_GATEWAY_ENABLED` | A default platform Gemini route uses the same Gateway/Spring AI engine; missing platform key returns unavailable before dispatch. BYOK/Hybrid still require explicit routing. |
 | Ordered provider fallback | `app.ai.gateway.failover-enabled` / `AI_GATEWAY_FAILOVER_ENABLED` | Only the primary route is attempted. |
 | OAuth + MCP transport | `app.mcp.enabled` | No native OAuth/MCP beans are registered. Ordinary application APIs remain separate. |
 | MCP proposal creation | `app.mcp.proposals.write-enabled` | Mutation tools must not be available; no domain write is performed through MCP. |
@@ -33,6 +33,8 @@ Templates: `infrastructure/mcp/mcp-operator.yaml.example`, `infrastructure/nginx
 ## Provider degradation
 
 - Inspect low-cardinality attempt/outcome/latency metrics, not prompts or provider response bodies. A 429/5xx/network timeout, busy circuit or invalid structured output may use the next configured route within the same overall deadline.
+- Monitor upstream 429 ratio via `smartcattle.ai.provider.attempts{outcome="RATE_LIMIT"}` divided by total `smartcattle.ai.provider.attempts` per `provider`/`model`/`capability`, alongside `smartcattle.ai.provider.latency` p95/p99 and `smartcattle.ai.provider.terminal.failures{error_code=...}`.
+- Distinguish local caller admission budgets from upstream provider quota: caller `AGENT` quota or MCP rate-limit throttling returns HTTP `429`; upstream provider exhaustion/open-circuit returns sanitized HTTP `503` (`AI_PROVIDER_RATE_LIMITED`, `AI_PROVIDER_CIRCUIT_OPEN`, or `SERVICE_UNAVAILABLE`) with optional bounded `Retry-After` (`1..300` seconds) only when a trustworthy provider/cooldown hint exists.
 - Authentication/configuration/input/authorization/business failures must not silently fall through to another provider. Correct the selected configuration or permission; do not disable validation.
 - Timeout can mean the provider received and billed the request. A still-running physical call retains its concurrency slot. Do not classify timeout as guaranteed no dispatch or compensate business quota manually.
 - Routes are limited to four distinct providers per capability. Each call has an output-token ceiling; deadline/concurrency/attempt limits are operational bounds, not an exact USD spending guarantee.
@@ -105,6 +107,7 @@ For percentiles across replicas, use histogram-capable collection and aggregatio
 | `invocations` | Adapter entry. Neither successful HTTP dispatch nor billing is guaranteed. |
 | `fallbacks` | A fallback route was reached for evaluation; it may still be rejected by admission. |
 | `circuit.state` | CLOSED=0, OPEN=1, HALF_OPEN=2, DISABLED=3, FORCED_OPEN=4, METRICS_ONLY=5. |
+| `terminal.failures` | Terminal gateway failure counter after failover, tagged by `capability`, `error_code`, `evidence`, and closed `credential_source` when contextual. |
 | `usage`, `tokens.input`, `tokens.output` | Closed direction/status counters; token sums only for reported nonnegative counts. Missing counts stay UNKNOWN. |
 | `cost.estimates`, `cost.usd` | KNOWN/UNKNOWN estimate counts with reason/revision, plus known reported-token USD totals only. |
 
@@ -115,7 +118,7 @@ Only complete valid usage plus a matching currently effective entry yields an es
 ## Rollback without data loss
 
 1. Disable MCP Write/Approval first if the incident concerns mutation; Read may remain enabled only if independently trusted.
-2. Disable MCP/OAuth altogether when identity or transport is suspect. Disable Gateway separately to restore the legacy Gemini selection.
+2. Disable MCP/OAuth altogether when identity or transport is suspect. Disabling explicit Gateway routing selects the default platform Gemini route, not the retired HTTP transport. BYOK/Hybrid remain unavailable rather than silently falling back. To roll back the engine itself, restore the previous verified release artifact/configuration; the flag cannot restore removed classes.
 3. Remove the optional public MCP TLS virtual host if exposure must stop. Do not accidentally remove ordinary gateway/API routes.
 4. Keep additive V104–V107 schemas, historical Agent conversations, grants, proposals and audit. Do not run Flyway clean, drop tables or rewrite applied migrations.
 5. Verify the ordinary Agent/REST path and the intended disabled surfaces. Record denied requests, data preservation and artifact/config revisions before closing the incident.

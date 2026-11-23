@@ -25,8 +25,8 @@ class DiagnosisImageDownloadServiceTest {
     private final DiagnosisImageStorage storage=mock(DiagnosisImageStorage.class);
     private final DiagnosisDownloadSlots slots=mock(DiagnosisDownloadSlots.class);
     private final DiagnosisDownloadSlots.Permit permit=mock(DiagnosisDownloadSlots.Permit.class);
-    private final DiagnosisImageReadService.ReadTarget target=new DiagnosisImageReadService.ReadTarget(actor,farm,id,"key","image/png");
-    private final DiagnosisImageDownloadService service=new DiagnosisImageDownloadService(reads,storage,slots);
+    private final DiagnosisImageReadService.ReadTarget target=new DiagnosisImageReadService.ReadTarget(actor,farm,id,"key","image/png",0L,0L);
+    private final DiagnosisImageDownloadService service=new DiagnosisImageDownloadService(reads,storage,slots,new com.smartcattle.core_service.common.image.ThumbnailCache(1024));
     @BeforeEach void grant() {when(reads.authorize(farm,id)).thenReturn(target);when(slots.acquire(actor)).thenReturn(permit);}
     @Test void inlineAndDownloadSendOnlyVerifiedImageAndCloseStream() throws Exception {
         for(boolean download:new boolean[]{false,true}) {

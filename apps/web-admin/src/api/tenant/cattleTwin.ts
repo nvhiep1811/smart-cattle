@@ -1,6 +1,7 @@
 import type { components } from '@/api/generated/core';
 import { fetchWithAuth } from '@/api/apiClient';
 import { apiRequest } from '@/api/http';
+import { readPhoto } from '../imageLine';
 
 // Contract: docs/api/openapi-core-v1.yaml (GET /cattle/{cattleId}/twin, GET /diagnoses/{id}/image). Owners and
 // field workers of the farm. Skin scans, their photos and body locations come from the field app.
@@ -14,13 +15,14 @@ export const getCattleTwin = (farmId: string, cattleId: string) =>
   apiRequest<CattleTwin>(`/cattle/${cattleId}/twin`, { farmId });
 
 /** A scan photo as an object URL; the caller revokes it. */
-export const fetchScanImage = async (farmId: string, scanId: string) => {
-  const response = await fetchWithAuth(`/diagnoses/${scanId}/image`, {
-    headers: { 'X-Farm-Id': farmId },
-  });
-  if (!response.ok) throw new Error(String(response.status));
-  return URL.createObjectURL(await response.blob());
-};
+export const fetchScanImage = (farmId: string, scanId: string, edge?: 160 | 480) =>
+  readPhoto(
+    () =>
+      fetchWithAuth(`/diagnoses/${scanId}/image${edge ? `?w=${edge}` : ''}`, {
+        headers: { 'X-Farm-Id': farmId },
+      }),
+    'diagnosis',
+  );
 
 /** The key is made once per dialog, so a retried submit records one weigh-in. */
 export const recordWeight = (

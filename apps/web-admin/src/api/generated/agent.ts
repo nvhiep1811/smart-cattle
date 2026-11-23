@@ -16,14 +16,24 @@ export interface paths {
      * @description Requires current active membership in the selected active farm. Only conversations
      *     created by the authenticated actor in that farm are visible, including for owners;
      *     another creator's conversations are never included. Ordered by updatedAt DESC,
-     *     id DESC. Summaries contain only id, farmId, createdAt and updatedAt, never messages,
-     *     prompt/content, title, tool results, sources or previews. This read performs no
+     *     id DESC. Summaries contain id, farmId, createdAt, updatedAt and a plain-text title,
+     *     never messages, tool results, sources or previews. A new title is derived locally
+     *     from the first persisted USER prompt, clipped to 120 Unicode code points; no LLM.
+     *     Untitled conversations display "Cuộc trò chuyện" (vi) or "Conversation" (en)
+     *     according to Accept-Language, without mining old messages or persisting the label.
+     *     Missing/invalid/unsupported languages default to en. FE selects its UI language by
+     *     explicitly sending Accept-Language; real stored titles are never translated,
+     *     including older titles that happen to equal either default label.
+     *     A manually renamed title is never overwritten by later messages. This read performs no
      *     inference, quota admission, commercial capability check or mutation and remains
      *     available after downgrade. GET by id retains current history/source authorization.
      */
     get: operations['listAgentConversations'];
     put?: never;
-    /** Create a private conversation in the selected farm */
+    /**
+     * Create a private conversation in the selected farm
+     * @description The untitled conversation uses a localized display title; the stored title remains unset until a usable first prompt or manual rename.
+     */
     post: operations['createAgentConversation'];
     delete?: never;
     options?: never;
@@ -51,7 +61,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/agent/conversations/{id}/messages': {
+  '/agent/conversations/{id}/title': {
     parameters: {
       query?: never;
       header?: never;
@@ -59,6 +69,44 @@ export interface paths {
       cookie?: never;
     };
     get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * Rename own AI conversation in the selected farm
+     * @description Requires active membership and creator ownership, including for owners.
+     *     Updates only title/updatedAt; returns metadata without loading protected messages.
+     *     No inference, quota admission or commercial capability check, including after downgrade.
+     *     Normalizes whitespace and removes control/format characters. Rejects blank titles,
+     *     over 120 Unicode code points or recognized credentials/payment details.
+     *     Last successful rename wins. Subsequent messages never replace the manual title.
+     *     Plain text only: clients must escape/render as text, never HTML.
+     *     Body limit 8192 bytes. Technical throttling 20/minute by IP and authenticated actor.
+     */
+    patch: operations['renameAgentConversation'];
+    trace?: never;
+  };
+  '/agent/conversations/{id}/messages': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Page through own historical messages in the selected farm
+     * @description Page 0 contains the newest messages; each page is returned chronologically.
+     *     Selection is createdAt DESC, id DESC before reversing the bounded page, including timestamp ties.
+     *     Default size 20, maximum 100 (the conversation capacity). Existing GET conversation keeps its latest-20 window.
+     *     Requires current active farm membership and creator ownership; another creator or unknown conversation is 404.
+     *     Every returned protected READ/ADVICE snapshot is reauthorized against current sources, exactly as GET conversation;
+     *     one inaccessible source makes the whole requested page 403. Existing read-data minimization is retained.
+     *     No model invocation, quota admission, write-admission or commercial capability check; no mutation.
+     *     Pagination describes the current read snapshot, not an immutable cursor across concurrent new exchanges.
+     */
+    get: operations['listAgentConversationMessages'];
     put?: never;
     /**
      * Ask a read-only question and store successful or safe failure turns
@@ -284,9 +332,29 @@ export interface components {
     };
     MessageRequest: {
       content: string;
+      /** @description Optional valid BCP-47 tag taking precedence over Accept-Language for ADVICE generation on this request; valid unsupported tags resolve deterministically to en. Malformed or oversized tags are rejected with 400. */
+      locale?: string | null;
+      /**
+       * @description Optional opt-in to include a bounded read-to-action suggestion on an eligible READ reply, omitting any owner-only suggestion when the caller lacks permission. Replay preserves the captured request choice and filters by current permission.
+       * @default false
+       */
+      includeActionSuggestion: boolean | null;
     };
-    ActionDraftRequest: {
-      content: string;
+    ActionDraftRequest:
+      | {
+          content: string;
+        }
+      | {
+          /**
+           * Format: uuid
+           * @description UUID of the caller's persisted USER message in the target conversation to draft from.
+           */
+          sourceMessageId: string;
+        };
+    SuggestedAction: {
+      toolName: string;
+      /** Format: uuid */
+      sourceMessageId: string;
     };
     /** @description proposal is non-null only for kind PROPOSAL. */
     ActionDraft: {
@@ -570,6 +638,10 @@ export interface components {
       kind?: 'READ' | 'ADVICE' | 'CLARIFICATION' | 'UNSUPPORTED' | 'FAILURE' | null;
       /** @description Null on legacy and FAILURE messages; empty or bounded source references on other new turns. */
       sources?: components['schemas']['AgentSourceRef'][] | null;
+      /** @description Present only on eligible READ assistant replies when includeActionSuggestion=true was requested and the caller currently holds permission for the suggested tool; omitted otherwise. */
+      suggestedAction?: components['schemas']['SuggestedAction'];
+      /** @description True on a READ reply whose content answers the user's question in their words, written by the model from the returned data's values only (each value placed by the server from the data, no digit of the model's own); show it above the data. Omitted when content is the server's generic summary. */
+      answered?: boolean;
       /** Format: date-time */
       createdAt: string;
     } & unknown;
@@ -676,6 +748,7 @@ export interface components {
       createdAt: string;
       /** Format: date-time */
       updatedAt: string;
+      title: string;
     };
     ConversationPage: {
       items: components['schemas']['ConversationSummary'][];
@@ -693,6 +766,7 @@ export interface components {
       createdAt: string;
       /** Format: date-time */
       updatedAt: string;
+      title: string;
       messages: components['schemas']['Message'][];
     };
     ConversationEnvelope: components['schemas']['Envelope'] & {
@@ -719,6 +793,12 @@ export interface components {
     ProposalPageEnvelope: components['schemas']['Envelope'] & {
       data?: {
         items: components['schemas']['ProposalSummary'][];
+        page: components['schemas']['PageMetadata'];
+      };
+    };
+    MessagePageEnvelope: components['schemas']['Envelope'] & {
+      data?: {
+        items: components['schemas']['Message'][];
         page: components['schemas']['PageMetadata'];
       };
     };
@@ -762,6 +842,23 @@ export interface components {
         'application/json': components['schemas']['Envelope'];
       };
     };
+    /**
+     * @description Sanitized upstream-provider unavailability (HTTP 503). Never exposes provider body, endpoint, key or exact quota.
+     *     Machine code is AI_PROVIDER_RATE_LIMITED (upstream 429 on final attempted route),
+     *     AI_PROVIDER_CIRCUIT_OPEN (local circuit open on final attempted route),
+     *     or SERVICE_UNAVAILABLE (timeout, 5xx, network, structured output or configuration failure).
+     *     Terminal replay keeps the stored failure outcome/code and never replays an old Retry-After deadline.
+     */
+    ProviderUnavailable: {
+      headers: {
+        /** @description Emitted only when a valid bounded upstream 429 hint or open circuit cooldown exists (1 to 300 seconds); omitted otherwise and never emitted on SERVICE_UNAVAILABLE or terminal replay. */
+        'Retry-After'?: number;
+        [name: string]: unknown;
+      };
+      content: {
+        'application/json': components['schemas']['Envelope'];
+      };
+    };
     /** @description AI_REQUEST_IN_PROGRESS has only the caller's operationId/deadline in data and an advisory Retry-After (seconds, exposed by CORS). Keep the original key/input. AI_REQUEST_EXPIRED, AI_USAGE_LIMIT_EXCEEDED and CONFLICT have null data and no pending metadata. Never automatically rekey unresolved work. */
     AiRequestConflict: {
       headers: {
@@ -775,6 +872,22 @@ export interface components {
     };
   };
   parameters: {
+    /**
+     * @description New server-authored system/draft copy and ADVICE default fallback support vi/en, regional and weighted preferences, with deterministic fallback en. An explicit validated requestBody.locale on POST /messages takes precedence for ADVICE on that request. Stored history and replay retain their original text.
+     * @example vi
+     */
+    SystemReplyLanguage: string;
+    /**
+     * @description Localizes only the display fallback for an unset conversation title, never real titles
+     *     or message content. Supports vi and en, including regional tags such as vi-VN/en-US
+     *     and weighted language preferences. Missing/invalid/unsupported or wildcard-only
+     *     preferences default to en. FE should send its selected application language explicitly;
+     *     the browser/OS language may differ. Do not translate real titles or infer fallback status
+     *     by comparing a title with either display label.
+     *     Reading with a different language never changes stored title or updatedAt.
+     * @example en-US, en;q=0.9
+     */
+    ConversationLanguage: string;
     FarmContext: string;
     ConversationId: string;
     ActionConversationId: string;
@@ -801,6 +914,17 @@ export interface operations {
       };
       header: {
         'X-Farm-Id': components['parameters']['FarmContext'];
+        /**
+         * @description Localizes only the display fallback for an unset conversation title, never real titles
+         *     or message content. Supports vi and en, including regional tags such as vi-VN/en-US
+         *     and weighted language preferences. Missing/invalid/unsupported or wildcard-only
+         *     preferences default to en. FE should send its selected application language explicitly;
+         *     the browser/OS language may differ. Do not translate real titles or infer fallback status
+         *     by comparing a title with either display label.
+         *     Reading with a different language never changes stored title or updatedAt.
+         * @example en-US, en;q=0.9
+         */
+        'Accept-Language'?: components['parameters']['ConversationLanguage'];
       };
       path?: never;
       cookie?: never;
@@ -828,6 +952,17 @@ export interface operations {
       query?: never;
       header: {
         'X-Farm-Id': components['parameters']['FarmContext'];
+        /**
+         * @description Localizes only the display fallback for an unset conversation title, never real titles
+         *     or message content. Supports vi and en, including regional tags such as vi-VN/en-US
+         *     and weighted language preferences. Missing/invalid/unsupported or wildcard-only
+         *     preferences default to en. FE should send its selected application language explicitly;
+         *     the browser/OS language may differ. Do not translate real titles or infer fallback status
+         *     by comparing a title with either display label.
+         *     Reading with a different language never changes stored title or updatedAt.
+         * @example en-US, en;q=0.9
+         */
+        'Accept-Language'?: components['parameters']['ConversationLanguage'];
       };
       path?: never;
       cookie?: never;
@@ -855,6 +990,17 @@ export interface operations {
       query?: never;
       header: {
         'X-Farm-Id': components['parameters']['FarmContext'];
+        /**
+         * @description Localizes only the display fallback for an unset conversation title, never real titles
+         *     or message content. Supports vi and en, including regional tags such as vi-VN/en-US
+         *     and weighted language preferences. Missing/invalid/unsupported or wildcard-only
+         *     preferences default to en. FE should send its selected application language explicitly;
+         *     the browser/OS language may differ. Do not translate real titles or infer fallback status
+         *     by comparing a title with either display label.
+         *     Reading with a different language never changes stored title or updatedAt.
+         * @example en-US, en;q=0.9
+         */
+        'Accept-Language'?: components['parameters']['ConversationLanguage'];
       };
       path: {
         id: components['parameters']['ConversationId'];
@@ -879,6 +1025,82 @@ export interface operations {
       429: components['responses']['Error'];
     };
   };
+  renameAgentConversation: {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: components['parameters']['ConversationId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        /**
+         * @example {
+         *       "title": "Theo dõi đàn bò"
+         *     }
+         */
+        'application/json': {
+          title: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Own conversation metadata with the saved title. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Envelope'] & {
+            data?: components['schemas']['ConversationSummary'];
+          };
+        };
+      };
+      400: components['responses']['Error'];
+      401: components['responses']['Error'];
+      403: components['responses']['Error'];
+      404: components['responses']['Error'];
+      413: components['responses']['Error'];
+      429: components['responses']['Error'];
+      503: components['responses']['Error'];
+    };
+  };
+  listAgentConversationMessages: {
+    parameters: {
+      query?: {
+        page?: components['parameters']['Page'];
+        size?: number;
+      };
+      header: {
+        'X-Farm-Id': components['parameters']['FarmContext'];
+      };
+      path: {
+        id: components['parameters']['ConversationId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Bounded message page; an owned empty conversation returns an empty page. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MessagePageEnvelope'];
+        };
+      };
+      400: components['responses']['Error'];
+      401: components['responses']['Error'];
+      403: components['responses']['Error'];
+      404: components['responses']['Error'];
+      429: components['responses']['Error'];
+    };
+  };
   sendAgentMessage: {
     parameters: {
       query?: never;
@@ -890,7 +1112,7 @@ export interface operations {
          */
         'Idempotency-Key': components['parameters']['AiRequestKey'];
         /**
-         * @description Use vi or en explicitly. Unsupported languages normalize to vi; an omitted header uses the application/MVC locale.
+         * @description Send vi or en (regional or weighted preferences supported, fallback en). Used for server-authored replies and for ADVICE unless overridden by requestBody.locale (which takes precedence for that ADVICE request and falls back deterministically to en for valid unsupported BCP-47 tags). Saved replay/history is not translated.
          * @example vi
          */
         'Accept-Language'?: string;
@@ -921,7 +1143,7 @@ export interface operations {
       404: components['responses']['Error'];
       409: components['responses']['AiRequestConflict'];
       429: components['responses']['Error'];
-      503: components['responses']['Error'];
+      503: components['responses']['ProviderUnavailable'];
     };
   };
   draftAgentAction: {
@@ -934,6 +1156,11 @@ export interface operations {
          * @example 2026-10:11111111-1111-4111-8111-111111111111
          */
         'Idempotency-Key': components['parameters']['AiRequestKey'];
+        /**
+         * @description New server-authored system/draft copy and ADVICE default fallback support vi/en, regional and weighted preferences, with deterministic fallback en. An explicit validated requestBody.locale on POST /messages takes precedence for ADVICE on that request. Stored history and replay retain their original text.
+         * @example vi
+         */
+        'Accept-Language'?: components['parameters']['SystemReplyLanguage'];
       };
       path: {
         conversationId: components['parameters']['ActionConversationId'];
@@ -961,7 +1188,7 @@ export interface operations {
       404: components['responses']['Error'];
       409: components['responses']['AiRequestConflict'];
       429: components['responses']['Error'];
-      503: components['responses']['Error'];
+      503: components['responses']['ProviderUnavailable'];
     };
   };
   createCareScheduleActionProposal: {

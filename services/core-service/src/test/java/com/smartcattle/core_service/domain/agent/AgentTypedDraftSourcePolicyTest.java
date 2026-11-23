@@ -104,6 +104,19 @@ class AgentTypedDraftSourcePolicyTest {
         clarification(source.replace("lượng 5.5", "lượng 4.5"), draft);
     }
 
+    @Test
+    void naturalPastCareAndVaccinationRecordPhrasingRequestsClarificationRatherThanUnsupportedWhenTimeIsRelative() throws Exception {
+        var care = new AgentActionDraftChoice.ProposeTyped("care_record.create", json.readTree(
+                json.writeValueAsString(Map.of("cattleId", BARN, "performedAt", "2026-09-25T07:00:00",
+                        "content", "tắm và chải lông", "result", "bò bình thường"))));
+        clarification("Ghi nhận đã tắm và chải lông cho bò " + BARN + " lúc 07:00 sáng nay, bò bình thường.", care);
+
+        var vaccination = new AgentActionDraftChoice.ProposeTyped("vaccination_record.create", json.readTree(
+                json.writeValueAsString(Map.of("cattleId", BARN, "vaccineName", "lở mồm long móng",
+                        "dosage", "2 ml", "vaccinatedAt", "2026-09-25T08:00:00"))));
+        clarification("Ghi nhận đã tiêm vắc xin lở mồm long móng 2 ml cho bò " + BARN + " lúc 08:00 sáng nay.", vaccination);
+    }
+
     private AgentActionDraftChoice.ProposeTyped vaccination(List<String> cattle, String dosage,
                                                               String date, String scope) throws Exception {
         return new AgentActionDraftChoice.ProposeTyped("vaccination_schedule.create", json.readTree(

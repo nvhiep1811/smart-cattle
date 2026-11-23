@@ -1,6 +1,5 @@
 package com.smartcattle.core_service.integration.business_tool;
 
-import com.smartcattle.core_service.testsupport.ai.AiMeteredAgentHttpTestDatabase;
 
 import com.smartcattle.core_service.testsupport.ai.AiMeteredAgentHttpTestDatabase.Actor;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
@@ -58,7 +57,11 @@ class DelegatedApprovalIntegrationTest extends DelegatedProposalTestDatabase {
     @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) { SCHEMA.drop(jdbc); }
     Worker worker;
     UUID target, barn, feed;
-    private final String testIp = "198.18." + (UUID.randomUUID().hashCode() & 255) + "." + (UUID.randomUUID().hashCode() & 255);
+    // A full regression shares Redis. Do not compress per-case isolation into only 65,536 IPv4 buckets.
+    private final String addressNonce = UUID.randomUUID().toString().replace("-", "");
+    private final String testIp = "2001:db8:" + addressNonce.substring(0, 4) + ":" + addressNonce.substring(4, 8)
+            + ":" + addressNonce.substring(8, 12) + ":" + addressNonce.substring(12, 16)
+            + ":" + addressNonce.substring(16, 20) + ":" + addressNonce.substring(20, 24);
     @Autowired DelegatedApprovalService workflow;
     @MockitoSpyBean StringRedisTemplate redis;
     @BeforeEach void fixtures() throws Exception {
@@ -86,7 +89,7 @@ class DelegatedApprovalIntegrationTest extends DelegatedProposalTestDatabase {
     private UUID submit(String tool, Map<String, Object> arguments) throws Exception {
         var response = call(as(post("/test/delegated/create"), worker.actor()).header("Idempotency-Key", UUID.randomUUID()),
                 Map.of("conversationId", worker.conversation(), "toolName", tool + ".create", "arguments", arguments), 200);
-        return UUID.fromString(response.at("/data/proposalId").asText());
+        return UUID.fromString(response.at("/data/proposalId").asString());
     }
     private void approve(Browser browser, UUID id) throws Exception {
         perform(post("/approvals/delegated/{id}/approve", id).session(browser.session()).param("_csrf", browser.csrf().getToken()))
@@ -130,6 +133,9 @@ class DelegatedApprovalIntegrationTest extends DelegatedProposalTestDatabase {
     }
     @Test void approveAndRejectShareOneDecisionLimitWithoutWritingAnotherEvent() throws Exception {
         UUID id = submit("care_schedule", arguments("care_schedule")); var owner = login(actor.user());
+        String prefix = "human:approval:{human-approval}:DECISION:";
+        assertThat(redis.opsForZSet().size(prefix + "actor:" + actor.user())).as("fresh fixture actor bucket").isZero();
+        assertThat(redis.opsForZSet().size(prefix + "ip:" + testIp)).as("fresh fixture IP bucket").isZero();
         for (int i = 0; i < 20; i++) {
             String action = i % 2 == 0 ? "reject" : "approve";
             perform(post("/approvals/delegated/{id}/{action}", id, action).session(owner.session()).param("_csrf", owner.csrf().getToken()))
@@ -224,8 +230,8 @@ class DelegatedApprovalIntegrationTest extends DelegatedProposalTestDatabase {
         UUID id = submit("care_schedule", arguments("care_schedule"));
         for (int i = 0; i < 2; i++) {
             var response = call(as(post("/test/delegated/{id}/withdraw", id), worker.actor()), null, 200).path("data");
-            assertThat(response.path("decision").asText()).isEqualTo("WITHDRAW");
-            assertThat(response.path("confirmationStatus").asText()).isEqualTo("REJECTED");
+            assertThat(response.path("decision").asString()).isEqualTo("WITHDRAW");
+            assertThat(response.path("confirmationStatus").asString()).isEqualTo("REJECTED");
         }
         assertThat(jdbc.queryForObject("SELECT actor_id FROM agent_action_proposal_events WHERE proposal_id=? AND event_type='REJECT'", UUID.class, id)).isEqualTo(worker.actor().user());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM care_schedules WHERE farm_id=?", Integer.class, actor.farm())).isZero();

@@ -114,6 +114,30 @@ paths:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/VersionRequest'}}}
       responses: {'200': {$ref: '#/components/responses/One'}, '400': {$ref: '#/components/responses/Error'}, '404': {$ref: '#/components/responses/Error'}, '409': {$ref: '#/components/responses/Error'}}
+  /field-requests/{id}/close:
+    post:
+      tags: [FieldRequests]
+      operationId: closeAssignedFieldRequest
+      summary: Owner closes an ASSIGNED request whose linked task is CANCELLED
+      description: |
+        Explicit reconciliation only, with current expectedVersion and a nonblank reason.
+        Changes request status to CANCELLED and records closeReason/closedBy/closedAt while preserving
+        the original ASSIGN_TASK decision, decidedBy/decidedAt and workTaskId. Never creates movement,
+        changes cattle, completes/reopens work or requires cattle to still be active in the original barn.
+        No extra notification is emitted: the existing assignment decision is not relabelled as closure.
+        Current Owner authority is rechecked before replay; stale versions or noncancelled work return 409.
+      parameters: [{$ref: '#/components/parameters/FarmContext'}, {$ref: '#/components/parameters/Id'}, {$ref: '#/components/parameters/IdempotencyKey'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/CloseRequest'}}}
+      responses:
+        '200': {$ref: '#/components/responses/One'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
 components:
   securitySchemes:
     bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
@@ -178,6 +202,12 @@ components:
       type: object
       required: [expectedVersion]
       properties: {expectedVersion: {type: integer, format: int64}}
+    CloseRequest:
+      type: object
+      required: [expectedVersion, reason]
+      properties:
+        expectedVersion: {type: integer, format: int64, description: Current request version; a mismatch returns 409.}
+        reason: {type: string, minLength: 1, maxLength: 500, description: Nonblank reason; stored trimmed.}
     CattleRef:
       type: object
       required: [cattleId, code]
@@ -215,6 +245,9 @@ components:
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
         version: {type: integer, format: int64}
+        closeReason: {type: string, minLength: 1, maxLength: 500, readOnly: true, description: Omitted unless the Owner explicitly closed a cancelled assignment.}
+        closedBy: {type: string, format: uuid, readOnly: true, description: Closing Owner; distinct from the original decidedBy.}
+        closedAt: {type: string, format: date-time, readOnly: true, description: UTC audit instant; omitted before explicit closure.}
     OneEnvelope:
       allOf:
         - $ref: '#/components/schemas/Envelope'

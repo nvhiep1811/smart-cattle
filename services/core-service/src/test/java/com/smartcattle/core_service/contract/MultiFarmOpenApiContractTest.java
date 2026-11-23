@@ -19,8 +19,12 @@ class MultiFarmOpenApiContractTest {
         Map<?, ?> farms = (Map<?, ?>) ((Map<?, ?>) core.get("paths")).get("/farms");
         assertThat(farms.containsKey("get")).isTrue();
         var post = (Map<?, ?>) farms.get("post");
-        assertThat(post.get("operationId")).isEqualTo("createAdditionalFarm");
-        assertThat(post.get("parameters").toString()).contains("X-Farm-Id", "Idempotency-Key", "required=true");
+        assertThat(post.get("operationId")).isEqualTo("createFarmForAccount");
+        var parameters = (List<?>) post.get("parameters");
+        assertThat(parameters.stream().map(Map.class::cast).filter(p -> "X-Farm-Id".equals(p.get("name")))
+                .findFirst().orElseThrow().get("required")).isEqualTo(false);
+        assertThat(parameters.stream().map(Map.class::cast).filter(p -> "Idempotency-Key".equals(p.get("name")))
+                .findFirst().orElseThrow().get("required")).isEqualTo(true);
         assertThat(((Map<?, ?>) post.get("responses")).keySet().toString())
                 .contains("201", "400", "401", "403", "409", "413", "429", "503");
         verifyReferences(post, core);
@@ -29,7 +33,7 @@ class MultiFarmOpenApiContractTest {
         var request = (Map<?, ?>) schemas.get("CreateAdditionalFarm");
         assertThat(request.get("additionalProperties")).isEqualTo(false);
         assertThat(((Map<?, ?>) request.get("properties")).keySet().toString())
-                .contains("name", "address", "countryCode", "provinceCode").doesNotContain("owner", "plan");
+                .contains("name", "address", "countryCode", "provinceCode", "activationMode").doesNotContain("owner", "plan");
     }
 
     @Test void deploymentDefaultsDoNotActivateTheFeatureAndForwardTheOwnershipCap() throws Exception {

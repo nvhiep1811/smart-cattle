@@ -6,6 +6,7 @@ import com.smartcattle.core_service.common.paging.PageResponse;
 import com.smartcattle.core_service.domain.operations.shared.OperationsNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -37,20 +38,23 @@ public class SaleTransactionRepository {
                     catch(JsonProcessingException e) {throw new IllegalStateException("Cannot decode sale preview",e);}
                 },farm,actor,id).stream().findFirst().orElseThrow(OperationsNotFoundException::new);
     }
-    public Long planVersion(UUID farm,UUID cattle,UUID item) {
-        if(item==null)return null;
-        var rows=jdbc.query("""
-                select p.version,p.status,i.preparation_status from sale_plan_items i
+    public record LinkedPlanItem(UUID cattleId,long version,String status,String preparationStatus) {}
+    public Map<UUID,LinkedPlanItem> linkedPlanItems(UUID farm,Collection<UUID> items) {
+        var ids=items.stream().filter(Objects::nonNull).distinct().toList();
+        if(ids.isEmpty())return Map.of();
+        var result=new HashMap<UUID,LinkedPlanItem>();
+        new NamedParameterJdbcTemplate(jdbc).query("""
+                select i.id,i.cattle_id,p.version,p.status,i.preparation_status from sale_plan_items i
                 join sale_plans p on p.farm_id=i.farm_id and p.id=i.sale_plan_id
-                where i.farm_id=? and i.id=? and i.cattle_id=?
-                """,(r,n)->{
-            available(List.of("PLANNED","PARTIALLY_SOLD").contains(r.getString(2))
-                    &&List.of("PLANNED","READY").contains(r.getString(3)),"Linked plan item is not available for sale");
-            return r.getLong(1);
-        },farm,item,cattle);
-        if(rows.isEmpty())throw new OperationsNotFoundException();return rows.getFirst();
+                where i.farm_id=:farm and i.id in (:ids)
+                """,Map.of("farm",farm,"ids",ids),(r,n)->{
+            return Map.entry(r.getObject(1,UUID.class),new LinkedPlanItem(r.getObject(2,UUID.class),r.getLong(3),r.getString(4),r.getString(5)));
+        }).forEach(row->result.put(row.getKey(),row.getValue()));
+        return Map.copyOf(result);
     }
-    public void insert(UUID farm,UUID actor,UUID sale,Preview p) {
+    public void insert(UUID farm,UUID actor,UUID sale,Preview p) {insert(farm,actor,sale,p,java.util.Map.of());}
+    /** A sale whose cows may each have their own time (a delivery: the time each boarded); lines are immutable after. */
+    public void insert(UUID farm,UUID actor,UUID sale,Preview p,java.util.Map<UUID,java.time.LocalDateTime> soldAt) {
         jdbc.update("""
                 insert into sale_transactions(id,farm_id,sold_at,buyer_info,document_code,note,cattle_count,total_weight_kg,total_amount,confirmed_by)
                 values (?,?,?,?,?,?,?,?,?,?)
@@ -58,9 +62,10 @@ public class SaleTransactionRepository {
         int position=0;
         for(var line:p.items()) {
             jdbc.update("""
-                    insert into cattle_sale_items(id,farm_id,sale_transaction_id,cattle_id,cattle_code,position,actual_weight_kg,price_per_kg,sale_plan_item_id,plan_version,note)
-                    values (?,?,?,?,?,?,?,?,?,?,?)
-                    """,UUID.randomUUID(),farm,sale,line.cattleId(),line.cattleCode(),position++,line.actualWeightKg(),line.pricePerKg(),line.salePlanItemId(),line.planVersion(),line.note());
+                    insert into cattle_sale_items(id,farm_id,sale_transaction_id,cattle_id,cattle_code,position,actual_weight_kg,price_per_kg,sale_plan_item_id,plan_version,note,sold_at)
+                    values (?,?,?,?,?,?,?,?,?,?,?,?)
+                    """,UUID.randomUUID(),farm,sale,line.cattleId(),line.cattleCode(),position++,line.actualWeightKg(),line.pricePerKg(),line.salePlanItemId(),line.planVersion(),line.note(),
+                    soldAt.get(line.cattleId()));
         }
     }
     public void markSold(UUID farm,UUID cattle,UUID actor) {

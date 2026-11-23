@@ -33,7 +33,7 @@ class AiByokPreDispatchQuotaIntegrationTest extends AiMeteredAgentHttpTestDataba
         submit(route, key, "Chăm sóc đàn", 409);
         verifyNoInteractions(planner, drafts, generator);
         assertThat(counter("used")).isZero(); assertThat(counter("reserved")).isZero();
-        assertThat(submit(route, key, "Chăm sóc đàn", 409).path("code").asText()).isEqualTo("CONFLICT");
+        assertThat(submit(route, key, "Chăm sóc đàn", 409).path("code").asString()).isEqualTo("CONFLICT");
         verifyNoInteractions(planner, drafts, generator);
     }
 }

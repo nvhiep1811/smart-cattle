@@ -65,7 +65,7 @@ class FarmChatCardinalityTest {
 
     private static CreateCommand normalize(CreateConversationRequest request) {
         // Isolate normalization from auth, transaction, database and attachment side effects.
-        var service = new FarmChatService(null, null, null, null);
+        var service = new FarmChatService(null, null, null, null, null);
         return ReflectionTestUtils.invokeMethod(service, "normalizeCreate", request);
     }
 

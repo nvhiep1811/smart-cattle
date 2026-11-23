@@ -17,6 +17,9 @@ import com.smartcattle.core_service.domain.cattle.repository.CattleRepository;
 import com.smartcattle.core_service.domain.farm.entity.FarmMembership;
 import com.smartcattle.core_service.domain.subscription.usage.AiAdmissionHandle;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.Accepted;
+import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.Replay;
+import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiResultRef;
+import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiOperationKind;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageService;
 import com.smartcattle.core_service.integration.ai.VisionClient;
 import com.smartcattle.core_service.integration.ai.VisionResult;
@@ -26,6 +29,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.mock.web.MockMultipartFile;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -59,6 +63,7 @@ class DiagnosisServiceTest {
     private static final UUID OPERATION = UUID.fromString("44444444-4444-4444-4444-444444444444");
     private DiagnosisPreview uploadIntent;
     private DiagnosisService service;
+    private final SimpleMeterRegistry metrics = new SimpleMeterRegistry();
 
     @BeforeEach
     void setUp() {
@@ -78,7 +83,7 @@ class DiagnosisServiceTest {
                         uploadIntent.result(), uploadIntent.createdAt(), uploadIntent.expiresAt(), true));
         service = new DiagnosisService(access, cattle, vision, storage, previews, records, persistence,
             new DiagnosisProperties(Duration.ofMinutes(15), Duration.ofSeconds(30), 5 * 1024 * 1024),
-            usage, Clock.systemUTC());
+            usage, Clock.systemUTC(), new DiagnosisPreviewMetrics(metrics));
     }
 
     @Test
@@ -95,9 +100,38 @@ class DiagnosisServiceTest {
         assertThat(response.cattleId()).isEqualTo(CATTLE);
         assertThat(response.result()).isEqualTo(RESULT.assessedFresh());
         assertThat(response.canSave()).isTrue();
+        assertThat(metrics.find("smartcattle.diagnosis.preview.stage.duration")
+            .tags("stage", "ai", "outcome", "success", "path", "fresh").timer())
+            .as("A successful preview must record a separate AI-stage timer").isNotNull();
+        for (String stage : new String[] {"ai", "db_insert", "r2_put", "db_finalize", "total"}) {
+            assertThat(metrics.get("smartcattle.diagnosis.preview.stage.duration")
+                .tags("stage", stage, "outcome", "success", "path", "fresh").timer().count()).isEqualTo(1);
+        }
         verify(previews).insert(any(DiagnosisPreview.class));
         verifyNoInteractions(records);
         verify(persistence).finalizeMeteredPreview(eq(handle), eq(OPERATION), any());
+    }
+
+    @Test
+    void replayRecordsItsOwnTimingWithoutCallingAiOrStorage() {
+        UUID id = UUID.randomUUID();
+        String digest = "a".repeat(64);
+        var pending = DiagnosisPreview.createWithKey(id, FARM, CATTLE, USER, RESULT, digest,
+            "image/png", "farms/" + FARM + "/diagnosis-previews/" + id + "/" + digest + ".png",
+            null, Instant.now(), Duration.ofMinutes(15));
+        when(usage.admit(any())).thenReturn(new Replay(new AiResultRef(AiOperationKind.VISION_PREVIEW, id, null, null, null)));
+        when(previews.find(FARM, USER, id)).thenReturn(Optional.of(pending));
+
+        var response = service.preview(FARM, CATTLE,
+            new MockMultipartFile("image", "skin.png", "image/png", png()), null, "same-key");
+
+        assertThat(response.id()).isEqualTo(id);
+        assertThat(metrics.get("smartcattle.diagnosis.preview.stage.duration")
+            .tags("stage", "replay", "outcome", "success", "path", "replay").timer().count()).isEqualTo(1);
+        assertThat(metrics.find("smartcattle.diagnosis.preview.stage.duration").tag("stage", "ai").timer()).isNull();
+        assertThat(metrics.find("smartcattle.diagnosis.preview.stage.duration").tag("stage", "r2_put").timer()).isNull();
+        verifyNoInteractions(vision, storage, persistence);
+        verify(usage, never()).dispatch(any());
     }
 
     @Test
@@ -220,14 +254,14 @@ class DiagnosisServiceTest {
         when(previews.compareAndSet(eq(pending), any(DiagnosisPreview.class))).thenReturn(true);
         var saved = new DiagnosisDtos.DiagnosisRecordResponse(previewId, CATTLE, previewId, RESULT,
             Instant.now(), Instant.now());
-        when(persistence.finalizeSave(eq(FARM), eq(USER), eq(previewId), any(), anyString(), any()))
+        when(persistence.finalizeSave(eq(FARM), eq(USER), eq(previewId), any(), anyString(), any(), eq(false)))
             .thenReturn(saved);
 
         var response = service.save(FARM, previewId);
 
         assertThat(response).isEqualTo(saved);
         verify(storage).promoteTemporary(eq(tempKey), contains("/diagnoses/"));
-        verify(persistence).finalizeSave(eq(FARM), eq(USER), eq(previewId), any(), contains("/diagnoses/"), any());
+        verify(persistence).finalizeSave(eq(FARM), eq(USER), eq(previewId), any(), contains("/diagnoses/"), any(), eq(false));
     }
 
     @Test

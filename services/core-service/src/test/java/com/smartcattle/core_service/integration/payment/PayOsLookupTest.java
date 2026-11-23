@@ -6,6 +6,7 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -94,7 +95,8 @@ class PayOsLookupTest {
     @Test void observesSignedPartialPaymentThroughGetWithoutCreatingAnotherLink() {
         try (var client = new HttpPayOsClient(settings(true))) {
             assertThatCode(() -> assertThat(client.lookup(123, 10000))
-                    .isEqualTo(new PayOsQueryClient.Observation(123, 10000, "abc123", "UNDERPAID", 4000, 6000, "txn-1")))
+                    .isEqualTo(new PayOsQueryClient.Observation(123, 10000, "abc123", "UNDERPAID", 4000, 6000, "txn-1",
+                            List.of(new PayOsQueryClient.Transfer(4000, "txn-1", "2026-09-14T01:00:00Z")))))
                     .doesNotThrowAnyException();
         }
         assertThat(request.get()).isEqualTo("GET /v2/payment-requests/123 test-client test-api 0");
@@ -123,6 +125,39 @@ class PayOsLookupTest {
         response = TWO_TRANSACTION_RESPONSE.replace("txn-z", "txn-temp").replace("txn-a", "txn-z")
                 .replace("txn-temp", "txn-a");
         try (var client = new HttpPayOsClient(settings(true))) { assertUnknown(() -> client.lookup(123, 10000)); }
+    }
+
+    @Test void splitPaidLinkNeverBorrowsTheFirstTransfersReference() throws Exception {
+        response = paidFixture("[{\"amount\":4000,\"reference\":\"bank-A\"},{\"amount\":6000,\"reference\":\"bank-B\"}]");
+        try (var client = new HttpPayOsClient(settings(true))) {
+            var observed = client.lookup(123, 10000);
+            assertThat(observed.amountPaid()).isEqualTo(10000);
+            assertThat(observed.reference()).isNull();
+        }
+    }
+
+    @Test void singleTransferMustActuallyProveTheAggregateBeforeRecovery() throws Exception {
+        response = paidFixture("[{\"amount\":4000,\"reference\":\"bank-A\"}]");
+        try (var client = new HttpPayOsClient(settings(true))) {
+            assertThat(client.lookup(123, 10000).reference()).isNull();
+        }
+    }
+
+    @Test void oneExactTransferRetainsItsVerifiedIdentity() throws Exception {
+        response = paidFixture("[{\"amount\":10000,\"reference\":\"bank-A\"}]");
+        try (var client = new HttpPayOsClient(settings(true))) {
+            assertThat(client.lookup(123, 10000).reference()).isEqualTo("bank-A");
+        }
+    }
+
+    private String paidFixture(String transactions) throws Exception {
+        String canonical = "amount=10000&amountPaid=10000&amountRemaining=0&id=abc123&orderCode=123&status=PAID&transactions=" + transactions;
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec("test-checksum".getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+        String signature = HexFormat.of().formatHex(mac.doFinal(canonical.getBytes(StandardCharsets.UTF_8)));
+        return "{\"code\":\"00\",\"data\":{\"amount\":10000,\"amountPaid\":10000,\"amountRemaining\":0,"
+                + "\"id\":\"abc123\",\"orderCode\":123,\"status\":\"PAID\",\"transactions\":" + transactions
+                + "},\"signature\":\"" + signature + "\"}";
     }
 
     @Test void rejectsAuthenticResponseForWrongOrderOrAmount() {

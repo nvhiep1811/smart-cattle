@@ -8,8 +8,6 @@ import com.smartcattle.core_service.domain.operations.shared.OperationsPolicy;
 import com.smartcattle.core_service.domain.operations.shared.OperationsRepository;
 import com.smartcattle.core_service.domain.operations.vaccination.VaccinationDtos.RecordRequest;
 import com.smartcattle.core_service.domain.operations.vaccination.VaccinationDtos.ScheduleStatus;
-import com.smartcattle.core_service.domain.operations.vaccination.VaccinationDtos.VaccinationRecord;
-import com.smartcattle.core_service.domain.operations.vaccination.VaccinationDtos.VaccinationSchedule;
 import com.smartcattle.core_service.domain.operations.vaccination.verification.VerificationDtos.CreateSession;
 import com.smartcattle.core_service.domain.operations.vaccination.verification.VerificationDtos.EvidenceMode;
 import com.smartcattle.core_service.domain.operations.vaccination.verification.VerificationDtos.OpenSession;
@@ -24,8 +22,6 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import static com.smartcattle.core_service.domain.operations.shared.OperationsPolicy.available;
 import static com.smartcattle.core_service.domain.operations.shared.OperationsPolicy.valid;
-import static com.smartcattle.core_service.domain.operations.shared.OperationsRepository.Table.VACCINATION_RECORD;
-import static com.smartcattle.core_service.domain.operations.shared.OperationsRepository.Table.VACCINATION_SCHEDULE;
 
 @Service
 @RequiredArgsConstructor

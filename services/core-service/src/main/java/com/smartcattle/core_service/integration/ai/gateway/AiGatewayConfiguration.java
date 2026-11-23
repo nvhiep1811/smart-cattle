@@ -26,11 +26,13 @@ public class AiGatewayConfiguration {
     @Bean(destroyMethod = "close")
     SpringAiProviderModels springAiProviderModels(PlatformCredentialResolver credentials, AiGatewayProperties properties, Environment environment) {
         boolean byok = environment.getProperty("app.ai.credentials.enabled", Boolean.class, false);
-        return new SpringAiProviderModels(credentials, properties.getRoutes().values().stream().flatMap(list -> list.stream()).distinct()
+        var routes = properties.getRoutes().values().stream().flatMap(list -> list.stream()).distinct()
                 .filter(route -> {
                     if (!byok) return true;
                     try { credentials.resolve(route.provider()); return true; } catch (GatewayAttemptFailure missing) { return false; }
-                }).toList());
+                }).toList();
+        var endpoints = OpenAiEndpointOverride.endpoints(properties.getOpenaiBaseUrl());
+        return endpoints == null ? new SpringAiProviderModels(credentials, routes) : new SpringAiProviderModels(credentials, routes, endpoints);
     }
     @Bean @ConditionalOnBean(AiInvocationCoordinator.class)
     AiCredentialResolver aiCredentialResolver(PlatformCredentialResolver platform, FarmAiRepository repository,
@@ -38,8 +40,9 @@ public class AiGatewayConfiguration {
         return new AiCredentialResolver(platform, repository, coordinator, cipher);
     }
     @Bean(destroyMethod="close") @ConditionalOnBean(AiInvocationCoordinator.class)
-    AiProviderModelRegistry aiProviderModelRegistry(AiCredentialResolver credentials, SpringAiProviderModels models) {
-        return new AiProviderModelRegistry(credentials, models);
+    AiProviderModelRegistry aiProviderModelRegistry(AiCredentialResolver credentials, SpringAiProviderModels models,
+                                                    AiGatewayProperties properties) {
+        return new AiProviderModelRegistry(credentials, models, OpenAiEndpointOverride.endpoints(properties.getOpenaiBaseUrl()));
     }
     @Bean
     AiAttemptObserver aiAttemptObserver(MeterRegistry registry, AiPriceCatalogProperties pricing) {

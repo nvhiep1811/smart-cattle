@@ -11,6 +11,9 @@ import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.Call
 import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.Purpose;
 import com.smartcattle.core_service.domain.attachment.api.AttachmentContext.State;
 import com.smartcattle.core_service.domain.auth.entity.User;
+import com.smartcattle.core_service.domain.auth.api.AuthenticatedSessionOrigins;
+import com.smartcattle.core_service.domain.auth.api.AuthenticationOrigin;
+import com.smartcattle.core_service.domain.auth.api.VerifiedMailboxes;
 import com.smartcattle.core_service.domain.farm.dto.FarmDto;
 import com.smartcattle.core_service.domain.farm.entity.Farm;
 import com.smartcattle.core_service.domain.farm.entity.FarmMembership;
@@ -36,6 +39,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -65,10 +69,12 @@ class SupportFarmSqlExtractionCharacterizationTest {
     private static final UUID FARM = UUID.fromString("00000000-0000-0000-0000-000000000003");
     private static final String OPENING_SQL = "SELECT id FROM support_ticket_messages WHERE ticket_id=? AND command_scope='OPENING' AND sequence=0";
     private static final String EMAIL_SQL = """
-            SELECT u.email FROM support_tickets t JOIN users u ON u.id=t.created_by
-            WHERE t.id=? AND u.enabled=true AND u.email_verified=true
+            SELECT u.id FROM support_tickets t JOIN users u ON u.id=t.created_by
+            WHERE t.id=? AND u.enabled=true
             """;
-    private static final String FARM_FROM = " FROM farm_memberships m JOIN farms f ON f.id=m.farm_id WHERE m.user_id=? AND m.status='ACTIVE' AND f.status='ACTIVE'";
+    private static final String FARM_FROM = " FROM farm_memberships m JOIN farms f ON f.id=m.farm_id JOIN users u ON u.id=m.user_id"
+            + " WHERE m.user_id=? AND m.status='ACTIVE' AND f.status='ACTIVE' AND u.enabled=true AND u.token_version=?"
+            + " AND (m.required_after_authentication_generation IS NULL OR m.required_after_authentication_generation<?)";
     private final RecordingJdbc jdbc = new RecordingJdbc();
 
     @AfterEach void clearAuthentication() {
@@ -86,8 +92,6 @@ class SupportFarmSqlExtractionCharacterizationTest {
         assertThat(SupportTicketAttachmentService.class.getMethod("detail", Detail.class, Caller.class)
                 .getAnnotation(Transactional.class).propagation()).isEqualTo(Propagation.MANDATORY);
         assertThat(SupportTicketEmailPublisher.class.getMethod("created", UUID.class)
-                .getAnnotation(Transactional.class).propagation()).isEqualTo(Propagation.MANDATORY);
-        assertThat(SupportTicketEmailPublisher.class.getMethod("adminUpdated", UUID.class, String.class, String.class)
                 .getAnnotation(Transactional.class).propagation()).isEqualTo(Propagation.MANDATORY);
         assertThat(FarmListingService.class.getMethod("list", int.class, int.class)
                 .getAnnotation(Transactional.class).readOnly()).isTrue();
@@ -122,37 +126,31 @@ class SupportFarmSqlExtractionCharacterizationTest {
                 .satisfies(error -> assertThat(((AppException) error).getErrorCode()).isEqualTo(ErrorCode.FORBIDDEN));
     }
 
-    @Test void creationAndUpdatesPreserveEmailDedupeKeysRecipientsAndPayloads() {
-        jdbc.rows = List.of("creator@example.test");
+    @Test void creationPreservesOnlyTransactionalReceiptAndPlatformRoutingEmails() {
+        jdbc.rows = List.of(USER);
+        VerifiedMailboxes mailboxes = mock(VerifiedMailboxes.class);
+        when(mailboxes.current(USER)).thenReturn(Optional.of("creator@example.test"));
         EmailOutboxService outbox = mock(EmailOutboxService.class);
-        SupportTicketEmailPublisher service = new SupportTicketEmailPublisher(new SupportTicketRepository(jdbc, new SupportTicketPolicy(3, 5, java.time.Duration.ofHours(72), "Asia/Ho_Chi_Minh")), outbox, emailProperties("support@example.test"));
+        SupportTicketEmailPublisher service = new SupportTicketEmailPublisher(new SupportTicketRepository(jdbc, new SupportTicketPolicy(3, 5, java.time.Duration.ofHours(72), "Asia/Ho_Chi_Minh")), outbox, emailProperties("support@example.test"), mailboxes);
         service.created(TICKET);
-        service.adminUpdated(TICKET, "reply:message-id", "ADMIN_REPLY");
-        service.adminUpdated(TICKET, "status:9", "RESOLVED");
 
         ArgumentCaptor<String> keys = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<EmailTemplateRequest> requests = ArgumentCaptor.forClass(EmailTemplateRequest.class);
-        verify(outbox, times(4)).enqueue(keys.capture(), requests.capture());
+        verify(outbox, times(2)).enqueue(keys.capture(), requests.capture());
         String prefix = "support-ticket:" + TICKET;
-        assertThat(keys.getAllValues()).containsExactly(prefix + ":receipt", prefix + ":platform",
-                prefix + ":update:reply:message-id", prefix + ":update:status:9");
+        assertThat(keys.getAllValues()).containsExactly(prefix + ":receipt", prefix + ":platform");
         Map<String, String> base = Map.of("ticketId", TICKET.toString(), "ticketUrl", "https://app.example.test/support-tickets/" + TICKET);
         assertThat(requests.getAllValues()).containsExactly(
                 new EmailTemplateRequest(EmailTemplate.SUPPORT_TICKET_RECEIPT, "creator@example.test", Locale.forLanguageTag("vi"), base, Map.of(), null),
-                new EmailTemplateRequest(EmailTemplate.SUPPORT_TICKET_PLATFORM_NOTICE, "support@example.test", Locale.forLanguageTag("vi"), base, Map.of(), null),
-                new EmailTemplateRequest(EmailTemplate.SUPPORT_TICKET_UPDATE, "creator@example.test", Locale.forLanguageTag("vi"),
-                        Map.of("ticketId", TICKET.toString(), "ticketUrl", base.get("ticketUrl"), "status", "ADMIN_REPLY"), Map.of(), null),
-                new EmailTemplateRequest(EmailTemplate.SUPPORT_TICKET_UPDATE, "creator@example.test", Locale.forLanguageTag("vi"),
-                        Map.of("ticketId", TICKET.toString(), "ticketUrl", base.get("ticketUrl"), "status", "RESOLVED"), Map.of(), null));
-        assertThat(jdbc.calls).containsExactly(new QueryCall(EMAIL_SQL, List.of(TICKET)),
-                new QueryCall(EMAIL_SQL, List.of(TICKET)), new QueryCall(EMAIL_SQL, List.of(TICKET)));
+                new EmailTemplateRequest(EmailTemplate.SUPPORT_TICKET_PLATFORM_NOTICE, "support@example.test", Locale.forLanguageTag("vi"), base, Map.of(), null));
+        assertThat(jdbc.calls).containsExactly(new QueryCall(EMAIL_SQL, List.of(TICKET)));
+        verify(mailboxes).current(USER);
     }
 
     @Test void missingEligibleCreatorStillNotifiesPlatformButNeverSendsUpdate() {
         EmailOutboxService outbox = mock(EmailOutboxService.class);
-        SupportTicketEmailPublisher service = new SupportTicketEmailPublisher(new SupportTicketRepository(jdbc, new SupportTicketPolicy(3, 5, java.time.Duration.ofHours(72), "Asia/Ho_Chi_Minh")), outbox, emailProperties("support@example.test"));
+        SupportTicketEmailPublisher service = new SupportTicketEmailPublisher(new SupportTicketRepository(jdbc, new SupportTicketPolicy(3, 5, java.time.Duration.ofHours(72), "Asia/Ho_Chi_Minh")), outbox, emailProperties("support@example.test"), mock(VerifiedMailboxes.class));
         service.created(TICKET);
-        service.adminUpdated(TICKET, "status:1", "IN_PROGRESS");
         ArgumentCaptor<EmailTemplateRequest> request = ArgumentCaptor.forClass(EmailTemplateRequest.class);
         verify(outbox).enqueue(eq("support-ticket:" + TICKET + ":platform"), request.capture());
         assertThat(request.getValue().template()).isEqualTo(EmailTemplate.SUPPORT_TICKET_PLATFORM_NOTICE);
@@ -162,7 +160,7 @@ class SupportFarmSqlExtractionCharacterizationTest {
 
     @Test void blankPlatformAddressAndMissingCreatorEnqueueNothing() {
         EmailOutboxService outbox = mock(EmailOutboxService.class);
-        new SupportTicketEmailPublisher(new SupportTicketRepository(jdbc, new SupportTicketPolicy(3, 5, java.time.Duration.ofHours(72), "Asia/Ho_Chi_Minh")), outbox, emailProperties(" ")).created(TICKET);
+        new SupportTicketEmailPublisher(new SupportTicketRepository(jdbc, new SupportTicketPolicy(3, 5, java.time.Duration.ofHours(72), "Asia/Ho_Chi_Minh")), outbox, emailProperties(" "), mock(VerifiedMailboxes.class)).created(TICKET);
         verifyNoInteractions(outbox);
         assertThat(jdbc.calls).containsExactly(new QueryCall(EMAIL_SQL, List.of(TICKET)));
     }
@@ -178,15 +176,15 @@ class SupportFarmSqlExtractionCharacterizationTest {
         when(access.require(FARM, false)).thenReturn(membership(firstFarm));
         when(access.require(second, false)).thenReturn(membership(secondFarm));
 
-        var result = new FarmListingService(new FarmListingQueryRepository(jdbc), access).list(2, 3);
+        var result = new FarmListingService(new FarmListingQueryRepository(jdbc), access, origins()).list(2, 3);
 
         assertThat(result.items()).containsExactly(FarmDto.from(firstFarm), FarmDto.from(secondFarm));
         assertThat(result.page().page()).isEqualTo(2);
         assertThat(result.page().size()).isEqualTo(3);
         assertThat(result.page().totalElements()).isEqualTo(8);
         assertThat(result.page().totalPages()).isEqualTo(3);
-        assertThat(jdbc.calls).containsExactly(new QueryCall("SELECT count(*)" + FARM_FROM, List.of(USER)),
-                new QueryCall("SELECT f.id" + FARM_FROM + " ORDER BY f.created_at,f.id LIMIT ? OFFSET ?", List.of(USER, 3, 6L)));
+        assertThat(jdbc.calls).containsExactly(new QueryCall("SELECT count(*)" + FARM_FROM, List.of(USER, 0L, 7L)),
+                new QueryCall("SELECT f.id" + FARM_FROM + " ORDER BY f.created_at,f.id LIMIT ? OFFSET ?", List.of(USER, 0L, 7L, 3, 6L)));
         var ordered = inOrder(access);
         ordered.verify(access).require(FARM, false);
         ordered.verify(access).require(second, false);
@@ -194,14 +192,14 @@ class SupportFarmSqlExtractionCharacterizationTest {
 
     @Test void farmOffsetUsesLongArithmeticEvenAtMaximumPage() {
         authenticate(true);
-        var result = new FarmListingService(new FarmListingQueryRepository(jdbc), mock(TenantAccessPolicy.class)).list(Integer.MAX_VALUE, 50);
+        var result = new FarmListingService(new FarmListingQueryRepository(jdbc), mock(TenantAccessPolicy.class), origins()).list(Integer.MAX_VALUE, 50);
         assertThat(result.items()).isEmpty();
-        assertThat(jdbc.calls.get(1).parameters()).containsExactly(USER, 50, 107374182350L);
+        assertThat(jdbc.calls.get(1).parameters()).containsExactly(USER, 0L, 7L, 50, 107374182350L);
     }
 
     @Test void invalidPagePrecedesAuthenticationAndUnauthorizedUsersNeverQuery() {
         TenantAccessPolicy access = mock(TenantAccessPolicy.class);
-        FarmListingService service = new FarmListingService(new FarmListingQueryRepository(jdbc), access);
+        FarmListingService service = new FarmListingService(new FarmListingQueryRepository(jdbc), access, origins());
         assertError(() -> service.list(-1, 20), ErrorCode.INVALID_INPUT);
         assertError(() -> service.list(0, 51), ErrorCode.INVALID_INPUT);
         assertError(() -> service.list(0, 0), ErrorCode.INVALID_INPUT);
@@ -221,7 +219,27 @@ class SupportFarmSqlExtractionCharacterizationTest {
         jdbc.rows = List.of(FARM);
         TenantAccessPolicy access = mock(TenantAccessPolicy.class);
         when(access.require(FARM, false)).thenThrow(new AppException(ErrorCode.FORBIDDEN));
-        assertError(() -> new FarmListingService(new FarmListingQueryRepository(jdbc), access).list(0, 20), ErrorCode.FORBIDDEN);
+        assertError(() -> new FarmListingService(new FarmListingQueryRepository(jdbc), access, origins()).list(0, 20), ErrorCode.FORBIDDEN);
+    }
+
+    @Test void creatorWithoutMailboxProofOnlyQueuesPlatformNotice() {
+        jdbc.rows = List.of(USER);
+        EmailOutboxService outbox = mock(EmailOutboxService.class);
+        VerifiedMailboxes mailboxes = mock(VerifiedMailboxes.class);
+        when(mailboxes.current(USER)).thenReturn(Optional.empty());
+        new SupportTicketEmailPublisher(new SupportTicketRepository(jdbc,
+                new SupportTicketPolicy(3, 5, java.time.Duration.ofHours(72), "Asia/Ho_Chi_Minh")),
+                outbox, emailProperties("support@example.test"), mailboxes).created(TICKET);
+        ArgumentCaptor<EmailTemplateRequest> request = ArgumentCaptor.forClass(EmailTemplateRequest.class);
+        verify(outbox).enqueue(eq("support-ticket:" + TICKET + ":platform"), request.capture());
+        assertThat(request.getValue().recipient()).isEqualTo("support@example.test");
+        verifyNoMoreInteractions(outbox);
+    }
+
+    private static AuthenticatedSessionOrigins origins() {
+        AuthenticatedSessionOrigins origins = mock(AuthenticatedSessionOrigins.class);
+        when(origins.current()).thenReturn(new AuthenticationOrigin(USER, 0, 7));
+        return origins;
     }
 
     private static void assertError(Runnable action, ErrorCode code) {

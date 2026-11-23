@@ -5,7 +5,9 @@ import com.smartcattle.core_service.domain.operations.shared.OperationsNotFoundE
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.UUID;
 import static com.smartcattle.core_service.domain.operations.fcr.FcrPolicy.*;
 
@@ -54,31 +56,70 @@ public class FcrRepository {
                 from production_batches b cross join batch_history_cutover c where b.farm_id=? and b.id=?
                 """,(r,n)->r.getBoolean(1),from,farm,batch);
         if(known.isEmpty())throw new OperationsNotFoundException();
-        boolean changed=Boolean.TRUE.equals(jdbc.queryForObject("""
-                select exists(select 1 from cattle_batch_memberships h join cattle c on c.farm_id=h.farm_id and c.id=h.cattle_id
-                where h.farm_id=? and h.production_batch_id=? and h.effective_from<? and (h.effective_to is null or h.effective_to>?)
-                  and (h.effective_from>? or h.effective_to<? or (h.effective_to is null and (c.status<>'ACTIVE' or c.deleted_at is not null))))
-                """,Boolean.class,farm,batch,to,from,from,to));
-        var weights=jdbc.query("""
-                with members as (
-                  select distinct cattle_id from cattle_batch_memberships where farm_id=? and production_batch_id=?
-                    and effective_from<? and (effective_to is null or effective_to>?)
+        // Every animal in the lot at some point of [from,to): in-weight on the day it is counted from (the period
+        // start, or the day it joined), out-weight on the day it is counted to (the period end, or the day it was moved
+        // out), its sale weight, or its last weighing before it died or was culled. A weighing counts for its business
+        // day: farms weigh a lot in rounds through the day, never at 00:00.
+        var spans=jdbc.query("""
+                with spans as (
+                  select cattle_id,count(*) intervals,min(effective_from) joined_at,
+                         case when bool_or(effective_to is null) then null else max(effective_to) end left_at
+                  from cattle_batch_memberships
+                  where farm_id=? and production_batch_id=? and effective_from<? and (effective_to is null or effective_to>?)
+                  group by cattle_id
+                ), base as (
+                  select s.cattle_id,s.intervals,s.left_at,greatest(s.joined_at,?::timestamp) in_at,c.farm_id,c.status,
+                         c.deleted_at is not null deleted,st.sold_at,si.actual_weight_kg sale_kg,x.exited_at
+                  from spans s
+                  join cattle c on c.farm_id=? and c.id=s.cattle_id
+                  left join cattle_sale_items si on si.farm_id=c.farm_id and si.cattle_id=c.id
+                  left join sale_transactions st on st.farm_id=si.farm_id and st.id=si.sale_transaction_id
+                  left join cattle_exit_records x on x.farm_id=c.farm_id and x.cattle_id=c.id
                 )
-                select m.cattle_id,a.weight,b.weight from members m
-                left join lateral (
-                  select weight from (
-                    select weight_kg weight,1 priority from growth_records where farm_id=? and cattle_id=m.cattle_id and measured_at=?
-                    union all select initial_weight_kg,0 from cattle_intake_records where farm_id=? and cattle_id=m.cattle_id and entry_date::timestamp=?
-                  ) samples order by priority desc limit 1
-                ) a on true
-                left join lateral (
-                  select weight from (
-                    select weight_kg weight,1 priority from growth_records where farm_id=? and cattle_id=m.cattle_id and measured_at=?
-                    union all select initial_weight_kg,0 from cattle_intake_records where farm_id=? and cattle_id=m.cattle_id and entry_date::timestamp=?
-                  ) samples order by priority desc limit 1
-                ) b on true order by m.cattle_id
-                """,(r,n)->new WeightBoundary(r.getObject(1,UUID.class),from,r.getBigDecimal(2),to,r.getBigDecimal(3)),
-                farm,batch,to,from,farm,from,farm,from,farm,to,farm,to);
+                select b.cattle_id,b.intervals,b.left_at,b.in_at,b.status,b.deleted,b.sold_at,b.sale_kg,b.exited_at,
+                       coalesce(wi.weight_kg,ik.initial_weight_kg) in_kg,wt.weight_kg end_kg,wm.weight_kg moved_kg,wx.weight_kg exit_kg
+                from base b
+                left join lateral (select g.weight_kg from growth_records g where g.farm_id=b.farm_id and g.cattle_id=b.cattle_id
+                    and g.measured_at>=b.in_at::date and g.measured_at<b.in_at::date+1 order by g.measured_at limit 1) wi on true
+                left join lateral (select i.initial_weight_kg from cattle_intake_records i where i.farm_id=b.farm_id
+                    and i.cattle_id=b.cattle_id and i.entry_date=b.in_at::date limit 1) ik on true
+                left join lateral (select g.weight_kg from growth_records g where g.farm_id=b.farm_id and g.cattle_id=b.cattle_id
+                    and g.measured_at>=?::timestamp::date and g.measured_at<?::timestamp::date+1 order by g.measured_at limit 1) wt on true
+                left join lateral (select g.weight_kg from growth_records g where g.farm_id=b.farm_id and g.cattle_id=b.cattle_id
+                    and b.left_at is not null and g.measured_at>=b.left_at::date and g.measured_at<b.left_at::date+1
+                    order by g.measured_at desc limit 1) wm on true
+                left join lateral (select g.weight_kg from growth_records g where g.farm_id=b.farm_id and g.cattle_id=b.cattle_id
+                    and b.exited_at is not null and g.measured_at>=b.in_at::date and g.measured_at<=b.exited_at
+                    order by g.measured_at desc limit 1) wx on true
+                order by b.cattle_id
+                """,(r,n)->new Span(r.getObject("cattle_id",UUID.class),r.getInt("intervals"),
+                        r.getObject("left_at",LocalDateTime.class),r.getObject("in_at",LocalDateTime.class),
+                        r.getString("status"),r.getBoolean("deleted"),r.getObject("sold_at",LocalDateTime.class),
+                        r.getBigDecimal("sale_kg"),r.getObject("exited_at",LocalDateTime.class),r.getBigDecimal("in_kg"),
+                        r.getBigDecimal("end_kg"),r.getBigDecimal("moved_kg"),r.getBigDecimal("exit_kg")),
+                farm,batch,to,from,from,farm,to,to);
+        boolean changed=false;
+        var weights=new ArrayList<WeightBoundary>();
+        for(var s:spans) {
+            // Gone before the period (an older row left open): not part of it.
+            if((s.soldAt()!=null&&s.soldAt().isBefore(from))||(s.exitedAt()!=null&&s.exitedAt().isBefore(from)))continue;
+            // Left and came back inside the period, or a deleted record: the lot's gain cannot be split reliably.
+            if(s.intervals()>1||s.deleted())changed=true;
+            boolean joined=s.inAt().isAfter(from);
+            if(within(s.soldAt(),s.inAt(),to)) {
+                weights.add(new WeightBoundary(s.cattleId(),s.inAt(),s.inKg(),s.soldAt(),s.saleKg(),joined,Exit.SOLD,true));
+            } else if(within(s.exitedAt(),s.inAt(),to)) {
+                boolean weighed=s.exitKg()!=null;
+                weights.add(new WeightBoundary(s.cattleId(),s.inAt(),s.inKg(),s.exitedAt(),weighed?s.exitKg():s.inKg(),
+                        joined,Exit.EXITED,weighed));
+            } else if(s.leftAt()!=null&&s.leftAt().isBefore(to)) {
+                weights.add(new WeightBoundary(s.cattleId(),s.inAt(),s.inKg(),s.leftAt(),s.movedKg(),joined,Exit.MOVED,true));
+            } else {
+                // Still counted as in the lot but no longer active, with no sale or exit on record: inconsistent.
+                if(!"ACTIVE".equals(s.status())&&s.soldAt()==null&&s.exitedAt()==null)changed=true;
+                weights.add(new WeightBoundary(s.cattleId(),s.inAt(),s.inKg(),to,s.endKg(),joined,Exit.NONE,true));
+            }
+        }
         var feed=jdbc.query("""
                 select quantity_kg from daily_feed_logs where farm_id=? and production_batch_id=?
                   and status='ACTIVE' and fed_at>=? and fed_at<? order by fed_at,id
@@ -120,4 +161,12 @@ public class FcrRepository {
                 """,Boolean.class,from,to,farm,batch,from,to,from,to));
         return new Evidence(confirmed,known.getFirst(),changed,!missingOccurrence,weights,feed);
     }
+
+    private static boolean within(LocalDateTime at,LocalDateTime start,LocalDateTime end) {
+        return at!=null&&!at.isBefore(start)&&at.isBefore(end);
+    }
+
+    private record Span(UUID cattleId,int intervals,LocalDateTime leftAt,LocalDateTime inAt,String status,boolean deleted,
+                        LocalDateTime soldAt,BigDecimal saleKg,LocalDateTime exitedAt,BigDecimal inKg,BigDecimal endKg,
+                        BigDecimal movedKg,BigDecimal exitKg) {}
 }

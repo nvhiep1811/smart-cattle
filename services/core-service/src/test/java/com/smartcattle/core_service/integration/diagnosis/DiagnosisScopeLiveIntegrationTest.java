@@ -74,8 +74,8 @@ class DiagnosisScopeLiveIntegrationTest extends DiagnosisAssessmentTestFixture {
             });
             String acceptedKey = key();
             JsonNode first = livePreview(accepted, acceptedKey, 201).path("data");
-            assertThat(first.at("/result/inputAssessment/status").asText()).isEqualTo("ACCEPTED");
-            assertThat(first.at("/result/modelVersion").asText()).isEqualTo("1.1.0-candidate");
+            assertThat(first.at("/result/inputAssessment/status").asString()).isEqualTo("ACCEPTED");
+            assertThat(first.at("/result/modelVersion").asString()).isEqualTo("1.1.0-candidate");
             assertThat(livePreview(accepted, acceptedKey, 201).path("data")).isEqualTo(first);
             assertThat(dispatches.get()).isEqualTo(1);
             assertThat(uploads.get()).isEqualTo(1);
@@ -84,7 +84,7 @@ class DiagnosisScopeLiveIntegrationTest extends DiagnosisAssessmentTestFixture {
                 String reason = path.equals(rejected) ? "IMAGE_OUT_OF_SCOPE" : "IMAGE_SCOPE_UNCERTAIN";
                 for (int retry = 0; retry < 2; retry++) {
                     JsonNode response = livePreview(path, requestKey, 422);
-                    assertThat(response.path("code").asText()).isEqualTo(reason);
+                    assertThat(response.path("code").asString()).isEqualTo(reason);
                     assertThat(response.path("data").isNull()).isTrue();
                 }
             }

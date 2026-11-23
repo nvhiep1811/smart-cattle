@@ -1,8 +1,6 @@
 package com.smartcattle.core_service.domain.agent.dialogue;
 
-import com.smartcattle.core_service.domain.business_tool.api.ProposalDrafts;
 
-import com.smartcattle.core_service.domain.business_tool.api.BusinessActionPayloads;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
@@ -35,15 +33,18 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
 import java.util.Objects;
+import com.smartcattle.core_service.common.i18n.UiLocale;
+import org.springframework.context.MessageSource;
 
 @Service
 @RequiredArgsConstructor
 public class AgentActionDraftPersistence {
-    private static final String UNAVAILABLE_MESSAGE = "Tạm thời chưa thể tạo đề xuất. Vui lòng thử lại.";
+    private final MessageSource messages;
 
     private final AgentActionProposalService proposals;
     private final AgentConversationRepository conversations;
     private final AiUsageService usage;
+    private final AgentDraftContextService draftContexts;
     private final DelegatedProposalService delegations;
     private final DelegatedProposalAuthorization delegatedAuthority;
     private final BusinessToolCatalog catalog;
@@ -54,12 +55,20 @@ public class AgentActionDraftPersistence {
     public DelegatedProposalDtos.DraftResponse completeDelegated(AiAdmissionHandle handle, UUID farmId, UUID actorId,
             UUID conversationId, String content, DraftDecision decision, Admission admission, RequesterSnapshot requester,
             Runnable currentInvocation) {
+        return completeDelegated(handle, farmId, actorId, conversationId, content, decision, admission, requester,
+                currentInvocation, null);
+    }
+
+    DelegatedProposalDtos.DraftResponse completeDelegated(AiAdmissionHandle handle, UUID farmId, UUID actorId,
+            UUID conversationId, String content, DraftDecision decision, Admission admission, RequesterSnapshot requester,
+            Runnable currentInvocation, AgentDraftContext draftContext) {
         Objects.requireNonNull(admission).requireFor(farmId, actorId, conversationId);
         if (!farmId.equals(handle.farmId()) || !actorId.equals(handle.actorId()) || !farmId.equals(requester.farmId())
                 || !actorId.equals(requester.userId()) || !conversationId.equals(requester.conversationId())) throw new AppException(ErrorCode.FORBIDDEN);
         return usage.complete(handle, () -> delegatedAuthority.lock(requester, null), () -> {
             delegatedAuthority.requireSubmissionIdentity(requester); currentInvocation.run();
             UUID assistant = conversations.saveDraftExchange(farmId, actorId, conversationId, content, decision.message());
+            if (draftContext != null) draftContexts.recordOutcome(draftContext, decision.kind(), 2);
             View proposal = null;
             if (decision.kind() == Kind.PROPOSAL) {
                 String tool = decision.action() == null ? "care_schedule.create" : decision.toolName();
@@ -94,6 +103,12 @@ public class AgentActionDraftPersistence {
 
     public DraftResponse complete(AiAdmissionHandle handle, UUID farmId, UUID actorId, UUID conversationId,
                                  String content, DraftDecision decision, Admission admission, AiInvocationContext invocation) {
+        return complete(handle, farmId, actorId, conversationId, content, decision, admission, invocation, null);
+    }
+
+    DraftResponse complete(AiAdmissionHandle handle, UUID farmId, UUID actorId, UUID conversationId,
+                           String content, DraftDecision decision, Admission admission,
+                           AiInvocationContext invocation, AgentDraftContext draftContext) {
         Objects.requireNonNull(admission).requireFor(farmId, actorId, conversationId);
         if (!farmId.equals(handle.farmId()) || !actorId.equals(handle.actorId()) || invocation == null
                 || !farmId.equals(invocation.farmId()) || !actorId.equals(invocation.actorId())) {
@@ -101,14 +116,16 @@ public class AgentActionDraftPersistence {
         }
         return usage.complete(handle, () -> invocations.lockForCompletion(invocation), () -> {
             invocations.fenceCompletion(invocation);
-            return persist(farmId, actorId, conversationId, content, decision, admission);
+            return persist(farmId, actorId, conversationId, content, decision, admission, draftContext);
         });
     }
 
     private AiCompletion<DraftResponse> persist(UUID farmId, UUID actorId, UUID conversationId,
-                                                String content, DraftDecision decision, Admission admission) {
+                                                String content, DraftDecision decision, Admission admission,
+                                                AgentDraftContext draftContext) {
         if (!actorId.equals(proposals.actor(farmId))) throw new AgentConversationNotFoundException();
         UUID assistantId = conversations.saveDraftExchange(farmId, actorId, conversationId, content, decision.message());
+        if (draftContext != null) draftContexts.recordOutcome(draftContext, decision.kind(), 2);
         ProposalResponse proposal = null;
         if (decision.kind() == Kind.PROPOSAL) {
             proposal = decision.action() == null
@@ -148,6 +165,7 @@ public class AgentActionDraftPersistence {
     @Transactional
     public void persistFailureExchange(UUID farmId, UUID actorId, UUID conversationId, String content) {
         if (!actorId.equals(proposals.actor(farmId))) throw new AgentConversationNotFoundException();
-        conversations.saveDraftExchange(farmId, actorId, conversationId, content, UNAVAILABLE_MESSAGE);
+        conversations.saveDraftExchange(farmId, actorId, conversationId, content,
+                messages.getMessage("agent.draft.failure", null, UiLocale.current()));
     }
 }

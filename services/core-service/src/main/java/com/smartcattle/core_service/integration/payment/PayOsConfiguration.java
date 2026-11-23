@@ -26,7 +26,7 @@ public class PayOsConfiguration {
     @Bean
     @ConditionalOnProperty(name = "app.payos.enabled", havingValue = "true")
     public PayOsPaymentGateway payOsPaymentGateway(HttpPayOsClient client, PayOsProperties properties) {
-        return new PayOsPaymentGateway(properties.channel(), client, client);
+        return new PayOsPaymentGateway(properties.channel(), client, client, client);
     }
 
     @Bean(destroyMethod = "close")

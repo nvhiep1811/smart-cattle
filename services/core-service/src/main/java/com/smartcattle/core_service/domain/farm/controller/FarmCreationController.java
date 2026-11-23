@@ -23,7 +23,7 @@ public class FarmCreationController {
     @PostMapping("/farms")
     @RateLimit(limit = 5, durationSeconds = 60, actorScoped = true,
             keyPrefix = "rate_limit:farm-create:", limitProperty = "app.farm-creation.requests-per-minute")
-    public ResponseEntity<ApiResponse<Created>> create(@RequestHeader("X-Farm-Id") UUID authorizingFarm,
+    public ResponseEntity<ApiResponse<Created>> create(@RequestHeader(value = "X-Farm-Id", required = false) UUID authorizingFarm,
             @RequestHeader("Idempotency-Key") String key, @Valid @RequestBody Request request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success("SUCCESS", "Farm created",
                 service.create(authorizingFarm, key, request)));

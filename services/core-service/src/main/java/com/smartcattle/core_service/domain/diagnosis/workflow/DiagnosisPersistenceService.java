@@ -7,6 +7,7 @@ import com.smartcattle.core_service.domain.diagnosis.cleanup.DiagnosisImageClean
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
+import com.smartcattle.core_service.domain.farm.api.MembershipSessionAccess;
 import com.smartcattle.core_service.domain.subscription.usage.AiAdmissionHandle;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiCompletion;
 import com.smartcattle.core_service.domain.subscription.usage.AiUsageDtos.AiMeter;
@@ -30,6 +31,7 @@ public class DiagnosisPersistenceService {
     private final DiagnosisImageCleanupRepository cleanupTasks;
     private final AiUsageService usage;
     private final Clock aiUsageClock;
+    private final MembershipSessionAccess membershipSessions;
 
     /** SQL-only boundary joining READY and monthly usage, never storage I/O. */
     public DiagnosisDtos.PreviewResponse finalizeMeteredPreview(AiAdmissionHandle handle, UUID previewId, Instant now) {
@@ -66,6 +68,14 @@ public class DiagnosisPersistenceService {
     @Transactional
     public DiagnosisDtos.DiagnosisRecordResponse finalizeSave(UUID farm, UUID actor, UUID previewId,
                                                               UUID attemptToken, String permanentKey, Instant now) {
+        return finalizeSave(farm, actor, previewId, attemptToken, permanentKey, now, false);
+    }
+
+    /** held: the record is kept out of the cow's history until the owner accepts it. */
+    @Transactional
+    public DiagnosisDtos.DiagnosisRecordResponse finalizeSave(UUID farm, UUID actor, UUID previewId,
+                                                              UUID attemptToken, String permanentKey, Instant now,
+                                                              boolean held) {
         if (farm == null || actor == null) throw new AppException(ErrorCode.FORBIDDEN);
         // Same farm-first order as tenant commands/account administration. SHARE also blocks
         // non-key status updates; KEY SHARE would not protect enabled/membership status.
@@ -77,6 +87,7 @@ public class DiagnosisPersistenceService {
         // Fresh SQL after all lock waits, not an in-flight principal or cached JPA membership.
         boolean allowed = queries.hasActiveMembership(farm, actor);
         if (!allowed) throw new AppException(ErrorCode.FORBIDDEN);
+        membershipSessions.require(farm, actor);
         DiagnosisPreview preview = previews.findForUpdate(farm, actor, previewId)
             .orElseThrow(() -> new AppException(ErrorCode.FORBIDDEN, "Diagnosis preview is not accessible"));
         if (preview.state() == DiagnosisPreview.State.SAVED) {
@@ -90,7 +101,9 @@ public class DiagnosisPersistenceService {
         // A caller timestamp can predate any of the authority/preview/cattle lock waits.
         Instant finalizedAt = aiUsageClock.instant();
         DiagnosisPreview saved = preview.complete(attemptToken, finalizedAt);
-        DiagnosisRecord record = records.insert(farm, saved, permanentKey, saved.createdAt(), finalizedAt);
+        DiagnosisRecord record = held
+            ? records.insert(farm, saved, permanentKey, saved.createdAt(), finalizedAt, "PENDING")
+            : records.insert(farm, saved, permanentKey, saved.createdAt(), finalizedAt);
         cleanupTasks.enqueueAfterSuccessfulSave(preview.imageObjectKey(), finalizedAt);
         if (!previews.compareAndSet(preview, saved)) {
             throw new AppException(ErrorCode.CONFLICT, "Diagnosis preview changed; retry the save");

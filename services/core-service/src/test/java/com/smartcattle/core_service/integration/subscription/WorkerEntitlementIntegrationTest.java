@@ -189,12 +189,25 @@ class WorkerEntitlementIntegrationTest {
 
     @Test void reactivatingValidDisabledReservationRequiresCapacity() throws Exception {
         Actor a = owner(); policy(a, 1L); Worker first = createWorker(a);
-        assertThat(status(a, first, false).getStatus()).isEqualTo(200);
+        // Historical disabled membership with a still-valid reservation. Public disable now revokes that invitation.
+        jdbc.update("UPDATE farm_memberships SET status='DISABLED',version=version+1 WHERE id=?", first.membership());
         policy(a, 0L);
         assertThat(status(a, first, true).getStatus()).isEqualTo(409);
         policy(a, 1L);
         assertThat(status(a, first, true).getStatus()).isEqualTo(200);
         assertThat(usage.count(a.farm(), Instant.now()).workerSeats()).isEqualTo(1);
+    }
+
+    @Test void publicDisableReleasesTheReservationAndEnableCannotReviveTheOldActivationToken() throws Exception {
+        Actor a = owner(); policy(a, 1L); Worker first = createWorker(a);
+        assertThat(status(a, first, false).getStatus()).isEqualTo(200);
+        assertThat(usage.count(a.farm(), Instant.now()).workerSeats()).isZero();
+        policy(a, 0L);
+        assertThat(status(a, first, true).getStatus()).isEqualTo(200); // No activated account or valid reservation adds a seat.
+        assertThat(accept(first.token()).getStatus()).isEqualTo(400);
+        assertThat(resend(a, first).getStatus()).isEqualTo(409);
+        assertThat(usage.count(a.farm(), Instant.now()).workerSeats()).isZero();
+        assertThat(jdbc.queryForObject("SELECT enabled FROM users WHERE id=?", Boolean.class, first.user())).isFalse();
     }
 
     @Test void acceptanceChecksExpiryAfterWaitingForUserLock() throws Exception {

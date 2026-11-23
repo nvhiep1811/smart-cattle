@@ -1,12 +1,12 @@
 package com.smartcattle.core_service.domain.subscription.service;
 
 import com.smartcattle.core_service.domain.subscription.repository.SubscriptionCancellationActivationRepository;
-import com.smartcattle.core_service.domain.subscription.repository.SubscriptionCancellationActivationRepository.Active;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.subscription.repository.SubscriptionCancellationRepository;
 import com.smartcattle.core_service.domain.subscription.repository.SubscriptionCancellationRepository.Due;
 import com.smartcattle.core_service.domain.subscription.repository.SubscriptionOrderRepository;
+import com.smartcattle.core_service.domain.subscription.repository.OwnerFreeAllocationRepository;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.UUID;
@@ -26,6 +26,7 @@ public class SubscriptionCancellationActivationService {
     private final SubscriptionOrderRepository orders;
     private final PlatformTransactionManager transactions;
     private final SubscriptionLifecycleEmailPublisher emails;
+    private final OwnerFreeAllocationRepository allocations;
 
     public void activateDue() {
         Instant cutoff = Instant.now();
@@ -62,11 +63,13 @@ public class SubscriptionCancellationActivationService {
         orders.expireLocalOrders(candidate.farmId(), now);
         if (cancellations.hasUnresolvedCheckout(candidate.farmId()) || cancellations.hasPendingPayment(candidate.farmId())
                 || !cancellations.scheduledChanges(candidate.farmId()).isEmpty()) return;
-        UUID defaultPlan = queries.lockDefaultPlans().stream().findFirst()
-                .orElseThrow(() -> new AppException(ErrorCode.SERVICE_UNAVAILABLE, "Default plan is unavailable"));
+        boolean defaultAvailable = !allocations.policyActive() || allocations.hasDefaultProof(candidate.farmId());
+        UUID defaultPlan = defaultAvailable ? queries.lockDefaultPlans().stream().findFirst()
+                .orElseThrow(() -> new AppException(ErrorCode.SERVICE_UNAVAILABLE, "Default plan is unavailable"))
+                : null;
         queries.expire(active.id());
-        queries.insertDefault(UUID.randomUUID(), candidate.farmId(), defaultPlan, Timestamp.from(cancellation.effectiveAt()));
-        cancellations.resolve(candidate.id(), "APPLIED", "DEFAULT_ENROLLED", now);
+        if (defaultAvailable) queries.insertDefault(UUID.randomUUID(), candidate.farmId(), defaultPlan, Timestamp.from(cancellation.effectiveAt()));
+        cancellations.resolve(candidate.id(), "APPLIED", defaultAvailable ? "DEFAULT_ENROLLED" : "SUBSCRIPTION_ENDED", now);
         emails.cancellationResolved(candidate.farmId(), candidate.id(), "APPLIED", cancellation.effectiveAt());
     }
 }

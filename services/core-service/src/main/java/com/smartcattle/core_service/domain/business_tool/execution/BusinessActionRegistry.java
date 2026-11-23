@@ -9,10 +9,8 @@ import com.smartcattle.core_service.domain.business_tool.execution.SalePlanActio
 import com.smartcattle.core_service.domain.business_tool.execution.ScheduleActionTools;
 
 import com.smartcattle.core_service.domain.business_tool.api.BusinessActionCommand;
-import com.smartcattle.core_service.domain.business_tool.api.BusinessActionPayloads;
 import com.smartcattle.core_service.domain.business_tool.api.CattleActionPayloads;
 import com.smartcattle.core_service.domain.business_tool.proposal.ActionPayloadCodec;
-import com.smartcattle.core_service.domain.business_tool.proposal.ProposalRepository;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;

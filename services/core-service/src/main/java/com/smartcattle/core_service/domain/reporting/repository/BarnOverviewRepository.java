@@ -42,12 +42,14 @@ public class BarnOverviewRepository {
                 r.getLong("occupancy"), CatalogRepository.layout(r)), farm);
     }
 
-    /** Active cattle with a MODERATE or SEVERE record in [from, to), worst first, then by code. */
+    /** Active cattle with a MODERATE or SEVERE record in [from, to), worst first, then by code; only reports of a case still open count. */
     public List<AttentionRow> attention(UUID farm, LocalDateTime from, LocalDateTime to) {
         return jdbc.query("""
                 SELECT c.id,c.code,c.barn_id,c.slot_no,bool_or(h.severity='SEVERE') severe
                 FROM health_records h JOIN cattle c ON c.farm_id=h.farm_id AND c.id=h.cattle_id
-                WHERE h.farm_id=? AND h.observed_at>=? AND h.observed_at<? AND h.severity IN ('MODERATE','SEVERE') AND %s
+                WHERE h.farm_id=? AND h.record_status='ACTIVE' AND h.observed_at>=? AND h.observed_at<?
+                  AND h.severity IN ('MODERATE','SEVERE') AND %s
+                  AND EXISTS (SELECT 1 FROM health_cases v WHERE v.farm_id=h.farm_id AND v.id=h.case_id AND v.status<>'CLOSED')
                 GROUP BY c.id,c.code,c.barn_id,c.slot_no ORDER BY bool_or(h.severity='SEVERE') DESC,c.code
                 """.formatted(ACTIVE_CATTLE), (r, n) -> new AttentionRow(r.getObject("barn_id", UUID.class),
                 new AttentionCattle(r.getObject("id", UUID.class), r.getString("code"),
@@ -59,7 +61,9 @@ public class BarnOverviewRepository {
         jdbc.query("""
                 SELECT c.barn_id,count(*) total,count(*) FILTER (WHERE h.severity='SEVERE') severe
                 FROM health_records h JOIN cattle c ON c.farm_id=h.farm_id AND c.id=h.cattle_id
-                WHERE h.farm_id=? AND h.observed_at>=? AND h.observed_at<? AND c.barn_id IS NOT NULL AND %s
+                WHERE h.farm_id=? AND h.record_status='ACTIVE' AND h.observed_at>=? AND h.observed_at<?
+                  AND c.barn_id IS NOT NULL AND %s
+                  AND EXISTS (SELECT 1 FROM health_cases v WHERE v.farm_id=h.farm_id AND v.id=h.case_id AND v.status<>'CLOSED')
                 GROUP BY c.barn_id
                 """.formatted(ACTIVE_CATTLE), r -> {
             out.put(r.getObject("barn_id", UUID.class), new Cases(r.getLong("total"), r.getLong("severe")));
