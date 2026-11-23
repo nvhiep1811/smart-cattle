@@ -29,9 +29,11 @@ public class SaleChronologyPolicy {
         Objects.requireNonNull(at);
         return new Checks(chronology.lockSnapshots(farm, cattleIds.stream().distinct().sorted().toList()), at);
     }
-    public void closeAt(UUID farm,UUID cattle,LocalDateTime at) {
-        int changed=chronology.closeCurrentMembership(farm,cattle,at);
-        available(changed==1,"Current batch history changed before confirmation");
+    /** Ends the cow's current lot history at the event; returns the lot it was in (null without one). */
+    public UUID closeAt(UUID farm,UUID cattle,LocalDateTime at) {
+        var closed=chronology.closeCurrentMembership(farm,cattle,at);
+        available(closed!=null,"Current batch history changed before confirmation");
+        return closed.lot();
     }
     public static final class Checks {
         private final Map<UUID, ChronologySnapshot> snapshots;

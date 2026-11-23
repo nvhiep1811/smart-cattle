@@ -362,8 +362,10 @@ public class AgentConversationRepository {
                                          Object presentationVersionRaw, String suggestedActionRaw) {
         Integer presentationVersion = presentationVersionRaw instanceof Number n ? n.intValue() : null;
         SuggestedAction suggestedAction = decodeSuggestedAction(suggestedActionRaw);
+        Boolean answered = presentationVersion != null && presentationVersion == AgentReadPresentation.COMPOSED_VERSION
+                ? Boolean.TRUE : null;
         return new StoredMessage(new Message(id, role, content, toolName, decode(toolResult),
-                decodeKind(replyKind), decodeSources(sourceRefs), createdAt, suggestedAction),
+                decodeKind(replyKind), decodeSources(sourceRefs), createdAt, suggestedAction, answered),
                 replyLocale, presentationVersion);
     }
 

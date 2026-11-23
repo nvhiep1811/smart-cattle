@@ -177,6 +177,11 @@ public class DiagnosisService {
     }
 
     public DiagnosisDtos.DiagnosisRecordResponse save(UUID farm, UUID previewId) {
+        return save(farm, previewId, false);
+    }
+
+    /** held: the scan waits for the owner's review before it is in the cow's record (DiagnosisReviews). */
+    public DiagnosisDtos.DiagnosisRecordResponse save(UUID farm, UUID previewId, boolean held) {
         UUID actor = authorize(farm);
         DiagnosisPreview current = previews.find(farm, actor, previewId)
             .orElseThrow(() -> new AppException(ErrorCode.FORBIDDEN, "Diagnosis preview is not accessible"));
@@ -216,7 +221,7 @@ public class DiagnosisService {
         }
 
         try {
-            return persistence.finalizeSave(farm, actor, saving.id(), attempt, permanentKey, Instant.now());
+            return persistence.finalizeSave(farm, actor, saving.id(), attempt, permanentKey, Instant.now(), held);
         } catch (DiagnosisPreviewException ex) {
             // A promoted object may already be referenced; leave SAVING for reconciliation on an uncertain outcome.
             throw mapPreview(ex);

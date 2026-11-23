@@ -282,7 +282,7 @@
         ],
         "operationId": "createHealthRecord",
         "summary": "Create HealthRecord",
-        "description": "Active farm member. Cattle must be active; references must belong to this farm and the same cattle when applicable.",
+        "description": "Active farm member. Cattle must be active; references must belong to this farm and the same cattle when applicable. With signs (the field app, even an empty list) the server triages them with the temperature. A check (no sign, no note, no fever) is kept as a reading: it joins the cow's open case, and opens or reopens none.",
         "parameters": [
           {
             "$ref": "./openapi-core-v1.yaml#/components/parameters/IdempotencyKey"
@@ -325,6 +325,27 @@
             "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
           }
         }
+      }
+    },
+    "/health-records/{id}/photos": {
+      "parameters": [
+        {"$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"},
+        {"name": "id", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+      ],
+      "get": {
+        "operationId": "listHealthRecordPhotos",
+        "tags": ["Health"],
+        "summary": "Photos of a health report, in the order they were bound",
+        "description": "The report's writer and the farm's owners; others 404. Each file has a downloadPath (access is checked again on download).",
+        "responses": {"200": {"description": "Bound photos (FileSummary of the attachment module)"}}
+      },
+      "post": {
+        "operationId": "bindHealthRecordPhotos",
+        "tags": ["Health"],
+        "summary": "The report's writer binds scanned photos to it",
+        "description": "Upload each photo first with POST /attachments/uploads (purpose HEALTH_RECORD_EVIDENCE, parentId the record id, JPEG/PNG) and wait until it is READY. Only the writer, within 24 hours of the report (409 after); up to 5 per call, 10 in all; each call adds to the photos before. Returns all bound photos.",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["attachmentIds"], "properties": {"attachmentIds": {"type": "array", "minItems": 1, "maxItems": 5, "items": {"type": "string", "format": "uuid"}}}}}}},
+        "responses": {"200": {"description": "All photos bound to the report"}}
       }
     },
     "/health-records/{id}": {
@@ -1235,13 +1256,33 @@
                 "type": "null"
               }
             ]
+          },
+          "signs": {
+            "description": "Picked sign codes (GET /health-signs, openapi-health-cases-v1.yaml). With signs the server triages the report and sets severity itself: PULL out now = SEVERE, WATCH = MODERATE, NOTE = MILD. severity is required only without signs.",
+            "anyOf": [
+              {"type": "array", "maxItems": 12, "items": {"type": "string"}},
+              {"type": "null"}
+            ]
+          },
+          "separation": {
+            "description": "The reporter separated the cow at once; only when the signs pull it out (else 400). MOVED moves it into toBarnId, an isolation barn with room (400 other barn, 409 full); the cow keeps its lot. IN_PLACE: tied or penned apart where it stands.",
+            "anyOf": [
+              {
+                "type": "object",
+                "required": ["mode"],
+                "properties": {
+                  "mode": {"type": "string", "enum": ["MOVED", "IN_PLACE"]},
+                  "toBarnId": {"anyOf": [{"type": "string", "format": "uuid"}, {"type": "null"}]}
+                }
+              },
+              {"type": "null"}
+            ]
           }
         },
         "required": [
           "cattleId",
           "observedAt",
-          "symptoms",
-          "severity"
+          "symptoms"
         ]
       },
       "HealthRecord": {

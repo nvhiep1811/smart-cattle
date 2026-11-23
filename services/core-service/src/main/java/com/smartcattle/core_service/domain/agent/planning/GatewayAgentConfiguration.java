@@ -16,6 +16,10 @@ public class GatewayAgentConfiguration {
         return new GatewayIntentPlanner(gateway, decoder, clock.getIfAvailable());
     }
     @Bean
+    AgentReadAnswerComposer agentReadAnswerComposer(AiGateway gateway) {
+        return new AgentReadAnswerComposer(gateway);
+    }
+    @Bean
     AgentActionDraftPlanner gatewayActionDraftPlanner(AiGateway gateway, GeminiActionDraftDecoder decoder) {
         return new GatewayActionDraftPlanner(gateway, decoder);
     }

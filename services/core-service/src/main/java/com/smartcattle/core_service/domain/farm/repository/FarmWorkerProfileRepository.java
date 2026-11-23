@@ -169,6 +169,9 @@ public class FarmWorkerProfileRepository {
                 SELECT id,version FROM work_tasks
                 WHERE farm_id=? AND assigned_membership_id=? AND source_type='STANDALONE'
                   AND status IN ('PLANNED','IN_PROGRESS')
+                  -- Work already handed in stays with its review; the owner decides it as it is.
+                  AND NOT EXISTS (SELECT 1 FROM work_task_specs s WHERE s.farm_id=work_tasks.farm_id
+                      AND s.work_task_id=work_tasks.id AND s.review_state='SUBMITTED')
                 ORDER BY scheduled_at,id
                 """, (rs, n) -> Map.entry(rs.getObject(1, UUID.class), rs.getLong(2)), farmId, membershipId);
     }

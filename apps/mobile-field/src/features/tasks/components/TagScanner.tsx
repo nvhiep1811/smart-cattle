@@ -1,0 +1,260 @@
+import { useLingui } from '@lingui/react/macro';
+import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
+import { StatusBar } from 'expo-status-bar';
+import { ChevronRight, X } from 'lucide-react-native';
+import { useRef, useState } from 'react';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { PrimaryButton } from '@/components/ui';
+import { MAX_SCALE, useDesign } from '@/theme/responsive';
+import { findTags, matchTag, readTagCode } from '../utils/intakeRun';
+
+/**
+ * Quét thẻ tai: the camera reads the QR code or barcode printed on an ear tag. With the task's codes it opens that cow
+ * (a tag not one of them is said so, and the scanner keeps looking); without them it reads the number off a tag a cow
+ * arrived with (anything that is not a tag number is said so). A tag too dirty to read is typed instead: a few digits
+ * ("123") list the task's tags ending with them, one tap opens that cow (shared by Kiểm tra đàn, Nhập bò, cân xuất bán).
+ */
+export function TagScanner({
+  open,
+  codes,
+  onFound,
+  onClose,
+}: {
+  open: boolean;
+  /** The intake's codes to open one of; none: read any tag number. */
+  codes?: string[];
+  onFound: (code: string) => void;
+  onClose: () => void;
+}) {
+  const { t } = useLingui();
+  const { u } = useDesign();
+  const insets = useSafeAreaInsets();
+  const [permission, requestPermission] = useCameraPermissions();
+  const [miss, setMiss] = useState<string | null>(null);
+  const [typed, setTyped] = useState('');
+  // One read is acted on: the camera keeps reporting the same tag while it is in view.
+  const seen = useRef<string | null>(null);
+  // Typed: the task's tags it names, or (no task codes) the tag number itself.
+  const hits = codes ? findTags(typed, codes) : [];
+  const own = codes ? null : readTagCode(typed);
+  const choose = (code: string) => {
+    setTyped('');
+    onFound(code);
+    onClose();
+  };
+
+  const read = ({ data }: BarcodeScanningResult) => {
+    if (!data || data === seen.current) return;
+    seen.current = data;
+    const code = codes ? matchTag(data, codes) : readTagCode(data);
+    if (code) {
+      setMiss(null);
+      onFound(code);
+      onClose();
+    } else setMiss(data.trim());
+  };
+
+  const text = (size: number, weight: '600' | '700' | '800' = '600') => ({
+    color: '#fff',
+    fontSize: u(size),
+    fontWeight: weight,
+  });
+
+  return (
+    <Modal
+      visible={open}
+      animationType="slide"
+      onRequestClose={onClose}
+      onShow={() => {
+        seen.current = null;
+        setMiss(null);
+        setTyped('');
+      }}
+      presentationStyle="fullScreen"
+    >
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={{ flex: 1, backgroundColor: '#000', justifyContent: 'flex-end' }}
+      >
+        <StatusBar style="light" />
+        {permission?.granted ? (
+          <CameraView
+            style={{ position: 'absolute', inset: 0 }}
+            barcodeScannerSettings={{
+              barcodeTypes: [
+                'qr',
+                'datamatrix',
+                'code128',
+                'code39',
+                'code93',
+                'ean13',
+                'ean8',
+                'itf14',
+                'codabar',
+              ],
+            }}
+            onBarcodeScanned={open ? read : undefined}
+          />
+        ) : (
+          <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: u(28), gap: u(16) }}>
+            <Text maxFontSizeMultiplier={MAX_SCALE} style={[text(17), { textAlign: 'center' }]}>
+              {t`Cần quyền camera để quét thẻ tai.`}
+            </Text>
+            {permission?.canAskAgain !== false && (
+              <PrimaryButton
+                label={t`Cho phép dùng camera`}
+                onPress={() => void requestPermission()}
+              />
+            )}
+          </View>
+        )}
+
+        <View
+          style={{
+            position: 'absolute',
+            top: insets.top + u(8),
+            left: u(16),
+            right: u(16),
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: u(12),
+          }}
+        >
+          <Text maxFontSizeMultiplier={MAX_SCALE} style={[text(18, '800'), { flex: 1 }]}>
+            {t`Quét thẻ tai`}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t`Đóng camera`}
+            onPress={onClose}
+            hitSlop={10}
+            style={{
+              width: u(40),
+              height: u(40),
+              borderRadius: u(20),
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: 'rgba(0,0,0,0.45)',
+            }}
+          >
+            <X size={u(22)} color="#fff" />
+          </Pressable>
+        </View>
+
+        {/* The tag's code goes inside the frame. */}
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            left: u(48),
+            right: u(48),
+            top: '34%',
+            height: u(150),
+            borderRadius: u(18),
+            borderWidth: 2,
+            borderColor: miss ? '#fda4af' : 'rgba(255,255,255,0.9)',
+          }}
+        />
+
+        <View
+          style={{
+            paddingTop: u(16),
+            paddingBottom: insets.bottom + u(20),
+            paddingHorizontal: u(20),
+            gap: u(10),
+            backgroundColor: 'rgba(0,0,0,0.55)',
+          }}
+        >
+          <View style={{ alignItems: 'center', gap: u(4) }}>
+            <Text
+              maxFontSizeMultiplier={MAX_SCALE}
+              style={[text(15, '700'), { textAlign: 'center' }]}
+            >
+              {miss ? t`Thẻ ${miss} không có trong phiếu này` : t`Đưa mã trên thẻ tai vào khung`}
+            </Text>
+            <Text
+              maxFontSizeMultiplier={MAX_SCALE}
+              style={[text(13), { opacity: 0.8, textAlign: 'center' }]}
+            >
+              {t`Đọc mã QR hoặc mã vạch in trên thẻ`}
+            </Text>
+          </View>
+
+          {/* A tag too dirty to read: type its number. */}
+          <TextInput
+            value={typed}
+            onChangeText={setTyped}
+            placeholder={codes ? t`Thẻ mờ? Gõ số thẻ, ví dụ 123` : t`Thẻ mờ? Gõ mã thẻ`}
+            placeholderTextColor="rgba(255,255,255,0.6)"
+            autoCapitalize="characters"
+            autoCorrect={false}
+            returnKeyType="go"
+            accessibilityLabel={t`Gõ số thẻ tai`}
+            maxFontSizeMultiplier={MAX_SCALE}
+            onSubmitEditing={() => {
+              if (hits.length === 1) choose(hits[0]);
+              else if (own) choose(own);
+            }}
+            style={{
+              height: u(48),
+              borderRadius: u(12),
+              paddingHorizontal: u(14),
+              backgroundColor: 'rgba(255,255,255,0.16)',
+              color: '#fff',
+              fontSize: u(17),
+            }}
+          />
+          {typed.trim() !== '' ? (
+            hits.length > 0 || own ? (
+              <View style={{ borderRadius: u(12), overflow: 'hidden', backgroundColor: '#fff' }}>
+                {(own ? [own] : hits).map((code, i) => (
+                  <Pressable
+                    key={code}
+                    accessibilityRole="button"
+                    accessibilityLabel={own ? t`Dùng mã ${code}` : t`Mở bò ${code}`}
+                    onPress={() => choose(code)}
+                    style={({ pressed }) => ({
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      minHeight: u(46),
+                      paddingHorizontal: u(14),
+                      borderTopWidth: i === 0 ? 0 : 1,
+                      borderTopColor: '#e5e7eb',
+                      backgroundColor: pressed ? '#f3f4f6' : '#fff',
+                    })}
+                  >
+                    <Text
+                      maxFontSizeMultiplier={MAX_SCALE}
+                      style={{ flex: 1, fontSize: u(17), fontWeight: '600', color: '#111' }}
+                    >
+                      {own ? t`Dùng mã ${code}` : code}
+                    </Text>
+                    <ChevronRight size={u(18)} color="#9ca3af" />
+                  </Pressable>
+                ))}
+              </View>
+            ) : (
+              <Text
+                maxFontSizeMultiplier={MAX_SCALE}
+                style={[text(13), { color: '#fda4af', textAlign: 'center' }]}
+              >
+                {codes
+                  ? t`Không có thẻ nào khớp ${typed.trim()}`
+                  : t`Mã thẻ chỉ gồm chữ, số và dấu -`}
+              </Text>
+            )
+          ) : null}
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}

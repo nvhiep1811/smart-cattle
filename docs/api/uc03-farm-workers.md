@@ -74,3 +74,15 @@ Không cho sửa email/mật khẩu của nhân viên từ màn hình chủ tr�
 và hồ sơ làm việc cục bộ; PATCH có displayName bị từ chối. Account có sẵn nhận lời mời riêng
 qua EMAIL hoặc CODE khi tính năng được bật; không dùng màn hình đặt mật khẩu mới.
 Xem [OpenAPI](openapi-farm-workers-v1.yaml) và [consent](openapi-account-farm-onboarding-v1.yaml).
+
+## Giờ làm của trại (1.2, V127)
+
+`GET /farms/{farmId}/work-schedule` cho mọi thành viên đang hoạt động; `PUT` chỉ chủ trại
+(rate limit 10 lần/phút, theo IP và theo người). Một ca trong ngày theo giờ địa phương của
+trại (`startsAt` < `endsAt`, không qua nửa đêm) và tối đa 4 khoảng nghỉ nằm hẳn bên trong ca,
+không chạm hay chồng nhau; chỉ nhận giờ tròn phút. `PUT` thay toàn bộ: khoảng nghỉ không gửi
+lên sẽ bị xoá; kết quả trả khoảng nghỉ theo thứ tự giờ, kèm `updatedBy`/`updatedAt`.
+
+Trại chưa đặt giờ làm thì `data` là `null` — không có giờ mặc định ngầm; app hiện trường khi
+đó không hiện trạng thái giờ làm/giờ nghỉ. Ca riêng từng nhân viên, ca qua đêm và lịch theo
+thứ trong tuần chưa thuộc phiên bản này.

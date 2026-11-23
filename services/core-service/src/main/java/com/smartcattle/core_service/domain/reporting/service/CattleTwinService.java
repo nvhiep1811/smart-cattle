@@ -3,6 +3,7 @@ package com.smartcattle.core_service.domain.reporting.service;
 import com.smartcattle.core_service.domain.reporting.dto.BarnSlotDtos.HealthIndex;
 import com.smartcattle.core_service.domain.reporting.dto.BarnSlotDtos.SlotCattle;
 import com.smartcattle.core_service.domain.reporting.repository.CattleTwinRepository;
+import com.smartcattle.core_service.domain.reporting.repository.CowWatchRepository;
 import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.domain.cattle.exception.CattleNotFoundException;
 import com.smartcattle.core_service.domain.reporting.dto.CattleTwinDtos.BarnRef;
@@ -43,6 +44,7 @@ public class CattleTwinService {
     static final int FEED_DAYS = 7;
     private final FarmCommandGuard guard;
     private final CattleTwinRepository repo;
+    private final CowWatchRepository watches;
     private final BarnSlotReadService barns;
     private final OperationsClock clock;
 
@@ -76,8 +78,9 @@ public class CattleTwinService {
         weights.addAll(repo.weighIns(farm, id, 60));
 
         List<Case> cases = repo.cases(farm, id, 10);
-        boolean following = !cases.isEmpty() && !cases.get(0).observedAt().toLocalDate()
-                .isBefore(today.minusDays(HealthIndexRules.CASE_DAYS - 1L));
+        var watch = watches.cow(farm, id);
+        LocalDateTime counted = cases.isEmpty() ? null : repo.lastCountedReport(farm, id);
+        boolean following = counted != null && !counted.toLocalDate().isBefore(today.minusDays(HealthIndexRules.CASE_DAYS - 1L));
 
         return new CattleTwin(base.id(), base.code(), base.breed(), base.sex(), ageMonths(base, today), base.status(),
                 base.barnId() == null ? null : new BarnRef(base.barnId(), base.barnName(), base.barnPurpose()),
@@ -89,7 +92,8 @@ public class CattleTwinService {
                 base.barnId() == null || headcount == 0 ? null : feed(farm, base.barnId(), headcount, today),
                 repo.scans(farm, id, 30), lesions(repo.locatedScans(farm, id)), following, cases,
                 new Vaccinations(repo.given(farm, id, 5), repo.due(farm, id, 5)),
-                repo.upcoming(farm, id, base.barnId(), now, 6));
+                repo.upcoming(farm, id, base.barnId(), now, 6), repo.works(farm, id, 20), watch.isolation(), watch.pending(),
+                watch.held(), watch.waiting());
     }
 
     private Integer ageMonths(CattleTwinRepository.Base base, LocalDate today) {

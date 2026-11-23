@@ -1,8 +1,9 @@
+import { useLingui, Trans } from '@lingui/react/macro';
 import React, { useState } from 'react';
-import { controlClass } from '@/components/ui/classes';
 import { Dialog } from '@/components/ui/Dialog';
 import { closeDialog } from '@/components/ui/dialogActions';
 import { Button } from '@/components/ui/Button';
+import { Select } from '@/components/ui/Select';
 import { FieldLabel, Input } from '@/components/ui/Input';
 import { Calendar, Check, LogOut, ShieldCheck, Smartphone, Users, Warehouse } from 'lucide-react';
 import { ApiError } from '@/api/http';
@@ -17,6 +18,7 @@ export const OffboardDialog: React.FC<{
   onClose: () => void;
   onDone?: () => void;
 }> = ({ worker, onClose, onDone }) => {
+  const { t } = useLingui();
   const offboard = useOffboardWorker();
   const summary = useWorkerSummary(worker.id);
   const workers = useWorkers();
@@ -53,28 +55,28 @@ export const OffboardDialog: React.FC<{
     } catch (err) {
       setError(
         err instanceof ApiError && err.status === 409
-          ? 'Thông tin nhân viên vừa thay đổi. Đóng lại rồi thử lại.'
-          : 'Không lưu được. Thử lại sau.',
+          ? t`Thông tin nhân viên vừa thay đổi. Đóng lại rồi thử lại.`
+          : t`Không lưu được. Thử lại sau.`,
       );
     }
   };
 
   const effects = [
-    { icon: Smartphone, text: 'Đăng xuất điện thoại' },
+    { icon: Smartphone, text: t`Đăng xuất điện thoại` },
     {
       icon: Warehouse,
       text:
         worker.barns.length > 0
-          ? `Rời ${worker.barns.map((b) => `Chuồng ${barnMark(b.name)}`).join(', ')}`
-          : 'Không còn chuồng phụ trách',
+          ? t`Rời ${worker.barns.map((b) => t`Chuồng ${barnMark(b.name)}`).join(', ')}`
+          : t`Không còn chuồng phụ trách`,
     },
-    { icon: Users, text: 'Trả 1 chỗ trong gói' },
-    { icon: ShieldCheck, text: 'Giữ mọi bản ghi đã làm' },
+    { icon: Users, text: t`Trả 1 chỗ trong gói` },
+    { icon: ShieldCheck, text: t`Giữ mọi bản ghi đã làm` },
   ];
 
   return (
     <Dialog
-      title="Cho nghỉ việc"
+      title={t`Cho nghỉ việc`}
       onClose={onClose}
       width="680px"
       footer={
@@ -86,7 +88,7 @@ export const OffboardDialog: React.FC<{
           )}
           <span className="flex-1" />
           <Button type="button" onClick={closeDialog} variant="secondary" size="compact">
-            Huỷ
+            <Trans>Huỷ</Trans>
           </Button>
           <Button
             type="button"
@@ -96,7 +98,8 @@ export const OffboardDialog: React.FC<{
             size="compact"
           >
             <LogOut className="h-[18px] w-[18px]" aria-hidden />
-            Cho nghỉ việc
+
+            <Trans>Cho nghỉ việc</Trans>
           </Button>
         </>
       }
@@ -114,7 +117,7 @@ export const OffboardDialog: React.FC<{
 
         <div className="flex flex-col gap-2">
           <FieldLabel as="span" id="leave-reason">
-            Lý do
+            <Trans>Lý do</Trans>
           </FieldLabel>
           <div
             role="radiogroup"
@@ -153,11 +156,11 @@ export const OffboardDialog: React.FC<{
           </div>
           {reason === 'OTHER' && (
             <Input
-              aria-label="Ghi chú lý do"
+              aria-label={t`Ghi chú lý do`}
               value={note}
               maxLength={500}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="Ghi lý do"
+              placeholder={t`Ghi lý do`}
             />
           )}
         </div>
@@ -165,7 +168,9 @@ export const OffboardDialog: React.FC<{
         <div className="grid gap-4 sm:grid-cols-[minmax(0,220px)_minmax(0,1fr)]">
           <label className="flex flex-col gap-2">
             <FieldLabel as="span">
-              Ngày nghỉ<span className="text-danger"> *</span>
+              <Trans>
+                Ngày nghỉ<span className="text-danger"> *</span>
+              </Trans>
             </FieldLabel>
             <span className="relative block">
               <Calendar
@@ -182,29 +187,32 @@ export const OffboardDialog: React.FC<{
           </label>
           <label className="flex flex-col gap-2">
             <FieldLabel as="span">
-              {open > 0 ? `Giao ${open} việc còn lại cho` : 'Giao việc còn lại cho'}
+              {open > 0 ? t`Giao ${open} việc còn lại cho` : t`Giao việc còn lại cho`}
             </FieldLabel>
-            <select
+            <Select
               value={handover}
-              onChange={(e) => setHandover(e.target.value)}
+              onChange={setHandover}
               disabled={open === 0}
-              className={`${controlClass} h-11 px-3 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60`}
-            >
-              <option value="">{open === 0 ? 'Không còn việc dở' : 'Chưa giao'}</option>
-              {colleagues.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {nameOf(c)}
-                  {c.barns.length > 0
-                    ? ` · Chuồng ${c.barns.map((b) => barnMark(b.name)).join(', ')}`
-                    : ''}
-                </option>
-              ))}
-            </select>
+              className="h-11 w-full"
+              options={[
+                { value: '', label: open === 0 ? t`Không còn việc dở` : t`Chưa giao` },
+                ...colleagues.map((c) => ({
+                  value: c.id,
+                  label: nameOf(c),
+                  description:
+                    c.barns.length > 0
+                      ? t`Chuồng ${c.barns.map((b) => barnMark(b.name)).join(', ')}`
+                      : undefined,
+                })),
+              ]}
+            />
           </label>
         </div>
 
         <div className="flex flex-col gap-2">
-          <FieldLabel as="span">Sau khi xác nhận</FieldLabel>
+          <FieldLabel as="span">
+            <Trans>Sau khi xác nhận</Trans>
+          </FieldLabel>
           <ul className="m-0 grid list-none gap-2 p-0 sm:grid-cols-2">
             {effects.map((fx) => {
               const Icon = fx.icon;

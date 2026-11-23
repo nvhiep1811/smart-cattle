@@ -1,3 +1,5 @@
+import { useLingui, Trans } from '@lingui/react/macro';
+import { t } from '@lingui/core/macro';
 import React from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Building2, Layers, LifeBuoy, ScrollText } from 'lucide-react';
@@ -9,20 +11,45 @@ import { AdminLoginForm } from '../components/AdminLoginForm';
 const CONSOLE_SCOPE = [
   {
     icon: Building2,
-    title: 'Trang trại khách hàng',
-    detail: 'Tra cứu, tạm dừng và mở lại trang trại',
+    get title() {
+      return t`Trang trại khách hàng`;
+    },
+    get detail() {
+      return t`Tra cứu, tạm dừng và mở lại trang trại`;
+    },
   },
-  { icon: Layers, title: 'Gói dịch vụ', detail: 'Soạn, phát hành và ngừng cung cấp gói' },
-  { icon: LifeBuoy, title: 'Hỗ trợ', detail: 'Ticket và hội thoại với chủ trại, nhân viên' },
+  {
+    icon: Layers,
+    get title() {
+      return t`Gói dịch vụ`;
+    },
+    get detail() {
+      return t`Soạn, phát hành và ngừng cung cấp gói`;
+    },
+  },
+  {
+    icon: LifeBuoy,
+    get title() {
+      return t`Hỗ trợ`;
+    },
+    get detail() {
+      return t`Ticket và hội thoại với chủ trại, nhân viên`;
+    },
+  },
   {
     icon: ScrollText,
-    title: 'Nhật ký nền tảng',
-    detail: 'Lịch sử thay đổi trạng thái, gói và hỗ trợ',
+    get title() {
+      return t`Nhật ký nền tảng`;
+    },
+    get detail() {
+      return t`Lịch sử thay đổi trạng thái, gói và hỗ trợ`;
+    },
   },
 ];
 
 // Design: "Chia đôi có ảnh · Sáng" — https://claude.ai/artifact/Moi2ooLGDRPQjo16ZzqxXx (SplitLight)
 export const AdminLoginPage: React.FC = () => {
+  const { t } = useLingui();
   const { status } = usePlatformSession();
   const navigate = useNavigate();
   const location = useLocation();
@@ -64,16 +91,16 @@ export const AdminLoginPage: React.FC = () => {
       <aside className="relative hidden lg:block overflow-hidden bg-night-950">
         <img
           src={heroImg}
-          alt="Đàn bò trên đồng cỏ lúc bình minh, người chăn nuôi quét sức khỏe bằng máy tính bảng"
+          alt={t`Đàn bò trên đồng cỏ lúc bình minh, người chăn nuôi quét sức khỏe bằng máy tính bảng`}
           className="absolute inset-0 w-full h-full object-cover object-[center_35%]"
         />
         <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(6,12,8,0.10)_0%,rgba(6,12,8,0.35)_38%,rgba(6,12,8,0.94)_72%,rgba(6,12,8,0.98)_100%)]" />
         <div className="absolute left-14 right-14 bottom-14 flex flex-col gap-6 max-w-[520px]">
           <span className="text-[10px] leading-[14px] font-bold tracking-[0.05em] uppercase text-lime-400">
-            Cổng quản trị nền tảng
+            <Trans>Cổng quản trị nền tảng</Trans>
           </span>
           <h2 className="m-0 font-display text-3xl leading-9 font-bold text-white text-balance">
-            Điều hành mọi trang trại trên SmartCattle từ một nơi
+            <Trans>Điều hành mọi trang trại trên SmartCattle từ một nơi</Trans>
           </h2>
           <ul className="m-0 p-0 list-none grid grid-cols-2 gap-x-6 gap-y-5">
             {CONSOLE_SCOPE.map(({ icon: Icon, title, detail }) => (

@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import React, { useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Info, MessageSquare } from 'lucide-react';
@@ -25,6 +26,7 @@ const iconButton =
   'flex p-2 rounded-xl border border-line text-ink-muted hover:text-ink hover:bg-surface-sunken cursor-pointer focus-visible:outline-2 focus-visible:outline-focus';
 
 const ConversationPane: React.FC<{ id: string }> = ({ id }) => {
+  const { t } = useLingui();
   const { user } = usePlatformSession();
   const { search } = useLocation();
   const conversation = useConversation(id);
@@ -33,7 +35,7 @@ const ConversationPane: React.FC<{ id: string }> = ({ id }) => {
   const send = useSendConversationMessage(id);
   const [infoOpen, setInfoOpen] = useState(false);
   const [sentCount, setSentCount] = useState(0);
-  const farmName = farm.data?.name ?? 'Trang trại';
+  const farmName = farm.data?.name ?? t`Trang trại`;
 
   return (
     <div className="flex flex-1 min-w-0 min-h-0">
@@ -42,7 +44,7 @@ const ConversationPane: React.FC<{ id: string }> = ({ id }) => {
           <Link
             to={`/messages${search}`}
             className={`${iconButton} lg:hidden`}
-            aria-label="Về hộp thư"
+            aria-label={t`Về hộp thư`}
           >
             <ArrowLeft className="w-4 h-4" />
           </Link>
@@ -50,14 +52,14 @@ const ConversationPane: React.FC<{ id: string }> = ({ id }) => {
           <div className="flex flex-col min-w-0 flex-1">
             <h2 className="m-0 text-base leading-6 font-bold text-ink truncate">{farmName}</h2>
             <span className="text-xs leading-4 text-ink-muted truncate">
-              {farm.data?.address ?? 'Hội thoại hỗ trợ'}
+              {farm.data?.address ?? t`Hội thoại hỗ trợ`}
             </span>
           </div>
           <button
             type="button"
             onClick={() => setInfoOpen(true)}
             className={`${iconButton} min-[1400px]:hidden`}
-            aria-label="Thông tin hội thoại"
+            aria-label={t`Thông tin hội thoại`}
           >
             <Info className="w-4 h-4" />
           </button>
@@ -106,7 +108,7 @@ const ConversationPane: React.FC<{ id: string }> = ({ id }) => {
         <SideSheet
           open={infoOpen}
           onClose={() => setInfoOpen(false)}
-          title="Thông tin hội thoại"
+          title={t`Thông tin hội thoại`}
           className="min-[1400px]:hidden"
         >
           <ConversationInfo conversation={conversation.data} farm={farm.data} />
@@ -117,6 +119,7 @@ const ConversationPane: React.FC<{ id: string }> = ({ id }) => {
 };
 
 export const MessagesPage: React.FC = () => {
+  const { t } = useLingui();
   const { conversationId } = useParams();
   const { search } = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -156,8 +159,8 @@ export const MessagesPage: React.FC = () => {
         <div className="hidden lg:flex flex-1 items-center justify-center p-8 bg-ground">
           <EmptyState
             icon={<MessageSquare className="w-6 h-6" aria-hidden="true" />}
-            title="Chọn một hội thoại"
-            description="Câu hỏi, góp ý và khiếu nại từ chủ trại, nhân viên sẽ mở ở đây."
+            title={t`Chọn một hội thoại`}
+            description={t`Câu hỏi, góp ý và khiếu nại từ chủ trại, nhân viên sẽ mở ở đây.`}
           />
         </div>
       )}

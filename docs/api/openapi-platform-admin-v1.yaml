@@ -10,6 +10,71 @@ security:
 tags:
   - name: Platform Administration
 paths:
+  /admin/stats/overview:
+    get:
+      tags: [Platform Administration]
+      operationId: getPlatformOverview
+      summary: Platform overview for the console dashboard
+      description: >-
+        SUPER_ADMIN only. Live counts of farms (all, ACTIVE, SUSPENDED, created in the window), accounts (all, created
+        in the window, owners and workers with an ACTIVE membership, disabled), paying farms (ACTIVE unexpired
+        subscription on a plan priced above zero) and free farms (the rest), MRR (sum of price / billing period of
+        those subscriptions), farms per plan, pending and reconciliation-required orders, and the gross VND of APPLIED
+        subscription settlements per Vietnam calendar month across [from, to). Not net accounting revenue; no farm
+        sales or operational data.
+      parameters:
+        - name: from
+          in: query
+          description: ISO date (Vietnam calendar), inclusive; supply with to. Both omitted means the six months to the end of the current month.
+          schema: {type: string, format: date}
+        - name: to
+          in: query
+          description: ISO date, exclusive; at most 366 days after from.
+          schema: {type: string, format: date}
+      responses:
+        '200':
+          description: The overview
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: {$ref: '#/components/schemas/PlatformOverview'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /admin/payments:
+    get:
+      tags: [Platform Administration]
+      operationId: listPlatformOrders
+      summary: Subscription orders across every farm, newest first
+      description: SUPER_ADMIN only; read-only. state is APPLIED once the order's settlement was applied (or credit covered it), else the stored order status.
+      parameters:
+        - {$ref: '#/components/parameters/Page'}
+        - {$ref: '#/components/parameters/Size'}
+      responses:
+        '200':
+          description: A page of orders
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [items, page]
+                        properties:
+                          items:
+                            type: array
+                            items: {$ref: '#/components/schemas/PlatformOrder'}
+                          page: {$ref: '#/components/schemas/PageMetadata'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /admin/stats/regions:
     get:
       tags: [Platform Administration]
@@ -224,8 +289,14 @@ components:
         totalPages: {type: integer, format: int64}
     PlatformFarm:
       type: object
-      required: [id, name, address, status, createdAt, version, countryCode, provinceCode, provinceName]
+      required: [id, name, address, status, createdAt, version, countryCode, provinceCode, provinceName, ownerId, ownerName, ownerEmail, memberCount, planName, planPaid]
       properties:
+        ownerId: {type: [string, 'null'], format: uuid, description: The farm's ACTIVE FARM_OWNER account; null when it has none.}
+        ownerName: {type: [string, 'null'], description: Owner display name, else username.}
+        ownerEmail: {type: [string, 'null']}
+        memberCount: {type: integer, format: int64, minimum: 0, description: ACTIVE memberships of any role.}
+        planName: {type: [string, 'null'], description: Plan of the farm's ACTIVE subscription; null without one.}
+        planPaid: {type: boolean, description: That plan's price is above zero.}
         id: {type: string, format: uuid}
         name: {type: string}
         address: {type: [string, 'null']}
@@ -235,6 +306,60 @@ components:
         status: {type: string, enum: [ACTIVE, SUSPENDED, CLOSED]}
         createdAt: {type: string, format: date-time}
         version: {type: integer, format: int64}
+    PlatformOverview:
+      type: object
+      required: [from, to, totalFarms, newFarms, activeFarms, suspendedFarms, totalAccounts, newAccounts, ownerAccounts, workerAccounts, disabledAccounts, payingFarms, freeFarms, mrrVnd, revenueVnd, revenueByMonth, farmsByPlan, pendingOrders, reconciliationOrders]
+      properties:
+        from: {type: string, format: date}
+        to: {type: string, format: date}
+        totalFarms: {type: integer, format: int64}
+        newFarms: {type: integer, format: int64}
+        activeFarms: {type: integer, format: int64}
+        suspendedFarms: {type: integer, format: int64}
+        totalAccounts: {type: integer, format: int64}
+        newAccounts: {type: integer, format: int64}
+        ownerAccounts: {type: integer, format: int64}
+        workerAccounts: {type: integer, format: int64}
+        disabledAccounts: {type: integer, format: int64}
+        payingFarms: {type: integer, format: int64}
+        freeFarms: {type: integer, format: int64}
+        mrrVnd: {type: integer, format: int64}
+        revenueVnd: {type: integer, format: int64, description: Gross VND of APPLIED settlements in the window.}
+        revenueByMonth:
+          type: array
+          description: Every Vietnam month of the window in order, zero when nothing was applied.
+          items:
+            type: object
+            required: [month, amountVnd]
+            properties:
+              month: {type: string, description: yyyy-MM}
+              amountVnd: {type: integer, format: int64}
+        farmsByPlan:
+          type: array
+          items:
+            type: object
+            required: [planCode, planName, paid, farms]
+            properties:
+              planCode: {type: string}
+              planName: {type: string}
+              paid: {type: boolean}
+              farms: {type: integer, format: int64}
+        pendingOrders: {type: integer, format: int64, description: Orders CREATING or PENDING whose settlement is not applied.}
+        reconciliationOrders: {type: integer, format: int64, description: Orders in RECONCILIATION_REQUIRED.}
+    PlatformOrder:
+      type: object
+      required: [id, orderCode, farmId, farmName, planName, operation, amountVnd, state, createdAt, appliedAt]
+      properties:
+        id: {type: string, format: uuid}
+        orderCode: {type: [integer, 'null'], format: int64, description: Payment provider order code; null before dispatch.}
+        farmId: {type: string, format: uuid}
+        farmName: {type: string}
+        planName: {type: [string, 'null']}
+        operation: {type: string, description: 'PURCHASE, RENEW or UPGRADE.'}
+        amountVnd: {type: integer, format: int64, description: Payable amount, else the offered plan price.}
+        state: {type: string, enum: [APPLIED, PREPARED, CREATING, PENDING, RECONCILIATION_REQUIRED, EXPIRED, PAYMENT_RESOLVED]}
+        createdAt: {type: string, format: date-time}
+        appliedAt: {type: [string, 'null'], format: date-time}
     RegionalStatsItem:
       type: object
       required: [code, name, totalFarms, newFarms, subscriptionRevenueVnd]

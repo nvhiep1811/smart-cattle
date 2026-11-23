@@ -93,6 +93,16 @@ public class CattleRepository {
     public void delete(UUID farm,UUID id) {
         jdbc.update("UPDATE cattle SET deleted_at=now(),updated_at=now() WHERE farm_id=? AND id=?",farm,id);
     }
+    /** Active animals standing in a barn whose lot is not this one. */
+    public java.util.List<UUID> outsideLot(UUID farm,UUID barn,UUID lot) {
+        return jdbc.queryForList("""
+                SELECT id FROM cattle WHERE farm_id=? AND barn_id=? AND status='ACTIVE' AND deleted_at IS NULL
+                  AND production_batch_id IS DISTINCT FROM ? ORDER BY id
+                """,UUID.class,farm,barn,lot);
+    }
+    public void setLot(UUID farm,UUID id,UUID lot) {
+        jdbc.update("UPDATE cattle SET production_batch_id=?,updated_at=now() WHERE farm_id=? AND id=?",lot,farm,id);
+    }
     public void audit(UUID farm,UUID id,UUID user,String action) {
         jdbc.update("INSERT INTO cattle_audit_logs(id,farm_id,cattle_id,actor_id,action) VALUES (?,?,?,?,?)",UUID.randomUUID(),farm,id,user,action);
     }

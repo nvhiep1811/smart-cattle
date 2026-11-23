@@ -77,6 +77,9 @@ public final class ReadToolAccessPolicy {
         register(map, "sale.plan.list", true, true, false, PayloadShape.PAGED_ITEMS, "SALE_PLAN_PAGE");
         register(map, "sale.plan.get", true, true, false, PayloadShape.COMPOSITE_REPORT, "SALE_PLAN_DETAIL");
         register(map, "health.record.list", false, true, false, PayloadShape.PAGED_ITEMS, "HEALTH_RECORD_PAGE");
+        register(map, "health.case.list", true, true, false, PayloadShape.PAGED_ITEMS, "BOUNDED_PAGE");
+        register(map, "review.queue", true, true, false, PayloadShape.PAGED_ITEMS, "BOUNDED_PAGE");
+        register(map, "field.request.list", false, true, false, PayloadShape.PAGED_ITEMS, "BOUNDED_PAGE");
         register(map, "health.record.get", false, true, false, PayloadShape.SINGLE_OBJECT, "HEALTH_RECORD_DETAIL");
         register(map, "diagnosis.history", false, true, false, PayloadShape.PAGED_ITEMS, "DIAGNOSIS_HISTORY_PAGE");
         register(map, "sale.transaction.list", true, true, false, PayloadShape.PAGED_ITEMS, "SALE_TRANSACTION_PAGE");

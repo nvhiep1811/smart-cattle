@@ -52,7 +52,8 @@ public class WorkService {
     @Transactional(readOnly=true)
     public WorkTask get(UUID farm,UUID id) {
         guard.authorize(farm,false);var task=repo.getWorkTask(farm,id);
-        if(tenant.getRole()!=FarmRole.FARM_OWNER&&!task.assignedMembershipId().equals(tenant.getMembershipId()))throw new OperationsNotFoundException();return evaluated(task,clock.now());
+        if(tenant.getRole()!=FarmRole.FARM_OWNER&&!task.assignedMembershipId().equals(tenant.getMembershipId())
+                &&!tasks.sharedWith(farm,id,tenant.getMembershipId()))throw new OperationsNotFoundException();return evaluated(task,clock.now());
     }
     private WorkTask evaluated(WorkTask task,LocalDateTime now) {
         boolean active=task.status().equals("PLANNED")||task.status().equals("IN_PROGRESS");

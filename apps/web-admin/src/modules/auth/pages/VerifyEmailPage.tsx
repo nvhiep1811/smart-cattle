@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, Loader2, MailWarning } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -12,6 +13,7 @@ import { LinkPageIcon, LinkPageShell } from '../components/LinkPageShell';
 type Phase = 'checking' | 'done' | 'invalid';
 
 export const VerifyEmailPage: React.FC = () => {
+  const { t } = useLingui();
   const { confirmEmail } = useAuth();
   const navigate = useNavigate();
   const [token] = useState(takeHashToken);
@@ -54,9 +56,9 @@ export const VerifyEmailPage: React.FC = () => {
         <LinkPageIcon>
           <Loader2 className="h-6 w-6 animate-spin" aria-hidden />
         </LinkPageIcon>
-        <h1 className="m-0 text-xl font-black tracking-[-0.02em]">Đang xác nhận email…</h1>
+        <h1 className="m-0 text-xl font-black tracking-[-0.02em]">{t`Đang xác nhận email…`}</h1>
         <p className="mb-0 mt-2 text-sm leading-6 text-ink-muted">
-          SmartCattle đang tạo trang trại của bạn.
+          {t`SmartCattle đang tạo trang trại của bạn.`}
         </p>
       </LinkPageShell>
     );
@@ -68,9 +70,9 @@ export const VerifyEmailPage: React.FC = () => {
         <LinkPageIcon>
           <Check className="h-6 w-6" strokeWidth={2.5} aria-hidden />
         </LinkPageIcon>
-        <h1 className="m-0 text-xl font-black tracking-[-0.02em]">Đã xác nhận email</h1>
+        <h1 className="m-0 text-xl font-black tracking-[-0.02em]">{t`Đã xác nhận email`}</h1>
         <p className="mb-0 mt-2 text-sm leading-6 text-ink-muted">
-          Trang trại đã sẵn sàng. Đang mở trang quản lý…
+          {t`Trang trại đã sẵn sàng. Đang mở trang quản lý…`}
         </p>
       </LinkPageShell>
     );
@@ -82,17 +84,17 @@ export const VerifyEmailPage: React.FC = () => {
         <MailWarning className="h-6 w-6" aria-hidden />
       </LinkPageIcon>
       <h1 className="m-0 text-xl font-black tracking-[-0.02em]">
-        {rateLimited ? 'Thử lại sau ít phút' : 'Liên kết không còn dùng được'}
+        {rateLimited ? t`Thử lại sau ít phút` : t`Liên kết không còn dùng được`}
       </h1>
       <p className="mb-0 mt-2 text-sm leading-6 text-ink-muted">
         {rateLimited
-          ? 'Có quá nhiều lần thử. Đợi vài phút rồi mở lại liên kết trong email.'
-          : 'Liên kết xác nhận chỉ dùng được một lần và hết hạn sau 24 giờ. Nhập email đã đăng ký để nhận liên kết mới.'}
+          ? t`Có quá nhiều lần thử. Đợi vài phút rồi mở lại liên kết trong email.`
+          : t`Liên kết xác nhận chỉ dùng được một lần và hết hạn sau 24 giờ. Nhập email đã đăng ký để nhận liên kết mới.`}
       </p>
       {!rateLimited && (
         <form onSubmit={(e) => void sendAgain(e)} className="mt-5 flex flex-col gap-3">
           <label htmlFor="verify-email" className="text-xs font-bold text-ink">
-            Email đăng ký
+            {t`Email đăng ký`}
           </label>
           <input
             id="verify-email"
@@ -109,16 +111,16 @@ export const VerifyEmailPage: React.FC = () => {
             disabled={resend === 'sending'}
             className="h-11 cursor-pointer rounded-xl bg-brand text-sm font-bold text-on-brand hover:enabled:bg-brand-hover disabled:cursor-wait disabled:opacity-60"
           >
-            Gửi liên kết mới
+            {t`Gửi liên kết mới`}
           </button>
           {resend === 'sent' && (
             <p role="status" className="m-0 text-xs font-semibold text-brand-ink">
-              Nếu email này đang chờ xác nhận, liên kết mới đã được gửi.
+              {t`Nếu email này đang chờ xác nhận, liên kết mới đã được gửi.`}
             </p>
           )}
           {resend === 'error' && (
             <p role="alert" className="m-0 text-xs font-semibold text-danger">
-              Không gửi được. Thử lại sau ít phút.
+              {t`Không gửi được. Thử lại sau ít phút.`}
             </p>
           )}
         </form>

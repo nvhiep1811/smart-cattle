@@ -1,3 +1,5 @@
+import { useLingui, Trans } from '@lingui/react/macro';
+import { t } from '@lingui/core/macro';
 import React, { useMemo, useState } from 'react';
 import { buttonClasses } from '@/components/ui/classes';
 import { Button } from '@/components/ui/Button';
@@ -23,14 +25,17 @@ import {
   Syringe,
   User,
   Warehouse,
+  Trophy,
 } from 'lucide-react';
 import type { Worker, WorkerSummary } from '@/api/tenant/workers';
 import type { WorkTask } from '@/api/tenant/workTasks';
 import { QueryState } from '@/components/ui/QueryState';
 import { useBarnOverview } from '@/hooks/queries/tenant/useBarns';
 import { useAssignedTasks, useWorker, useWorkerSummary } from '@/hooks/queries/tenant/useWorkers';
+import { useWorkerPoints } from '@/hooks/queries/tenant/useTaskReviews';
 import { formatInboxTime } from '@/utils/format';
 import { purposeLabel } from '../../barns/barnLabels';
+import { PerformanceTab } from '../components/PerformanceTab';
 import { Avatar, StatePill, card } from '../components/StaffBits';
 import { WorkerRowMenu } from '../components/WorkerRowMenu';
 import { useWorkerActions } from '../components/useWorkerActions';
@@ -46,13 +51,21 @@ import {
   todayIso,
 } from '../staffLabels';
 
-const GENDER = { MALE: 'Nam', FEMALE: 'Nữ', OTHER: 'Khác' } as const;
+const GENDER = {
+  MALE: 'Nam',
+  get FEMALE() {
+    return t`Nữ`;
+  },
+  get OTHER() {
+    return t`Khác`;
+  },
+} as const;
 
 const months = (from: string) => {
   const days = -daysUntil(from);
-  if (days < 0) return { value: 'Sắp vào', unit: '' };
-  if (days < 31) return { value: String(days), unit: 'ngày' };
-  return { value: String(Math.floor(days / 30.4)), unit: 'tháng' };
+  if (days < 0) return { value: t`Sắp vào`, unit: '' };
+  if (days < 31) return { value: String(days), unit: t`ngày` };
+  return { value: String(Math.floor(days / 30.4)), unit: t`tháng` };
 };
 
 const Kpi: React.FC<{ icon: React.ElementType; value: string; label: string }> = ({
@@ -128,27 +141,53 @@ const DaysRing: React.FC<{ start: string | null | undefined; end: string }> = ({
       </svg>
       <span className="flex flex-col items-center leading-none">
         <span className="text-lg font-extrabold text-ink tabular-nums">{left}</span>
-        <span className="text-[10px] font-semibold text-ink-muted">ngày</span>
+        <span className="text-[10px] font-semibold text-ink-muted">
+          <Trans>ngày</Trans>
+        </span>
       </span>
     </span>
   );
 };
 
 const TASK_STATUS: Record<WorkTask['status'], { label: string; className: string }> = {
-  PLANNED: { label: 'Chưa làm', className: 'text-ink-muted' },
-  IN_PROGRESS: { label: 'Đang làm', className: 'text-[#b45309] dark:text-[#fbbf24]' },
+  PLANNED: {
+    get label() {
+      return t`Chưa làm`;
+    },
+    className: 'text-ink-muted',
+  },
+  IN_PROGRESS: {
+    get label() {
+      return t`Đang làm`;
+    },
+    className: 'text-[#b45309] dark:text-[#fbbf24]',
+  },
   COMPLETED: { label: 'Xong', className: 'text-brand-ink' },
-  CANCELLED: { label: 'Đã huỷ', className: 'text-ink-muted line-through' },
+  CANCELLED: {
+    get label() {
+      return t`Đã huỷ`;
+    },
+    className: 'text-ink-muted line-through',
+  },
 };
 
 const SOURCE_LABEL: Record<WorkTask['sourceType'], string> = {
-  STANDALONE: 'Việc giao',
-  FEEDING: 'Cho ăn',
-  CARE: 'Chăm sóc',
-  VACCINATION: 'Tiêm phòng',
+  get STANDALONE() {
+    return t`Việc giao`;
+  },
+  get FEEDING() {
+    return t`Cho ăn`;
+  },
+  get CARE() {
+    return t`Chăm sóc`;
+  },
+  get VACCINATION() {
+    return t`Tiêm phòng`;
+  },
 };
 
 const TasksTab: React.FC<{ worker: Worker }> = ({ worker }) => {
+  const { t } = useLingui();
   const tasks = useAssignedTasks(worker.id);
   return (
     <QueryState
@@ -156,7 +195,7 @@ const TasksTab: React.FC<{ worker: Worker }> = ({ worker }) => {
       error={tasks.error}
       onRetry={() => void tasks.refetch()}
       isEmpty={!!tasks.data && tasks.data.length === 0}
-      empty={{ title: 'Chưa có việc', description: 'Không có việc nào trong 14 ngày gần đây.' }}
+      empty={{ title: t`Chưa có việc`, description: t`Không có việc nào trong 14 ngày gần đây.` }}
     >
       <ul className={`${card} m-0 list-none p-0`}>
         {(tasks.data ?? []).map((t) => (
@@ -183,6 +222,67 @@ const TasksTab: React.FC<{ worker: Worker }> = ({ worker }) => {
   );
 };
 
+/**
+ * The worker's points this month (design: khẩn cấp và điểm nhân viên): one number, then every line with its day,
+ * why and the work, newest first. Plus green, minus red; nothing else is coloured.
+ */
+const PointsPanel: React.FC<{ membershipId: string }> = ({ membershipId }) => {
+  const { t } = useLingui();
+  const now = new Date();
+  const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const book = useWorkerPoints(month);
+  const mine = book.data?.find((m) => m.membershipId === membershipId);
+  const monthNo = now.getMonth() + 1;
+  const label = t`Điểm tháng ${monthNo}`;
+  return (
+    <Panel
+      icon={Trophy}
+      title={label}
+      aside={
+        mine && (
+          <span
+            className={`text-2xl font-extrabold tabular-nums ${mine.total < 0 ? 'text-danger' : 'text-ink'}`}
+          >
+            {mine.total > 0 ? `+${mine.total}` : mine.total}
+          </span>
+        )
+      }
+    >
+      {!mine || mine.lines.length === 0 ? (
+        <span className="text-sm text-ink-muted">
+          <Trans>Chưa có điểm tháng này</Trans>
+        </span>
+      ) : (
+        <ul className="m-0 flex list-none flex-col p-0">
+          {mine.lines.map((l) => (
+            <li
+              key={l.id}
+              className="grid grid-cols-[44px_minmax(0,1fr)_36px] items-center gap-3 border-t border-line py-2.5"
+            >
+              <span className="text-[13px] font-semibold text-ink-muted tabular-nums">
+                {l.day.slice(8, 10)}/{l.day.slice(5, 7)}
+              </span>
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate text-sm font-semibold text-ink">{l.reason}</span>
+                <span className="truncate text-xs text-ink-muted">
+                  {l.cattleCode && !l.taskTitle.includes(l.cattleCode)
+                    ? `${l.taskTitle} · ${l.cattleCode}`
+                    : l.taskTitle}
+                </span>
+              </span>
+              <span
+                className={`text-right text-[15px] font-extrabold tabular-nums ${l.points < 0 ? 'text-danger' : 'text-brand-ink'}`}
+              >
+                {l.points > 0 ? `+${l.points}` : l.points}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+};
+
 const OverviewTab: React.FC<{
   worker: Worker;
   summary: WorkerSummary | undefined;
@@ -190,6 +290,7 @@ const OverviewTab: React.FC<{
   onOffboard: () => void;
   onSignOut: () => void;
 }> = ({ worker: w, summary, onEdit, onOffboard, onSignOut }) => {
+  const { t } = useLingui();
   const overview = useBarnOverview();
   const barnInfo = useMemo(
     () => new Map((overview.data?.barns ?? []).map((b) => [b.id, b])),
@@ -204,18 +305,24 @@ const OverviewTab: React.FC<{
   return (
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
       <div className="flex min-w-0 flex-col gap-5">
-        <Panel icon={User} title="Thông tin">
+        <Panel icon={User} title={t`Thông tin`}>
           <div>
-            <InfoRow icon={Phone} label="Điện thoại" value={formatPhone(w.phone)} />
+            <InfoRow icon={Phone} label={t`Điện thoại`} value={formatPhone(w.phone)} />
             <InfoRow
               icon={Mail}
               label="Email"
-              value={w.email ?? <span className="font-medium text-ink-muted">Chưa có</span>}
+              value={
+                w.email ?? (
+                  <span className="font-medium text-ink-muted">
+                    <Trans>Chưa có</Trans>
+                  </span>
+                )
+              }
             />
-            <InfoRow icon={IdCard} label="Đăng nhập" value={w.username} mono />
+            <InfoRow icon={IdCard} label={t`Đăng nhập`} value={w.username} mono />
             <InfoRow
               icon={Cake}
-              label="Ngày sinh"
+              label={t`Ngày sinh`}
               value={
                 w.birthDate || w.gender
                   ? [w.birthDate && fullDate(w.birthDate), w.gender && GENDER[w.gender]]
@@ -224,17 +331,17 @@ const OverviewTab: React.FC<{
                   : '—'
               }
             />
-            <InfoRow icon={CalendarDays} label="Vào làm" value={fullDate(w.startDate)} />
+            <InfoRow icon={CalendarDays} label={t`Vào làm`} value={fullDate(w.startDate)} />
           </div>
         </Panel>
         {!left && (
           <Panel
             icon={Warehouse}
-            title="Chuồng phụ trách"
+            title={t`Chuồng phụ trách`}
             aside={
               w.barns.length > 0 && (
                 <span className="text-sm font-semibold text-ink-muted tabular-nums">
-                  {w.barns.length} chuồng · {cattle} con
+                  {w.barns.length} <Trans>chuồng ·</Trans> {cattle} {t`con`}
                 </span>
               )
             }
@@ -248,7 +355,8 @@ const OverviewTab: React.FC<{
                 className="w-fit"
               >
                 <PenLine className="h-4 w-4" aria-hidden />
-                Giao chuồng
+
+                <Trans>Giao chuồng</Trans>
               </Button>
             ) : (
               <div className="flex flex-wrap gap-2.5">
@@ -268,7 +376,7 @@ const OverviewTab: React.FC<{
                           {purposeLabel(info?.layout.purpose) ?? barnTitle(b.name)}
                         </span>
                         <span className="text-xs text-ink-muted tabular-nums">
-                          {info ? `${info.occupancy} con` : b.name}
+                          {info ? t`${info.occupancy} con` : b.name}
                         </span>
                       </span>
                     </Link>
@@ -281,8 +389,9 @@ const OverviewTab: React.FC<{
       </div>
 
       <div className="flex min-w-0 flex-col gap-5">
+        <PointsPanel membershipId={w.id} />
         {left ? (
-          <Panel icon={LogOut} title="Đã nghỉ việc">
+          <Panel icon={LogOut} title={t`Đã nghỉ việc`}>
             <div className="flex flex-col gap-1">
               <span className="text-lg font-bold text-ink">{fullDate(w.leftOn)}</span>
               <span className="text-sm text-ink-muted">
@@ -292,17 +401,23 @@ const OverviewTab: React.FC<{
             </div>
           </Panel>
         ) : (
-          <Panel icon={EmploymentIcon} title={employment?.label ?? 'Hình thức'}>
+          <Panel icon={EmploymentIcon} title={employment?.label ?? t`Hình thức`}>
             {w.employmentType !== 'PERMANENT' && w.endDate ? (
               <div className="flex items-center gap-4">
                 <DaysRing start={w.startDate} end={w.endDate} />
                 <span className="flex flex-col">
-                  <span className="text-base font-bold text-ink">Đến {fullDate(w.endDate)}</span>
-                  <span className="text-[13px] text-ink-muted">Từ {fullDate(w.startDate)}</span>
+                  <span className="text-base font-bold text-ink">
+                    <Trans>Đến</Trans> {fullDate(w.endDate)}
+                  </span>
+                  <span className="text-[13px] text-ink-muted">
+                    <Trans>Từ</Trans> {fullDate(w.startDate)}
+                  </span>
                 </span>
               </div>
             ) : (
-              <span className="text-sm text-ink-muted">Từ {fullDate(w.startDate)}</span>
+              <span className="text-sm text-ink-muted">
+                <Trans>Từ</Trans> {fullDate(w.startDate)}
+              </span>
             )}
             <div className="grid grid-cols-2 gap-2.5">
               <Button
@@ -313,7 +428,7 @@ const OverviewTab: React.FC<{
                 className="h-10"
               >
                 <CalendarDays className="h-4 w-4" aria-hidden />
-                {w.employmentType !== 'PERMANENT' ? 'Gia hạn' : 'Sửa'}
+                {w.employmentType !== 'PERMANENT' ? t`Gia hạn` : t`Sửa`}
               </Button>
               <Button
                 type="button"
@@ -323,13 +438,14 @@ const OverviewTab: React.FC<{
                 className="h-10"
               >
                 <LogOut className="h-4 w-4" aria-hidden />
-                Cho nghỉ
+
+                <Trans>Cho nghỉ</Trans>
               </Button>
             </div>
           </Panel>
         )}
 
-        <Panel icon={HeartHandshake} title="Người thân">
+        <Panel icon={HeartHandshake} title={t`Người thân`}>
           {w.emergency?.name || w.emergency?.phone ? (
             <div className="flex items-center gap-3">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface-sunken text-ink-muted">
@@ -349,19 +465,24 @@ const OverviewTab: React.FC<{
                   className={`${buttonClasses({ variant: 'secondary', size: 'compact' })} h-9 px-3 text-[13px]`}
                 >
                   <Phone className="h-4 w-4" aria-hidden />
-                  Gọi
+
+                  <Trans>Gọi</Trans>
                 </a>
               )}
             </div>
           ) : (
-            <span className="text-sm text-ink-muted">Chưa có</span>
+            <span className="text-sm text-ink-muted">
+              <Trans>Chưa có</Trans>
+            </span>
           )}
         </Panel>
 
         {!left && (
-          <Panel icon={Smartphone} title="Điện thoại đang dùng">
+          <Panel icon={Smartphone} title={t`Điện thoại đang dùng`}>
             {devices.length === 0 ? (
-              <span className="text-sm text-ink-muted">Chưa đăng nhập app</span>
+              <span className="text-sm text-ink-muted">
+                <Trans>Chưa đăng nhập app</Trans>
+              </span>
             ) : (
               <>
                 {devices.map((d) => (
@@ -376,7 +497,9 @@ const OverviewTab: React.FC<{
                       </span>
                       <span className="inline-flex items-center gap-1.5 text-[13px] text-ink-muted">
                         <RefreshCw className="h-3.5 w-3.5" aria-hidden />
-                        {d.lastSyncAt ? `Đồng bộ ${formatInboxTime(d.lastSyncAt)}` : 'Chưa đồng bộ'}
+                        {d.lastSyncAt
+                          ? t`Đồng bộ ${formatInboxTime(d.lastSyncAt)}`
+                          : t`Chưa đồng bộ`}
                       </span>
                     </span>
                   </div>
@@ -389,7 +512,8 @@ const OverviewTab: React.FC<{
                   className="w-full"
                 >
                   <LogOut className="h-4 w-4" aria-hidden />
-                  Đăng xuất khỏi điện thoại
+
+                  <Trans>Đăng xuất khỏi điện thoại</Trans>
                 </Button>
               </>
             )}
@@ -402,16 +526,17 @@ const OverviewTab: React.FC<{
 
 /** One worker: who they are, what they did this week, their barns, contract, family contact and phone. */
 export const StaffProfilePage: React.FC = () => {
+  const { t } = useLingui();
   const { workerId = '' } = useParams();
   const worker = useWorker(workerId);
   const summary = useWorkerSummary(workerId);
   const actions = useWorkerActions();
-  const [tab, setTab] = useState<'overview' | 'tasks'>('overview');
+  const [tab, setTab] = useState<'overview' | 'tasks' | 'performance'>('overview');
   const w = worker.data;
 
   return (
     <section
-      aria-label="Hồ sơ nhân viên"
+      aria-label={t`Hồ sơ nhân viên`}
       className="flex h-full min-h-0 flex-col gap-5 overflow-y-auto bg-ground px-4 pb-8 pt-5 sm:px-8"
     >
       <Link
@@ -419,7 +544,8 @@ export const StaffProfilePage: React.FC = () => {
         className="inline-flex w-fit items-center gap-1 text-sm font-bold text-ink-muted no-underline hover:text-ink focus-visible:outline-2 focus-visible:outline-focus"
       >
         <ChevronLeft className="h-4 w-4" aria-hidden />
-        Nhân viên
+
+        <Trans>Nhân viên</Trans>
       </Link>
       <QueryState
         isLoading={worker.isLoading}
@@ -461,7 +587,8 @@ export const StaffProfilePage: React.FC = () => {
                     size="compact"
                   >
                     <RotateCcw className="h-[18px] w-[18px]" aria-hidden />
-                    Nhận lại làm việc
+
+                    <Trans>Nhận lại làm việc</Trans>
                   </Button>
                 ) : w.state === 'INVITED' || w.state === 'INVITE_EXPIRED' ? (
                   <Button
@@ -471,7 +598,8 @@ export const StaffProfilePage: React.FC = () => {
                     size="compact"
                   >
                     <QrCode className="h-[18px] w-[18px]" aria-hidden />
-                    Mã kích hoạt
+
+                    <Trans>Mã kích hoạt</Trans>
                   </Button>
                 ) : (
                   w.phone && (
@@ -480,7 +608,8 @@ export const StaffProfilePage: React.FC = () => {
                       className={buttonClasses({ variant: 'brand', size: 'compact' })}
                     >
                       <Phone className="h-[18px] w-[18px]" aria-hidden />
-                      Gọi
+
+                      <Trans>Gọi</Trans>
                     </a>
                   )
                 )}
@@ -491,7 +620,8 @@ export const StaffProfilePage: React.FC = () => {
                   size="compact"
                 >
                   <PenLine className="h-[18px] w-[18px]" aria-hidden />
-                  Sửa
+
+                  <Trans>Sửa</Trans>
                 </Button>
                 {w.state === 'ACTIVE' && (
                   <Button
@@ -501,7 +631,8 @@ export const StaffProfilePage: React.FC = () => {
                     size="compact"
                   >
                     <Lock className="h-[18px] w-[18px]" aria-hidden />
-                    Tạm khoá
+
+                    <Trans>Tạm khoá</Trans>
                   </Button>
                 )}
                 {w.state === 'SUSPENDED' && (
@@ -512,10 +643,11 @@ export const StaffProfilePage: React.FC = () => {
                     size="compact"
                   >
                     <LockOpen className="h-[18px] w-[18px]" aria-hidden />
-                    Mở khoá
+
+                    <Trans>Mở khoá</Trans>
                   </Button>
                 )}
-                <WorkerRowMenu label="Thao tác khác" items={actions.menu(w)} />
+                <WorkerRowMenu label={t`Thao tác khác`} items={actions.menu(w)} />
               </div>
             </div>
 
@@ -527,17 +659,17 @@ export const StaffProfilePage: React.FC = () => {
                     ? `${summary.data.tasksCompleted}/${summary.data.tasksAssigned}`
                     : '—'
                 }
-                label="Việc xong · 7 ngày"
+                label={t`Việc xong · 7 ngày`}
               />
               <Kpi
                 icon={Activity}
                 value={summary.data ? String(summary.data.healthRecords) : '—'}
-                label="Ca bệnh đã ghi · 7 ngày"
+                label={t`Ca bệnh đã ghi · 7 ngày`}
               />
               <Kpi
                 icon={Syringe}
                 value={summary.data ? String(summary.data.vaccinations) : '—'}
-                label="Bò đã tiêm · 7 ngày"
+                label={t`Bò đã tiêm · 7 ngày`}
               />
               {(() => {
                 const since = w.startDate ?? todayIso();
@@ -546,17 +678,18 @@ export const StaffProfilePage: React.FC = () => {
                   <Kpi
                     icon={CalendarDays}
                     value={`${m.value}${m.unit ? ` ${m.unit}` : ''}`}
-                    label={`Làm việc từ ${fullDate(since)}`}
+                    label={t`Làm việc từ ${fullDate(since)}`}
                   />
                 );
               })()}
             </div>
 
-            <div role="tablist" aria-label="Hồ sơ" className="flex gap-7 border-b border-line">
+            <div role="tablist" aria-label={t`Hồ sơ`} className="flex gap-7 border-b border-line">
               {(
                 [
-                  ['overview', 'Tổng quan'],
-                  ['tasks', 'Việc được giao'],
+                  ['overview', t`Tổng quan`],
+                  ['tasks', t`Việc được giao`],
+                  ['performance', t`Hiệu suất`],
                 ] as const
               ).map(([key, label]) => (
                 <button
@@ -584,8 +717,10 @@ export const StaffProfilePage: React.FC = () => {
                 onOffboard={() => actions.open('offboard', w)}
                 onSignOut={() => actions.open('signout', w)}
               />
-            ) : (
+            ) : tab === 'tasks' ? (
               <TasksTab worker={w} />
+            ) : (
+              <PerformanceTab membershipId={w.id} />
             )}
           </>
         )}

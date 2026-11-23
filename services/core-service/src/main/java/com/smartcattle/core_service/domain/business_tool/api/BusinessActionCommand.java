@@ -1,6 +1,5 @@
 package com.smartcattle.core_service.domain.business_tool.api;
 
-import com.smartcattle.core_service.domain.business_tool.api.BusinessActionPayloads;
 import com.smartcattle.core_service.domain.business_tool.api.CattleActionPayloads;
 
 import com.smartcattle.core_service.domain.business_tool.api.BusinessActionPayloads.CreateRequest;

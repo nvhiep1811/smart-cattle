@@ -15,6 +15,7 @@ import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.context.request.RequestContextHolder;
@@ -39,9 +40,10 @@ class RateLimitAspectTest {
     private final MockEnvironment environment = new MockEnvironment();
     private final RateLimitAspect aspect = new RateLimitAspect(redis, ips, environment);
     private final UUID actor = UUID.randomUUID();
+    private final MockHttpServletResponse response = new MockHttpServletResponse();
 
     @BeforeEach void httpContext() throws Throwable {
-        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(new MockHttpServletRequest()));
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(new MockHttpServletRequest(), response));
         when(ips.resolve(any())).thenReturn("198.51.100.5");
         Signature signature = mock(Signature.class);
         when(signature.toLongString()).thenReturn("controller.send()");
@@ -96,6 +98,31 @@ class RateLimitAspectTest {
         verify(redis).execute(any(), eq(List.of("configured:actor:" + actor + ":controller.send()")),
                 eq("60000"), eq("3"), any());
     }
+    @Test void aRefusedCallSaysWhenItsWindowFreesASlot() throws Throwable {
+        // The window is full (6 > 5); its oldest call leaves it in 12.345 s, so the caller may retry in 13 s.
+        when(redis.execute(any(), anyList(), any(Object[].class))).thenReturn(6L, 12_345L);
+        assertThatThrownBy(() -> aspect.enforceRateLimit(point, policy("legacy")))
+                .isInstanceOfSatisfying(AppException.class,
+                        ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.TOO_MANY_REQUESTS));
+        assertThat(response.getHeader("Retry-After")).isEqualTo("13");
+        verify(point, never()).proceed();
+    }
+
+    @Test void aRefusedCallWhoseWaitCannotBeReadWaitsTheWholeWindow() throws Throwable {
+        when(redis.execute(any(), anyList(), any(Object[].class)))
+                .thenReturn(6L).thenThrow(new RedisConnectionFailureException("secret-host"));
+        assertThatThrownBy(() -> aspect.enforceRateLimit(point, policy("legacy")))
+                .isInstanceOfSatisfying(AppException.class,
+                        ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.TOO_MANY_REQUESTS));
+        assertThat(response.getHeader("Retry-After")).isEqualTo("60");
+        verify(point, never()).proceed();
+    }
+
+    @Test void anAdmittedCallCarriesNoRetryHint() throws Throwable {
+        assertThat(aspect.enforceRateLimit(point, policy("legacy"))).isEqualTo("allowed");
+        assertThat(response.getHeader("Retry-After")).isNull();
+    }
+
     @Test void invalidPropertyDoesNotDisableTheLimiter() throws Exception {
         trustedActor();
         for (String value : List.of("0", "-1", "not-a-number")) {

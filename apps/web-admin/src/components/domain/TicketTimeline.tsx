@@ -1,3 +1,4 @@
+import { useLingui, Trans } from '@lingui/react/macro';
 import React, { useMemo } from 'react';
 import { CheckCircle2, Lock, RotateCcw, Wrench } from 'lucide-react';
 import type { TicketDetail, TicketEvent, TicketMessage } from '@/api/tickets';
@@ -71,28 +72,32 @@ export const TicketTimeline: React.FC<TimelineProps> = ({
   ticket,
   messages,
   memberInitials,
-  memberLabel = 'Bạn',
-  supportLabel = 'Hỗ trợ SmartCattle',
+  memberLabel: memberLabelProp,
+  supportLabel: supportLabelProp,
   audience = 'member',
   tail,
   events,
 }) => {
+  const { t } = useLingui();
+  const memberLabel = memberLabelProp ?? t`Bạn`;
+  const supportLabel = supportLabelProp ?? t`Hỗ trợ SmartCattle`;
   const entries = useMemo(() => {
     const closeText = (): React.ReactNode =>
       ticket.closeReason === 'MEMBER_ACCEPTED' ? (
         <>
-          {memberLabel} xác nhận đã ổn{' '}
-          {ticket.rating ? <RatingStars value={ticket.rating} /> : null}, yêu cầu đã đóng
+          {memberLabel} <Trans>xác nhận đã ổn</Trans>{' '}
+          {ticket.rating ? <RatingStars value={ticket.rating} /> : null}
+          <Trans>, yêu cầu đã đóng</Trans>
         </>
       ) : ticket.closeReason === 'AUTO' ? (
-        'Không có xác nhận sau 72 giờ, yêu cầu tự đóng'
+        t`Không có xác nhận sau 72 giờ, yêu cầu tự đóng`
       ) : audience === 'admin' ? (
-        'Bạn đã đóng yêu cầu'
+        t`Bạn đã đóng yêu cầu`
       ) : (
-        'Hỗ trợ đã đóng yêu cầu'
+        t`Hỗ trợ đã đóng yêu cầu`
       );
-    const support = audience === 'admin' ? 'Bạn' : 'Hỗ trợ';
-    const waiting = `chờ ${audience === 'admin' ? 'khách' : 'bạn'} xác nhận`;
+    const support = audience === 'admin' ? t`Bạn` : t`Hỗ trợ`;
+    const waiting = audience === 'admin' ? t`chờ khách xác nhận` : t`chờ bạn xác nhận`;
     const resolvedAt = ticket.resolvedAt ?? (ticket.status === 'CLOSED' ? ticket.closedAt : null);
     const resultId =
       resolvedAt &&
@@ -116,13 +121,15 @@ export const TicketTimeline: React.FC<TimelineProps> = ({
           list.push({ kind: 'event', at: e.at, tone, icon, text });
         switch (e.type) {
           case 'ACCEPTED':
-            step('muted', 'wrench', `${support} đã nhận xử lý`);
+            step('muted', 'wrench', t`${support} đã nhận xử lý`);
             break;
           case 'RESOLVED':
             step(
               'brand',
               'check',
-              last && ticket.status === 'RESOLVED' ? `Đã giải quyết, ${waiting}` : 'Đã giải quyết',
+              last && ticket.status === 'RESOLVED'
+                ? t`Đã giải quyết, ${waiting}`
+                : t`Đã giải quyết`,
             );
             break;
           case 'REOPENED':
@@ -130,8 +137,8 @@ export const TicketTimeline: React.FC<TimelineProps> = ({
               'warning',
               'reopen',
               e.actorRole === 'MEMBER'
-                ? `${memberLabel} báo chưa ổn, yêu cầu mở lại`
-                : `${support} đã mở lại xử lý`,
+                ? t`${memberLabel} báo chưa ổn, yêu cầu mở lại`
+                : t`${support} đã mở lại xử lý`,
             );
             break;
           default:
@@ -145,7 +152,7 @@ export const TicketTimeline: React.FC<TimelineProps> = ({
           at: ticket.resolvedAt,
           tone: 'brand',
           icon: 'check',
-          text: ticket.status === 'RESOLVED' ? `Đã giải quyết, ${waiting}` : 'Đã giải quyết',
+          text: ticket.status === 'RESOLVED' ? t`Đã giải quyết, ${waiting}` : t`Đã giải quyết`,
         });
       }
       if (ticket.status === 'CLOSED' && ticket.closedAt) {
@@ -164,7 +171,7 @@ export const TicketTimeline: React.FC<TimelineProps> = ({
       const day = formatDayLabel(entry.at);
       return { entry, day, newDay: i === 0 || day !== formatDayLabel(list[i - 1].at) };
     });
-  }, [ticket, messages, memberLabel, audience, events]);
+  }, [ticket, messages, memberLabel, audience, events, t]);
 
   return (
     <ol className="relative m-0 flex list-none flex-col gap-4 p-0">
@@ -214,7 +221,7 @@ export const TicketTimeline: React.FC<TimelineProps> = ({
                 fromMember ? 'bg-surface-sunken text-ink-muted' : 'bg-brand-soft text-brand-ink'
               }`}
             >
-              {fromMember ? 'Người gửi' : 'Hỗ trợ'}
+              {fromMember ? t`Người gửi` : t`Hỗ trợ`}
             </span>
             <span className="ml-auto text-xs tabular-nums text-ink-muted">
               {formatTime(entry.at)}
@@ -227,7 +234,7 @@ export const TicketTimeline: React.FC<TimelineProps> = ({
           body = (
             <div className="flex flex-col gap-2 rounded-[10px] border border-line bg-surface-sunken px-3 py-2.5">
               <span className="text-[11px] font-bold uppercase tracking-[0.06em] text-ink-muted">
-                Yêu cầu ban đầu
+                <Trans>Yêu cầu ban đầu</Trans>
               </span>
               <p className="m-0 whitespace-pre-wrap text-sm leading-[21px] text-ink">
                 {ticket.content}
@@ -239,7 +246,8 @@ export const TicketTimeline: React.FC<TimelineProps> = ({
             <div className="flex flex-col gap-2 rounded-[10px] border border-[color-mix(in_srgb,var(--color-warning)_35%,transparent)] bg-[color-mix(in_srgb,var(--color-warning)_7%,var(--color-surface))] px-3 py-2.5">
               <span className="inline-flex items-center gap-1.5 text-[13px] font-extrabold text-warning">
                 <RotateCcw className="h-[15px] w-[15px]" aria-hidden />
-                Lý do chưa ổn
+
+                <Trans>Lý do chưa ổn</Trans>
               </span>
               <p className="m-0 whitespace-pre-wrap text-sm leading-[21px] text-ink">
                 {entry.message.content}
@@ -251,7 +259,8 @@ export const TicketTimeline: React.FC<TimelineProps> = ({
             <div className="flex flex-col gap-2 rounded-[10px] border border-brand/35 bg-brand-soft/60 px-3 py-2.5">
               <span className="inline-flex items-center gap-1.5 text-[13px] font-extrabold text-brand-ink">
                 <CheckCircle2 className="h-[15px] w-[15px]" aria-hidden />
-                Kết quả xử lý
+
+                <Trans>Kết quả xử lý</Trans>
               </span>
               <p className="m-0 whitespace-pre-wrap text-sm leading-[21px] text-ink">
                 {entry.message.content}

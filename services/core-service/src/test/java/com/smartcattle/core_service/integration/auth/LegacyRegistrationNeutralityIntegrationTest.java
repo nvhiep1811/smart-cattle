@@ -121,8 +121,9 @@ class LegacyRegistrationNeutralityIntegrationTest {
 
     private ResultActions register(String route, String username, String email) throws Exception {
         return request(route, "/onboarding/farms".equals(route)
+                // The farm sign-up asks the terms to be accepted (sign-up page, 2026-11-09).
                 ? Map.of("username", username, "email", email, "password", "StrongPass!123",
-                        "farmName", "Legacy compatibility farm")
+                        "farmName", "Legacy compatibility farm", "acceptedTerms", true)
                 : Map.of("username", username, "email", email, "password", "StrongPass!123"));
     }
 

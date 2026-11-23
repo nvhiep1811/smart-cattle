@@ -147,6 +147,22 @@ public class ServicePlanAdminRepository {
         }
     }
 
+    /**
+     * The display name alone, on any plan (sold, default or not): paid snapshots and orders keep their own copy of the
+     * offer, so price, period, code and limits are never rewritten here.
+     */
+    public AdminServicePlanDto rename(UUID id, long expectedVersion, String name, UUID actor) {
+        PlanState before = lock(id);
+        assertVersion(before, expectedVersion);
+        if (before.name().equals(name)) return before.toDto(json, policyCodec);
+        int updated = jdbc.update("UPDATE service_plans SET name=?, version=version+1 WHERE id=? AND version=?",
+                name, id, expectedVersion);
+        if (updated != 1) throw new AppException(ErrorCode.CONFLICT, "Service plan was changed by another administrator");
+        PlanState after = lock(id);
+        writeAudit(id, actor, "RENAME", auditDetail(before, after));
+        return after.toDto(json, policyCodec);
+    }
+
     private void assertEditable(PlanState plan, String requestCode) {
         if (plan.defaultPlan() || !"DISABLED".equals(plan.status())) {
             throw new AppException(ErrorCode.CONFLICT, "Only an unpublished non-default plan can be edited");

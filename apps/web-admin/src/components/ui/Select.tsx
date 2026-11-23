@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown } from 'lucide-react';
@@ -38,6 +39,18 @@ interface SelectProps<T extends string> {
 }
 
 const MENU_MAX_HEIGHT = 288;
+
+/** Whether `fixed` descendants are placed against this element rather than the viewport. */
+const boxesFixed = (el: Element) => {
+  const cs = getComputedStyle(el);
+  return (
+    cs.transform !== 'none' ||
+    cs.filter !== 'none' ||
+    (cs.backdropFilter ?? 'none') !== 'none' ||
+    cs.perspective !== 'none' ||
+    /paint|layout|strict|content/.test(cs.contain)
+  );
+};
 const GAP = 6;
 
 /** Lower-case and strip Vietnamese marks so typing "dong" finds "Đồng Xanh". */
@@ -47,7 +60,7 @@ const fold = (text: string) =>
 const TRIGGER = {
   base: 'group inline-flex min-w-0 items-center gap-2 text-left text-ink transition-[border-color,box-shadow,background-color] duration-150 focus-visible:outline-none',
   field:
-    'border border-line-strong bg-surface hover:enabled:border-[color-mix(in_srgb,var(--color-ink)_28%,var(--color-line-strong))] focus-visible:border-focus focus-visible:ring-2 focus-visible:ring-focus/25 data-[open=true]:border-focus data-[open=true]:ring-2 data-[open=true]:ring-focus/25',
+    'border border-line-strong bg-surface hover:enabled:border-[color-mix(in_srgb,var(--color-ink)_28%,var(--color-line-strong))] focus-visible:border-focus focus-visible:ring-2 focus-visible:ring-focus/25 data-[open=true]:border-focus data-[open=true]:ring-2 data-[open=true]:ring-focus/25 dark:bg-white/10 dark:border-white/20 dark:text-white dark:hover:enabled:bg-white/15 dark:data-[open=true]:bg-white/15 dark:data-[open=true]:border-brand',
   ghost:
     'border border-transparent bg-transparent hover:enabled:bg-surface-sunken focus-visible:ring-2 focus-visible:ring-focus/40 data-[open=true]:bg-surface-sunken',
   md: 'h-10 rounded-xl px-3.5 text-sm font-medium',
@@ -69,7 +82,7 @@ export function Select<T extends string>({
   'aria-label': ariaLabel,
   prefix,
   leading,
-  placeholder = 'Chọn…',
+  placeholder,
   variant = 'field',
   size = 'md',
   disabled = false,
@@ -77,6 +90,7 @@ export function Select<T extends string>({
   align = 'start',
   className = '',
 }: SelectProps<T>) {
+  const { t } = useLingui();
   const autoId = useId();
   const triggerId = id ?? `select-${autoId}`;
   const listId = `${triggerId}-list`;
@@ -90,7 +104,10 @@ export function Select<T extends string>({
     left?: number;
     right?: number;
     minWidth: number;
+    maxHeight: number;
   }>();
+  // Inside a modal <dialog> (Dialog) only the top layer takes clicks, so the menu portals into it.
+  const [host, setHost] = useState<HTMLElement | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLUListElement>(null);
   const typed = useRef({ text: '', at: 0 });
@@ -109,12 +126,24 @@ export function Select<T extends string>({
   const measure = useCallback(() => {
     const rect = trigger.current?.getBoundingClientRect();
     if (!rect) return;
-    const below = window.innerHeight - rect.bottom;
-    const up = below < Math.min(MENU_MAX_HEIGHT, options.length * 40 + 8) + GAP && rect.top > below;
+    const dialog = trigger.current?.closest('dialog') ?? null;
+    setHost(dialog);
+    // Inside a modal the menu must live in the dialog (the top layer hides anything else). A glass dialog's
+    // backdrop-filter makes it the containing block of `fixed` children, so the menu is placed in the dialog's
+    // own coordinates and kept within its box; elsewhere the viewport is the box.
+    const box = dialog && boxesFixed(dialog) ? dialog.getBoundingClientRect() : null;
+    const top = box?.top ?? 0;
+    const left = box?.left ?? 0;
+    const bottom = box?.bottom ?? window.innerHeight;
+    const right = box?.right ?? window.innerWidth;
+    const below = bottom - rect.bottom - GAP;
+    const above = rect.top - top - GAP;
+    const up = below < Math.min(MENU_MAX_HEIGHT, options.length * 40 + 8) && above > below;
     setPlace({
       minWidth: rect.width,
-      ...(up ? { bottom: window.innerHeight - rect.top + GAP } : { top: rect.bottom + GAP }),
-      ...(align === 'end' ? { right: window.innerWidth - rect.right } : { left: rect.left }),
+      maxHeight: Math.max(120, Math.min(MENU_MAX_HEIGHT, (up ? above : below) - 8)),
+      ...(up ? { bottom: bottom - rect.top + GAP } : { top: rect.bottom - top + GAP }),
+      ...(align === 'end' ? { right: right - rect.right } : { left: rect.left - left }),
     });
   }, [align, options.length]);
 
@@ -264,7 +293,7 @@ export function Select<T extends string>({
               : 'text-ink-placeholder'
           }`}
         >
-          {selected?.label ?? placeholder}
+          {selected?.label ?? placeholder ?? t`Chọn…`}
         </span>
         {!disabled && (
           <ChevronDown
@@ -284,10 +313,10 @@ export function Select<T extends string>({
             role="listbox"
             aria-labelledby={triggerId}
             tabIndex={-1}
-            style={{ ...place, maxHeight: MENU_MAX_HEIGHT }}
+            style={place}
             // Keep focus on the trigger so it keeps handling the keys.
             onMouseDown={(e) => e.preventDefault()}
-            className="fixed z-50 m-0 flex max-w-[min(360px,calc(100vw-32px))] list-none flex-col gap-0.5 overflow-y-auto rounded-xl border border-line bg-surface p-1 shadow-[0_12px_32px_-8px_rgba(17,24,39,0.22)]"
+            className="fixed z-50 m-0 flex max-w-[min(360px,calc(100vw-32px))] list-none flex-col gap-0.5 overflow-y-auto rounded-xl border border-line bg-surface p-1 shadow-[0_12px_32px_-8px_rgba(17,24,39,0.22)] dark:border-white/20 dark:bg-[rgba(28,28,30,.88)] dark:backdrop-blur-2xl dark:shadow-[0_20px_50px_rgba(0,0,0,.65)]"
           >
             {options.map((option, i) => {
               const isSelected = i === selectedIndex;
@@ -329,7 +358,7 @@ export function Select<T extends string>({
               );
             })}
           </ul>,
-          document.body,
+          host ?? document.body,
         )}
     </>
   );

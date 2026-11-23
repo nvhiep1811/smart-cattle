@@ -107,13 +107,28 @@ public class CattleTwinRepository {
 
     /** Latest first. */
     public List<Scan> scans(UUID farm, UUID cattle, int limit) {
-        return jdbc.query(SCAN_COLUMNS + " WHERE d.farm_id=? AND d.cattle_id=? ORDER BY d.analyzed_at DESC,d.id LIMIT ?",
+        return jdbc.query(SCAN_COLUMNS + " WHERE d.farm_id=? AND d.cattle_id=? AND d.review_state='ACCEPTED' ORDER BY d.analyzed_at DESC,d.id LIMIT ?",
                 this::scan, farm, cattle, limit);
+    }
+
+    /** Other work done for the cow on a worker's own and accepted ("Việc khác"), latest first. */
+    public List<com.smartcattle.core_service.domain.reporting.dto.CattleTwinDtos.Work> works(UUID farm, UUID cattle, int limit) {
+        return jdbc.query("""
+                SELECT t.id, t.title, t.description, s.handed_in_at, coalesce(u.display_name,u.username)
+                FROM work_task_targets g
+                JOIN work_tasks t ON t.farm_id=g.farm_id AND t.id=g.work_task_id
+                JOIN work_task_specs s ON s.farm_id=t.farm_id AND s.work_task_id=t.id
+                LEFT JOIN users u ON u.id=s.handed_in_by
+                WHERE g.farm_id=? AND g.cattle_id=? AND s.task_type='other' AND s.review_state='ACCEPTED'
+                ORDER BY s.handed_in_at DESC, t.id LIMIT ?
+                """, (r, n) -> new com.smartcattle.core_service.domain.reporting.dto.CattleTwinDtos.Work(
+                r.getObject(1, UUID.class), r.getString(2), r.getString(3), r.getObject(4, LocalDateTime.class), r.getString(5)),
+                farm, cattle, limit);
     }
 
     /** Every scan placed on the animal, latest first. */
     public List<Scan> locatedScans(UUID farm, UUID cattle) {
-        return jdbc.query(SCAN_COLUMNS + " WHERE d.farm_id=? AND d.cattle_id=? AND d.body_side IS NOT NULL"
+        return jdbc.query(SCAN_COLUMNS + " WHERE d.farm_id=? AND d.cattle_id=? AND d.review_state='ACCEPTED' AND d.body_side IS NOT NULL"
                 + " ORDER BY d.analyzed_at DESC,d.id", this::scan, farm, cattle);
     }
 
@@ -123,6 +138,16 @@ public class CattleTwinRepository {
                 r.getBigDecimal("confidence"), r.getTimestamp("analyzed_at").toInstant(), r.getString("note"),
                 r.getString("recorded_by"), side == null ? null : new Location(Side.valueOf(side),
                 Region.valueOf(r.getString("body_region")), r.getBigDecimal("body_x"), r.getBigDecimal("body_y")));
+    }
+
+    /** When the cow's latest report of a case still open was seen (none once it recovered or was found not sick). */
+    public LocalDateTime lastCountedReport(UUID farm, UUID cattle) {
+        return jdbc.query("""
+                SELECT max(h.observed_at) FROM health_records h
+                WHERE h.farm_id=? AND h.cattle_id=? AND h.record_status='ACTIVE'
+                  AND EXISTS (SELECT 1 FROM health_cases v WHERE v.farm_id=h.farm_id AND v.id=h.case_id AND v.status<>'CLOSED')
+                """,
+                (r, n) -> r.getObject(1, LocalDateTime.class), farm, cattle).getFirst();
     }
 
     /** Health records latest first, each with its treatments (oldest first). */
@@ -155,10 +180,11 @@ public class CattleTwinRepository {
                 x.note(), x.by(), treatments.getOrDefault(x.id(), List.of()))).toList();
     }
 
+    /** Doses the cow was given: vaccination records, and vaccine work naming it that the owner accepted (not skipped). */
     public List<Given> given(UUID farm, UUID cattle, int limit) {
         return jdbc.query("""
-                SELECT vaccine_name,vaccinated_at FROM vaccination_records WHERE farm_id=? AND cattle_id=? AND record_status='ACTIVE'
-                ORDER BY vaccinated_at DESC LIMIT ?
+                SELECT vaccine_name,vaccinated_at FROM vaccinations_given
+                WHERE farm_id=? AND cattle_id=? ORDER BY vaccinated_at DESC NULLS LAST LIMIT ?
                 """, (r, n) -> new Given(r.getString(1), r.getObject(2, LocalDateTime.class)), farm, cattle, limit);
     }
 

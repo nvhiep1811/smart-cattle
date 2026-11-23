@@ -103,7 +103,7 @@ class FoundationIntegrationTest {
     @Test void duplicateAndMalformedRegistrationUseConsistentErrors() throws Exception {
         JsonNode auth = onboard();
         String body = json.writeValueAsString(Map.of("username", auth.path("user").path("username").asText(),
-                "email", auth.path("user").path("email").asText(), "password", "StrongPass!123", "farmName", "Duplicate"));
+                "email", auth.path("user").path("email").asText(), "password", "StrongPass!123", "farmName", "Duplicate", "acceptedTerms", true));
         mvc.perform(post("/onboarding/farms").contentType("application/json").content(body))
                 .andExpect(status().isAccepted()).andExpect(jsonPath("$.code").value("EMAIL_VERIFICATION_REQUIRED"))
                 .andExpect(jsonPath("$.data.status").value("EMAIL_VERIFICATION_REQUIRED"));

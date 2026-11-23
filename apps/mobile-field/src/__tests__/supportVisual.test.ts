@@ -5,9 +5,11 @@ import {
   clock,
   left,
   monthOf,
+  stepDay,
+  stepStamp,
   FIELD_CATEGORIES,
   STATUS_COLOR,
-} from '../features/support/timeFormat.ts';
+} from '../features/support/utils/timeFormat.ts';
 import { colors } from '../theme/colors.ts';
 
 test('when formats timestamps as "hôm nay HH:mm" for events occurring today', () => {
@@ -74,4 +76,11 @@ test('STATUS_COLOR correctly maps ticket lifecycle states to design tokens', () 
   assert.equal(STATUS_COLOR.IN_PROGRESS, colors.brandInk);
   assert.equal(STATUS_COLOR.RESOLVED, colors.ink);
   assert.equal(STATUS_COLOR.CLOSED, colors.inkMuted);
+});
+
+test('timeline step stamps stay short enough for the narrow step columns', () => {
+  const at = new Date(2026, 9, 29, 21, 29).toISOString();
+  assert.equal(stepStamp(at), '21:29 29-10');
+  assert.equal(stepDay(new Date(2026, 10, 1, 13, 16).toISOString()), '01-11');
+  assert.equal(stepStamp(null), '');
 });

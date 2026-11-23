@@ -28,10 +28,12 @@ public class DiagnosisController {
     private final DiagnosisMediaService media;
 
     @GetMapping("/{id}/image")
-    @RateLimit(limit=30,keyPrefix="diagnosis_image:",actorScoped=true)
+    @RateLimit(limit=300,keyPrefix="diagnosis_image:",actorScoped=true,limitProperty="app.images.diagnosis-reads-per-minute")
     public void image(@RequestHeader(value="X-Farm-Id",required=false) UUID farm,@PathVariable UUID id,
-                      @RequestParam(defaultValue="false") boolean download,HttpServletResponse response) throws IOException {
-        images.download(farm,id,download,response);
+                      @RequestParam(defaultValue="false") boolean download,@RequestParam(required=false) Integer w,
+                      HttpServletResponse response) throws IOException {
+        if(w!=null && !download) images.thumbnail(farm,id,w,response);
+        else images.download(farm,id,download,response);
     }
 
     @PostMapping(value = "/preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

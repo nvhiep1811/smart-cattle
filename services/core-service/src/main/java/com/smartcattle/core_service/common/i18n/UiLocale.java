@@ -27,6 +27,7 @@ public final class UiLocale {
 
     private UiLocale() { }
 
+    /** The request's shipped language; English is the technical fallback for API and browser callers. */
     public static Locale from(HttpServletRequest request) {
         return fromHeader(request == null ? null : request.getHeader("Accept-Language"));
     }

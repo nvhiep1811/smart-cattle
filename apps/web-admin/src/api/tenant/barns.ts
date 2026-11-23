@@ -30,6 +30,13 @@ export const createBarn = (farmId: string, body: BarnInput & { name: string }) =
 export const updateBarn = (farmId: string, id: string, body: BarnInput) =>
   apiRequest<Barn>(`/barns/${id}`, { method: 'PATCH', farmId, body });
 
+/**
+ * Owner only. Removes a barn created by mistake; 409 when anything ever referenced it (cattle, moves,
+ * schedules, logs, expenses, field requests, worker assignments), which is then paused (INACTIVE) instead.
+ */
+export const deleteBarn = (farmId: string, id: string) =>
+  apiRequest<Barn>(`/barns/${id}`, { method: 'DELETE', farmId });
+
 // Slots (docs/api/barn-overview.md): tie-stall and pen barns number their places row by row from 1,
 // so slot n sits in row floor((n - 1) / slotsPerRow). Group housing has none.
 export type BarnSlots = components['schemas']['BarnSlots'];

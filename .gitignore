@@ -204,3 +204,13 @@ temp/
 *.swp
 *.swo
 *~
+
+# ==================================================
+# Local working notes (kept on this machine, never pushed)
+# ==================================================
+.remember/
+CHECKLIST_KIEM_THU_FE_v2.md
+scripts/recommit.sh
+
+# Local run guide, kept out of the repository
+HUONG-DAN-CHAY.md

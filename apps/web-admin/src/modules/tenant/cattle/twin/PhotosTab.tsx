@@ -1,3 +1,5 @@
+import { useLingui, Trans } from '@lingui/react/macro';
+import { t } from '@lingui/core/macro';
 import React, { useState } from 'react';
 import {
   Activity,
@@ -5,7 +7,6 @@ import {
   ChevronLeft,
   ChevronRight,
   ImageOff,
-  Loader2,
   ScanLine,
 } from 'lucide-react';
 import type { CattleTwin, TwinScan } from '@/api/tenant/cattleTwin';
@@ -13,7 +14,17 @@ import { useScanImage } from '@/hooks/queries/tenant/useCattleTwin';
 import { TwinPanel } from './TwinPanel';
 import { fullDay, num, pct, placeOf, scanLabel, shortWhen, vnd } from './twinLabels';
 
-const SEVERITY = { MILD: 'Nhẹ', MODERATE: 'Vừa', SEVERE: 'Nặng' } as const;
+const SEVERITY = {
+  get MILD() {
+    return t`Nhẹ`;
+  },
+  get MODERATE() {
+    return t`Vừa`;
+  },
+  get SEVERE() {
+    return t`Nặng`;
+  },
+} as const;
 
 /** AI verdict chip: rose for a suspected disease, the tone colour for healthy skin. */
 export const ScanChip: React.FC<{
@@ -43,22 +54,28 @@ export const ScanPhoto: React.FC<{
   className?: string;
   big?: boolean;
 }> = ({ scanId, alt, className = '', big }) => {
-  const image = useScanImage(scanId);
-  if (image.url) return <img src={image.url} alt={alt} className={`object-cover ${className}`} />;
+  // Small: a 160 thumbnail. Big: the 480 thumbnail at once, the whole photo as soon as it is read.
+  const quick = useScanImage(scanId, big ? 480 : 160);
+  const whole = useScanImage(big ? scanId : null);
+  const image = whole.url ? whole : quick;
+  if (image.url)
+    return <img src={image.url} alt={alt} decoding="async" className={`object-cover ${className}`} />;
   return (
     <span
       role="img"
       aria-label={alt}
-      className={`flex flex-col items-center justify-center gap-2 bg-surface-sunken bg-[repeating-linear-gradient(135deg,transparent_0_10px,color-mix(in_srgb,var(--color-ink-muted)_10%,transparent)_10px_11px)] text-ink-muted ${className}`}
+      className={`flex flex-col items-center justify-center gap-2 bg-surface-sunken text-ink-muted ${image.loading ? 'motion-safe:animate-pulse' : ''} ${className}`}
     >
-      {image.loading ? (
-        <Loader2 className={big ? 'h-7 w-7 animate-spin' : 'h-4 w-4 animate-spin'} aria-hidden />
-      ) : image.failed ? (
+      {image.loading ? null : image.failed ? (
         <ImageOff className={big ? 'h-7 w-7' : 'h-4 w-4'} aria-hidden />
       ) : (
         <Camera className={big ? 'h-7 w-7' : 'h-4 w-4'} aria-hidden />
       )}
-      {big && image.failed && <span className="text-xs">Không tải được ảnh</span>}
+      {big && image.failed && (
+        <span className="text-xs">
+          <Trans>Không tải được ảnh</Trans>
+        </span>
+      )}
     </span>
   );
 };
@@ -74,6 +91,7 @@ export const PhotosTab: React.FC<{ twin: CattleTwin; initial?: string | null }> 
   twin,
   initial,
 }) => {
+  const { t } = useLingui();
   const scans = twin.scans;
   const [index, setIndex] = useState(() =>
     Math.max(
@@ -88,44 +106,46 @@ export const PhotosTab: React.FC<{ twin: CattleTwin; initial?: string | null }> 
     <div className="grid min-h-0 flex-1 gap-3.5 xl:grid-cols-[292px_minmax(0,1fr)_292px]">
       <TwinPanel
         icon={Activity}
-        title={episode ? `Đợt bệnh ${fullDay(episode.observedAt)}` : 'Đợt bệnh'}
+        title={episode ? t`Đợt bệnh ${fullDay(episode.observedAt)}` : t`Đợt bệnh`}
       >
         {episode ? (
           <dl className="m-0">
-            <Fact label="Triệu chứng" value={episode.symptoms} />
-            <Fact label="Mức độ" value={SEVERITY[episode.severity]} />
+            <Fact label={t`Triệu chứng`} value={episode.symptoms} />
+            <Fact label={t`Mức độ`} value={SEVERITY[episode.severity]} />
             {episode.temperature != null && (
-              <Fact label="Nhiệt độ khi ghi" value={`${num(episode.temperature)}°C`} />
+              <Fact label={t`Nhiệt độ khi ghi`} value={`${num(episode.temperature)}°C`} />
             )}
-            {episode.followUp && <Fact label="Theo dõi" value={episode.followUp} />}
+            {episode.followUp && <Fact label={t`Theo dõi`} value={episode.followUp} />}
             <Fact
-              label="Người ghi"
+              label={t`Người ghi`}
               value={`${episode.recordedBy} · ${shortWhen(episode.observedAt)}`}
             />
-            {episode.treatments.map((t, i) => (
+            {episode.treatments.map((rx, i) => (
               <Fact
                 key={i}
-                label="Điều trị"
-                value={`${t.medicationName} ${t.dosage}${t.costAmount != null ? ` · ${vnd(t.costAmount)}` : ''}`}
+                label={t`Điều trị`}
+                value={`${rx.medicationName} ${rx.dosage}${rx.costAmount != null ? ` · ${vnd(rx.costAmount)}` : ''}`}
               />
             ))}
-            {episode.treatments.some((t) => t.result) && (
+            {episode.treatments.some((rx) => rx.result) && (
               <Fact
-                label="Kết quả"
+                label={t`Kết quả`}
                 value={episode.treatments
-                  .map((t) => t.result)
+                  .map((rx) => rx.result)
                   .filter(Boolean)
                   .join(' · ')}
               />
             )}
           </dl>
         ) : (
-          <span className="text-sm text-ink-muted">Chưa ghi đợt bệnh nào</span>
+          <span className="text-sm text-ink-muted">
+            <Trans>Chưa ghi đợt bệnh nào</Trans>
+          </span>
         )}
       </TwinPanel>
 
       <section
-        aria-label="Ảnh đang xem"
+        aria-label={t`Ảnh đang xem`}
         className="flex min-h-[420px] min-w-0 flex-col overflow-hidden rounded-lg border border-line bg-surface"
       >
         {current ? (
@@ -134,7 +154,7 @@ export const PhotosTab: React.FC<{ twin: CattleTwin; initial?: string | null }> 
               <ScanPhoto
                 key={current.id}
                 scanId={current.id}
-                alt={`Ảnh quét da ${shortWhen(current.analyzedAt)}${current.note ? `, ${current.note}` : ''}`}
+                alt={t`Ảnh quét da ${shortWhen(current.analyzedAt)}${current.note ? `, ${current.note}` : ''}`}
                 className="absolute inset-0 h-full w-full"
                 big
               />
@@ -148,16 +168,17 @@ export const PhotosTab: React.FC<{ twin: CattleTwin; initial?: string | null }> 
             <div className="flex items-center justify-between gap-4 border-t border-line px-3.5 py-3">
               <div className="flex min-w-0 flex-col gap-0.5">
                 <strong className="truncate text-[13px] text-ink">
-                  {current.note ?? (current.location ? placeOf(current.location) : 'Ảnh quét da')}
+                  {current.note ?? (current.location ? placeOf(current.location) : t`Ảnh quét da`)}
                 </strong>
                 <span className="text-[11px] text-ink-muted tabular-nums">
-                  Chụp {shortWhen(current.analyzedAt)} · {current.recordedBy} · app hiện trường
+                  <Trans>Chụp</Trans> {shortWhen(current.analyzedAt)} · {current.recordedBy}{' '}
+                  <Trans>· app hiện trường</Trans>
                 </span>
               </div>
               <div className="flex shrink-0 gap-1.5">
                 <button
                   type="button"
-                  aria-label="Ảnh trước"
+                  aria-label={t`Ảnh trước`}
                   disabled={index === 0}
                   onClick={() => setIndex((i) => i - 1)}
                   className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-[9px] border border-line text-ink hover:bg-surface-sunken focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-40"
@@ -166,7 +187,7 @@ export const PhotosTab: React.FC<{ twin: CattleTwin; initial?: string | null }> 
                 </button>
                 <button
                   type="button"
-                  aria-label="Ảnh tiếp theo"
+                  aria-label={t`Ảnh tiếp theo`}
                   disabled={index >= scans.length - 1}
                   onClick={() => setIndex((i) => i + 1)}
                   className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-[9px] border border-line text-ink hover:bg-surface-sunken focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-40"
@@ -179,13 +200,17 @@ export const PhotosTab: React.FC<{ twin: CattleTwin; initial?: string | null }> 
         ) : (
           <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center text-ink-muted">
             <Camera className="h-8 w-8" aria-hidden />
-            <strong className="text-sm text-ink">Chưa có ảnh hiện trường</strong>
-            <span className="text-xs">Nhân viên quét da bằng app hiện trường</span>
+            <strong className="text-sm text-ink">
+              <Trans>Chưa có ảnh hiện trường</Trans>
+            </strong>
+            <span className="text-xs">
+              <Trans>Nhân viên quét da bằng app hiện trường</Trans>
+            </span>
           </div>
         )}
       </section>
 
-      <TwinPanel icon={Camera} title={`Ảnh hiện trường · ${scans.length}`}>
+      <TwinPanel icon={Camera} title={t`Ảnh hiện trường · ${scans.length}`}>
         <ul className="m-0 flex min-h-0 list-none flex-col gap-2 overflow-y-auto p-0">
           {scans.slice(0, 12).map((s, i) => (
             <li key={s.id}>

@@ -1,16 +1,27 @@
 import type { ApiResponse } from '@/types/api';
 import { fetchWithAuth, getClientHeaders, parseJsonResponse } from './apiClient';
+import { errorMessage } from '@smartcattle/i18n';
+import { acceptLanguageHeader } from '@/i18n';
 
-/** A failed Core API call: HTTP status plus the stable `code` from ApiResponse (never branch on `message`). */
+/**
+ * A failed Core API call: HTTP status plus the stable `code` from ApiResponse (never branch on `message`).
+ * `message` is the person-facing text for the code in the current language; the server's English developer
+ * text stays in `serverMessage` for logs.
+ */
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
+  readonly serverMessage: string;
+  /** What the server sent along with the error (a time clash names the work it clashes with). */
+  readonly data: unknown;
 
-  constructor(status: number, code: string, message: string) {
-    super(message);
+  constructor(status: number, code: string, serverMessage: string, data?: unknown) {
+    super(errorMessage(code, status));
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
+    this.serverMessage = serverMessage;
+    this.data = data ?? null;
   }
 }
 
@@ -52,6 +63,7 @@ export const unwrapResponse = async <T>(response: Response): Promise<T> => {
       response.status,
       body?.code ?? 'UNKNOWN_ERROR',
       body?.message ?? response.statusText,
+      body?.data,
     );
   }
   return body.data;
@@ -65,6 +77,7 @@ export const apiRequest = async <T>(path: string, options: RequestOptions = {}):
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';
   if (options.farmId) headers['X-Farm-Id'] = options.farmId;
   if (options.idempotencyKey) headers['Idempotency-Key'] = options.idempotencyKey;
+  headers['Accept-Language'] = acceptLanguageHeader();
 
   const init: RequestInit = {
     method: options.method ?? 'GET',

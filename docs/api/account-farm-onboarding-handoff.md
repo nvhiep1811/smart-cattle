@@ -112,7 +112,7 @@ giữ lịch sử, snapshot kỳ làm cũ vào audit trước cập nhật. Rout
 Accept/replay luôn kiểm lại farm, issuer, target, version, cutoff và seat; không hồi sinh membership đã offboard.
 
 EMAIL accept chứng minh mailbox đang bound, không tạo provenance Owner. CODE không chứng minh email.
-V133 chỉ backfill mailbox khi còn evidence EMAIL đã consume và recipient/outbox khớp. EMAIL evidence
+V157 chỉ backfill mailbox khi còn evidence EMAIL đã consume và recipient/outbox khớp. EMAIL evidence
 đã redacted hoặc CODE không được suy là verified. Worker đã provision nhưng chưa chứng minh mailbox
 không nhận token reset qua email employer nhập; legacy identity không rõ nguồn giữ contract recovery cũ.
 Mất toàn bộ credential ở account không email là gate hỗ trợ xác minh danh tính, chưa có automated recovery mới;
@@ -152,7 +152,7 @@ Owner không được reset shared account. Không thêm bắt buộc email cho 
 
 ## 7. Rollout / rollback
 
-Schema mới: V127–V134 (allocation/cutover, account drafts/mailbox proof, receipt snapshots,
+Schema mới: V151–V158 (allocation/cutover, account drafts/mailbox proof, receipt snapshots,
 stopped-settlement reconciliation, cancellation without default, login origins, provenance, consent invitations).
 Chạy migration trên môi trường thật cần quyền riêng; chưa chạy trong lượt code/test này.
 

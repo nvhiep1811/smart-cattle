@@ -1,3 +1,5 @@
+import { useLingui, Trans } from '@lingui/react/macro';
+import { t } from '@lingui/core/macro';
 import React, { useId, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
@@ -5,14 +7,40 @@ import { closeDialog } from '@/components/ui/dialogActions';
 import { Minus, Plus, TriangleAlert } from 'lucide-react';
 import { ApiError } from '@/api/http';
 import type { BarnLayoutType, BarnPurpose, BarnSummary } from '@/api/tenant/barns';
-import { useAreaNorms, useSaveBarn } from '@/hooks/queries/tenant/useBarns';
+import { useAreaNorms, useBarnOverview, useSaveBarn } from '@/hooks/queries/tenant/useBarns';
+import { useEntitlements } from '@/hooks/queries/tenant/useWorkers';
+import { Link } from 'react-router-dom';
 import { PURPOSES } from '../barnLabels';
 import { BarnPlan } from './BarnPlan';
 
 const LAYOUTS: { key: BarnLayoutType; label: string; hint: string }[] = [
-  { key: 'GROUP', label: 'Nhốt chung', hint: 'Bò đi lại tự do trong chuồng, chỉ cần sức chứa.' },
-  { key: 'TIE_STALL', label: 'Buộc cố định', hint: 'Mỗi con buộc ở một chỗ cố định theo dãy.' },
-  { key: 'PEN', label: 'Chia ô riêng', hint: 'Mỗi con một ô có vách ngăn.' },
+  {
+    key: 'GROUP',
+    get label() {
+      return t`Nhốt chung`;
+    },
+    get hint() {
+      return t`Bò đi lại tự do trong chuồng, chỉ cần sức chứa.`;
+    },
+  },
+  {
+    key: 'TIE_STALL',
+    get label() {
+      return t`Buộc cố định`;
+    },
+    get hint() {
+      return t`Mỗi con buộc ở một chỗ cố định theo dãy.`;
+    },
+  },
+  {
+    key: 'PEN',
+    get label() {
+      return t`Chia ô riêng`;
+    },
+    get hint() {
+      return t`Mỗi con một ô có vách ngăn.`;
+    },
+  },
 ];
 
 const decimal = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
@@ -20,7 +48,7 @@ const decimal = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits
 const errorText = (error: unknown) =>
   error instanceof ApiError && error.status < 500
     ? error.message
-    : 'Không lưu được. Kiểm tra kết nối rồi thử lại.';
+    : t`Không lưu được. Kiểm tra kết nối rồi thử lại.`;
 
 /** Number with − / + buttons; empty means "not set". */
 const NumberField: React.FC<{
@@ -34,6 +62,7 @@ const NumberField: React.FC<{
   disabled?: boolean;
   placeholder?: string;
 }> = ({ label, unit, value, onChange, step = 1, min = 0, max = 9999, disabled, placeholder }) => {
+  const { t } = useLingui();
   const id = useId();
   const clamp = (n: number) => Math.min(max, Math.max(min, Math.round(n * 100) / 100));
   const bump = (delta: number) =>
@@ -52,7 +81,7 @@ const NumberField: React.FC<{
           type="button"
           tabIndex={-1}
           disabled={disabled}
-          aria-label={`Giảm ${label.toLowerCase()}`}
+          aria-label={t`Giảm ${label.toLowerCase()}`}
           onClick={() => bump(-step)}
           className="flex h-full w-9 shrink-0 items-center justify-center text-ink-muted cursor-pointer hover:enabled:bg-surface-sunken disabled:cursor-not-allowed"
         >
@@ -76,7 +105,7 @@ const NumberField: React.FC<{
           type="button"
           tabIndex={-1}
           disabled={disabled}
-          aria-label={`Tăng ${label.toLowerCase()}`}
+          aria-label={t`Tăng ${label.toLowerCase()}`}
           onClick={() => bump(step)}
           className="flex h-full w-9 shrink-0 items-center justify-center text-ink-muted cursor-pointer hover:enabled:bg-surface-sunken disabled:cursor-not-allowed"
         >
@@ -153,8 +182,11 @@ interface BarnSetupDialogProps {
  * capacity, warnings and a preview of the plan. The dialog keeps one size whatever the choices.
  */
 export const BarnSetupDialog: React.FC<BarnSetupDialogProps> = ({ barn, onClose }) => {
+  const { t } = useLingui();
   const norms = useAreaNorms();
   const save = useSaveBarn();
+  const overview = useBarnOverview();
+  const entitlements = useEntitlements();
   const layout = barn?.layout;
   const [name, setName] = useState(barn?.name ?? '');
   // An existing barn without a purpose stays unset until the owner picks one.
@@ -179,6 +211,20 @@ export const BarnSetupDialog: React.FC<BarnSetupDialogProps> = ({ barn, onClose 
   const sizeHalf = (length == null) !== (width == null);
   const over = byArea != null && capacity > byArea;
   const under = capacity < occupancy;
+  // The farm's places with this barn's new capacity, against the cattle the plan in force allows (null = no limit).
+  const otherPlaces = (overview.data?.barns ?? [])
+    .filter((b) => b.id !== barn?.id && b.status === 'ACTIVE')
+    .reduce((sum, b) => sum + b.capacity, 0);
+  const farmPlaces = otherPlaces + capacity;
+  const planCattle = entitlements.data?.effective?.snapshot?.policy?.limits.activeCattle ?? null;
+  const beyondPlan = planCattle != null && farmPlaces > planCattle;
+  // More head than the floor holds at the purpose's m²/head: lengthen the barn to fit. Its width (the roof span)
+  // stays; fewer head keep the size, a sparser barn is fine.
+  const fitLength = (head: number) => {
+    if (norm == null || length == null || width == null || width <= 0) return;
+    const needed = Math.ceil((head * norm) / width - 1e-9);
+    if (needed > length) setLength(needed);
+  };
   const canSave = name.trim() !== '' && !sizeHalf && !under && !save.isPending;
 
   const submit = async (e: React.FormEvent) => {
@@ -226,15 +272,18 @@ export const BarnSetupDialog: React.FC<BarnSetupDialogProps> = ({ barn, onClose 
 
   return (
     <Dialog
-      title={<>{barn ? 'Thiết lập chuồng' : 'Thêm chuồng'}</>}
+      title={<>{barn ? t`Thiết lập chuồng` : t`Thêm chuồng`}</>}
       description={
         <>
           {barn ? (
             <>
-              {barn.name} · đang có <strong className="text-ink">{occupancy} con</strong>
+              {barn.name} <Trans>· đang có</Trans>{' '}
+              <strong className="text-ink">
+                {occupancy} {t`con`}
+              </strong>
             </>
           ) : (
-            'Chuồng mới chưa có bò.'
+            t`Chuồng mới chưa có bò.`
           )}
         </>
       }
@@ -252,10 +301,10 @@ export const BarnSetupDialog: React.FC<BarnSetupDialogProps> = ({ barn, onClose 
             </p>
           )}
           <Button variant="secondary" size="compact" onClick={closeDialog}>
-            Huỷ
+            <Trans>Huỷ</Trans>
           </Button>
           <Button type="submit" variant="brand" size="compact" disabled={!canSave}>
-            {save.isPending ? 'Đang lưu…' : barn ? 'Lưu thiết lập' : 'Thêm chuồng'}
+            {save.isPending ? t`Đang lưu…` : barn ? t`Lưu thiết lập` : t`Thêm chuồng`}
           </Button>
         </div>
       }
@@ -264,7 +313,7 @@ export const BarnSetupDialog: React.FC<BarnSetupDialogProps> = ({ barn, onClose 
         <div className="flex flex-col gap-[18px] border-line px-6 py-5 md:overflow-y-auto md:border-r">
           <div className="flex flex-col gap-1.5">
             <label htmlFor="barn-name" className="text-xs font-bold leading-4 text-ink">
-              Tên chuồng
+              <Trans>Tên chuồng</Trans>
             </label>
             <input
               id="barn-name"
@@ -272,18 +321,18 @@ export const BarnSetupDialog: React.FC<BarnSetupDialogProps> = ({ barn, onClose 
               maxLength={150}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Ví dụ: Chuồng A - Bò vỗ béo"
+              placeholder={t`Ví dụ: Chuồng A - Bò vỗ béo`}
               className="h-[38px] rounded-[10px] border border-line-strong bg-surface px-3 text-sm font-semibold text-ink placeholder:font-medium placeholder:text-ink-placeholder focus:border-focus focus:outline-none focus:ring-2 focus:ring-focus/25"
             />
           </div>
 
           <div className="flex flex-col gap-2">
             <Segmented<BarnLayoutType>
-              legend="Kiểu chuồng"
+              legend={t`Kiểu chuồng`}
               name="layout"
               options={LAYOUTS}
               value={type}
-              onChange={setType}
+              onChange={(val) => setType(val)}
               columns={3}
             />
             <span className="text-xs leading-4 text-ink-muted">
@@ -292,21 +341,21 @@ export const BarnSetupDialog: React.FC<BarnSetupDialogProps> = ({ barn, onClose 
           </div>
 
           <Segmented<BarnPurpose>
-            legend="Loại bò"
+            legend={t`Loại bò`}
             name="purpose"
             options={PURPOSES}
             value={purpose}
-            onChange={setPurpose}
+            onChange={(val) => setPurpose(val)}
             columns={4}
             detail={(key) => {
               const n = norms.data?.find((x) => x.purpose === key)?.areaPerHeadM2;
-              return n != null ? `${decimal(n)} m²/con` : null;
+              return n != null ? `${decimal(n)} m²/${t`con`}` : null;
             }}
           />
 
           <div className="grid grid-cols-2 gap-3">
             <NumberField
-              label="Chiều dài"
+              label={t`Chiều dài`}
               unit="m"
               value={length}
               onChange={setLength}
@@ -315,7 +364,7 @@ export const BarnSetupDialog: React.FC<BarnSetupDialogProps> = ({ barn, onClose 
               placeholder="20"
             />
             <NumberField
-              label="Chiều rộng"
+              label={t`Chiều rộng`}
               unit="m"
               value={width}
               onChange={setWidth}
@@ -327,19 +376,25 @@ export const BarnSetupDialog: React.FC<BarnSetupDialogProps> = ({ barn, onClose 
 
           <div className="grid grid-cols-2 gap-3" aria-disabled={!slotted}>
             <NumberField
-              label="Số dãy"
-              unit="dãy"
+              label={t`Số dãy`}
+              unit={t`dãy`}
               value={rows}
-              onChange={(v) => setRows(v ?? 1)}
+              onChange={(v) => {
+                setRows(v ?? 1);
+                fitLength((v ?? 1) * perRow);
+              }}
               min={1}
               max={20}
               disabled={!slotted}
             />
             <NumberField
-              label="Ô mỗi dãy"
-              unit="ô"
+              label={t`Ô mỗi dãy`}
+              unit={t`ô`}
               value={perRow}
-              onChange={(v) => setPerRow(v ?? 1)}
+              onChange={(v) => {
+                setPerRow(v ?? 1);
+                fitLength(rows * (v ?? 1));
+              }}
               min={1}
               max={200}
               disabled={!slotted}
@@ -347,10 +402,13 @@ export const BarnSetupDialog: React.FC<BarnSetupDialogProps> = ({ barn, onClose 
           </div>
 
           <NumberField
-            label={slotted ? 'Sức chứa (= dãy × ô)' : 'Sức chứa'}
-            unit="con"
+            label={slotted ? t`Sức chứa (= dãy × ô)` : t`Sức chứa`}
+            unit={t`con`}
             value={slotted ? capacity : groupCapacity}
-            onChange={setGroupCapacity}
+            onChange={(v) => {
+              setGroupCapacity(v);
+              if (v != null) fitLength(v);
+            }}
             min={0}
             max={5000}
             disabled={slotted}
@@ -360,16 +418,16 @@ export const BarnSetupDialog: React.FC<BarnSetupDialogProps> = ({ barn, onClose 
 
         <div className="flex min-h-0 flex-col gap-4 bg-ground px-6 py-5">
           <div className="grid grid-cols-3 gap-2.5">
-            {tile('Diện tích', area != null ? decimal(area) : '—', 'm²')}
-            {tile('Theo diện tích', byArea ?? '—', 'con')}
-            {tile('Sức chứa', capacity, 'con', true)}
+            {tile(t`Diện tích`, area != null ? decimal(area) : '—', 'm²')}
+            {tile(t`Theo diện tích`, byArea ?? '—', t`con`)}
+            {tile(t`Sức chứa`, capacity, t`con`, true)}
           </div>
           {sizeHalf && (
             <p
               role="status"
               className="m-0 rounded-[10px] bg-surface-sunken px-3 py-2.5 text-xs font-semibold text-ink-muted"
             >
-              Nhập cả chiều dài và chiều rộng, hoặc để trống cả hai.
+              <Trans>Nhập cả chiều dài và chiều rộng, hoặc để trống cả hai.</Trans>
             </p>
           )}
           {over && (
@@ -378,8 +436,23 @@ export const BarnSetupDialog: React.FC<BarnSetupDialogProps> = ({ barn, onClose 
               className="m-0 flex items-center gap-2 rounded-[10px] bg-[color-mix(in_srgb,#f59e0b_14%,var(--color-surface))] px-3 py-2.5 text-xs font-bold text-warning"
             >
               <TriangleAlert className="h-4 w-4 shrink-0" aria-hidden />
-              {capacity} chỗ vượt định mức diện tích ({byArea} con). Nên giảm sức chứa hoặc nới
-              chuồng.
+              {capacity} <Trans>chỗ vượt định mức diện tích (</Trans>
+              {byArea} <Trans>con). Nên giảm sức chứa hoặc nới chuồng.</Trans>
+            </p>
+          )}
+          {beyondPlan && (
+            <p
+              role="status"
+              className="m-0 flex items-center gap-2 rounded-[10px] bg-[color-mix(in_srgb,#f59e0b_14%,var(--color-surface))] px-3 py-2.5 text-xs font-bold text-warning"
+            >
+              <TriangleAlert className="h-4 w-4 shrink-0" aria-hidden />
+              <span>
+                <Trans>Cả trại</Trans> {farmPlaces} <Trans>chỗ, gói hiện tại chỉ cho nuôi</Trans>{' '}
+                {planCattle} <Trans>con.</Trans>{' '}
+                <Link to="/app/billing" onClick={onClose} className="underline underline-offset-2">
+                  <Trans>Nâng gói</Trans>
+                </Link>
+              </span>
             </p>
           )}
           {under && (
@@ -388,7 +461,8 @@ export const BarnSetupDialog: React.FC<BarnSetupDialogProps> = ({ barn, onClose 
               className="m-0 flex items-center gap-2 rounded-[10px] bg-[color-mix(in_srgb,var(--color-danger)_10%,var(--color-surface))] px-3 py-2.5 text-xs font-bold text-danger"
             >
               <TriangleAlert className="h-4 w-4 shrink-0" aria-hidden />
-              Sức chứa {capacity} thấp hơn {occupancy} con đang ở. Chuyển bớt bò trước khi lưu.
+              <Trans>Sức chứa</Trans> {capacity} <Trans>thấp hơn</Trans> {occupancy}{' '}
+              <Trans>con đang ở. Chuyển bớt bò trước khi lưu.</Trans>
             </p>
           )}
           <div className="relative flex min-h-[200px] flex-1 flex-col justify-center overflow-hidden rounded-[14px] border border-line bg-surface bg-[linear-gradient(color-mix(in_srgb,var(--color-ink)_4.5%,transparent)_1px,transparent_1px),linear-gradient(90deg,color-mix(in_srgb,var(--color-ink)_4.5%,transparent)_1px,transparent_1px)] bg-[size:24px_24px] p-[18px]">

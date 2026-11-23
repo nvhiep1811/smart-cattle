@@ -1,3 +1,5 @@
+import { useLingui, Trans } from '@lingui/react/macro';
+import { t } from '@lingui/core/macro';
 import React from 'react';
 import goodDark from '@/assets/cow-hologram/good-dark.webp';
 import goodLight from '@/assets/cow-hologram/good-light.webp';
@@ -58,22 +60,30 @@ export const TwinStage: React.FC<{
 );
 
 /** A reading pinned to a point of the render: dot plus a mono label chip. */
-export const StageTag: React.FC<{ x: number; y: number; label: string; value: string }> = ({
-  x,
-  y,
-  label,
-  value,
-}) => (
+/**
+ * A readout pinned on the cow. `glow`: the latest readings waiting for the owner hold it (waitGlow); its dot and value
+ * blink, slowly, until the owner decides: red when they say it is not well, green otherwise.
+ */
+export const StageTag: React.FC<{
+  x: number;
+  y: number;
+  label: string;
+  value: string;
+  glow?: { value: string; dot: string } | null;
+}> = ({ x, y, label, value, glow = null }) => (
   <span
     className="absolute flex -translate-y-1/2 items-center gap-1.5"
     style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
   >
     <span
       aria-hidden
-      className="-ml-1 h-2 w-2 rounded-full border-2 border-surface bg-ink shadow"
+      className={`-ml-1 h-2 w-2 rounded-full border-2 border-surface shadow ${glow ? glow.dot : 'bg-ink'}`}
     />
     <span className="whitespace-nowrap rounded border border-line bg-surface px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-ink-muted shadow-sm">
-      {label} <span className="text-[12px] normal-case tracking-normal text-ink">{value}</span>
+      {label}{' '}
+      <span className={`text-[12px] normal-case tracking-normal ${glow ? glow.value : 'text-ink'}`}>
+        {value}
+      </span>
     </span>
   </span>
 );
@@ -81,25 +91,36 @@ export const StageTag: React.FC<{ x: number; y: number; label: string; value: st
 const SEGMENTS = 25;
 
 const FACTOR: Record<string, string> = {
-  TEMPERATURE: 'Nhiệt độ',
-  DAILY_GAIN: 'Tăng trọng',
-  HEALTH_CASES: 'Bệnh',
-  VACCINATION: 'Tiêm phòng',
-  SKIN_SCAN: 'Quét da',
+  get TEMPERATURE() {
+    return t`Nhiệt độ`;
+  },
+  get DAILY_GAIN() {
+    return t`Tăng trọng`;
+  },
+  get HEALTH_CASES() {
+    return t`Bệnh`;
+  },
+  get VACCINATION() {
+    return t`Tiêm phòng`;
+  },
+  get SKIN_SCAN() {
+    return t`Quét da`;
+  },
 };
 
 /** The health index: score, a 25-segment bar and each group's points, as on the barn page. */
 export const IndexStrip: React.FC<{ index: CattleTwin['healthIndex'] }> = ({ index }) => {
+  const { t } = useLingui();
   const score = index?.score ?? null;
   const lit = score == null ? 0 : Math.round((score / 100) * SEGMENTS);
   return (
     <section
-      aria-label="Chỉ số sức khoẻ"
+      aria-label={t`Chỉ số sức khoẻ`}
       className="grid items-center gap-x-8 gap-y-3 rounded-xl border border-line bg-surface px-5 py-3.5 lg:grid-cols-[150px_minmax(0,1fr)_auto]"
     >
       <div className="flex flex-col">
         <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-ink-muted">
-          Chỉ số sức khoẻ
+          <Trans>Chỉ số sức khoẻ</Trans>
         </span>
         <strong className="font-mono text-[40px] font-extrabold leading-[44px] text-[var(--c)] tabular-nums">
           {score == null ? '—' : `${score}%`}

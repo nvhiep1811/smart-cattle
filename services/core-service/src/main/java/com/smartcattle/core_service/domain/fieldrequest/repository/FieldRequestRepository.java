@@ -118,6 +118,13 @@ public class FieldRequestRepository {
         if (changed != 1) throw new AppException(ErrorCode.CONFLICT, "Field request changed; reload and try again");
     }
 
+    /** The assigned request a work task carries out, locked, with its version. */
+    public java.util.Optional<long[]> assignedByTask(UUID farm, UUID task, java.util.function.Consumer<UUID> id) {
+        var rows = jdbc.query("SELECT id, version FROM field_requests WHERE farm_id = ? AND work_task_id = ? AND status = 'ASSIGNED' FOR UPDATE",
+                (rs, n) -> { id.accept(rs.getObject(1, UUID.class)); return new long[] {rs.getLong(2)}; }, farm, task);
+        return rows.stream().findFirst();
+    }
+
     public LocalDateTime taskCompletedAt(UUID farm, UUID task) {
         List<Timestamp> rows = jdbc.query("SELECT completed_at FROM work_tasks WHERE farm_id = ? AND id = ? AND status = 'COMPLETED'",
                 (rs, n) -> rs.getTimestamp(1), farm, task);

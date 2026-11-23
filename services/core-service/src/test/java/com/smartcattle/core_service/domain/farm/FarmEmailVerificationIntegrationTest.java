@@ -126,6 +126,79 @@ class FarmEmailVerificationIntegrationTest {
         }
     }
 
+    @Test
+    void verifiedFarmKeepsOwnerPhoneHerdSizeAndTermsConsent() {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        String username = "profile_" + suffix;
+        String email = username + "@example.test";
+        String farmName = "Farm " + suffix;
+        try {
+            onboarding.register(new OnboardingRequest(username, email, "StrongPassword123!", "Owner", farmName,
+                    null, "01", "VN", "0912 345 678", OnboardingRequest.HerdSize.FROM_50_TO_200, true));
+            verification.confirm(currentToken(email));
+            var profile = jdbc.queryForMap("""
+                    SELECT p.phone, p.herd_size, p.terms_version, p.terms_accepted_at, p.owner_user_id=u.id AS owner
+                    FROM farm_registration_profiles p JOIN farms f ON f.id=p.farm_id
+                    JOIN users u ON u.email=? WHERE f.name=?
+                    """, email, farmName);
+            assertThat(profile.get("phone")).isEqualTo("+84912345678");
+            assertThat(profile.get("herd_size")).isEqualTo("FROM_50_TO_200");
+            assertThat(profile.get("terms_version")).isNotNull();
+            assertThat(profile.get("terms_accepted_at")).isNotNull();
+            assertThat(profile.get("owner")).isEqualTo(true);
+        } finally {
+            cleanup(username, email, farmName);
+        }
+    }
+
+    @Test
+    void signupWithoutTermsConsentLeavesNoDraft() {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        String username = "noterms_" + suffix;
+        String email = username + "@example.test";
+        assertThatThrownBy(() -> onboarding.register(new OnboardingRequest(username, email, "StrongPassword123!",
+                "Owner", "Farm " + suffix, null, null, "VN", null, null, false)))
+                .isInstanceOf(RuntimeException.class);
+        assertThat(count("farm_registration_drafts", "email", email)).isZero();
+    }
+
+    @Test
+    void signupAbroadKeepsInternationalPhone() {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        String username = "abroad_" + suffix;
+        String email = username + "@example.test";
+        try {
+            onboarding.register(new OnboardingRequest(username, email, "StrongPassword123!", "Owner", "Farm " + suffix,
+                    "Chiang Mai", null, "TH", "+66 (81) 234-5678", null, true));
+            assertThat(jdbc.queryForObject("SELECT phone FROM farm_registration_drafts WHERE email=?", String.class,
+                    email)).isEqualTo("+66812345678");
+        } finally {
+            cleanup(username, email, "Farm " + suffix);
+        }
+    }
+
+    @Test
+    void signupAbroadRejectsLocalNumberWithoutCountryCode() {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        String username = "abroadlocal_" + suffix;
+        String email = username + "@example.test";
+        assertThatThrownBy(() -> onboarding.register(new OnboardingRequest(username, email, "StrongPassword123!",
+                "Owner", "Farm " + suffix, null, null, "TH", "081 234 5678", null, true)))
+                .isInstanceOf(RuntimeException.class);
+        assertThat(count("farm_registration_drafts", "email", email)).isZero();
+    }
+
+    @Test
+    void signupRejectsPhoneOutsideVietnameseMobileFormat() {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        String username = "badphone_" + suffix;
+        String email = username + "@example.test";
+        assertThatThrownBy(() -> onboarding.register(new OnboardingRequest(username, email, "StrongPassword123!",
+                "Owner", "Farm " + suffix, null, null, "VN", "12345", null, true)))
+                .isInstanceOf(RuntimeException.class);
+        assertThat(count("farm_registration_drafts", "email", email)).isZero();
+    }
+
     private boolean confirmSucceeded(String token) {
         try {
             verification.confirm(token);
@@ -148,6 +221,7 @@ class FarmEmailVerificationIntegrationTest {
     private void cleanup(String username, String email, String farmName) {
         jdbc.update("DELETE FROM refresh_tokens WHERE user_id IN (SELECT id FROM users WHERE email=?)", email);
         jdbc.update("DELETE FROM farm_subscriptions WHERE farm_id IN (SELECT f.id FROM farms f JOIN farm_memberships m ON m.farm_id=f.id JOIN users u ON u.id=m.user_id WHERE u.email=?)", email);
+        jdbc.update("DELETE FROM farm_registration_profiles WHERE owner_user_id IN (SELECT id FROM users WHERE email=?)", email);
         jdbc.update("DELETE FROM farm_memberships WHERE user_id IN (SELECT id FROM users WHERE email=?)", email);
         jdbc.update("DELETE FROM farms WHERE name=?", farmName);
         jdbc.update("DELETE FROM users WHERE email=?", email);

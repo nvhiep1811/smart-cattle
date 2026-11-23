@@ -67,10 +67,16 @@ public class SaleChronologyRepository {
         return Map.copyOf(snapshots);
     }
 
-    public int closeCurrentMembership(UUID farm, UUID cattle, LocalDateTime at) {
-        return jdbc.update("""
+    /** The membership a terminal event closed; {@code lot} is null for a cow that was in no lot. */
+    public record ClosedMembership(UUID lot) { }
+
+    /** Closes the cow's one open lot membership; null when none was open at that time. */
+    public ClosedMembership closeCurrentMembership(UUID farm, UUID cattle, LocalDateTime at) {
+        List<ClosedMembership> closed = jdbc.query("""
                 UPDATE cattle_batch_memberships SET effective_to=?
                 WHERE farm_id=? AND cattle_id=? AND effective_to IS NULL AND effective_from<=?
-                """, at, farm, cattle, at);
+                RETURNING production_batch_id
+                """, (row, n) -> new ClosedMembership(row.getObject(1, UUID.class)), at, farm, cattle, at);
+        return closed.size() == 1 ? closed.getFirst() : null;
     }
 }

@@ -12,11 +12,12 @@ public record SubscriptionOrderDto(UUID id, UUID farmId, long planVersion, Opera
                                    String status, Instant createdAt, Instant expiresAt,
                                    PolicyState policyState, PolicySnapshot policySnapshot,
                                    @JsonInclude(JsonInclude.Include.NON_NULL) Long payableVnd,
-                                   @JsonInclude(JsonInclude.Include.NON_NULL) UUID upgradeQuoteId) {
+                                   @JsonInclude(JsonInclude.Include.NON_NULL) UUID upgradeQuoteId,
+                                   Instant checkoutResolvedAt) {
     public SubscriptionOrderDto(UUID id, UUID farmId, long planVersion, Operation operation,
             ServicePlanDto offer, UUID basisSubscriptionId, Instant basisExpiresAt,
             String status, Instant createdAt, Instant expiresAt, PolicyState policyState, PolicySnapshot policySnapshot) {
         this(id,farmId,planVersion,operation,offer,basisSubscriptionId,basisExpiresAt,status,createdAt,expiresAt,
-                policyState,policySnapshot,null,null);
+                policyState,policySnapshot,null,null,null);
     }
 }

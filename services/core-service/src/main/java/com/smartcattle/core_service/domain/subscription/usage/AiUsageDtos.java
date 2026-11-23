@@ -13,8 +13,10 @@ public final class AiUsageDtos {
 
     public enum AiMeter { AGENT, VISION }
     public enum AiOperationKind {
-        AGENT_MESSAGE, AGENT_DRAFT, VISION_PREVIEW;
-        public AiMeter meter() { return this == VISION_PREVIEW ? AiMeter.VISION : AiMeter.AGENT; }
+        AGENT_MESSAGE, AGENT_DRAFT, VISION_PREVIEW,
+        /** An AI skin scan of a cow at its intake, before it is in the herd: the vision meter. */
+        INTAKE_SCAN;
+        public AiMeter meter() { return this == VISION_PREVIEW || this == INTAKE_SCAN ? AiMeter.VISION : AiMeter.AGENT; }
     }
     public enum AiOperationState { RESERVED, DISPATCHED, UNCERTAIN, SUCCEEDED, FAILED, ABANDONED }
     public enum AiUsagePolicyState { EXPLICIT, LEGACY_UNMETERED, UNCONFIGURED }

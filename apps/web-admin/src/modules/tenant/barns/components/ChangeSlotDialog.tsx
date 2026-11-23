@@ -1,3 +1,5 @@
+import { useLingui, Trans } from '@lingui/react/macro';
+import { t } from '@lingui/core/macro';
 import React, { useState } from 'react';
 import { ApiError } from '@/api/http';
 import type { BarnSlots, SlotCattle } from '@/api/tenant/barns';
@@ -15,13 +17,14 @@ interface ChangeSlotDialogProps {
 
 const errorText = (error: unknown) =>
   error instanceof ApiError && error.status === 409
-    ? 'Ô này vừa có bò khác. Chọn ô khác.'
+    ? t`Ô này vừa có bò khác. Chọn ô khác.`
     : error instanceof ApiError && error.status === 403
-      ? 'Chỉ chủ trại được đổi ô.'
-      : 'Không đổi được ô. Thử lại sau.';
+      ? t`Chỉ chủ trại được đổi ô.`
+      : t`Không đổi được ô. Thử lại sau.`;
 
 /** Moves an animal to another free slot of its own barn. */
 export const ChangeSlotDialog: React.FC<ChangeSlotDialogProps> = ({ cow, barn, onClose }) => {
+  const { t } = useLingui();
   const change = useChangeSlot();
   const [slot, setSlot] = useState<number | null>(null);
 
@@ -42,11 +45,11 @@ export const ChangeSlotDialog: React.FC<ChangeSlotDialogProps> = ({ cow, barn, o
 
   return (
     <Dialog
-      title={`Đổi ô cho bò ${cow.code}`}
+      title={t`Đổi ô cho bò ${cow.code}`}
       description={
         <>
           {barn.name}
-          {cow.slotNo != null && ` · đang ở ô ${cow.slotNo}`}
+          {cow.slotNo != null && t` · đang ở ô ${cow.slotNo}`}
         </>
       }
       onClose={onClose}
@@ -62,7 +65,7 @@ export const ChangeSlotDialog: React.FC<ChangeSlotDialogProps> = ({ cow, barn, o
           )}
           <div className="ml-auto flex items-center gap-2">
             <Button variant="secondary" size="compact" onClick={closeDialog}>
-              Huỷ
+              <Trans>Huỷ</Trans>
             </Button>
             <Button
               type="submit"
@@ -71,17 +74,17 @@ export const ChangeSlotDialog: React.FC<ChangeSlotDialogProps> = ({ cow, barn, o
               disabled={slot == null || change.isPending}
             >
               {change.isPending
-                ? 'Đang đổi…'
+                ? t`Đang đổi…`
                 : slot != null
-                  ? `Chuyển sang ô ${slot}`
-                  : 'Chọn ô trống'}
+                  ? t`Chuyển sang ô ${slot}`
+                  : t`Chọn ô trống`}
             </Button>
           </div>
         </>
       }
     >
       <SlotPicker
-        label={`Ô trong ${barn.name}`}
+        label={t`Ô trong ${barn.name}`}
         rowCount={barn.layout.rowCount ?? 1}
         slotsPerRow={barn.layout.slotsPerRow ?? barn.capacity}
         occupied={occupied}

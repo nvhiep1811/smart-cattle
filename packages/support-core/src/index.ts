@@ -1,6 +1,7 @@
 // Support tickets: everything the Super Admin desk, the farm portal and the field app must word and
 // order the same way. Pure TypeScript, no UI: each app renders these with its own components.
 // Contract: docs/api/openapi-support-v1.yaml (regenerate types with `pnpm --filter @smartcattle/support-core gen`).
+import { translate, type MessageDescriptor } from '@smartcattle/i18n';
 import type { components } from './generated/support.ts';
 
 type Schemas = components['schemas'];
@@ -17,6 +18,30 @@ export type TicketEvent = Schemas['TicketEvent'];
 export type TicketAttachment = Schemas['FileSummary'];
 export type MemberRole = Schemas['MemberRole'];
 
+// Labels are Lingui messages with stable ids (catalog: packages/i18n, `pnpm --filter @smartcattle/i18n extract`).
+// They translate when read, so `TICKET_STATUS[s].label` stays a plain string in the current language.
+const lazyText = <K extends string>(messages: Record<K, MessageDescriptor>): Record<K, string> => {
+  const out = {} as Record<K, string>;
+  for (const key of Object.keys(messages) as K[]) {
+    Object.defineProperty(out, key, { enumerable: true, get: () => translate(messages[key]) });
+  }
+  return out;
+};
+const toned = (label: MessageDescriptor, tone: Tone) => ({
+  get label() {
+    return translate(label);
+  },
+  tone,
+});
+const hinted = (label: MessageDescriptor, hint: MessageDescriptor) => ({
+  get label() {
+    return translate(label);
+  },
+  get hint() {
+    return translate(hint);
+  },
+});
+
 /** Semantic tone; each app maps it to its own colours (web Badge, mobile StatusPill). */
 export type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'danger';
 
@@ -24,61 +49,97 @@ export const TICKET_MESSAGE_PAGE_SIZE = 50;
 
 /** Status as the member sees it. */
 export const TICKET_STATUS: Record<TicketStatus, { label: string; tone: Tone }> = {
-  OPEN: { label: 'Mở', tone: 'info' },
-  IN_PROGRESS: { label: 'Đang xử lý', tone: 'warning' },
-  RESOLVED: { label: 'Đã giải quyết', tone: 'success' },
-  CLOSED: { label: 'Đã đóng', tone: 'neutral' },
+  OPEN: toned(/*i18n*/ { id: 'support.status.open', message: 'Mở' }, 'info'),
+  IN_PROGRESS: toned(
+    /*i18n*/ { id: 'support.status.inProgress', message: 'Đang xử lý' },
+    'warning',
+  ),
+  RESOLVED: toned(/*i18n*/ { id: 'support.status.resolved', message: 'Đã giải quyết' }, 'success'),
+  CLOSED: toned(/*i18n*/ { id: 'support.status.closed', message: 'Đã đóng' }, 'neutral'),
 };
 
 /** Status as the Super Admin desk words it: a resolved ticket is waiting for the customer. */
 export const DESK_STATUS: Record<TicketStatus, { label: string; tone: Tone }> = {
-  OPEN: { label: 'Mới', tone: 'warning' },
-  IN_PROGRESS: { label: 'Đang xử lý', tone: 'info' },
-  RESOLVED: { label: 'Chờ xác nhận', tone: 'success' },
-  CLOSED: { label: 'Đã đóng', tone: 'neutral' },
+  OPEN: toned(/*i18n*/ { id: 'support.desk.open', message: 'Mới' }, 'warning'),
+  IN_PROGRESS: toned(/*i18n*/ { id: 'support.desk.inProgress', message: 'Đang xử lý' }, 'info'),
+  RESOLVED: toned(/*i18n*/ { id: 'support.desk.resolved', message: 'Chờ xác nhận' }, 'success'),
+  CLOSED: toned(/*i18n*/ { id: 'support.desk.closed', message: 'Đã đóng' }, 'neutral'),
 };
 
 /** What the member is told about their own ticket, e.g. on the field app's ticket card. */
-export const MEMBER_STATUS_TEXT: Record<TicketStatus, string> = {
-  OPEN: 'Đã gửi · chờ tiếp nhận',
-  IN_PROGRESS: 'Đang xử lý',
-  RESOLVED: 'Chờ bạn xác nhận',
-  CLOSED: 'Đã đóng',
-};
+export const MEMBER_STATUS_TEXT: Record<TicketStatus, string> = lazyText({
+  OPEN: /*i18n*/ { id: 'support.member.open', message: 'Đã gửi · chờ tiếp nhận' },
+  IN_PROGRESS: /*i18n*/ { id: 'support.member.inProgress', message: 'Đang xử lý' },
+  RESOLVED: /*i18n*/ { id: 'support.member.resolved', message: 'Chờ bạn xác nhận' },
+  CLOSED: /*i18n*/ { id: 'support.member.closed', message: 'Đã đóng' },
+});
 
-export const TICKET_CATEGORY: Record<TicketCategory, string> = {
-  TECHNICAL: 'Kỹ thuật',
-  ACCOUNT: 'Tài khoản',
-  BILLING: 'Thanh toán',
-  OTHER: 'Khác',
-};
+/** Why the member's own ticket closed, worded like the portal's ticket timeline. */
+export const MEMBER_CLOSE_TEXT: Record<TicketCloseReason, string> = lazyText({
+  MEMBER_ACCEPTED: /*i18n*/ {
+    id: 'support.close.memberAccepted',
+    message: 'Bạn xác nhận đã ổn, yêu cầu đã đóng',
+  },
+  AUTO: /*i18n*/ {
+    id: 'support.close.auto',
+    message: 'Không có xác nhận sau 72 giờ, yêu cầu tự đóng',
+  },
+  ADMIN: /*i18n*/ { id: 'support.close.admin', message: 'Hỗ trợ đã đóng yêu cầu' },
+});
+
+/** Ticket category names. */
+export const TICKET_CATEGORY: Record<TicketCategory, string> = lazyText({
+  TECHNICAL: /*i18n*/ { id: 'support.category.technical', message: 'Kỹ thuật' },
+  ACCOUNT: /*i18n*/ { id: 'support.category.account', message: 'Tài khoản' },
+  BILLING: /*i18n*/ { id: 'support.category.billing', message: 'Thanh toán' },
+  OTHER: /*i18n*/ { id: 'support.category.other', message: 'Khác' },
+});
 
 /** One-line hint under each category on the create form. */
-export const TICKET_CATEGORY_HINT: Record<TicketCategory, string> = {
-  TECHNICAL: 'Lỗi ứng dụng, đồng bộ, ảnh chẩn đoán AI',
-  ACCOUNT: 'Đăng nhập, mật khẩu, Face ID, quyền truy cập',
-  BILLING: 'Gói dịch vụ, hoá đơn, thanh toán',
-  OTHER: 'Câu hỏi hoặc góp ý khác',
-};
+export const TICKET_CATEGORY_HINT: Record<TicketCategory, string> = lazyText({
+  TECHNICAL: /*i18n*/ {
+    id: 'support.categoryHint.technical',
+    message: 'Lỗi ứng dụng, đồng bộ, ảnh chẩn đoán AI',
+  },
+  ACCOUNT: /*i18n*/ {
+    id: 'support.categoryHint.account',
+    message: 'Đăng nhập, mật khẩu, Face ID, quyền truy cập',
+  },
+  BILLING: /*i18n*/ {
+    id: 'support.categoryHint.billing',
+    message: 'Gói dịch vụ, hoá đơn, thanh toán',
+  },
+  OTHER: /*i18n*/ { id: 'support.categoryHint.other', message: 'Câu hỏi hoặc góp ý khác' },
+});
 
 /** How the member phrases priority when creating a ticket ("how badly is work affected"). */
 export const TICKET_IMPACT: Record<TicketPriority, { label: string; hint: string }> = {
-  LOW: { label: 'Vẫn dùng được', hint: 'Chỉ hơi bất tiện' },
-  NORMAL: { label: 'Bị ảnh hưởng', hint: 'Một số việc bị chặn' },
-  HIGH: { label: 'Không dùng được', hint: 'Trại phải dừng việc' },
+  LOW: hinted(
+    /*i18n*/ { id: 'support.impact.low', message: 'Vẫn dùng được' },
+    /*i18n*/ { id: 'support.impact.lowHint', message: 'Chỉ hơi bất tiện' },
+  ),
+  NORMAL: hinted(
+    /*i18n*/ { id: 'support.impact.normal', message: 'Bị ảnh hưởng' },
+    /*i18n*/ { id: 'support.impact.normalHint', message: 'Một số việc bị chặn' },
+  ),
+  HIGH: hinted(
+    /*i18n*/ { id: 'support.impact.high', message: 'Không dùng được' },
+    /*i18n*/ { id: 'support.impact.highHint', message: 'Trại phải dừng việc' },
+  ),
 };
 
-export const TICKET_PRIORITY: Record<TicketPriority, string> = {
-  LOW: 'Thấp',
-  NORMAL: 'Thường',
-  HIGH: 'Cao',
-};
+/** Ticket priority names. */
+export const TICKET_PRIORITY: Record<TicketPriority, string> = lazyText({
+  LOW: /*i18n*/ { id: 'support.priority.low', message: 'Thấp' },
+  NORMAL: /*i18n*/ { id: 'support.priority.normal', message: 'Thường' },
+  HIGH: /*i18n*/ { id: 'support.priority.high', message: 'Cao' },
+});
 
 /** The sender's role in their farm. */
-export const MEMBER_ROLE: Record<MemberRole, string> = {
-  FARM_OWNER: 'Chủ trại',
-  FIELD_WORKER: 'Nhân viên trại',
-};
+export const MEMBER_ROLE: Record<MemberRole, string> = lazyText({
+  FARM_OWNER: /*i18n*/ { id: 'support.role.owner', message: 'Chủ trại' },
+  FIELD_WORKER: /*i18n*/ { id: 'support.role.worker', message: 'Nhân viên trại' },
+});
 
 /** Rail initials from a Vietnamese name: the last two words, "Nguyễn Văn Hùng" → "VH". */
 export const initialsOf = (name: string) =>
@@ -101,7 +162,16 @@ export const NEXT_STATUSES: Record<TicketStatus, TicketStatus[]> = {
   CLOSED: [],
 };
 
-export const TICKET_STAGES = ['Gửi', 'Xử lý', 'Giải quyết', 'Xác nhận', 'Đóng'] as const;
+const STAGES = [
+  /*i18n*/ { id: 'support.stage.sent', message: 'Gửi' },
+  /*i18n*/ { id: 'support.stage.handling', message: 'Xử lý' },
+  /*i18n*/ { id: 'support.stage.resolved', message: 'Giải quyết' },
+  /*i18n*/ { id: 'support.stage.confirm', message: 'Xác nhận' },
+  /*i18n*/ { id: 'support.stage.closed', message: 'Đóng' },
+] as const;
+
+/** Names of the five steps, in the current language. */
+export const ticketStages = () => STAGES.map((stage) => translate(stage));
 
 const STAGE_INDEX: Record<TicketStatus, number> = {
   OPEN: 0,
@@ -113,7 +183,7 @@ const STAGE_INDEX: Record<TicketStatus, number> = {
 /** Where a ticket stands on the five-step bar every surface shows. */
 export const ticketStage = (status: TicketStatus) => {
   const index = STAGE_INDEX[status];
-  return { index, label: TICKET_STAGES[index], total: TICKET_STAGES.length };
+  return { index, label: translate(STAGES[index]), total: STAGES.length };
 };
 
 /** A resolved ticket waits for its creator to confirm ("Đã ổn") or reopen ("Chưa ổn"). */
@@ -149,20 +219,46 @@ export const quotaLeft = (
   };
 };
 
+const SUPPORT_ERRORS = {
+  quota: /*i18n*/ {
+    id: 'support.error.quota',
+    message:
+      'Bạn đã đạt giới hạn yêu cầu (3 đang mở hoặc 5 mỗi ngày). Nhắn thêm vào yêu cầu cũ hoặc thử lại sau.',
+  },
+  conflict: /*i18n*/ {
+    id: 'support.error.conflict',
+    message: 'Yêu cầu vừa được cập nhật (hoặc đã tự đóng). Đã tải lại, bạn xem lại nhé.',
+  },
+  tooFast: /*i18n*/ {
+    id: 'support.error.tooFast',
+    message: 'Bạn thao tác quá nhanh, vui lòng đợi một phút.',
+  },
+  invalid: /*i18n*/ {
+    id: 'support.error.invalid',
+    message: 'Nội dung chưa hợp lệ, bạn kiểm tra lại nhé.',
+  },
+  session: /*i18n*/ {
+    id: 'support.error.session',
+    message: 'Phiên đăng nhập đã hết hạn. Đăng nhập lại để tiếp tục.',
+  },
+  network: /*i18n*/ {
+    id: 'support.error.network',
+    message: 'Không kết nối được máy chủ, vui lòng thử lại.',
+  },
+};
+
 /**
- * Vietnamese text for a failed ticket command. Branches on HTTP status and machine code, never on the
+ * Text for a failed ticket command, in the current language. Branches on HTTP status and machine code, never on the
  * server message, so the web ApiError and the mobile ApiError both fit (`{ status, code }`).
  */
 export const supportErrorText = (error: unknown) => {
   const e = error as { status?: unknown; code?: unknown } | null | undefined;
   const status = typeof e?.status === 'number' ? e.status : undefined;
   const code = typeof e?.code === 'string' ? e.code : undefined;
-  if (code === 'SUPPORT_TICKET_QUOTA_EXCEEDED')
-    return 'Bạn đã đạt giới hạn yêu cầu (3 đang mở hoặc 5 mỗi ngày). Nhắn thêm vào yêu cầu cũ hoặc thử lại sau.';
-  if (status === 409)
-    return 'Yêu cầu vừa được cập nhật (hoặc đã tự đóng). Đã tải lại, bạn xem lại nhé.';
-  if (status === 429) return 'Bạn thao tác quá nhanh, vui lòng đợi một phút.';
-  if (status === 400) return 'Nội dung chưa hợp lệ, bạn kiểm tra lại nhé.';
-  if (status === 401) return 'Phiên đăng nhập đã hết hạn. Đăng nhập lại để tiếp tục.';
-  return 'Không kết nối được máy chủ, vui lòng thử lại.';
+  if (code === 'SUPPORT_TICKET_QUOTA_EXCEEDED') return translate(SUPPORT_ERRORS.quota);
+  if (status === 409) return translate(SUPPORT_ERRORS.conflict);
+  if (status === 429) return translate(SUPPORT_ERRORS.tooFast);
+  if (status === 400) return translate(SUPPORT_ERRORS.invalid);
+  if (status === 401) return translate(SUPPORT_ERRORS.session);
+  return translate(SUPPORT_ERRORS.network);
 };

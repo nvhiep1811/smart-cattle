@@ -286,6 +286,10 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
     public void resetPassword(ResetPasswordRequest request) {
         passwordService.validateNewPassword(request.getNewPassword());
         String token = request.getResetToken().trim();
+        // A worker code typed from the owner's screen may carry dashes, spaces or lower case; emailed tokens never
+        // reduce to 12 letters/digits, so they are left as they are.
+        String compact = token.replaceAll("[\\s-]", "");
+        if (compact.matches("[A-Za-z0-9]{12}")) token = compact.toUpperCase(Locale.ROOT);
         UUID userId = passwordResetRedisService.getUserIdByResetToken(token)
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_RESET_TOKEN));
 
@@ -351,6 +355,7 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
                 .displayName(user.getDisplayName())
                 .hasPasskey(hasPasskey)
                 .platformRole(user.getPlatformRole())
+                .locale(userRepository.findLocale(user.getId()).orElse(null))
                 .memberships(memberships.listForUser(user.getId()))
                 .build();
     }

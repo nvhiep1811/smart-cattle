@@ -25,7 +25,7 @@ export const TextField: React.FC<TextFieldProps> = ({
 
   return (
     <div className={`flex flex-col gap-1.5 min-w-0 ${className}`}>
-      <label htmlFor={id} className="text-xs leading-4 font-bold text-ink">
+      <label htmlFor={id} className="text-xs leading-4 font-bold text-ink dark:text-white">
         {label}
       </label>
       <div className="relative">
@@ -39,7 +39,7 @@ export const TextField: React.FC<TextFieldProps> = ({
           type={type}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
-          className={`w-full box-border py-3.5 px-4 rounded-2xl border bg-field text-ink text-sm leading-5 font-medium placeholder:text-ink-placeholder transition-[border-color,box-shadow,background-color] duration-200 focus:outline-none focus:bg-surface ${
+          className={`w-full box-border py-3.5 px-4 rounded-2xl border bg-field text-ink text-sm leading-5 font-medium placeholder:text-ink-placeholder transition-[border-color,box-shadow,background-color] duration-200 focus:outline-none focus:bg-surface dark:bg-white/10 dark:border-white/20 dark:text-white dark:placeholder:text-white/45 dark:focus:bg-white/15 dark:focus:border-brand dark:focus:ring-2 dark:focus:ring-brand/40 ${
             error
               ? 'border-danger focus:ring-2 focus:ring-danger'
               : 'border-line-strong focus:border-focus focus:ring-2 focus:ring-focus'

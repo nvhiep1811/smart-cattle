@@ -80,19 +80,21 @@ public class ReminderNotificationSourceRepository implements ReminderNotificatio
                 ), candidates AS (
                     SELECT t.id,t.farm_id,'WORK_TASK' resource_type,coalesce(t.planned_starts_at,t.scheduled_at) at,
                         t.vaccination_schedule_id IS NOT NULL AND t.planned_starts_at IS NULL date_only,
-                        t.timing_state='REPLAN_REQUIRED' replan,t.assigned_membership_id assignee
+                        t.timing_state='REPLAN_REQUIRED' replan,t.assigned_membership_id assignee,
+                        COALESCE(sp.helper_membership_ids,'{}') helpers
                     FROM work_tasks t CROSS JOIN reminder_window w
+                    LEFT JOIN work_task_specs sp ON sp.farm_id=t.farm_id AND sp.work_task_id=t.id
                     WHERE t.farm_id=w.farm AND t.status IN ('PLANNED','IN_PROGRESS') AND (
                         (t.vaccination_schedule_id IS NOT NULL AND t.planned_starts_at IS NULL AND t.scheduled_at::date BETWEEN w.starts::date AND w.ends::date) OR
                         ((t.vaccination_schedule_id IS NULL OR t.planned_starts_at IS NOT NULL) AND coalesce(t.planned_starts_at,t.scheduled_at) BETWEEN w.starts AND w.ends))
                     UNION ALL
-                    SELECT s.id,s.farm_id,'CARE_SCHEDULE',s.scheduled_at,false,false,NULL::uuid
+                    SELECT s.id,s.farm_id,'CARE_SCHEDULE',s.scheduled_at,false,false,NULL::uuid,'{}'::uuid[]
                     FROM care_schedules s CROSS JOIN reminder_window w
                     WHERE s.farm_id=w.farm AND s.assigned_membership_id IS NULL
                         AND s.status IN ('PLANNED','IN_PROGRESS') AND s.scheduled_at BETWEEN w.starts AND w.ends
                         AND NOT EXISTS(SELECT 1 FROM care_records r WHERE r.farm_id=s.farm_id AND r.schedule_id=s.id AND r.record_status='ACTIVE')
                     UNION ALL
-                    SELECT s.id,s.farm_id,'FEEDING_SCHEDULE',d.day::date+s.scheduled_time,false,false,NULL::uuid
+                    SELECT s.id,s.farm_id,'FEEDING_SCHEDULE',d.day::date+s.scheduled_time,false,false,NULL::uuid,'{}'::uuid[]
                     FROM feeding_schedules s CROSS JOIN reminder_window w
                     CROSS JOIN LATERAL generate_series(w.starts::date::timestamp,w.ends::date::timestamp,interval '1 day') d(day)
                     WHERE s.farm_id=w.farm AND s.assigned_membership_id IS NULL AND s.status IN ('PLANNED','IN_PROGRESS')
@@ -101,7 +103,7 @@ public class ReminderNotificationSourceRepository implements ReminderNotificatio
                         AND NOT EXISTS(SELECT 1 FROM daily_feed_logs r WHERE r.farm_id=s.farm_id AND r.schedule_id=s.id
                             AND r.occurrence_at=d.day::date+s.scheduled_time AND r.status='ACTIVE')
                     UNION ALL
-                    SELECT s.id,s.farm_id,'VACCINATION_SCHEDULE',s.scheduled_date+coalesce(p.start_time,'00:00'::time),p.id IS NULL,false,NULL::uuid
+                    SELECT s.id,s.farm_id,'VACCINATION_SCHEDULE',s.scheduled_date+coalesce(p.start_time,'00:00'::time),p.id IS NULL,false,NULL::uuid,'{}'::uuid[]
                     FROM vaccination_schedules s CROSS JOIN reminder_window w
                     LEFT JOIN work_time_plans p ON p.farm_id=s.farm_id AND p.vaccination_schedule_id=s.id
                     WHERE s.farm_id=w.farm AND s.assigned_membership_id IS NULL AND s.status IN ('PLANNED','IN_PROGRESS')
@@ -112,7 +114,7 @@ public class ReminderNotificationSourceRepository implements ReminderNotificatio
                 )
                 SELECT c.*,m.id member_id,m.user_id FROM candidates c JOIN farms f ON f.id=c.farm_id AND f.status='ACTIVE'
                 JOIN farm_memberships m ON m.farm_id=c.farm_id AND m.status='ACTIVE'
-                    AND ((c.resource_type='WORK_TASK' AND m.id=c.assignee) OR (c.resource_type<>'WORK_TASK' AND m.farm_role='FARM_OWNER'))
+                    AND ((c.resource_type='WORK_TASK' AND (m.id=c.assignee OR m.id=ANY(c.helpers))) OR (c.resource_type<>'WORK_TASK' AND m.farm_role='FARM_OWNER'))
                 JOIN users u ON u.id=m.user_id AND u.enabled
                 WHERE (?::uuid IS NULL OR c.id=?) AND (?::uuid IS NULL OR m.id=?)
                 ORDER BY c.at,c.id,m.id

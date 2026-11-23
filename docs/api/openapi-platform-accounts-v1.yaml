@@ -55,6 +55,33 @@ paths:
         '401': {$ref: './openapi-core-v1.yaml#/components/responses/Unauthorized'}
         '403': {description: SUPER_ADMIN required}
         '404': {description: USER_NOT_FOUND}
+  /admin/users/{id}/farms:
+    get:
+      tags: [Platform accounts]
+      operationId: listPlatformAccountFarms
+      summary: The farms an account belongs to (SUPER_ADMIN only)
+      description: >-
+        Every membership of the account, owners first then by join time, with the farm's identity, place and state,
+        the account's role and membership state, and the farm's current plan (planName null without an ACTIVE
+        subscription). Platform metadata only, no farm business data.
+      parameters:
+        - {$ref: '#/components/parameters/AccountId'}
+      responses:
+        '200':
+          description: The account's farms
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items: {$ref: '#/components/schemas/AccountFarm'}
+        '401': {$ref: './openapi-core-v1.yaml#/components/responses/Unauthorized'}
+        '403': {description: SUPER_ADMIN required}
+        '404': {description: USER_NOT_FOUND}
   /admin/users/{id}/status:
     patch:
       tags: [Platform accounts]
@@ -104,8 +131,10 @@ components:
   schemas:
     Account:
       type: object
-      required: [id, username, email, enabled, version, createdAt]
+      required: [id, username, email, enabled, version, createdAt, ownedFarms, workerFarms]
       properties:
+        ownedFarms: {type: integer, format: int64, minimum: 0, description: ACTIVE memberships as FARM_OWNER.}
+        workerFarms: {type: integer, format: int64, minimum: 0, description: ACTIVE memberships as FIELD_WORKER.}
         id: {type: string, format: uuid}
         username: {type: string}
         email: {type: string, format: email}
@@ -114,6 +143,21 @@ components:
         enabled: {type: boolean}
         version: {type: integer, format: int64}
         createdAt: {type: string, format: date-time}
+    AccountFarm:
+      type: object
+      required: [farmId, farmName, farmStatus, provinceName, countryCode, role, membershipStatus, joinedAt, planName, planPaid, subscriptionExpiresAt]
+      properties:
+        farmId: {type: string, format: uuid}
+        farmName: {type: string}
+        farmStatus: {type: string, enum: [ACTIVE, SUSPENDED, CLOSED]}
+        provinceName: {type: string, nullable: true}
+        countryCode: {type: string, nullable: true}
+        role: {type: string, enum: [FARM_OWNER, FIELD_WORKER]}
+        membershipStatus: {type: string, description: 'Membership state, e.g. ACTIVE, DISABLED, LEFT.'}
+        joinedAt: {type: string, format: date-time}
+        planName: {type: string, nullable: true, description: Plan of the farm's ACTIVE subscription; null without one.}
+        planPaid: {type: boolean, description: The plan's price is above zero.}
+        subscriptionExpiresAt: {type: string, format: date-time, nullable: true}
   responses:
     AccountSuccess:
       description: Safe account metadata

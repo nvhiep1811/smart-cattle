@@ -187,6 +187,9 @@ public final class FarmWorkerDtos {
     /** Shown once to the owner; only its hash is stored. {@code link} is what the QR code encodes. */
     public record ActivationCode(String code, Instant expiresAt, String link) { }
 
+    /** A one-time code (XXXX-XXXX-XXXX) an activated worker enters in the field app to set a new password. */
+    public record PasswordResetCode(String code, Instant expiresAt) { }
+
     public record ActivationPreviewRequest(@NotBlank @Size(max = 20) String code) { }
 
     public record ActivationAcceptRequest(@NotBlank @Size(max = 20) String code,

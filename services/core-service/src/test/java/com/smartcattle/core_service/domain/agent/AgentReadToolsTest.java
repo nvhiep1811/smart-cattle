@@ -38,7 +38,7 @@ import static org.mockito.Mockito.when;
 class AgentReadToolsTest {
     @Test void freshCattleReadStripsFinancialAndPrivateFieldsBeforePersistence() throws Exception {
         UUID farm = UUID.randomUUID(), id = UUID.randomUUID();
-        when(cattle.get(farm, id)).thenReturn(new CattleResponse(id, farm, "COW-1", "Brahman", null,
+        when(cattleReads.get(farm, id)).thenReturn(new CattleResponse(id, farm, "COW-1", "Brahman", null,
                 null, null, null, null, null, "private", null, null, BigDecimal.TEN,
                 null, null, null, null, null));
         var result = tools.execute(farm, new AgentIntent("cattle.get", id.toString(), null));
@@ -50,7 +50,9 @@ class AgentReadToolsTest {
         assertThat(historyJson.readTree(historyJson.writeValueAsBytes(result.data())).path("code").asText()).isEqualTo("COW-1");
     }
     private final CattleService cattle = mock(CattleService.class);
-    private final AgentReadTools tools = new AgentReadTools(new BusinessReadService(cattle, mock(CattleReadService.class), mock(OperationsReadTools.class),
+    // cattle.get / cattle.list read through the role-aware CattleReadService, as REST does.
+    private final CattleReadService cattleReads = mock(CattleReadService.class);
+    private final AgentReadTools tools = new AgentReadTools(new BusinessReadService(cattle, cattleReads, mock(OperationsReadTools.class),
             mock(FarmReportReadTools.class), mock(CatalogReadTools.class)), new BusinessToolOutputPolicy(JsonMapper.builder().build()));
 
     @Test
@@ -70,7 +72,7 @@ class AgentReadToolsTest {
         CattleResponse response = new CattleResponse(cattleId, farm, "SC-01", "Brahman", null,
                 null, null, null, null, null, null, null, null, null, null, null,
                 null, null, null);
-        when(cattle.get(farm, cattleId)).thenReturn(response);
+        when(cattleReads.get(farm, cattleId)).thenReturn(response);
 
         BusinessReadOperations.Result result = tools.execute(farm, new AgentIntent("cattle.get", cattleId.toString(), null));
         assertThat(JsonMapper.builder().build().valueToTree(result.data()).path("id").asString()).isEqualTo(cattleId.toString());
@@ -85,7 +87,7 @@ class AgentReadToolsTest {
     void listUsesBoundedExistingFarmQuery() {
         UUID farm = UUID.randomUUID();
         PageResponse<CattleResponse> page = PageResponse.of(List.of(), 0, 10, 0);
-        when(cattle.list(eq(farm), any(CattleFilter.class), eq(0), eq(10))).thenReturn(page);
+        when(cattleReads.list(eq(farm), any(CattleFilter.class), eq(0), eq(10))).thenReturn(page);
 
         BusinessReadOperations.Result result = tools.execute(farm, new AgentIntent("cattle.list", null, "Brahman"));
         assertThat(JsonMapper.builder().build().valueToTree(result.data()).path("items").isEmpty()).isTrue();
@@ -111,8 +113,8 @@ class AgentReadToolsTest {
         UUID growthId = UUID.randomUUID();
         CattleResponse response = new CattleResponse(id, farm, "SC-01", "Brahman", null,
                 null, null, null, null, null, null, null, null, null, null, null, null, null, null);
-        when(cattle.get(farm, id)).thenReturn(response);
-        when(cattle.list(eq(farm), any(CattleFilter.class), eq(0), eq(10)))
+        when(cattleReads.get(farm, id)).thenReturn(response);
+        when(cattleReads.list(eq(farm), any(CattleFilter.class), eq(0), eq(10)))
                 .thenReturn(PageResponse.of(List.of(response), 0, 10, 1));
         when(cattle.latestGrowth(farm, id, 0, 10)).thenReturn(PageResponse.of(
                 List.of(new GrowthResponse(growthId, id, null, null, null, null, null)), 0, 10, 1));

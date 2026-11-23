@@ -1,5 +1,7 @@
 package com.smartcattle.core_service.domain.agent.dialogue;
 
+import com.smartcattle.core_service.domain.agent.planning.AgentReadAnswerComposer;
+
 import com.smartcattle.core_service.domain.agent.advice.AgentAdviceService;
 import com.smartcattle.core_service.domain.agent.advice.AgentAdviceSourcePolicy;
 import com.smartcattle.core_service.domain.agent.api.AgentIntent;
@@ -66,6 +68,13 @@ public class AgentConversationService {
     private final FarmSubscriptionAccess farmLifecycle;
     private final AgentReadPresentation readPresentation;
     private final AgentConversationPresentation presentation;
+    /** Writes READ answers in the user's words, locked to the tool's values; absent where no gateway is set up. */
+    private AgentReadAnswerComposer readAnswers;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setReadAnswers(AgentReadAnswerComposer readAnswers) {
+        this.readAnswers = readAnswers;
+    }
 
     @Transactional
     public ConversationSummary rename(UUID farmId, UUID id, ConversationTitleRequest request) {
@@ -180,7 +189,18 @@ public class AgentConversationService {
                 var result = advice.generate(invocation, prompt, adviceLocale, context);
                 turn = new AgentTurn(ReplyKind.ADVICE, null, result.content(), result.data(), result.sources(),
                         null, adviceLocale, null);
-            } else turn = turn(farmId, userId, owner, intent, negotiated, request.wantsActionSuggestion());
+            } else {
+                turn = turn(farmId, userId, owner, intent, negotiated, request.wantsActionSuggestion());
+                if (turn.kind() == ReplyKind.READ && readAnswers != null && turn.data() != null) {
+                    // A second model call on the same admission: its outcome is unknown until it returns.
+                    evidence = AiFailureEvidence.UNKNOWN;
+                    invocations.requireCurrent(invocation, null);
+                    var answer = readAnswers.compose(invocation, prompt, turn.toolName(), turn.data(), negotiated);
+                    if (answer.isPresent())
+                        turn = new AgentTurn(ReplyKind.READ, turn.toolName(), answer.get(), turn.data(), turn.sources(),
+                                turn.suggestedToolName(), turn.replyLocale(), AgentReadPresentation.COMPOSED_VERSION);
+                }
+            }
             user(farmId);
             invocations.requireCurrent(invocation, null);
             return persistence.complete(handle, conversationId, prompt, turn, invocation);

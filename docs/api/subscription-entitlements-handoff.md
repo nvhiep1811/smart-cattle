@@ -98,7 +98,7 @@ Các số 50/10/1 trong test chỉ là fixture, không phải quota thương m�
 
 ## Rollout vận hành
 
-`.env.example` đề xuất `SUBSCRIPTION_ENTITLEMENTS_MODE=observe`; Compose dev/prod và Core vẫn fallback `off` khi biến chưa được cấu hình. `SUBSCRIPTION_ENTITLEMENTS_LEGACY_REVIEW=none`. Copy file mẫu và rebuild không thay thế kiểm tra policy/legacy coverage; chưa bật ENFORCE trên môi trường thật.
+`.env.example` đề xuất `SUBSCRIPTION_ENTITLEMENTS_MODE=observe` cho dev/test (chỉ ghi nhận, mức dùng có thể vượt hạn mức). Compose prod mặc định `enforce` (23/11/2026): phát hành mà quên biến thì vẫn chặn theo gói; nếu chưa làm legacy review, Core từ chối khởi động với `LEGACY_REVIEW_REQUIRED` thay vì chạy không giới hạn. Compose dev và Core vẫn fallback `off`. `SUBSCRIPTION_ENTITLEMENTS_LEGACY_REVIEW=none`. Copy file mẫu và rebuild không thay thế kiểm tra policy/legacy coverage; chưa bật ENFORCE trên môi trường thật.
 
 1. Operator kiểm tra DB/backup và trạng thái payment reconciliation; cấu hình policy hợp lệ cho default và mọi ACTIVE paid plan. Không bật ENFORCE khi còn offer hoặc quyền đã mua chưa rõ.
 2. Giữ OFF/OBSERVE, chọn `SUBSCRIPTION_ENTITLEMENTS_LEGACY_REVIEW=inspect` cho một lần khởi động Core. Đây là đọc-only: log tổng hợp readiness, số blockers, nhóm nguyên nhân và số legacy terms/orders; không ghi token, prompt, credential hoặc ID người dùng/trang trại. Xem inventory/đơn liên quan trực tiếp trong DB quản trị nếu cần đối chiếu chi tiết.

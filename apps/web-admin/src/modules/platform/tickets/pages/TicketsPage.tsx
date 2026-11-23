@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import React from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { LifeBuoy } from 'lucide-react';
@@ -12,6 +13,7 @@ import { readFilters, writeFilters, type TicketFilters } from '../filters';
 // opening one of its tickets brings back the list, now showing closed tickets.
 
 export const TicketsPage: React.FC = () => {
+  const { t } = useLingui();
   const { ticketId } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const filters = readFilters(searchParams);
@@ -41,8 +43,8 @@ export const TicketsPage: React.FC = () => {
         <div className="hidden lg:flex flex-1 items-center justify-center p-8 bg-surface">
           <EmptyState
             icon={<LifeBuoy className="w-6 h-6" aria-hidden="true" />}
-            title="Chọn một đơn hỗ trợ"
-            description="Trao đổi với khách, tiến trình và thông tin trại sẽ mở ở đây."
+            title={t`Chọn một đơn hỗ trợ`}
+            description={t`Trao đổi với khách, tiến trình và thông tin trại sẽ mở ở đây.`}
           />
         </div>
       )}

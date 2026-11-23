@@ -2,6 +2,7 @@ package com.smartcattle.core_service.domain.auth.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smartcattle.core_service.domain.auth.entity.User;
+import com.smartcattle.core_service.domain.auth.repository.UserRepository;
 import com.smartcattle.core_service.domain.auth.repository.WebAuthnCredentialRepository;
 import com.smartcattle.core_service.domain.farm.entity.Farm;
 import com.smartcattle.core_service.domain.farm.entity.FarmMembership;
@@ -22,7 +23,8 @@ class AuthMembershipWireTest {
     private static final UUID USER = UUID.fromString("00000000-0000-0000-0000-000000000001");
     private final FarmMembershipRepository memberships = mock(FarmMembershipRepository.class);
     private final WebAuthnCredentialRepository credentials = mock(WebAuthnCredentialRepository.class);
-    private final AuthService auth = new AuthService(null, credentials, null, null, null, null,
+    // A mocked repository answers "no language picked" (an empty Optional) for the profile's locale.
+    private final AuthService auth = new AuthService(mock(UserRepository.class), credentials, null, null, null, null,
             new FarmAccountMemberships(memberships), null, null, null, null, null);
 
     @Test void bothMappersKeepMembershipOrderAndInactiveStatesWithoutAddingEntityFields() throws Exception {

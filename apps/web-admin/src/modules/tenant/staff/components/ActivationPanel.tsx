@@ -1,3 +1,5 @@
+import { useLingui, Trans } from '@lingui/react/macro';
+import { t } from '@lingui/core/macro';
 import React, { useImperativeHandle, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Check, ChevronRight, Clock, Copy, KeyRound, ScanQrCode, Smartphone } from 'lucide-react';
@@ -6,9 +8,24 @@ import { Avatar } from './StaffBits';
 import { formatPhone, nameOf } from '../staffLabels';
 
 const STEPS = [
-  { icon: Smartphone, label: 'Mở app SmartCattle' },
-  { icon: ScanQrCode, label: 'Quét mã' },
-  { icon: KeyRound, label: 'Đặt mật khẩu' },
+  {
+    icon: Smartphone,
+    get label() {
+      return t`Mở app SmartCattle`;
+    },
+  },
+  {
+    icon: ScanQrCode,
+    get label() {
+      return t`Quét mã`;
+    },
+  },
+  {
+    icon: KeyRound,
+    get label() {
+      return t`Đặt mật khẩu`;
+    },
+  },
 ];
 
 const hoursLeft = (expiresAt: string) =>
@@ -22,15 +39,19 @@ const printSheet = (worker: Worker, code: ActivationCode, qr: SVGSVGElement | nu
   const win = window.open('', '_blank', 'width=640,height=820');
   if (!win || !qr) return;
   const name = escapeHtml(nameOf(worker));
+  const until = escapeHtml(new Date(code.expiresAt).toLocaleString(document.documentElement.lang));
+  const title = t`Phiếu kích hoạt · ${name}`;
+  const validUntil = t`Dùng được đến ${until}`;
+  const steps = [t`Mở app SmartCattle`, t`Quét mã hoặc nhập mã`, t`Đặt mật khẩu`];
   win.document
-    .write(`<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Phiếu kích hoạt · ${name}</title>
+    .write(`<!doctype html><html lang="${document.documentElement.lang}"><head><meta charset="utf-8"><title>${title}</title>
 <style>body{font-family:system-ui,sans-serif;margin:48px;color:#111827;text-align:center}
 h1{font-size:28px;margin:0 0 4px}p{margin:4px 0;color:#4b5563}.code{font:700 44px/1.2 ui-monospace,monospace;letter-spacing:.08em;margin:24px 0 8px}
 svg{width:280px;height:280px;margin:24px auto 0;display:block}ol{text-align:left;display:inline-block;font-size:18px;line-height:1.8}</style></head>
 <body><h1>${name}</h1><p>${escapeHtml(worker.employeeCode ?? '')} · ${escapeHtml(formatPhone(worker.phone))}</p>
 ${qr.outerHTML}<div class="code">${escapeHtml(code.code)}</div>
-<p>Dùng được đến ${escapeHtml(new Date(code.expiresAt).toLocaleString('vi-VN'))}</p>
-<ol><li>Mở app SmartCattle</li><li>Quét mã hoặc nhập mã</li><li>Đặt mật khẩu</li></ol></body></html>`);
+<p>${validUntil}</p>
+<ol>${steps.map((step) => `<li>${step}</li>`).join('')}</ol></body></html>`);
   win.document.close();
   win.focus();
   win.print();
@@ -44,6 +65,7 @@ export const ActivationPanel: React.FC<{
   code: ActivationCode;
   ref?: React.Ref<ActivationPanelHandle>;
 }> = ({ worker, code, ref }) => {
+  const { t } = useLingui();
   const qr = useRef<SVGSVGElement>(null);
   useImperativeHandle(ref, () => ({ print: () => printSheet(worker, code, qr.current) }), [
     worker,
@@ -71,7 +93,7 @@ export const ActivationPanel: React.FC<{
           size={204}
           level="M"
           marginSize={0}
-          title={`Mã QR kích hoạt cho ${nameOf(worker)}`}
+          title={t`Mã QR kích hoạt cho ${nameOf(worker)}`}
           imageSettings={{
             src:
               'data:image/svg+xml;utf8,' +
@@ -97,14 +119,14 @@ export const ActivationPanel: React.FC<{
         <div className="flex items-center gap-3">
           <span
             className="font-mono text-[44px] font-bold leading-none tracking-[0.06em] text-ink tabular-nums"
-            aria-label={`Mã kích hoạt ${code.code.split('').join(' ')}`}
+            aria-label={t`Mã kích hoạt ${code.code.split('').join(' ')}`}
           >
             {code.code}
           </span>
           <button
             type="button"
             onClick={() => void copy()}
-            aria-label={copied ? 'Đã chép mã' : 'Chép mã'}
+            aria-label={copied ? t`Đã chép mã` : t`Chép mã`}
             className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[10px] border border-line-strong bg-surface text-ink-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-focus"
           >
             {copied ? (
@@ -116,9 +138,9 @@ export const ActivationPanel: React.FC<{
         </div>
         <span className="inline-flex w-fit items-center gap-2 rounded-full bg-[color-mix(in_srgb,#d97706_12%,var(--color-surface))] px-3 py-1.5 text-sm font-bold text-[#b45309] dark:text-[#fbbf24]">
           <Clock className="h-4 w-4" aria-hidden />
-          Dùng được trong {hours} giờ
+          <Trans>Dùng được trong</Trans> {hours} <Trans>giờ</Trans>
         </span>
-        <ol className="m-0 flex list-none items-start gap-2 p-0" aria-label="Các bước kích hoạt">
+        <ol className="m-0 flex list-none items-start gap-2 p-0" aria-label={t`Các bước kích hoạt`}>
           {STEPS.map((step, i) => {
             const Icon = step.icon;
             return (

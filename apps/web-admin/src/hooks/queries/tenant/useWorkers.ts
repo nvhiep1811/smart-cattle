@@ -5,6 +5,7 @@ import {
   getWorker,
   getWorkerSummary,
   issueActivationCode,
+  issuePasswordResetCode,
   listWorkers,
   offboardWorker,
   rehireWorker,
@@ -14,7 +15,7 @@ import {
   updateWorkerProfile,
   type NewWorker,
   type OffboardInput,
-  type WorkerProfileInput,
+  type WorkerProfileRequest,
 } from '@/api/tenant/workers';
 import { listAssignedTasks } from '@/api/tenant/workTasks';
 import { useFarmSession } from '@/hooks/useFarmSession';
@@ -89,7 +90,7 @@ export const useUpdateWorkerProfile = () => {
   const farmId = useFarmId();
   const refresh = useRefresh();
   return useMutation({
-    mutationFn: ({ id, body }: { id: string; body: WorkerProfileInput }) =>
+    mutationFn: ({ id, body }: { id: string; body: WorkerProfileRequest }) =>
       updateWorkerProfile(farmId, id, body),
     onSuccess: refresh,
   });
@@ -102,6 +103,12 @@ export const useIssueActivationCode = () => {
     mutationFn: (id: string) => issueActivationCode(farmId, id),
     onSuccess: refresh,
   });
+};
+
+/** Owner: a one-time password reset code for an activated worker. */
+export const useIssuePasswordResetCode = () => {
+  const farmId = useFarmId();
+  return useMutation({ mutationFn: (id: string) => issuePasswordResetCode(farmId, id) });
 };
 
 export const useResendInvitation = () => {

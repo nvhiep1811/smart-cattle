@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.smartcattle.core_service.domain.reporting.dto.BarnSlotDtos.Cases;
 import com.smartcattle.core_service.domain.reporting.dto.BarnSlotDtos.DailyGain;
 import com.smartcattle.core_service.domain.reporting.dto.BarnSlotDtos.FactorKind;
-import com.smartcattle.core_service.domain.reporting.dto.BarnSlotDtos.HealthFactor;
 import com.smartcattle.core_service.domain.reporting.dto.BarnSlotDtos.HealthIndex;
 import com.smartcattle.core_service.domain.reporting.dto.BarnSlotDtos.SkinScan;
 import com.smartcattle.core_service.domain.reporting.dto.BarnSlotDtos.Temperature;
@@ -29,7 +28,8 @@ class HealthIndexRulesTest {
     static Vaccination onTime() { return new Vaccination(0, "LMLM mũi 2", LocalDate.parse("2026-10-08"), null, null); }
     static Vaccination overdue() { return new Vaccination(1, null, null, null, null); }
     static SkinScan skin(String label) {
-        return new SkinScan(label, label.equals("LSD") ? "Viêm da nổi cục" : "Khoẻ", new BigDecimal("81"), Instant.parse("2026-09-28T01:00:00Z"));
+        return new SkinScan(label, label.equals("LSD") ? "Viêm da nổi cục" : "Khoẻ", new BigDecimal("81"), Instant.parse("2026-09-28T01:00:00Z"),
+                java.util.UUID.fromString("00000000-0000-0000-0000-0000000000a1"), "DIAGNOSIS", null);
     }
 
     static int points(HealthIndex index, FactorKind kind) {

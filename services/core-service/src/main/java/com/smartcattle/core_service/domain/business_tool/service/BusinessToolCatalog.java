@@ -40,8 +40,8 @@ public final class BusinessToolCatalog {
         read("barn.get", "Read an existing barn", false, "RESOURCE", "BARN_PROFILE");
         read("production_batch.list", "Read production batches; first ten rows", false, "EMPTY", "BOUNDED_PAGE");
         read("production_batch.get", "Read an existing production batch", false, "RESOURCE", "BATCH_PROFILE");
-        read("feeding.schedule.list", "Read visible feeding schedules; first ten rows", false, "EMPTY", "BOUNDED_PAGE");
-        read("care.schedule.list", "Read visible care schedules; first ten rows", false, "EMPTY", "BOUNDED_PAGE");
+        read("feeding.schedule.list", "Read visible feeding schedules, or the lots' care calendar meals from today or for an optional date window [from,to) up to seven days; first ten rows", false, "OPTIONAL_PERIOD", "BOUNDED_PAGE");
+        read("care.schedule.list", "Read visible care schedules, or the lots' care calendar daily care (water, bath, hoof, herd check, cleaning) from today or for an optional date window [from,to) up to seven days; first ten rows", false, "OPTIONAL_PERIOD", "BOUNDED_PAGE");
         read("vaccination.schedule.list", "Read visible vaccination schedules; first ten rows", false, "EMPTY", "BOUNDED_PAGE");
         read("work.list", "Read visible assigned work; first ten rows", false, "EMPTY", "BOUNDED_PAGE");
         read("work.get", "Read one visible assigned work task", false, "RESOURCE", "WORK_PROFILE");
@@ -98,7 +98,7 @@ public final class BusinessToolCatalog {
             case "ANIMAL_RESOURCE" -> Map.of("resourceId", Map.of("type", "string", "format", "uuid"), "cattleCode", cattleCodeSchema);
             case "OPTIONAL_ANIMAL" -> Map.of("resourceId", Map.of("type", "string", "format", "uuid"), "cattleCode", cattleCodeSchema);
             case "SEARCH", "OPTIONAL_SEARCH" -> Map.of("search", Map.of("type", "string", "minLength", 1, "maxLength", 80));
-            case "PERIOD" -> Map.of("from", Map.of("type", "string", "format", "date"), "to", Map.of("type", "string", "format", "date"));
+            case "PERIOD", "OPTIONAL_PERIOD" -> Map.of("from", Map.of("type", "string", "format", "date"), "to", Map.of("type", "string", "format", "date"));
             case "OPTIONAL_RESOURCE_PERIOD" -> Map.of("resourceId", Map.of("type", "string", "format", "uuid"),
                     "from", Map.of("type", "string", "format", "date"), "to", Map.of("type", "string", "format", "date"));
             case "OPTIONAL_ANIMAL_PERIOD" -> Map.of("resourceId", Map.of("type", "string", "format", "uuid"),
@@ -113,7 +113,7 @@ public final class BusinessToolCatalog {
             default -> Map.of();
         };
         List<String> required = switch (shape) {
-            case "ANIMAL_RESOURCE", "OPTIONAL_ANIMAL", "OPTIONAL_SEARCH" -> List.of();
+            case "ANIMAL_RESOURCE", "OPTIONAL_ANIMAL", "OPTIONAL_SEARCH", "OPTIONAL_PERIOD" -> List.of();
             case "OPTIONAL_RESOURCE_PERIOD", "OPTIONAL_ANIMAL_PERIOD" -> List.of("from", "to");
             default -> properties.keySet().stream().sorted().toList();
         };

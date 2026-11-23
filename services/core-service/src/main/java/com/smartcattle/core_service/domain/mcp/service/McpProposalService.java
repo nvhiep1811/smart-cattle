@@ -1,6 +1,5 @@
 package com.smartcattle.core_service.domain.mcp.service;
 
-import com.smartcattle.core_service.domain.business_tool.api.BusinessActionPayloads;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;

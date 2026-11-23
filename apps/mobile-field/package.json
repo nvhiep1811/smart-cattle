@@ -4,6 +4,9 @@
   "version": "1.0.0",
   "dependencies": {
     "@expo/ui": "~58.0.24",
+    "@lingui/core": "6.10.0",
+    "@lingui/react": "6.10.0",
+    "@smartcattle/i18n": "workspace:*",
     "@smartcattle/support-core": "workspace:*",
     "@tanstack/react-query": "^5.105.0",
     "expo": "~58.0.20",
@@ -22,9 +25,11 @@
     "expo-linear-gradient": "~58.0.3",
     "expo-linking": "~58.0.14",
     "expo-local-authentication": "~58.0.2",
+    "expo-notifications": "~58.1.9",
     "expo-router": "~58.0.27",
     "expo-secure-store": "~58.0.2",
     "expo-splash-screen": "~58.0.11",
+    "expo-sqlite": "~58.0.18",
     "expo-status-bar": "~58.0.4",
     "expo-symbols": "~58.0.4",
     "expo-system-ui": "~58.0.6",
@@ -45,11 +50,16 @@
     "tailwindcss": "3.4.17"
   },
   "devDependencies": {
+    "@babel/core": "7.29.7",
     "@expo/ngrok": "4.1.0",
+    "@lingui/babel-plugin-lingui-macro": "6.10.0",
+    "@lingui/cli": "6.10.0",
+    "@lingui/conf": "6.10.0",
     "@types/node": "^24.19.2",
     "@types/react": "~19.3.0",
     "eslint": "^9.39.5",
     "eslint-config-expo": "~58.0.4",
+    "eslint-plugin-lingui": "0.16.0",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -61,7 +71,11 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test \"src/__tests__/*.test.ts\"",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "i18n:extract": "lingui extract",
+    "i18n:compile": "lingui compile --typescript",
+    "i18n": "lingui extract && lingui compile --typescript",
+    "i18n:check": "lingui check sync && lingui check missing --mode catalog"
   },
   "private": true
 }

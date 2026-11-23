@@ -54,7 +54,7 @@ final class AgentConversationPresentation {
                 || message.kind() != null && message.kind() != ReplyKind.READ) return message;
         var result = projection.project(new Result(message.toolName(), message.content(), message.data(), message.sources()));
         return new Message(message.id(), message.role(), message.content(), message.toolName(), result.data(),
-                message.kind(), message.sources(), message.createdAt(), message.suggestedAction());
+                message.kind(), message.sources(), message.createdAt(), message.suggestedAction(), message.answered());
     }
 
     Message presentStored(StoredMessage stored, Locale locale, boolean activeOwner) {
@@ -64,11 +64,14 @@ final class AgentConversationPresentation {
             return message.suggestedAction() == null
                     ? message
                     : new Message(message.id(), message.role(), message.content(), message.toolName(),
-                            message.data(), message.kind(), message.sources(), message.createdAt(), null);
+                            message.data(), message.kind(), message.sources(), message.createdAt(), null,
+                            message.answered());
         }
         Result projected = projection.project(new Result(
                 message.toolName(), message.content(), message.data(), message.sources()));
-        boolean formattedRead = message.kind() == ReplyKind.READ && stored.presentationVersion() != null;
+        // A composed answer keeps its text; only template summaries are written again in the viewer's language.
+        boolean formattedRead = message.kind() == ReplyKind.READ && stored.presentationVersion() != null
+                && stored.presentationVersion() != AgentReadPresentation.COMPOSED_VERSION;
         String content = formattedRead
                 ? readPresentation.format(projected, UiLocale.bundleLocale(locale))
                 : message.content();
@@ -76,7 +79,7 @@ final class AgentConversationPresentation {
                 ? message.suggestedAction()
                 : null;
         return new Message(message.id(), message.role(), content, message.toolName(), projected.data(),
-                message.kind(), message.sources(), message.createdAt(), suggested);
+                message.kind(), message.sources(), message.createdAt(), suggested, message.answered());
     }
 
     PageResponse<ConversationSummary> present(PageResponse<ConversationSummary> page, HttpServletRequest request) {

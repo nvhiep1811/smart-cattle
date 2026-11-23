@@ -1,6 +1,5 @@
 package com.smartcattle.core_service.integration.operations.work;
 
-import com.smartcattle.core_service.integration.operations.work.WorkTaskTestSupport.Fixture;
 
 import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
 import com.smartcattle.core_service.domain.operations.work.WorkService;

@@ -1,0 +1,5 @@
+# Dev core on host port 8090 (8080 belongs to another project on this machine).
+services:
+  core-service:
+    ports: !override
+      - "8090:8080"

@@ -254,14 +254,14 @@ class DiagnosisServiceTest {
         when(previews.compareAndSet(eq(pending), any(DiagnosisPreview.class))).thenReturn(true);
         var saved = new DiagnosisDtos.DiagnosisRecordResponse(previewId, CATTLE, previewId, RESULT,
             Instant.now(), Instant.now());
-        when(persistence.finalizeSave(eq(FARM), eq(USER), eq(previewId), any(), anyString(), any()))
+        when(persistence.finalizeSave(eq(FARM), eq(USER), eq(previewId), any(), anyString(), any(), eq(false)))
             .thenReturn(saved);
 
         var response = service.save(FARM, previewId);
 
         assertThat(response).isEqualTo(saved);
         verify(storage).promoteTemporary(eq(tempKey), contains("/diagnoses/"));
-        verify(persistence).finalizeSave(eq(FARM), eq(USER), eq(previewId), any(), contains("/diagnoses/"), any());
+        verify(persistence).finalizeSave(eq(FARM), eq(USER), eq(previewId), any(), contains("/diagnoses/"), any(), eq(false));
     }
 
     @Test

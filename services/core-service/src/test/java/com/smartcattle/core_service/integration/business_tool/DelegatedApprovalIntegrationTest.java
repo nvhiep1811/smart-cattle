@@ -1,6 +1,5 @@
 package com.smartcattle.core_service.integration.business_tool;
 
-import com.smartcattle.core_service.testsupport.ai.AiMeteredAgentHttpTestDatabase;
 
 import com.smartcattle.core_service.testsupport.ai.AiMeteredAgentHttpTestDatabase.Actor;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;

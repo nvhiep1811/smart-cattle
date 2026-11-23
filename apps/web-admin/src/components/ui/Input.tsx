@@ -35,7 +35,7 @@ export const FieldLabel: React.FC<FieldLabelProps> = ({
   className = '',
   ...rest
 }) => {
-  const cls = `text-sm font-bold text-ink ${className}`;
+  const cls = `text-sm font-bold text-ink dark:text-white ${className}`;
   if (as === 'span') {
     const spanProps: React.HTMLAttributes<HTMLSpanElement> = { ...rest };
     delete (spanProps as { htmlFor?: string }).htmlFor;

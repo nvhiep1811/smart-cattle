@@ -48,6 +48,15 @@ public class SaleWithdrawalPolicy {
         }
     }
 
+    /** Each cow's clearance at its own time (a cow on a sale run's truck: the time it boarded). */
+    public Map<UUID, CattleClearance> clearances(UUID farm, Map<UUID, LocalDateTime> at) {
+        if (at.isEmpty()) return Map.of();
+        Map<UUID, List<TreatmentEvidence>> grouped = groupByCattle(repository.activeTreatments(farm, at.keySet()));
+        var out = new java.util.HashMap<UUID, CattleClearance>();
+        at.forEach((cattle, time) -> out.put(cattle, evaluateAtTimestamp(grouped.getOrDefault(cattle, List.of()), time)));
+        return out;
+    }
+
     public void requireReadyClearance(UUID farm, Collection<UUID> readyCattleIds, LocalDate expectedSaleDate) {
         if (readyCattleIds == null || readyCattleIds.isEmpty()) {
             return;

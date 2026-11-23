@@ -8,7 +8,7 @@
     "dev:mobile": "pnpm --filter mobile-field start",
     "lint:web": "pnpm --filter web-admin lint",
     "lint:mobile": "pnpm --filter mobile-field lint",
-    "typecheck:web": "pnpm --filter web-admin typecheck",
+    "typecheck:web": "pnpm --filter web-admin exec tsc --noEmit -p tsconfig.app.json && pnpm --filter web-admin exec tsc --noEmit -p tsconfig.node.json",
     "typecheck:mobile": "pnpm --filter mobile-field typecheck",
     "format": "prettier --write \"apps/**/*.{js,jsx,ts,tsx,json,css,md,yml,yaml}\"",
     "format:check": "prettier --check \"apps/**/*.{js,jsx,ts,tsx,json,css,md,yml,yaml}\"",
@@ -16,7 +16,8 @@
     "deploy:web": "pnpm --filter web-admin run deploy",
     "lint": "pnpm lint:web && pnpm lint:mobile",
     "typecheck": "pnpm typecheck:web && pnpm typecheck:mobile",
-    "check:all": "pnpm lint && pnpm typecheck && pnpm format:check && pnpm build"
+    "check:all": "pnpm lint && pnpm typecheck && pnpm i18n:check && pnpm format:check && pnpm build",
+    "i18n:check": "pnpm --filter @smartcattle/i18n --filter web-admin --filter mobile-field run i18n:check"
   },
   "devDependencies": {
     "eslint-config-prettier": "10.1.8",

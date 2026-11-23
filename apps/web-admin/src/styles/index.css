@@ -38,6 +38,7 @@
 
   /* SmartCattle Design System tokens (light theme) — https://claude.ai/artifact/VJz5MGZmgN33jbLrwEo1np */
   --color-brand: #00875a;
+  --color-brand-header: #00875a;
   --color-on-brand: #ffffff;
   --color-brand-hover: #00704a;
   --color-brand-soft: #d8f1e3;
@@ -72,6 +73,8 @@
 
 .dark {
   color-scheme: dark;
+  /* Bands and the navigation column: a deep emerald, quieter than #00875a on the dark ground, never black-green. */
+  --color-brand-header: #0b5c41;
   --color-brand: #10b981;
   --color-on-brand: #03170f;
   --color-brand-hover: #34d399;

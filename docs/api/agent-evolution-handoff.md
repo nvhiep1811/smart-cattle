@@ -7,7 +7,7 @@ This document summarizes the contracts, runtime flags, invariants, and verificat
 ## 1. Agent Multi-Turn Dialogue & Typed Draft Guardrails
 
 - **Routes & Contract:** [openapi-agent-v1.yaml](./openapi-agent-v1.yaml), [openapi-delegated-proposals-v1.yaml](./openapi-delegated-proposals-v1.yaml), [openapi-mcp-approval-v1.yaml](./openapi-mcp-approval-v1.yaml).
-- **Multi-Turn Context Persistence (`V159__agent_draft_contexts.sql`):**
+- **Multi-Turn Context Persistence (`V221__agent_draft_contexts.sql`):**
   - `AgentDraftContextRepository` stores bounded active clarification turns (`MAX_CONTEXT_TURNS = 4`) and merges newer `USER` turns posted to `POST /agent/conversations/{id}/messages` after `agent_draft_contexts.updated_at` so follow-up `/action-drafts` resolution never reads stale reference history.
   - Stale `OPEN` contexts older than 24 hours (DB `clock_timestamp()`) or superseded by newer `/messages` user turns reset `activeTurns` while preserving bounded `recentHistory`.
 - **Single-Cattle Ambiguity Guard (`AgentDraftContext.supportsSingleCattleUuid`):**

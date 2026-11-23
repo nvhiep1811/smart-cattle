@@ -1,6 +1,5 @@
 package com.smartcattle.core_service.domain.mcp.dto;
 
-import com.smartcattle.core_service.domain.business_tool.api.BusinessActionPayloads;
 
 import com.smartcattle.core_service.domain.business_tool.api.BusinessActionPayloads.ExecutionResult;
 import com.smartcattle.core_service.domain.business_tool.api.BusinessActionPayloads.TargetResource;

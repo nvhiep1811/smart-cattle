@@ -1,4 +1,7 @@
+import { useLingui, Trans } from '@lingui/react/macro';
+import { t as tr } from '@lingui/core/macro';
 import React from 'react';
+import { Link } from 'react-router-dom';
 import {
   Activity,
   CalendarClock,
@@ -17,27 +20,38 @@ import { daysAgo } from '../../barns/barnLabels';
 import { Reading, TwinPanel } from './TwinPanel';
 import { dayMonth, num, pct, placeOf, scanLabel, shortWhen, vnd } from './twinLabels';
 
-const SEVERITY = { MILD: 'nhẹ', MODERATE: 'vừa', SEVERE: 'nặng' } as const;
+const SEVERITY = {
+  get MILD() {
+    return tr`nhẹ`;
+  },
+  get MODERATE() {
+    return tr`vừa`;
+  },
+  get SEVERE() {
+    return tr`nặng`;
+  },
+} as const;
 
 // ---------------------------------------------------------------- left column
 
 const TEMP_MIN = 37;
 const TEMP_MAX = 41;
 const tempWord = (c: number) =>
-  c < 38 ? 'Thấp' : c <= 39.3 ? 'Bình thường' : c <= 39.8 ? 'Hơi cao' : 'Sốt';
+  c < 38 ? tr`Thấp` : c <= 39.3 ? tr`Bình thường` : c <= 39.8 ? tr`Hơi cao` : tr`Sốt`;
 const tempX = (c: number) =>
   `${Math.min(100, Math.max(0, ((c - TEMP_MIN) / (TEMP_MAX - TEMP_MIN)) * 100))}%`;
 
 export const TemperaturePanel: React.FC<{ twin: CattleTwin }> = ({ twin }) => {
+  const { t: tr } = useLingui();
   const [latest, ...before] = twin.temperatures;
   return (
-    <TwinPanel icon={Thermometer} title="Nhiệt độ cơ thể">
+    <TwinPanel icon={Thermometer} title={tr`Nhiệt độ cơ thể`}>
       {latest ? (
         <>
           <Reading value={num(latest.celsius)} unit="°C" />
           <span className="text-xs text-ink-muted">
-            {tempWord(latest.celsius)} · đo {shortWhen(latest.observedAt).split(' · ')[1]}{' '}
-            {daysAgo(latest.observedAt)}
+            {tempWord(latest.celsius)} <Trans>· đo</Trans>{' '}
+            {shortWhen(latest.observedAt).split(' · ')[1]} {daysAgo(latest.observedAt)}
           </span>
           <div className="relative mt-2 h-2">
             <div className="absolute inset-0 flex overflow-hidden rounded-full">
@@ -69,12 +83,15 @@ export const TemperaturePanel: React.FC<{ twin: CattleTwin }> = ({ twin }) => {
           </div>
           {before.length > 0 && (
             <span className="text-[11px] text-ink-muted">
-              {before.length} lần đo trước: {before.map((r) => `${num(r.celsius)}°`).join(' · ')}
+              {before.length} <Trans>lần đo trước:</Trans>{' '}
+              {before.map((r) => `${num(r.celsius)}°`).join(' · ')}
             </span>
           )}
         </>
       ) : (
-        <span className="text-sm text-ink-muted">Chưa đo nhiệt độ</span>
+        <span className="text-sm text-ink-muted">
+          <Trans>Chưa đo nhiệt độ</Trans>
+        </span>
       )}
     </TwinPanel>
   );
@@ -128,18 +145,21 @@ const Sparkline: React.FC<{ weights: CattleTwin['weights'] }> = ({ weights }) =>
 };
 
 export const WeightPanel: React.FC<{ twin: CattleTwin }> = ({ twin }) => {
+  const { t: tr } = useLingui();
   const last = twin.weights[twin.weights.length - 1];
   const gained = last && twin.intake.weightKg != null ? last.weightKg - twin.intake.weightKg : null;
   return (
-    <TwinPanel icon={Scale} title="Cân nặng">
+    <TwinPanel icon={Scale} title={tr`Cân nặng`}>
       <div className="flex items-baseline justify-between gap-2">
         <Reading value={last ? num(last.weightKg, 0) : '—'} unit="kg" />
-        <span className="text-xs text-ink-muted">{twin.weighIns} lần cân</span>
+        <span className="text-xs text-ink-muted">
+          {twin.weighIns} <Trans>lần cân</Trans>
+        </span>
       </div>
       {gained != null && (
         <span className="text-xs text-ink-muted">
           {gained >= 0 ? '+' : ''}
-          {num(gained, 0)} kg từ khi nhập trại
+          {num(gained, 0)} <Trans>kg từ khi nhập trại</Trans>
         </span>
       )}
       <Sparkline weights={twin.weights} />
@@ -150,11 +170,23 @@ export const WeightPanel: React.FC<{ twin: CattleTwin }> = ({ twin }) => {
 const GAIN_SCALE = 1.2;
 
 export const GainPanel: React.FC<{ twin: CattleTwin }> = ({ twin }) => {
+  const { t: tr } = useLingui();
   const g = twin.gain;
   const below = g.kgPerDay != null && g.kgPerDay < g.targetKgPerDay;
   return (
-    <TwinPanel icon={TrendingUp} title="Tăng trọng 30 ngày">
-      <Reading value={g.kgPerDay != null ? num(g.kgPerDay, 2) : '—'} unit="kg/ngày" />
+    <TwinPanel
+      icon={TrendingUp}
+      title={tr`Tăng trọng 30 ngày`}
+      aside={
+        <Link
+          to={`/app/reports?cow=${twin.id}`}
+          className="shrink-0 text-[11px] font-bold text-brand-ink no-underline hover:underline"
+        >
+          {tr`So với lô`}
+        </Link>
+      }
+    >
+      <Reading value={g.kgPerDay != null ? num(g.kgPerDay, 2) : '—'} unit={tr`kg/ngày`} />
       <div className="relative mt-1 h-2 rounded-full bg-surface-sunken">
         {g.kgPerDay != null && (
           <span
@@ -170,26 +202,27 @@ export const GainPanel: React.FC<{ twin: CattleTwin }> = ({ twin }) => {
       </div>
       <span className="text-xs text-ink-muted">
         {g.kgPerDay == null
-          ? 'Chưa đủ 2 lần cân trong 30 ngày · '
+          ? tr`Chưa đủ 2 lần cân trong 30 ngày · `
           : below
-            ? 'Dưới mục tiêu '
-            : 'Mục tiêu '}
+            ? tr`Dưới mục tiêu `
+            : tr`Mục tiêu `}
         {num(g.targetKgPerDay, 2)}
-        {g.barnAverageKgPerDay != null && ` · trung bình chuồng ${num(g.barnAverageKgPerDay, 2)}`}
+        {g.barnAverageKgPerDay != null && tr` · trung bình chuồng ${num(g.barnAverageKgPerDay, 2)}`}
       </span>
     </TwinPanel>
   );
 };
 
 export const FeedPanel: React.FC<{ twin: CattleTwin }> = ({ twin }) => {
+  const { t: tr } = useLingui();
   const f = twin.feed;
   const top = f ? Math.max(0.01, ...f.days.map((d) => d.kgPerHead)) : 1;
   return (
-    <TwinPanel icon={Wheat} title={twin.barn ? `Khẩu phần · ${twin.barn.name}` : 'Khẩu phần'}>
+    <TwinPanel icon={Wheat} title={twin.barn ? tr`Khẩu phần · ${twin.barn.name}` : tr`Khẩu phần`}>
       {f ? (
         <>
           <div className="flex items-end justify-between gap-3">
-            <Reading value={num(f.averageKgPerHead)} unit="kg/con/ngày" />
+            <Reading value={num(f.averageKgPerHead)} unit={tr`kg/con/ngày`} />
             <span className="flex h-9 items-end gap-[3px]" aria-hidden>
               {f.days.map((d) => (
                 <span
@@ -201,11 +234,13 @@ export const FeedPanel: React.FC<{ twin: CattleTwin }> = ({ twin }) => {
             </span>
           </div>
           <span className="text-xs text-ink-muted">
-            Nhật ký cho ăn 7 ngày của chuồng ÷ {f.headcount} con
+            <Trans>Nhật ký cho ăn 7 ngày của chuồng ÷</Trans> {f.headcount} {tr`con`}
           </span>
         </>
       ) : (
-        <span className="text-sm text-ink-muted">Chưa ở chuồng nào</span>
+        <span className="text-sm text-ink-muted">
+          <Trans>Chưa ở chuồng nào</Trans>
+        </span>
       )}
     </TwinPanel>
   );
@@ -234,9 +269,10 @@ const Ring: React.FC<{ value: number }> = ({ value }) => {
 };
 
 export const SkinScanPanel: React.FC<{ twin: CattleTwin }> = ({ twin }) => {
+  const { t: tr } = useLingui();
   const [latest, ...older] = twin.scans;
   return (
-    <TwinPanel icon={ScanLine} title="Quét da bằng AI">
+    <TwinPanel icon={ScanLine} title={tr`Quét da bằng AI`}>
       {latest ? (
         <>
           <div className="flex items-center gap-3">
@@ -246,7 +282,7 @@ export const SkinScanPanel: React.FC<{ twin: CattleTwin }> = ({ twin }) => {
                 {scanLabel(latest.label)}
               </strong>
               <span className="text-[11px] leading-4 text-ink-muted">
-                Độ tin cậy {pct(latest.confidence)} · {daysAgo(latest.analyzedAt)}
+                <Trans>Độ tin cậy</Trans> {pct(latest.confidence)} · {daysAgo(latest.analyzedAt)}
                 {latest.location && ` · ${placeOf(latest.location).toLowerCase()}`}
               </span>
             </span>
@@ -260,11 +296,13 @@ export const SkinScanPanel: React.FC<{ twin: CattleTwin }> = ({ twin }) => {
             </div>
           ))}
           <span className="text-[11px] italic text-ink-muted">
-            AI chỉ nhận LSD hoặc bình thường · để tham khảo
+            <Trans>AI chỉ nhận LSD hoặc bình thường · để tham khảo</Trans>
           </span>
         </>
       ) : (
-        <span className="text-sm text-ink-muted">Chưa quét da · quét bằng app hiện trường</span>
+        <span className="text-sm text-ink-muted">
+          <Trans>Chưa quét da · quét bằng app hiện trường</Trans>
+        </span>
       )}
     </TwinPanel>
   );
@@ -274,24 +312,25 @@ export const HealthPanel: React.FC<{ twin: CattleTwin; onPhotos: () => void }> =
   twin,
   onPhotos,
 }) => {
+  const { t: tr } = useLingui();
   const latest = twin.cases[0];
   const rows: { at: string; text: string }[] = [];
   for (const c of twin.cases.slice(0, 2)) {
-    rows.push({ at: c.observedAt, text: `${c.symptoms} · mức ${SEVERITY[c.severity]}` });
+    rows.push({ at: c.observedAt, text: tr`${c.symptoms} · mức ${SEVERITY[c.severity]}` });
     for (const t of c.treatments)
       rows.push({
         at: t.startedAt,
-        text: `Điều trị: ${t.medicationName}${t.costAmount != null ? ` · ${vnd(t.costAmount)}` : ''}`,
+        text: tr`Điều trị: ${t.medicationName}${t.costAmount != null ? ` · ${vnd(t.costAmount)}` : ''}`,
       });
   }
   return (
-    <TwinPanel icon={Activity} title="Bệnh & điều trị">
+    <TwinPanel icon={Activity} title={tr`Bệnh & điều trị`}>
       <strong
         className={`text-[15px] leading-5 ${twin.following ? 'text-[var(--c)]' : 'text-ink'}`}
       >
         {twin.following && latest
-          ? `Đang theo dõi · mức ${SEVERITY[latest.severity]}`
-          : 'Không có bệnh đang theo dõi'}
+          ? tr`Đang theo dõi · mức ${SEVERITY[latest.severity]}`
+          : tr`Không có bệnh đang theo dõi`}
       </strong>
       <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
         {rows.slice(0, 4).map((r, i) => (
@@ -305,7 +344,7 @@ export const HealthPanel: React.FC<{ twin: CattleTwin; onPhotos: () => void }> =
               <button
                 type="button"
                 onClick={onPhotos}
-                aria-label={`Xem ${twin.scans.length} ảnh hiện trường`}
+                aria-label={tr`Xem ${twin.scans.length} ảnh hiện trường`}
                 className="inline-flex cursor-pointer items-center gap-1 rounded-md px-1 font-mono text-xs font-bold text-[var(--c)] hover:bg-surface-sunken focus-visible:outline-2 focus-visible:outline-focus"
               >
                 <Camera className="h-3.5 w-3.5" aria-hidden />
@@ -326,11 +365,14 @@ const daysFromToday = (date: string) => {
 };
 
 export const VaccinePanel: React.FC<{ twin: CattleTwin }> = ({ twin }) => {
+  const { t: tr } = useLingui();
   const { given, due } = twin.vaccinations;
   return (
-    <TwinPanel icon={Syringe} title="Tiêm phòng">
+    <TwinPanel icon={Syringe} title={tr`Tiêm phòng`}>
       {given.length === 0 && due.length === 0 ? (
-        <span className="text-sm text-ink-muted">Chưa có lịch tiêm</span>
+        <span className="text-sm text-ink-muted">
+          <Trans>Chưa có lịch tiêm</Trans>
+        </span>
       ) : (
         <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
           {given.slice(0, 3).map((v) => (
@@ -357,8 +399,8 @@ export const VaccinePanel: React.FC<{ twin: CattleTwin }> = ({ twin }) => {
                 <span
                   className={`text-[11px] ${days < 0 ? 'font-bold text-danger' : 'text-ink-muted'}`}
                 >
-                  hạn {dayMonth(v.scheduledDate)} ·{' '}
-                  {days < 0 ? `trễ ${-days} ngày` : `còn ${days} ngày`}
+                  <Trans>hạn</Trans> {dayMonth(v.scheduledDate)} ·{' '}
+                  {days < 0 ? tr`trễ ${-days} ngày` : tr`còn ${days} ngày`}
                 </span>
               </li>
             );
@@ -370,42 +412,53 @@ export const VaccinePanel: React.FC<{ twin: CattleTwin }> = ({ twin }) => {
 };
 
 const PRIORITY: Record<string, string> = {
-  URGENT: 'Khẩn',
+  get URGENT() {
+    return tr`Khẩn`;
+  },
   HIGH: 'Cao',
-  NORMAL: 'Bình thường',
-  LOW: 'Thấp',
+  get NORMAL() {
+    return tr`Bình thường`;
+  },
+  get LOW() {
+    return tr`Thấp`;
+  },
 };
 
-export const UpcomingPanel: React.FC<{ twin: CattleTwin }> = ({ twin }) => (
-  <TwinPanel icon={CalendarClock} title="Sắp tới">
-    {twin.upcoming.length === 0 ? (
-      <span className="text-sm text-ink-muted">Chưa có việc sắp tới</span>
-    ) : (
-      <ul className="m-0 flex list-none flex-col gap-2 p-0">
-        {twin.upcoming.slice(0, 3).map((u) => {
-          const urgent = u.priority === 'URGENT' || u.priority === 'HIGH';
-          return (
-            <li
-              key={`${u.kind}-${u.at}-${u.title}`}
-              className={`flex flex-col gap-0.5 rounded-r-md border-l-2 bg-surface-sunken px-2.5 py-1.5 ${urgent ? 'border-[var(--c)]' : 'border-line-strong'}`}
-            >
-              <span className="flex items-start justify-between gap-2">
-                <strong className="truncate text-[13px] text-ink">{u.title}</strong>
-                <span
-                  className={`shrink-0 font-mono text-[9px] font-bold uppercase tracking-[0.12em] ${urgent ? 'text-[var(--c)]' : 'text-ink-muted'}`}
-                >
-                  {u.kind === 'SALE' ? 'Kế hoạch' : PRIORITY[u.priority ?? 'NORMAL']}
+export const UpcomingPanel: React.FC<{ twin: CattleTwin }> = ({ twin }) => {
+  const { t: tr } = useLingui();
+  return (
+    <TwinPanel icon={CalendarClock} title={tr`Sắp tới`}>
+      {twin.upcoming.length === 0 ? (
+        <span className="text-sm text-ink-muted">
+          <Trans>Chưa có việc sắp tới</Trans>
+        </span>
+      ) : (
+        <ul className="m-0 flex list-none flex-col gap-2 p-0">
+          {twin.upcoming.slice(0, 3).map((u) => {
+            const urgent = u.priority === 'URGENT' || u.priority === 'HIGH';
+            return (
+              <li
+                key={`${u.kind}-${u.at}-${u.title}`}
+                className={`flex flex-col gap-0.5 rounded-r-md border-l-2 bg-surface-sunken px-2.5 py-1.5 ${urgent ? 'border-[var(--c)]' : 'border-line-strong'}`}
+              >
+                <span className="flex items-start justify-between gap-2">
+                  <strong className="truncate text-[13px] text-ink">{u.title}</strong>
+                  <span
+                    className={`shrink-0 font-mono text-[9px] font-bold uppercase tracking-[0.12em] ${urgent ? 'text-[var(--c)]' : 'text-ink-muted'}`}
+                  >
+                    {u.kind === 'SALE' ? tr`Kế hoạch` : PRIORITY[u.priority ?? 'NORMAL']}
+                  </span>
                 </span>
-              </span>
-              <span className="text-[11px] text-ink-muted">
-                {u.kind === 'SALE'
-                  ? `${dayMonth(u.at)}${u.expectedWeightKg != null ? ` · dự kiến ${num(u.expectedWeightKg, 0)} kg` : ''}`
-                  : shortWhen(u.at)}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-    )}
-  </TwinPanel>
-);
+                <span className="text-[11px] text-ink-muted">
+                  {u.kind === 'SALE'
+                    ? `${dayMonth(u.at)}${u.expectedWeightKg != null ? tr` · dự kiến ${num(u.expectedWeightKg, 0)} kg` : ''}`
+                    : shortWhen(u.at)}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </TwinPanel>
+  );
+};

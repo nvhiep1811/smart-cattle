@@ -87,7 +87,7 @@ class GrowthCorrectionDerivedDataIntegrationTest extends GrowthCorrectionTestFix
             assertThat(call(as(get(query),a),null,200).path("fcr").decimalValue()).isEqualByComparingTo("3");
             correct(a,cow,end,"boundary",correction("2026-09-02T00:00:00",250,0),200);
             assertThat(call(as(get(query),a),null,200).path("fcr").decimalValue()).isEqualByComparingTo("2");
-            correct(a,cow,end,"move-boundary",correction("2026-09-02T00:00:01",250,1),200);
+            correct(a,cow,end,"move-boundary",correction("2026-09-03T08:00:00",250,1),200);
             var missing=call(as(get(query),a),null,200);
             assertThat(missing.path("fcr").isNull()).isTrue();
             assertThat(missing.path("reasons").toString()).contains("MISSING_BOUNDARY_WEIGHT").doesNotContain("FEED_NOT_CONFIRMED");

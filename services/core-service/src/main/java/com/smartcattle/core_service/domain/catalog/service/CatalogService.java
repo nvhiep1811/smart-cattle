@@ -2,36 +2,42 @@ package com.smartcattle.core_service.domain.catalog.service;
 
 import com.smartcattle.core_service.domain.catalog.api.CatalogChangePublisher;
 import com.smartcattle.core_service.domain.catalog.api.CatalogLookup;
+import com.smartcattle.core_service.domain.catalog.api.LotCompletion;
 
 import com.smartcattle.core_service.domain.catalog.dto.CatalogDtos.*;
 import com.smartcattle.core_service.domain.catalog.repository.CatalogRepository;
+import com.smartcattle.core_service.domain.catalog.spi.LotPlacementEffects;
 import com.smartcattle.core_service.domain.farm.spi.FarmSubscriptionAccess;
 import com.smartcattle.core_service.common.command.FarmCommandGuard;
 import com.smartcattle.core_service.common.exception.*;
 import com.smartcattle.core_service.common.paging.PageResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import com.smartcattle.core_service.config.properties.BarnAreaProperties;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly=true)
-public class CatalogService implements CatalogLookup {
+public class CatalogService implements CatalogLookup, LotCompletion, com.smartcattle.core_service.domain.catalog.api.LotOpening {
     private final CatalogChangePublisher changes;
     private final FarmCommandGuard guard;
     private final CatalogRepository repo;
     private final BarnAreaProperties areaProperties;
     private final BarnSlotService slots;
+    private final LotPlacementEffects placement;
     private final FarmSubscriptionAccess lifecycle;
     public BarnResponse barn(UUID farm,UUID id) { guard.authorize(farm,false); return repo.barn(farm,id); }
     public BatchResponse batch(UUID farm,UUID id) { guard.authorize(farm,false); return repo.batch(farm,id); }
     @Override public BarnResponse requireBarn(UUID farm,UUID id) { return barn(farm,id); }
     @Override public BatchResponse requireBatch(UUID farm,UUID id) { return batch(farm,id); }
+    @Override public Optional<BatchResponse> runningLot(UUID farm,UUID barn) { guard.authorize(farm,false); return repo.runningLot(farm,barn); }
     @Override public List<NamedCandidate> matchingActiveBarns(UUID farm, String evidence) {
         guard.authorize(farm, false);
         return repo.matchingActiveBarns(farm, evidence);
@@ -66,11 +72,25 @@ public class CatalogService implements CatalogLookup {
         BarnStatus status=r.status()==null?old.status():r.status();
         if(setup.capacity()<old.occupancy() || (status==BarnStatus.INACTIVE && old.occupancy()>0))
             throw new AppException(ErrorCode.CONFLICT,"Active occupancy prevents this barn change");
+        if(setup.layout().purpose()==BarnPurpose.ISOLATION && repo.runningLot(farm,id).isPresent())
+            throw new AppException(ErrorCode.CONFLICT,"A barn with a running lot cannot become an isolation barn");
         slots.checkLayout(farm,id,setup.layout(),setup.capacity());
         var result=repo.updateBarn(farm,id,name(r.name(),old.name()),setup.capacity(),status,
                 r.description()==null?old.description():r.description(),setup.layout());
         slots.settle(farm,result);
         changes.barn(actor,result); return result;
+    }
+    /**
+     * Owner only: removes a barn created by mistake. One that ever held cattle or anything else keeps its history,
+     * so it is refused (409) and can be set INACTIVE instead.
+     */
+    @Transactional
+    public BarnResponse deleteBarn(UUID farm,UUID id) {
+        UUID actor=guard.lock(farm,true); var old=repo.barn(farm,id);
+        if(old.occupancy()>0 || repo.barnInUse(farm,id))
+            throw new AppException(ErrorCode.CONFLICT,"Only an unused barn can be deleted; set it INACTIVE instead");
+        repo.deleteBarn(farm,id);
+        changes.deletedBarn(farm,actor,id); return old;
     }
     /** Owners and field workers read the suggested area per head, in purpose order. */
     public List<AreaNorm> areaNorms(UUID farm) {
@@ -95,8 +115,16 @@ public class CatalogService implements CatalogLookup {
     public BatchResponse createBatch(UUID farm,CreateBatchRequest r) {
         UUID actor=guard.lock(farm,true); dates(r.startDate(),r.expectedEndDate());
         lifecycle.requireWriteAdmission(farm);
-        var result=repo.createBatch(farm,new CreateBatchRequest(r.name(),r.startDate(),r.expectedEndDate(),r.status()==null?BatchStatus.ACTIVE:r.status(),r.note()));
+        BatchStatus status=r.status()==null?BatchStatus.ACTIVE:r.status();
+        if(r.barnId()!=null) placeable(farm,null,r.barnId(),status);
+        var result=repo.createBatch(farm,new CreateBatchRequest(r.name(),r.startDate(),r.expectedEndDate(),status,r.note(),r.barnId()));
+        if(r.barnId()!=null && status==BatchStatus.ACTIVE) placement.placed(farm,actor,result.id(),r.barnId());
         changes.batch(actor,result); return result;
+    }
+    @Override
+    @Transactional
+    public UUID open(UUID farm,String name,LocalDate startDate,UUID barn) {
+        return createBatch(farm,new CreateBatchRequest(name,startDate,null,BatchStatus.ACTIVE,null,barn)).id();
     }
     @Transactional
     public BatchResponse updateBatch(UUID farm,UUID id,UpdateBatchRequest r) {
@@ -108,8 +136,34 @@ public class CatalogService implements CatalogLookup {
             throw new AppException(ErrorCode.CONFLICT,"Active cattle prevent batch completion");
         if(!start.equals(old.startDate()) && repo.activeBatchOccupancy(farm,id)>0)
             throw new AppException(ErrorCode.CONFLICT,"Cannot change start date of an occupied batch");
-        var result=repo.updateBatch(farm,id,name(r.name(),old.name()),start,end,status,r.note()==null?old.note():r.note());
+        UUID barn=r.barnId()==null?old.barnId():r.barnId();
+        boolean moved=!java.util.Objects.equals(barn,old.barnId());
+        if(moved && old.barnId()!=null && repo.activeBatchOccupancy(farm,id)>0)
+            throw new AppException(ErrorCode.CONFLICT,"A lot with animals stays in its barn");
+        if(barn!=null && (moved || (status==BatchStatus.ACTIVE && old.status()!=BatchStatus.ACTIVE))) placeable(farm,id,barn,status);
+        var result=repo.updateBatch(farm,id,name(r.name(),old.name()),start,end,status,r.note()==null?old.note():r.note(),barn);
+        if(barn!=null && moved && status==BatchStatus.ACTIVE) placement.placed(farm,actor,id,barn);
         changes.batch(actor,result); return result;
+    }
+    /** Its last cow sold or exited, a running lot ends with it. Caller holds the farm lock. */
+    @Override @Transactional(propagation=Propagation.MANDATORY)
+    public boolean completeIfEmpty(UUID farm,UUID lot,UUID actor) {
+        var old=repo.batch(farm,lot);
+        if(old.status()!=BatchStatus.ACTIVE || repo.activeBatchOccupancy(farm,lot)>0) return false;
+        changes.batch(actor,repo.updateBatch(farm,lot,old.name(),old.startDate(),old.expectedEndDate(),BatchStatus.COMPLETED,old.note(),old.barnId()));
+        return true;
+    }
+    /** A running lot needs a barn of its own that is not for isolation, and all its animals already there. */
+    private void placeable(UUID farm,UUID lot,UUID barnId,BatchStatus status) {
+        var barn=repo.barn(farm,barnId);
+        if(barn.layout()!=null && barn.layout().purpose()==BarnPurpose.ISOLATION)
+            throw new AppException(ErrorCode.INVALID_INPUT,"An isolation barn holds no lot");
+        if(status!=BatchStatus.ACTIVE) return;
+        var running=repo.runningLot(farm,barnId);
+        if(running.isPresent() && !running.get().id().equals(lot))
+            throw new AppException(ErrorCode.CONFLICT,"The barn already has a running lot");
+        if(lot!=null && repo.animalsElsewhere(farm,lot,barnId)>0)
+            throw new AppException(ErrorCode.CONFLICT,"Move the lot's animals into the barn first");
     }
     public static String name(String incoming,String fallback) {
         if(incoming==null) return fallback;

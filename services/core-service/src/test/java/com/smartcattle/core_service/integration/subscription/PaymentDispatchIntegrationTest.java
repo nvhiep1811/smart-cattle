@@ -302,6 +302,27 @@ class PaymentDispatchIntegrationTest {
         assertThat(result.observation().status()).isEqualTo("CANCELLED");
     }
 
+    @Test void aLostCreateResponseIsPaidThroughTheLinkTheProviderStillHolds() {
+        var lost = coordinator(request -> { throw new PayOsClientException(PayOsClientException.Reason.UNKNOWN_OUTCOME); })
+                .dispatch(farm, order);
+        assertThat(lost.status()).isEqualTo("RECONCILIATION_REQUIRED");
+        var result = reconciler((orderCode, amount) -> new Observation(orderCode, amount, "a1b2c3", "PENDING", 0, amount))
+                .reconcile(farm, order);
+        assertThat(result.status()).isEqualTo("PENDING");
+        assertThat(result.link().paymentLinkId()).isEqualTo("a1b2c3");
+        assertThat(result.link().checkoutUrl()).isEqualTo(URI.create("https://pay.payos.vn/web/a1b2c3"));
+        assertThat(result.link().qrCode()).isNull();
+    }
+
+    @Test void aLostCreateResponseWhoseProviderOrderEndedGetsNoLink() {
+        coordinator(request -> { throw new PayOsClientException(PayOsClientException.Reason.UNKNOWN_OUTCOME); })
+                .dispatch(farm, order);
+        var result = reconciler((orderCode, amount) -> new Observation(orderCode, amount, "a1b2c3", "EXPIRED", 0, amount))
+                .reconcile(farm, order);
+        assertThat(result.status()).isEqualTo("RECONCILIATION_REQUIRED");
+        assertThat(result.link()).isNull();
+    }
+
     @Test void unknownProviderObservationKeepsStateAndRecordsAttemptTime() {
         var intent = ledger.begin(farm, order, "test-channel", CANCEL, RETURN);
         var result = reconciler((orderCode, amount) -> { throw new PayOsClientException(PayOsClientException.Reason.UNKNOWN_OUTCOME); })

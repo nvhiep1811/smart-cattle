@@ -350,6 +350,17 @@ class SyncChangesIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM sync_cursors WHERE device_id=?", Integer.class, device)).isEqualTo(1);
     }
 
+    @Test void barnTombstoneIsDeliveredLikeCattleBecauseEveryMemberSeesBarns() throws Exception {
+        String cursor = initialCursor(); UUID barn = UUID.randomUUID();
+        append(EntityType.BARN, barn, Operation.UPSERT, "{\"name\":\"Tạo nhầm\"}");
+        append(EntityType.BARN, barn, Operation.DELETE, null);
+        var items = page(cursor, 10).path("items");
+        assertThat(items.size()).isEqualTo(2);
+        assertThat(items.get(1).path("entityType").asText()).isEqualTo("BARN");
+        assertThat(items.get(1).path("operation").asText()).isEqualTo("DELETE");
+        assertThat(items.get(1).path("data").isNull()).isTrue();
+    }
+
     @Test void unsupportedTombstoneRequiresBootstrapRatherThanGuessingVisibility() throws Exception {
         String cursor = initialCursor();
         append(EntityType.WORK_TASK, UUID.randomUUID(), Operation.DELETE, null);

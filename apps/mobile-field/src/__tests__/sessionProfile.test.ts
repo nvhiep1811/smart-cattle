@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { toProfile, NoFarmError } from '../features/auth/profile.ts';
-import type { AuthUser } from '../features/auth/api.ts';
+import { toProfile, NoFarmError } from '../features/auth/hooks/profile.ts';
+import type { AuthUser } from '../api/auth.api.ts';
 
 test('toProfile selects FIELD_WORKER membership when multiple active memberships exist', () => {
   const user: AuthUser = {
@@ -33,6 +33,7 @@ test('toProfile selects FIELD_WORKER membership when multiple active memberships
   assert.equal(profile.userId, 'usr_001');
   assert.equal(profile.username, 'worker_john');
   assert.equal(profile.displayName, 'John Doe');
+  assert.equal(profile.membershipId, 'mem_2');
   assert.equal(profile.farmId, 'farm_field');
   assert.equal(profile.farmName, 'Green Pastures');
 });

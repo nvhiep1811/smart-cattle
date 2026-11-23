@@ -7,6 +7,7 @@ import com.smartcattle.core_service.common.exception.GlobalExceptionHandler;
 import com.smartcattle.core_service.common.time.BusinessClock;
 import com.smartcattle.core_service.domain.catalog.api.CatalogChangePublisher;
 import com.smartcattle.core_service.domain.catalog.api.CatalogLookup;
+import com.smartcattle.core_service.domain.catalog.spi.LotPlacementEffects;
 import com.smartcattle.core_service.domain.catalog.dto.CatalogDtos.BarnResponse;
 import com.smartcattle.core_service.domain.catalog.dto.CatalogDtos.BarnStatus;
 import com.smartcattle.core_service.domain.catalog.repository.CatalogRepository;
@@ -56,7 +57,7 @@ class CatalogOwnershipCompatibilityTest {
         var guard=mock(FarmCommandGuard.class);var repo=mock(CatalogRepository.class);
         var row=new BarnResponse(id,farm,"Barn",10,BarnStatus.ACTIVE,null,3,Instant.EPOCH,null);
         when(repo.barn(farm,id)).thenReturn(row);
-        CatalogLookup lookup=new CatalogService(mock(CatalogChangePublisher.class),guard,repo,new BarnAreaProperties(null),mock(BarnSlotService.class),mock(FarmSubscriptionAccess.class));
+        CatalogLookup lookup=new CatalogService(mock(CatalogChangePublisher.class),guard,repo,new BarnAreaProperties(null),mock(BarnSlotService.class),mock(LotPlacementEffects.class),mock(FarmSubscriptionAccess.class));
         assertThat(lookup.requireBarn(farm,id)).isEqualTo(row);
         var ordered=inOrder(guard,repo);ordered.verify(guard).authorize(farm,false);ordered.verify(repo).barn(farm,id);
     }

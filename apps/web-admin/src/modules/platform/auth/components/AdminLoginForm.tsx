@@ -1,3 +1,5 @@
+import { useLingui, Trans } from '@lingui/react/macro';
+import { t } from '@lingui/core/macro';
 import React, { useState } from 'react';
 import { AlertTriangle, Eye, EyeOff, LogIn, ShieldCheck } from 'lucide-react';
 import { ApiError } from '@/api/http';
@@ -12,34 +14,33 @@ type LoginFailure = { title: string; detail: string };
 const describeFailure = (error: unknown): LoginFailure => {
   if (error instanceof NotPlatformAdminError) {
     return {
-      title: 'Tài khoản không có quyền quản trị',
-      detail:
-        'Tài khoản này không phải Super Admin. Chủ trại và nhân viên đăng nhập tại cổng trang trại.',
+      title: t`Tài khoản không có quyền quản trị`,
+      detail: t`Tài khoản này không phải Super Admin. Chủ trại và nhân viên đăng nhập tại cổng trang trại.`,
     };
   }
   if (error instanceof ApiError) {
     if (error.status === 400 || error.status === 401) {
       return {
-        title: 'Không đăng nhập được',
-        detail: 'Email, tên đăng nhập hoặc mật khẩu không đúng. Kiểm tra lại rồi thử lần nữa.',
+        title: t`Không đăng nhập được`,
+        detail: t`Email, tên đăng nhập hoặc mật khẩu không đúng. Kiểm tra lại rồi thử lần nữa.`,
       };
     }
     if (error.status === 403) {
       return {
-        title: 'Máy chủ từ chối yêu cầu',
-        detail: 'Tài khoản có thể đã bị khóa, hoặc địa chỉ trang này chưa được Core API cho phép.',
+        title: t`Máy chủ từ chối yêu cầu`,
+        detail: t`Tài khoản có thể đã bị khóa, hoặc địa chỉ trang này chưa được Core API cho phép.`,
       };
     }
     if (error.status === 429) {
       return {
-        title: 'Thử quá nhiều lần',
-        detail: 'Hệ thống tạm khóa đăng nhập từ máy này. Đợi một phút rồi thử lại.',
+        title: t`Thử quá nhiều lần`,
+        detail: t`Hệ thống tạm khóa đăng nhập từ máy này. Đợi một phút rồi thử lại.`,
       };
     }
   }
   return {
-    title: 'Không kết nối được máy chủ',
-    detail: 'Kiểm tra kết nối mạng hoặc trạng thái Core API rồi thử lại.',
+    title: t`Không kết nối được máy chủ`,
+    detail: t`Kiểm tra kết nối mạng hoặc trạng thái Core API rồi thử lại.`,
   };
 };
 
@@ -48,6 +49,7 @@ interface AdminLoginFormProps {
 }
 
 export const AdminLoginForm: React.FC<AdminLoginFormProps> = ({ onSuccess }) => {
+  const { t } = useLingui();
   const { signIn } = usePlatformSession();
   const [identity, setIdentity] = useState('');
   const [password, setPassword] = useState('');
@@ -75,10 +77,10 @@ export const AdminLoginForm: React.FC<AdminLoginFormProps> = ({ onSuccess }) => 
     <div className="flex flex-col gap-7">
       <div className="flex flex-col gap-2">
         <h1 className="m-0 font-display text-3xl leading-9 font-bold text-ink">
-          Đăng nhập cổng quản trị
+          <Trans>Đăng nhập cổng quản trị</Trans>
         </h1>
         <p className="m-0 text-sm leading-5 text-ink-muted">
-          Quản lý trang trại khách hàng, gói dịch vụ và hỗ trợ trên toàn nền tảng.
+          <Trans>Quản lý trang trại khách hàng, gói dịch vụ và hỗ trợ trên toàn nền tảng.</Trans>
         </p>
       </div>
 
@@ -98,7 +100,7 @@ export const AdminLoginForm: React.FC<AdminLoginFormProps> = ({ onSuccess }) => 
       <form onSubmit={handleSubmit} className="flex flex-col gap-4 m-0">
         <TextField
           id="admin-identity"
-          label="Email hoặc tên đăng nhập"
+          label={t`Email hoặc tên đăng nhập`}
           autoComplete="username"
           placeholder="admin@smartcattle.vn"
           value={identity}
@@ -108,10 +110,10 @@ export const AdminLoginForm: React.FC<AdminLoginFormProps> = ({ onSuccess }) => 
         />
         <TextField
           id="admin-password"
-          label="Mật khẩu"
+          label={t`Mật khẩu`}
           type={showPassword ? 'text' : 'password'}
           autoComplete="current-password"
-          placeholder="Nhập mật khẩu"
+          placeholder={t`Nhập mật khẩu`}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required
@@ -119,7 +121,7 @@ export const AdminLoginForm: React.FC<AdminLoginFormProps> = ({ onSuccess }) => 
             <button
               type="button"
               onClick={() => setShowPassword((v) => !v)}
-              aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+              aria-label={showPassword ? t`Ẩn mật khẩu` : t`Hiện mật khẩu`}
               aria-pressed={showPassword}
               className="flex p-1 rounded-lg text-ink-muted hover:text-ink cursor-pointer focus-visible:outline-2 focus-visible:outline-focus"
             >
@@ -128,7 +130,7 @@ export const AdminLoginForm: React.FC<AdminLoginFormProps> = ({ onSuccess }) => 
           }
         />
         <Checkbox
-          label="Ghi nhớ trên thiết bị này"
+          label={t`Ghi nhớ trên thiết bị này`}
           checked={remember}
           onChange={(e) => setRemember(e.target.checked)}
         />
@@ -140,14 +142,16 @@ export const AdminLoginForm: React.FC<AdminLoginFormProps> = ({ onSuccess }) => 
           icon={<LogIn className="w-4 h-4" aria-hidden="true" />}
           className="mt-2"
         >
-          {submitting ? 'Đang đăng nhập…' : 'Đăng nhập'}
+          {submitting ? t`Đang đăng nhập…` : t`Đăng nhập`}
         </Button>
       </form>
 
       <div className="flex items-center gap-2 pt-4 border-t border-line text-ink-muted text-xs leading-4 font-medium">
         <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
         <span>
-          Chỉ dành cho tài khoản Quản trị nền tảng. Mọi lần đăng nhập đều được ghi nhật ký.
+          <Trans>
+            Chỉ dành cho tài khoản Quản trị nền tảng. Mọi lần đăng nhập đều được ghi nhật ký.
+          </Trans>
         </span>
       </div>
     </div>

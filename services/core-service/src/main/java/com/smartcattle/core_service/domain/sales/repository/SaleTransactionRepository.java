@@ -52,7 +52,9 @@ public class SaleTransactionRepository {
         }).forEach(row->result.put(row.getKey(),row.getValue()));
         return Map.copyOf(result);
     }
-    public void insert(UUID farm,UUID actor,UUID sale,Preview p) {
+    public void insert(UUID farm,UUID actor,UUID sale,Preview p) {insert(farm,actor,sale,p,java.util.Map.of());}
+    /** A sale whose cows may each have their own time (a delivery: the time each boarded); lines are immutable after. */
+    public void insert(UUID farm,UUID actor,UUID sale,Preview p,java.util.Map<UUID,java.time.LocalDateTime> soldAt) {
         jdbc.update("""
                 insert into sale_transactions(id,farm_id,sold_at,buyer_info,document_code,note,cattle_count,total_weight_kg,total_amount,confirmed_by)
                 values (?,?,?,?,?,?,?,?,?,?)
@@ -60,9 +62,10 @@ public class SaleTransactionRepository {
         int position=0;
         for(var line:p.items()) {
             jdbc.update("""
-                    insert into cattle_sale_items(id,farm_id,sale_transaction_id,cattle_id,cattle_code,position,actual_weight_kg,price_per_kg,sale_plan_item_id,plan_version,note)
-                    values (?,?,?,?,?,?,?,?,?,?,?)
-                    """,UUID.randomUUID(),farm,sale,line.cattleId(),line.cattleCode(),position++,line.actualWeightKg(),line.pricePerKg(),line.salePlanItemId(),line.planVersion(),line.note());
+                    insert into cattle_sale_items(id,farm_id,sale_transaction_id,cattle_id,cattle_code,position,actual_weight_kg,price_per_kg,sale_plan_item_id,plan_version,note,sold_at)
+                    values (?,?,?,?,?,?,?,?,?,?,?,?)
+                    """,UUID.randomUUID(),farm,sale,line.cattleId(),line.cattleCode(),position++,line.actualWeightKg(),line.pricePerKg(),line.salePlanItemId(),line.planVersion(),line.note(),
+                    soldAt.get(line.cattleId()));
         }
     }
     public void markSold(UUID farm,UUID cattle,UUID actor) {

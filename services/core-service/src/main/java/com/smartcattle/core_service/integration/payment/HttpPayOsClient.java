@@ -35,7 +35,7 @@ import static com.smartcattle.core_service.integration.payment.PayOsClientExcept
 import static com.smartcattle.core_service.integration.payment.PayOsClientException.Reason.UNKNOWN_OUTCOME;
 
 /** Bounded PayOS HTTP transport used only after explicit merchant configuration. */
-public final class HttpPayOsClient implements PayOsClient, PayOsQueryClient, AutoCloseable {
+public final class HttpPayOsClient implements PayOsClient, PayOsQueryClient, PayOsCancelClient, AutoCloseable {
     private static final int BODY_LIMIT = 65536;
     private static final long MAX_SAFE_INTEGER = 9007199254740991L;
     private final PayOsSettings settings;
@@ -129,6 +129,46 @@ public final class HttpPayOsClient implements PayOsClient, PayOsQueryClient, Aut
             if (response.statusCode() != 200 || !response.headers().firstValue("Content-Type").orElse("")
                     .split(";", 2)[0].trim().equalsIgnoreCase("application/json")) throw unknown();
             return decodeObservation(response.body(), orderCode, expectedAmount);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw unknown();
+        } catch (PayOsClientException known) {
+            throw known;
+        } catch (Exception failure) {
+            throw unknown();
+        } finally {
+            if (future != null) { future.cancel(true); pending.remove(future); }
+            slots.release();
+        }
+    }
+
+    /** Success only on HTTP 200 with code "00"; anything else is an unknown outcome for the lookup to settle. */
+    @Override public void cancel(long orderCode, long expectedAmount) {
+        if (closed) throw new PayOsClientException(UNAVAILABLE);
+        if (!settings.enabled()) throw new PayOsClientException(DISABLED);
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            throw new IllegalStateException("Leave the transaction before cancelling a payOS link");
+        }
+        if (orderCode <= 0 || orderCode > MAX_SAFE_INTEGER || expectedAmount <= 0 || expectedAmount > MAX_SAFE_INTEGER) {
+            throw new PayOsClientException(INVALID_INPUT);
+        }
+        if (!slots.tryAcquire()) throw new PayOsClientException(UNAVAILABLE);
+        CompletableFuture<HttpResponse<byte[]>> future = null;
+        try {
+            HttpRequest outbound = HttpRequest.newBuilder(settings.baseUrl().resolve("/v2/payment-requests/" + orderCode + "/cancel"))
+                    .timeout(settings.timeout()).header("x-client-id", settings.clientId()).header("x-api-key", settings.apiKey())
+                    .header("Content-Type", "application/json").header("Accept", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(Map.of("cancellationReason", "Owner cancelled"))))
+                    .build();
+            synchronized (lifecycle) {
+                if (closed) throw new PayOsClientException(UNAVAILABLE);
+                future = http.sendAsync(outbound, ignored -> new LimitedBody());
+                pending.add(future);
+            }
+            HttpResponse<byte[]> response = future.get(settings.timeout().toMillis(), TimeUnit.MILLISECONDS);
+            if (response.statusCode() != 200) throw unknown();
+            JsonNode root = json.readTree(response.body());
+            if (root == null || !"00".equals(root.path("code").asText())) throw unknown();
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw unknown();

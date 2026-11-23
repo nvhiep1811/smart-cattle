@@ -29,6 +29,7 @@ BEGIN
         DELETE FROM cattle_movement_records WHERE cattle_id = ANY(ids);
         DELETE FROM expense_records WHERE cattle_id = ANY(ids);
         DELETE FROM cattle_audit_logs WHERE cattle_id = ANY(ids);
+        DELETE FROM cattle_batch_memberships WHERE cattle_id = ANY(ids);
     END IF;
 END $$;
 DELETE FROM diagnosis_records WHERE id::text LIKE '4a000000-%';
@@ -132,11 +133,13 @@ FROM (VALUES
 ) AS x(n, cow, day_offset, symptoms, temp, severity, follow_up);
 
 -- ---------------------------------------------------------------- care schedules
+-- History only (three days back, closed): daily work comes from the lots' care plans, handed out by the owner.
 
 INSERT INTO care_schedules (id, farm_id, barn_id, cattle_id, task_content, scheduled_at, priority, assigned_membership_id, status, created_by)
 SELECT pg_temp.uid('47000000', x.n), '20000000-0000-0000-0000-000000000001',
        x.barn::uuid, CASE WHEN x.cow IS NULL THEN NULL ELSE pg_temp.uid('43000000', x.cow) END,
-       x.task, pg_temp.local_at(x.day_offset, x.at::time), x.priority, '21000000-0000-0000-0000-000000000002', x.status,
+       x.task, pg_temp.local_at(x.day_offset - 3, x.at::time), x.priority, '21000000-0000-0000-0000-000000000002',
+       CASE WHEN x.status = 'COMPLETED' THEN 'COMPLETED' ELSE 'CANCELLED' END,
        '10000000-0000-0000-0000-000000000002'
 FROM (VALUES
     (1, '30000000-0000-0000-0000-000000000001', NULL, 'Vệ sinh máng ăn và máng uống', 0, '07:00', 'NORMAL', 'PLANNED'),
@@ -190,5 +193,25 @@ FROM diagnosis_previews p
 JOIN (VALUES (46, 'LSD', 81.0), (3, 'LSD', 74.0), (37, 'HEALTHY', 97.0), (38, 'HEALTHY', 95.0), (39, 'HEALTHY', 91.0),
              (41, 'HEALTHY', 96.0), (42, 'HEALTHY', 93.0), (43, 'HEALTHY', 98.0), (44, 'HEALTHY', 92.0), (45, 'HEALTHY', 94.0))
      AS x(cow, label, confidence) ON p.id = pg_temp.uid('4a000000', x.cow);
+
+-- One lot, one barn: animals seeded into a placed lot's barn join the lot, as V132 does for existing farms.
+CREATE TEMP TABLE lot_barn_joins ON COMMIT DROP AS
+SELECT c.farm_id, c.id AS cattle_id, pb.id AS lot, statement_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh' AS at
+FROM cattle c JOIN production_batches pb ON pb.farm_id = c.farm_id AND pb.barn_id = c.barn_id AND pb.status = 'ACTIVE'
+WHERE c.status = 'ACTIVE' AND c.deleted_at IS NULL AND c.production_batch_id IS DISTINCT FROM pb.id;
+
+UPDATE cattle_batch_memberships m SET effective_to = greatest(m.effective_from, j.at)
+FROM lot_barn_joins j
+WHERE m.farm_id = j.farm_id AND m.cattle_id = j.cattle_id AND m.effective_to IS NULL;
+
+INSERT INTO cattle_batch_memberships(id, farm_id, cattle_id, production_batch_id, effective_from, source)
+SELECT gen_random_uuid(), j.farm_id, j.cattle_id, j.lot,
+       greatest(j.at, coalesce((SELECT max(m.effective_to) FROM cattle_batch_memberships m
+                                WHERE m.farm_id = j.farm_id AND m.cattle_id = j.cattle_id), j.at)), 'REASSIGN'
+FROM lot_barn_joins j;
+
+UPDATE cattle c SET production_batch_id = j.lot, updated_at = now()
+FROM lot_barn_joins j
+WHERE c.farm_id = j.farm_id AND c.id = j.cattle_id;
 
 COMMIT;

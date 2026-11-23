@@ -75,6 +75,19 @@ public class PaymentDispatchService {
         return dispatches.read(ticket.farmId(), ticket.orderId());
     }
 
+    /** A lost create response, replaced by the link a verified lookup found for the same provider order. */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public Ticket recoverLink(Ticket ticket, PaymentLink link) {
+        Ticket stored = lockTicket(ticket);
+        if (!"RECONCILIATION_REQUIRED".equals(stored.status())) return stored;
+        if (link.orderCode() != stored.request().orderCode() || link.amount() != stored.request().amount()
+                || stored.observation() == null || !link.paymentLinkId().equals(stored.observation().paymentLinkId())) {
+            throw new AppException(ErrorCode.CONFLICT, "Recovered link does not match dispatch");
+        }
+        dispatches.finish(stored, link);
+        return dispatches.read(ticket.farmId(), ticket.orderId());
+    }
+
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Ticket beginReconciliation(UUID farm, UUID order) {
         access.lock(farm);
@@ -87,6 +100,29 @@ public class PaymentDispatchService {
         }
         if (!dispatches.claimReconciliation(stored, reconciliationProperties.minInterval())) {
             throw new AppException(ErrorCode.TOO_MANY_REQUESTS, "Payment reconciliation is cooling down");
+        }
+        return stored;
+    }
+
+    /**
+     * Owner-scoped start of a cancellation. A never-dispatched order ends here and null is returned; so does one already
+     * ended. A live provider link returns its ticket for the provider cancel and the verified lookup that follows. A
+     * link still being created or reconciled, or any payment already received, cannot be cancelled.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public Ticket beginCancellation(UUID farm, UUID order) {
+        access.lock(farm);
+        var current = orders.find(farm, order, Instant.now())
+                .orElseThrow(() -> new AppException(ErrorCode.SUBSCRIPTION_ORDER_NOT_FOUND));
+        Ticket stored = dispatches.read(farm, order);
+        if (stored.token() == null) {
+            if ("PREPARED".equals(current.status())) orders.expireUnsent(farm, order);
+            return null;
+        }
+        if (orders.hasSettlement(order)) throw new AppException(ErrorCode.CONFLICT, "Payment already received");
+        if (current.checkoutResolvedAt() != null) return null;
+        if (!"PENDING".equals(stored.status()) || stored.link() == null) {
+            throw new AppException(ErrorCode.CONFLICT, "Payment link is still being created or reconciled");
         }
         return stored;
     }

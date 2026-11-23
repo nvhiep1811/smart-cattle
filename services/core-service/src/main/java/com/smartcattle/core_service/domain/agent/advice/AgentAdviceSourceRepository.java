@@ -46,6 +46,14 @@ public class AgentAdviceSourceRepository {
                     (r, n) -> r.getObject(1, UUID.class), farm, source.resourceId(), current.membership());
             if (assigned.isEmpty()) throw forbidden();
         }
+        // Owner-only reads: Kho's items, Sổ bệnh's cases and the review queue; a worker sees only their own requests.
+        if ((source.resourceType().equals("FEED_TYPE") || source.resourceType().equals("MEDICATION")
+                || source.resourceType().equals("HEALTH_CASE") || "review.queue".equals(tool)) && !current.owner())
+            throw forbidden();
+        if (source.resourceType().equals("FIELD_REQUEST") && !current.owner()
+                && jdbc.query("SELECT id FROM field_requests WHERE farm_id=? AND id=? AND requester_membership_id=? FOR SHARE",
+                        (r, n) -> r.getObject(1, UUID.class), farm, source.resourceId(), current.membership()).isEmpty())
+            throw forbidden();
         if (source.resourceType().equals("EXPENSE_RECORD") && !current.owner()
                 && !expenses.visible(farm, source.resourceId(), actor)) throw forbidden();
         if (source.resourceType().equals("NOTIFICATION")) {
@@ -67,15 +75,26 @@ public class AgentAdviceSourceRepository {
                     : tool.equals("growth.report") && source.equals("FARM") ? new Rule("farms") : null;
             case "barn.list", "barn.get" -> source.equals("BARN") ? new Rule("barns") : null;
             case "production_batch.list", "production_batch.get", "fcr.summary", "fattening.summary" -> source.equals("PRODUCTION_BATCH") ? new Rule("production_batches") : null;
-            case "feeding.schedule.list", "feeding.schedule.get" -> source.equals("FEEDING_SCHEDULE") ? new Rule("feeding_schedules", "", true) : null;
-            case "care.schedule.list", "care.schedule.get" -> source.equals("CARE_SCHEDULE") ? new Rule("care_schedules", "", true) : null;
+            // A farm on a lot's care calendar (Lịch lô) answers its schedules with the plan's handed-out work.
+            case "feeding.schedule.list", "feeding.schedule.get" -> source.equals("FEEDING_SCHEDULE") ? new Rule("feeding_schedules", "", true)
+                    : source.equals("WORK_TASK") ? new Rule("work_tasks", "", true) : null;
+            case "care.schedule.list", "care.schedule.get" -> source.equals("CARE_SCHEDULE") ? new Rule("care_schedules", "", true)
+                    : source.equals("WORK_TASK") ? new Rule("work_tasks", "", true) : null;
             case "vaccination.schedule.list", "vaccination.schedule.get" -> source.equals("VACCINATION_SCHEDULE") ? new Rule("vaccination_schedules", "", true) : null;
             case "work.list", "work.get" -> source.equals("WORK_TASK") ? new Rule("work_tasks", "", true) : null;
-            case "stock.list", "stock.get", "stock.ledger" -> source.equals("STOCK_ITEM") ? new Rule("inventory_stock_items") : null;
+            case "stock.list", "stock.get", "stock.ledger" -> source.equals("STOCK_ITEM") ? new Rule("inventory_stock_items")
+                    // Kho (inventory movements): the owner's balances by feed type or medication.
+                    : tool.equals("stock.list") && source.equals("FEED_TYPE") ? new Rule("feed_types")
+                    : tool.equals("stock.list") && source.equals("MEDICATION") ? new Rule("medications") : null;
             case "feeding.log.list", "feeding.log.get" -> source.equals("FEEDING_LOG") ? new Rule("daily_feed_logs") : null;
             case "care.record.list", "care.record.get" -> source.equals("CARE_RECORD") ? new Rule("care_records") : null;
-            case "vaccination.record.list", "vaccination.record.get" -> source.equals("VACCINATION_RECORD") ? new Rule("vaccination_records") : null;
+            // A shot given by accepted Tiêm phòng work is a dose row of that task (medication_doses).
+            case "vaccination.record.list", "vaccination.record.get" -> source.equals("VACCINATION_RECORD") ? new Rule("vaccination_records")
+                    : tool.equals("vaccination.record.list") && source.equals("MEDICATION_DOSE") ? new Rule("medication_doses", LIVE_CATTLE, false) : null;
             case "notifications.list" -> source.equals("NOTIFICATION") ? new Rule("notifications") : null;
+            case "health.case.list" -> source.equals("HEALTH_CASE") ? new Rule("health_cases") : null;
+            case "review.queue" -> source.equals("WORK_TASK") ? new Rule("work_tasks") : null;
+            case "field.request.list" -> source.equals("FIELD_REQUEST") ? new Rule("field_requests") : null;
             case "expense.list", "expense.get" -> source.equals("EXPENSE_RECORD") ? new Rule("expense_records") : null;
             case "sale.plan.list", "sale.plan.get" -> source.equals("SALE_PLAN") ? new Rule("sale_plans") : null;
             case "sale.transaction.list", "sale.transaction.get" -> source.equals("SALE_TRANSACTION") ? new Rule("sale_transactions") : null;

@@ -36,6 +36,11 @@ export interface paths {
     parameters: {
       query?: never;
       header: {
+        /**
+         * @description New server-authored system/draft copy and ADVICE default fallback support vi/en, regional and weighted preferences, with deterministic fallback en. An explicit validated requestBody.locale on POST /messages takes precedence for ADVICE on that request. Stored history and replay retain their original text.
+         * @example vi
+         */
+        'Accept-Language'?: components['parameters']['SystemReplyLanguage'];
         'X-Farm-Id': components['parameters']['FarmContext'];
         /**
          * @description YYYY-MM followed by a colon and UUID. The month must be the server's current UTC month for new work. Preserve key and original input on retries, including across month rollover; an unknown old-month key is CONFLICT, not new inference. Case-insensitive UUIDs are canonicalized. Missing/malformed key is INVALID_INPUT.
@@ -381,6 +386,11 @@ export interface components {
     idempotencyKey: string;
     FarmContext: string;
     /**
+     * @description New server-authored system/draft copy and ADVICE default fallback support vi/en, regional and weighted preferences, with deterministic fallback en. An explicit validated requestBody.locale on POST /messages takes precedence for ADVICE on that request. Stored history and replay retain their original text.
+     * @example vi
+     */
+    SystemReplyLanguage: string;
+    /**
      * @description YYYY-MM followed by a colon and UUID. The month must be the server's current UTC month for new work. Preserve key and original input on retries, including across month rollover; an unknown old-month key is CONFLICT, not new inference. Case-insensitive UUIDs are canonicalized. Missing/malformed key is INVALID_INPUT.
      * @example 2026-10:11111111-1111-4111-8111-111111111111
      */
@@ -433,6 +443,11 @@ export interface operations {
     parameters: {
       query?: never;
       header: {
+        /**
+         * @description New server-authored system/draft copy and ADVICE default fallback support vi/en, regional and weighted preferences, with deterministic fallback en. An explicit validated requestBody.locale on POST /messages takes precedence for ADVICE on that request. Stored history and replay retain their original text.
+         * @example vi
+         */
+        'Accept-Language'?: components['parameters']['SystemReplyLanguage'];
         'X-Farm-Id': components['parameters']['FarmContext'];
         /**
          * @description YYYY-MM followed by a colon and UUID. The month must be the server's current UTC month for new work. Preserve key and original input on retries, including across month rollover; an unknown old-month key is CONFLICT, not new inference. Case-insensitive UUIDs are canonicalized. Missing/malformed key is INVALID_INPUT.
@@ -447,9 +462,14 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': {
-          content: string;
-        };
+        'application/json':
+          | {
+              content: string;
+            }
+          | {
+              /** Format: uuid */
+              sourceMessageId: string;
+            };
       };
     };
     responses: {

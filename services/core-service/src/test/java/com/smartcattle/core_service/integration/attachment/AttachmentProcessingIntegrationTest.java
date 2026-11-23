@@ -11,7 +11,6 @@ import com.smartcattle.core_service.domain.attachment.internal.AttachmentProcess
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
-import java.nio.file.Files;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.UUID;

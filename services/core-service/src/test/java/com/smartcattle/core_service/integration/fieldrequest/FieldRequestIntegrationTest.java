@@ -180,8 +180,10 @@ class FieldRequestIntegrationTest {
         assertThat(send(other, get("/field-requests"), Map.of(), 200).at("/page/totalElements").asLong()).isZero();
         send(other, get("/field-requests/" + id), Map.of(), 404);
 
-        String start = clock.now().plusDays(1).truncatedTo(ChronoUnit.HOURS).toString();
-        String end = clock.now().plusDays(1).truncatedTo(ChronoUnit.HOURS).plusMinutes(30).toString();
+        // Soon: a reviewed task opens from half an hour before its time.
+        LocalDateTime scheduledAt = clock.now().plusMinutes(10).truncatedTo(ChronoUnit.MINUTES);
+        String start = scheduledAt.toString();
+        String end = scheduledAt.plusMinutes(30).toString();
         Map<String, Object> assign = Map.of("expectedVersion", 0, "assignedMembershipId", worker.member(), "scheduledAt", start, "busyUntil", end, "note", "Để gần máng");
         send(worker, post("/field-requests/" + id + "/assign"), assign, 403);
         send(owner, post("/field-requests/" + id + "/assign"), Map.of("expectedVersion", 7, "assignedMembershipId", worker.member(), "scheduledAt", start, "busyUntil", end), 409);
@@ -190,17 +192,30 @@ class FieldRequestIntegrationTest {
         UUID task = UUID.fromString(assigned.path("workTaskId").asText());
         assertThat(jdbc.queryForObject("select title from work_tasks where id=?", String.class, task)).startsWith("Chuyển ").endsWith(" sang B");
 
+        // The assigned work is a move like any other: it names the barn and the cow, and waits for the owner.
+        JsonNode spec = send(owner, get("/work-task-specs?taskIds=" + task), Map.of(), 200).get(0);
+        assertThat(spec.path("taskType").asText()).isEqualTo("move");
+        assertThat(spec.path("toBarnId").asText()).isEqualTo(b.toString());
+
         send(owner, post("/field-requests/" + id + "/record"), Map.of("expectedVersion", 1), 409);
-        send(worker, post("/work-tasks/" + task + "/start"), Map.of("expectedVersion", 0), 200);
-        send(worker, post("/work-tasks/" + task + "/complete"), Map.of("expectedVersion", 1, "result", "Đã chuyển"), 200);
-        JsonNode recorded = send(owner, post("/field-requests/" + id + "/record"), Map.of("expectedVersion", 1), 200);
+        long version = send(owner, get("/work-tasks/" + task), Map.of(), 200).path("version").asLong();
+        send(worker, post("/work-tasks/" + task + "/start"), Map.of("expectedVersion", version), 200);
+        String code = jdbc.queryForObject("select code from cattle where id=?", String.class, cow);
+        send(worker, post("/work-tasks/" + task + "/evidence"), Map.of("items", List.of(Map.of("index", 0, "value", List.of(code)))), 200);
+        String handedIn = send(worker, post("/work-tasks/" + task + "/hand-in"), Map.of(), 200).at("/review/handedInAt").asText();
+        // Handed in: the worker's app shows it in B, the record keeps it in A until the owner accepts.
+        assertThat(send(worker, get("/work-tasks/pending-moves"), Map.of(), 200).findValuesAsText("toBarnId")).containsExactly(b.toString());
+        assertThat(jdbc.queryForObject("select barn_id from cattle where id=?", UUID.class, cow)).isEqualTo(a);
+
+        send(owner, post("/work-tasks/" + task + "/review"), Map.of("decision", "ACCEPT"), 200);
+        JsonNode recorded = send(owner, get("/field-requests/" + id), Map.of(), 200);
         assertThat(recorded.path("status").asText()).isEqualTo("COMPLETED");
         assertThat(recorded.path("decision").asText()).isEqualTo("ASSIGN_TASK");
-        var completedAt = jdbc.queryForObject("select completed_at from work_tasks where id=?", java.sql.Timestamp.class, task).toLocalDateTime();
-        assertThat(LocalDateTime.parse(recorded.path("recordedMovedAt").asText())).isEqualTo(completedAt);
+        LocalDateTime at = LocalDateTime.parse(handedIn);
+        assertThat(LocalDateTime.parse(recorded.path("recordedMovedAt").asText())).isEqualTo(at);
         assertThat(jdbc.queryForObject("select barn_id from cattle where id=?", UUID.class, cow)).isEqualTo(b);
         assertThat(jdbc.queryForObject("select moved_at from cattle_movement_records where cattle_id=?", java.sql.Timestamp.class, cow).toLocalDateTime())
-                .isEqualTo(completedAt);
+                .isEqualTo(at);
         assertThat(notices(worker.user())).isEqualTo(2);
         send(owner, post("/field-requests/" + id + "/record"), Map.of("expectedVersion", 2), 409);
     }
@@ -243,10 +258,13 @@ class FieldRequestIntegrationTest {
         var worker = worker(owner);
         UUID a = barn(owner, "A"), b = barn(owner, "B"), cow = cow(owner, a);
         UUID id = UUID.fromString(send(worker, post("/field-requests"), move("CATTLE_MOVE", cow, b), 201).path("id").asText());
-        LocalDateTime start = clock.now().plusDays(1).truncatedTo(ChronoUnit.HOURS);
+        // Work opens 30 minutes before its time, so the worker can start it now.
+        LocalDateTime start = clock.now().plusMinutes(10).truncatedTo(ChronoUnit.MINUTES);
         JsonNode assigned = send(owner, post("/field-requests/" + id + "/assign"), Map.of("expectedVersion", 0,
                 "assignedMembershipId", worker.member(), "scheduledAt", start.toString(), "busyUntil", start.plusHours(1).toString()), 200);
         UUID task = UUID.fromString(assigned.path("workTaskId").asText());
+        // Fixture: an assignment from before moves were reviewed, done without a hand-in; the owner records the move.
+        jdbc.update("delete from work_task_specs where farm_id=? and work_task_id=?", owner.farm(), task);
         send(worker, post("/work-tasks/" + task + "/start"), Map.of("expectedVersion", 0), 200);
         send(worker, post("/work-tasks/" + task + "/complete"), Map.of("expectedVersion", 1, "result", "Moved"), 200);
         LocalDateTime movedAt = clock.now().minusHours(1).truncatedTo(ChronoUnit.SECONDS);

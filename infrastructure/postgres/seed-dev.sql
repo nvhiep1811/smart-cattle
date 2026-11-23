@@ -59,12 +59,13 @@ VALUES
 ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, capacity = EXCLUDED.capacity,
     status = EXCLUDED.status, description = EXCLUDED.description;
 
-INSERT INTO production_batches (id, farm_id, name, start_date, expected_end_date, status, note)
+-- One lot, one barn: each running lot is placed in its barn (V131).
+INSERT INTO production_batches (id, farm_id, name, start_date, expected_end_date, status, note, barn_id)
 VALUES
-    ('31000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 'Lứa vỗ béo tháng này', CURRENT_DATE - 75, CURRENT_DATE + 45, 'ACTIVE', 'Lứa mẫu phục vụ theo dõi tăng trưởng và lập kế hoạch xuất bán.'),
-    ('31000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000001', 'Lứa bò tơ đầu năm', CURRENT_DATE - 180, NULL, 'ACTIVE', 'Nhóm bò tơ đang được theo dõi riêng.')
+    ('31000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 'Lứa vỗ béo tháng này', CURRENT_DATE - 75, CURRENT_DATE + 45, 'ACTIVE', 'Lứa mẫu phục vụ theo dõi tăng trưởng và lập kế hoạch xuất bán.', '30000000-0000-0000-0000-000000000001'),
+    ('31000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000001', 'Lứa bò tơ đầu năm', CURRENT_DATE - 180, NULL, 'ACTIVE', 'Nhóm bò tơ đang được theo dõi riêng.', '30000000-0000-0000-0000-000000000002')
 ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, start_date = EXCLUDED.start_date,
-    expected_end_date = EXCLUDED.expected_end_date, status = EXCLUDED.status, note = EXCLUDED.note;
+    expected_end_date = EXCLUDED.expected_end_date, status = EXCLUDED.status, note = EXCLUDED.note, barn_id = EXCLUDED.barn_id;
 
 INSERT INTO cattle (id, farm_id, code, breed, sex, birth_date, estimated_age_months, status, barn_id, production_batch_id, note)
 VALUES
@@ -116,11 +117,14 @@ VALUES
 ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, unit = EXCLUDED.unit, kg_per_unit = EXCLUDED.kg_per_unit,
     reference_price = EXCLUDED.reference_price, status = EXCLUDED.status;
 
+-- Daily work now comes from the lots' care plans; these older feeding schedules are cancelled (a finished DAILY
+-- schedule still counts as unverified time for its person) and only keep
+-- their feed logs (no daily 07:00 / 15:30 tasks beside the plan's own feeds).
 INSERT INTO feeding_schedules (id, farm_id, barn_id, production_batch_id, feed_type_id, planned_quantity,
     scheduled_time, start_date, end_date, frequency, assigned_membership_id, status, created_by)
 VALUES
-    ('51000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', NULL, '50000000-0000-0000-0000-000000000001', 180, '07:00', CURRENT_DATE - 14, NULL, 'DAILY', '21000000-0000-0000-0000-000000000002', 'IN_PROGRESS', '10000000-0000-0000-0000-000000000002'),
-    ('51000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000001', NULL, '31000000-0000-0000-0000-000000000002', '50000000-0000-0000-0000-000000000002', 28, '15:30', CURRENT_DATE - 7, NULL, 'DAILY', '21000000-0000-0000-0000-000000000003', 'PLANNED', '10000000-0000-0000-0000-000000000002')
+    ('51000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', NULL, '50000000-0000-0000-0000-000000000001', 180, '07:00', CURRENT_DATE - 14, CURRENT_DATE - 1, 'DAILY', '21000000-0000-0000-0000-000000000002', 'CANCELLED', '10000000-0000-0000-0000-000000000002'),
+    ('51000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000001', NULL, '31000000-0000-0000-0000-000000000002', '50000000-0000-0000-0000-000000000002', 28, '15:30', CURRENT_DATE - 7, CURRENT_DATE - 1, 'DAILY', '21000000-0000-0000-0000-000000000003', 'CANCELLED', '10000000-0000-0000-0000-000000000002')
 ON CONFLICT (id) DO UPDATE SET barn_id = EXCLUDED.barn_id, production_batch_id = EXCLUDED.production_batch_id,
     feed_type_id = EXCLUDED.feed_type_id, planned_quantity = EXCLUDED.planned_quantity, scheduled_time = EXCLUDED.scheduled_time,
     start_date = EXCLUDED.start_date, end_date = EXCLUDED.end_date, frequency = EXCLUDED.frequency,
@@ -141,7 +145,7 @@ ON CONFLICT (id) DO UPDATE SET barn_id = EXCLUDED.barn_id, production_batch_id =
 INSERT INTO care_schedules (id, farm_id, barn_id, cattle_id, task_content, scheduled_at, priority,
     assigned_membership_id, status, created_by)
 VALUES
-    ('53000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', NULL, 'Kiểm tra thể trạng và vệ sinh máng uống', now() + interval '1 day', 'NORMAL', '21000000-0000-0000-0000-000000000002', 'PLANNED', '10000000-0000-0000-0000-000000000002'),
+    ('53000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', NULL, 'Kiểm tra thể trạng và vệ sinh máng uống', now() + interval '1 day', 'NORMAL', '21000000-0000-0000-0000-000000000002', 'CANCELLED', '10000000-0000-0000-0000-000000000002'),
     ('53000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000001', NULL, '40000000-0000-0000-0000-000000000002', 'Theo dõi sức khỏe sau điều trị', now() - interval '2 days', 'HIGH', '21000000-0000-0000-0000-000000000003', 'COMPLETED', '10000000-0000-0000-0000-000000000002')
 ON CONFLICT (id) DO UPDATE SET barn_id = EXCLUDED.barn_id, cattle_id = EXCLUDED.cattle_id,
     task_content = EXCLUDED.task_content, scheduled_at = EXCLUDED.scheduled_at, priority = EXCLUDED.priority,
@@ -155,13 +159,9 @@ VALUES ('54000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-0000000
 ON CONFLICT (id) DO UPDATE SET schedule_id = EXCLUDED.schedule_id, performed_at = EXCLUDED.performed_at,
     content = EXCLUDED.content, result = EXCLUDED.result, note = EXCLUDED.note, created_by = EXCLUDED.created_by;
 
-INSERT INTO work_tasks (id, farm_id, feeding_schedule_id, care_schedule_id, scheduled_at, assigned_membership_id, status, created_by)
-VALUES
-    ('55000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', '51000000-0000-0000-0000-000000000001', NULL, (CURRENT_DATE + 1)::timestamp + time '07:00', '21000000-0000-0000-0000-000000000002', 'PLANNED', '10000000-0000-0000-0000-000000000002'),
-    ('55000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000001', NULL, '53000000-0000-0000-0000-000000000001', now() + interval '1 day', '21000000-0000-0000-0000-000000000002', 'PLANNED', '10000000-0000-0000-0000-000000000002')
-ON CONFLICT (id) DO UPDATE SET feeding_schedule_id = EXCLUDED.feeding_schedule_id,
-    care_schedule_id = EXCLUDED.care_schedule_id, scheduled_at = EXCLUDED.scheduled_at,
-    assigned_membership_id = EXCLUDED.assigned_membership_id, status = EXCLUDED.status;
+-- No ready-made work: the owner hands out each day's plan work in "Giao việc hôm nay" (no stale demo tasks).
+DELETE FROM notifications WHERE id = '81000000-0000-0000-0000-000000000002';
+DELETE FROM work_tasks WHERE id IN ('55000000-0000-0000-0000-000000000001', '55000000-0000-0000-0000-000000000002');
 
 INSERT INTO medications (id, farm_id, name, dosage_form, unit, basic_instructions, withdrawal_period_days, reference_price, status)
 VALUES ('60000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 'Vitamin tổng hợp cho bò', 'Dung dịch uống', 'ml', 'Sử dụng theo hướng dẫn của bác sĩ thú y.', 0, 950, 'ACTIVE')
@@ -192,11 +192,12 @@ ON CONFLICT (id) DO UPDATE SET health_record_id = EXCLUDED.health_record_id, med
     basic_instructions = EXCLUDED.basic_instructions, withdrawal_period_days = EXCLUDED.withdrawal_period_days,
     created_by = EXCLUDED.created_by;
 
+-- Done three days ago (its target is COMPLETED); an open one with no time would block its person's new work.
 INSERT INTO vaccination_schedules (id, farm_id, target_scope, barn_id, vaccine_name, prevented_disease,
     planned_dosage, scheduled_date, assigned_membership_id, status, created_by)
 VALUES ('63000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 'BARN',
         '30000000-0000-0000-0000-000000000001', 'Vaccine lở mồm long móng', 'Lở mồm long móng', '2 ml/con',
-        CURRENT_DATE, '21000000-0000-0000-0000-000000000002', 'IN_PROGRESS', '10000000-0000-0000-0000-000000000002')
+        CURRENT_DATE - 3, '21000000-0000-0000-0000-000000000002', 'COMPLETED', '10000000-0000-0000-0000-000000000002')
 ON CONFLICT (id) DO UPDATE SET target_scope = EXCLUDED.target_scope, barn_id = EXCLUDED.barn_id,
     vaccine_name = EXCLUDED.vaccine_name, prevented_disease = EXCLUDED.prevented_disease,
     planned_dosage = EXCLUDED.planned_dosage, scheduled_date = EXCLUDED.scheduled_date,
@@ -272,12 +273,117 @@ INSERT INTO notifications (id, recipient_user_id, farm_id, type, title, content,
     read_at, related_resource_type, related_resource_id)
 VALUES
     ('81000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000001', 'HEALTH', 'Cần theo dõi sức khỏe bò SC-26002', 'Đã ghi nhận tình trạng ăn chậm; vui lòng cập nhật kết quả theo dõi.', 'HIGH', now() - interval '4 days', NULL, 'CATTLE', '40000000-0000-0000-0000-000000000002'),
-    ('81000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000003', '20000000-0000-0000-0000-000000000001', 'WORK', 'Công việc chăm sóc sắp đến hạn', 'Kiểm tra thể trạng và vệ sinh máng uống tại Chuồng A.', 'NORMAL', now() - interval '2 hours', NULL, 'CARE_SCHEDULE', '53000000-0000-0000-0000-000000000001'),
     ('81000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000001', 'SCHEDULE', 'Lịch tiêm phòng đã được cập nhật', 'Lịch tiêm vaccine lở mồm long móng được lên lịch trong hôm nay.', 'NORMAL', now() - interval '1 day', now() - interval '12 hours', 'VACCINATION_SCHEDULE', '63000000-0000-0000-0000-000000000001'),
     ('81000000-0000-0000-0000-000000000004', '10000000-0000-0000-0000-000000000004', '20000000-0000-0000-0000-000000000001', 'SYSTEM', 'Đồng bộ dữ liệu hoàn tất', 'Dữ liệu công việc trên thiết bị đã được đồng bộ.', 'NORMAL', now() - interval '30 minutes', NULL, 'FARM', '20000000-0000-0000-0000-000000000001')
 ON CONFLICT (id) DO UPDATE SET recipient_user_id = EXCLUDED.recipient_user_id, farm_id = EXCLUDED.farm_id,
     type = EXCLUDED.type, title = EXCLUDED.title, content = EXCLUDED.content, priority = EXCLUDED.priority,
     sent_at = EXCLUDED.sent_at, read_at = EXCLUDED.read_at,
     related_resource_type = EXCLUDED.related_resource_type, related_resource_id = EXCLUDED.related_resource_id;
+
+-- Working day for field staff (V127): 06:00–18:00 with a lunch break; re-running resets the breaks.
+INSERT INTO farm_work_schedules (farm_id, starts_at, ends_at, updated_by, updated_at)
+VALUES ('20000000-0000-0000-0000-000000000001', '06:00', '18:00', '10000000-0000-0000-0000-000000000002', now())
+ON CONFLICT (farm_id) DO UPDATE SET starts_at = EXCLUDED.starts_at, ends_at = EXCLUDED.ends_at,
+    updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at;
+DELETE FROM farm_work_breaks WHERE farm_id = '20000000-0000-0000-0000-000000000001';
+INSERT INTO farm_work_breaks (farm_id, starts_at, ends_at)
+VALUES ('20000000-0000-0000-0000-000000000001', '11:00', '13:00');
+
+-- Opening stock for the Kho board (V128): receipts, one loss and one issue; stock on hand is derived from these
+-- and the feed logged since. Fixed ids keep re-runs idempotent.
+INSERT INTO inventory_movements (id, farm_id, item_kind, feed_type_id, medication_id, movement, quantity, unit_price,
+    occurred_at, note, created_by)
+VALUES
+    ('90000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 'FEED',
+     '50000000-0000-0000-0000-000000000001', NULL, 'RECEIPT', 3200, 1800, '2026-10-20 08:00', 'Tồn đầu kỳ',
+     '10000000-0000-0000-0000-000000000002'),
+    ('90000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000001', 'FEED',
+     '50000000-0000-0000-0000-000000000001', NULL, 'LOSS', 60, NULL, '2026-10-27 17:00', 'Ẩm mốc góc kho',
+     '10000000-0000-0000-0000-000000000002'),
+    ('90000000-0000-0000-0000-000000000003', '20000000-0000-0000-0000-000000000001', 'FEED',
+     '50000000-0000-0000-0000-000000000002', NULL, 'RECEIPT', 400, 12500, '2026-10-20 08:00', 'Tồn đầu kỳ',
+     '10000000-0000-0000-0000-000000000002'),
+    ('90000000-0000-0000-0000-000000000004', '20000000-0000-0000-0000-000000000001', 'MEDICATION', NULL,
+     '60000000-0000-0000-0000-000000000001', 'RECEIPT', 500, 900, '2026-10-20 08:00', 'Tồn đầu kỳ',
+     '10000000-0000-0000-0000-000000000002'),
+    ('90000000-0000-0000-0000-000000000005', '20000000-0000-0000-0000-000000000001', 'MEDICATION', NULL,
+     '60000000-0000-0000-0000-000000000001', 'ISSUE', 60, NULL, '2026-10-25 07:30', 'Bổ sung cho lô vỗ béo',
+     '10000000-0000-0000-0000-000000000002')
+ON CONFLICT (id) DO NOTHING;
+
+-- A care method for the Phương pháp chăm sóc board (V129): Vỗ béo 40 ngày, as in the TemplateStock design.
+INSERT INTO care_templates (id, farm_id, name, length_days, phases, tasks, created_by, updated_by)
+VALUES ('91000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 'Vỗ béo 40 ngày', 40,
+    '[{"name": "Nhập và theo dõi", "fromDay": 1, "toDay": 7}, {"name": "Khẩu phần A", "fromDay": 8, "toDay": 20}, {"name": "Vỗ béo", "fromDay": 21, "toDay": 40}]'::jsonb,
+    '[{"kind": "FEED", "title": "Cho ăn · khẩu phần A", "time": "06:00", "durationMinutes": 30, "fromDay": 1, "toDay": 40, "quantity": 4, "unit": "kg/con"}, {"kind": "FEED", "title": "Cho ăn · khẩu phần A", "time": "16:00", "durationMinutes": 30, "fromDay": 1, "toDay": 40, "quantity": 4, "unit": "kg/con"}, {"kind": "WATER", "title": "Kiểm tra máng uống", "time": "07:00", "durationMinutes": 15, "fromDay": 1, "toDay": 40, "quantity": null, "unit": null}, {"kind": "WATER", "title": "Kiểm tra máng uống", "time": "14:00", "durationMinutes": 15, "fromDay": 1, "toDay": 40, "quantity": null, "unit": null}, {"kind": "CARE", "title": "Đo nhiệt độ", "time": "07:30", "durationMinutes": 15, "fromDay": 1, "toDay": 7, "quantity": null, "unit": null}, {"kind": "CARE", "title": "Đo nhiệt độ", "time": "17:30", "durationMinutes": 15, "fromDay": 1, "toDay": 7, "quantity": null, "unit": null}, {"kind": "CLEAN", "title": "Dọn chuồng", "time": "17:00", "durationMinutes": 45, "fromDay": 1, "toDay": 40, "quantity": null, "unit": null}, {"kind": "VACCINE", "title": "Tiêm tụ huyết trùng", "time": "15:30", "durationMinutes": 40, "fromDay": 1, "toDay": 1, "quantity": null, "unit": null}, {"kind": "CARE", "title": "Tẩy giun", "time": "08:00", "durationMinutes": 60, "fromDay": 3, "toDay": 3, "quantity": null, "unit": null}, {"kind": "VACCINE", "title": "LMLM 1", "time": "08:00", "durationMinutes": 90, "fromDay": 14, "toDay": 14, "quantity": null, "unit": null}, {"kind": "FEED", "title": "Đổi cám", "time": "06:00", "durationMinutes": 30, "fromDay": 21, "toDay": 21, "quantity": null, "unit": null}, {"kind": "WEIGH", "title": "Cân 1", "time": "08:00", "durationMinutes": 60, "fromDay": 30, "toDay": 30, "quantity": null, "unit": null}, {"kind": "WEIGH", "title": "Cân xuất", "time": "08:00", "durationMinutes": 90, "fromDay": 40, "toDay": 40, "quantity": null, "unit": null}]'::jsonb,
+    '10000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000002')
+ON CONFLICT (id) DO NOTHING;
+
+-- Lứa vỗ béo tháng này runs that method (today is its day 12); Lứa bò tơ đầu năm is left without one to apply.
+INSERT INTO production_batch_care_plans (production_batch_id, farm_id, template_id, template_name, length_days,
+    start_date, phases, tasks, applied_by, applied_at)
+SELECT '31000000-0000-0000-0000-000000000001', farm_id, id, name, length_days, CURRENT_DATE - 11, phases, tasks,
+    '10000000-0000-0000-0000-000000000002', now()
+FROM care_templates WHERE id = '91000000-0000-0000-0000-000000000001'
+ON CONFLICT (production_batch_id) DO NOTHING;
+
+-- The method's tasks name what they use from the stock book (feed kg per head, medicine per head), so Kho counts
+-- each lot's plan ahead; three medicines and their opening stock for that.
+INSERT INTO medications (id, farm_id, name, dosage_form, unit, basic_instructions, withdrawal_period_days, reference_price, status)
+VALUES
+    ('60000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000001', 'Vắc-xin tụ huyết trùng', 'Tiêm', 'ml', 'Tiêm dưới da 2 ml/con.', 0, 4500, 'ACTIVE'),
+    ('60000000-0000-0000-0000-000000000003', '20000000-0000-0000-0000-000000000001', 'Vắc-xin LMLM', 'Tiêm', 'liều', 'Tiêm bắp 1 liều/con.', 0, 18000, 'ACTIVE'),
+    ('60000000-0000-0000-0000-000000000004', '20000000-0000-0000-0000-000000000001', 'Ivermectin 1%', 'Tiêm', 'ml', '1 ml/50 kg thể trọng.', 28, 2200, 'ACTIVE')
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO inventory_movements (id, farm_id, item_kind, feed_type_id, medication_id, movement, quantity, unit_price, occurred_at, note, created_by)
+VALUES
+    ('90000000-0000-0000-0000-000000000006', '20000000-0000-0000-0000-000000000001', 'MEDICATION', NULL,
+     '60000000-0000-0000-0000-000000000002', 'RECEIPT', 6, 4500, '2026-10-20 08:00', 'Tồn đầu kỳ', '10000000-0000-0000-0000-000000000002'),
+    ('90000000-0000-0000-0000-000000000007', '20000000-0000-0000-0000-000000000001', 'MEDICATION', NULL,
+     '60000000-0000-0000-0000-000000000003', 'RECEIPT', 25, 18000, '2026-10-20 08:00', 'Tồn đầu kỳ', '10000000-0000-0000-0000-000000000002'),
+    ('90000000-0000-0000-0000-000000000008', '20000000-0000-0000-0000-000000000001', 'MEDICATION', NULL,
+     '60000000-0000-0000-0000-000000000004', 'RECEIPT', 50, 2200, '2026-10-20 08:00', 'Tồn đầu kỳ', '10000000-0000-0000-0000-000000000002')
+ON CONFLICT (id) DO NOTHING;
+
+-- Feeds use Cám hỗn hợp tăng trọng; the vaccines and the deworming name their medicine and dose per head.
+UPDATE care_templates t SET tasks = (
+    SELECT jsonb_agg(CASE
+        WHEN x->>'kind' = 'FEED' AND x->>'title' LIKE 'Cho ăn%' THEN x || '{"feedTypeId": "50000000-0000-0000-0000-000000000002"}'
+        WHEN x->>'title' = 'Tiêm tụ huyết trùng' THEN x || '{"medicationId": "60000000-0000-0000-0000-000000000002", "quantity": 2, "unit": "ml/con"}'
+        WHEN x->>'title' = 'LMLM 1' THEN x || '{"medicationId": "60000000-0000-0000-0000-000000000003", "quantity": 1, "unit": "liều/con"}'
+        WHEN x->>'title' = 'Tẩy giun' THEN x || '{"medicationId": "60000000-0000-0000-0000-000000000004", "quantity": 4, "unit": "ml/con"}'
+        ELSE x END ORDER BY ord)
+    FROM jsonb_array_elements(t.tasks) WITH ORDINALITY AS e(x, ord))
+WHERE t.id = '91000000-0000-0000-0000-000000000001' AND NOT t.tasks::text LIKE '%feedTypeId%';
+
+UPDATE production_batch_care_plans p SET tasks = t.tasks
+FROM care_templates t
+WHERE p.production_batch_id = '31000000-0000-0000-0000-000000000001' AND t.id = p.template_id AND NOT p.tasks::text LIKE '%feedTypeId%';
+
+-- Lê Thị Mai helps in Chuồng A, so "Giao việc hôm nay" splits that barn's plan work between two people.
+INSERT INTO farm_worker_barns (farm_id, membership_id, barn_id)
+VALUES ('20000000-0000-0000-0000-000000000001', '21000000-0000-0000-0000-000000000003', '30000000-0000-0000-0000-000000000001')
+ON CONFLICT DO NOTHING;
+
+-- Every animal standing in a placed lot's barn belongs to the lot, as V132 does for existing farms.
+CREATE TEMP TABLE lot_barn_joins ON COMMIT DROP AS
+SELECT c.farm_id, c.id AS cattle_id, pb.id AS lot, statement_timestamp() AT TIME ZONE 'Asia/Ho_Chi_Minh' AS at
+FROM cattle c JOIN production_batches pb ON pb.farm_id = c.farm_id AND pb.barn_id = c.barn_id AND pb.status = 'ACTIVE'
+WHERE c.status = 'ACTIVE' AND c.deleted_at IS NULL AND c.production_batch_id IS DISTINCT FROM pb.id;
+
+UPDATE cattle_batch_memberships m SET effective_to = greatest(m.effective_from, j.at)
+FROM lot_barn_joins j
+WHERE m.farm_id = j.farm_id AND m.cattle_id = j.cattle_id AND m.effective_to IS NULL;
+
+INSERT INTO cattle_batch_memberships(id, farm_id, cattle_id, production_batch_id, effective_from, source)
+SELECT gen_random_uuid(), j.farm_id, j.cattle_id, j.lot,
+       greatest(j.at, coalesce((SELECT max(m.effective_to) FROM cattle_batch_memberships m
+                                WHERE m.farm_id = j.farm_id AND m.cattle_id = j.cattle_id), j.at)), 'REASSIGN'
+FROM lot_barn_joins j;
+
+UPDATE cattle c SET production_batch_id = j.lot, updated_at = now()
+FROM lot_barn_joins j
+WHERE c.farm_id = j.farm_id AND c.id = j.cattle_id;
 
 COMMIT;

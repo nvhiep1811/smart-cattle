@@ -5,7 +5,6 @@ import com.smartcattle.core_service.domain.business_tool.api.ReadArguments;
 import com.smartcattle.core_service.domain.business_tool.read.FarmReportReadTools;
 
 import com.smartcattle.core_service.common.paging.PageResponse;
-import com.smartcattle.core_service.domain.agent.api.AgentDtos.ReplyKind;
 import com.smartcattle.core_service.domain.business_tool.api.SourceRef;
 import com.smartcattle.core_service.domain.diagnosis.workflow.DiagnosisService;
 import com.smartcattle.core_service.domain.diagnosis.api.DiagnosisDtos.DiagnosisRecordResponse;

@@ -21,6 +21,22 @@ public final class FatteningSummaryDtos {
             BigDecimal totalGainKg,
             List<String> reasons) { }
 
+    /**
+     * What the FCR was computed over: animals that joined, were sold, died or were culled, or moved out inside the
+     * period, deaths and culls without a weighing since joining (counted as no gain), and the animals still missing an
+     * in-weight (FROM) or out-weight (TO) on their boundary day.
+     */
+    public record FcrBasis(
+            long animals,
+            long joined,
+            long sold,
+            long exited,
+            long movedOut,
+            long exitedWithoutWeighing,
+            List<MissingWeight> missingWeights) { }
+
+    public record MissingWeight(UUID cattleId, String side) { }
+
     public record FeedingSection(
             long activeLogCount,
             long convertedLogCount,
@@ -63,5 +79,6 @@ public final class FatteningSummaryDtos {
             FcrSection fcr,
             FeedingSection feeding,
             HealthSection health,
-            FinancialSection financial) { }
+            FinancialSection financial,
+            FcrBasis fcrBasis) { }
 }

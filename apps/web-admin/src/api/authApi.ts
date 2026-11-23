@@ -11,6 +11,10 @@ export const loginWithPassword = (usernameOrEmail: string, password: string) =>
 
 export const fetchCurrentUser = () => apiRequest<ApiUser>('/auth/me');
 
+/** Saves the language on the account, so web, mobile and emails follow it. */
+export const saveMyLocale = (locale: 'vi' | 'en') =>
+  apiRequest<ApiUser>('/auth/me', { method: 'PATCH', body: { locale } });
+
 /** Revokes the stored refresh token. Failures are ignored: the local session is cleared regardless. */
 export const logoutSession = async (): Promise<void> => {
   const refreshToken = getStoredRefreshToken();
@@ -30,7 +34,15 @@ export interface OnboardingInput {
   farmName: string;
   address?: string;
   provinceCode?: string | null;
+  countryCode?: string | null;
+  /** Vietnamese mobile; the server stores it as +84…. */
+  phone?: string | null;
+  herdSize?: HerdSize | null;
+  /** Must be true: the server records which terms version was accepted and when. */
+  acceptedTerms: boolean;
 }
+
+export type HerdSize = 'UNDER_50' | 'FROM_50_TO_200' | 'OVER_200';
 
 /**
  * Starts farm registration (202 EMAIL_VERIFICATION_REQUIRED). Nothing is signed in: the owner, farm and
@@ -56,6 +68,22 @@ export const resendFarmEmail = (email: string) =>
   apiRequest<null>('/auth/email/verification/resend', {
     method: 'POST',
     body: { email },
+    anonymous: true,
+  });
+
+/** Emails a reset link when the account can be recovered by email; the answer is the same either way. */
+export const requestPasswordReset = (emailOrUsername: string) =>
+  apiRequest<null>('/auth/forgot-password', {
+    method: 'POST',
+    body: { emailOrUsername },
+    anonymous: true,
+  });
+
+/** Sets a new password with the emailed token (or a worker's reset code); every session ends. */
+export const resetPassword = (resetToken: string, newPassword: string) =>
+  apiRequest<null>('/auth/reset-password', {
+    method: 'POST',
+    body: { resetToken, newPassword },
     anonymous: true,
   });
 

@@ -1,11 +1,12 @@
 openapi: 3.0.3
 info:
   title: SmartCattle Farm Workers (UC03)
-  version: 1.1.0
+  version: 1.2.0
   description: >-
     1.1 (V106) adds the field-staff record: employee code, phone login, optional email, employment profile,
     assigned barns, derived state, code / QR activation, offboarding with task handover, rehire and sign-out.
     The profile PATCH also carries the farm-local alias (farmDisplayName, V92).
+    1.2 (V127) adds the farm work schedule: one shift with breaks, read by every active member.
 servers:
   - url: /api/v1
 security:
@@ -248,6 +249,38 @@ paths:
         '409': {$ref: './openapi-core-v1.yaml#/components/responses/Conflict'}
         '429': {$ref: './openapi-core-v1.yaml#/components/responses/TooManyRequests'}
         '503': {$ref: './openapi-core-v1.yaml#/components/responses/ExternalUnavailable'}
+  /farms/{farmId}/workers/{membershipId}/password-reset-code:
+    post:
+      tags: [Farm workers]
+      operationId: issueFarmWorkerPasswordResetCode
+      summary: Issue a one-time password reset code for an activated worker (FARM_OWNER only)
+      description: >-
+        For a worker who forgot their password. The worker enters the code with a new password in the field app,
+        which calls POST /auth/reset-password (the code is the resetToken; dashes, spaces and case are ignored).
+        Valid 24 hours, single use, bound to the current password; issuing a new code voids the previous one, and
+        a successful reset ends every session. 409 when the worker is not activated yet (issue an activation code),
+        has left, or the account is shared (a platform role or any other ACTIVE membership): another farm relies on
+        the same identity, so that worker resets by email instead.
+      parameters:
+        - {$ref: '#/components/parameters/FarmId'}
+        - {$ref: '#/components/parameters/FarmHeader'}
+        - {$ref: '#/components/parameters/MembershipId'}
+      responses:
+        '200':
+          description: New password reset code
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data: {$ref: '#/components/schemas/PasswordResetCode'}
+        '401': {$ref: './openapi-core-v1.yaml#/components/responses/Unauthorized'}
+        '403': {$ref: './openapi-core-v1.yaml#/components/responses/Forbidden'}
+        '404': {$ref: './openapi-core-v1.yaml#/components/responses/NotFound'}
+        '409': {$ref: './openapi-core-v1.yaml#/components/responses/Conflict'}
+        '429': {$ref: './openapi-core-v1.yaml#/components/responses/TooManyRequests'}
   /farms/{farmId}/workers/{membershipId}/sign-out:
     post:
       tags: [Farm workers]
@@ -337,6 +370,44 @@ paths:
         '404': {$ref: './openapi-core-v1.yaml#/components/responses/NotFound'}
         '409': {$ref: './openapi-core-v1.yaml#/components/responses/Conflict'}
         '503': {$ref: './openapi-core-v1.yaml#/components/responses/ExternalUnavailable'}
+  /farms/{farmId}/work-schedule:
+    get:
+      tags: [Farm workers]
+      operationId: getFarmWorkSchedule
+      summary: The farm's working day (any active member)
+      description: >-
+        Farm-local times. `data` is null until the owner sets a schedule; there is no implied default,
+        so clients show no work/break status then.
+      parameters:
+        - {$ref: '#/components/parameters/FarmId'}
+        - {$ref: '#/components/parameters/FarmHeader'}
+      responses:
+        '200': {$ref: '#/components/responses/WorkScheduleSuccess'}
+        '400': {$ref: './openapi-core-v1.yaml#/components/responses/InvalidInput'}
+        '401': {$ref: './openapi-core-v1.yaml#/components/responses/Unauthorized'}
+        '403': {$ref: './openapi-core-v1.yaml#/components/responses/Forbidden'}
+    put:
+      tags: [Farm workers]
+      operationId: replaceFarmWorkSchedule
+      summary: Replace the farm's working day (FARM_OWNER only)
+      description: >-
+        Full replace; breaks left out are removed. Whole minutes only, start before end (a shift does not
+        cross midnight), at most 4 breaks, each strictly inside the shift and not touching or overlapping
+        another. Breaks are returned in time order.
+      parameters:
+        - {$ref: '#/components/parameters/FarmId'}
+        - {$ref: '#/components/parameters/FarmHeader'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WorkScheduleRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/WorkScheduleSuccess'}
+        '400': {$ref: './openapi-core-v1.yaml#/components/responses/InvalidInput'}
+        '401': {$ref: './openapi-core-v1.yaml#/components/responses/Unauthorized'}
+        '403': {$ref: './openapi-core-v1.yaml#/components/responses/Forbidden'}
+        '429': {$ref: './openapi-core-v1.yaml#/components/responses/TooManyRequests'}
   /auth/worker-activations/preview:
     post:
       tags: [Farm workers]
@@ -451,6 +522,35 @@ components:
       required: true
       schema: {type: string, format: uuid}
   schemas:
+    WorkBreak:
+      type: object
+      additionalProperties: false
+      required: [startsAt, endsAt]
+      properties:
+        startsAt: {type: string, format: time, example: '11:00:00'}
+        endsAt: {type: string, format: time, example: '13:00:00'}
+    WorkScheduleRequest:
+      type: object
+      additionalProperties: false
+      required: [startsAt, endsAt, breaks]
+      properties:
+        startsAt: {type: string, format: time, example: '06:00'}
+        endsAt: {type: string, format: time, example: '18:00'}
+        breaks:
+          type: array
+          maxItems: 4
+          items: {$ref: '#/components/schemas/WorkBreak'}
+    WorkSchedule:
+      type: object
+      required: [startsAt, endsAt, breaks, updatedBy, updatedAt]
+      properties:
+        startsAt: {type: string, format: time, example: '06:00:00'}
+        endsAt: {type: string, format: time, example: '18:00:00'}
+        breaks:
+          type: array
+          items: {$ref: '#/components/schemas/WorkBreak'}
+        updatedBy: {type: string, format: uuid}
+        updatedAt: {type: string, format: date-time}
     WorkerProfileRequest:
       type: object
       additionalProperties: false
@@ -515,6 +615,12 @@ components:
         code: {type: string, example: K7QM-4XPA, description: Shown once}
         expiresAt: {type: string, format: date-time}
         link: {type: string, description: 'Encoded in the QR; opens /worker-invitation#code=…'}
+    PasswordResetCode:
+      type: object
+      required: [code, expiresAt]
+      properties:
+        code: {type: string, example: K7QM-4XPA-9RTW, description: 'Shown once; 12 characters as XXXX-XXXX-XXXX'}
+        expiresAt: {type: string, format: date-time}
     BarnRef:
       type: object
       required: [id, name]
@@ -593,6 +699,18 @@ components:
               status: {type: string, enum: [ACTIVE, REVOKED]}
               lastSyncAt: {type: string, format: date-time, nullable: true}
   responses:
+    WorkScheduleSuccess:
+      description: The farm work schedule, or null data when none is set
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+              - type: object
+                properties:
+                  data:
+                    allOf: [{$ref: '#/components/schemas/WorkSchedule'}]
+                    nullable: true
     WorkerSuccess:
       description: Safe worker membership metadata; no password or session tokens
       content:

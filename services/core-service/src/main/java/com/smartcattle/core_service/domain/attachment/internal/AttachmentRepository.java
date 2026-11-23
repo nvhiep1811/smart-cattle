@@ -104,14 +104,16 @@ public class AttachmentRepository {
         UUID id = UUID.randomUUID();
         jdbc.update("""
                 INSERT INTO attachments(id,farm_id,uploader_id,purpose,chat_conversation_id,support_conversation_id,support_ticket_id,draft_id,
-                    file_name,declared_media_type,expected_bytes,reserved_bytes,expires_at,vaccination_session_id)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                    file_name,declared_media_type,expected_bytes,reserved_bytes,expires_at,vaccination_session_id,work_task_id,health_record_id)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                 """, id, scope.farmId(), scope.uploaderId(), scope.purpose().name(),
                 scope.purpose() == Purpose.FARM_CHAT_MESSAGE ? scope.parentId() : null,
                 scope.purpose() == Purpose.SUPPORT_CONVERSATION_MESSAGE ? scope.parentId() : null,
                 scope.purpose() == Purpose.SUPPORT_TICKET_MESSAGE ? scope.parentId() : null,
                 scope.draftId(), request.fileName(), request.declaredMediaType(), request.expectedBytes(), request.expectedBytes(), Timestamp.from(expiresAt),
-                scope.purpose()==Purpose.VACCINATION_EVIDENCE?scope.parentId():null);
+                scope.purpose()==Purpose.VACCINATION_EVIDENCE?scope.parentId():null,
+                scope.purpose()==Purpose.WORK_TASK_EVIDENCE||scope.purpose()==Purpose.LOT_DOCUMENT?scope.parentId():null,
+                scope.purpose()==Purpose.HEALTH_RECORD_EVIDENCE?scope.parentId():null);
         return find(id, false).orElseThrow();
     }
 
@@ -130,6 +132,13 @@ public class AttachmentRepository {
         jdbc.update("UPDATE attachments SET state=?,reserved_bytes=?,version=version+1,updated_at=CURRENT_TIMESTAMP WHERE id=?",
                 state.name(), neverUploaded ? 0 : before.reservedBytes(), before.id());
         return find(before.id(), false).orElseThrow();
+    }
+
+    /** A bound file let go: its binding gone, the recovery worker deletes the object and frees its capacity. */
+    int releaseBound(UUID farm, UUID id) {
+        jdbc.update("DELETE FROM attachment_bindings WHERE attachment_id=? AND farm_id=?", id, farm);
+        return jdbc.update("UPDATE attachments SET state='DELETE_PENDING',version=version+1,next_io_at=CURRENT_TIMESTAMP,"
+                + "updated_at=CURRENT_TIMESTAMP WHERE farm_id=? AND id=? AND state='BOUND'", farm, id);
     }
 
     void recordBinding(UUID attachment, UUID farm, Purpose purpose) {
@@ -163,6 +172,8 @@ public class AttachmentRepository {
             case SUPPORT_CONVERSATION_MESSAGE -> row.getObject("support_conversation_id", UUID.class);
             case SUPPORT_TICKET_MESSAGE -> row.getObject("support_ticket_id", UUID.class);
             case VACCINATION_EVIDENCE -> row.getObject("vaccination_session_id", UUID.class);
+            case WORK_TASK_EVIDENCE, LOT_DOCUMENT -> row.getObject("work_task_id", UUID.class);
+            case HEALTH_RECORD_EVIDENCE -> row.getObject("health_record_id", UUID.class);
             default -> null;
         };
         Scope scope = new Scope(row.getObject("farm_id", UUID.class), row.getObject("uploader_id", UUID.class), purpose,

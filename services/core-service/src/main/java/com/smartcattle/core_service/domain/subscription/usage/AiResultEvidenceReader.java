@@ -22,6 +22,7 @@ public class AiResultEvidenceReader {
     private final JsonMapper json = JsonMapper.builder().build();
 
     Optional<AiResultRef> find(Operation operation, Clock clock) {
+        if (operation.kind() == AiOperationKind.INTAKE_SCAN) return intakeScan(operation);
         if (operation.kind() != AiOperationKind.VISION_PREVIEW) return agent(operation);
         var rows = jdbc.query("""
                 SELECT p.state,p.expires_at,p.result::text FROM diagnosis_previews p
@@ -38,6 +39,14 @@ public class AiResultEvidenceReader {
                 SELECT EXISTS(SELECT 1 FROM diagnosis_records WHERE preview_id=? AND farm_id=? AND cattle_id=?)
                 """, Boolean.class, operation.id(), operation.farm(), operation.target()))) return Optional.empty();
         return Optional.of(new AiResultRef(AiOperationKind.VISION_PREVIEW, operation.id(), null, null, null));
+    }
+
+    /** An intake scan is written with its operation's id, by the person who took it, on the line it was taken for. */
+    private Optional<AiResultRef> intakeScan(Operation operation) {
+        var rows = jdbc.query("SELECT id FROM intake_line_scans WHERE id=? AND farm_id=? AND taken_by=? AND line_id=? FOR SHARE",
+                (r, n) -> r.getObject(1, UUID.class), operation.id(), operation.farm(), operation.actor(), operation.target());
+        return rows.isEmpty() ? Optional.empty()
+                : Optional.of(new AiResultRef(AiOperationKind.INTAKE_SCAN, operation.id(), null, null, null));
     }
 
     private Optional<AiResultRef> agent(Operation operation) {

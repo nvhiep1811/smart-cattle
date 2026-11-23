@@ -1,10 +1,10 @@
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
-import Svg, { Circle } from 'react-native-svg';
-import { colors, serif, mono, MAX_SCALE, type, useDesign } from '@/theme';
-import { PrimaryButton, rise } from '@/ui';
-import type { Preview } from '../api';
-import { resultCopy } from '../labels';
+import { colors, MAX_SCALE, type, useDesign } from '@/theme';
+import { ConfidenceRing, PrimaryButton } from '@/components/ui';
+import { rise } from '@/utils/motion';
+import type { Preview } from '@/api/scan.api';
+import { resultCopy } from '../utils/labels';
 
 const GLASS = 'rgba(12,54,38,0.94)';
 const TONE = { ok: colors.mint, alert: '#f5b45a' } as const;
@@ -13,17 +13,14 @@ const TONE = { ok: colors.mint, alert: '#f5b45a' } as const;
 export function ResultCard({
   preview,
   cowCode,
-  saving,
-  saved,
   onRetake,
-  onSave,
+  onNext,
 }: {
   preview: Preview;
   cowCode: string;
-  saving: boolean;
-  saved: boolean;
   onRetake: () => void;
-  onSave: () => void;
+  /** Opens the cow's full check (Cập nhật thông số) with this scan in it. */
+  onNext: () => void;
 }) {
   const { u } = useDesign();
   const { result } = preview;
@@ -44,7 +41,7 @@ export function ResultCard({
       >
         <Text
           maxFontSizeMultiplier={MAX_SCALE}
-          style={{ fontSize: u(12), fontWeight: '700', color: colors.forest }}
+          style={{ fontSize: u(12), fontWeight: '600', color: colors.forest }}
         >
           {copy.tag}
         </Text>
@@ -55,7 +52,7 @@ export function ResultCard({
           <Text
             accessibilityRole="header"
             maxFontSizeMultiplier={MAX_SCALE}
-            style={[type(u, 26, 30, -0.02), { fontFamily: serif, color: '#fff' }]}
+            style={[type(u, 28, 30, -0.02), { color: '#fff' }]}
           >
             {copy.title}
           </Text>
@@ -71,7 +68,7 @@ export function ResultCard({
 
       <Text
         maxFontSizeMultiplier={MAX_SCALE}
-        style={[type(u, 14, 20), { marginTop: u(12), color: 'rgba(255,255,255,0.9)' }]}
+        style={[type(u, 15, 20), { marginTop: u(12), color: 'rgba(255,255,255,0.9)' }]}
       >
         {copy.advice}
       </Text>
@@ -79,7 +76,7 @@ export function ResultCard({
         maxFontSizeMultiplier={MAX_SCALE}
         style={{
           marginTop: u(10),
-          fontFamily: mono,
+          fontVariant: ['tabular-nums'],
           fontSize: u(11),
           color: 'rgba(255,255,255,0.55)',
         }}
@@ -91,10 +88,8 @@ export function ResultCard({
         <GhostButton label="Chụp lại" onPress={onRetake} />
         {preview.canSave ? (
           <PrimaryButton
-            label={saved ? 'Đã lưu vào hồ sơ' : 'Lưu vào hồ sơ bò'}
-            loading={saving}
-            disabled={saved}
-            onPress={onSave}
+            label="Cập nhật thông số"
+            onPress={onNext}
             style={{ flex: 1.5, backgroundColor: colors.brand }}
           />
         ) : null}
@@ -120,7 +115,7 @@ export function PendingCard() {
       style={[card(u), { flexDirection: 'row', alignItems: 'center', gap: u(14) }]}
     >
       <ActivityIndicator color={colors.mint} />
-      <Text maxFontSizeMultiplier={MAX_SCALE} style={[type(u, 16, 22), { color: '#fff' }]}>
+      <Text maxFontSizeMultiplier={MAX_SCALE} style={[type(u, 17, 22), { color: '#fff' }]}>
         Đang xem da…
       </Text>
     </Animated.View>
@@ -139,7 +134,7 @@ export function ErrorCard({
   const { u } = useDesign();
   return (
     <Animated.View entering={rise(0)} style={card(u)}>
-      <Text maxFontSizeMultiplier={MAX_SCALE} style={[type(u, 16, 22), { color: '#fff' }]}>
+      <Text maxFontSizeMultiplier={MAX_SCALE} style={[type(u, 17, 22), { color: '#fff' }]}>
         {message}
       </Text>
       <View style={{ flexDirection: 'row', gap: u(10), marginTop: u(16) }}>
@@ -181,53 +176,10 @@ function GhostButton({ label, onPress }: { label: string; onPress: () => void })
     >
       <Text
         maxFontSizeMultiplier={MAX_SCALE}
-        style={{ color: '#fff', fontSize: u(16), fontWeight: '600' }}
+        style={{ color: '#fff', fontSize: u(17), fontWeight: '400' }}
       >
         {label}
       </Text>
     </Pressable>
-  );
-}
-
-/** Confidence 0–100 as a ring with the number in its middle. */
-function ConfidenceRing({ value, color, size }: { value: number; color: string; size: number }) {
-  const stroke = Math.max(4, size * 0.08);
-  const r = (size - stroke) / 2;
-  const length = 2 * Math.PI * r;
-  const pct = Math.max(0, Math.min(100, value));
-  return (
-    <View
-      accessibilityLabel={`Độ tin cậy ${pct.toFixed(0)} phần trăm`}
-      style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}
-    >
-      <Svg width={size} height={size} style={{ position: 'absolute' }}>
-        <Circle
-          cx={size / 2}
-          cy={size / 2}
-          r={r}
-          stroke="rgba(255,255,255,0.16)"
-          strokeWidth={stroke}
-          fill="none"
-        />
-        <Circle
-          cx={size / 2}
-          cy={size / 2}
-          r={r}
-          stroke={color}
-          strokeWidth={stroke}
-          strokeLinecap="round"
-          fill="none"
-          strokeDasharray={`${length} ${length}`}
-          strokeDashoffset={length * (1 - pct / 100)}
-          transform={`rotate(-90 ${size / 2} ${size / 2})`}
-        />
-      </Svg>
-      <Text
-        maxFontSizeMultiplier={1}
-        style={{ color: '#fff', fontSize: size * 0.26, fontWeight: '700' }}
-      >
-        {pct.toFixed(0)}%
-      </Text>
-    </View>
   );
 }

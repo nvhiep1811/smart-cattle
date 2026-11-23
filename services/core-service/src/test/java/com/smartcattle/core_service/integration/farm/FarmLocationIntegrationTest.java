@@ -70,7 +70,8 @@ class FarmLocationIntegrationTest {
 
         String name = "invalid_geo_" + UUID.randomUUID().toString().replace("-", "");
         Map<String, Object> body = Map.of("username", name, "email", name + "@example.test",
-                "password", "StrongPass!123", "farmName", "Invalid location", "countryCode", "TH", "provinceCode", "15");
+                "password", "StrongPass!123", "farmName", "Invalid location", "countryCode", "TH", "provinceCode", "15",
+                "acceptedTerms", true);
         mvc.perform(post("/onboarding/farms").with(request -> { request.setRemoteAddr(name); return request; })
                         .contentType("application/json").content(json.writeValueAsString(body)))
                 .andExpect(status().isBadRequest());
@@ -185,7 +186,8 @@ class FarmLocationIntegrationTest {
         int membershipsBefore = jdbc.queryForObject("SELECT count(*) FROM farm_memberships", Integer.class);
         int subscriptionsBefore = jdbc.queryForObject("SELECT count(*) FROM farm_subscriptions", Integer.class);
         String payload = json.writeValueAsString(Map.of("username", name, "email", name + "@example.test",
-                "password", "StrongPass!123", "farmName", "Bad geo", "provinceCode", "99"));
+                "password", "StrongPass!123", "farmName", "Bad geo", "provinceCode", "99",
+                "acceptedTerms", true));
         mvc.perform(post("/onboarding/farms").with(request -> { request.setRemoteAddr(name); return request; })
                 .contentType("application/json").content(payload))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_INPUT"));

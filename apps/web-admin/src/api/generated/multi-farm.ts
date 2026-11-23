@@ -15,22 +15,27 @@ export interface paths {
     get: operations['listFarms'];
     put?: never;
     /**
-     * Create an isolated additional farm for an existing verified Owner
-     * @description Opt-in FARM_CREATION_ENABLED; disabled by default. X-Farm-Id identifies an existing
-     *     ACTIVE farm with the caller's ACTIVE FARM_OWNER membership, never the farm being created.
-     *     Enabled, email-verified ordinary accounts only; Worker and SUPER_ADMIN are denied.
+     * Create an isolated first or additional farm for an eligible account
+     * @description Opt-in FARM_CREATION_ENABLED; disabled by default. After reviewed cutover, also requires
+     *     ACCOUNT_ONBOARDING_ENABLED and verified REGISTRATION proof or frozen legacy Owner inventory.
+     *     No source farm is required. Optional X-Farm-Id must still be an owned selectable farm.
+     *     Worker-origin accounts (including EMAIL-activated ones) and SUPER_ADMIN cannot create owned farms.
+     *     Before cutover, the legacy adapter still requires an ACTIVE owned source farm and AUTO activation.
      *     Default ownership cap is 5, configurable; suspended/closed farms and disabled Owner
      *     memberships still count. Existing data above the cap remains accessible under normal rights.
-     *     Creates the farm, Owner membership, DEFAULT subscription and immutable receipt atomically.
+     *     Creates farm, Owner membership and immutable receipt atomically. AUTO chooses eligible Free,
+     *     otherwise PENDING_ACTIVATION/PENDING_PAYMENT. Explicit FREE with no allocation returns 409;
+     *     PAID preserves any unused Free allocation. Only a proved Free farm gets DEFAULT enrollment.
+     *     Pending paid farms have Owner setup/billing access only until verified settlement activates them.
      *     No source data, staff, paid subscription, AI credentials, usage, MCP grants or devices are copied.
      *     Canonical UUID Idempotency-Key is scoped to the account across source farms. Successful replay
-     *     returns the same IDs with 201 after checking current source/result farm rights, even at the cap.
+     *     returns the original IDs/state snapshot with 201 after checking current result/optional source rights, even at the cap.
      *     Same key with a different normalized body is CONFLICT; after 90 days the key remains consumed
      *     and returns IDEMPOTENCY_REPLAY_EXPIRED. Failed transactions do not consume the key.
      *     Default body limit 16 KiB; unknown properties, non-string field values and controls are rejected.
      *     Default actor/IP limit 5 requests per minute, including replay. No implicit AI/MCP creation tool.
      */
-    post: operations['createAdditionalFarm'];
+    post: operations['createFarmForAccount'];
     delete?: never;
     options?: never;
     head?: never;
@@ -53,6 +58,12 @@ export interface components {
       countryCode: string | null;
       /** @description Optional known province code; only accepted with VN. Uses the existing province catalog. */
       provinceCode?: string | null;
+      /**
+       * @description AUTO uses an available allocation, otherwise pending paid. PAID preserves any unused Free allocation. FREE without eligibility returns 409.
+       * @default AUTO
+       * @enum {string}
+       */
+      activationMode: 'AUTO' | 'FREE' | 'PAID';
     };
     FarmCreationEnvelope: {
       /** @constant */
@@ -63,6 +74,13 @@ export interface components {
         farmId: string;
         /** Format: uuid */
         membershipId: string;
+        /** @enum {string} */
+        farmStatus: 'ACTIVE' | 'PENDING_ACTIVATION';
+        /**
+         * @description Creation snapshot only; current access is the subscription entitlements API
+         * @enum {string}
+         */
+        accessState: 'FREE' | 'PENDING_PAYMENT';
       };
     };
     ApiResponse: {
@@ -83,7 +101,7 @@ export interface components {
       /** Format: date-time */
       createdAt?: string;
       /** @enum {string} */
-      status: 'ACTIVE' | 'SUSPENDED' | 'CLOSED';
+      status: 'ACTIVE' | 'PENDING_ACTIVATION' | 'SUSPENDED' | 'CLOSED';
     };
     PageMetadata: {
       page: number;
@@ -157,11 +175,11 @@ export interface operations {
       401: components['responses']['Unauthorized'];
     };
   };
-  createAdditionalFarm: {
+  createFarmForAccount: {
     parameters: {
       query?: never;
       header: {
-        'X-Farm-Id': string;
+        'X-Farm-Id'?: string;
         'Idempotency-Key': string;
       };
       path?: never;
@@ -190,14 +208,14 @@ export interface operations {
         content?: never;
       };
       401: components['responses']['Unauthorized'];
-      /** @description FORBIDDEN; Owner verification or current source/result farm access failed */
+      /** @description FORBIDDEN */
       403: {
         headers: {
           [name: string]: unknown;
         };
         content?: never;
       };
-      /** @description FARM_OWNERSHIP_LIMIT_EXCEEDED, CONFLICT or IDEMPOTENCY_REPLAY_EXPIRED; do not blindly retry with a new key */
+      /** @description FREE_ALLOCATION_UNAVAILABLE, FARM_OWNERSHIP_LIMIT_EXCEEDED, CONFLICT or IDEMPOTENCY_REPLAY_EXPIRED; do not blindly retry with a new key */
       409: {
         headers: {
           [name: string]: unknown;

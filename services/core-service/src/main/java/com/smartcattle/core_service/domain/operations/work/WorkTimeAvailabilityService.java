@@ -14,7 +14,6 @@ import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.SourceRe
 import com.smartcattle.core_service.domain.operations.work.WorkTimeDtos.Window;
 import com.smartcattle.core_service.domain.operations.work.WorkTimeRepository.AvailabilityMember;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;

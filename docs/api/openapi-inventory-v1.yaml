@@ -1,0 +1,320 @@
+openapi: 3.1.0
+info:
+  title: SmartCattle inventory
+  version: 1.0.0
+  description: >-
+    Owner-only stock book of feed types and medications (V128 inventory_movements). Stock on hand is derived:
+    receipts − issues − losses, and for feed also the ACTIVE daily feed logs fed since the item's first movement,
+    converted to the feed's unit (the log quantity when units match, else quantity_kg / kg_per_unit). Daily use and
+    the run-out date come from DAILY feeding schedules in force on the business day (PLANNED or IN_PROGRESS).
+    Purchase orders and suppliers are not part of this version.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+paths:
+  /inventory:
+    get:
+      operationId: getInventory
+      tags: [Inventory]
+      summary: Stock of every active feed type and medication (owner only)
+      parameters:
+        - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      responses:
+        '200':
+          description: One row per active item, feed first, by name
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data:
+                        type: array
+                        items: {$ref: '#/components/schemas/StockItem'}
+        '403':
+          $ref: './openapi-core-v1.yaml#/components/responses/Forbidden'
+  /inventory/movements:
+    get:
+      operationId: listInventoryMovements
+      tags: [Inventory]
+      summary: One item's movements, newest first (owner only)
+      parameters:
+        - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+        - {name: kind, in: query, required: true, schema: {$ref: '#/components/schemas/ItemKind'}}
+        - {name: itemId, in: query, required: true, schema: {type: string, format: uuid}}
+        - $ref: './openapi-core-v1.yaml#/components/parameters/Page'
+        - $ref: './openapi-core-v1.yaml#/components/parameters/Size'
+      responses:
+        '200':
+          description: Movement page
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data:
+                        type: object
+                        required: [items, page]
+                        properties:
+                          items: {type: array, items: {$ref: '#/components/schemas/MovementRecord'}}
+                          page: {$ref: './openapi-core-v1.yaml#/components/schemas/PageMetadata'}
+        '403':
+          $ref: './openapi-core-v1.yaml#/components/responses/Forbidden'
+    post:
+      operationId: bookInventoryMovement
+      tags: [Inventory]
+      summary: Book a receipt, issue or loss of one item (owner only)
+      description: >-
+        Quantity is in the item's own unit. Only a RECEIPT may carry unitPrice. occurredAt is business-local and
+        cannot be in the future. Replaying the same Idempotency-Key with the same body returns the same movement.
+      parameters:
+        - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+        - $ref: './openapi-core-v1.yaml#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MovementRequest'}
+      responses:
+        '201':
+          description: Movement booked
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data: {$ref: '#/components/schemas/MovementRecord'}
+        '400':
+          $ref: './openapi-core-v1.yaml#/components/responses/InvalidInput'
+        '403':
+          $ref: './openapi-core-v1.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './openapi-core-v1.yaml#/components/responses/NotFound'
+        '409':
+          $ref: './openapi-core-v1.yaml#/components/responses/Conflict'
+  /ear-tags:
+    get:
+      operationId: listEarTags
+      tags: [Inventory]
+      summary: The ear-tag stock (kho thẻ tai), all or of one status, with the count of each status
+      description: >-
+        A tag's status is read from the herd by code. FREE: bought in, not handed out. ISSUING: held by an intake still to
+        be accepted (intakeStep WAITING before its cow is recorded, RECORDED once recorded, REVIEW while the handed-in
+        intake waits for the owner). ON_CATTLE: a cow in the herd wears it. NEEDS_REPLACEMENT: it fell off or broke on a cow
+        still in the herd, to be put back with the same number. LEFT: its cow was sold or died; the tag went with it and is
+        never handed out again. LOST: a tag of the stock lost or broken before any cow wore it. Every cow's code is in the
+        stock: a new cow, or a cow given a new code, adds its tag if the stock lacks it; a tag a cow arrives with by an
+        intake joins the stock when the intake is accepted.
+      parameters:
+        - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+        - {name: status, in: query, required: false, schema: {type: string, enum: [FREE, ISSUING, ON_CATTLE, NEEDS_REPLACEMENT, LEFT, LOST]}}
+      responses:
+        '200':
+          description: The tags by code and the counts
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {$ref: '#/components/schemas/EarTagStock'}}
+    post:
+      operationId: addEarTags
+      tags: [Inventory]
+      summary: Owner adds tags bought in; a code already in the stock is left as it is
+      parameters:
+        - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [codes]
+              properties:
+                codes: {type: array, minItems: 1, maxItems: 500, items: {type: string, maxLength: 80, pattern: '^\s*[A-Za-z0-9][A-Za-z0-9-]*\s*$', description: 'Letters, digits and dashes; stored in capitals'}}
+      responses:
+        '200':
+          description: How many were new
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {type: object, required: [added], properties: {added: {type: integer}}}}
+        '403': {description: Not the farm owner}
+  /ear-tags/{id}/lost:
+    post:
+      operationId: writeOffEarTag
+      tags: [Inventory]
+      summary: Owner writes a free tag off as lost or damaged
+      parameters:
+        - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {note: {type: [string, 'null'], maxLength: 300}}}
+      responses:
+        '200':
+          description: The tag, now LOST
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {$ref: '#/components/schemas/EarTag'}}
+        '404': {description: Not a tag of the farm}
+        '409': {description: The tag is not free}
+  /ear-tags/{id}/fell:
+    post:
+      operationId: reportFallenEarTag
+      tags: [Inventory]
+      summary: Owner reports that the tag of a cow still in the herd fell off or broke
+      parameters:
+        - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {note: {type: [string, 'null'], maxLength: 300}}}
+      responses:
+        '200':
+          description: The tag, now NEEDS_REPLACEMENT
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {$ref: '#/components/schemas/EarTag'}}
+        '404': {description: Not a tag of the farm}
+        '409': {description: No cow in the herd wears the tag}
+  /ear-tags/{id}/retagged:
+    post:
+      operationId: retagEarTag
+      tags: [Inventory]
+      summary: Owner records that the cow wears the same number again
+      parameters:
+        - $ref: './openapi-core-v1.yaml#/components/parameters/FarmContext'
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The tag, ON_CATTLE again
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: './openapi-core-v1.yaml#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {$ref: '#/components/schemas/EarTag'}}
+        '404': {description: Not a tag of the farm}
+        '409': {description: The tag is not waiting to be put back}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  schemas:
+    EarTag:
+      type: object
+      required: [id, code, status, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: string}
+        status: {type: string, enum: [FREE, ISSUING, ON_CATTLE, NEEDS_REPLACEMENT, LEFT, LOST]}
+        intakeStep: {type: [string, 'null'], enum: [WAITING, RECORDED, REVIEW, null], description: Where the intake holding an ISSUING tag stands}
+        cattleId: {type: [string, 'null'], format: uuid}
+        barnName: {type: [string, 'null']}
+        lotName: {type: [string, 'null'], description: The lot of the cow that wears or wore the tag}
+        createdAt: {type: string, format: date-time}
+        lostAt: {type: [string, 'null'], format: date-time}
+        lostNote: {type: [string, 'null']}
+        fellAt: {type: [string, 'null'], format: date-time, description: When it fell off or broke on its cow (NEEDS_REPLACEMENT)}
+        fellNote: {type: [string, 'null']}
+        intakeTaskId: {type: [string, 'null'], format: uuid, description: The intake holding the tag}
+        intakeTitle: {type: [string, 'null']}
+        weightKg: {type: [number, 'null'], description: Recorded for its cow on the intake}
+        healthy: {type: [boolean, 'null'], description: Recorded for its cow on the intake}
+    EarTagStock:
+      type: object
+      required: [items, counts]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/EarTag'}}
+        counts: {type: object, additionalProperties: {type: integer}}
+    ItemKind: {type: string, enum: [FEED, MEDICATION]}
+    Movement: {type: string, enum: [RECEIPT, ISSUE, LOSS]}
+    MovementRequest:
+      type: object
+      required: [kind, itemId, movement, quantity, occurredAt]
+      properties:
+        kind: {$ref: '#/components/schemas/ItemKind'}
+        itemId: {type: string, format: uuid, description: feed type id or medication id of the selected farm}
+        movement: {$ref: '#/components/schemas/Movement'}
+        quantity: {type: number, exclusiveMinimum: 0, multipleOf: 0.001}
+        unitPrice: {type: [number, 'null'], minimum: 0, description: RECEIPT only}
+        occurredAt: {type: string, description: 'Business local date-time (Asia/Ho_Chi_Minh), no offset', example: '2026-09-01T08:00:00'}
+        note: {type: [string, 'null'], maxLength: 1000}
+    MovementRecord:
+      type: object
+      required: [id, kind, itemId, movement, quantity, occurredAt, createdBy, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {$ref: '#/components/schemas/ItemKind'}
+        itemId: {type: string, format: uuid}
+        movement: {$ref: '#/components/schemas/Movement'}
+        quantity: {type: number}
+        unitPrice: {type: [number, 'null']}
+        occurredAt: {type: string, example: '2026-09-01T08:00:00'}
+        note: {type: [string, 'null']}
+        createdBy: {type: string, format: uuid}
+        createdAt: {type: string, format: date-time}
+    Consumer:
+      type: object
+      required: [scope, id, name, dailyQuantity]
+      properties:
+        scope: {type: string, enum: [LOT, BARN]}
+        id: {type: string, format: uuid}
+        name: {type: string}
+        dailyQuantity: {type: number, description: Sum of the daily feeding plans of that lot or barn, in the item's unit}
+        heads: {type: [integer, 'null'], description: 'LOT only: the lot''s animals at its barn the plan counts'}
+        perHead: {type: [number, 'null'], description: 'LOT only: on nextUseOn, the amount a head over all its tasks for this item, in doseUnit'}
+        times: {type: [integer, 'null'], description: 'LOT only: how many of the plan''s tasks use the item on nextUseOn'}
+        doseUnit: {type: [string, 'null'], description: 'LOT only: the plan''s per-head unit, e.g. "kg/con" or "ml/con"'}
+        nextUseOn: {type: [string, 'null'], format: date, description: 'LOT only: the first day from today the plan uses the item'}
+        need: {type: [number, 'null'], description: 'LOT only: what this lot still uses to its plan''s end, in the item''s unit'}
+        lastUseOn: {type: [string, 'null'], format: date, description: 'LOT only: the last day the plan uses the item'}
+    StockItem:
+      type: object
+      required: [kind, itemId, name, unit, consumers]
+      properties:
+        kind: {$ref: '#/components/schemas/ItemKind'}
+        itemId: {type: string, format: uuid}
+        name: {type: string}
+        unit: {type: string}
+        kgPerUnit: {type: [number, 'null']}
+        referencePrice: {type: number}
+        onHand: {type: [number, 'null'], description: Null until the item's first movement; may be negative when more was logged than booked}
+        dailyUse: {type: [number, 'null'], description: 'Today''s use by daily feeding schedules and lots'' care plans; null when nothing draws on it today'}
+        runsOutOn: {type: [string, 'null'], format: date, description: 'The first day the stock no longer covers the day''s use (schedules every day, plus each care plan task on its days); today when used up'}
+        planNeed: {type: [number, 'null'], description: 'What lots'' care plans still use from today to their last day: per-head amount × the lot''s active head count × the days left, in the item''s unit'}
+        toBuy: {type: [number, 'null'], description: 'planNeed plus the daily schedules up to the plans'' last day, less onHand when short, else 0; null when no plan uses the item'}
+        nextUseOn: {type: [string, 'null'], format: date, description: The first day from today a lot's care plan uses the item}
+        consumers: {type: array, items: {$ref: '#/components/schemas/Consumer'}}
+        lastReceipt:
+          type: [object, 'null']
+          required: [occurredAt, quantity]
+          properties:
+            occurredAt: {type: string}
+            quantity: {type: number}

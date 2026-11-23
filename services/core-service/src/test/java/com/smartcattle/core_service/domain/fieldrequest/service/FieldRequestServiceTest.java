@@ -24,6 +24,7 @@ import com.smartcattle.core_service.domain.fieldrequest.dto.FieldRequestDtos.Sta
 import com.smartcattle.core_service.domain.fieldrequest.dto.FieldRequestDtos.Type;
 import com.smartcattle.core_service.domain.fieldrequest.dto.FieldRequestDtos.Urgency;
 import com.smartcattle.core_service.domain.fieldrequest.repository.FieldRequestRepository;
+import com.smartcattle.core_service.domain.operations.acceptance.AcceptanceService;
 import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskLifecycleService;
 import java.time.Clock;
@@ -49,7 +50,8 @@ class FieldRequestServiceTest {
     private final CattleService cattle = mock(CattleService.class);
     private final FieldRequestService service = new FieldRequestService(guard, mock(TenantAccessPolicy.class), requests,
             notifications, mock(WorkTaskLifecycleService.class), cattle,
-            new OperationsClock(Clock.fixed(Instant.parse("2026-09-30T05:00:00Z"), ZoneId.of("Asia/Ho_Chi_Minh"))));
+            new OperationsClock(Clock.fixed(Instant.parse("2026-09-30T05:00:00Z"), ZoneId.of("Asia/Ho_Chi_Minh"))),
+            mock(AcceptanceService.class));
 
     @BeforeEach
     void executeTheRealCommandBodyWithoutDatabaseGuardInfrastructure() {

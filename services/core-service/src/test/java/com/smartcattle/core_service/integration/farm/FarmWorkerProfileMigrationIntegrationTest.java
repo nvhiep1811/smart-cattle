@@ -55,8 +55,8 @@ class FarmWorkerProfileMigrationIntegrationTest extends FarmWorkerProfileTestFix
                         .locations("classpath:db/migration").load().migrate();
                 var afterUser = legacy.queryForMap("select * from users where id=?", user);
                 assertThat(afterUser).containsEntry("authentication_generation", 0L);
-                afterUser.remove("authentication_generation");
-                assertThat(afterUser).isEqualTo(beforeUser);
+                // Later migrations may add user columns (V150 locale); every legacy value must survive unchanged.
+                assertThat(afterUser).containsAllEntriesOf(beforeUser);
                 var after = legacy.queryForMap("select * from farm_memberships where id=?", member);
                 assertThat(after).containsKey("required_after_authentication_generation");
                 assertThat(after.remove("required_after_authentication_generation")).isNull();

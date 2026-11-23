@@ -68,6 +68,14 @@ public class DiagnosisPersistenceService {
     @Transactional
     public DiagnosisDtos.DiagnosisRecordResponse finalizeSave(UUID farm, UUID actor, UUID previewId,
                                                               UUID attemptToken, String permanentKey, Instant now) {
+        return finalizeSave(farm, actor, previewId, attemptToken, permanentKey, now, false);
+    }
+
+    /** held: the record is kept out of the cow's history until the owner accepts it. */
+    @Transactional
+    public DiagnosisDtos.DiagnosisRecordResponse finalizeSave(UUID farm, UUID actor, UUID previewId,
+                                                              UUID attemptToken, String permanentKey, Instant now,
+                                                              boolean held) {
         if (farm == null || actor == null) throw new AppException(ErrorCode.FORBIDDEN);
         // Same farm-first order as tenant commands/account administration. SHARE also blocks
         // non-key status updates; KEY SHARE would not protect enabled/membership status.
@@ -93,7 +101,9 @@ public class DiagnosisPersistenceService {
         // A caller timestamp can predate any of the authority/preview/cattle lock waits.
         Instant finalizedAt = aiUsageClock.instant();
         DiagnosisPreview saved = preview.complete(attemptToken, finalizedAt);
-        DiagnosisRecord record = records.insert(farm, saved, permanentKey, saved.createdAt(), finalizedAt);
+        DiagnosisRecord record = held
+            ? records.insert(farm, saved, permanentKey, saved.createdAt(), finalizedAt, "PENDING")
+            : records.insert(farm, saved, permanentKey, saved.createdAt(), finalizedAt);
         cleanupTasks.enqueueAfterSuccessfulSave(preview.imageObjectKey(), finalizedAt);
         if (!previews.compareAndSet(preview, saved)) {
             throw new AppException(ErrorCode.CONFLICT, "Diagnosis preview changed; retry the save");

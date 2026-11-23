@@ -35,15 +35,22 @@ public final class BusinessToolOutputPolicy implements BusinessReadProjection {
     private static final Set<String> BATCH = Set.of("id", "name", "startDate", "expectedEndDate", "status");
 
     private static final Set<String> FEEDING_SCHEDULE = Set.of("id", "barnId", "productionBatchId", "feedTypeId",
-            "plannedQuantity", "scheduledTime", "startDate", "endDate", "frequency", "assignedMembershipId", "status");
+            "plannedQuantity", "scheduledTime", "startDate", "endDate", "frequency", "assignedMembershipId", "status",
+            // A lot's care calendar (Lịch lô): the plan item's work and when (OperationsReadTools.planItems).
+            "title", "scheduledAt");
     private static final Set<String> CARE_SCHEDULE = Set.of("id", "barnId", "cattleId", "taskContent",
-            "scheduledAt", "priority", "assignedMembershipId", "status");
+            "scheduledAt", "priority", "assignedMembershipId", "status", "productionBatchId", "plannedQuantity");
+    private static final Set<String> HEALTH_CASE = Set.of("id", "cattleCode", "status", "severity", "diagnosis", "barnName",
+            "isolated", "contagious", "planName", "lastTemperature", "openedAt");
+    private static final Set<String> REVIEW_ITEM = Set.of("id", "title", "assigneeName", "taskType", "handedInAt", "suspect");
+    private static final Set<String> FIELD_REQUEST = Set.of("id", "type", "urgency", "status", "reason", "requesterName",
+            "cattleCodes", "toBarnName", "supplyName");
     private static final Set<String> VACCINATION_SCHEDULE = Set.of("id", "targetScope", "barnId", "vaccineName",
             "preventedDisease", "plannedDosage", "scheduledDate", "assignedMembershipId", "status");
     private static final Set<String> FEED_LOG = Set.of("id", "barnId", "productionBatchId", "feedTypeId",
             "scheduleId", "fedAt", "quantity", "unit", "status");
     private static final Set<String> STOCK_ITEM = Set.of("id", "itemKind", "itemId", "itemName", "catalogStatus",
-            "unit", "onHandQuantity", "lowStockThreshold", "lowStock", "version", "updatedAt");
+            "unit", "onHandQuantity", "lowStockThreshold", "lowStock", "version", "updatedAt", "unitPrice", "toBuy");
     private static final Set<String> STOCK_LEDGER_ENTRY = Set.of("id", "stockItemId", "itemKind", "itemId",
             "movementType", "quantityDelta", "balanceAfter", "unit", "reason", "sourceType", "sourceId", "createdAt");
 
@@ -71,6 +78,10 @@ public final class BusinessToolOutputPolicy implements BusinessReadProjection {
             "cattleSoldCount", "revenue", "expenses", "periodDifference", "interpretation");
     private static final Set<String> FCR_SCALARS = Set.of("fcr", "totalFeedKg", "totalGainKg");
     private static final Set<String> FATTENING_SCALARS = Set.of("batchId", "batchName", "batchStatus", "from", "to");
+    /** What the FCR was read over (weigh rounds, joins and exits) and the feed money behind it, server-computed. */
+    private static final Set<String> FATTENING_BASIS = Set.of("animals", "joined", "sold", "exited", "movedOut",
+            "exitedWithoutWeighing", "missingWeightCount");
+    private static final Set<String> FATTENING_COSTS = Set.of("feedCostPerKgFeed", "feedCostPerKgGain");
     private static final Set<String> FATTENING_HERD = Set.of("currentActiveHeadcount", "windowMemberCount",
             "soldInWindowCount", "denominatorRule");
     private static final Set<String> FATTENING_FEEDING = Set.of("activeLogCount", "convertedLogCount",
@@ -138,7 +149,10 @@ public final class BusinessToolOutputPolicy implements BusinessReadProjection {
             Map.entry("health.record.list", HEALTH_RECORD),
             Map.entry("sale.transaction.list", SALE_TRANSACTION),
             Map.entry("stock.list", STOCK_ITEM),
-            Map.entry("stock.ledger", STOCK_LEDGER_ENTRY));
+            Map.entry("stock.ledger", STOCK_LEDGER_ENTRY),
+            Map.entry("health.case.list", HEALTH_CASE),
+            Map.entry("review.queue", REVIEW_ITEM),
+            Map.entry("field.request.list", FIELD_REQUEST));
 
     private final JsonMapper json;
 
@@ -227,6 +241,9 @@ public final class BusinessToolOutputPolicy implements BusinessReadProjection {
         projected.set("feeding", scalarFields(source.get("feeding"), FATTENING_FEEDING));
         projected.set("health", scalarFields(source.get("health"), FATTENING_HEALTH));
         projected.set("financial", scalarFields(source.get("financial"), FATTENING_FINANCIAL));
+        // Added later: summaries stored before them (conversation history) have neither.
+        if (source.has("fcrBasis")) projected.set("fcrBasis", scalarFields(source.get("fcrBasis"), FATTENING_BASIS));
+        if (source.has("costs")) projected.set("costs", scalarFields(source.get("costs"), FATTENING_COSTS));
         return projected;
     }
 

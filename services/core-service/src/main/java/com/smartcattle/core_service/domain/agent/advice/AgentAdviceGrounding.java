@@ -86,7 +86,15 @@ public class AgentAdviceGrounding {
             case "vaccination.schedule.list", "vaccination.schedule.get" -> b.projectRows(data, "VACCINATION_SCHEDULE", "scheduledDate", "targetScope", "status");
             case "feeding.log.list", "feeding.log.get" -> b.projectRows(data, "FEEDING_LOG", "fedAt", "quantity", "unit", "status");
             case "care.record.list", "care.record.get" -> b.projectRows(data, "CARE_RECORD", "performedAt");
-            case "vaccination.record.list", "vaccination.record.get" -> b.projectRows(data, "VACCINATION_RECORD", "vaccinatedAt");
+            case "vaccination.record.list", "vaccination.record.get" -> {
+                // A row from accepted Tiêm phòng work is that task's dose row, not a vaccination record.
+                for (Object item : b.rows(data)) {
+                    Map<?, ?> row = map(item);
+                    if ("VOIDED".equals(row.get("recordStatus"))) continue;
+                    String type = "ACCEPTED_TASK".equals(row.get("recordStatus")) ? "MEDICATION_DOSE" : "VACCINATION_RECORD";
+                    b.fields(row, new SourceRef(type, uuid(row.get("id"))), "vaccinatedAt");
+                }
+            }
             case "work.list", "work.get" -> b.projectRows(data, "WORK_TASK", "scheduledAt", "dueAt", "progressPercent", "status", "sourceType");
             case "stock.list", "stock.get" -> b.projectRows(data, "STOCK_ITEM", "itemKind", "itemId", "catalogStatus", "unit", "onHandQuantity", "lowStockThreshold", "lowStock");
             case "stock.ledger" -> {

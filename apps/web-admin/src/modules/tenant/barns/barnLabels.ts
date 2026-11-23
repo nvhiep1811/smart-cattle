@@ -1,13 +1,56 @@
-import type { BarnAttention, BarnPurpose } from '@/api/tenant/barns';
+import { t } from '@lingui/core/macro';
+import type {
+  BarnAttention,
+  BarnPurpose,
+  BarnSlots,
+  BarnSummary,
+  SlotCattle,
+} from '@/api/tenant/barns';
+import type { Cattle, ProductionBatch } from '@/api/tenant/herd';
 
 export const PURPOSES: { key: BarnPurpose; label: string }[] = [
-  { key: 'FATTENING', label: 'Vỗ béo' },
-  { key: 'YOUNG_STOCK', label: 'Bò tơ' },
-  { key: 'WEANED_CALF', label: 'Bê cai sữa' },
-  { key: 'BREEDING', label: 'Sinh sản' },
-  { key: 'PRE_SALE', label: 'Chờ xuất' },
-  { key: 'ISOLATION', label: 'Cách ly' },
-  { key: 'OTHER', label: 'Khác' },
+  {
+    key: 'FATTENING',
+    get label() {
+      return t`Vỗ béo`;
+    },
+  },
+  {
+    key: 'YOUNG_STOCK',
+    get label() {
+      return t`Bò tơ`;
+    },
+  },
+  {
+    key: 'WEANED_CALF',
+    get label() {
+      return t`Bê cai sữa`;
+    },
+  },
+  {
+    key: 'BREEDING',
+    get label() {
+      return t`Sinh sản`;
+    },
+  },
+  {
+    key: 'PRE_SALE',
+    get label() {
+      return t`Chờ xuất`;
+    },
+  },
+  {
+    key: 'ISOLATION',
+    get label() {
+      return t`Cách ly`;
+    },
+  },
+  {
+    key: 'OTHER',
+    get label() {
+      return t`Khác`;
+    },
+  },
 ];
 
 export const purposeLabel = (purpose: BarnPurpose | null | undefined) =>
@@ -27,14 +70,37 @@ export const TONE_COLOR: Record<Tone, string> = {
 };
 
 export const TONE_LABEL: Record<Tone, string> = {
-  ok: 'Khoẻ',
-  moderate: 'Theo dõi',
-  severe: 'Nguy cơ',
+  get ok() {
+    return t`Khoẻ`;
+  },
+  get moderate() {
+    return t`Theo dõi`;
+  },
+  get severe() {
+    return t`Nguy cơ`;
+  },
 };
 
-export const SEVERITY_LABEL = { MILD: 'Nhẹ', MODERATE: 'Vừa', SEVERE: 'Nặng' } as const;
+export const SEVERITY_LABEL = {
+  get MILD() {
+    return t`Nhẹ`;
+  },
+  get MODERATE() {
+    return t`Vừa`;
+  },
+  get SEVERE() {
+    return t`Nặng`;
+  },
+} as const;
 
-export const SEX_LABEL = { MALE: 'Đực', FEMALE: 'Cái' } as const;
+export const SEX_LABEL = {
+  get MALE() {
+    return t`Đực`;
+  },
+  get FEMALE() {
+    return t`Cái`;
+  },
+} as const;
 
 export const kg = (value: number | null | undefined) =>
   value == null ? '—' : `${value.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} kg`;
@@ -72,8 +138,161 @@ export const daysAgo = (iso: string, now = new Date()) => {
       new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) /
       DAY,
   );
-  return days <= 0 ? 'hôm nay' : days === 1 ? 'hôm qua' : `${days} ngày trước`;
+  return days <= 0 ? t`hôm nay` : days === 1 ? t`hôm qua` : t`${days} ngày trước`;
 };
 
 export const decimal = (value: number, digits = 2) =>
   value.toLocaleString('vi-VN', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+
+/** Lot colours from the design (earth tones), [light, dark]; lots take them in start-date order. */
+const LOT_COLORS: [string, string][] = [
+  ['#4b5d8a', '#93a4d8'],
+  ['#b4532a', '#e48d62'],
+  ['#6b7a2e', '#b1c261'],
+  ['#a8741a', '#e3b358'],
+  ['#7b4b94', '#bf93d8'],
+  ['#2f7d76', '#68c4b9'],
+  ['#8a5a44', '#d29b80'],
+];
+const NO_LOT_COLOR: [string, string] = ['#5c6b7a', '#a5b3c2'];
+
+export interface PlanCow {
+  tone: Tone;
+  color: [string, string];
+  tip: string;
+}
+
+export interface BarnLot {
+  name: string;
+  count: number;
+  color: [string, string];
+}
+
+export interface LotInfo {
+  name: string;
+  color: [string, string];
+}
+
+/** Each lot's name and colour, the colours handed out in start-date order. */
+export const lotPalette = (lots: ProductionBatch[]): Map<string | undefined, LotInfo> =>
+  new Map(
+    [...lots]
+      .sort(
+        (a, b) =>
+          (a.startDate ?? '').localeCompare(b.startDate ?? '') ||
+          (a.name ?? '').localeCompare(b.name ?? ''),
+      )
+      .map((lot, i) => [
+        lot.id,
+        { name: lot.name ?? t`Lô`, color: LOT_COLORS[i % LOT_COLORS.length] },
+      ]),
+  );
+
+/** The lot of an animal, or "Chưa vào lô" in grey. */
+export const lotOf = (palette: Map<string | undefined, LotInfo>, batchId: string | undefined) =>
+  palette.get(batchId) ?? { name: t`Chưa vào lô`, color: NO_LOT_COLOR };
+
+/**
+ * A barn's cattle grouped by lot (largest lot first, then by code), each with its lot colour and health
+ * tone, plus the legend of its lots.
+ */
+export const barnHerd = (
+  barnId: string,
+  herd: { cattle: Cattle[]; lots: ProductionBatch[] },
+  attention: BarnAttention[],
+): { cows: PlanCow[]; lots: BarnLot[] } => {
+  const palette = lotPalette(herd.lots);
+  const flagged = new Map(attention.map((a) => [a.cattleId, a]));
+  const groups = new Map<string, { lot: LotInfo; cattle: Cattle[] }>();
+  for (const cow of herd.cattle) {
+    if (cow.barnId !== barnId) continue;
+    const key = cow.productionBatchId ?? '';
+    const group = groups.get(key) ?? { lot: lotOf(palette, cow.productionBatchId), cattle: [] };
+    group.cattle.push(cow);
+    groups.set(key, group);
+  }
+  const sorted = [...groups.values()].sort((a, b) => b.cattle.length - a.cattle.length);
+  return {
+    cows: sorted.flatMap((g) =>
+      [...g.cattle]
+        .sort((a, b) => a.code.localeCompare(b.code))
+        .map((cow) => {
+          const tone = toneOf(flagged.get(cow.id));
+          return {
+            tone,
+            color: g.lot.color,
+            tip: `${cow.code} · ${g.lot.name}${tone === 'severe' ? t` · bệnh nặng` : tone === 'moderate' ? t` · cần theo dõi` : ''}`,
+          };
+        }),
+    ),
+    lots: sorted.map((g) => ({ name: g.lot.name, count: g.cattle.length, color: g.lot.color })),
+  };
+};
+
+/** Barn detail (design: BarnDetail board): the status word and colour of each tone. */
+export const STATUS_LABEL: Record<Tone, string> = {
+  get ok() {
+    return t`Khoẻ mạnh`;
+  },
+  get moderate() {
+    return t`Cần theo dõi`;
+  },
+  get severe() {
+    return t`Nguy cơ cao`;
+  },
+};
+
+/** Sets --c to the status colour of the design (success, #d97706, danger). */
+export const STATUS_COLOR: Record<Tone, string> = {
+  ok: '[--c:var(--color-success)]',
+  moderate: '[--c:#d97706]',
+  severe: '[--c:var(--color-danger)]',
+};
+
+/** The target daily gain; less is shown in amber. */
+export const GAIN_TARGET = 0.8;
+
+/** Normal body temperature tops out here; above it is shown in red. */
+export const TEMP_HIGH = 39.3;
+
+/** Whole days from a date (yyyy-mm-dd) to today; and today as dd/MM. */
+export const daysSince = (date: string, now = new Date()) =>
+  Math.max(
+    0,
+    Math.round(
+      (new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() -
+        new Date(`${date}T00:00:00`).getTime()) /
+        86_400_000,
+    ),
+  );
+export const todayDayMonth = (now = new Date()) =>
+  `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}`;
+
+export const celsius = (c: number) =>
+  `${c.toLocaleString('vi-VN', { maximumFractionDigits: 1 })}°C`;
+
+export interface SheetCow {
+  cow: SlotCattle;
+  lot: LotInfo;
+  tone: Tone;
+}
+
+const SHEET_RANK: Record<Tone, number> = { severe: 0, moderate: 1, ok: 2 };
+
+/** Every animal of the barn with its lot and tone, the worst first, then by code. */
+export const sheetCows = (
+  barn: BarnSlots,
+  summary: BarnSummary,
+  lotOfCow: (cattleId: string) => LotInfo,
+): SheetCow[] => {
+  const flagged = new Map(summary.attention.map((a) => [a.cattleId, a]));
+  return barn.cattle
+    .map((cow) => ({
+      cow,
+      lot: lotOfCow(cow.id),
+      tone: cowTone(flagged.get(cow.id), cow.healthIndex.score),
+    }))
+    .sort(
+      (a, b) => SHEET_RANK[a.tone] - SHEET_RANK[b.tone] || a.cow.code.localeCompare(b.cow.code),
+    );
+};

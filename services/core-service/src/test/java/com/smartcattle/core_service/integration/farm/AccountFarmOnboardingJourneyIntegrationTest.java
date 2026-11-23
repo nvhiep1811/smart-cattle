@@ -138,7 +138,8 @@ class AccountFarmOnboardingJourneyIntegrationTest extends FarmWorkerProfileTestF
     @Test void oldOnboardingDraftUsesSameAllocationPolicy() throws Exception {
         String username = "legacy_journey_" + UUID.randomUUID().toString().substring(0, 8), email = username + "@example.test";
         postJson("/onboarding/farms", null, Map.of("username", username, "email", email, "password", PASSWORD,
-                "displayName", "Legacy Owner", "farmName", "Legacy chosen farm", "countryCode", "VN"))
+                "displayName", "Legacy Owner", "farmName", "Legacy chosen farm", "countryCode", "VN",
+                "acceptedTerms", true))
                 .andExpect(status().isAccepted());
         String token = verificationToken("farm_registration_drafts", email);
         activatePolicy();

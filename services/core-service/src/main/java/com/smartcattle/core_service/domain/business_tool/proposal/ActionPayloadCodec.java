@@ -1,7 +1,6 @@
 package com.smartcattle.core_service.domain.business_tool.proposal;
 
 import com.smartcattle.core_service.domain.business_tool.api.BusinessActionCommand;
-import com.smartcattle.core_service.domain.business_tool.api.BusinessActionPayloads;
 import com.smartcattle.core_service.domain.business_tool.api.CattleActionPayloads;
 
 import com.smartcattle.core_service.common.exception.AppException;

@@ -45,11 +45,19 @@
         }
       ],
       "expo-image",
-      "expo-status-bar"
+      "expo-status-bar",
+      "expo-notifications",
+      "expo-sqlite"
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": false
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "658e5a80-c039-4de6-880e-f1e9598c41b4"
+      }
+    },
+    "owner": "huyenglish10diem"
   }
 }

@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import React from 'react';
 import { useLocation, useParams } from 'react-router-dom';
 import { LifeBuoy } from 'lucide-react';
@@ -9,6 +10,7 @@ import { TicketListPane } from '../components/TicketListPane';
 
 /** Farm portal support: ticket list on the left, the open ticket (or the create form) on the right. */
 const SupportPage: React.FC = () => {
+  const { t } = useLingui();
   const { ticketId } = useParams();
   const { pathname } = useLocation();
   const { currentFarmId, isLoading } = useFarmSession();
@@ -20,8 +22,8 @@ const SupportPage: React.FC = () => {
       <div className="flex h-full items-center justify-center bg-surface p-8">
         <EmptyState
           icon={<LifeBuoy className="h-6 w-6" />}
-          title="Tài khoản chưa thuộc trang trại nào"
-          description="Hỗ trợ theo từng trang trại. Nhờ chủ trại mời bạn vào trang trại, hoặc đăng ký trang trại mới."
+          title={t`Tài khoản chưa thuộc trang trại nào`}
+          description={t`Hỗ trợ theo từng trang trại. Nhờ chủ trại mời bạn vào trang trại, hoặc đăng ký trang trại mới.`}
         />
       </div>
     );
@@ -41,8 +43,8 @@ const SupportPage: React.FC = () => {
           <div className="flex h-full items-center justify-center bg-surface p-8">
             <EmptyState
               icon={<LifeBuoy className="h-6 w-6" />}
-              title="Chọn một yêu cầu để xem"
-              description="Theo dõi tiến trình, trao đổi với bộ phận hỗ trợ và xác nhận khi vấn đề đã được giải quyết."
+              title={t`Chọn một yêu cầu để xem`}
+              description={t`Theo dõi tiến trình, trao đổi với bộ phận hỗ trợ và xác nhận khi vấn đề đã được giải quyết.`}
             />
           </div>
         )}

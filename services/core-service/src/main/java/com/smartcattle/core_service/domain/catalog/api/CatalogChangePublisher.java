@@ -8,4 +8,6 @@ import java.util.UUID;
 public interface CatalogChangePublisher {
     void barn(UUID actor, BarnResponse row);
     void batch(UUID actor, BatchResponse row);
+    /** A barn removed outright; every member sees barns, so the tombstone needs no visibility rule. */
+    void deletedBarn(UUID farm, UUID actor, UUID id);
 }

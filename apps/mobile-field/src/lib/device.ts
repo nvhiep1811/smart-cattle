@@ -1,7 +1,7 @@
 import * as Application from 'expo-application';
 import * as Crypto from 'expo-crypto';
 import { Platform } from 'react-native';
-import { getStorageItem, setStorageItem } from '@/api/apiClient';
+import { getStorageItem, setStorageItem } from '@/lib/auth/token-storage';
 
 const INSTALLATION_KEY = 'smartcattle_installation_id';
 

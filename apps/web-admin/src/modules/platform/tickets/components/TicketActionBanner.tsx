@@ -1,3 +1,5 @@
+import { t } from '@lingui/core/macro';
+import { useLingui, Trans } from '@lingui/react/macro';
 import React from 'react';
 import { Hand, Inbox, Lock, MessageCircleReply, RotateCcw, Star, Wrench } from 'lucide-react';
 import type { TicketDetail } from '@/api/admin/tickets';
@@ -51,7 +53,7 @@ interface TicketActionBannerProps {
   onClose: () => void;
 }
 
-const RESOLVE_HINT = 'Giải quyết xong thì gửi kết quả và đánh dấu đã giải quyết.';
+const resolveHint = () => t`Giải quyết xong thì gửi kết quả và đánh dấu đã giải quyết.`;
 
 /** What is happening with the ticket now and what the Super Admin can do about it. */
 export const TicketActionBanner: React.FC<TicketActionBannerProps> = ({
@@ -62,22 +64,26 @@ export const TicketActionBanner: React.FC<TicketActionBannerProps> = ({
   onReopen,
   onClose,
 }) => {
+  const { t: tr } = useLingui();
   const since = (iso: string | null) => formatDuration(now - new Date(iso ?? now).getTime());
 
   if (t.status === 'OPEN') {
     return (
       <Banner
         icon={<Inbox className="h-5 w-5" aria-hidden />}
-        title="Yêu cầu mới, chưa ai nhận"
+        title={tr`Yêu cầu mới, chưa ai nhận`}
         sub={
           <>
-            Gửi <strong className="tabular-nums text-ink">{since(t.createdAt)}</strong> trước. Nhận
-            xử lý để chuyển sang Đang xử lý và báo khách là đã có người tiếp nhận.
+            <Trans>Gửi</Trans>{' '}
+            <strong className="tabular-nums text-ink">{since(t.createdAt)}</strong>{' '}
+            <Trans>
+              trước. Nhận xử lý để chuyển sang Đang xử lý và báo khách là đã có người tiếp nhận.
+            </Trans>
           </>
         }
         right={
           <Button variant="brand" size="sm" onClick={onTake} disabled={pending}>
-            {pending ? 'Đang nhận…' : 'Nhận xử lý'}
+            {pending ? tr`Đang nhận…` : tr`Nhận xử lý`}
           </Button>
         }
       />
@@ -90,12 +96,13 @@ export const TicketActionBanner: React.FC<TicketActionBannerProps> = ({
         <Banner
           tone="warning"
           icon={<RotateCcw className="h-5 w-5" aria-hidden />}
-          title="Khách báo chưa ổn, yêu cầu mở lại"
+          title={tr`Khách báo chưa ổn, yêu cầu mở lại`}
           sub={
             <>
-              {t.reopenCount > 1 ? `Lần mở lại thứ ${t.reopenCount}, lúc ` : 'Mở lại lúc '}
-              <strong className="tabular-nums text-ink">{formatTime(t.lastReopenedAt)}</strong> · đã
-              chờ {since(t.lastReopenedAt)}. Lý do nằm cuối phần trao đổi. {RESOLVE_HINT}
+              {t.reopenCount > 1 ? tr`Lần mở lại thứ ${t.reopenCount}, lúc ` : tr`Mở lại lúc `}
+              <strong className="tabular-nums text-ink">{formatTime(t.lastReopenedAt)}</strong>{' '}
+              <Trans>· đã chờ</Trans> {since(t.lastReopenedAt)}
+              <Trans>. Lý do nằm cuối phần trao đổi.</Trans> {resolveHint()}
             </>
           }
         />
@@ -106,12 +113,12 @@ export const TicketActionBanner: React.FC<TicketActionBannerProps> = ({
         <Banner
           tone="warning"
           icon={<MessageCircleReply className="h-5 w-5" aria-hidden />}
-          title="Khách vừa trả lời, đang chờ bạn"
+          title={tr`Khách vừa trả lời, đang chờ bạn`}
           sub={
             <>
-              Tin cuối của khách lúc{' '}
-              <strong className="tabular-nums text-ink">{formatTime(t.lastMessageAt)}</strong> · đã
-              chờ {since(t.lastMessageAt)}. {RESOLVE_HINT}
+              <Trans>Tin cuối của khách lúc</Trans>{' '}
+              <strong className="tabular-nums text-ink">{formatTime(t.lastMessageAt)}</strong>{' '}
+              <Trans>· đã chờ</Trans> {since(t.lastMessageAt)}. {resolveHint()}
             </>
           }
         />
@@ -120,16 +127,18 @@ export const TicketActionBanner: React.FC<TicketActionBannerProps> = ({
     return (
       <Banner
         icon={<Wrench className="h-5 w-5" aria-hidden />}
-        title="Đang xử lý"
+        title={tr`Đang xử lý`}
         sub={
           t.lastMessageBy === 'ADMIN' ? (
             <>
-              Bạn trả lời lúc{' '}
-              <strong className="tabular-nums text-ink">{formatTime(t.lastMessageAt)}</strong>,
-              khách chưa phản hồi. {RESOLVE_HINT}
+              <Trans>Bạn trả lời lúc</Trans>{' '}
+              <strong className="tabular-nums text-ink">{formatTime(t.lastMessageAt)}</strong>
+              <Trans>, khách chưa phản hồi.</Trans> {resolveHint()}
             </>
           ) : (
-            <>Chưa có trao đổi nào. {RESOLVE_HINT}</>
+            <>
+              <Trans>Chưa có trao đổi nào.</Trans> {resolveHint()}
+            </>
           )
         }
       />
@@ -141,26 +150,26 @@ export const TicketActionBanner: React.FC<TicketActionBannerProps> = ({
     return (
       <Banner
         icon={<Hand className="h-5 w-5" aria-hidden />}
-        title="Đang chờ khách xác nhận"
+        title={tr`Đang chờ khách xác nhận`}
         sub={
           t.autoCloseAt ? (
             <>
-              Tự đóng lúc{' '}
+              <Trans>Tự đóng lúc</Trans>{' '}
               <strong className="tabular-nums text-ink">{formatDateTime(t.autoCloseAt)}</strong>
-              {left !== null && left > 0 ? ` (còn ${formatDuration(left)})` : ''} nếu khách không
-              phản hồi. Cần sửa thêm thì mở lại xử lý.
+              {left !== null && left > 0 ? tr` (còn ${formatDuration(left)})` : ''}{' '}
+              <Trans>nếu khách không phản hồi. Cần sửa thêm thì mở lại xử lý.</Trans>
             </>
           ) : (
-            'Khách xác nhận thì yêu cầu đóng. Cần sửa thêm thì mở lại xử lý.'
+            tr`Khách xác nhận thì yêu cầu đóng. Cần sửa thêm thì mở lại xử lý.`
           )
         }
         right={
           <div className="flex shrink-0 flex-wrap gap-2">
             <Button variant="secondary" size="sm" onClick={onReopen} disabled={pending}>
-              Mở lại xử lý
+              <Trans>Mở lại xử lý</Trans>
             </Button>
             <Button variant="secondary" size="sm" onClick={onClose} disabled={pending}>
-              Đóng yêu cầu
+              <Trans>Đóng yêu cầu</Trans>
             </Button>
           </div>
         }
@@ -173,15 +182,15 @@ export const TicketActionBanner: React.FC<TicketActionBannerProps> = ({
     <Banner
       tone="muted"
       icon={<Lock className="h-5 w-5" aria-hidden />}
-      title="Yêu cầu đã đóng"
+      title={tr`Yêu cầu đã đóng`}
       sub={
         t.closeReason === 'MEMBER_ACCEPTED' ? (
           <>
-            Khách xác nhận lúc {closedAt}
+            <Trans>Khách xác nhận lúc</Trans> {closedAt}
             {t.rating ? (
               <>
                 {' '}
-                · đánh giá{' '}
+                <Trans>· đánh giá</Trans>{' '}
                 <span className="inline-flex items-center gap-0.5 font-bold text-ink">
                   <Star className="h-3 w-3 fill-amber-400 text-amber-400" aria-hidden />
                   {t.rating}/5
@@ -191,9 +200,13 @@ export const TicketActionBanner: React.FC<TicketActionBannerProps> = ({
             {t.ratingComment ? <> · “{t.ratingComment}”</> : null}
           </>
         ) : t.closeReason === 'AUTO' ? (
-          <>Tự đóng lúc {closedAt} vì khách không phản hồi sau 72 giờ.</>
+          <>
+            <Trans>Tự đóng lúc</Trans> {closedAt} <Trans>vì khách không phản hồi sau 72 giờ.</Trans>
+          </>
         ) : (
-          <>Bạn đã đóng lúc {closedAt}.</>
+          <>
+            <Trans>Bạn đã đóng lúc</Trans> {closedAt}.
+          </>
         )
       }
     />

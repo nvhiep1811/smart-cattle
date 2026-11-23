@@ -64,7 +64,7 @@ public class UpgradeCheckoutService {
         var quote = frozen.view();
         var previous = active.getFirst();
         var order = new SubscriptionOrderDto(id,farm,quote.planVersion(),Operation.UPGRADE,frozen.offer(),previous.id(),
-                previous.expiresAt(),"PREPARED",now(),quote.paymentDeadline(),PolicyState.EXPLICIT,frozen.policy(),quote.cashDueVnd(),quoteId);
+                previous.expiresAt(),"PREPARED",now(),quote.paymentDeadline(),PolicyState.EXPLICIT,frozen.policy(),quote.cashDueVnd(),quoteId,null);
         orders.insert(order,actor,"cash-upgrade:"+quoteId,frozen.policy());
         checkouts.bind(farm,quoteId,id,quote.cashDueVnd());
         access.lock(farm);

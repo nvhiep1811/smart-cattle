@@ -24,6 +24,12 @@ final class WorkerInvitationTokens {
         for (int i = 0; i < 8; i++) value.append(ALPHABET.charAt(RANDOM.nextInt(ALPHABET.length())));
         return value.toString();
     }
+    /** 12 characters (60 bits) for an owner-handed password reset code, shown as XXXX-XXXX-XXXX. */
+    static String resetCode() {
+        StringBuilder value = new StringBuilder(12);
+        for (int i = 0; i < 12; i++) value.append(ALPHABET.charAt(RANDOM.nextInt(ALPHABET.length())));
+        return value.toString();
+    }
     static String normalizeCode(String raw) {
         String value = raw == null ? "" : raw.replaceAll("[\\s-]", "").toUpperCase(Locale.ROOT);
         if (!value.matches("[" + ALPHABET + "]{8}")) throw new AppException(ErrorCode.INVALID_INPUT, "Invalid invitation code");

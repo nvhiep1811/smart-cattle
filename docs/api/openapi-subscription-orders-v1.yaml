@@ -142,6 +142,31 @@ paths:
         '409': {description: Order has no active provider identity or observation does not match}
         '429': {$ref: './openapi-core-v1.yaml#/components/responses/TooManyRequests'}
         '503': {description: PayOS reconciliation is disabled or unavailable}
+  /farms/{farmId}/subscription/orders/{orderId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/Farm'
+      - $ref: '#/components/parameters/Selector'
+      - in: path
+        name: orderId
+        required: true
+        schema: {type: string, format: uuid}
+    post:
+      operationId: cancelSubscriptionOrder
+      summary: Cancel an open order the owner no longer wants to pay
+      description: |
+        FARM_OWNER access is required. A never-dispatched order ends at once (status EXPIRED). A dispatched order
+        asks PayOS to cancel its link outside the database transaction, then a signed PayOS GET decides: the order
+        ends (checkoutResolvedAt is set and the farm may order again) only when nothing was paid. A payment that
+        arrived meanwhile is recorded and settled as usual, never dropped. Ended orders replay without effect.
+      responses:
+        '200': {$ref: '#/components/responses/Order'}
+        '400': {description: Invalid UUID or mismatched farm selector}
+        '401': {description: Authentication required}
+        '403': {description: Active farm owner access required}
+        '404': {description: Order not found within the authorized farm}
+        '409': {description: Payment already received, or the link is still being created or reconciled}
+        '429': {$ref: './openapi-core-v1.yaml#/components/responses/TooManyRequests'}
+        '503': {description: The order has a PayOS link but PayOS is disabled}
 components:
   securitySchemes:
     bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
@@ -210,6 +235,10 @@ components:
         policySnapshot:
           $ref: './openapi-subscription-entitlements-v1.yaml#/components/schemas/NullableSnapshot'
           description: Immutable purchased policy, independent of offer marketing metadata; null for legacy/unconfigured history, never implicit unlimited
+        checkoutResolvedAt:
+          type: [string, 'null']
+          format: date-time
+          description: Set once PayOS confirmed the link ended unpaid (cancelled, expired or failed); the order no longer blocks a new one.
         operation: {type: string, enum: [PURCHASE, RENEW, CHANGE, UPGRADE]}
         offer:
           type: object

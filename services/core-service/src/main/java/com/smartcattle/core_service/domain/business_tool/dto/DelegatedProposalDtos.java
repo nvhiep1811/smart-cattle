@@ -1,8 +1,6 @@
 package com.smartcattle.core_service.domain.business_tool.dto;
 
-import com.smartcattle.core_service.domain.business_tool.api.ProposalDrafts;
 
-import com.smartcattle.core_service.domain.business_tool.proposal.ProposalRepository;
 
 import com.smartcattle.core_service.domain.business_tool.api.BusinessActionCommand;
 import com.smartcattle.core_service.domain.business_tool.api.ProposalDrafts.Kind;

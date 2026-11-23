@@ -1,0 +1,343 @@
+import * as Crypto from 'expo-crypto';
+import { libraryAllowed } from '../utils/livePhotos';
+import * as ImagePicker from 'expo-image-picker';
+import { Camera, Image as ImageIcon, MapPin, Trash2 } from 'lucide-react-native';
+import { useState } from 'react';
+import { Alert, Platform } from 'react-native';
+import { ApiError } from '@/api/errors';
+import type { Photo } from '@/api/scan.api';
+import { preparePhoto } from '@/features/scan';
+import { unreadable } from './SkinPile';
+import { PinSheet, type SidePicture } from './PinSheet';
+import { SkinSetCamera } from './SkinSetCamera';
+import { SkinSetGroup } from './SkinSetGroup';
+import { ShotView, type ShotAction } from './ShotView';
+import {
+  SIDE_LABEL,
+  addCloseUp,
+  suspected,
+  dropCloseUp,
+  photographed,
+  pinCloseUp,
+  putSide,
+  sideShot,
+  updateCloseUp,
+  updateSide,
+  type CloseShot,
+  type Pin,
+  type Side,
+  type SideShot,
+  type SkinSetDraft,
+} from '../utils/skinSet';
+
+/** Photos of a cow are taken live; the library only stands in on the web test build (no camera there). */
+const LIBRARY = libraryAllowed(Platform.OS, process.env.EXPO_PUBLIC_TEST_PHOTOS);
+
+/** react-native-web's Alert.alert shows nothing, so the web build says it with the browser. */
+const tell = (title: string, message: string) =>
+  Platform.OS === 'web' ? window.alert(`${title}\n${message}`) : Alert.alert(title, message);
+
+/** How a form keeps its set on the server: its sides, its close-ups (read by the AI), and taking them off. */
+export type SkinSetPort = {
+  side: (side: Side, photo: Photo, key: string) => Promise<{ id: string }>;
+  /** Before a side is taken again (the server holds one photo a side); none when the one before may stay until sent. */
+  dropSide?: (shot: SideShot) => Promise<void>;
+  closeUp: (
+    photo: Photo,
+    key: string,
+  ) => Promise<{ id: string; label: 'LSD' | 'HEALTHY' | null; confidence: number | null }>;
+  /** Where on the cow a close-up the AI suspects was taken (intake keeps it on the server; readings send it with them). */
+  place: (shot: CloseShot, side: Side, pin: Pin) => Promise<void>;
+  dropCloseUp: (shot: CloseShot) => Promise<void>;
+};
+
+/** What a photo is taken for: a side, or a close-up (in place of one taken before, when taken again). */
+type Target = { kind: 'side'; side: Side } | { kind: 'close'; replace?: CloseShot };
+type Asked = Target | null;
+/** The photo looked at whole. */
+type Viewing = { kind: 'side'; side: Side } | { kind: 'close'; key: string } | null;
+
+/** iOS shows one modal at a time: the next opens once the one closing is gone. */
+const AFTER_CLOSE_MS = 400;
+
+/**
+ * BỘ ẢNH DA with what it takes: a tap on an empty side opens the camera for that side; a tap on an empty close-up opens
+ * the camera close (the AI photo), which goes up at once. A tap on a photo taken shows it whole (ShotView), to take it
+ * again or pick another, and for a close-up to place it again or take it off; once the set can no longer change it is
+ * only looked at. When the AI suspects LSD, where on the cow it was taken is asked
+ * (PinSheet: one of the four side photos, a spot on it); one it reads healthy is a sign of health and is not placed.
+ * Photos are shrunk to 1600 px; the form reads the set (skinSet.ts) to send it.
+ */
+export function SkinSetCapture({
+  set,
+  onChange,
+  port,
+  pictureOf,
+  uriOf,
+  disabled = false,
+}: {
+  set: SkinSetDraft;
+  onChange: (change: (d: SkinSetDraft) => SkinSetDraft) => void;
+  port: SkinSetPort;
+  /** The photo of a side, shown whole for pinning. */
+  pictureOf: (shot: SideShot) => SidePicture | null;
+  uriOf: (shot: SideShot | CloseShot) => string | null;
+  disabled?: boolean;
+}) {
+  const [asked, setAsked] = useState<Asked>(null);
+  const [viewing, setViewing] = useState<Viewing>(null);
+  // Placing a close-up the AI suspects: just read, or placed again.
+  const [pinning, setPinning] = useState<{
+    key: string;
+    start: { side: Side; pin: Pin } | null;
+    photo: Photo;
+  } | null>(null);
+
+  /** A photo the phone cannot read (a broken or unsupported file) is said so, rather than nothing happening. */
+  const readable = async (raw: Photo) => {
+    try {
+      return await preparePhoto(raw);
+    } catch {
+      tell('Không đọc được ảnh này', 'Chọn ảnh JPG hoặc PNG khác, hoặc chụp lại.');
+      return null;
+    }
+  };
+
+  const sendSide = async (side: Side, raw: Photo) => {
+    const photo = await readable(raw);
+    if (!photo) return;
+    const before = sideShot(set, side);
+    onChange((d) => putSide(d, { side, photo, state: 'wait', id: null }));
+    try {
+      if (before?.id && port.dropSide) await port.dropSide(before);
+      const kept = await port.side(side, photo, Crypto.randomUUID());
+      onChange((d) => updateSide(d, side, { state: 'done', id: kept.id }));
+    } catch {
+      onChange((d) => updateSide(d, side, { state: 'error' }));
+    }
+  };
+
+  const sendClose = async (raw: Photo, replace?: CloseShot) => {
+    const photo = await readable(raw);
+    if (!photo) return;
+    // Taken again: the one before goes first (a cow has two close-ups), or nothing changes.
+    if (replace) {
+      try {
+        await port.dropCloseUp(replace);
+      } catch {
+        Alert.alert('Chưa bỏ được ảnh cũ', 'Kiểm tra mạng rồi chụp lại.');
+        return;
+      }
+      onChange((d) => dropCloseUp(d, replace.key));
+    }
+    const key = Crypto.randomUUID();
+    onChange((d) => addCloseUp(d, { key, side: null, pin: null, photo, state: 'wait', id: null }));
+    try {
+      const read = await port.closeUp(photo, key);
+      onChange((d) =>
+        updateCloseUp(d, key, {
+          state: 'done',
+          id: read.id,
+          label: read.label,
+          confidence: read.confidence,
+        }),
+      );
+      // The AI suspects it: where on the cow is asked at once.
+      if (read.label === 'LSD') setPinning({ key, start: null, photo });
+    } catch (e) {
+      const out = e instanceof ApiError ? unreadable(e.status, e.code) : null;
+      onChange((d) => updateCloseUp(d, key, { state: out ? 'done' : 'error', out }));
+    }
+  };
+
+  const take = (target: Target, photo: Photo) => {
+    if (target.kind === 'side') void sendSide(target.side, photo);
+    else void sendClose(photo, target.replace);
+  };
+
+  const shot = (photo: Photo) => {
+    const now = asked;
+    setAsked(null);
+    if (now) take(now, photo);
+  };
+
+  /** The library, over the camera when it is open (cancelled, the camera is still there). */
+  const library = async (target: Target) => {
+    let res: ImagePicker.ImagePickerResult;
+    try {
+      res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
+    } catch {
+      tell('Không đọc được ảnh này', 'Chọn ảnh JPG hoặc PNG khác, hoặc chụp lại.');
+      return;
+    }
+    const a = res.canceled ? null : res.assets[0];
+    if (!a) return;
+    setAsked(null);
+    take(target, { uri: a.uri, width: a.width, height: a.height });
+  };
+
+  /** A side carrying a close-up keeps its photo: the close-up is placed on it. */
+  const sideHeld = (side: Side) => {
+    if (!set.closeUps.some((c) => c.side === side)) return false;
+    Alert.alert(
+      `Mặt ${SIDE_LABEL[side].toLowerCase()} đang có ảnh cận`,
+      'Bỏ ảnh cận trên mặt này trước rồi chụp lại.',
+    );
+    return true;
+  };
+
+  /** Leaves the photo looked at, then does what was asked (a camera, the library, the pin sheet). */
+  const thenClose = (next: () => void) => {
+    setViewing(null);
+    setTimeout(next, AFTER_CLOSE_MS);
+  };
+
+  const onSide = (side: Side) => {
+    if (sideShot(set, side)) setViewing({ kind: 'side', side });
+    else setAsked({ kind: 'side', side });
+  };
+
+  const place = (c: CloseShot) =>
+    setPinning({
+      key: c.key,
+      start: c.side && c.pin ? { side: c.side, pin: c.pin } : null,
+      photo: c.photo,
+    });
+
+  const onCloseUp = (c: CloseShot) => {
+    // A suspect not placed yet: where it is, first.
+    if (!disabled && suspected(c) && !c.pin) return place(c);
+    setViewing({ kind: 'close', key: c.key });
+  };
+
+  const remove = (c: CloseShot) =>
+    void port
+      .dropCloseUp(c)
+      .catch(() => undefined)
+      .then(() => onChange((d) => dropCloseUp(d, c.key)));
+
+  // The photo looked at, and what may be done with it while the set can still change.
+  const seenSide = viewing?.kind === 'side' ? sideShot(set, viewing.side) : null;
+  const seenClose =
+    viewing?.kind === 'close' ? (set.closeUps.find((c) => c.key === viewing.key) ?? null) : null;
+  const again = (target: Target): ShotAction[] => [
+    { label: 'Chụp lại', icon: Camera, onPress: () => thenClose(() => setAsked(target)) },
+    ...(LIBRARY
+      ? [
+          {
+            label: 'Chọn ảnh khác',
+            icon: ImageIcon,
+            onPress: () => thenClose(() => void library(target)),
+          },
+        ]
+      : []),
+  ];
+  const actions: ShotAction[] = disabled
+    ? []
+    : seenSide
+      ? again({ kind: 'side', side: seenSide.side }).map((a) => ({
+          ...a,
+          onPress: () => {
+            if (!sideHeld(seenSide.side)) a.onPress();
+          },
+        }))
+      : seenClose
+        ? [
+            ...again({ kind: 'close', replace: seenClose }),
+            ...(suspected(seenClose)
+              ? [
+                  {
+                    label: 'Đổi vị trí',
+                    icon: MapPin,
+                    onPress: () => thenClose(() => place(seenClose)),
+                  },
+                ]
+              : []),
+            {
+              label: 'Bỏ ảnh',
+              icon: Trash2,
+              danger: true,
+              onPress: () => thenClose(() => remove(seenClose)),
+            },
+          ]
+        : [];
+  const closeIndex = seenClose ? set.closeUps.findIndex((c) => c.key === seenClose.key) + 1 : 0;
+
+  const sides = photographed(set);
+  return (
+    <>
+      <ShotView
+        open={viewing != null && (seenSide != null || seenClose != null)}
+        title={
+          seenSide
+            ? `Mặt ${SIDE_LABEL[seenSide.side].toLowerCase()}`
+            : `Ảnh AI cận da ${closeIndex}`
+        }
+        uri={seenSide ? uriOf(seenSide) : seenClose ? uriOf(seenClose) : null}
+        verdict={
+          seenClose?.label
+            ? {
+                text: `${seenClose.label === 'LSD' ? 'Nghi LSD' : 'Khoẻ'} ${Math.round(seenClose.confidence ?? 0)}%`,
+                bad: seenClose.label === 'LSD',
+              }
+            : null
+        }
+        note={
+          seenClose
+            ? (seenClose.out ??
+              (suspected(seenClose)
+                ? seenClose.side
+                  ? `Ở mặt ${SIDE_LABEL[seenClose.side].toLowerCase()}`
+                  : 'Chưa chọn vị trí'
+                : seenClose.label === 'HEALTHY'
+                  ? 'Tín hiệu khoẻ'
+                  : null))
+            : null
+        }
+        actions={actions}
+        onClose={() => setViewing(null)}
+      />
+      <SkinSetGroup
+        set={set}
+        uriOf={uriOf}
+        disabled={disabled}
+        onSide={onSide}
+        onCloseUp={onCloseUp}
+        onNewCloseUp={() => setAsked({ kind: 'close' })}
+      />
+      <PinSheet
+        open={pinning != null}
+        sides={sides}
+        pictureOf={(s) => {
+          const shotOf = sideShot(set, s);
+          return shotOf ? pictureOf(shotOf) : null;
+        }}
+        start={pinning?.start ?? null}
+        closeUp={pinning?.photo.uri ?? null}
+        action="Lưu vị trí"
+        onClose={() => setPinning(null)}
+        onDone={(side, pin) => {
+          const now = pinning;
+          setPinning(null);
+          const c = now ? set.closeUps.find((x) => x.key === now.key) : null;
+          if (!c) return;
+          void port
+            .place(c, side, pin)
+            .then(() => onChange((d) => pinCloseUp(d, c.key, side, pin)))
+            .catch(() => Alert.alert('Chưa lưu được vị trí', 'Kiểm tra mạng rồi chọn lại.'));
+        }}
+      />
+      <SkinSetCamera
+        open={asked != null}
+        kind={asked?.kind ?? 'side'}
+        title={
+          asked?.kind === 'side' ? `Mặt ${SIDE_LABEL[asked.side].toLowerCase()}` : 'Ảnh AI cận da'
+        }
+        hint={asked?.kind === 'side' ? 'Cả con bò trong khung' : 'Chụp gần vùng da cần soi, rõ nét'}
+        onShot={shot}
+        onLibrary={LIBRARY ? () => asked && void library(asked) : undefined}
+        onClose={() => setAsked(null)}
+      />
+    </>
+  );
+}

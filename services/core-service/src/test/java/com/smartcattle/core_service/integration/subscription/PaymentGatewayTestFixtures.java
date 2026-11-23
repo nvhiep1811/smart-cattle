@@ -7,6 +7,7 @@ import com.smartcattle.core_service.domain.subscription.dto.PaymentProviderDtos.
 import com.smartcattle.core_service.domain.subscription.gateway.PaymentGateway;
 import com.smartcattle.core_service.domain.subscription.gateway.PaymentGatewayRegistry;
 import com.smartcattle.core_service.integration.payment.PayOsPaymentEvidence;
+import com.smartcattle.core_service.integration.payment.PayOsPaymentGateway;
 import java.util.List;
 import java.util.function.BiFunction;
 import java.util.function.Function;
@@ -31,6 +32,9 @@ final class PaymentGatewayTestFixtures {
             @Override public Observation lookup(long code, long amount) { return query.apply(code, amount); }
             @Override public VerifiedPaymentEvent recoveredEvidence(Observation observation) {
                 return PayOsPaymentEvidence.recovered(observation);
+            }
+            @Override public PaymentLink recoveredLink(Observation observation) {
+                return PayOsPaymentGateway.checkoutOf(observation);
             }
         };
         return new PaymentGatewayRegistry(List.of(gateway), channel);

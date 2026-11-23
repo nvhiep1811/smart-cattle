@@ -130,6 +130,42 @@ paths:
         '403': {description: SUPER_ADMIN required}
         '404': {description: Service plan not found}
         '409': {description: Stale version, protected plan or incomplete publication configuration}
+  /admin/service-plans/{id}/name:
+    patch:
+      operationId: renameServicePlan
+      summary: Rename a service plan
+      description: |
+        Requires SUPER_ADMIN and an expectedVersion. Changes the display name only, on any plan: published, sold,
+        disabled or default. Price, period, code and limits are untouched; orders and paid subscriptions keep their own
+        snapshot of the offer. A rename increments version and writes a RENAME audit record; the current name is an
+        idempotent no-op.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RenamePlan'}
+      responses:
+        '200':
+          description: Renamed or already named so
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data: {$ref: '#/components/schemas/AdminPlan'}
+        '400': {description: Missing version, blank or too long name}
+        '401': {description: Missing or invalid authentication}
+        '403': {description: SUPER_ADMIN required}
+        '404': {description: Service plan not found}
+        '409': {description: Stale version}
 components:
   securitySchemes:
     bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
@@ -171,6 +207,12 @@ components:
       properties:
         expectedVersion: {type: integer, format: int64, minimum: 0}
         status: {type: string, enum: [ACTIVE, DISABLED]}
+    RenamePlan:
+      type: object
+      required: [expectedVersion, name]
+      properties:
+        expectedVersion: {type: integer, format: int64, minimum: 0}
+        name: {type: string, minLength: 1, maxLength: 150}
     AdminPlan:
       type: object
       required: [plan, status, version, policyState, policyRevision, policy, purchasable]

@@ -14,6 +14,7 @@ import com.smartcattle.core_service.domain.reporting.dto.BarnSlotDtos.SlotCattle
 import com.smartcattle.core_service.domain.reporting.dto.CattleTwinDtos.Feed;
 import com.smartcattle.core_service.domain.reporting.repository.CattleTwinRepository;
 import com.smartcattle.core_service.domain.reporting.repository.CattleTwinRepository.Base;
+import com.smartcattle.core_service.domain.reporting.repository.CowWatchRepository;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -33,8 +34,13 @@ class CattleTwinServiceTest {
     private final UUID farm = UUID.randomUUID(), cow = UUID.randomUUID(), barn = UUID.randomUUID();
     private final CattleTwinRepository repo = mock(CattleTwinRepository.class);
     private final BarnSlotReadService barns = mock(BarnSlotReadService.class);
-    private final CattleTwinService service = new CattleTwinService(mock(FarmCommandGuard.class), repo, barns,
+    private final CowWatchRepository watches = mock(CowWatchRepository.class);
+    private final CattleTwinService service = new CattleTwinService(mock(FarmCommandGuard.class), repo, watches, barns,
             new OperationsClock(Clock.fixed(Instant.parse("2026-09-30T05:00:00Z"), ZoneId.of("Asia/Ho_Chi_Minh"))));
+
+    {
+        when(watches.cow(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any())).thenReturn(CowWatchRepository.Watch.NONE);
+    }
 
     @ParameterizedTest
     @CsvSource({"2026-01-01,12,20", "2026-05-31,3,7", "2026-09-30,8,8", "2026-08-31,0,0"})
@@ -108,8 +114,8 @@ class CattleTwinServiceTest {
         when(repo.base(farm, cow)).thenReturn(Optional.of(base(null, 12, TODAY, barn)));
         HealthIndex index = HealthIndexRules.index(null, null, null, null, null);
         when(barns.slots(farm, barn)).thenReturn(new BarnSlots(barn, "A", BarnStatus.ACTIVE, 10, 2, null,
-                List.of(new SlotCattle(cow, "A-01", "Brahman", Sex.MALE, 1, null, null, null, index),
-                        new SlotCattle(UUID.randomUUID(), "A-02", "Brahman", Sex.MALE, 2, null, null, null, index))));
+                List.of(new SlotCattle(cow, "A-01", "Brahman", Sex.MALE, 1, null, null, null, index, null, null, List.of(), List.of(), null),
+                        new SlotCattle(UUID.randomUUID(), "A-02", "Brahman", Sex.MALE, 2, null, null, null, index, null, null, List.of(), List.of(), null)), 0));
         when(repo.barnFeed(farm, barn, LocalDate.of(2026, 9, 24), TODAY)).thenReturn(totals);
         return service.twin(farm, cow).feed();
     }

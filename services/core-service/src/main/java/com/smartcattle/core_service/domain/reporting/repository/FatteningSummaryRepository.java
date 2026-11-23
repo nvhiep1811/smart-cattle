@@ -2,7 +2,9 @@ package com.smartcattle.core_service.domain.reporting.repository;
 
 import com.smartcattle.core_service.domain.operations.fcr.FcrPolicy;
 import com.smartcattle.core_service.domain.operations.shared.OperationsNotFoundException;
+import com.smartcattle.core_service.domain.reporting.dto.FatteningSummaryDtos.FcrBasis;
 import com.smartcattle.core_service.domain.reporting.dto.FatteningSummaryDtos.FcrSection;
+import com.smartcattle.core_service.domain.reporting.dto.FatteningSummaryDtos.MissingWeight;
 import com.smartcattle.core_service.domain.reporting.dto.FatteningSummaryDtos.FeedingSection;
 import com.smartcattle.core_service.domain.reporting.dto.FatteningSummaryDtos.FinancialSection;
 import com.smartcattle.core_service.domain.reporting.dto.FatteningSummaryDtos.HealthSection;
@@ -82,7 +84,26 @@ public class FatteningSummaryRepository {
                 fcrSection,
                 feeding,
                 health,
-                financialSection);
+                financialSection,
+                basis(fcrResult));
+    }
+
+    private static FcrBasis basis(FcrPolicy.Result result) {
+        var b = result.boundaries();
+        var missing = b.stream()
+                .<MissingWeight>mapMulti((w, out) -> {
+                    if (w.fromKg() == null) out.accept(new MissingWeight(w.cattleId(), "FROM"));
+                    if (w.toKg() == null) out.accept(new MissingWeight(w.cattleId(), "TO"));
+                })
+                .toList();
+        return new FcrBasis(
+                b.size(),
+                b.stream().filter(FcrPolicy.WeightBoundary::joined).count(),
+                b.stream().filter(w -> w.exit() == FcrPolicy.Exit.SOLD).count(),
+                b.stream().filter(w -> w.exit() == FcrPolicy.Exit.EXITED).count(),
+                b.stream().filter(w -> w.exit() == FcrPolicy.Exit.MOVED).count(),
+                b.stream().filter(w -> w.exit() == FcrPolicy.Exit.EXITED && !w.weighedAtExit()).count(),
+                missing);
     }
 
     private HerdScope queryHerdScope(UUID farm, UUID batchId, Timestamp start, Timestamp end) {

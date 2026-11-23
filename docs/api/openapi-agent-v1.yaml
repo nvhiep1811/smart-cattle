@@ -850,6 +850,12 @@ components:
         suggestedAction:
           $ref: '#/components/schemas/SuggestedAction'
           description: Present only on eligible READ assistant replies when includeActionSuggestion=true was requested and the caller currently holds permission for the suggested tool; omitted otherwise.
+        answered:
+          type: boolean
+          description: >-
+            True on a READ reply whose content answers the user's question in their words, written by the model from
+            the returned data's values only (each value placed by the server from the data, no digit of the model's own);
+            show it above the data. Omitted when content is the server's generic summary.
         createdAt: {type: string, format: date-time}
     AgentAdviceFact:
       type: object

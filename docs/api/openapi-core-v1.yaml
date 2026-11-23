@@ -234,6 +234,8 @@ paths:
     $ref: './openapi-subscription-orders-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1orders~1{orderId}~1reconcile'
   /farms/{farmId}/subscription/orders/{orderId}/payment-resolution:
     $ref: './openapi-paid-upgrade-resolution-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1orders~1{orderId}~1payment-resolution'
+  /farms/{farmId}/subscription/orders/{orderId}/cancel:
+    $ref: './openapi-subscription-orders-v1.yaml#/paths/~1farms~1{farmId}~1subscription~1orders~1{orderId}~1cancel'
   /webhooks/payos:
     $ref: './openapi-payos-v1.yaml#/paths/~1webhooks~1payos'
   /admin/payments/recovery:
@@ -258,6 +260,8 @@ paths:
     $ref: './openapi-service-plan-admin-v1.yaml#/paths/~1admin~1service-plans~1{id}'
   /admin/service-plans/{id}/status:
     $ref: './openapi-service-plan-admin-v1.yaml#/paths/~1admin~1service-plans~1{id}~1status'
+  /admin/service-plans/{id}/name:
+    $ref: './openapi-service-plan-admin-v1.yaml#/paths/~1admin~1service-plans~1{id}~1name'
   /admin/service-plans/{id}/policy:
     $ref: './openapi-subscription-entitlements-v1.yaml#/paths/~1admin~1service-plans~1{id}~1policy'
   /admin/subscription/observation:
@@ -312,6 +316,8 @@ paths:
     $ref: './openapi-sale-plans-v1.yaml#/paths/~1sale-plans~1{id}~1items'
   /sale-plans/{id}/cancel:
     $ref: './openapi-sale-plans-v1.yaml#/paths/~1sale-plans~1{id}~1cancel'
+  /sale-plans/{id}/weigh-task:
+    $ref: './openapi-sale-plans-v1.yaml#/paths/~1sale-plans~1{id}~1weigh-task'
   /sale-transactions/preview:
     $ref: './openapi-sale-transactions-v1.yaml#/paths/~1sale-transactions~1preview'
   /sale-transactions/confirm:
@@ -428,6 +434,34 @@ paths:
     $ref: './openapi-fcr-v1.json#/paths/~1production-batches~1{batchId}~1feed-completeness-confirmations'
   /production-batches/{batchId}/fcr:
     $ref: './openapi-fcr-v1.json#/paths/~1production-batches~1{batchId}~1fcr'
+  /care-templates:
+    $ref: './openapi-care-templates-v1.yaml#/paths/~1care-templates'
+  /care-templates/{id}:
+    $ref: './openapi-care-templates-v1.yaml#/paths/~1care-templates~1{id}'
+  /care-plans:
+    $ref: './openapi-care-templates-v1.yaml#/paths/~1care-plans'
+  /production-batches/{id}/care-plan:
+    $ref: './openapi-care-templates-v1.yaml#/paths/~1production-batches~1{id}~1care-plan'
+  /production-batches/{id}/care-plan/check:
+    $ref: './openapi-care-templates-v1.yaml#/paths/~1production-batches~1{id}~1care-plan~1check'
+  /care-plans/day:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1care-plans~1day'
+  /care-plans/day/assign:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1care-plans~1day~1assign'
+  /task-types:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1task-types'
+  /work-task-specs:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1work-task-specs'
+  /work-tasks/pending-moves:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1work-tasks~1pending-moves'
+  /work-tasks/{id}/spec:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1work-tasks~1{id}~1spec'
+  /work-tasks/{id}/evidence:
+    $ref: './openapi-task-acceptance-v1.yaml#/paths/~1work-tasks~1{id}~1evidence'
+  /inventory:
+    $ref: './openapi-inventory-v1.yaml#/paths/~1inventory'
+  /inventory/movements:
+    $ref: './openapi-inventory-v1.yaml#/paths/~1inventory~1movements'
   /production-batches/{batchId}/fattening:
     $ref: './openapi-farm-reports-v1.yaml#/paths/~1production-batches~1{batchId}~1fattening'
   /stock-items/activate:
@@ -761,10 +795,11 @@ paths:
       operationId: updateCurrentUser
       summary: Update the authenticated user's personal profile (UC24)
       description: >-
-        Updates only displayName. No X-Farm-Id is required. All authenticated roles
+        Updates displayName and/or locale (at least one). No X-Farm-Id is required. All authenticated roles
         can update their own profile. Username, email, password, privileges and
         memberships are not editable here; unknown fields are rejected.
         Names are trimmed and must contain 1–150 characters without control characters.
+        locale is the language the apps and the emails sent to this person use.
       requestBody:
         required: true
         content:
@@ -772,13 +807,16 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [displayName]
+              minProperties: 1
               properties:
                 displayName:
                   type: string
                   minLength: 1
                   maxLength: 150
                   example: Nguyễn Văn An
+                locale:
+                  type: string
+                  enum: [vi, en]
       responses:
         '200':
           description: Profile updated (code USER_PROFILE_UPDATED)
@@ -833,7 +871,10 @@ paths:
       operationId: resetPassword
       security: []
       summary: Reset a password
-      description: A successful reset invalidates existing sessions; client must log in again.
+      description: >-
+        A successful reset invalidates existing sessions; client must log in again. resetToken is either the token
+        from the emailed link or a worker reset code an owner issued (XXXX-XXXX-XXXX; dashes, spaces and case are
+        ignored). Rate limited to 10 attempts per 15 minutes per client (429).
       requestBody:
         required: true
         content:
@@ -1325,6 +1366,27 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
+    delete:
+      tags: [Barns]
+      operationId: deleteBarn
+      summary: Delete a barn created by mistake (owner only)
+      description: >-
+        Only a barn nothing has ever referenced: no cattle (any status), movements, feeding/care/vaccination
+        schedules or records, feed logs, expenses, field requests or worker assignments. Otherwise 409; set
+        status INACTIVE to pause it instead. Returns the barn as it was and appends a BARN DELETE sync tombstone.
+      responses:
+        '200':
+          description: Barn deleted; the body is the barn as it was
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BarnEnvelope'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /production-batches:
     get:
       tags: [ProductionBatches]
@@ -1366,6 +1428,8 @@ paths:
           $ref: '#/components/responses/InvalidInput'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /production-batches/{productionBatchId}:
     parameters:
       - $ref: '#/components/parameters/FarmContext'
@@ -1403,10 +1467,89 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProductionBatchEnvelope'
+        '400':
+          $ref: '#/components/responses/InvalidInput'
         '403':
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
+  /cattle/{id}/log:
+    parameters:
+      - $ref: '#/components/parameters/FarmContext'
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [Cattle]
+      operationId: getCattleLog
+      summary: A cow's history, newest first (owner only)
+      description: >-
+        Every weighing, temperature, report, case decision, treatment, vaccine (its own, its lot's and catch-up), move,
+        lot in and out, sale or exit, with who recorded it; at most 500 lines.
+      responses:
+        '200':
+          description: The cow's history
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {type: array, items: {$ref: '#/components/schemas/HistoryEvent'}}}
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /production-batches/{id}/log:
+    parameters:
+      - $ref: '#/components/parameters/FarmContext'
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [ProductionBatches]
+      operationId: getLotLog
+      summary: A lot's history, newest first (owner only)
+      description: >-
+        Its cows coming in (by day), weighing days (heads and mean weight), reports and case decisions of its cows,
+        its vaccines, moves, sales (heads, price a kg, mean weight) and exits, while each cow was in the lot.
+      responses:
+        '200':
+          description: The lot's history
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {type: array, items: {$ref: '#/components/schemas/HistoryEvent'}}}
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /production-batches/{productionBatchId}/economics:
+    parameters:
+      - $ref: '#/components/parameters/FarmContext'
+      - name: productionBatchId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    get:
+      tags: [ProductionBatches]
+      operationId: getLotEconomics
+      summary: A lot's numbers cow by cow for its profit (owner only)
+      description: >-
+        Each cow from the day it joined the lot to the day it left it (sold, exited, moved) or today: its purchase,
+        weighings and own daily gain (intake weight included), its own expenses (purchase excluded), and its equal part
+        of each lot expense among the cows in the lot that day. Barn and farm-wide expenses are not split into cows.
+        A live lot is simulated from these on the page; a sold lot reads as it was. priceHistory lists the farm's sales
+        by the lot each cow was in when sold, latest first (at most 24).
+      responses:
+        '200':
+          description: The lot's economics
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties: {data: {$ref: '#/components/schemas/LotEconomics'}}
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /cattle:
     get:
       tags: [Cattle]
@@ -2091,6 +2234,72 @@ components:
           schema:
             $ref: '#/components/schemas/ApiResponse'
   schemas:
+    HistoryEvent:
+      type: object
+      required: [kind, at, title]
+      properties:
+        kind: {type: string, enum: [INTAKE, JOIN, LEAVE, WEIGH, TEMP, READINGS, REPORT, CASE, TREAT, VACCINE, MOVE, SALE, EXIT]}
+        at: {type: string, format: date-time}
+        title: {type: string}
+        detail: {type: [string, 'null'], description: "READINGS: temperature · weight · Khoẻ or the signs · the AI's surest skin read · note. INTAKE: weight · temperature · condition · vào lô <lot> · source · giá mua"}
+        by: {type: [string, 'null']}
+        cattleId: {type: [string, 'null'], format: uuid}
+        cattleCode: {type: [string, 'null']}
+        taskId:
+          type: [string, 'null']
+          format: uuid
+          description: "READINGS: the accepted Cập nhật thông số work; its photos are GET /work-tasks/{id}/readings (scans) and GET /work-tasks/{id}/evidence-files (step 0). INTAKE: the intake's work (its cow's photos, GET /work-tasks/{id}/intake). The health, weight and first-lot lines they wrote are not listed apart; INTAKE is at the time the worker recorded the cow, by them."
+    CowEconomics:
+      type: object
+      required: [cattleId, code, status, joinedOn, directCost, sharedCost, weighIns, healthCases]
+      properties:
+        cattleId: {type: string, format: uuid}
+        code: {type: string}
+        status: {type: string, enum: [ACTIVE, SOLD, EXITED]}
+        joinedOn: {type: string, format: date}
+        leftOn: {type: [string, 'null'], format: date, description: 'Sold, exited or moved out; null while in the lot'}
+        intakeDate: {type: [string, 'null'], format: date}
+        intakeWeightKg: {type: [number, 'null']}
+        purchasePrice: {type: [number, 'null']}
+        lastWeightKg: {type: [number, 'null']}
+        lastWeighedOn: {type: [string, 'null'], format: date}
+        adgKgPerDay: {type: [number, 'null'], description: Its own gain in the lot; null with fewer than two weighings}
+        weighIns: {type: integer}
+        soldOn: {type: [string, 'null'], format: date}
+        saleWeightKg: {type: [number, 'null']}
+        salePricePerKg: {type: [number, 'null']}
+        saleAmount: {type: [number, 'null']}
+        exitedOn: {type: [string, 'null'], format: date}
+        exitType: {type: [string, 'null']}
+        directCost: {type: number, description: Its own expenses in the lot, the purchase not included}
+        sharedCost: {type: number, description: Its equal part of the lot's expenses on the days it was in it}
+        healthCases: {type: integer}
+        bornOn: {type: [string, 'null'], format: date, description: 'Its birth date, else the one its intake age gives (entry date minus that age); for age at sale'}
+    LotPricePoint:
+      type: object
+      required: [lotId, lotName, soldOn, heads]
+      properties:
+        lotId: {type: string, format: uuid}
+        lotName: {type: string}
+        soldOn: {type: string, format: date}
+        heads: {type: integer}
+        avgWeightKg: {type: [number, 'null']}
+        avgPricePerKg: {type: [number, 'null']}
+    LotEconomics:
+      type: object
+      required: [lotId, lotName, status, startDate, today, cows, priceHistory, feedKg]
+      properties:
+        lotId: {type: string, format: uuid}
+        lotName: {type: string}
+        status: {type: string, enum: [ACTIVE, COMPLETED]}
+        startDate: {type: string, format: date}
+        expectedEndDate: {type: [string, 'null'], format: date}
+        today: {type: string, format: date}
+        planLengthDays: {type: [integer, 'null']}
+        planFeedPerHeadDay: {type: [number, 'null'], description: 'Feed of its care plan a head a day, today to its end, at reference prices'}
+        cows: {type: array, items: {$ref: '#/components/schemas/CowEconomics'}}
+        priceHistory: {type: array, items: {$ref: '#/components/schemas/LotPricePoint'}}
+        feedKg: {type: number, description: 'Feed logged for the lot, in kg (voided logs left out); for feed per kg gained'}
     ReplaceRequest:
       type: object
       required: [actualQuantity, fedAt, reason]
@@ -2169,13 +2378,25 @@ components:
               const: false
     OnboardingRequest:
       type: object
-      required: [username, email, password, farmName]
+      required: [username, email, password, farmName, acceptedTerms]
       properties:
         username:
           type: string
           minLength: 3
           maxLength: 50
           pattern: '^[A-Za-z0-9_.-]{3,50}$'
+        acceptedTerms:
+          type: boolean
+          const: true
+          description: The owner accepted the Terms and Privacy Policy; the server records the version and time.
+        phone:
+          type: [string, 'null']
+          maxLength: 20
+          description: Optional. Any country sends E.164 (+<country code><number>); a VN farm may also send its local mobile form (0xxxxxxxxx or 84xxxxxxxxx). Spaces, dots, dashes and brackets are ignored; stored as E.164.
+        herdSize:
+          type: [string, 'null']
+          enum: [UNDER_50, FROM_50_TO_200, OVER_200, null]
+          description: Optional herd size band used for plan guidance, never as a limit.
         email:
           type: string
           format: email
@@ -2321,6 +2542,10 @@ components:
           description: Platform administration only; farm authorization comes from active memberships.
         hasPasskey:
           type: boolean
+        locale:
+          type: string
+          enum: [vi, en]
+          description: Language picked in the apps; absent until the person picks one (clients then use the device language).
         memberships:
           type: array
           description: May be empty for a verified account still exploring; not an authentication failure.
@@ -2474,12 +2699,23 @@ components:
         expectedEndDate: {type: [string, 'null'], format: date}
         status: {type: string, enum: [ACTIVE, COMPLETED]}
         note: {type: string, maxLength: 1000}
+        barnId:
+          type: [string, 'null']
+          format: uuid
+          description: >-
+            One lot, one barn. A running lot is placed in a barn that is not an isolation barn and has no other running
+            lot (409); placing it takes every animal standing there. Animals put in the barn join the lot, moving to
+            another barn moves them to that barn's lot, and an isolation barn keeps a sick animal in its lot. A lot with
+            animals cannot change barn (409).
     CreateProductionBatchRequest:
       description: status defaults to ACTIVE when omitted.
       allOf:
         - $ref: '#/components/schemas/UpdateProductionBatchRequest'
         - type: object
           required: [name, startDate]
+          properties:
+            name: {type: string}
+            startDate: {type: string, format: date}
     ProductionBatch:
       allOf:
         - $ref: '#/components/schemas/UpdateProductionBatchRequest'
@@ -2705,7 +2941,7 @@ components:
         slotNo: {type: integer}
     BarnSlots:
       type: object
-      required: [id, name, status, capacity, occupancy, layout, cattle]
+      required: [id, name, status, capacity, occupancy, layout, cattle, isolated]
       properties:
         id: {type: string, format: uuid}
         name: {type: string}
@@ -2716,15 +2952,61 @@ components:
         cattle:
           type: array
           items: {$ref: '#/components/schemas/SlotCattle'}
+        isolated:
+          type: integer
+          format: int64
+          description: How many of its cattle are kept apart; a barn not for isolation then shows "Đang cách ly".
+    CowIsolation:
+      type: [string, 'null']
+      enum: [MOVED, IN_PLACE, BARN, null]
+      description: >-
+        The cow kept apart (isolation is the cow's, not its barn's). MOVED while its case is open and it stands in the
+        barn it was taken to (an isolation barn or an empty one), IN_PLACE kept apart where it stood, BARN in an
+        isolation barn; null otherwise.
+    CowPending:
+      type: array
+      items: {type: string, enum: [TEMPERATURE, WEIGHT, SKIN, SIGNS]}
+      description: >-
+        The readouts the cow's latest undecided readings (WaitingReadings) say are not well; screens blink them red
+        until the owner decides. Empty otherwise.
+    CowHeld:
+      type: array
+      items: {type: string, enum: [TEMPERATURE, WEIGHT, SKIN, SIGNS]}
+      description: >-
+        The readouts the cow's latest undecided readings hold, whatever they say (SIGNS is the condition, Khoẻ or the
+        signs seen); screens show their values (WaitingReadings) in place of the record's and blink them until the
+        owner accepts or refuses them, red those in pending. Empty otherwise.
+    WaitingReadings:
+      description: >-
+        The cow's latest "Cập nhật thông số" the owner has not decided yet, whatever it says: what it saw is the cow's
+        state until the owner accepts or refuses it. Null when nothing waits. Null fields are readings not taken.
+      oneOf:
+        - type: 'null'
+        - type: object
+          required: [taskId, measuredAt, temperature, weightKg, healthy, signs, scanId, scanLabel, scanConfidence]
+          properties:
+            taskId: {type: string, format: uuid}
+            measuredAt: {type: string, description: Local business time.}
+            temperature: {type: [number, 'null']}
+            weightKg: {type: [number, 'null']}
+            healthy: {type: [boolean, 'null'], description: 'True Khoẻ, false showing signs, null not assessed.'}
+            signs: {type: [string, 'null'], description: The signs seen, in words.}
+            scanId: {type: [string, 'null'], format: uuid, description: The surest LSD photo, else the surest one.}
+            scanLabel: {type: [string, 'null'], enum: [LSD, HEALTHY, null]}
+            scanConfidence: {type: [number, 'null']}
     SlotCattle:
       type: object
-      required: [id, code, breed, sex, slotNo, latestWeightKg, lastWeighedAt, latestHealth, healthIndex]
+      required: [id, code, breed, sex, slotNo, latestWeightKg, lastWeighedAt, latestHealth, healthIndex, lastSkinScan, isolation, pending, held, waiting]
       properties:
         id: {type: string, format: uuid}
         code: {type: string}
         breed: {type: string}
         sex: {type: string, enum: [MALE, FEMALE]}
         slotNo: {type: [integer, 'null'], description: Null in group housing.}
+        isolation: {$ref: '#/components/schemas/CowIsolation'}
+        pending: {$ref: '#/components/schemas/CowPending'}
+        held: {$ref: '#/components/schemas/CowHeld'}
+        waiting: {$ref: '#/components/schemas/WaitingReadings'}
         latestWeightKg: {type: [number, 'null'], description: Latest weigh-in, else the intake weight.}
         lastWeighedAt: {type: [string, 'null'], description: Latest weigh-in (local time); intake is not a weigh-in.}
         latestHealth:
@@ -2739,6 +3021,23 @@ components:
                 symptoms: {type: string}
                 temperature: {type: [number, 'null'], description: °C, when recorded.}
         healthIndex: {$ref: '#/components/schemas/HealthIndex'}
+        lastSkinScan:
+          description: The latest AI skin scan whatever its age (the index counts one of the last 30 days only)
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [label, diseaseName, confidence, analyzedAt, id, source, workTaskId]
+              properties:
+                label: {type: string, enum: [LSD, HEALTHY]}
+                diseaseName: {type: string}
+                confidence: {type: number}
+                analyzedAt: {type: string, format: date-time}
+                id: {type: string, format: uuid}
+                source: {type: string, enum: [DIAGNOSIS, INTAKE]}
+                workTaskId:
+                  type: [string, 'null']
+                  format: uuid
+                  description: "The work whose photo set the scan belongs to: the Cập nhật thông số (DIAGNOSIS) or the intake (INTAKE); null for a scan sent on its own before readings held them"
     HealthIndex:
       type: object
       description: >-
@@ -2815,12 +3114,18 @@ components:
           oneOf:
             - type: 'null'
             - type: object
-              required: [label, diseaseName, confidence, analyzedAt]
+              required: [label, diseaseName, confidence, analyzedAt, id, source, workTaskId]
               properties:
                 label: {type: string, enum: [LSD, HEALTHY]}
                 diseaseName: {type: string}
-                confidence: {type: number}
+                confidence: {type: number, description: The model's confidence in the image, 0–100}
                 analyzedAt: {type: string, format: date-time}
+                id: {type: string, format: uuid, description: 'The scan; its photo at /diagnoses/{id}/image or /intake-scans/{id}/image by source'}
+                source: {type: string, enum: [DIAGNOSIS, INTAKE]}
+                workTaskId:
+                  type: [string, 'null']
+                  format: uuid
+                  description: "The work whose photo set the scan belongs to: the Cập nhật thông số (DIAGNOSIS) or the intake (INTAKE); null for a scan sent on its own before readings held them"
     GrowthEnvelope:
       allOf:
         - $ref: '#/components/schemas/ApiResponse'
@@ -3217,7 +3522,7 @@ components:
     CattleTwin:
       type: object
       required: [id, code, breed, sex, status, intake, temperatures, weights, weighIns, gain, scans, lesions,
-        following, cases, vaccinations, upcoming]
+        following, cases, vaccinations, upcoming, works, isolation, pending, held, waiting]
       properties:
         id: {type: string, format: uuid}
         code: {type: string}
@@ -3377,6 +3682,22 @@ components:
               at: {type: string, format: date-time}
               priority: {type: string, nullable: true, enum: [LOW, NORMAL, HIGH, URGENT, null]}
               expectedWeightKg: {type: number, nullable: true}
+        works:
+          type: array
+          description: Other work a worker did for this cow on their own (Việc khác), accepted by the owner.
+          items:
+            type: object
+            required: [taskId, title, note, doneAt, doneBy]
+            properties:
+              taskId: {type: string, format: uuid}
+              title: {type: string}
+              note: {type: [string, 'null']}
+              doneAt: {type: [string, 'null'], description: Local business time.}
+              doneBy: {type: [string, 'null']}
+        isolation: {$ref: '#/components/schemas/CowIsolation'}
+        pending: {$ref: '#/components/schemas/CowPending'}
+        held: {$ref: '#/components/schemas/CowHeld'}
+        waiting: {$ref: '#/components/schemas/WaitingReadings'}
     DiagnosisRecord:
       type: object
       required: [id, cattleId, previewId, result, analyzedAt, createdAt, imagePath]

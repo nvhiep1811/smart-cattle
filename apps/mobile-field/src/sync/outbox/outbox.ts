@@ -1,0 +1,223 @@
+import type { KeyValueStorage } from '../storage/types';
+
+/**
+ * Work done with no signal waits here, in the order it was done, and goes to the server once the phone is back
+ * online. Every item keeps the Idempotency-Key it was first sent with: a send whose answer was lost, sent again, is
+ * applied once by the server (it replays its receipt), so nothing is ever written twice.
+ */
+
+export type OutboxKind = 'task-start' | 'cow-record' | 'hand-in' | 'field-request';
+
+export type OutboxRequest = {
+  method: 'POST' | 'PATCH' | 'PUT';
+  path: string;
+  body: unknown;
+};
+
+export type OutboxItem = {
+  /** The Idempotency-Key, the same on every send. */
+  id: string;
+  farmId: string;
+  kind: OutboxKind;
+  /** What the worker did, as the waiting list shows it ("Kiểm tra đàn · SC-27003"). */
+  label: string;
+  request: OutboxRequest;
+  /** The work it belongs to, to refresh its screens once sent. */
+  taskId?: string;
+  /** Who did it, in which farm ("account:farm"): sent only under that person's own session in that farm. */
+  owner?: string;
+  createdAt: string;
+  attempts: number;
+  /** waiting: sent when online; failed: the server refused it (shown, never sent again on its own). */
+  state: 'waiting' | 'failed';
+  error?: string;
+};
+
+export type FlushResult = { sent: number; failed: number; offline: boolean };
+
+/** No answer at all (no signal, server unreachable) or a busy server: try again later, unchanged. */
+export const isRetryable = (e: unknown) => {
+  const status = (e as { status?: unknown } | null)?.status;
+  return (
+    typeof status !== 'number' || status === 0 || status === 408 || status === 429 || status >= 500
+  );
+};
+
+/** The phone had no signal: the call never reached the server. */
+export const isOffline = (e: unknown) => (e as { status?: unknown } | null)?.status === 0;
+
+const STORAGE_KEY = 'smartcattle_outbox_v1';
+
+export class Outbox {
+  private list: OutboxItem[] = [];
+  private loaded: Promise<void> | null = null;
+  private flushing: Promise<FlushResult> | null = null;
+  private listeners = new Set<() => void>();
+  private storage: KeyValueStorage;
+  private owner: string | null = null;
+
+  constructor(storage: KeyValueStorage) {
+    this.storage = storage;
+  }
+
+  setStorage(storage: KeyValueStorage) {
+    this.storage = storage;
+    this.loaded = null;
+  }
+
+  load(): Promise<void> {
+    this.loaded ??= (async () => {
+      try {
+        const raw = await this.storage.getItem(STORAGE_KEY);
+        const parsed = raw ? (JSON.parse(raw) as OutboxItem[]) : [];
+        // Anything added before the stored list was read stays, after it.
+        const known = new Set(parsed.map((i) => i.id));
+        this.list = [...parsed, ...this.list.filter((i) => !known.has(i.id))];
+      } catch {
+        // A damaged file loses the queue; the work itself shows as not done and can be done again.
+      }
+      this.emit();
+    })();
+    return this.loaded;
+  }
+
+  /** The signed-in person (null when signed out): only their own work is shown and sent. */
+  setOwner(owner: string | null) {
+    if (owner === this.owner) return;
+    this.owner = owner;
+    this.emit();
+  }
+
+  /** Owner is "account:farm"; an item kept before farms were part of it belongs to its own farm. */
+  private mine(i: OutboxItem) {
+    if (this.owner === null) return false;
+    const owner = !i.owner ? this.owner : i.owner.includes(':') ? i.owner : `${i.owner}:${i.farmId}`;
+    return owner === this.owner;
+  }
+
+  items(farmId?: string): OutboxItem[] {
+    return this.list.filter((i) => this.mine(i) && (!farmId || i.farmId === farmId));
+  }
+
+  /** Waiting items of the farm: while any wait, new work queues behind them so the order holds. */
+  waiting(farmId: string) {
+    return this.list.some((i) => this.mine(i) && i.farmId === farmId && i.state === 'waiting');
+  }
+
+  subscribe(listener: () => void) {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  async add(item: Omit<OutboxItem, 'attempts' | 'state' | 'createdAt'> & { createdAt?: string }) {
+    await this.load();
+    if (this.list.some((i) => i.id === item.id)) return;
+    this.list.push({
+      ...item,
+      owner: item.owner ?? this.owner ?? undefined,
+      createdAt: item.createdAt ?? new Date().toISOString(),
+      attempts: 0,
+      state: 'waiting',
+    });
+    await this.save();
+  }
+
+  async discard(id: string) {
+    await this.load();
+    this.list = this.list.filter((i) => i.id !== id);
+    await this.save();
+  }
+
+  /** A refused item, sent again by hand (after the worker fixed what was wrong elsewhere). */
+  async retry(id: string) {
+    await this.load();
+    this.list = this.list.map((i) =>
+      i.id === id ? { ...i, state: 'waiting', error: undefined } : i,
+    );
+    await this.save();
+  }
+
+  /**
+   * Sends the waiting items in order. One that gets no answer stops the run (still no signal: the rest wait behind it);
+   * one the server refuses is marked failed and the run goes on. Only one run at a time.
+   */
+  flush(
+    send: (item: OutboxItem) => Promise<void>,
+    describe: (e: unknown) => string,
+  ): Promise<FlushResult> {
+    this.flushing ??= (async () => {
+      await this.load();
+      const result: FlushResult = { sent: 0, failed: 0, offline: false };
+      for (const item of [...this.list]) {
+        if (item.state !== 'waiting' || !this.mine(item)) continue;
+        try {
+          await send(item);
+          this.list = this.list.filter((i) => i.id !== item.id);
+          result.sent++;
+        } catch (e) {
+          if (isRetryable(e)) {
+            this.list = this.list.map((i) =>
+              i.id === item.id ? { ...i, attempts: i.attempts + 1 } : i,
+            );
+            result.offline = true;
+            break;
+          }
+          this.list = this.list.map((i) =>
+            i.id === item.id
+              ? { ...i, attempts: i.attempts + 1, state: 'failed', error: describe(e) }
+              : i,
+          );
+          result.failed++;
+        }
+        await this.save();
+      }
+      await this.save();
+      return result;
+    })().finally(() => {
+      this.flushing = null;
+    });
+    return this.flushing;
+  }
+
+  private async save() {
+    try {
+      await this.storage.setItem(STORAGE_KEY, JSON.stringify(this.list));
+    } catch {
+      // Kept in memory for this run of the app.
+    }
+    this.emit();
+  }
+
+  private emit() {
+    for (const l of this.listeners) l();
+  }
+}
+
+/**
+ * Sends a command now, or, with no signal (or other work of the farm still waiting, so the order holds), keeps it to
+ * send later under the same key. A refusal from the server is the caller's to show, as before.
+ */
+export async function sendOrQueue<T>(
+  outbox: Outbox,
+  item: Omit<OutboxItem, 'attempts' | 'state' | 'createdAt'>,
+  call: () => Promise<T>,
+): Promise<{ queued: false; value: T } | { queued: true }> {
+  await outbox.load();
+  if (outbox.waiting(item.farmId)) {
+    await outbox.add(item);
+    return { queued: true };
+  }
+  try {
+    return { queued: false, value: await call() };
+  } catch (e) {
+    if (!isOffline(e)) throw e;
+    await outbox.add(item);
+    return { queued: true };
+  }
+}
+
+/** Now as the server writes farm times: local date-time with no offset (2026-11-23T01:53:00). */
+export const localStamp = (d = new Date()) =>
+  new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 19);

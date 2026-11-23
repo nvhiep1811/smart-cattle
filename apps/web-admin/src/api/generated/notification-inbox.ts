@@ -52,10 +52,22 @@ export interface components {
       /** @description Resource used for navigation, not an authorization grant. Owner reminders use FEEDING_SCHEDULE, CARE_SCHEDULE or VACCINATION_SCHEDULE; saved health observations use HEALTH_RECORD. Vaccination verification notices use VACCINATION_SESSION with the execution session ID and live private tenant authorization. Existing WORK_TASK and support resource types remain supported. See uc29-owner-notifications.md and core-vaccination-verification-handoff.md. */
       relatedResourceType?: string | null;
       relatedResourceId?: string | null;
+      /** @description Stable server-owned presentation event code; null for legacy rows. Not an authorization grant. Unknown codes must fall back to title/content, not guessed translations. */
+      readonly eventCode?: string | null;
+      /** @description Server-owned event parameters, empty for legacy rows. Business local scheduledAt values have no implicit UTC conversion. User-authored decisionNote remains original plain text; escape it on display. */
+      readonly eventParams?: {
+        [key: string]: unknown;
+      };
     };
   };
   responses: never;
-  parameters: never;
+  parameters: {
+    /**
+     * @description VI/EN presentation for recognized server events. Regional and weighted preferences are supported; missing, malformed or unsupported preferences fall back to en. Historical/unknown events retain their original text; user-authored notes are never translated.
+     * @example vi
+     */
+    UiLanguage: string;
+  };
   requestBodies: never;
   headers: never;
   pathItems: never;
@@ -70,6 +82,11 @@ export interface operations {
         size?: number;
       };
       header?: {
+        /**
+         * @description VI/EN presentation for recognized server events. Regional and weighted preferences are supported; missing, malformed or unsupported preferences fall back to en. Historical/unknown events retain their original text; user-authored notes are never translated.
+         * @example vi
+         */
+        'Accept-Language'?: components['parameters']['UiLanguage'];
         /** @description Select active farm membership; omitted means platform-only inbox. */
         'X-Farm-Id'?: string;
       };
@@ -127,6 +144,11 @@ export interface operations {
     parameters: {
       query?: never;
       header?: {
+        /**
+         * @description VI/EN presentation for recognized server events. Regional and weighted preferences are supported; missing, malformed or unsupported preferences fall back to en. Historical/unknown events retain their original text; user-authored notes are never translated.
+         * @example vi
+         */
+        'Accept-Language'?: components['parameters']['UiLanguage'];
         /** @description Select active farm membership; omitted means platform-only inbox. */
         'X-Farm-Id'?: string;
       };

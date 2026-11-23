@@ -5,7 +5,6 @@ import com.smartcattle.core_service.testsupport.ai.AiMeteredAgentHttpTestDatabas
 import com.smartcattle.core_service.testsupport.ai.AiMeteredAgentHttpTestDatabase.Readiness;
 import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
 
-import com.smartcattle.core_service.integration.ai.VisionClient;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;

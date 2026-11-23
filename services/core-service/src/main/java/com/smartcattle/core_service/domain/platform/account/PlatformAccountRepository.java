@@ -14,7 +14,11 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class PlatformAccountRepository {
     private final JdbcTemplate jdbc;
-    private static final String COLUMNS = "id,username,email,display_name,platform_role,enabled,row_version,created_at";
+    private static final String COLUMNS = "id,username,email,display_name,platform_role,enabled,row_version,created_at,"
+            + "(SELECT count(*) FROM farm_memberships m WHERE m.user_id=users.id AND m.status='ACTIVE'"
+            + " AND m.farm_role='FARM_OWNER') AS owned_farms,"
+            + "(SELECT count(*) FROM farm_memberships m WHERE m.user_id=users.id AND m.status='ACTIVE'"
+            + " AND m.farm_role='FIELD_WORKER') AS worker_farms";
     private static final String FILTER = """
              WHERE (?='' OR strpos(lower(username),lower(?))>0 OR strpos(lower(email),lower(?))>0
                          OR strpos(lower(coalesce(display_name,'')),lower(?))>0)
@@ -23,7 +27,35 @@ public class PlatformAccountRepository {
     private static final RowMapper<PlatformAccountView> ROW = (rs, row) -> new PlatformAccountView(
             rs.getObject("id", UUID.class), rs.getString("username"), rs.getString("email"),
             rs.getString("display_name"), rs.getString("platform_role"), rs.getBoolean("enabled"),
-            rs.getLong("row_version"), rs.getTimestamp("created_at").toInstant());
+            rs.getLong("row_version"), rs.getTimestamp("created_at").toInstant(),
+            rs.getLong("owned_farms"), rs.getLong("worker_farms"));
+
+    /** Every farm the account belongs to, owners first, with the farm's state and its current plan. */
+    public List<PlatformUserFarmView> farmsOf(UUID userId) {
+        return jdbc.query("""
+                SELECT f.id AS farm_id, f.name AS farm_name, f.status AS farm_status, f.country_code,
+                       p.name AS province_name, m.farm_role, m.status AS membership_status,
+                       m.created_at AS joined_at, sp.name AS plan_name, coalesce(sp.price, 0) > 0 AS plan_paid,
+                       fs.expires_at
+                FROM farm_memberships m
+                JOIN farms f ON f.id = m.farm_id
+                LEFT JOIN provinces p ON p.code = f.province_code
+                LEFT JOIN LATERAL (
+                    SELECT s.service_plan_id, s.expires_at FROM farm_subscriptions s
+                    WHERE s.farm_id = f.id AND s.status = 'ACTIVE'
+                    ORDER BY s.started_at DESC LIMIT 1) fs ON TRUE
+                LEFT JOIN service_plans sp ON sp.id = fs.service_plan_id
+                WHERE m.user_id = ?
+                ORDER BY (m.farm_role = 'FARM_OWNER') DESC, m.created_at ASC, f.id ASC
+                """, (rs, row) -> new PlatformUserFarmView(
+                        rs.getObject("farm_id", UUID.class), rs.getString("farm_name"),
+                        rs.getString("farm_status"), rs.getString("province_name"), rs.getString("country_code"),
+                        rs.getString("farm_role"), rs.getString("membership_status"),
+                        rs.getTimestamp("joined_at").toInstant(), rs.getString("plan_name"),
+                        rs.getBoolean("plan_paid"),
+                        rs.getTimestamp("expires_at") == null ? null : rs.getTimestamp("expires_at").toInstant()),
+                userId);
+    }
 
     public List<PlatformAccountView> list(String query, Boolean enabled, int size, long offset) {
         return jdbc.query("SELECT " + COLUMNS + " FROM users" + FILTER
@@ -43,7 +75,7 @@ public class PlatformAccountRepository {
 
     public List<PlatformAccountView> lockActorAndTarget(UUID actorId, UUID targetId) {
         // Consistent ordering prevents two administrators locking one another in reverse order.
-        return jdbc.query("SELECT " + COLUMNS + " FROM users WHERE id IN (?,?) ORDER BY id FOR UPDATE",
+        return jdbc.query("SELECT " + COLUMNS + " FROM users WHERE id IN (?,?) ORDER BY id FOR UPDATE OF users",
                 ROW, actorId, targetId);
     }
 

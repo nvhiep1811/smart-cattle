@@ -4,14 +4,14 @@ Trạng thái: tooling/fixture đang được kiểm chứng trên database test
 
 ## Nguyên tắc
 
-- Migration V127 chỉ mở rộng schema; không tự chụp trại cũ hoặc thu hồi quyền.
+- Migration V151 chỉ mở rộng schema; không tự chụp trại cũ hoặc thu hồi quyền.
 - Một Owner có một allocation mới, giữ nguyên khi upgrade/đóng trại. Farm cũ được giữ quyền bằng inventory riêng; Owner có inventory cũ không nhận thêm allocation mới.
 - Inventory Free khác inventory paid entitlement đã có; không sửa paid snapshots hoặc usage.
 - Không xác minh quyền sở hữu trại ngoài đời hoặc kết luận một account là một cá nhân duy nhất. Hai việc này ngoài phạm vi đợt hiện tại.
 
 ## Preflight bắt buộc trước cutover thật
 
-1. Hoàn thành cả onboarding, pending checkout, lifecycle admission và compatibility; không chạy cutover chỉ vì V127 đã migrate được.
+1. Hoàn thành cả onboarding, pending checkout, lifecycle admission và compatibility; không chạy cutover chỉ vì V151 đã migrate được.
 2. Có backup/restore đã nghiệm thu và kiểm kê trại/Owner. Trại không có Owner phải được đối soát trước, không tự suy Owner theo người tạo bản ghi.
 3. Mọi creation entrypoint phải giữ shared lock trên `onboarding_policy_cutovers` đến hết transaction; apply lấy exclusive lock cùng hàng. Không có writer cũ chưa hiểu giao thức này được chạy song song.
 4. Tài khoản operator riêng; file cấu hình local có ACL bảo vệ, không commit. Tool không tìm/đọc `.env` và không tự tải `psql`.

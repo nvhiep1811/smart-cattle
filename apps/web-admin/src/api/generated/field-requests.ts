@@ -129,6 +129,31 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/field-requests/{id}/close': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Owner closes an ASSIGNED request whose linked task is CANCELLED
+     * @description Explicit reconciliation only, with current expectedVersion and a nonblank reason.
+     *     Changes request status to CANCELLED and records closeReason/closedBy/closedAt while preserving
+     *     the original ASSIGN_TASK decision, decidedBy/decidedAt and workTaskId. Never creates movement,
+     *     changes cattle, completes/reopens work or requires cattle to still be active in the original barn.
+     *     No extra notification is emitted: the existing assignment decision is not relabelled as closure.
+     *     Current Owner authority is rechecked before replay; stale versions or noncancelled work return 409.
+     */
+    post: operations['closeAssignedFieldRequest'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -205,6 +230,15 @@ export interface components {
       /** Format: int64 */
       expectedVersion: number;
     };
+    CloseRequest: {
+      /**
+       * Format: int64
+       * @description Current request version; a mismatch returns 409.
+       */
+      expectedVersion: number;
+      /** @description Nonblank reason; stored trimmed. */
+      reason: string;
+    };
     CattleRef: {
       /** Format: uuid */
       cattleId: string;
@@ -253,6 +287,18 @@ export interface components {
       updatedAt: string;
       /** Format: int64 */
       version: number;
+      /** @description Omitted unless the Owner explicitly closed a cancelled assignment. */
+      readonly closeReason?: string;
+      /**
+       * Format: uuid
+       * @description Closing Owner; distinct from the original decidedBy.
+       */
+      readonly closedBy?: string;
+      /**
+       * Format: date-time
+       * @description UTC audit instant; omitted before explicit closure.
+       */
+      readonly closedAt?: string;
     };
     OneEnvelope: components['schemas']['Envelope'] & {
       data?: components['schemas']['FieldRequest'];
@@ -499,6 +545,33 @@ export interface operations {
       400: components['responses']['Error'];
       404: components['responses']['Error'];
       409: components['responses']['Error'];
+    };
+  };
+  closeAssignedFieldRequest: {
+    parameters: {
+      query?: never;
+      header: {
+        'X-Farm-Id': components['parameters']['FarmContext'];
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        id: components['parameters']['Id'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CloseRequest'];
+      };
+    };
+    responses: {
+      200: components['responses']['One'];
+      400: components['responses']['Error'];
+      401: components['responses']['Error'];
+      403: components['responses']['Error'];
+      404: components['responses']['Error'];
+      409: components['responses']['Error'];
+      429: components['responses']['Error'];
     };
   };
 }

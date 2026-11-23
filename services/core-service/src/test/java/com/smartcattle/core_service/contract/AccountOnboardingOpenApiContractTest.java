@@ -83,7 +83,7 @@ class AccountOnboardingOpenApiContractTest {
         }
         String handoff = Files.readString(DOCS.resolve("account-farm-onboarding-handoff.md"));
         assertThat(handoff).contains("FARM_REAUTHENTICATION_REQUIRED", "READ_ONLY", "PENDING_PAYMENT", "CODE", "REGISTRATION",
-                "V127", "V134", "24", "90", "OFF", "FE", "MCP");
+                "V151", "V158", "24", "90", "OFF", "FE", "MCP");
     }
 
     private Map<?, ?> read(String file) throws Exception {

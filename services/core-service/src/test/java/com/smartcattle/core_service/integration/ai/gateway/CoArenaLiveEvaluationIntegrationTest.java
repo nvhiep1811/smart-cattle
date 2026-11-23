@@ -560,7 +560,7 @@ class CoArenaLiveEvaluationIntegrationTest {
     private void createHealthRecord(Actor actor, UUID cattleId, LocalDateTime observedAt, String symptoms,
                                     BigDecimal temp, Severity severity) throws Exception {
         MvcResult res = postJson(actor, "/health-records",
-                new HealthRequest(cattleId, observedAt, symptoms, temp, severity, "Monitor", null), "vi", true);
+                new HealthRequest(cattleId, observedAt, symptoms, temp, severity, "Monitor", null, null, null), "vi", true);
         assertThat(res.getResponse().getStatus()).isEqualTo(201);
     }
 

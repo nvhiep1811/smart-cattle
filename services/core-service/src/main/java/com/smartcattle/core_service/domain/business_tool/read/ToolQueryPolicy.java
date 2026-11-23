@@ -13,6 +13,7 @@ import java.util.UUID;
 
 /** Authority-free read grammar, independent of model envelopes and transport authentication. */
 public final class ToolQueryPolicy {
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(ToolQueryPolicy.class);
     private ToolQueryPolicy() { }
 
     private static final Set<String> CATTLE_GET_TOOLS = Set.of("cattle.get", "cattle.growth");
@@ -22,7 +23,7 @@ public final class ToolQueryPolicy {
             "feeding.schedule.list", "care.schedule.list", "vaccination.schedule.list",
             "feeding.log.list", "care.record.list", "vaccination.record.list", "work.list",
             "expense.list", "sale.plan.list", "health.record.list", "sale.transaction.list",
-            "barn.list", "production_batch.list");
+            "barn.list", "production_batch.list", "health.case.list", "review.queue", "field.request.list");
     private static final Set<String> GET_TOOLS = Set.of(
             "feeding.schedule.get", "care.schedule.get", "vaccination.schedule.get",
             "feeding.log.get", "care.record.get", "vaccination.record.get", "work.get",
@@ -42,6 +43,7 @@ public final class ToolQueryPolicy {
         if (arguments == null || arguments.toolName() == null)
             throw new AppException(ErrorCode.INVALID_INPUT, "Invalid agent tool request");
         String name = arguments.toolName();
+        arguments = fcrLot(arguments);
         if ("cattle.list".equals(name)) {
             if (arguments.resourceId() != null || arguments.cattleCode() != null
                     || arguments.search() == null || arguments.search().isBlank()
@@ -69,6 +71,11 @@ public final class ToolQueryPolicy {
         try {
             validateRead(arguments);
         } catch (AppException failure) {
+            // The shape only (no user text): which arguments came, and the period bounds.
+            LOG.info("Agent read arguments refused: tool={} resourceId={} search={} from={} to={} unreadOnly={} cattleCode={}",
+                    name, arguments.resourceId() == null ? "-" : canonicalUuid(arguments.resourceId()) ? "uuid" : "text",
+                    arguments.search() == null ? "-" : "text", arguments.from(), arguments.to(), arguments.unreadOnly(),
+                    arguments.cattleCode() == null ? "-" : "code");
             if (CatalogReadTools.supports(name) || "work.availability".equals(name)) throw failure;
             if ("cattle.history".equals(name))
                 throw new AppException(ErrorCode.INVALID_INPUT, "Invalid cattle identifier");
@@ -88,7 +95,27 @@ public final class ToolQueryPolicy {
                 arguments.search(), window, arguments.unreadOnly(), normalizeCattleCode(arguments.cattleCode()));
     }
 
+    /**
+     * FCR reads as the model tends to write them: a lot's name in resourceId moves to search, and a bare date
+     * (YYYY-MM-DD) means its start (00:00). Other tools are left as they are.
+     */
+    public static ReadArguments fcrLot(ReadArguments a) {
+        if (a == null || !("fcr.summary".equals(a.toolName()) || "fattening.summary".equals(a.toolName()))) return a;
+        String resourceId = a.resourceId(), search = a.search();
+        if (resourceId != null && !canonicalUuid(resourceId) && (search == null || search.isBlank())) {
+            search = resourceId;
+            resourceId = null;
+        }
+        return new ReadArguments(a.toolName(), resourceId, search, dayStart(a.from()), dayStart(a.to()), a.unreadOnly(),
+                a.missingField(), a.cattleCode());
+    }
+
+    private static String dayStart(String value) {
+        return value != null && value.matches("\\d{4}-\\d{2}-\\d{2}") ? value + "T00:00:00" : value;
+    }
+
     public static void validateRead(ReadArguments arguments) {
+        arguments = fcrLot(arguments);
         String name = arguments.toolName();
         String resourceId = arguments.resourceId();
         String cattleCode = arguments.cattleCode();
@@ -123,8 +150,17 @@ public final class ToolQueryPolicy {
             if (length.isZero() || length.isNegative() || length.compareTo(Duration.ofDays(1)) > 0
                     || LocalDateTime.parse(from).getYear() < 1) throw invalid();
         } else if ("fcr.summary".equals(name) || "fattening.summary".equals(name)) {
-            if (resourceId == null || !canonicalUuid(resourceId) || search != null || unreadOnly != null
-                    || from == null || to == null || !validDate(from, true) || !validDate(to, true)) throw invalid();
+            // The lot by its UUID or by its name (one of them); the period as both bounds, or none (latest weigh rounds).
+            boolean byId = resourceId != null && canonicalUuid(resourceId) && search == null;
+            boolean byName = resourceId == null && search != null && !search.isBlank() && search.strip().length() <= 120;
+            boolean period = (from == null && to == null) || (from != null && to != null && validDate(from, true) && validDate(to, true));
+            if (!(byId || byName) || unreadOnly != null || !period) throw invalid();
+        } else if (from != null && ("feeding.schedule.list".equals(name) || "care.schedule.list".equals(name))) {
+            // The lots' care calendar of named days: [from,to) of one to seven whole days.
+            if (resourceId != null || search != null || unreadOnly != null || to == null
+                    || !validDate(from, false) || !validDate(to, false)) throw invalid();
+            long days = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.parse(from), LocalDate.parse(to));
+            if (days < 1 || days > 7) throw invalid();
         } else if (from != null || to != null) {
             throw invalid();
         } else if ("cattle.list".equals(name)) {

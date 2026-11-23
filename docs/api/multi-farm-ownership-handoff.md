@@ -70,7 +70,7 @@ FARM_EXISTING_WORKER_INVITATIONS_ENABLED=false
 ```
 
 Giới hạn phải là số nguyên dương. V111 chỉ bỏ giới hạn một Owner/một trại;
-luồng account/Free mới cần V127–V134, cutover inventory được duyệt và các gate trong bàn giao hiện hành.
+luồng account/Free mới cần V151–V158, cutover inventory được duyệt và các gate trong bàn giao hiện hành.
 Kiểm tra enrollment DEFAULT, email và Redis trước khi bật đồng bộ FE. Chưa chỉnh `.env` local
 hay kích hoạt deployment trong lượt triển khai này. Chưa cấp quota thương mại mới;
 giới hạn sở hữu và throttle HTTP không thay policy gói dịch vụ.

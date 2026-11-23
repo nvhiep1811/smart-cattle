@@ -29,7 +29,12 @@ Body gồm `from`, `to` và `confirmed: true`. Response data gồm `id`, `produc
 
 Chỉ cộng `quantityKg` của bản ghi cho ăn ACTIVE gắn trực tiếp với đợt nuôi và có `fedAt` trong kỳ. Bản ghi theo chuồng không được suy ra thành bản ghi theo đợt. Chi phí không tham gia phép tính FCR.
 
-Mỗi cá thể phải thuộc đợt ổn định suốt kỳ và có khối lượng đúng tại hai mốc. Mẫu cân được ưu tiên; khối lượng tiếp nhận chỉ được dùng khi ngày tiếp nhận lúc 00:00 trùng chính xác mốc cần lấy. Không dùng mẫu gần nhất hoặc nội suy. Response trả `boundaries` với mã cá thể, hai mốc và hai khối lượng để người dùng thấy dữ liệu thực sự được sử dụng.
+Kỳ FCR chuẩn là giữa hai đợt cân cả lô. Mẫu cân tính cho **ngày nghiệp vụ** của nó (cân trong buổi sáng ngày mốc là khối lượng tại mốc); không dùng mẫu ngày khác và không nội suy. Cập nhật 23/11/2026:
+
+- Khối lượng vào: lần cân đầu tiên trong ngày bắt đầu tính (đầu kỳ, hoặc ngày cá thể vào lô trong kỳ), nếu không có thì khối lượng tiếp nhận có ngày nhập trùng ngày đó.
+- Khối lượng ra: ở lại đến cuối kỳ → lần cân đầu tiên trong ngày `to`; bán trong kỳ → khối lượng bán thực tế; chết/loại trong kỳ → lần cân cuối trước thời điểm đó (không có → tính không tăng, `weighedAtExit=false`); chuyển lô trong kỳ → lần cân trong ngày chuyển.
+- Thức ăn của cá thể vào/ra trong kỳ vẫn nằm trong tổng của lô. `MEMBERSHIP_CHANGED` chỉ còn cho cá thể rời rồi quay lại lô trong kỳ, bản ghi đã xoá, hoặc trạng thái không ACTIVE mà không có bán/xuất.
+- `boundaries[]` thêm `joined`, `exit` (NONE|SOLD|EXITED|MOVED), `weighedAtExit`. Báo cáo vỗ béo thêm `fcrBasis` (số con vào, bán, chết/loại, chuyển lô, chết chưa cân, danh sách `missingWeights` FROM/TO). Response trả `boundaries` với mã cá thể, hai mốc và hai khối lượng để người dùng thấy dữ liệu thực sự được sử dụng.
 
 FCR = tổng thức ăn (kg) / tổng tăng khối lượng (kg), dùng BigDecimal, 6 chữ số thập phân, HALF_UP. Các trường kết quả gồm `fcr`, `totalFeedKg`, `totalGainKg`, `reasons`, `boundaries`. Tổng khối lượng không đủ dữ liệu trả null thay vì tổng một phần dễ gây hiểu nhầm.
 

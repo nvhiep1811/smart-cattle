@@ -10,7 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
-/** Batched read access to active treatments for medication withdrawal safety checks. */
+/** Batched read access to case treatments and work-given doses (medication_doses) for medication withdrawal safety checks. */
 @Repository
 @RequiredArgsConstructor
 public class SaleWithdrawalRepository {
@@ -32,16 +32,25 @@ public class SaleWithdrawalRepository {
             return List.of();
         }
         return jdbc.query("""
-                SELECT t.id, t.cattle_id, t.started_at, t.ended_at,
-                       (t.medication_id IS NOT NULL) AS has_medication,
-                       t.withdrawal_period_days AS withdrawal_days,
-                       COALESCE(t.medication_name, m.name, t.condition_description) AS medication_name
-                FROM treatment_records t
-                LEFT JOIN medications m ON m.farm_id = t.farm_id AND m.id = t.medication_id
-                WHERE t.farm_id = :farm
-                  AND t.cattle_id IN (:ids)
-                  AND t.record_status = 'ACTIVE'
-                ORDER BY t.cattle_id, t.started_at, t.id
+                SELECT * FROM (
+                    SELECT t.id, t.cattle_id, t.started_at, t.ended_at,
+                           (t.medication_id IS NOT NULL) AS has_medication,
+                           t.withdrawal_period_days AS withdrawal_days,
+                           COALESCE(t.medication_name, m.name, t.condition_description) AS medication_name
+                    FROM treatment_records t
+                    LEFT JOIN medications m ON m.farm_id = t.farm_id AND m.id = t.medication_id
+                    WHERE t.farm_id = :farm
+                      AND t.cattle_id IN (:ids)
+                      AND t.record_status = 'ACTIVE'
+                    UNION ALL
+                    -- A drug given by a lot's vaccine or deworming (or a one-off / catch-up shot): over when given; a dose
+                    -- always means a drug, so an unknown withdrawal blocks.
+                    SELECT d.id, d.cattle_id, d.given_at, d.given_at, TRUE, d.withdrawal_period_days, d.medication_name
+                    FROM medication_doses d
+                    WHERE d.farm_id = :farm
+                      AND d.cattle_id IN (:ids)
+                ) given
+                ORDER BY cattle_id, started_at, id
                 """,
                 Map.of("farm", farm, "ids", ids),
                 (row, index) -> new TreatmentEvidence(
