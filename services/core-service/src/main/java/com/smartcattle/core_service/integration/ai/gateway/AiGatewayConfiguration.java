@@ -31,8 +31,7 @@ public class AiGatewayConfiguration {
                     if (!byok) return true;
                     try { credentials.resolve(route.provider()); return true; } catch (GatewayAttemptFailure missing) { return false; }
                 }).toList();
-        var endpoints = OpenAiEndpointOverride.endpoints(properties.getOpenaiBaseUrl());
-        return endpoints == null ? new SpringAiProviderModels(credentials, routes) : new SpringAiProviderModels(credentials, routes, endpoints);
+        return new SpringAiProviderModels(credentials, routes);
     }
     @Bean @ConditionalOnBean(AiInvocationCoordinator.class)
     AiCredentialResolver aiCredentialResolver(PlatformCredentialResolver platform, FarmAiRepository repository,
@@ -40,9 +39,8 @@ public class AiGatewayConfiguration {
         return new AiCredentialResolver(platform, repository, coordinator, cipher);
     }
     @Bean(destroyMethod="close") @ConditionalOnBean(AiInvocationCoordinator.class)
-    AiProviderModelRegistry aiProviderModelRegistry(AiCredentialResolver credentials, SpringAiProviderModels models,
-                                                    AiGatewayProperties properties) {
-        return new AiProviderModelRegistry(credentials, models, OpenAiEndpointOverride.endpoints(properties.getOpenaiBaseUrl()));
+    AiProviderModelRegistry aiProviderModelRegistry(AiCredentialResolver credentials, SpringAiProviderModels models) {
+        return new AiProviderModelRegistry(credentials, models);
     }
     @Bean
     AiAttemptObserver aiAttemptObserver(MeterRegistry registry, AiPriceCatalogProperties pricing) {

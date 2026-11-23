@@ -14,7 +14,7 @@ Agent luôn dùng chung Gateway/Spring AI. `AI_GATEWAY_ENABLED=false` giữ các
 
 Các biến primary nằm trong `.env.example`: `AI_GATEWAY_INTENT_*`, `AI_GATEWAY_DRAFT_*`, `AI_GATEWAY_ADVICE_*`; key platform là `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `DEEPSEEK_API_KEY`. Không có key do farm/người dùng cung cấp.
 
-**Relay OpenAI-compatible chỉ cho dev (cần đồng đội duyệt):** `AI_GATEWAY_OPENAI_BASE_URL` (`app.ai.gateway.openai-base-url`) thay endpoint của provider `OPENAI` bằng một relay trong allowlist (hiện chỉ `coarena.ai`), ví dụ `https://coarena.ai/api/v1`. Bỏ trống thì giữ `api.openai.com`. Giá trị chỉ đến từ cấu hình operator, không bao giờ từ người dùng hay farm; khác `https`, khác host trong allowlist, có userinfo/port lạ/query thì Core dừng khởi động (`OpenAiEndpointOverride`). Các provider khác giữ endpoint của mình. Không bật ở production.
+**Endpoint của nhà cung cấp:** Core dùng endpoint cố định cho cả khóa hệ thống và BYOK. Biến cũ `AI_GATEWAY_OPENAI_BASE_URL` không còn được hỗ trợ. Đánh giá qua relay dùng `CoArenaGatewayTestConfig` trong test source, với bộ khóa riêng dành cho đánh giá.
 
 `AI_GATEWAY_FAILOVER_ENABLED=false` chỉ gọi primary. Muốn fallback, operator cấu hình thêm các phần tử trong `app.ai.gateway.routes` qua một cấu hình Spring được bảo vệ, rồi bật flag. Ví dụ cấu trúc — không phải cấu hình đã triển khai:
 

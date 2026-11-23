@@ -31,6 +31,7 @@ import java.util.Base64;
 import java.util.Map;
 import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
+import static com.smartcattle.core_service.integration.ai.gateway.ByokLoopbackProviderFixture.Phase.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -99,13 +100,18 @@ class AiByokHybridIntegrationTest {
     @Test void sameRequestReplayDoesNotRedispatchOrCreateUnapprovedWork() throws Exception {
         configure(actor, "BYOK", "farm-fixture-key");
         long before = jdbc.queryForObject("SELECT count(*) FROM work_tasks WHERE farm_id=?", Long.class, actor.farm());
-        String key = key(); var first = message(key, 201); var replay = message(key, 201);
-        assertThat(replay).isEqualTo(first); assertThat(server.keys).containsExactly("Bearer farm-fixture-key");
+        String key = key(); var first = message(key, 201);
+        assertThat(first.toString()).contains("Đây là thông tin chuồng nuôi đã ghi nhận.");
+        assertThat(server.phases).containsExactly(INTENT, READ_ANSWER);
+        assertThat(message(key, 201)).isEqualTo(first);
+        assertThat(server.phases).containsExactly(INTENT, READ_ANSWER);
+        assertThat(server.keys).containsExactly("Bearer farm-fixture-key", "Bearer farm-fixture-key");
         assertThat(used()).isEqualTo(1);
         String draftKey = key();
         var draft = call(as(post("/agent/conversations/{id}/action-drafts", conversation), actor).header("Idempotency-Key", draftKey), Map.of("content", "Tạo lịch chăm sóc"), 201);
         assertThat(draft.toString()).doesNotContain("farm-fixture-key", "encrypted_key");
-        assertThat(server.keys).containsExactly("Bearer farm-fixture-key", "Bearer farm-fixture-key");
+        assertThat(server.phases).containsExactly(INTENT, READ_ANSWER, ACTION_DRAFT);
+        assertThat(server.keys).containsExactly("Bearer farm-fixture-key", "Bearer farm-fixture-key", "Bearer farm-fixture-key");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM work_tasks WHERE farm_id=?", Long.class, actor.farm())).isEqualTo(before);
         assertThat(server.bodies).allSatisfy(body -> assertThat(body).doesNotContain("farm-fixture-key", "platform-fixture-key"));
     }
@@ -115,7 +121,9 @@ class AiByokHybridIntegrationTest {
         actor = owner(); configure(actor, "BYOK", "farm-b-fixture-key");
         conversation = UUID.fromString(call(as(post("/agent/conversations"), actor), null, 201).at("/data/id").asString());
         message(key(), 201);
-        assertThat(server.keys).containsExactly("Bearer farm-a-fixture-key", "Bearer farm-b-fixture-key");
+        assertThat(server.phases).containsExactly(INTENT, READ_ANSWER, INTENT, READ_ANSWER);
+        assertThat(server.keys).containsExactly("Bearer farm-a-fixture-key", "Bearer farm-a-fixture-key",
+                "Bearer farm-b-fixture-key", "Bearer farm-b-fixture-key");
         call(get("/farms/{id}/ai-settings", firstActor.farm()).secure(true).header("Authorization", actor.bearer()).header("X-Farm-Id", firstActor.farm()), null, 403);
     }
     @Test void nativeIntentAndGeneratedAdviceShareFarmKeyAndOneQuotaReceipt() throws Exception {
@@ -140,9 +148,13 @@ class AiByokHybridIntegrationTest {
     @Test void consentedTransientFallbackChargesOneRequestButWrongKeyNeverFallsBack() throws Exception {
         configure(actor, "HYBRID", "farm-fixture-key"); server.farmStatus = 500;
         message(key(), 201);
-        assertThat(server.keys).containsExactly("Bearer farm-fixture-key", "Bearer platform-fixture-key"); assertThat(used()).isEqualTo(1);
+        assertThat(server.phases).containsExactly(INTENT, INTENT, READ_ANSWER, READ_ANSWER);
+        assertThat(server.keys).containsExactly("Bearer farm-fixture-key", "Bearer platform-fixture-key",
+                "Bearer farm-fixture-key", "Bearer platform-fixture-key");
+        assertThat(used()).isEqualTo(1);
         server.reset(); server.farmStatus = 401;
         message(key(), 503);
+        assertThat(server.phases).containsExactly(INTENT);
         assertThat(server.keys).containsExactly("Bearer farm-fixture-key");
     }
     @ParameterizedTest @CsvSource({"POLICY,409", "KEY,409", "MEMBERSHIP,403"})

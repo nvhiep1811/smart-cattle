@@ -78,7 +78,7 @@ public final class AiProviderModelRegistry implements ProviderCall, AutoCloseabl
     public AiProviderModelRegistry(AiCredentialResolver credentials, SpringAiProviderModels legacy) {
         this(credentials, legacy, null);
     }
-    // Endpoint overrides: tests, and the dev-only allowlisted OpenAI relay (OpenAiEndpointOverride); never user input.
+    // Endpoint overrides are reserved for test fixtures.
     AiProviderModelRegistry(AiCredentialResolver credentials, SpringAiProviderModels legacy, Map<Provider, String> endpoints) {
         this((context, attempt) -> {
             try (var secret = credentials.requireSecret(context, attempt.credential())) {

@@ -155,7 +155,7 @@ public final class SpringAiProviderModels implements ProviderCall, AutoCloseable
     public SpringAiProviderModels(PlatformCredentialResolver credentials, List<Route> routes) {
         this(credentials, routes, ENDPOINTS);
     }
-    // Endpoint overrides: tests, and the dev-only allowlisted OpenAI relay (OpenAiEndpointOverride); never user input.
+    // Endpoint overrides are reserved for test fixtures.
     SpringAiProviderModels(PlatformCredentialResolver credentials, List<Route> routes, Map<Provider, String> endpoints) {
         this(credentials::resolve, routes, endpoints, Clock.systemUTC());
     }

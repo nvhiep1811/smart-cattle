@@ -96,8 +96,6 @@ services:
       AI_GATEWAY_ADVICE_PROVIDER: ${AI_GATEWAY_ADVICE_PROVIDER:-GEMINI}
       AI_GATEWAY_ADVICE_MODEL: ${AI_GATEWAY_ADVICE_MODEL:-}
       AI_GATEWAY_ADVICE_TIMEOUT: ${AI_GATEWAY_ADVICE_TIMEOUT:-PT8S}
-      # Dev only: an allowlisted OpenAI-compatible relay (https://coarena.ai/api/v1); blank keeps api.openai.com.
-      AI_GATEWAY_OPENAI_BASE_URL: ${AI_GATEWAY_OPENAI_BASE_URL:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       PAYOS_ENABLED: ${PAYOS_ENABLED:-false}
       FARM_CREATION_ENABLED: ${FARM_CREATION_ENABLED:-false}

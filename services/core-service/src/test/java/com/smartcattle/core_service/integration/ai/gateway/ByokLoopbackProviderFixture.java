@@ -18,11 +18,14 @@ import static com.smartcattle.core_service.integration.ai.gateway.AiGatewayDtos.
 /** Only test source may replace fixed production endpoints. No Agent/auth/quota/domain port is mocked. */
 @TestConfiguration(proxyBeanMethods = false)
 public class ByokLoopbackProviderFixture {
+    public enum Phase { INTENT, READ_ANSWER, ADVICE, ACTION_DRAFT }
+
     public static final class Server implements AutoCloseable {
         private final HttpServer server;
         private final ExecutorService workers = Executors.newVirtualThreadPerTaskExecutor();
         public final List<String> keys = new CopyOnWriteArrayList<>();
         public final List<String> bodies = new CopyOnWriteArrayList<>();
+        public final List<Phase> phases = new CopyOnWriteArrayList<>();
         public volatile int farmStatus = 200;
         public volatile boolean adviceIntent;
         public volatile Runnable afterFarmFailure = () -> { };
@@ -39,18 +42,24 @@ public class ByokLoopbackProviderFixture {
                     boolean platform = "Bearer platform-fixture-key".equals(key);
                     int status = platform ? 200 : farmStatus;
                     if (status != 200) afterFarmFailure.run();
-                    // Native SDK encodes JSON schema as a string; literal JSON quotes are not a capability marker.
-                    boolean advice = request.contains("allowedGuidance");
-                    Object message = json.readTree(request).has("tools")
+                    var payload = json.readTree(request);
+                    // Native SDK encodes JSON schema as a string; match the read-answer instruction separately.
+                    Phase phase = payload.has("tools") ? Phase.ACTION_DRAFT
+                            : request.contains("ONE result the farm's server already read") ? Phase.READ_ANSWER
+                            : request.contains("allowedGuidance") ? Phase.ADVICE : Phase.INTENT;
+                    phases.add(phase);
+                    Object message = phase == Phase.ACTION_DRAFT
                             ? Map.of("role", "assistant", "tool_calls", List.of(Map.of("id", "fixture-call", "type", "function", "function",
                                     Map.of("name", "no_action", "arguments", "{\"reason\":\"MISSING_DETAILS\",\"missingField\":\"MULTIPLE\"}"))))
-                            : Map.of("role", "assistant", "content", advice
+                            : Map.of("role", "assistant", "content", phase == Phase.READ_ANSWER
+                                    ? "{\"paragraphs\":[\"Đây là thông tin chuồng nuôi đã ghi nhận.\"]}"
+                                    : phase == Phase.ADVICE
                                     ? "{\"paragraphs\":[\"Theo dõi tình trạng đàn và liên hệ cán bộ chuyên môn khi có bất thường.\"],\"factIds\":[],\"guidanceCodes\":[]}"
                                     : adviceIntent ? "{\"kind\":\"ADVICE\",\"toolName\":\"none\",\"arguments\":{}}"
                                     : "{\"kind\":\"READ\",\"toolName\":\"barn.list\",\"arguments\":{}}");
-                    if (status == 200 && adviceIntent && !advice) afterIntent.run();
+                    if (status == 200 && adviceIntent && phase == Phase.INTENT) afterIntent.run();
                     String body = status == 200 ? json.writeValueAsString(Map.of("id", "fixture", "object", "chat.completion", "created", 1,
-                            "model", "fixture-model", "choices", List.of(Map.of("index", 0, "finish_reason", json.readTree(request).has("tools") ? "tool_calls" : "stop", "message", message)),
+                            "model", "fixture-model", "choices", List.of(Map.of("index", 0, "finish_reason", phase == Phase.ACTION_DRAFT ? "tool_calls" : "stop", "message", message)),
                             "usage", Map.of("prompt_tokens", 7, "completion_tokens", 3, "total_tokens", 10)))
                             : "{\"error\":{\"message\":\"fixture failure\",\"type\":\"fixture_error\",\"code\":\"fixture\"}}";
                     byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
@@ -60,7 +69,7 @@ public class ByokLoopbackProviderFixture {
             });
             server.start();
         }
-        public void reset() { keys.clear(); bodies.clear(); farmStatus = 200; adviceIntent = false; afterFarmFailure = () -> { }; afterIntent = () -> { }; }
+        public void reset() { keys.clear(); bodies.clear(); phases.clear(); farmStatus = 200; adviceIntent = false; afterFarmFailure = () -> { }; afterIntent = () -> { }; }
         Map<Provider, String> endpoints() { return Map.of(Provider.OPENAI, "http://127.0.0.1:" + server.getAddress().getPort() + "/v1"); }
         @Override public void close() { server.stop(0); workers.shutdownNow(); }
     }

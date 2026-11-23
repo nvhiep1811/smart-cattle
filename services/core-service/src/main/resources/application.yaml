@@ -106,8 +106,6 @@ app:
       enabled: ${AI_GATEWAY_ENABLED:false}
       failover-enabled: ${AI_GATEWAY_FAILOVER_ENABLED:false}
       overall-timeout: ${AI_GATEWAY_OVERALL_TIMEOUT:PT12S}
-      # Dev only: an allowlisted OpenAI-compatible relay (https://coarena.ai/...); blank keeps api.openai.com.
-      openai-base-url: ${AI_GATEWAY_OPENAI_BASE_URL:}
       # No model defaults. Additional ordered routes use external Spring config.
       routes:
         INTENT:
