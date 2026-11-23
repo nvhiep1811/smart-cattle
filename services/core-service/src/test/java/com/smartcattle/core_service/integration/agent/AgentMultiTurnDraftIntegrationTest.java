@@ -190,7 +190,7 @@ class AgentMultiTurnDraftIntegrationTest extends DelegatedProposalTestDatabase {
         draft(key(), "Vệ sinh chuồng bò " + cowCode + " ngày mai trong 30 phút", 201);
 
         when(drafts.plan(any(AiInvocationContext.class), anyString(), any(AgentDraftPromptContext.class)))
-                .thenReturn(new Propose(cowCode, "Vệ sinh chuồng", LocalDate.now().plusDays(1) + "T08:00", "NORMAL", 30));
+                .thenReturn(new Propose(cowCode, "Vệ sinh chuồng", LocalDate.now(VN_ZONE).plusDays(1) + "T08:00", "NORMAL", 30));
         JsonNode cancelResp = draft(key(), "Thôi đừng tạo nữa", 201);
         assertThat(cancelResp.at("/data/kind").asString()).isEqualTo("UNSUPPORTED");
         assertThat(jdbc.queryForObject(
@@ -302,7 +302,7 @@ class AgentMultiTurnDraftIntegrationTest extends DelegatedProposalTestDatabase {
     void midflightCattleDeletionAndQuotaExhaustionFailClosed() throws Exception {
         String cowCode = "DL-" + UUID.randomUUID().toString().substring(0, 6);
         UUID cowId = createCattleWithCode(cowCode);
-        String tomorrow = LocalDate.now().plusDays(1).toString();
+        String tomorrow = LocalDate.now(VN_ZONE).plusDays(1).toString();
 
         when(drafts.plan(anyString())).thenAnswer(inv -> {
             jdbc.update("UPDATE cattle SET deleted_at = now() WHERE id = ?", cowId);
@@ -339,7 +339,7 @@ class AgentMultiTurnDraftIntegrationTest extends DelegatedProposalTestDatabase {
         String cow2Code = "MS-2-" + UUID.randomUUID().toString().substring(0, 6);
         createCattleWithCode(cow1Code);
         UUID cow2Id = createCattleWithCode(cow2Code);
-        String tomorrow = LocalDate.now().plusDays(1).toString();
+        String tomorrow = LocalDate.now(VN_ZONE).plusDays(1).toString();
 
         // Turn 1: create initial draft context on cow1 so agent_draft_contexts row exists.
         when(drafts.plan(anyString()))
@@ -369,8 +369,8 @@ class AgentMultiTurnDraftIntegrationTest extends DelegatedProposalTestDatabase {
     private UUID createCattleWithCode(String code) throws Exception {
         return UUID.fromString(call(as(post("/cattle"), actor).header("Idempotency-Key", UUID.randomUUID()),
                 Map.of("code", code, "breed", "Brahman", "sex", "FEMALE",
-                        "source", "Synthetic fixture", "birthDate", LocalDate.now().minusYears(2).toString(),
-                        "entryDate", LocalDate.now().minusDays(7).toString(), "purchasePrice", 9000000,
+                        "source", "Synthetic fixture", "birthDate", LocalDate.now(VN_ZONE).minusYears(2).toString(),
+                        "entryDate", LocalDate.now(VN_ZONE).minusDays(7).toString(), "purchasePrice", 9000000,
                         "initialWeightKg", 200, "initialHealthStatus", "Normal"), 201).at("/data/id").asString());
     }
 }
