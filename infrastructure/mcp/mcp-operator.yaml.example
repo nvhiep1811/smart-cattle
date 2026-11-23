@@ -1,0 +1,45 @@
+# Copy to a protected operator-only configuration file and import explicitly.
+# This example does NOT activate anything by itself. Never commit real keys, passwords or grants.
+app:
+  mcp:
+    enabled: false
+    # Optional node-local protocol sessions. Leave OFF until the session gate and topology review pass.
+    session:
+      enabled: false
+      max-sessions: 64
+      max-streams: 128
+      absolute-ttl: PT5M # Capped further by the original access token and grant expiry; never sliding.
+      idle-timeout: PT30S
+    ui:
+      enabled: false # MCP Apps resources; requires session.enabled=true.
+      url-navigation-enabled: false # Optional URL elicitation only; never business approval.
+    proposals:
+      write-enabled: false
+      approval-enabled: false
+      approval-base-url: https://mcp.smartcattle.example/api/v1/approvals/mcp
+    access:
+      allowed-farms: [] # Operator-approved UUIDs, still subject to user consent/current membership.
+      grant-ttl: P1D
+    traffic:
+      user-per-minute: 60
+      farm-per-minute: 240
+      client-per-minute: 600
+    oauth:
+      issuer: https://mcp.smartcattle.example/api/v1
+      resource: https://mcp.smartcattle.example/api/v1/mcp
+      signing-key-file: /run/secrets/mcp-signing.pem
+      key-id: replace-with-operator-key-id
+      browser-session-ttl: PT15M
+      clients:
+        - id: replace-with-registered-public-client-id
+          name: Replace with the actual client name
+          redirect-uris:
+            - https://client.example/callback
+          scopes:
+            - mcp.read
+            # Add mcp.propose only for a client reviewed for proposal access.
+    tls:
+      enabled: false
+      port: 8443 # Must differ from the existing REST connector.
+      key-store-file: /run/secrets/mcp-upstream.p12
+      key-store-password: ${MCP_TLS_KEY_STORE_PASSWORD:}

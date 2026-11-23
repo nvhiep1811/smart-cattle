@@ -1,0 +1,522 @@
+openapi: 3.0.3
+info:
+  title: SmartCattle UC15 Sale Plans
+  version: 1.0.0
+  description: >-
+    Phase 2A.1. Owner membership required on every endpoint. Planning only, no
+    actual revenue, lifecycle mutation or exclusive cattle reservation. All
+    mutations require Idempotency-Key. Updates require expectedVersion.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+paths:
+  /sale-plans:
+    parameters:
+      - $ref: '#/components/parameters/Farm'
+    post:
+      operationId: createSalePlan
+      parameters:
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateRequest'}
+      responses:
+        '201': {$ref: '#/components/responses/Plan'}
+        default: {$ref: '#/components/responses/Error'}
+    get:
+      operationId: listSalePlans
+      parameters:
+        - name: page
+          in: query
+          schema: {type: integer, minimum: 0, default: 0}
+        - name: size
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 50, default: 20}
+      responses:
+        '200':
+          description: Metadata only, ordered by createdAt descending then id ascending; includes cancelled plans.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [items, page]
+                        properties:
+                          items:
+                            type: array
+                            items: {$ref: '#/components/schemas/Header'}
+                          page:
+                            type: object
+                            required: [page, size, totalElements, totalPages]
+                            properties:
+                              page: {type: integer}
+                              size: {type: integer}
+                              totalElements: {type: integer, format: int64}
+                              totalPages: {type: integer, format: int64}
+        default: {$ref: '#/components/responses/Error'}
+  /sale-plans/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Farm'
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getSalePlan
+      responses:
+        '200': {$ref: '#/components/responses/Plan'}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: updateSalePlanMetadata
+      description: Full metadata replacement. Omitted optional text becomes null. Does not replace items.
+      parameters:
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdateRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/Plan'}
+        default: {$ref: '#/components/responses/Error'}
+  /sale-plans/{id}/items:
+    parameters:
+      - $ref: '#/components/parameters/Farm'
+      - $ref: '#/components/parameters/Id'
+    put:
+      operationId: replaceSalePlanItems
+      description: >-
+        Replaces all selected items, preserving IDs for retained/re-added cattle.
+        Empty array removes all selections. Omitted cattle are internally REMOVED.
+        409 while the ticket's Cân & giao bò is handed out (PLANNED or IN_PROGRESS): call it off first.
+      parameters:
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReplaceItemsRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/Plan'}
+        default: {$ref: '#/components/responses/Error'}
+  /sale-plans/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/Farm'
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: cancelSalePlan
+      description: >-
+        Only while nothing is delivered (409 otherwise: close it). Its run not decided yet is called off with the
+        reason, even when handed in; cows already on the truck keep their readings for the owner's usual review.
+      parameters:
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CancelRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/Plan'}
+        default: {$ref: '#/components/responses/Error'}
+  /sale-plans/{id}/close:
+    parameters:
+      - $ref: '#/components/parameters/Farm'
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: closeSalePlan
+      description: >-
+        Đóng phiếu, only when partly delivered: cows not delivered leave it, it completes, and its run not decided
+        yet is called off as on cancel.
+      parameters:
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CloseRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/Plan'}
+        default: {$ref: '#/components/responses/Error'}
+  /sale-plans/{id}/weigh-task:
+    parameters:
+      - $ref: '#/components/parameters/Farm'
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getSalePlanWeighTask
+      summary: The plan's weighing task (phiếu xuất bán), owner only; 404 when none was handed out
+      responses:
+        '200':
+          description: The weighing task
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: {success: {type: boolean}, code: {type: string}, message: {type: string}, data: {$ref: '#/components/schemas/WeighTask'}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: giveSalePlanWeighTask
+      summary: Owner hands the plan's weighing to a worker
+      description: >-
+        Cân & giao bò: one work task (type sell) naming the ticket's cows still to sell, done cow by cow on the field app.
+        Each cow gets its full readings (POST /work-tasks/readings with forTaskId). A cow whose readings show nothing goes
+        on the truck at that time (Target.boardedAt). A cow showing signs is held back, its readings going the usual way.
+        A cow may be kept back (skipped OTHER) or not found (NOT_FOUND). Once handed in, the run waits for the owner, who
+        confirms the delivery (POST /sale-plans/{id}/deliveries) or sends it back to be done again (POST
+        /work-tasks/{id}/review RETURN). Without a membershipId it goes to the lot's keeper on that day (400 when none).
+        Without at, it starts at the ticket's pickupAt. A run whose buyer's day ends with it not done is excused on its
+        own (lateExcuseReason BUYER_LATE, the owner told once). One run at a time per ticket (409); a cancelled one can be
+        handed out again.
+      parameters:
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WeighRequest'}
+      responses:
+        '201':
+          description: The weighing task
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: {success: {type: boolean}, code: {type: string}, message: {type: string}, data: {$ref: '#/components/schemas/WeighTask'}}
+        default: {$ref: '#/components/responses/Error'}
+  /sale-plans/delivery:
+    parameters:
+      - $ref: '#/components/parameters/Farm'
+      - {name: workTaskId, in: query, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getSalePlanDeliveryOfTask
+      summary: Owner finds the delivery a Cân & giao bò run belongs to (Duyệt kết quả); 404 when the task is no ticket's run
+      responses:
+        '200':
+          description: The delivery as it stands
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: {success: {type: boolean}, code: {type: string}, message: {type: string}, data: {$ref: '#/components/schemas/Delivery'}}
+        default: {$ref: '#/components/responses/Error'}
+  /sale-plans/candidates:
+    parameters:
+      - $ref: '#/components/parameters/Farm'
+      - {name: productionBatchId, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: at, in: query, required: true, description: The buyer's time (local business time), schema: {type: string, example: '2026-11-25T06:00:00'}}
+    get:
+      operationId: listSalePlanCandidates
+      summary: Owner lists a lot's cows for a new ticket, each with its withdrawal clearance at the buyer's time
+      responses:
+        '200':
+          description: The lot's active cows by ear tag
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: {success: {type: boolean}, code: {type: string}, message: {type: string}, data: {type: array, items: {$ref: '#/components/schemas/Candidate'}}}
+        default: {$ref: '#/components/responses/Error'}
+  /sale-plans/{id}/delivery:
+    parameters:
+      - $ref: '#/components/parameters/Farm'
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getSalePlanDelivery
+      summary: Owner sees the ticket's Cân & giao bò, each cow with its full readings and the tạm tính
+      responses:
+        '200':
+          description: The delivery as it stands
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: {success: {type: boolean}, code: {type: string}, message: {type: string}, data: {$ref: '#/components/schemas/Delivery'}}
+        default: {$ref: '#/components/responses/Error'}
+  /sale-plans/{id}/deliveries:
+    parameters:
+      - $ref: '#/components/parameters/Farm'
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: deliverSalePlan
+      summary: Xác nhận đã giao
+      description: >-
+        One transaction, in this order. 1) Every boarded cow is checked for withdrawal at its boarding time; one blocked
+        cow stops it all (409, nothing written). 2) Their readings are accepted into each cow's record, as the worker's,
+        at the time measured, and the run completes. 3) One sale at each cow's accepted weight × its price (else the
+        ticket's), each cow sold at the time it boarded (the sale's soldAt is the last of them), buyer = the ticket's.
+        4) Cows not delivered leave the ticket, which completes, unless keepRest keeps them for a later run. 409 when
+        the run is not handed in or the version changed; 400 when no cow boarded or a boarded cow has no price.
+      parameters:
+        - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DeliverRequest'}
+      responses:
+        '201':
+          description: The delivery after it
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: {success: {type: boolean}, code: {type: string}, message: {type: string}, data: {$ref: '#/components/schemas/Delivery'}}
+        default: {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  parameters:
+    Farm:
+      name: X-Farm-Id
+      in: header
+      required: true
+      schema: {type: string, format: uuid}
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    Key:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Same user/farm/method/path/key and body replays original snapshot after authorization; different body is 409.
+      schema: {type: string, minLength: 1, maxLength: 128, pattern: '.*\S.*'}
+  responses:
+    Plan:
+      description: Complete plan snapshot including current eligibility and estimated values.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Envelope'
+              - type: object
+                properties:
+                  data: {$ref: '#/components/schemas/Plan'}
+    Error:
+      description: >-
+        400 INVALID_INPUT; 401 authentication failure; 403 FORBIDDEN;
+        404 RESOURCE_NOT_FOUND; 409 CONFLICT (stale version, cancelled plan,
+        inactive cattle, conflicting key or database constraint); 500 unexpected failure.
+        Data may include validation field errors or be null.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Envelope'
+              - type: object
+                properties:
+                  data: {type: object, nullable: true, additionalProperties: true}
+  schemas:
+    WeighRequest:
+      type: object
+      properties:
+        membershipId: {type: [string, 'null'], format: uuid, description: Who does it; left out, the lot's keeper that day}
+        at:
+          type: string
+          format: date-time
+          example: '2026-11-11T06:00:00'
+          description: When the weighing starts (local business time). Left out, it starts at the ticket's pickupAt; 400 when the ticket has none.
+    DeliverRequest:
+      type: object
+      additionalProperties: false
+      required: [expectedVersion]
+      properties:
+        expectedVersion: {type: integer, minimum: 0}
+        keepRest: {type: [boolean, 'null'], description: Keep the cows not delivered on the ticket for a later run}
+        note: {type: [string, 'null'], maxLength: 500}
+    Clearance:
+      type: object
+      required: [safe]
+      properties:
+        safe: {type: boolean}
+        reasonCode: {type: [string, 'null'], enum: [WITHDRAWAL_PERIOD_ACTIVE, WITHDRAWAL_PERIOD_UNKNOWN, ACTIVE_TREATMENT_INCOMPLETE, null]}
+        clearAt: {type: [string, 'null'], description: When the withdrawal ends (local business time)}
+    Candidate:
+      type: object
+      required: [cattleId, code, clearance]
+      properties:
+        cattleId: {type: string, format: uuid}
+        code: {type: string}
+        clearance: {$ref: '#/components/schemas/Clearance'}
+    DeliveryCow:
+      type: object
+      required: [cattleId, code, salePlanItemId, outcome]
+      properties:
+        cattleId: {type: string, format: uuid}
+        code: {type: string}
+        salePlanItemId: {type: string, format: uuid}
+        outcome: {type: string, enum: [SOLD, LEFT, BOARDED, HELD, KEPT, NOT_FOUND]}
+        boardedAt: {type: [string, 'null']}
+        note: {type: [string, 'null'], description: Why the cow was kept back or not found}
+        readingsTaskId: {type: [string, 'null'], format: uuid}
+        readings:
+          type: [object, 'null']
+          additionalProperties: true
+          description: The cow's full readings as GET /work-tasks/{id}/readings gives them (task-acceptance Readings)
+        pricePerKg: {type: [number, 'null']}
+        amount: {type: [number, 'null'], description: Tạm tính of a boarded cow - its readings' weight × price}
+        clearance: {oneOf: [{$ref: '#/components/schemas/Clearance'}, {type: 'null'}]}
+    Delivery:
+      type: object
+      required: [salePlanId, planStatus, planVersion, buyerLate, cows, boarded, totalWeightKg, totalAmount]
+      properties:
+        salePlanId: {type: string, format: uuid}
+        planStatus: {type: string, enum: [PLANNED, PARTIALLY_SOLD, COMPLETED, CANCELLED]}
+        planVersion: {type: integer}
+        buyer: {type: [string, 'null']}
+        pricePerKg: {type: [number, 'null']}
+        pickupAt: {type: [string, 'null']}
+        workTaskId: {type: [string, 'null'], format: uuid}
+        workStatus: {type: [string, 'null']}
+        reviewState: {type: [string, 'null'], enum: [OPEN, SUBMITTED, RETURNED, ACCEPTED, null]}
+        handedInAt: {type: [string, 'null']}
+        buyerLate: {type: boolean, description: Khách chưa tới - the buyer's day ended with the run not done}
+        cows: {type: array, items: {$ref: '#/components/schemas/DeliveryCow'}}
+        boarded: {type: integer}
+        totalWeightKg: {type: number}
+        totalAmount: {type: number}
+    WeighTask:
+      type: object
+      required: [salePlanId, workTaskId, status]
+      properties:
+        salePlanId: {type: string, format: uuid}
+        workTaskId: {type: string, format: uuid}
+        status: {type: string, enum: [PLANNED, IN_PROGRESS, COMPLETED, CANCELLED]}
+        assignedMembershipId: {type: [string, 'null'], format: uuid}
+        scheduledAt: {type: [string, 'null'], format: date-time}
+    Envelope:
+      type: object
+      required: [success, code, message, data]
+      properties:
+        success: {type: boolean}
+        code: {type: string}
+        message: {type: string}
+    ItemRequest:
+      type: object
+      additionalProperties: false
+      required: [cattleId, preparationStatus]
+      properties: &itemInput
+        cattleId: {type: string, format: uuid}
+        expectedWeightKg: {type: number, nullable: true, exclusiveMinimum: true, minimum: 0, maximum: 999999999.999, multipleOf: 0.001}
+        expectedPricePerKg: {type: number, nullable: true, minimum: 0, maximum: 999999999999999.99, multipleOf: 0.01}
+        preparationStatus: {type: string, enum: [PLANNED, READY]}
+        note: {type: string, nullable: true, maxLength: 2000}
+    CreateRequest:
+      type: object
+      additionalProperties: false
+      required: [name, expectedSaleDate, items]
+      properties:
+        name: &name {type: string, minLength: 1, maxLength: 150, pattern: '.*\S.*'}
+        expectedSaleDate: &date {type: string, format: date}
+        selectionCriteria: &text {type: string, nullable: true, maxLength: 2000}
+        note: *text
+        items: &items
+          type: array
+          maxItems: 200
+          description: >-
+            Cattle IDs must be unique within this array. The cows must stand in one lot (400 otherwise); a lot has at
+            most one open ticket (409 when another PLANNED / PARTIALLY_SOLD ticket is for it).
+          items: {$ref: '#/components/schemas/ItemRequest'}
+        buyer: &buyer {type: string, nullable: true, maxLength: 200, description: Người mua (lái buôn).}
+        pricePerKg: &pricePerKg {type: number, nullable: true, minimum: 0, maximum: 999999999999999.99, multipleOf: 0.01, description: 'Giá/kg đã deal; a cow without its own expectedPricePerKg takes it. Money is only recorded.'}
+        pickupAt: &pickupAt {type: string, format: date-time, nullable: true, description: 'Giờ khách tới lấy (local business time). On update, the weighing not started moves with it (409 while it is under way).'}
+    UpdateRequest:
+      type: object
+      additionalProperties: false
+      required: [expectedVersion, name, expectedSaleDate]
+      properties:
+        expectedVersion: &version {type: integer, format: int64, minimum: 0}
+        name: *name
+        expectedSaleDate: *date
+        selectionCriteria: *text
+        note: *text
+        buyer: *buyer
+        pricePerKg: *pricePerKg
+        pickupAt: *pickupAt
+    ReplaceItemsRequest:
+      type: object
+      additionalProperties: false
+      required: [expectedVersion, items]
+      properties:
+        expectedVersion: *version
+        items: *items
+    CancelRequest:
+      type: object
+      additionalProperties: false
+      description: 'Only a ticket with nothing delivered is cancelled (409 when PARTIALLY_SOLD: close it). Its weighing not handed in is called off.'
+      required: [expectedVersion, reason]
+      properties:
+        expectedVersion: *version
+        reason: {type: string, minLength: 1, maxLength: 1000, pattern: '.*\S.*'}
+    CloseRequest:
+      type: object
+      additionalProperties: false
+      description: 'Đóng phiếu: a PARTIALLY_SOLD ticket ends (COMPLETED); its cows not delivered leave it and its weighing not handed in is called off. 409 for any other status.'
+      required: [expectedVersion, reason]
+      properties:
+        expectedVersion: *version
+        reason: {type: string, minLength: 1, maxLength: 1000, pattern: '.*\S.*'}
+    Header:
+      type: object
+      required: [id, farmId, name, expectedSaleDate, status, version, createdBy, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        farmId: {type: string, format: uuid}
+        name: {type: string}
+        expectedSaleDate: *date
+        selectionCriteria: *text
+        note: *text
+        status: {type: string, enum: [PLANNED, PARTIALLY_SOLD, COMPLETED, CANCELLED]}
+        version: *version
+        createdBy: {type: string, format: uuid}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+        cancelReason: {type: string, nullable: true}
+        cancelledBy: {type: string, format: uuid, nullable: true}
+        cancelledAt: {type: string, format: date-time, nullable: true}
+        productionBatchId: {type: string, format: uuid, nullable: true, description: The one lot the ticket's cows come from.}
+        buyer: *buyer
+        pricePerKg: *pricePerKg
+        pickupAt: *pickupAt
+    Item:
+      type: object
+      required: [id, cattleId, cattleCode, preparationStatus, cattleStatus, eligible]
+      properties:
+        <<: *itemInput
+        preparationStatus: {type: string, enum: [PLANNED, READY, SOLD]}
+        id: {type: string, format: uuid}
+        cattleCode: {type: string}
+        expectedAmount: {type: number, nullable: true, description: 'Snapshot kg * price, HALF_UP to 2 decimals; not actual revenue.'}
+        cattleStatus: {type: string, enum: [ACTIVE, SOLD, EXITED]}
+        eligible: {type: boolean, description: 'Current ACTIVE, non-deleted cattle; readiness does not override this.'}
+    Estimate:
+      type: object
+      required: [currency, cattleCount, reasons]
+      properties:
+        currency: {type: string, enum: [VND]}
+        cattleCount: {type: integer, minimum: 0, description: Selected cattle count, not sold count.}
+        totalExpectedWeightKg: {type: number, nullable: true, description: Null when empty or any weight missing.}
+        totalExpectedRevenue: {type: number, nullable: true, description: 'Sum of rounded lines, null when reasons are nonempty. Never a partial total.'}
+        reasons:
+          type: array
+          items:
+            type: object
+            required: [code]
+            properties:
+              code: {type: string, enum: [NO_ITEMS, MISSING_WEIGHT, MISSING_PRICE, CATTLE_INELIGIBLE, PLAN_CANCELLED, PLAN_COMPLETED]}
+              cattleId: {type: string, format: uuid, nullable: true}
+    Plan:
+      allOf:
+        - $ref: '#/components/schemas/Header'
+        - type: object
+          required: [items, estimate]
+          properties:
+            items:
+              type: array
+              maxItems: 200
+              items: {$ref: '#/components/schemas/Item'}
+            estimate: {$ref: '#/components/schemas/Estimate'}

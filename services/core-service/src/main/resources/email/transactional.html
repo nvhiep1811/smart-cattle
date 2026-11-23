@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="vi" th:lang="${lang}" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="supported-color-schemes" content="light dark">
+  <title th:text="${subject}">SmartCattle</title>
+  <style>
+    a:focus { outline: 3px solid #19583b; outline-offset: 3px; }
+    @media screen and (max-width: 600px) {
+      .content { padding: 28px 20px !important; }
+      .heading { font-size: 26px !important; }
+    }
+    @media (prefers-color-scheme: dark) {
+      .canvas { background-color: #13231c !important; }
+      .sheet { background-color: #1b3025 !important; }
+      .ink { color: #f3f7f4 !important; }
+      .muted { color: #cadace !important; }
+      .rule { border-color: #4b6354 !important; }
+      .action { background-color: #c5ebd4 !important; color: #143a29 !important; }
+      .link { color: #c5ebd4 !important; }
+      a:focus { outline-color: #c5ebd4; }
+    }
+  </style>
+</head>
+<body class="canvas" style="margin:0;padding:0;background-color:#edf3ee;color:#183a28;font-family:Arial,Helvetica,sans-serif;">
+  <div th:lang="${lang}" lang="vi" dir="ltr" th:text="${preheader}" style="display:none;max-height:0;overflow:hidden;mso-hide:all;">SmartCattle</div>
+  <table class="canvas" role="presentation" th:lang="${lang}" lang="vi" dir="ltr" width="100%" cellpadding="0" cellspacing="0" style="background-color:#edf3ee;">
+    <tr><td align="center" style="padding:32px 12px;">
+      <!-- Tables provide the baseline layout even when a mail client strips media queries. -->
+      <table class="sheet" role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background-color:#ffffff;border-collapse:collapse;">
+        <tr><td class="content" style="padding:40px 40px 20px;">
+          <p class="ink" style="margin:0;padding-bottom:24px;color:#183a28;font-size:20px;font-weight:bold;">SmartCattle</p>
+          <h1 class="heading ink" th:text="${heading}" style="margin:0 0 18px;color:#183a28;font-size:30px;line-height:1.25;font-weight:bold;">Thông báo</h1>
+          <p class="ink" th:text="${intro}" style="margin:0 0 24px;color:#183a28;font-size:16px;line-height:1.6;overflow-wrap:anywhere;word-break:break-word;">Nội dung</p>
+          <table th:if="${not #lists.isEmpty(details)}" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 24px;">
+            <tr th:each="detail : ${details}">
+              <th class="muted rule" scope="row" th:text="${detail.label}" align="left" valign="top" width="38%" style="padding:10px 12px 10px 0;border-bottom:1px solid #d5e1d8;color:#43634c;font-size:14px;line-height:1.5;font-weight:normal;">Trường</th>
+              <td class="ink rule" th:text="${detail.value}" valign="top" style="padding:10px 0;border-bottom:1px solid #d5e1d8;color:#183a28;font-size:16px;line-height:1.5;overflow-wrap:anywhere;word-break:break-word;">Giá trị</td>
+            </tr>
+          </table>
+          <p class="ink" th:if="${noteBeforeAction}" th:text="${note}" style="margin:0 0 24px;color:#183a28;font-size:16px;line-height:1.6;">Lưu ý</p>
+          <p th:if="${not #strings.isEmpty(actionUrl)}" style="margin:0 0 24px;">
+            <a class="action" th:href="${actionUrl}" th:text="${actionLabel}" style="display:inline-block;padding:14px 22px;background-color:#19583b;color:#ffffff;font-size:16px;line-height:1.4;font-weight:bold;text-decoration:none;border-radius:6px;">Mở SmartCattle</a>
+          </p>
+          <p class="muted" th:if="${not #strings.isEmpty(expiry)}" style="margin:0 0 20px;color:#43634c;font-size:14px;line-height:1.6;">
+            <span th:text="${expiryLabel}">Hết hạn lúc</span>: <span th:text="${expiry}">08/10/2026, 17:00:00 (UTC+07:00)</span>
+          </p>
+          <div th:if="${not #strings.isEmpty(token)}" style="margin-bottom:24px;">
+            <p class="muted" th:text="${tokenLabel}" style="margin:0 0 8px;color:#43634c;font-size:14px;">Mã dùng một lần</p>
+            <p class="ink" th:text="${token}" style="margin:0;color:#183a28;font-family:Consolas,monospace;font-size:20px;line-height:1.5;overflow-wrap:anywhere;word-break:break-all;">Mã</p>
+          </div>
+          <p class="ink" th:if="${not noteBeforeAction}" th:text="${note}" style="margin:0 0 24px;color:#183a28;font-size:16px;line-height:1.6;">Lưu ý</p>
+          <div th:if="${not #strings.isEmpty(actionUrl)}">
+            <p class="muted" th:text="${fallbackLabel}" style="margin:0 0 8px;color:#43634c;font-size:14px;line-height:1.6;">Liên kết thay thế</p>
+            <p style="margin:0;">
+              <a class="fallback-link link" th:href="${actionUrl}" th:text="${actionDisplayText}" style="display:block;padding:10px 0;color:#19583b;font-size:16px;line-height:1.6;text-decoration:underline;overflow-wrap:anywhere;word-break:break-all;">Liên kết</a>
+            </p>
+          </div>
+        </td></tr>
+        <tr><td class="content rule" style="padding:24px 40px 32px;border-top:1px solid #d5e1d8;">
+          <p class="muted" th:text="${footer}" style="margin:0;color:#43634c;font-size:14px;line-height:1.6;">SmartCattle</p>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>

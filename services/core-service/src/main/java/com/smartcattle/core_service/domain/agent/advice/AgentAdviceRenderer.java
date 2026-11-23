@@ -1,0 +1,139 @@
+package com.smartcattle.core_service.domain.agent.advice;
+
+import com.smartcattle.core_service.common.i18n.UiLocale;
+import com.smartcattle.core_service.domain.agent.api.AgentAdviceDtos.*;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.MessageSource;
+import org.springframework.context.support.ResourceBundleMessageSource;
+import org.springframework.stereotype.Component;
+
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Set;
+
+/** Server owns warnings, values and fallbacks; a model cannot suppress them. */
+@Component
+public class AgentAdviceRenderer {
+    private static final int MAX_CONTENT_LENGTH = 2000;
+    private static final MessageSource DEFAULT_BUNDLE = defaultBundle();
+
+    private final MessageSource messages;
+
+    public AgentAdviceRenderer() {
+        this(DEFAULT_BUNDLE);
+    }
+
+    public AgentAdviceRenderer(MessageSource messages) {
+        this.messages = Objects.requireNonNull(messages);
+    }
+
+    @Autowired
+    public AgentAdviceRenderer(ObjectProvider<MessageSource> provider) {
+        this(provider.getIfAvailable(() -> DEFAULT_BUNDLE));
+    }
+
+    public RenderedAdvice generated(AdviceRequest request, GeneratedAdvice advice) {
+        Locale locale = locale(request);
+        List<String> paragraphs = new ArrayList<>();
+        if ("diagnosis.history".equals(request.grounding().contextTool()) && !request.grounding().facts().isEmpty()) {
+            // Valid image placeholders can still become medical claims in provider-owned prose.
+            for (Fact fact : request.grounding().facts()) {
+                if (advice.factIds().contains(fact.id())) {
+                    paragraphs.add(imageFact(fact, locale));
+                }
+            }
+        } else {
+            paragraphs.addAll(advice.paragraphs());
+            for (Fact fact : request.grounding().facts()) {
+                String token = "{{" + fact.id() + "}}";
+                String value = String.valueOf(fact.value()) + (fact.unit() == null ? "" : " " + fact.unit());
+                paragraphs.replaceAll(p -> p.replace(token, value));
+            }
+        }
+        for (GuidanceCode code : advice.guidanceCodes()) {
+            paragraphs.add(text("agent.advice.guidance." + code.name(), locale));
+        }
+        String content = String.join("\n\n", paragraphs) + "\n\n" + warnings(request, locale);
+        if (content.length() > MAX_CONTENT_LENGTH) {
+            return fallback(request);
+        }
+        return rendered(request, Generation.GENERATED, content);
+    }
+
+    private String imageFact(Fact fact, Locale locale) {
+        String label = switch (fact.field()) {
+            case "predictedLabel" -> text("agent.advice.image.field.predictedLabel", locale);
+            case "isHealthy" -> text("agent.advice.image.field.isHealthy", locale);
+            case "confidence" -> text("agent.advice.image.field.confidence", locale);
+            default -> text("agent.advice.image.field.default", locale, fact.label());
+        };
+        return label + ": " + String.valueOf(fact.value()) + (fact.unit() == null ? "" : " " + fact.unit()) + ".";
+    }
+
+    public RenderedAdvice fallback(AdviceRequest request) {
+        Locale locale = locale(request);
+        StringBuilder content = new StringBuilder(text("agent.advice.fallback.header", locale));
+        String warnings = warnings(request, locale);
+        if (request.grounding().facts().isEmpty()) {
+            content.append(' ').append(text("agent.advice.fallback.no-data", locale));
+        }
+        for (Fact fact : request.grounding().facts()) {
+            String line = "\n" + fact.label() + ": " + String.valueOf(fact.value())
+                    + (fact.unit() == null ? "" : " " + fact.unit());
+            if (content.length() + line.length() + warnings.length() + 2 > MAX_CONTENT_LENGTH) {
+                break;
+            }
+            content.append(line);
+        }
+        content.append("\n\n").append(warnings);
+        return rendered(request, Generation.FALLBACK, content.toString());
+    }
+
+    private static RenderedAdvice rendered(AdviceRequest request, Generation generation, String content) {
+        Grounding c = request.grounding();
+        Set<String> limitations = new LinkedHashSet<>(c.limitations());
+        limitations.add("REFERENCE_ONLY");
+        if (generation == Generation.FALLBACK) {
+            limitations.add("GENERATION_UNAVAILABLE");
+        }
+        return new RenderedAdvice(content, new AdviceData(generation, c.contextStatus(), c.contextTool(), request.locale(),
+                c.groundedAt(), c.facts(), c.truncated(), List.copyOf(limitations)), c.sources());
+    }
+
+    private String warnings(AdviceRequest request, Locale locale) {
+        StringBuilder text = new StringBuilder(text("agent.advice.warning.base", locale));
+        var limits = request.grounding().limitations();
+        appendWarning(text, limits, "VISION_PRELIMINARY", locale);
+        appendWarning(text, limits, "VISION_NEEDS_REVIEW", locale);
+        appendWarning(text, limits, "VISION_NOT_ASSESSED", locale);
+        appendWarning(text, limits, "DATA_TRUNCATED", locale);
+        return text.toString();
+    }
+
+    private void appendWarning(StringBuilder text, List<String> limits, String limitation, Locale locale) {
+        if (limits.contains(limitation)) {
+            text.append(' ').append(text("agent.advice.warning." + limitation, locale));
+        }
+    }
+
+    private String text(String key, Locale locale, Object... arguments) {
+        String resolved = messages.getMessage(key, arguments, null, locale);
+        return resolved != null ? resolved : DEFAULT_BUNDLE.getMessage(key, arguments, locale);
+    }
+
+    private static Locale locale(AdviceRequest request) {
+        return UiLocale.bundleLocale(UiLocale.parseBcp47Tag(request.locale()).orElse(UiLocale.DEFAULT_FALLBACK));
+    }
+
+    private static MessageSource defaultBundle() {
+        var source = new ResourceBundleMessageSource();
+        source.setBasename("messages");
+        source.setDefaultEncoding("UTF-8");
+        source.setFallbackToSystemLocale(false);
+        return source;
+    }
+}

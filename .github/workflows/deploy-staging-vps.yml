@@ -1,0 +1,200 @@
+name: Deploy bundle to staging VPS
+
+on:
+  workflow_call:
+    inputs:
+      artifact_id:
+        required: true
+        type: string
+      candidate_release:
+        required: true
+        type: boolean
+      rollback_drill:
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: smartcattle-staging-release
+  cancel-in-progress: false
+
+jobs:
+  deploy-staging:
+    name: Deploy to staging VPS
+    if: >-
+      ${{ (inputs.candidate_release && !inputs.rollback_drill && github.ref == 'refs/heads/main') ||
+          (!inputs.candidate_release && github.ref == 'refs/heads/ci/production-cd-pipeline') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    environment: staging
+    permissions:
+      contents: read
+      packages: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ inputs.artifact_id }}
+          merge-multiple: true
+          path: downloaded-release
+      - name: Join staging tailnet
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4
+        with:
+          oauth-client-id: ${{ vars.TS_OAUTH_CLIENT_ID }}
+          audience: ${{ vars.TS_AUDIENCE }}
+          tags: tag:smartcattle-ci
+      - name: Execute the shared release runner over pinned SSH
+        shell: bash
+        env:
+          STAGING_TAILSCALE_IP: ${{ vars.STAGING_TAILSCALE_IP }}
+          STAGING_VPS_HOSTNAME: ${{ vars.STAGING_VPS_HOSTNAME || 'vm-smartcattle-staging' }}
+          STAGING_SSH_KNOWN_HOSTS: ${{ vars.STAGING_SSH_KNOWN_HOSTS }}
+          STAGING_SSH_PRIVATE_KEY: ${{ secrets.STAGING_SSH_PRIVATE_KEY }}
+          GHCR_TOKEN: ${{ github.token }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_OWNER: ${{ github.repository_owner }}
+          ROLLBACK_DRILL: ${{ inputs.rollback_drill }}
+          CANDIDATE_RELEASE: ${{ inputs.candidate_release }}
+        run: |
+          : "${STAGING_SSH_KNOWN_HOSTS:?Missing staging host key}"
+          : "${STAGING_SSH_PRIVATE_KEY:?Missing staging SSH key}"
+          python3 -c 'import ipaddress,sys; sys.exit(ipaddress.IPv4Address(sys.argv[1]) not in ipaddress.IPv4Network("100.64.0.0/10"))' "$STAGING_TAILSCALE_IP"
+          [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ && "$GHCR_USER" =~ ^[A-Za-z0-9_-]+$ &&
+             "$GHCR_OWNER" =~ ^[A-Za-z0-9-]+$ && "$STAGING_VPS_HOSTNAME" =~ ^[A-Za-z0-9][A-Za-z0-9-]*$ ]]
+          umask 077
+          ssh_dir="$(mktemp -d)"
+          trap 'rm -rf -- "$ssh_dir"' EXIT
+          printf '%s\n' "$STAGING_SSH_PRIVATE_KEY" | tr -d '\r' > "$ssh_dir/key"
+          printf '%s\n' "$STAGING_SSH_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          unset STAGING_SSH_PRIVATE_KEY
+          mkdir -p "$ssh_dir/payload/release"
+          tar -xzf downloaded-release/release-bundle.tar.gz -C "$ssh_dir/payload/release"
+          cp tools/ci/deploy_vps.sh "$ssh_dir/payload/"
+          printf '%s' "$GHCR_TOKEN" > "$ssh_dir/payload/ghcr-token"
+          unset GHCR_TOKEN
+          remote_script="$(cat <<'REMOTE'
+          set -euo pipefail
+          umask 077
+          [[ "$(hostname -s)" == "$6" ]] || { echo "Unexpected staging VPS hostname" >&2; exit 1; }
+          base=/opt/smartcattle
+          incoming="$(mktemp -d "$base/.incoming.XXXXXX")"
+          trap 'rm -rf -- "$incoming"' EXIT
+          tar -xzf - -C "$incoming"
+          export DOCKER_CONFIG="$incoming/docker-config"
+          mkdir -m 700 "$DOCKER_CONFIG"
+          docker login ghcr.io --username "$1" --password-stdin < "$incoming/ghcr-token"
+          rm -f -- "$incoming/ghcr-token"
+          export DEPLOY_DIR="$base" RELEASE_TAG="$2" IMAGE_NAMESPACE="$3"
+          export RELEASE_TARGET=staging RELEASE_BUNDLE="$incoming/release"
+          if [[ "$5" == true ]]; then
+            [[ "$4" == false ]]
+            RELEASE_TARGET=staging-candidate
+          fi
+          export CURL_CA_BUNDLE=/etc/smartcattle/staging-tls/fullchain.pem
+          export PRODUCTION_URL=https://staging.smartcattle.test PRODUCTION_API_URL=https://staging.smartcattle.test
+
+          verify_running_images() {
+            local release_env="$1" pair expected actual
+            for pair in CORE:core AI:ai GATEWAY:gateway; do
+              expected="$(sed -n "s/^${pair%%:*}_RELEASE_IMAGE=//p" "$release_env")"
+              actual="$(docker inspect "smartcattle-${pair#*:}" --format '{{.Config.Image}}')"
+              if [[ -z "$expected" || "$actual" != "$expected" ]]; then
+                echo "Running ${pair#*:} image does not match the release bundle" >&2
+                return 1
+              fi
+            done
+          }
+
+          previous=""
+          before_identity=""
+          if [[ -f "$base/.release-state" ]]; then
+            previous="$(<"$base/.release-state")"
+            [[ "$previous" =~ ^[a-f0-9]{40}$ && -f "$base/verified-releases/$previous" ]]
+            before_identity="$(<"$base/.release-identity")"
+            find "$base" -maxdepth 2 -path "$base/backups/pre-deploy-$previous.*.dump" -type f -print |
+              sort > "$incoming/backups.before"
+          fi
+
+          if [[ "$4" == true ]]; then
+            [[ -n "$previous" && "$previous" != "$RELEASE_TAG" &&
+               ! -e "$base/.release-pending" && ! -e "$base/releases/$RELEASE_TAG" ]]
+            python3 - "$RELEASE_BUNDLE/infrastructure/docker/docker-compose.prod.images.yml" <<'PY'
+          import pathlib
+          import sys
+
+          override = pathlib.Path(sys.argv[1])
+          text = override.read_text()
+          marker = "\n  gateway:\n"
+          if text.count(marker) != 1:
+              raise SystemExit("Expected one candidate Gateway service")
+          check = ('    healthcheck:\n'
+                   '      test: ["CMD", "false"]\n'
+                   '      interval: 2s\n'
+                   '      timeout: 2s\n'
+                   '      retries: 1\n'
+                   '      start_period: 0s\n')
+          override.write_text(text.replace(marker, marker + check, 1))
+          PY
+            echo "Rollback drill: forcing only the candidate Gateway health check to fail."
+            if bash "$incoming/deploy_vps.sh" > "$incoming/drill.log" 2>&1; then
+              cat "$incoming/drill.log"
+              echo "Unexpected result: the unhealthy candidate was accepted." >&2
+              exit 1
+            fi
+            cat "$incoming/drill.log"
+            grep -Eiq 'smartcattle-gateway.*unhealthy' "$incoming/drill.log"
+            grep -Fq "Restored images and manifests of $previous; PostgreSQL was not restored" "$incoming/drill.log"
+            [[ "$(<"$base/.release-state")" == "$previous" &&
+               "$(<"$base/.release-identity")" == "$before_identity" &&
+               ! -e "$base/.release-pending" && ! -e "$base/verified-releases/$RELEASE_TAG" ]]
+            read -r project expected_volume < "$base/.release-identity"
+            actual_volume="$(docker inspect smartcattle-db --format '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/data"}}{{.Name}}{{end}}{{end}}')"
+            [[ -n "$project" && -n "$expected_volume" && "$actual_volume" == "$expected_volume" ]]
+            [[ "$(docker inspect smartcattle-gateway --format '{{.State.Health.Status}}')" == healthy ]]
+            verify_running_images "$base/releases/$previous/release.env"
+            printf 'Staging rollback verified: %s restored; PostgreSQL volume unchanged: %s. Candidate rejected as expected.\n' \
+              "$previous" "$actual_volume"
+            exit 1
+          fi
+
+          bash "$incoming/deploy_vps.sh"
+          [[ "$(<"$base/.release-state")" == "$RELEASE_TAG" &&
+             -f "$base/verified-releases/$RELEASE_TAG" && ! -e "$base/.release-pending" ]]
+          verify_running_images "$base/releases/$RELEASE_TAG/release.env"
+          read -r project expected_volume < "$base/.release-identity"
+          actual_volume="$(docker inspect smartcattle-db --format '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/data"}}{{.Name}}{{end}}{{end}}')"
+          [[ -n "$project" && -n "$expected_volume" && "$actual_volume" == "$expected_volume" ]]
+          if [[ -n "$previous" ]]; then
+            [[ "$(<"$base/.release-identity")" == "$before_identity" ]]
+            find "$base/backups" -maxdepth 1 -name "pre-deploy-$previous.*.dump" -type f -size +0c -print |
+              sort > "$incoming/backups.after"
+            comm -13 "$incoming/backups.before" "$incoming/backups.after" > "$incoming/backups.new"
+            [[ -s "$incoming/backups.new" ]]
+            printf 'Staging update verified: %s -> %s; PostgreSQL volume unchanged: %s; new backup recorded.\n' \
+              "$previous" "$RELEASE_TAG" "$actual_volume"
+          fi
+          echo "Verified staging readiness and all three running image digests for $RELEASE_TAG."
+          REMOTE
+          )"
+          printf -v command 'bash -c %q -- %q %q %q %q %q %q' \
+            "$remote_script" "$GHCR_USER" "$GITHUB_SHA" "${GHCR_OWNER,,}" "$ROLLBACK_DRILL" "$CANDIDATE_RELEASE" "$STAGING_VPS_HOSTNAME"
+          tar -C "$ssh_dir/payload" -czf - . |
+            ssh -T -i "$ssh_dir/key" \
+              -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=10 \
+              -o ServerAliveInterval=15 -o ServerAliveCountMax=3 \
+              -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null \
+              -o "UserKnownHostsFile=$ssh_dir/known_hosts" \
+              "deploy@$STAGING_TAILSCALE_IP" "$command"
+
+      - name: Record the unchanged bundle accepted on staging
+        if: inputs.candidate_release
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: staging-verified-${{ github.sha }}-${{ github.run_attempt }}
+          path: downloaded-release/release-bundle.tar.gz
+          if-no-files-found: error
+          retention-days: 30

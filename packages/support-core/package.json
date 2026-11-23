@@ -1,0 +1,20 @@
+{
+  "name": "@smartcattle/support-core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Support ticket labels, stages, filters and error text shared by web-admin and mobile-field.",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "gen": "openapi-typescript ../../docs/api/openapi-support-v1.yaml -o src/generated/support.ts && prettier --write --log-level warn --ignore-path none src/generated",
+    "test": "node --test src/*.test.ts",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@smartcattle/i18n": "workspace:*"
+  }
+}

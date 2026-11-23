@@ -1,0 +1,175 @@
+#!/usr/bin/env bash
+# Runs the real release script with a fake Docker/HTTPS boundary and a disposable directory.
+set -euo pipefail
+script="$1"
+scenario="$2"
+root="$(mktemp -d)"
+trap 'rm -rf -- "$root"' EXIT
+export FIXTURE_ROOT="$root" FIXTURE_SCENARIO="$scenario"
+export FIXTURE_OLD="$(printf 'a%.0s' {1..40})" FIXTURE_NEW="$(printf 'b%.0s' {1..40})"
+export PATH="$root/bin:$PATH"
+export DEPLOY_DIR="$root/deploy" RELEASE_TAG="$FIXTURE_NEW" IMAGE_NAMESPACE=fixture
+export PRODUCTION_URL=https://web.example.invalid PRODUCTION_API_URL=https://api.example.invalid
+unset RELEASE_TARGET
+export FIXTURE_IMAGE_SUFFIX=""
+if [[ "$scenario" == staging-* ]]; then
+    export RELEASE_TARGET=staging PRODUCTION_URL=https://staging.smartcattle.test PRODUCTION_API_URL=https://staging.smartcattle.test
+    if [[ "$scenario" == staging-healthy ]]; then export FIXTURE_IMAGE_SUFFIX=-staging; fi
+    if [[ "$scenario" == staging-candidate-* ]]; then export RELEASE_TARGET=staging-candidate; fi
+fi
+export RELEASE_BUNDLE="$root/incoming"
+old="$DEPLOY_DIR/releases/$FIXTURE_OLD"
+new="$DEPLOY_DIR/releases/$FIXTURE_NEW"
+mkdir -p "$root/bin" "$DEPLOY_DIR/verified-releases" "$old/infrastructure/docker" "$RELEASE_BUNDLE/infrastructure/docker"
+touch "$DEPLOY_DIR/.env.prod" "$DEPLOY_DIR/verified-releases/$FIXTURE_OLD"
+printf '%s\n' "$FIXTURE_OLD" > "$DEPLOY_DIR/.release-state"
+printf '%s\n' 'docker docker_postgres_data' > "$DEPLOY_DIR/.release-identity"
+for bundle in "$old" "$RELEASE_BUNDLE"; do
+    for compose in docker-compose.prod.yml docker-compose.prod.images.yml; do
+        printf '%s\n' "$bundle" > "$bundle/infrastructure/docker/$compose"
+    done
+    touch "$bundle/release.env"
+    mkdir -p "$bundle/infrastructure/"{postgres,clamav}
+    for asset in postgres/{init.sql,initialize-roles.sh,roles.sql} \
+                 clamav/{clamd.conf,freshclam.conf,healthcheck.sh}; do
+        (umask 077; touch "$bundle/infrastructure/$asset")
+    done
+done
+
+export FIXTURE_CHMOD="$(command -v chmod)"
+cat > "$root/bin/chmod" <<'FAKE_CHMOD'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$FIXTURE_ROOT/chmod.log"
+exec "$FIXTURE_CHMOD" "$@"
+FAKE_CHMOD
+
+cat > "$root/bin/docker" <<'FAKE_DOCKER'
+#!/usr/bin/env bash
+set -eu
+case "$1" in
+  compose)
+    project_dir="$3"
+    release="$(basename "$(dirname "$(dirname "$project_dir")")")"
+    shift 11
+    action="$1"
+    printf '%s %s %s\n' "$release" "$action" "$*" >> "$FIXTURE_ROOT/docker.log"
+    case "$action" in
+      config)
+        if [[ "$2" == "--images" ]]; then printf 'postgres:fixture\n'; exit; fi
+        if [[ "$FIXTURE_SCENARIO" == "bad-config" && "$release" == "incoming" ]]; then exit 1; fi
+        digest="$(printf 'a%.0s' {1..64})"
+        if [[ "$release" == "$FIXTURE_OLD" &&
+              ("$FIXTURE_SCENARIO" == staging-candidate-* || "$FIXTURE_SCENARIO" == production-reject-staging-baseline) ]]; then
+            FIXTURE_IMAGE_SUFFIX=-staging
+        fi
+        cat <<JSON
+{"name":"docker","volumes":{"postgres_data":{"name":"docker_postgres_data"}},"services":{
+"postgres":{"volumes":[{"target":"/var/lib/postgresql/data","type":"volume","source":"postgres_data"}]},
+"core-service":{"image":"ghcr.io/fixture/smartcattle-core${FIXTURE_IMAGE_SUFFIX}@sha256:$digest","pull_policy":"never"},
+"ai-service":{"image":"ghcr.io/fixture/smartcattle-ai${FIXTURE_IMAGE_SUFFIX}@sha256:$digest","pull_policy":"never"},
+"gateway":{"image":"ghcr.io/fixture/smartcattle-gateway${FIXTURE_IMAGE_SUFFIX}@sha256:$digest","pull_policy":"never"}}}
+JSON
+        ;;
+      ps)
+        if [[ "$FIXTURE_SCENARIO" == "ps-error" ]]; then exit 1; fi
+        if [[ "$*" == "ps --all -q postgres" && "$FIXTURE_SCENARIO" != "first-install" &&
+              "$FIXTURE_SCENARIO" != "orphan-volume" ]]; then echo 'fixture-postgres'; fi
+        ;;
+      up)
+        if [[ "$FIXTURE_SCENARIO" == "rollback-failed" ||
+              ("$release" == "$FIXTURE_NEW" &&
+               ("$FIXTURE_SCENARIO" == rollback || "$FIXTURE_SCENARIO" == staging-candidate-rollback)) ]]; then exit 1; fi
+        ;;
+      *) exit 91 ;;
+    esac
+    ;;
+  inspect)
+    if [[ "$FIXTURE_SCENARIO" == "stopped-db" ]]; then echo "exited unhealthy"; else echo "running healthy"; fi
+    ;;
+  image) [[ "$2" == "inspect" ]] ;;
+  volume)
+    if [[ "$FIXTURE_SCENARIO" == "orphan-volume" ]]; then echo "docker_postgres_data"; fi
+    ;;
+  exec)
+    if [[ "$2" == "-i" ]]; then
+        if [[ "$FIXTURE_SCENARIO" == "corrupt-dump" ]]; then exit 1; fi
+        [[ "$(cat)" == "fixture-dump" ]]
+    else
+        printf 'fixture-dump\n'
+    fi
+    ;;
+  *) exit 92 ;;
+esac
+FAKE_DOCKER
+cat > "$root/bin/curl" <<'FAKE_CURL'
+#!/usr/bin/env bash
+printf '%s\n' "${!#}" >> "$FIXTURE_ROOT/probes.log"
+if [[ "$FIXTURE_SCENARIO" == "public-failure" ]] &&
+   [[ "$(grep ' up up ' "$FIXTURE_ROOT/docker.log" | tail -1 | cut -d ' ' -f 1)" == "$FIXTURE_NEW" ]]; then
+    printf '503'
+    exit
+fi
+printf '200'
+FAKE_CURL
+cat > "$root/bin/sleep" <<'FAKE_SLEEP'
+#!/usr/bin/env bash
+exit 0
+FAKE_SLEEP
+cat > "$root/bin/flock" <<'FAKE_FLOCK'
+#!/usr/bin/env bash
+[[ "$FIXTURE_SCENARIO" != "locked" ]]
+FAKE_FLOCK
+cat > "$root/bin/python3" <<'FAKE_PYTHON'
+#!/usr/bin/env bash
+exec python "$@"
+FAKE_PYTHON
+cat > "$root/bin/timeout" <<'FAKE_TIMEOUT'
+#!/usr/bin/env bash
+if [[ "$1" == "--kill-after=15" ]]; then shift; fi
+shift
+exec "$@"
+FAKE_TIMEOUT
+chmod +x "$root/bin/"*
+
+case "$scenario" in
+    first-install|orphan-volume) rm -f "$DEPLOY_DIR/.release-state" "$DEPLOY_DIR/.release-identity" ;;
+    unverified) unset RELEASE_BUNDLE ;;
+    interrupted) touch "$DEPLOY_DIR/.release-pending" ;;
+esac
+status=0
+bash "$script" || status=$?
+case "$scenario" in
+    healthy|first-install|staging-healthy|staging-candidate-update)
+        [[ "$status" == 0 && "$(cat "$DEPLOY_DIR/.release-state")" == "$FIXTURE_NEW" ]]
+        [[ -f "$DEPLOY_DIR/verified-releases/$FIXTURE_NEW" && ! -e "$DEPLOY_DIR/.release-pending" ]]
+        grep -Fxq "$FIXTURE_NEW up up -d --no-build --pull never --wait --wait-timeout 300" "$root/docker.log"
+        grep -Fxq "$PRODUCTION_API_URL/health" "$root/probes.log"
+        for asset in postgres/{init.sql,initialize-roles.sh,roles.sql} \
+                     clamav/{clamd.conf,freshclam.conf,healthcheck.sh}; do
+            grep -Fxq "0644 -- $new/infrastructure/$asset" "$root/chmod.log"
+        done
+        [[ "$(grep -c '^0644 -- ' "$root/chmod.log")" == 6 ]]
+        if [[ "$scenario" == "healthy" ]]; then [[ "$(find "$DEPLOY_DIR/backups" -name '*.dump' | wc -l)" == 1 ]]; fi
+        ;;
+    rollback|public-failure|rollback-failed|staging-candidate-rollback)
+        [[ "$status" != 0 && "$(cat "$DEPLOY_DIR/.release-state")" == "$FIXTURE_OLD" ]]
+        [[ ! -e "$DEPLOY_DIR/verified-releases/$FIXTURE_NEW" ]]
+        if [[ "$scenario" == "rollback-failed" ]]; then
+            [[ -f "$DEPLOY_DIR/.release-pending" ]]
+        else
+            [[ ! -e "$DEPLOY_DIR/.release-pending" ]]
+        fi
+        [[ "$(grep -E ' up up ' "$root/docker.log" | cut -d ' ' -f 1)" == "$(printf '%s\n%s' "$FIXTURE_NEW" "$FIXTURE_OLD")" ]]
+        ;;
+    *)
+        [[ "$status" != 0 && ! -e "$DEPLOY_DIR/verified-releases/$FIXTURE_NEW" ]]
+        if [[ "$scenario" != "orphan-volume" ]]; then
+            [[ "$(cat "$DEPLOY_DIR/.release-state")" == "$FIXTURE_OLD" ]]
+        fi
+        if [[ -f "$root/docker.log" ]] && grep -Eq ' up up ' "$root/docker.log"; then
+            echo "Preflight failure activated an image" >&2
+            exit 1
+        fi
+        ;;
+esac
+echo "Fixture passed: $scenario"

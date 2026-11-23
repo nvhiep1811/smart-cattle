@@ -1,0 +1,118 @@
+openapi: 3.0.3
+info:
+  title: SmartCattle UC39 Platform Regional Export
+  version: 1.0.0
+  description: Platform export contract referenced by openapi-core-v1.yaml.
+servers:
+  - url: /api/v1
+paths:
+  /admin/stats/regions/export:
+    get:
+      operationId: exportPlatformRegionalStatistics
+      tags: [Platform statistics]
+      summary: Download regional platform aggregates (SUPER_ADMIN only)
+      description: >-
+        Uses the same summary service as GET /admin/stats/regions. No farm header
+        is required. No detailed farm business data is exported. Revenue includes
+        only APPLIED VND subscription settlements in the half-open [from,to)
+        interval. Unknown or repeated query parameters are rejected. Export has
+        code, name, totalFarms, newFarms, subscriptionRevenueVnd columns plus scope,
+        resolved interval, currency, recordCount and exact column sums. UNKNOWN
+        buckets are preserved; empty results have zero sums and no invented rows.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: scope
+          schema:
+            type: string
+            enum: [vn, world]
+            default: vn
+        - in: query
+          name: from
+          description: Inclusive instant. Supply both from/to or neither. Maximum interval 366 days.
+          schema:
+            type: string
+            format: date-time
+        - in: query
+          name: to
+          description: Exclusive instant greater than from. Omit both timestamps for the latest 30 days.
+          schema:
+            type: string
+            format: date-time
+        - in: query
+          name: format
+          required: true
+          schema:
+            type: string
+            enum: [PDF, XLSX]
+      responses:
+        '200':
+          description: Binary attachment (not a JSON envelope); Unicode PDF or XLSX Metadata/Data sheets.
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+              description: Attachment with a server-generated .pdf or .xlsx filename.
+            Content-Length:
+              schema:
+                type: integer
+                format: int64
+            Cache-Control:
+              schema:
+                type: string
+                enum: [no-store]
+            X-Content-Type-Options:
+              schema:
+                type: string
+                enum: [nosniff]
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: INVALID_INPUT (query validation or shared rendering limits).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: UNAUTHORIZED (missing/invalid credentials or disabled account).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '403':
+          description: FORBIDDEN (not SUPER_ADMIN).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '429':
+          description: TOO_MANY_REQUESTS (10 per 60 seconds per resolved client IP, or two regional exports already in flight).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ApiError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        data:
+          nullable: true

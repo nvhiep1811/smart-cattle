@@ -2,25 +2,29 @@
   "name": "smart-cattle",
   "private": true,
   "version": "0.1.0",
-  "packageManager": "pnpm@11.20.0",
+  "packageManager": "pnpm@12.15.0",
   "scripts": {
     "dev:web": "pnpm --filter web-admin dev",
     "dev:mobile": "pnpm --filter mobile-field start",
     "lint:web": "pnpm --filter web-admin lint",
     "lint:mobile": "pnpm --filter mobile-field lint",
-    "typecheck:web": "pnpm --filter web-admin typecheck",
+    "typecheck:web": "pnpm --filter web-admin exec tsc --noEmit -p tsconfig.app.json && pnpm --filter web-admin exec tsc --noEmit -p tsconfig.node.json",
     "typecheck:mobile": "pnpm --filter mobile-field typecheck",
     "format": "prettier --write \"apps/**/*.{js,jsx,ts,tsx,json,css,md,yml,yaml}\"",
     "format:check": "prettier --check \"apps/**/*.{js,jsx,ts,tsx,json,css,md,yml,yaml}\"",
+    "build": "pnpm --filter web-admin build",
+    "deploy:web": "pnpm --filter web-admin run deploy",
     "lint": "pnpm lint:web && pnpm lint:mobile",
-    "typecheck": "pnpm typecheck:web && pnpm typecheck:mobile"
+    "typecheck": "pnpm typecheck:web && pnpm typecheck:mobile",
+    "check:all": "pnpm lint && pnpm typecheck && pnpm i18n:check && pnpm format:check && pnpm build",
+    "i18n:check": "pnpm --filter @smartcattle/i18n --filter web-admin --filter mobile-field run i18n:check"
   },
   "devDependencies": {
-    "eslint-config-prettier": "latest",
-    "prettier": "latest"
+    "eslint-config-prettier": "10.1.8",
+    "prettier": "3.9.10"
   },
   "engines": {
-    "node": ">=20.0.0",
-    "pnpm": ">=11.20.0"
+    "node": ">=24.22.1 <25",
+    "pnpm": "12.15.0"
   }
 }

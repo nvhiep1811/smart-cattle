@@ -1,0 +1,144 @@
+openapi: 3.1.0
+info:
+  title: SmartCattle Subscription Lifecycle API
+  version: 1.0.0
+servers:
+  - url: http://localhost:8080/api/v1
+security:
+  - bearerAuth: []
+paths:
+  /farms/{farmId}/subscription/lifecycle:
+    get:
+      operationId: getSubscriptionLifecycle
+      summary: Owner reads current entitlement and pending transitions
+      description: Consistent snapshot, no activation or provider call. Latest cancellation may be historical.
+      parameters:
+        - $ref: '#/components/parameters/FarmId'
+        - $ref: '#/components/parameters/FarmSelector'
+      responses:
+        '200':
+          description: Lifecycle snapshot
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: {$ref: '#/components/schemas/Lifecycle'}
+        '400': {$ref: './openapi-subscription-read-v1.yaml#/components/responses/InvalidInput'}
+        '401': {$ref: './openapi-subscription-read-v1.yaml#/components/responses/Unauthorized'}
+        '403': {$ref: './openapi-subscription-read-v1.yaml#/components/responses/Forbidden'}
+  /farms/{farmId}/subscription/cancellation:
+    post:
+      operationId: scheduleSubscriptionCancellation
+      summary: Owner cancels the current paid subscription at end of term
+      description: |
+        No refund or immediate revocation. Rejects stale basis, free/expired term,
+        purchased scheduled changes and unresolved payments/checkout.
+        Same key/body replays original response; read lifecycle for current state.
+        A later applied payment supersedes a pending cancellation.
+        A successful schedule queues an owner email with the end-of-term date.
+        Applied or superseded transitions queue a final status email. These are
+        supplementary notices; payment is never collected automatically.
+      parameters:
+        - $ref: '#/components/parameters/FarmId'
+        - $ref: '#/components/parameters/FarmSelector'
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: {type: string, minLength: 1, maxLength: 128}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [subscriptionId, expectedExpiresAt]
+              properties:
+                subscriptionId: {type: string, format: uuid}
+                expectedExpiresAt:
+                  type: string
+                  format: date-time
+                  description: Exact UTC expiry from active subscription, retaining fractional seconds.
+      responses:
+        '200':
+          description: Cancellation scheduled, or original idempotent response
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      code: {type: string, const: SUBSCRIPTION_CANCELLATION_SCHEDULED}
+                      data: {$ref: '#/components/schemas/Cancellation'}
+        '400': {$ref: './openapi-subscription-read-v1.yaml#/components/responses/InvalidInput'}
+        '401': {$ref: './openapi-subscription-read-v1.yaml#/components/responses/Unauthorized'}
+        '403': {$ref: './openapi-subscription-read-v1.yaml#/components/responses/Forbidden'}
+        '409':
+          description: CONFLICT - stale basis, pending payment/change, duplicate cancellation or mismatched idempotency key
+          content:
+            application/json:
+              schema: {$ref: './openapi-subscription-read-v1.yaml#/components/schemas/Error'}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  parameters:
+    FarmId:
+      name: farmId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    FarmSelector:
+      name: X-Farm-Id
+      in: header
+      required: false
+      description: If supplied, must equal farmId.
+      schema: {type: string, format: uuid}
+  schemas:
+    Envelope:
+      type: object
+      required: [success, code, message, data]
+      properties:
+        success: {type: boolean, const: true}
+        code: {type: string}
+        message: {type: string}
+    Cancellation:
+      type: object
+      required: [id, subscriptionId, effectiveAt, requestedAt, status, resolvedAt, resolution]
+      properties:
+        id: {type: string, format: uuid}
+        subscriptionId: {type: string, format: uuid}
+        effectiveAt: {type: string, format: date-time}
+        requestedAt: {type: string, format: date-time}
+        status: {type: string, enum: [SCHEDULED, APPLIED, SUPERSEDED]}
+        resolvedAt: {type: [string, 'null'], format: date-time}
+        resolution:
+          type: [string, 'null']
+          enum: [DEFAULT_ENROLLED, PAYMENT_APPLIED, BASIS_CHANGED, null]
+    Lifecycle:
+      type: object
+      required: [active, scheduledChanges, cancellation]
+      properties:
+        active:
+          oneOf:
+            - $ref: './openapi-subscription-read-v1.yaml#/components/schemas/ActiveSubscription'
+            - type: 'null'
+        scheduledChanges:
+          type: array
+          items:
+            type: object
+            required: [id, sourceOrderId, planId, planName, effectiveAt, expiresAt]
+            properties:
+              id: {type: string, format: uuid}
+              sourceOrderId: {type: string, format: uuid}
+              planId: {type: string, format: uuid}
+              planName: {type: string}
+              effectiveAt: {type: string, format: date-time}
+              expiresAt: {type: string, format: date-time}
+        cancellation:
+          oneOf:
+            - $ref: '#/components/schemas/Cancellation'
+            - type: 'null'

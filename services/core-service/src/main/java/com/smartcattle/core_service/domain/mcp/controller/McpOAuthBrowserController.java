@@ -1,0 +1,74 @@
+package com.smartcattle.core_service.domain.mcp.controller;
+
+import com.smartcattle.core_service.domain.mcp.service.McpOAuthConsentService;
+import com.smartcattle.core_service.domain.mcp.service.McpConnectionService;
+import com.smartcattle.core_service.domain.business_tool.service.HumanApprovalAuthenticationProvider;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.thymeleaf.TemplateEngine;
+import org.thymeleaf.context.Context;
+import java.net.URI;
+import com.smartcattle.core_service.common.i18n.UiLocale;
+import java.util.UUID;
+
+/** HTML human interaction only, not an MCP tool or JSON domain API. */
+@Controller
+@ConditionalOnProperty(name = "app.mcp.enabled", havingValue = "true")
+public class McpOAuthBrowserController {
+    private final McpOAuthConsentService consents;
+    private final TemplateEngine pages;
+    private final McpConnectionService connections;
+    public McpOAuthBrowserController(McpOAuthConsentService consents, McpConnectionService connections,
+                                     @Qualifier("mcpPageTemplates") TemplateEngine pages) {
+        this.consents = consents; this.connections = connections; this.pages = pages;
+    }
+    @GetMapping("/mcp/login") public ResponseEntity<String> login(Authentication authentication, HttpServletRequest request) {
+        var context = context(request); context.setVariable("failed", request.getParameter("error") != null);
+        context.setVariable("authenticated", authentication != null && authentication.isAuthenticated()
+                && authentication.getAuthorities().stream().anyMatch(authority -> "MCP_BROWSER".equals(authority.getAuthority())
+                    || HumanApprovalAuthenticationProvider.AUTHORITY.equals(authority.getAuthority())));
+        return html("login", context);
+    }
+    @GetMapping("/mcp/consent") public ResponseEntity<String> consent(Authentication authentication, HttpServletRequest request,
+            @RequestParam String client_id, @RequestParam String state) {
+        var context = context(request); context.setVariable("consent", consents.page(authentication, client_id, state));
+        return html("consent", context);
+    }
+    @PostMapping("/mcp/consent") public ResponseEntity<Void> decide(Authentication authentication,
+            @RequestParam String client_id, @RequestParam String state,
+            @RequestParam(required = false) UUID farmId, @RequestParam String decision) {
+        if (!"approve".equals(decision) && !"reject".equals(decision)) return ResponseEntity.badRequest().build();
+        String target = consents.decide(authentication, client_id, state, farmId, "approve".equals(decision));
+        return ResponseEntity.status(303).location(URI.create(target)).header(HttpHeaders.CACHE_CONTROL, "no-store").build();
+    }
+    @GetMapping("/mcp/connections") public ResponseEntity<String> connections(Authentication authentication, HttpServletRequest request) {
+        var context = context(request); context.setVariable("connections", connections.list(authentication));
+        return html("connections", context);
+    }
+    @PostMapping("/mcp/connections/{id}/revoke") public ResponseEntity<Void> revoke(Authentication authentication,
+            HttpServletRequest request, @PathVariable UUID id) {
+        connections.revoke(authentication, id);
+        return ResponseEntity.status(303).location(URI.create(request.getContextPath() + "/mcp/connections"))
+                .header(HttpHeaders.CACHE_CONTROL, "no-store").build();
+    }
+    private Context context(HttpServletRequest request) {
+        var context = new Context(UiLocale.from(request));
+        CsrfToken csrf = (CsrfToken) request.getAttribute(CsrfToken.class.getName()); csrf.getToken(); // Resolve the deferred token before rendering.
+        context.setVariable("csrf", csrf); context.setVariable("base", request.getContextPath()); return context;
+    }
+    private ResponseEntity<String> html(String template, Context context) {
+        return ResponseEntity.ok().contentType(MediaType.parseMediaType("text/html;charset=UTF-8")).header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .header("Referrer-Policy", "no-referrer").body(pages.process(template, context));
+    }
+}

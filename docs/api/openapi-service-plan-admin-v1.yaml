@@ -1,0 +1,239 @@
+openapi: 3.1.0
+info:
+  title: SmartCattle Service Plan Administration
+  version: 1.0.0
+  description: UC38 catalog administration by platform administrators, including draft editing and publication lifecycle.
+servers:
+  - url: http://localhost:8080/api/v1
+security:
+  - bearerAuth: []
+paths:
+  /admin/service-plans/{id}/policy:
+    $ref: './openapi-subscription-entitlements-v1.yaml#/paths/~1admin~1service-plans~1{id}~1policy'
+  /admin/service-plans:
+    get:
+      operationId: listAdminServicePlans
+      summary: List all service plans including disabled and unconfigured offers
+      description: Requires SUPER_ADMIN. Default first, then code. This list contains no farm subscription data.
+      responses:
+        '200':
+          description: Complete catalog
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data:
+                        type: array
+                        items: {$ref: '#/components/schemas/AdminPlan'}
+        '401': {description: Missing or invalid authentication}
+        '403': {description: SUPER_ADMIN required}
+    post:
+      operationId: createServicePlanDraft
+      summary: Create an unpublished paid service plan
+      description: |
+        Requires SUPER_ADMIN. Always creates a non-default DISABLED offer and an audit record atomically.
+        Does not publish the offer, change subscriptions, or enforce entitlements.
+        Code is unique; resubmitting an existing code returns 409 with no extra audit row.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreatePlan'}
+      responses:
+        '201':
+          description: Unpublished plan created
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data: {$ref: '#/components/schemas/AdminPlan'}
+        '400': {description: Invalid plan configuration}
+        '401': {description: Missing or invalid authentication}
+        '403': {description: SUPER_ADMIN required}
+        '409': {description: Service plan code already exists}
+  /admin/service-plans/{id}:
+    put:
+      operationId: updateServicePlanDraft
+      summary: Update an unpublished service plan draft
+      description: |
+        Requires SUPER_ADMIN and an expectedVersion. Only a non-default DISABLED plan without any farm subscription
+        history can be edited. The plan code is immutable. The update increments version and records before/after
+        state in the audit log atomically. A stale version or any subscription reference returns 409.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdatePlan'}
+      responses:
+        '200':
+          description: Draft updated
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data: {$ref: '#/components/schemas/AdminPlan'}
+        '400': {description: Invalid request or plan configuration}
+        '401': {description: Missing or invalid authentication}
+        '403': {description: SUPER_ADMIN required}
+        '404': {description: Service plan not found}
+        '409': {description: Stale version, protected plan, immutable code or subscription history}
+  /admin/service-plans/{id}/status:
+    patch:
+      operationId: changeServicePlanStatus
+      summary: Publish or disable a service plan
+      description: |
+        Requires SUPER_ADMIN and an expectedVersion. ACTIVE validates complete paid VND configuration and explicit typed policy. DISABLED
+        changes catalog availability only and does not cancel or rewrite existing farm subscriptions. The default plan
+        is protected. A successful status change increments version and writes an audit record; repeating the current
+        status is an idempotent no-op.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ChangePlanStatus'}
+      responses:
+        '200':
+          description: Status changed or already at requested status
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data: {$ref: '#/components/schemas/AdminPlan'}
+        '400': {description: Invalid request}
+        '401': {description: Missing or invalid authentication}
+        '403': {description: SUPER_ADMIN required}
+        '404': {description: Service plan not found}
+        '409': {description: Stale version, protected plan or incomplete publication configuration}
+  /admin/service-plans/{id}/name:
+    patch:
+      operationId: renameServicePlan
+      summary: Rename a service plan
+      description: |
+        Requires SUPER_ADMIN and an expectedVersion. Changes the display name only, on any plan: published, sold,
+        disabled or default. Price, period, code and limits are untouched; orders and paid subscriptions keep their own
+        snapshot of the offer. A rename increments version and writes a RENAME audit record; the current name is an
+        idempotent no-op.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RenamePlan'}
+      responses:
+        '200':
+          description: Renamed or already named so
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data: {$ref: '#/components/schemas/AdminPlan'}
+        '400': {description: Missing version, blank or too long name}
+        '401': {description: Missing or invalid authentication}
+        '403': {description: SUPER_ADMIN required}
+        '404': {description: Service plan not found}
+        '409': {description: Stale version}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  schemas:
+    Envelope:
+      type: object
+      required: [success, code, message]
+      properties:
+        success: {type: boolean, const: true}
+        code: {type: string, const: SUCCESS}
+        message: {type: string}
+    CreatePlan:
+      type: object
+      required: [code, name, price, currency, billingPeriodMonths, features, limits]
+      properties:
+        code: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,49}$'}
+        name: {type: string, minLength: 1, maxLength: 150}
+        price: {type: number, minimum: 1, maximum: 99999999999999999, multipleOf: 1}
+        currency: {type: string, const: VND}
+        billingPeriodMonths: {type: integer, minimum: 1, maximum: 2147483647}
+        features:
+          type: array
+          maxItems: 100
+          items: {type: string, minLength: 1, maxLength: 200}
+        limits:
+          type: object
+          maxProperties: 100
+          propertyNames: {pattern: '^[a-z][a-zA-Z0-9_]{0,49}$'}
+          additionalProperties: {type: integer, minimum: 0, maximum: 9223372036854775807}
+    UpdatePlan:
+      type: object
+      required: [expectedVersion, configuration]
+      properties:
+        expectedVersion: {type: integer, format: int64, minimum: 0}
+        configuration: {$ref: '#/components/schemas/CreatePlan'}
+    ChangePlanStatus:
+      type: object
+      required: [expectedVersion, status]
+      properties:
+        expectedVersion: {type: integer, format: int64, minimum: 0}
+        status: {type: string, enum: [ACTIVE, DISABLED]}
+    RenamePlan:
+      type: object
+      required: [expectedVersion, name]
+      properties:
+        expectedVersion: {type: integer, format: int64, minimum: 0}
+        name: {type: string, minLength: 1, maxLength: 150}
+    AdminPlan:
+      type: object
+      required: [plan, status, version, policyState, policyRevision, policy, purchasable]
+      properties:
+        status: {type: string, enum: [ACTIVE, DISABLED]}
+        version: {type: integer, format: int64, minimum: 0}
+        policyState: {type: string, enum: [EXPLICIT, UNCONFIGURED]}
+        policyRevision: {type: integer, format: int64, minimum: 0}
+        policy: {$ref: './openapi-subscription-entitlements-v1.yaml#/components/schemas/NullablePolicy'}
+        purchasable: {type: boolean, description: Computed eligibility for a new paid offer, not a historical subscription check}
+        plan:
+          type: object
+          required: [id, code, name, price, currency, billingPeriodMonths, defaultPlan, features, limits, version]
+          properties:
+            id: {type: string, format: uuid}
+            version: {type: integer, format: int64, minimum: 0}
+            code: {type: string}
+            name: {type: string}
+            price: {type: number, minimum: 0}
+            currency: {type: [string, 'null'], enum: [VND, null]}
+            billingPeriodMonths: {type: [integer, 'null'], minimum: 1}
+            defaultPlan: {type: boolean}
+            features: {type: array, items: {}}
+            limits: {type: object, additionalProperties: true}

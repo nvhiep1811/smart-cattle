@@ -1,0 +1,577 @@
+openapi: 3.1.0
+info:
+  title: SmartCattle Shared Attachments API
+  version: 1.0.0
+  description: |
+    Disabled by default. Private server-owned objects; clients never receive storage keys
+    or public/signed storage URLs. REST file bindings exist for farm chat, support
+    conversations, support tickets and vaccination evidence. Vaccination evidence accepts
+    JPEG/PNG only, with parentId identifying an opened execution session; files are bound
+    through the private session evidence API. Independent review/acceptance APIs are described
+    in openapi-vaccination-verification-v1.yaml; deployment and FE/field acceptance remain separate.
+    Dependency readiness is separate from application/Actuator readiness and does not
+    attest bucket privacy or authorize activation. See core-attachments-handoff.md.
+servers:
+  - url: http://localhost:8080/api/v1
+security:
+  - bearerAuth: []
+tags:
+  - name: Attachments
+  - name: Platform Administration
+paths:
+  /attachments/uploads:
+    parameters:
+      - {$ref: '#/components/parameters/FarmContext'}
+    post:
+      tags: [Attachments]
+      operationId: createAttachmentIntent
+      summary: Create or replay a private attachment upload intent
+      description: |
+        Current tenant actor must have write permission on the real parent or own a live CREATE draft.
+        Use exactly one of parentId and draftId. Idempotency-Key belongs to this command,
+        not the eventual message. Reservation is bounded by global/farm storage budgets.
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/IntentRequest'}
+      responses:
+        '201':
+          description: Intent created or matching command replayed.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MetadataEnvelope'}
+
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/UnsupportedType'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /attachments/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/AttachmentId'}
+      - {$ref: '#/components/parameters/FarmContext'}
+    get:
+      tags: [Attachments]
+      operationId: getAttachment
+      summary: Poll attachment status under live resource authorization
+      description: Unbound files are uploader-owned. BOUND reads resolve the real message ACL on every request.
+      responses:
+        '200':
+          description: Current attachment metadata; paths are API paths, not storage URLs.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MetadataEnvelope'}
+
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/UnsupportedType'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    delete:
+      tags: [Attachments]
+      operationId: cancelAttachment
+      summary: Cancel an unbound attachment owned by the actor
+      description: Cancellation is durable, not confirmation of remote deletion. BOUND files cannot be cancelled by this route.
+      responses:
+        '200':
+          description: Cancellation recorded or replayed.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MetadataEnvelope'}
+
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/UnsupportedType'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /attachments/{id}/content:
+    parameters:
+      - {$ref: '#/components/parameters/AttachmentId'}
+      - {$ref: '#/components/parameters/FarmContext'}
+    put:
+      tags: [Attachments]
+      operationId: uploadAttachmentContent
+      summary: Stream raw bytes, not multipart or Base64 JSON
+      description: |
+        Content-Type must match the intent exactly. Actual bytes and SHA-256 are verified
+        server-side. First success is QUARANTINED, not downloadable; wait for READY to bind.
+        Retry the same attachment ID with identical bytes. No Idempotency-Key is required here.
+      requestBody:
+        required: true
+        content:
+          image/png:
+            schema: {type: string, format: binary}
+          image/jpeg:
+            schema: {type: string, format: binary}
+          application/pdf:
+            schema: {type: string, format: binary}
+      responses:
+        '202':
+          description: Stored in quarantine; scanning is asynchronous.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MetadataEnvelope'}
+        '200':
+          description: Verified upload replay; no duplicate PUT.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MetadataEnvelope'}
+
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/UnsupportedType'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    get:
+      tags: [Attachments]
+      operationId: downloadAttachmentContent
+      summary: Stream a BOUND file authorized by its actual message
+      description: |
+        Binary success is the exception to the ApiResponse JSON envelope. READY is not
+        downloadable. Requests revalidate live role/tenant/participant access; Range is
+        not advertised. A failed committed stream may be truncated: verify byte count.
+      responses:
+        '200':
+          description: Verified binary content, attachment disposition and no-store caching.
+          headers:
+            Content-Disposition:
+              schema: {type: string}
+            Cache-Control:
+              schema: {type: string, const: no-store}
+            X-Content-Type-Options:
+              schema: {type: string, const: nosniff}
+            Content-Length:
+              schema: {type: integer, format: int64}
+          content:
+            image/png:
+              schema: {type: string, format: binary}
+            image/jpeg:
+              schema: {type: string, format: binary}
+            application/pdf:
+              schema: {type: string, format: binary}
+
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/UnsupportedType'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/attachments/uploads:
+    post:
+      tags: [Attachments]
+      operationId: adminCreateAttachmentIntent
+      summary: Create or replay a private attachment upload intent
+      description: |
+        SUPER_ADMIN support-message uploads only; farm scope is derived from the real support parent.
+        Use exactly one of parentId and draftId. Idempotency-Key belongs to this command,
+        not the eventual message. Reservation is bounded by global/farm storage budgets.
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/IntentRequest'}
+      responses:
+        '201':
+          description: Intent created or matching command replayed.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MetadataEnvelope'}
+
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/UnsupportedType'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/attachments/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/AttachmentId'}
+    get:
+      tags: [Attachments]
+      operationId: adminGetAttachment
+      summary: Poll attachment status under live resource authorization
+      description: Unbound files are uploader-owned. BOUND reads resolve the real message ACL on every request.
+      responses:
+        '200':
+          description: Current attachment metadata; paths are API paths, not storage URLs.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MetadataEnvelope'}
+
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/UnsupportedType'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    delete:
+      tags: [Attachments]
+      operationId: adminCancelAttachment
+      summary: Cancel an unbound attachment owned by the actor
+      description: Cancellation is durable, not confirmation of remote deletion. BOUND files cannot be cancelled by this route.
+      responses:
+        '200':
+          description: Cancellation recorded or replayed.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MetadataEnvelope'}
+
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/UnsupportedType'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/attachments/{id}/content:
+    parameters:
+      - {$ref: '#/components/parameters/AttachmentId'}
+    put:
+      tags: [Attachments]
+      operationId: adminUploadAttachmentContent
+      summary: Stream raw bytes, not multipart or Base64 JSON
+      description: |
+        Content-Type must match the intent exactly. Actual bytes and SHA-256 are verified
+        server-side. First success is QUARANTINED, not downloadable; wait for READY to bind.
+        Retry the same attachment ID with identical bytes. No Idempotency-Key is required here.
+      requestBody:
+        required: true
+        content:
+          image/png:
+            schema: {type: string, format: binary}
+          image/jpeg:
+            schema: {type: string, format: binary}
+          application/pdf:
+            schema: {type: string, format: binary}
+      responses:
+        '202':
+          description: Stored in quarantine; scanning is asynchronous.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MetadataEnvelope'}
+        '200':
+          description: Verified upload replay; no duplicate PUT.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MetadataEnvelope'}
+
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/UnsupportedType'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    get:
+      tags: [Attachments]
+      operationId: adminDownloadAttachmentContent
+      summary: Stream a BOUND file authorized by its actual message
+      description: |
+        Binary success is the exception to the ApiResponse JSON envelope. READY is not
+        downloadable. Requests revalidate live role/tenant/participant access; Range is
+        not advertised. A failed committed stream may be truncated: verify byte count.
+      responses:
+        '200':
+          description: Verified binary content, attachment disposition and no-store caching.
+          headers:
+            Content-Disposition:
+              schema: {type: string}
+            Cache-Control:
+              schema: {type: string, const: no-store}
+            X-Content-Type-Options:
+              schema: {type: string, const: nosniff}
+            Content-Length:
+              schema: {type: integer, format: int64}
+          content:
+            image/png:
+              schema: {type: string, format: binary}
+            image/jpeg:
+              schema: {type: string, format: binary}
+            application/pdf:
+              schema: {type: string, format: binary}
+
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/UnsupportedType'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /attachment-drafts:
+    parameters:
+      - {$ref: '#/components/parameters/FarmContext'}
+    post:
+      tags: [Attachments]
+      operationId: createAttachmentDraft
+      summary: Reserve a CREATE scope before the support parent exists
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DraftRequest'}
+      responses:
+        '201':
+          description: Draft created or matching command replayed.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DraftEnvelope'}
+
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/UnsupportedType'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+
+  /admin/attachments/readiness:
+    get:
+      tags: [Platform Administration]
+      operationId: getAttachmentDependencyReadiness
+      summary: SUPER_ADMIN-only operational dependency probe
+      description: |
+        Six requests/minute per existing actor/IP rate-limit policy; only one in-flight
+        probe per instance. Uses authenticated HeadBucket and a tiny owned local PNG
+        with the bounded parser and scanner. No remote object write, message/DB mutation,
+        or automatic activation. Results never expose endpoints, paths, keys or exceptions.
+        DISABLED makes no provider calls. DEPENDENCIES_READY is not a privacy assertion.
+      responses:
+        '200':
+          description: Disabled or dependencies checked; Cache-Control no-store.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReadinessEnvelope'}
+        '503':
+          description: Dependency unavailable, local cleanup failed, or another probe is busy.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReadinessEnvelope'}
+
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    FarmContext:
+      name: X-Farm-Id
+      in: header
+      required: true
+      schema: {type: string, format: uuid}
+      description: Selects farm scope; never grants access.
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: {type: string, minLength: 1, maxLength: 128}
+    AttachmentId:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+  responses:
+    InvalidInput:
+      description: Invalid payload, filename, byte count or media mismatch.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+    Unauthorized:
+      description: Missing or invalid session.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+    Forbidden:
+      description: Live actor or resource permission denied.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+    NotFound:
+      description: Object or readable parent is absent in this scope.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+    Conflict:
+      description: Idempotency mismatch, invalid state, unavailable draft or storage budget exceeded.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+    TooLarge:
+      description: Image exceeds 5 MiB, PDF exceeds 10 MiB, or metadata JSON exceeds its body limit.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+    UnsupportedType:
+      description: Only exact image/png, image/jpeg and application/pdf are supported.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+    RateLimited:
+      description: Request rate limit exceeded.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+    Unavailable:
+      description: Module disabled, dependency unavailable, or bounded processing/read slots exhausted.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+  schemas:
+    IntentRequest:
+      type: object
+      required: [purpose, fileName, declaredMediaType, expectedBytes]
+      properties:
+        purpose:
+          type: string
+          enum: [FARM_CHAT_MESSAGE, SUPPORT_CONVERSATION_MESSAGE, SUPPORT_TICKET_MESSAGE, SUPPORT_CONVERSATION_CREATE, SUPPORT_TICKET_CREATE, VACCINATION_EVIDENCE, WORK_TASK_EVIDENCE, HEALTH_RECORD_EVIDENCE, LOT_DOCUMENT]
+          description: >-
+            VACCINATION_EVIDENCE requires a tenant-owned execution session as parentId and JPEG/PNG; no draft or
+            platform-admin access. WORK_TASK_EVIDENCE requires the caller's own open work task (PLANNED or IN_PROGRESS,
+            not handed in) as parentId and JPEG/PNG; it is bound with POST /work-tasks/{id}/evidence-files and read
+            by the assignee or a farm owner. LOT_DOCUMENT is a page of an intake's purchase papers: parentId is the intake's
+            work task, started and not handed in, the caller one doing it; JPEG/PNG; bound with POST
+            /work-tasks/{task}/intake/documents (openapi-task-acceptance-v1.yaml) and read by them or a farm owner.
+        parentId: {type: [string, 'null'], format: uuid}
+        draftId: {type: [string, 'null'], format: uuid}
+        fileName:
+          type: string
+          minLength: 1
+          maxLength: 180
+          description: NFC-normalized basename; no path/control/format characters. Extension must match MIME.
+        declaredMediaType: {type: string, enum: [image/png, image/jpeg, application/pdf]}
+        expectedBytes: {type: integer, format: int64, minimum: 1, maximum: 10485760}
+      oneOf:
+        - required: [parentId]
+          properties: {parentId: {type: string, format: uuid}, draftId: {type: 'null'}}
+        - required: [draftId]
+          properties: {draftId: {type: string, format: uuid}, parentId: {type: 'null'}}
+      allOf:
+        - if:
+            properties: {declaredMediaType: {enum: [image/png, image/jpeg]}}
+          then:
+            properties: {expectedBytes: {maximum: 5242880}}
+    DraftRequest:
+      type: object
+      required: [purpose]
+      properties:
+        purpose: {type: string, enum: [SUPPORT_CONVERSATION_CREATE, SUPPORT_TICKET_CREATE]}
+    Draft:
+      type: object
+      required: [id, expiresAt]
+      properties:
+        id: {type: string, format: uuid}
+        expiresAt: {type: string, format: date-time}
+    State:
+      type: string
+      enum: [PENDING_UPLOAD, UPLOADING, QUARANTINED, READY, BOUND, REJECTED, EXPIRED, CANCELLED, DELETE_PENDING, DELETED]
+    Metadata:
+      type: object
+      required: [id, state, fileName, mediaType, sizeBytes, expiresAt, uploadPath, statusPath, downloadPath]
+      properties:
+        id: {type: string, format: uuid}
+        state: {$ref: '#/components/schemas/State'}
+        fileName: {type: string}
+        mediaType: {type: [string, 'null'], enum: [image/png, image/jpeg, application/pdf, null]}
+        sizeBytes: {type: [integer, 'null'], format: int64}
+        expiresAt: {type: string, format: date-time, description: Unbound expiry; BOUND files are not deleted when this time passes.}
+        uploadPath: {type: [string, 'null'], description: Same-ID PUT retry path when available.}
+        statusPath: {type: string}
+        downloadPath: {type: [string, 'null'], description: Only BOUND and currently authorized files are downloadable.}
+    FileSummary:
+      type: object
+      required: [id, fileName, mediaType, sizeBytes, state, downloadPath]
+      properties:
+        id: {type: string, format: uuid}
+        fileName: {type: string}
+        mediaType: {type: string, enum: [image/png, image/jpeg, application/pdf]}
+        sizeBytes: {type: integer, format: int64, minimum: 1}
+        state: {type: string, const: BOUND}
+        downloadPath: {type: string, description: Authenticated API path; may use the admin alias for support readers.}
+    Readiness:
+      type: object
+      required: [state, storage, parser, scanner, privateAccess, checkedAt]
+      properties:
+        state: {type: string, enum: [DISABLED, BUSY, UNAVAILABLE, DEPENDENCIES_READY]}
+        storage: {$ref: '#/components/schemas/DependencyCheck'}
+        parser: {$ref: '#/components/schemas/DependencyCheck'}
+        scanner: {$ref: '#/components/schemas/DependencyCheck'}
+        privateAccess: {type: string, const: REQUIRES_OPERATOR_VERIFICATION}
+        checkedAt: {type: string, format: date-time}
+    DependencyCheck:
+      type: string
+      enum: [NOT_CHECKED, AVAILABLE, UNAVAILABLE]
+    Envelope:
+      type: object
+      required: [success, code, message, data]
+      properties:
+        success: {type: boolean}
+        code: {type: string}
+        message: {type: string}
+    MetadataEnvelope:
+      allOf:
+        - {$ref: '#/components/schemas/Envelope'}
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/Metadata'}
+    DraftEnvelope:
+      allOf:
+        - {$ref: '#/components/schemas/Envelope'}
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/Draft'}
+    ReadinessEnvelope:
+      allOf:
+        - {$ref: '#/components/schemas/Envelope'}
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/Readiness'}
+    ErrorEnvelope:
+      allOf:
+        - {$ref: '#/components/schemas/Envelope'}
+        - type: object
+          properties:
+            success: {const: false}
+            data: {type: 'null'}

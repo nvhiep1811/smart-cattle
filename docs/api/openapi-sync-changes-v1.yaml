@@ -1,0 +1,123 @@
+openapi: 3.1.0
+info:
+  title: SmartCattle Offline Change Feed
+  version: 1.0.0
+  description: >-
+    Phase 2D.3c3 with 2D.3d1 recovery hardening. Committed offline journal after
+    bootstrap; retention is implemented by the internal 2D.3c4 worker.
+    Final producer/concurrency, benchmark and mobile integration gates remain open.
+servers:
+  - url: http://localhost:8080/api/v1
+security:
+  - bearerAuth: []
+paths:
+  /sync/changes:
+    get:
+      operationId: readOfflineChanges
+      summary: Scan committed changes after an issued cursor
+      description: >-
+        Requires an active owner/worker and their own active device. Accepts
+        changesCursor from the final bootstrap page or nextCursor from this route;
+        never accepts snapshot page tokens or client-supplied sequences.
+        Limit bounds scanned journal rows, including hidden events. An empty
+        items array with hasMore=true is valid: persist nextCursor and continue.
+        Each request captures a committed watermark under the farm lock. Later
+        commits arrive on following requests, so the feed is not a frozen snapshot.
+        Permission checks use current policy; data is the stored historical
+        projection, not a reconstruction from current domain rows. Apply items
+        in sequence order and store data plus cursor atomically before ACK.
+        DELETE data is null. Current producers delete CATTLE and BARN only;
+        discard that cattle and its dependent offline growth cache on deletion.
+        A BARN tombstone only follows DELETE /barns/{barnId}, which refuses any
+        barn something still references, so only the barn row is discarded.
+        Reading does not update lastSyncAt or acknowledge progress.
+        Rate limit 120 requests/minute/IP; transaction timeout 30 seconds.
+      parameters:
+        - in: header
+          name: X-Farm-Id
+          required: true
+          schema: {type: string, format: uuid}
+        - in: query
+          name: deviceId
+          required: true
+          schema: {type: string, format: uuid}
+        - in: query
+          name: cursor
+          required: true
+          schema: {type: string, pattern: '^[A-Za-z0-9_-]{43}$'}
+        - in: query
+          name: limit
+          schema: {type: integer, minimum: 1, maximum: 200, default: 100}
+      responses:
+        '200':
+          description: Ordered visible changes and progress through all scanned entries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, code, message, data]
+                properties:
+                  success: {type: boolean, const: true}
+                  code: {type: string, const: SUCCESS}
+                  message: {type: string}
+                  data:
+                    type: object
+                    required: [items, nextCursor, hasMore]
+                    properties:
+                      items:
+                        type: array
+                        maxItems: 200
+                        items: {$ref: '#/components/schemas/Change'}
+                      nextCursor:
+                        type: string
+                        pattern: '^[A-Za-z0-9_-]{43}$'
+                        description: Always issued; ACK-able scanned position, even for an empty page
+                      hasMore:
+                        type: boolean
+                        description: More entries up to this request's captured watermark; keep polling for later commits
+        '400': {description: INVALID_INPUT or SYNC_CURSOR_INVALID; malformed/unknown/wrong-binding cursor or invalid limit}
+        '401': {description: Authentication required or session unusable}
+        '403': {description: Current farm/user/membership/device access denied}
+        '409': {description: SYNC_SCOPE_CHANGED; lock local cache and bootstrap again}
+        '410': {description: SYNC_BOOTSTRAP_REQUIRED; expired/protocol/floor mismatch, missing journal entries, unsupported event type/operation or unsupported internal deletion}
+        '429': {description: Rate limit exceeded}
+        '503': {description: Rate-limit service unavailable}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  schemas:
+    Change:
+      type: object
+      required: [sequence, entityType, entityId, operation, changedAt, data]
+      properties:
+        sequence: {type: integer, format: int64, minimum: 1}
+        entityType:
+          type: string
+          enum: [CATTLE, BARN, PRODUCTION_BATCH, GROWTH_RECORD, FEED_TYPE, FEEDING_SCHEDULE, DAILY_FEED_LOG, CARE_SCHEDULE, CARE_RECORD, VACCINATION_SCHEDULE, VACCINATION_TARGET, VACCINATION_RECORD, WORK_TASK]
+        entityId: {type: string, format: uuid}
+        operation: {type: string, enum: [UPSERT, DELETE]}
+        changedAt: {type: string, format: date-time}
+        data:
+          type: [object, 'null']
+          description: >-
+            Stored offline projection allowlist (SyncCoreProjections and
+            SyncOperationProjections), preserving decimal numeric values.
+            Null only for DELETE. No purchase prices, costs, actor/device audit
+            metadata or derived occupancy/ADG. Noncontiguous visible sequences
+            are normal when permission filtering hides scanned events.
+            New WORK_TASK UPSERT records include sourceType, version, progress
+            and lifecycle fields. Historical journal payloads are not rewritten;
+            if version is absent, refetch or bootstrap before submitting commands.
+            New events include captured task timingState/timeSlotId/plannedStartsAt/
+            plannedEndsAt/timePlanVersion/executionRoundId and source durationMinutes/
+            timePlanVersion (feeding round ID, vaccination scheduledTime). Historical
+            absent values remain unknown. Dynamic deadlineOverdue/executionOverrun/
+            evaluatedAt are not persisted. Actuals and task lifecycle remain syncable
+            when late, subject to current authorization/assignment/version checks.
+            New CARE_RECORD and VACCINATION_RECORD UPSERTs include recordStatus
+            (ACTIVE or VOIDED), recordVersion and updatedAt. A void is an UPSERT,
+            not a hard DELETE. Hide VOIDED actuals from current operational counts
+            while keeping them available as history. Old journal payloads stay
+            immutable and can lack these fields; fetch current detail before a command.
+            Owner correction reasons and before/after snapshots are not included.
+            Clinical correction/void commands remain online-only, not Sync push actions.

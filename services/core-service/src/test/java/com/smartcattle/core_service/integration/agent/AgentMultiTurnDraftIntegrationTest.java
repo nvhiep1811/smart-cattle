@@ -1,0 +1,376 @@
+package com.smartcattle.core_service.integration.agent;
+
+import com.smartcattle.core_service.domain.agent.planning.AgentActionDraftChoice.MissingField;
+import com.smartcattle.core_service.domain.agent.planning.AgentActionDraftChoice.NoAction;
+import com.smartcattle.core_service.domain.agent.planning.AgentActionDraftChoice.Propose;
+import com.smartcattle.core_service.domain.agent.planning.AgentActionDraftChoice.ProposeTyped;
+import com.smartcattle.core_service.domain.agent.planning.AgentActionDraftChoice.Reason;
+import com.smartcattle.core_service.domain.agent.planning.AgentDraftPromptContext;
+import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
+import com.smartcattle.core_service.integration.ai.gateway.AiInvocationContext;
+import com.smartcattle.core_service.testsupport.database.AgentQuotaTestSchema;
+import com.smartcattle.core_service.testsupport.proposal.DelegatedProposalTestDatabase;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import tools.jackson.databind.JsonNode;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+
+@SpringBootTest(properties = {"app.subscription.entitlements.mode=ENFORCE", "APP_AGENT_ACTIONS_ENABLED=true",
+        "app.proposals.delegated.creation-enabled=true"})
+class AgentMultiTurnDraftIntegrationTest extends DelegatedProposalTestDatabase {
+    private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
+    private static final ZoneId VN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+
+    @DynamicPropertySource
+    static void ownedSchema(DynamicPropertyRegistry registry) {
+        SCHEMA.bind(registry);
+    }
+
+    @AfterAll
+    static void cleanupSchema(@Autowired JdbcTemplate jdbc) {
+        SCHEMA.drop(jdbc);
+    }
+
+    @MockitoSpyBean
+    OperationsClock operationsClock;
+
+    @Autowired
+    ObjectMapper providerJson;
+
+    @Test
+    void multiTurnCorrectionAcrossMidnightResolvesGroundedProposalAndReplayIsStable() throws Exception {
+        String cow1Code = "MT-1-" + UUID.randomUUID().toString().substring(0, 6);
+        String cow2Code = "MT-2-" + UUID.randomUUID().toString().substring(0, 6);
+        createCattleWithCode(cow1Code);
+        UUID cow2Id = createCattleWithCode(cow2Code);
+
+        Instant preMidnightInstant = Instant.parse("2026-11-14T16:55:00Z"); // 2026-11-14T23:55+07:00
+        LocalDateTime preMidnightNow = LocalDateTime.ofInstant(preMidnightInstant, VN_ZONE);
+        Instant postMidnightInstant = Instant.parse("2026-11-14T17:02:00Z"); // 2026-11-15T00:02+07:00
+        LocalDateTime postMidnightNow = LocalDateTime.ofInstant(postMidnightInstant, VN_ZONE);
+
+        try {
+            doReturn(Clock.fixed(preMidnightInstant, VN_ZONE)).when(operationsClock).clock();
+            doReturn(preMidnightNow).when(operationsClock).now();
+
+            when(drafts.plan(anyString()))
+                    .thenReturn(new NoAction(Reason.MISSING_DETAILS, MissingField.SCHEDULED_TIME));
+
+            JsonNode turn1 = draft(key(), "Vệ sinh chuồng bò " + cow1Code + " ngày mai trong 30 phút", 201);
+            assertThat(turn1.at("/data/kind").asString()).isEqualTo("CLARIFICATION");
+
+            Map<String, Object> openRow = jdbc.queryForMap(
+                    "SELECT status, version FROM agent_draft_contexts WHERE conversation_id = ?", conversation);
+            assertThat(openRow.get("status")).isEqualTo("OPEN");
+            assertThat(((Number) openRow.get("version")).longValue()).isEqualTo(1L);
+
+            // Advance OperationsClock past midnight; Turn 1's "ngày mai" must stay anchored to 2026-11-15.
+            doReturn(Clock.fixed(postMidnightInstant, VN_ZONE)).when(operationsClock).clock();
+            doReturn(postMidnightNow).when(operationsClock).now();
+
+            AtomicReference<AgentDraftPromptContext> capturedPrompt = new AtomicReference<>();
+            when(drafts.plan(any(AiInvocationContext.class), anyString(), any(AgentDraftPromptContext.class)))
+                    .thenAnswer(inv -> {
+                        capturedPrompt.set(inv.getArgument(2, AgentDraftPromptContext.class));
+                        return new Propose(cow2Code, "Vệ sinh chuồng", "2026-11-15T08:30", "HIGH", 45);
+                    });
+
+            String turn2Key = key();
+            JsonNode turn2 = draft(turn2Key, "Không, đổi sang " + cow2Code + " lúc 08:30 ưu tiên cao trong 45 phút", 201);
+            assertThat(turn2.at("/data/kind").asString()).isEqualTo("PROPOSAL");
+            assertThat(turn2.at("/data/proposal/toolName").asString()).isEqualTo("care_schedule.create");
+            assertThat(turn2.at("/data/proposal/proposedChanges/cattleId").asString()).isEqualTo(cow2Id.toString());
+            assertThat(turn2.at("/data/proposal/proposedChanges/priority").asString()).isEqualTo("HIGH");
+            assertThat(turn2.at("/data/proposal/proposedChanges/durationMinutes").asInt()).isEqualTo(45);
+
+            AgentDraftPromptContext promptCtx = capturedPrompt.get();
+            assertThat(promptCtx).isNotNull();
+            assertThat(promptCtx.priorUserTurns()).singleElement().asString().contains(cow1Code);
+            assertThat(promptCtx.resolvedDateHints()).contains("2026-11-15");
+            assertThat(promptCtx.entityHints()).noneMatch(h -> h.label().contains("@"));
+
+            Map<String, Object> completedRow = jdbc.queryForMap(
+                    "SELECT status, version FROM agent_draft_contexts WHERE conversation_id = ?", conversation);
+            assertThat(completedRow.get("status")).isEqualTo("COMPLETED");
+            assertThat(((Number) completedRow.get("version")).longValue()).isEqualTo(2L);
+
+            // Replay on the exact same Idempotency-Key returns the identical proposal without extra quota use.
+            JsonNode replay = draft(turn2Key, "Không, đổi sang " + cow2Code + " lúc 08:30 ưu tiên cao trong 45 phút", 201);
+            assertThat(replay.at("/data/proposal/proposalId").asString())
+                    .isEqualTo(turn2.at("/data/proposal/proposalId").asString());
+            assertThat(counter("used")).isEqualTo(2L);
+            assertThat(counter("reserved")).isZero();
+        } finally {
+            Mockito.reset(operationsClock);
+        }
+    }
+
+    @Test
+    void persistedOpenContextResolvesSinglePronounAndRejectsAmbiguousPronoun() throws Exception {
+        String cow1Code = "PR-1-" + UUID.randomUUID().toString().substring(0, 6);
+        String cow2Code = "PR-2-" + UUID.randomUUID().toString().substring(0, 6);
+        UUID cow1Id = createCattleWithCode(cow1Code);
+        createCattleWithCode(cow2Code);
+
+        Instant nowInstant = Instant.parse("2026-11-14T08:00:00Z");
+        LocalDateTime anchorNow = LocalDateTime.ofInstant(nowInstant, VN_ZONE);
+
+        try {
+            doReturn(Clock.fixed(nowInstant, VN_ZONE)).when(operationsClock).clock();
+            doReturn(anchorNow).when(operationsClock).now();
+
+            when(drafts.plan(anyString()))
+                    .thenReturn(new NoAction(Reason.MISSING_DETAILS, MissingField.SCHEDULED_TIME));
+            JsonNode turn1 = draft(key(), "Vệ sinh cho bò " + cow1Code + " ngày mai trong 20 phút", 201);
+            assertThat(turn1.at("/data/kind").asString()).isEqualTo("CLARIFICATION");
+
+            when(drafts.plan(any(AiInvocationContext.class), anyString(), any(AgentDraftPromptContext.class)))
+                    .thenReturn(new Propose(cow1Code, "Vệ sinh cho bò", "2026-11-15T09:00", "NORMAL", 20));
+            JsonNode turn2 = draft(key(), "Vệ sinh cho nó lúc 09:00", 201);
+            assertThat(turn2.at("/data/kind").asString()).isEqualTo("PROPOSAL");
+            assertThat(turn2.at("/data/proposal/proposedChanges/cattleId").asString()).isEqualTo(cow1Id.toString());
+
+            // Fresh conversation: ambiguous pronoun after mentioning two cattle cannot guess cow1Id.
+            UUID ambigConv = createConversationFixture();
+            when(drafts.plan(anyString()))
+                    .thenReturn(new NoAction(Reason.MISSING_DETAILS, MissingField.MULTIPLE));
+            call(as(post("/agent/conversations/{id}/action-drafts", ambigConv), actor)
+                    .header("Idempotency-Key", key()),
+                    Map.of("content", "So sánh " + cow1Code + " và " + cow2Code + " ngày mai trong 20 phút"), 201);
+
+            when(drafts.plan(any(AiInvocationContext.class), anyString(), any(AgentDraftPromptContext.class)))
+                    .thenReturn(new Propose(cow1Code, "Vệ sinh", "2026-11-15T09:00", "NORMAL", 20));
+            JsonNode ambig = call(as(post("/agent/conversations/{id}/action-drafts", ambigConv), actor)
+                    .header("Idempotency-Key", key()),
+                    Map.of("content", "Vệ sinh cho nó lúc 09:00"), 201);
+            assertThat(ambig.at("/data/kind").asString()).isEqualTo("CLARIFICATION");
+            assertThat(jdbc.queryForObject(
+                    "SELECT count(*) FROM agent_action_proposals WHERE conversation_id = ?",
+                    Integer.class, ambigConv)).isZero();
+        } finally {
+            Mockito.reset(operationsClock);
+        }
+    }
+
+    @Test
+    void cancellationClosesOpenContextAndBlocksProposalCreation() throws Exception {
+        String cowCode = "CN-" + UUID.randomUUID().toString().substring(0, 6);
+        createCattleWithCode(cowCode);
+
+        when(drafts.plan(anyString()))
+                .thenReturn(new NoAction(Reason.MISSING_DETAILS, MissingField.SCHEDULED_TIME));
+        draft(key(), "Vệ sinh chuồng bò " + cowCode + " ngày mai trong 30 phút", 201);
+
+        when(drafts.plan(any(AiInvocationContext.class), anyString(), any(AgentDraftPromptContext.class)))
+                .thenReturn(new Propose(cowCode, "Vệ sinh chuồng", LocalDate.now(VN_ZONE).plusDays(1) + "T08:00", "NORMAL", 30));
+        JsonNode cancelResp = draft(key(), "Thôi đừng tạo nữa", 201);
+        assertThat(cancelResp.at("/data/kind").asString()).isEqualTo("UNSUPPORTED");
+        assertThat(jdbc.queryForObject(
+                "SELECT status FROM agent_draft_contexts WHERE conversation_id = ?",
+                String.class, conversation)).isEqualTo("COMPLETED");
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM agent_action_proposals WHERE conversation_id = ?",
+                Integer.class, conversation)).isZero();
+
+        // Cancellation closes open context cleanly even when planner returns NoAction(MISSING_DETAILS).
+        UUID cancelNoActionConv = createConversationFixture();
+        when(drafts.plan(anyString()))
+                .thenReturn(new NoAction(Reason.MISSING_DETAILS, MissingField.SCHEDULED_TIME));
+        call(as(post("/agent/conversations/{id}/action-drafts", cancelNoActionConv), actor)
+                .header("Idempotency-Key", key()),
+                Map.of("content", "Vệ sinh chuồng bò " + cowCode + " ngày mai trong 30 phút"), 201);
+
+        when(drafts.plan(any(AiInvocationContext.class), anyString(), any(AgentDraftPromptContext.class)))
+                .thenReturn(new NoAction(Reason.MISSING_DETAILS, MissingField.SCHEDULED_TIME));
+        JsonNode cancelNoActionResp = call(as(post("/agent/conversations/{id}/action-drafts", cancelNoActionConv), actor)
+                .header("Idempotency-Key", key()),
+                Map.of("content", "Thôi đừng tạo nữa"), 201);
+        assertThat(cancelNoActionResp.at("/data/kind").asString()).isEqualTo("UNSUPPORTED");
+        assertThat(jdbc.queryForObject(
+                "SELECT status FROM agent_draft_contexts WHERE conversation_id = ?",
+                String.class, cancelNoActionConv)).isEqualTo("COMPLETED");
+    }
+
+    @Test
+    void workerReceivesForbiddenBeforeClarificationAndNeverSeesAssigneeDirectory() throws Exception {
+        Worker worker = worker();
+        AtomicReference<AgentDraftPromptContext> seenByPlanner = new AtomicReference<>();
+
+        when(drafts.plan(any(AiInvocationContext.class), anyString()))
+                .thenReturn(new NoAction(Reason.MISSING_DETAILS, MissingField.MULTIPLE));
+        call(as(post("/agent/conversations/{id}/action-drafts", worker.conversation()), worker.actor())
+                .header("Idempotency-Key", key()),
+                Map.of("content", "Lập kế hoạch bán B001 tuần sau"), 403);
+
+        // Even when planner attempts an Owner-only SELF typed tool with missing/invalid arguments, 403 precedes clarification.
+        var badWorkTask = providerJson.readTree("{\"title\":\"Vệ sinh chuồng\"}");
+        when(drafts.plan(any(AiInvocationContext.class), anyString()))
+                .thenReturn(new ProposeTyped("work_task.create", badWorkTask));
+        call(as(post("/agent/conversations/{id}/action-drafts", worker.conversation()), worker.actor())
+                .header("Idempotency-Key", key()),
+                Map.of("content", "Vệ sinh chuồng bò ngày mai"), 403);
+
+        // Delegated endpoint also enforces delegated-forbidden tools (cattle_movement.create) with 403 before clarification.
+        var badMovement = providerJson.readTree("{\"reason\":\"Chuyển chuồng\"}");
+        when(drafts.plan(any(AiInvocationContext.class), anyString()))
+                .thenReturn(new ProposeTyped("cattle_movement.create", badMovement));
+        call(as(post("/agent/conversations/{id}/delegated-action-drafts", worker.conversation()), worker.actor())
+                .header("Idempotency-Key", key()),
+                Map.of("content", "Chuyển chuồng bò ngày mai"), 403);
+
+        // Allowed worker record multi-turn still hides ASSIGNEE directory from prompt context.
+        when(drafts.plan(any(AiInvocationContext.class), anyString()))
+                .thenReturn(new NoAction(Reason.MISSING_DETAILS, MissingField.SCHEDULED_AT));
+        call(as(post("/agent/conversations/{id}/delegated-action-drafts", worker.conversation()), worker.actor())
+                .header("Idempotency-Key", key()),
+                Map.of("content", "Ghi nhận chăm sóc kiểm tra móng"), 201);
+
+        when(drafts.plan(any(AiInvocationContext.class), anyString(), any(AgentDraftPromptContext.class)))
+                .thenAnswer(inv -> {
+                    seenByPlanner.set(inv.getArgument(2, AgentDraftPromptContext.class));
+                    return new NoAction(Reason.MISSING_DETAILS, MissingField.SCHEDULED_AT);
+                });
+        call(as(post("/agent/conversations/{id}/delegated-action-drafts", worker.conversation()), worker.actor())
+                .header("Idempotency-Key", key()),
+                Map.of("content", "ngày hôm nay"), 201);
+        assertThat(seenByPlanner.get()).isNotNull();
+        assertThat(seenByPlanner.get().entityHints()).noneMatch(h -> "ASSIGNEE".equals(h.kind()));
+    }
+
+    @Test
+    void concurrentTurnsOnSameConversationConflictWithoutCorruptingContext() throws Exception {
+        CountDownLatch entered = new CountDownLatch(2);
+        CountDownLatch release = new CountDownLatch(1);
+        doAnswer(inv -> {
+            entered.countDown();
+            assertThat(release.await(10, TimeUnit.SECONDS)).isTrue();
+            return new NoAction(Reason.MISSING_DETAILS, MissingField.SCHEDULED_AT);
+        }).when(drafts).plan(anyString());
+
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            Future<Integer> first = pool.submit(() -> mvc.perform(as(post("/agent/conversations/{id}/action-drafts", conversation), actor)
+                    .header("Idempotency-Key", key())
+                    .contentType("application/json")
+                    .content("{\"content\":\"Vệ sinh chuồng bò B001\"}"))
+                    .andReturn().getResponse().getStatus());
+            Future<Integer> second = pool.submit(() -> mvc.perform(as(post("/agent/conversations/{id}/action-drafts", conversation), actor)
+                    .header("Idempotency-Key", key())
+                    .contentType("application/json")
+                    .content("{\"content\":\"Vệ sinh chuồng bò B002\"}"))
+                    .andReturn().getResponse().getStatus());
+
+            assertThat(entered.await(10, TimeUnit.SECONDS)).isTrue();
+            release.countDown();
+            List<Integer> statuses = List.of(first.get(15, TimeUnit.SECONDS), second.get(15, TimeUnit.SECONDS));
+            assertThat(statuses).containsExactlyInAnyOrder(201, 409);
+            assertThat(messages()).isEqualTo(2L);
+            assertThat(jdbc.queryForObject(
+                    "SELECT version FROM agent_draft_contexts WHERE conversation_id = ?",
+                    Long.class, conversation)).isEqualTo(1L);
+        }
+    }
+
+    @Test
+    void midflightCattleDeletionAndQuotaExhaustionFailClosed() throws Exception {
+        String cowCode = "DL-" + UUID.randomUUID().toString().substring(0, 6);
+        UUID cowId = createCattleWithCode(cowCode);
+        String tomorrow = LocalDate.now(VN_ZONE).plusDays(1).toString();
+
+        when(drafts.plan(anyString())).thenAnswer(inv -> {
+            jdbc.update("UPDATE cattle SET deleted_at = now() WHERE id = ?", cowId);
+            return new Propose(cowCode, "Vệ sinh chuồng", tomorrow + "T08:00", "NORMAL", 30);
+        });
+
+        JsonNode afterDelete = draft(key(), "Vệ sinh chuồng bò " + cowCode + " " + tomorrow + " 08:00 trong 30 phút", 201);
+        assertThat(afterDelete.at("/data/kind").asString()).isEqualTo("CLARIFICATION");
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM agent_action_proposals WHERE conversation_id = ?",
+                Integer.class, conversation)).isZero();
+
+        // Now enforce quota=1 on a fresh farm so quota exhaustion leaves agent_draft_contexts untouched.
+        policy(1, true);
+        Actor quotaOwner = owner();
+        UUID quotaConv = UUID.fromString(call(as(post("/agent/conversations"), quotaOwner), null, 201)
+                .at("/data/id").asString());
+        when(drafts.plan(anyString()))
+                .thenReturn(new NoAction(Reason.MISSING_DETAILS, MissingField.SCHEDULED_TIME));
+        call(as(post("/agent/conversations/{id}/action-drafts", quotaConv), quotaOwner)
+                .header("Idempotency-Key", key()),
+                Map.of("content", "Vệ sinh chuồng B001 ngày mai"), 201);
+        call(as(post("/agent/conversations/{id}/action-drafts", quotaConv), quotaOwner)
+                .header("Idempotency-Key", key()),
+                Map.of("content", "lúc 08:00"), 409);
+        assertThat(jdbc.queryForObject(
+                "SELECT version FROM agent_draft_contexts WHERE conversation_id = ?",
+                Long.class, quotaConv)).isEqualTo(1L);
+    }
+
+    @Test
+    void postMessagesAfterDraftUpdatesFollowUpActionDraftContext() throws Exception {
+        String cow1Code = "MS-1-" + UUID.randomUUID().toString().substring(0, 6);
+        String cow2Code = "MS-2-" + UUID.randomUUID().toString().substring(0, 6);
+        createCattleWithCode(cow1Code);
+        UUID cow2Id = createCattleWithCode(cow2Code);
+        String tomorrow = LocalDate.now(VN_ZONE).plusDays(1).toString();
+
+        // Turn 1: create initial draft context on cow1 so agent_draft_contexts row exists.
+        when(drafts.plan(anyString()))
+                .thenReturn(new Propose(cow1Code, "Vệ sinh chuồng", tomorrow + "T08:00", "NORMAL", 20));
+        JsonNode turn1 = draft(key(), "Vệ sinh chuồng bò " + cow1Code + " ngày mai lúc 08:00 trong 20 phút", 201);
+        assertThat(turn1.at("/data/kind").asString()).isEqualTo("PROPOSAL");
+
+        // Ensure POST /messages lands strictly after agent_draft_contexts.updated_at even on fast local clocks.
+        Thread.sleep(20L);
+        call(as(post("/agent/conversations/{id}/messages", conversation), actor)
+                .header("Idempotency-Key", key()),
+                Map.of("content", "Cho xem thông tin bò " + cow2Code), 201);
+
+        AtomicReference<AgentDraftPromptContext> capturedPrompt = new AtomicReference<>();
+        when(drafts.plan(any(AiInvocationContext.class), anyString(), any(AgentDraftPromptContext.class)))
+                .thenAnswer(inv -> {
+                    capturedPrompt.set(inv.getArgument(2, AgentDraftPromptContext.class));
+                    return new Propose(cow2Code, "Vệ sinh chuồng", tomorrow + "T09:00", "NORMAL", 20);
+                });
+        JsonNode followUp = draft(key(), "Vệ sinh cho nó ngày mai lúc 09:00 trong 20 phút", 201);
+        assertThat(followUp.at("/data/kind").asString()).isEqualTo("PROPOSAL");
+        assertThat(followUp.at("/data/proposal/proposedChanges/cattleId").asString()).isEqualTo(cow2Id.toString());
+        assertThat(capturedPrompt.get()).isNotNull();
+        assertThat(capturedPrompt.get().priorUserTurns()).anyMatch(t -> t.contains(cow2Code));
+    }
+
+    private UUID createCattleWithCode(String code) throws Exception {
+        return UUID.fromString(call(as(post("/cattle"), actor).header("Idempotency-Key", UUID.randomUUID()),
+                Map.of("code", code, "breed", "Brahman", "sex", "FEMALE",
+                        "source", "Synthetic fixture", "birthDate", LocalDate.now(VN_ZONE).minusYears(2).toString(),
+                        "entryDate", LocalDate.now(VN_ZONE).minusDays(7).toString(), "purchasePrice", 9000000,
+                        "initialWeightKg", 200, "initialHealthStatus", "Normal"), 201).at("/data/id").asString());
+    }
+}

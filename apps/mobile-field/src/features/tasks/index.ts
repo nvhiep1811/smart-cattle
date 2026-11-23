@@ -1,0 +1,26 @@
+/**
+ * Tasks Feature Public API
+ * Cổng giao tiếp duy nhất (Public Gateway) của feature `tasks`.
+ * Chỉ xuất các màn hình, hook và kiểu dữ liệu được phép dùng từ bên ngoài;
+ * không rò rỉ utils hay components nội bộ.
+ */
+
+export { HomeScreen } from './screens/HomeScreen';
+export { TaskRunScreen } from './screens/TaskRunScreen';
+export { RunScreen } from './screens/RunScreen';
+export { IntakeRunScreen } from './screens/IntakeRunScreen';
+export { MonthScreen } from './screens/MonthScreen';
+export { HistoryScreen } from './screens/HistoryScreen';
+export { useWorkTasks } from './hooks';
+export { AppTopBar } from './components/AppTopBar';
+export { EvidenceCamera } from './components/EvidenceCamera';
+export { uploadStepPhoto } from './utils/stepPhotoUpload';
+export type {
+  DailyTaskItem,
+  ActiveShiftTask,
+  DayWeather,
+  EvidenceAction,
+  EvidenceKind,
+  TaskGroup,
+  TaskGroupKey,
+} from './types';

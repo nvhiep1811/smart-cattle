@@ -1,3 +1,316 @@
+server:
+  port: ${APP_PORT:8080}
+  servlet:
+    context-path: /api/${API_VERSION:v1}
+
 spring:
+  servlet:
+    multipart:
+      # Transport ceiling covers the supported 10 MiB diagnosis maximum;
+      # per-domain validation still enforces the default 5 MiB image limit.
+      max-file-size: 10MB
+      max-request-size: 12MB
   application:
     name: core-service
+  threads:
+    virtual:
+      enabled: true
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      "[mail.smtp.auth]": ${MAIL_SMTP_AUTH:true}
+      "[mail.smtp.starttls.enable]": ${MAIL_SMTP_STARTTLS_ENABLE:true}
+      "[mail.smtp.starttls.required]": ${MAIL_SMTP_STARTTLS_REQUIRED:false}
+      "[mail.smtp.connectiontimeout]": 5000
+      "[mail.smtp.timeout]": 5000
+      "[mail.smtp.writetimeout]": 5000
+  config:
+    import:
+      - optional:file:./.env[.properties]
+      - optional:file:../../.env[.properties]
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:smartcattle_db}}
+    username: ${POSTGRES_USER:smartcattle}
+    password: ${POSTGRES_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      connection-timeout: 5000
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${SPRING_DATA_REDIS_PASSWORD:${REDIS_PASSWORD:}}
+      repositories:
+        enabled: false
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    properties:
+      "[hibernate.format_sql]": true
+  flyway:
+    enabled: true
+    baseline-on-migrate: false
+    # Branches merge migrations with interleaved versions (Phase 2's V52–V54 before Phase 3A's V48–V51).
+    # Apply a lower pending version instead of refusing to start; V55 stays a no-op on such databases.
+    out-of-order: true
+
+app:
+  images:
+    # Photo reads per person per minute. One cow's skin set is read at three sizes (160, 480, whole), so a herd's
+    # photos are a few hundred reads; the download slots (2 per person, 8 per server) still bound the load.
+    intake-reads-per-minute: ${IMAGE_INTAKE_READS_PER_MINUTE:600}
+    diagnosis-reads-per-minute: ${IMAGE_DIAGNOSIS_READS_PER_MINUTE:300}
+    # Side photos sent per person (and per address: workers on the farm's wifi share one) a minute: four a cow.
+    intake-photos-per-minute: ${IMAGE_INTAKE_PHOTOS_PER_MINUTE:120}
+  account-onboarding:
+    enabled: ${ACCOUNT_ONBOARDING_ENABLED:false}
+    cleanup-delay: ${ACCOUNT_ONBOARDING_CLEANUP_DELAY:PT1H}
+  farm:
+    existing-worker-invitations-enabled: ${FARM_EXISTING_WORKER_INVITATIONS_ENABLED:false}
+    existing-invitation-cleanup-delay: ${FARM_EXISTING_INVITATION_CLEANUP_DELAY:PT1H}
+  farm-creation:
+    enabled: ${FARM_CREATION_ENABLED:false}
+    max-owned-farms: ${FARM_CREATION_MAX_OWNED_FARMS:5}
+  approvals:
+    human:
+      enabled: ${HUMAN_APPROVAL_ENABLED:false}
+      origin: ${HUMAN_APPROVAL_ORIGIN:}
+      session-ttl: PT15M
+  proposals:
+    delegated:
+      creation-enabled: ${DELEGATED_PROPOSALS_CREATION_ENABLED:false}
+      decisions-enabled: ${DELEGATED_PROPOSALS_DECISIONS_ENABLED:false}
+      requester-pending-cap: 20
+      farm-pending-cap: 200
+      lock-timeout: PT5S
+      ttl: PT24H
+  ai:
+    require-input-gate: ${APP_AI_REQUIRE_INPUT_GATE:false}
+    credentials:
+      enabled: ${AI_CREDENTIALS_ENABLED:false}
+      hybrid-enabled: ${AI_CREDENTIALS_HYBRID_ENABLED:false}
+      active-key-id: ${AI_CREDENTIALS_ACTIVE_KEY_ID:}
+      # Operator-protected additional YAML supplies key-files: {key-id: absolute-file-path}.
+      # Files contain Base64-encoded 32-byte wrapping keys; never provider/JWT/email secrets.
+      key-files: {}
+      maintenance: ${AI_CREDENTIALS_MAINTENANCE:NONE}
+    gateway:
+      enabled: ${AI_GATEWAY_ENABLED:false}
+      failover-enabled: ${AI_GATEWAY_FAILOVER_ENABLED:false}
+      overall-timeout: ${AI_GATEWAY_OVERALL_TIMEOUT:PT12S}
+      # No model defaults. Additional ordered routes use external Spring config.
+      routes:
+        INTENT:
+          - provider: ${AI_GATEWAY_INTENT_PROVIDER:GEMINI}
+            model: ${AI_GATEWAY_INTENT_MODEL:}
+            timeout: ${AI_GATEWAY_INTENT_TIMEOUT:PT8S}
+            max-concurrent-calls: ${AI_GATEWAY_MAX_CONCURRENT_CALLS:4}
+        ACTION_DRAFT:
+          - provider: ${AI_GATEWAY_DRAFT_PROVIDER:GEMINI}
+            model: ${AI_GATEWAY_DRAFT_MODEL:}
+            timeout: ${AI_GATEWAY_DRAFT_TIMEOUT:PT8S}
+            max-concurrent-calls: ${AI_GATEWAY_MAX_CONCURRENT_CALLS:4}
+        ADVICE:
+          - provider: ${AI_GATEWAY_ADVICE_PROVIDER:GEMINI}
+            model: ${AI_GATEWAY_ADVICE_MODEL:}
+            timeout: ${AI_GATEWAY_ADVICE_TIMEOUT:PT8S}
+            max-concurrent-calls: ${AI_GATEWAY_MAX_CONCURRENT_CALLS:4}
+    gemini:
+      request-timeout: ${GEMINI_REQUEST_TIMEOUT:PT10S}
+      max-concurrent-calls: ${GEMINI_MAX_CONCURRENT_CALLS:8}
+    usage:
+      deadline: ${AI_USAGE_DEADLINE:PT15M}
+      poll-delay: ${AI_USAGE_POLL_DELAY:PT1M}
+      batch-size: ${AI_USAGE_BATCH_SIZE:100}
+      vision-requests-per-minute: ${AI_VISION_REQUESTS_PER_MINUTE:10}
+  email:
+    provider: ${EMAIL_PROVIDER:smtp}
+    from: ${MAIL_FROM:${spring.mail.username:}}
+    support-to: ${SUPPORT_EMAIL_TO:}
+    public-web-origin: ${APP_PUBLIC_WEB_ORIGIN:}
+    default-locale: ${EMAIL_DEFAULT_LOCALE:vi}
+    default-time-zone: ${EMAIL_DEFAULT_TIME_ZONE:Asia/Ho_Chi_Minh}
+    outbox:
+      delivery-enabled: ${EMAIL_OUTBOX_DELIVERY_ENABLED:false}
+      encryption-key: ${EMAIL_OUTBOX_ENCRYPTION_KEY:}
+      poll-delay: ${EMAIL_OUTBOX_POLL_DELAY:PT30S}
+      expiry-scan-delay: ${EMAIL_OUTBOX_EXPIRY_SCAN_DELAY:PT5M}
+      batch-size: ${EMAIL_OUTBOX_BATCH_SIZE:20}
+      lease-duration: ${EMAIL_OUTBOX_LEASE_DURATION:PT1M}
+      retry-base-delay: ${EMAIL_OUTBOX_RETRY_BASE_DELAY:PT30S}
+      max-attempts: ${EMAIL_OUTBOX_MAX_ATTEMPTS:5}
+  sync:
+    retention:
+      enabled: ${SYNC_RETENTION_ENABLED:true}
+      scan-delay: ${SYNC_RETENTION_SCAN_DELAY:PT5M}
+  notifications:
+    retention:
+      scheduling-enabled: ${NOTIFICATION_RETENTION_SCHEDULING_ENABLED:true}
+      poll-delay: ${NOTIFICATION_RETENTION_POLL_DELAY:PT5M}
+      batch-size: ${NOTIFICATION_RETENTION_BATCH_SIZE:100}
+    push:
+      registration-enabled: ${NOTIFICATION_PUSH_REGISTRATION_ENABLED:false}
+      project-id: ${NOTIFICATION_PUSH_PROJECT_ID:}
+      environment: ${NOTIFICATION_PUSH_ENVIRONMENT:development}
+      encryption-key: ${NOTIFICATION_PUSH_ENCRYPTION_KEY:}
+      delivery:
+        enabled: ${NOTIFICATION_PUSH_DELIVERY_ENABLED:false}
+        scheduling-enabled: ${NOTIFICATION_PUSH_SCHEDULING_ENABLED:true}
+        access-token: ${NOTIFICATION_PUSH_ACCESS_TOKEN:}
+        poll-delay: ${NOTIFICATION_PUSH_POLL_DELAY:PT30S}
+        batch-size: ${NOTIFICATION_PUSH_BATCH_SIZE:20}
+        max-attempts: ${NOTIFICATION_PUSH_MAX_ATTEMPTS:5}
+        lease-duration: ${NOTIFICATION_PUSH_LEASE_DURATION:PT1M}
+        retry-base-delay: ${NOTIFICATION_PUSH_RETRY_BASE_DELAY:PT30S}
+        receipt-delay: ${NOTIFICATION_PUSH_RECEIPT_DELAY:PT15M}
+        http-timeout: ${NOTIFICATION_PUSH_HTTP_TIMEOUT:PT10S}
+    email:
+      enabled: ${NOTIFICATION_EMAIL_ENABLED:false}
+      scheduling-enabled: ${NOTIFICATION_EMAIL_SCHEDULING_ENABLED:true}
+      poll-delay: ${NOTIFICATION_EMAIL_POLL_DELAY:PT30S}
+      batch-size: ${NOTIFICATION_EMAIL_BATCH_SIZE:20}
+    reminders:
+      max-farms-per-tick: ${NOTIFICATION_REMINDERS_MAX_FARMS_PER_TICK:500}
+      max-tick-duration: ${NOTIFICATION_REMINDERS_MAX_TICK_DURATION:PT15S}
+      enabled: ${NOTIFICATION_REMINDERS_ENABLED:true}
+      lead-minutes: ${NOTIFICATION_REMINDERS_LEAD_MINUTES:30}
+      scan-delay: ${NOTIFICATION_REMINDERS_SCAN_DELAY:PT5M}
+  barns:
+    # Suggested floor area per head (m²) by barn purpose for the barn setup screen. Placeholder values
+    # until a livestock adviser confirms them; purposes left out keep the defaults in BarnAreaProperties.
+    # m²/head, whole floor incl. feeding/loafing: Red Tractor HF.f totals, floored at TCVN 9121:2012; isolation +50% (MLA).
+    area-per-head:
+      FATTENING: 5
+      YOUNG_STOCK: 3.95
+      WEANED_CALF: 2.4
+      BREEDING: 5.85
+      PRE_SALE: 5.85
+      ISOLATION: 7.5
+      OTHER: 5
+  support:
+    active-limit: ${SUPPORT_ACTIVE_LIMIT:3}
+    daily-limit: ${SUPPORT_DAILY_LIMIT:5}
+    auto-close-after: ${SUPPORT_AUTO_CLOSE_AFTER:PT72H}
+    zone: ${SUPPORT_ZONE:Asia/Ho_Chi_Minh}
+    auto-close:
+      enabled: ${SUPPORT_AUTO_CLOSE_ENABLED:true}
+      scan-delay: ${SUPPORT_AUTO_CLOSE_SCAN_DELAY:PT5M}
+  password-reset:
+    url: ${PASSWORD_RESET_URL:http://localhost:5173/reset-password}
+  r2:
+    endpoint: ${R2_ENDPOINT_URL:}
+    access-key: ${R2_ACCESS_KEY_ID:}
+    secret-key: ${R2_SECRET_ACCESS_KEY:}
+    bucket: ${R2_BUCKET_NAME:}
+  attachments:
+    enabled: ${ATTACHMENTS_ENABLED:false}
+    storage-max-bytes: ${ATTACHMENTS_STORAGE_MAX_BYTES:0}
+    farm-storage-max-bytes: ${ATTACHMENTS_FARM_STORAGE_MAX_BYTES:0}
+    private-bucket: ${ATTACHMENTS_PRIVATE_BUCKET:}
+    scanner-host: ${ATTACHMENTS_SCANNER_HOST:}
+    scanner-port: ${ATTACHMENTS_SCANNER_PORT:3310}
+    validator-classpath: ${ATTACHMENTS_VALIDATOR_CLASSPATH:${APP_ATTACHMENTS_VALIDATOR_CLASSPATH:}}
+    spool-dir: ${ATTACHMENTS_SPOOL_DIR:}
+    upload-deadline: ${ATTACHMENTS_UPLOAD_DEADLINE:PT120S}
+    recovery-deadline: ${ATTACHMENTS_RECOVERY_DEADLINE:PT120S}
+    download-deadline: ${ATTACHMENTS_DOWNLOAD_DEADLINE:PT120S}
+    worker:
+      enabled: ${ATTACHMENTS_WORKER_ENABLED:false}
+      poll-delay: ${ATTACHMENTS_WORKER_POLL_DELAY:PT30S}
+  diagnosis:
+    preview-ttl: ${DIAGNOSIS_PREVIEW_TTL:15m}
+    save-lease: ${DIAGNOSIS_SAVE_LEASE:30s}
+    max-image-bytes: ${DIAGNOSIS_MAX_IMAGE_BYTES:5242880}
+  rate-limit:
+    trusted-proxy-cidrs: ${RATE_LIMIT_TRUSTED_PROXY_CIDRS:}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+  payments:
+    recovery:
+      # Both schedulers also require app.payos.enabled; this is their independent kill switch.
+      enabled: ${PAYMENT_RECOVERY_ENABLED:true}
+      batch-size: ${PAYMENT_RECOVERY_BATCH_SIZE:25}
+      max-attempts: ${PAYMENT_RECOVERY_MAX_ATTEMPTS:8}
+      initial-backoff: ${PAYMENT_RECOVERY_INITIAL_BACKOFF:30s}
+      max-backoff: ${PAYMENT_RECOVERY_MAX_BACKOFF:6h}
+      lease: ${PAYMENT_RECOVERY_LEASE:2m}
+      dispatch-grace: ${PAYMENT_RECOVERY_DISPATCH_GRACE:30s}
+      reconciliation-scan-delay: ${PAYMENT_RECOVERY_RECONCILIATION_SCAN_DELAY:PT30S}
+  payos:
+    enabled: ${PAYOS_ENABLED:false}
+    base-url: ${PAYOS_BASE_URL:https://api-merchant.payos.vn}
+    client-id: ${PAYOS_CLIENT_ID:}
+    api-key: ${PAYOS_API_KEY:}
+    checksum-key: ${PAYOS_CHECKSUM_KEY:}
+    timeout: ${PAYOS_TIMEOUT:2s}
+    channel: ${PAYOS_CHANNEL:payos-default}
+    webhook:
+      max-body-bytes: ${PAYOS_WEBHOOK_MAX_BODY_BYTES:65536}
+    reconciliation:
+      min-interval: ${PAYOS_RECONCILIATION_MIN_INTERVAL:30s}
+    cancel-url: ${PAYOS_CANCEL_URL:}
+    return-url: ${PAYOS_RETURN_URL:}
+    settlement-scan-delay: ${PAYOS_SETTLEMENT_SCAN_DELAY:PT10S}
+  subscription:
+    upgrades:
+      enabled: ${SUBSCRIPTION_UPGRADES_ENABLED:false}
+      quote-ttl: ${SUBSCRIPTION_UPGRADE_QUOTE_TTL:PT15M}
+    entitlements:
+      mode: ${SUBSCRIPTION_ENTITLEMENTS_MODE:off}
+      legacy-review: ${SUBSCRIPTION_ENTITLEMENTS_LEGACY_REVIEW:none}
+    email-reminders:
+      scan-delay: ${EMAIL_SUBSCRIPTION_REMINDER_SCAN_DELAY:PT30M}
+    changes:
+      scan-delay: ${SUBSCRIPTION_CHANGES_SCAN_DELAY:PT1M}
+
+webauthn:
+  rp:
+    id: ${WEBAUTHN_RP_ID:localhost}
+    name: ${WEBAUTHN_RP_NAME:SmartCattle}
+    origin: ${WEBAUTHN_RP_ORIGIN:http://localhost:5173}
+
+jwt:
+  secret: ${JWT_SECRET}
+  expiration-ms: ${JWT_EXPIRATION:900000}
+  refresh-expiration-ms: ${JWT_REFRESH_EXPIRATION:604800000}
+
+springdoc:
+  api-docs:
+    enabled: ${SPRINGDOC_API_DOCS_ENABLED:true}
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: ${SPRINGDOC_SWAGGER_UI_ENABLED:true}
+    path: /swagger-ui.html
+    operationsSorter: method
+    tagsSorter: alpha
+    tryItOutEnabled: true
+
+logging:
+  level:
+    # Native SDK diagnostics can include supplied clientInfo/input-validation data.
+    # Keep them off; use the closed, metadata-only McpAuditRecorder and low-cardinality metrics.
+    io.modelcontextprotocol: "OFF"
+    # Spring transport has separate loggers; error branches may include opaque session IDs.
+    org.springframework.ai.mcp.server.webmvc.transport: "OFF"
+
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+      show-components: never
+      group:
+        readiness:
+          include: readinessState,db,redis
+  health:
+    mail:
+      enabled: false

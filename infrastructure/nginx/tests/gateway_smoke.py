@@ -1,0 +1,378 @@
+"""Bounded blackbox tests of real Nginx; only uniquely owned cached-image containers.
+
+No Compose startup, secrets, live Core/AI/providers or project container mutations.
+The lightweight Core HTTP fixture verifies proxy behavior, not Spring security.
+"""
+
+import ipaddress
+import json
+from pathlib import Path
+import shutil
+import ssl
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+import uuid
+
+ROOT = Path(__file__).resolve().parents[3]
+IMAGE = "nginx:1.30.4-alpine3.24"
+LABEL = "smartcattle.gateway-smoke"
+SEED_AI_DNS = "--seed-ai-dns" in sys.argv
+
+
+def docker(*args, check=True):
+    result = subprocess.run(["docker", *args], capture_output=True, text=True, timeout=30)
+    if check and result.returncode:
+        raise AssertionError(f"docker {' '.join(args)} failed: {result.stderr}")
+    return result
+
+
+def create_ephemeral_tls_material():
+    """Generate short-lived self-signed TLS certs for isolated nginx syntax/runtime smoke."""
+    executable = shutil.which('openssl')
+    if not executable:
+        git = shutil.which('git')
+        candidate = Path(git).parent.parent / 'usr/bin/openssl.exe' if git else None
+        if candidate and candidate.is_file():
+            executable = str(candidate)
+    if not executable:
+        raise AssertionError('Local OpenSSL required for dummy TLS fixture; no downloads')
+    (ROOT / 'tmp').mkdir(exist_ok=True)
+    tls_material = tempfile.TemporaryDirectory(prefix='sc-gateway-tls-', dir=ROOT / 'tmp')
+    material = Path(tls_material.name)
+    ca_file = material / 'fullchain.pem'
+    key = material / 'privkey.pem'
+    try:
+        subprocess.run([executable, 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-sha256',
+                        '-days', '1', '-subj', '/CN=127.0.0.1', '-addext',
+                        'subjectAltName=IP:127.0.0.1,DNS:127.0.0.1,DNS:localhost',
+                        '-keyout', str(key), '-out', str(ca_file)], check=True, timeout=20,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except BaseException:
+        cleanup_tls_material(tls_material)
+        raise
+    return tls_material, material, ca_file
+
+
+def cleanup_tls_material(tls_material):
+    """Remove only repo-local sc-gateway-tls-* temporary cert directories."""
+    if not tls_material:
+        return
+    material = Path(tls_material.name).resolve()
+    if material.parent != (ROOT / 'tmp').resolve() or not material.name.startswith('sc-gateway-tls-'):
+        raise AssertionError('Unexpected TLS fixture cleanup target')
+    tls_material.cleanup()
+
+
+def choose_isolated_subnet():
+    """Return an unused RFC1918 /24 subnet so Docker accepts explicit container --ip bindings."""
+    used = []
+    network_ids = docker("network", "ls", "-q").stdout.split()
+    if network_ids:
+        networks = json.loads(docker("network", "inspect", *network_ids).stdout)
+        for network in networks:
+            for entry in network.get("IPAM", {}).get("Config") or []:
+                cidr = entry.get("Subnet")
+                if cidr:
+                    network_cidr = ipaddress.ip_network(cidr, strict=False)
+                    if network_cidr.version == 4:
+                        used.append(network_cidr)
+    for prefix in ("172.30", "10.200"):
+        for third in range(256):
+            candidate = ipaddress.ip_network(f"{prefix}.{third}.0/24")
+            if not any(candidate.overlaps(existing) for existing in used):
+                return candidate
+    raise AssertionError("No isolated /24 test subnet available for gateway smoke network")
+
+
+def smoke_release_image(image='smartcattle-ci-gateway'):
+    """Validate built gateway nginx syntax with runtime TLS mounts and non-empty Web Admin assets."""
+    if not image or image.startswith('-'):
+        raise ValueError(f'Invalid gateway release image: {image!r}')
+    tls_material, material, _ = create_ephemeral_tls_material()
+    try:
+        docker(
+            "run", "--rm", "--network", "none",
+            "--mount", f"type=bind,source={material},target=/run/gateway-certs,readonly",
+            "--entrypoint", "sh", image, "-ec",
+            "nginx -t && test -s /usr/share/nginx/html/index.html && "
+            "test -n \"$(find /usr/share/nginx/html/assets -type f -name '*.js' -size +0c -print -quit)\" && "
+            "test -n \"$(find /usr/share/nginx/html/assets -type f -name '*.css' -size +0c -print -quit)\"",
+        )
+    finally:
+        cleanup_tls_material(tls_material)
+
+
+class GatewaySmoke(unittest.TestCase):
+    config = None
+    core_config = Path(__file__).parent / "fixtures/core.conf"
+    gateway_mounts = ()
+    core_mounts = ()
+    extra_ports = ()
+    main_tls = False
+    tls_material = None
+    tls_context = None
+
+    @classmethod
+    def setUpClass(cls):
+        docker("image", "inspect", IMAGE)  # Never pull missing images.
+        cls.prefix = "sc-gateway-smoke-" + uuid.uuid4().hex[:12]
+        cls.network = cls.prefix + "-net"
+        cls.core = cls.prefix + "-core"
+        cls.gateway = cls.prefix + "-gateway"
+        cls.owned = []
+        cls.created_network = False
+        try:
+            if cls.main_tls:
+                cls.prepare_tls_material()
+            subnet = choose_isolated_subnet()
+            docker("network", "create", "--subnet", str(subnet), "--label", f"{LABEL}={cls.prefix}", cls.network)
+            cls.created_network = True
+            cls.addresses = [str(subnet.network_address + n) for n in (10, 11)]
+            cls.start_core(cls.addresses[0])
+            cls.owned.append(cls.gateway)
+            optional = []
+            for source, target in cls.gateway_mounts:
+                optional += ["--mount", f"type=bind,source={source},target={target},readonly"]
+            for port in cls.extra_ports:
+                optional += ["-p", f"127.0.0.1::{port}"]
+            result = docker("run", "-d", "--pull=never", "--name", cls.gateway,
+                            "--label", f"{LABEL}={cls.prefix}", "--network", cls.network,
+                            "--add-host", "host.docker.internal:127.0.0.1",
+                            "-p", "127.0.0.1::80", "--memory", "128m", "--pids-limit", "64",
+                            "--mount", f"type=bind,source={cls.config},target=/etc/nginx/nginx.conf,readonly",
+                            *optional, IMAGE)
+            cls.container_id = result.stdout.strip()
+            # Both syntax and startup must work with no smartcattle-ai DNS record.
+            deadline = time.monotonic() + 10
+            while time.monotonic() < deadline:
+                state = json.loads(docker("inspect", cls.gateway).stdout)[0]
+                if not state["State"]["Running"]:
+                    raise AssertionError("Gateway must start without optional AI: " + docker("logs", cls.gateway).stderr)
+                ports = state["NetworkSettings"]["Ports"].get("80/tcp")
+                if ports:
+                    cls.base = "http://127.0.0.1:" + ports[0]["HostPort"]
+                    try:
+                        if cls.request("/health")[0] == 200:
+                            break
+                    except (URLError, OSError):
+                        pass
+                time.sleep(0.2)
+            else:
+                raise AssertionError("Gateway startup exceeded 10 seconds")
+            docker("exec", cls.gateway, "nginx", "-t")
+            if cls.main_tls:
+                cls.http_base = cls.base
+                state = json.loads(docker('inspect', cls.gateway).stdout)[0]
+                cls.base = 'https://127.0.0.1:' + state['NetworkSettings']['Ports']['443/tcp'][0]['HostPort']
+        except BaseException:
+            cls.tearDownClass()
+            raise
+
+    @classmethod
+    def prepare_tls_material(cls):
+        cls.tls_material, material, cls.ca_file = create_ephemeral_tls_material()
+        cls.tls_context = ssl.create_default_context(cafile=str(cls.ca_file))
+        cls.gateway_mounts = ((material, '/run/gateway-certs'),)
+
+    @classmethod
+    def start_core(cls, address):
+        if cls.core not in cls.owned:
+            cls.owned.append(cls.core)
+        alias = ["--network-alias", "smartcattle-ai"] if SEED_AI_DNS else []
+        optional = []
+        for source, target in cls.core_mounts:
+            optional += ["--mount", f"type=bind,source={source},target={target},readonly"]
+        docker("run", "-d", "--pull=never", "--name", cls.core,
+               "--label", f"{LABEL}={cls.prefix}", "--network", cls.network,
+               "--network-alias", "smartcattle-core", *alias, "--ip", address,
+               "--memory", "64m", "--pids-limit", "64", "--mount",
+               f"type=bind,source={cls.core_config},target=/etc/nginx/nginx.conf,readonly", *optional, IMAGE)
+
+    @classmethod
+    def remove_owned(cls, name):
+        if name not in cls.owned or not name.startswith(cls.prefix + "-"):
+            raise AssertionError("Refusing cleanup outside owned scope")
+        inspected = docker("inspect", name, check=False)
+        if inspected.returncode == 0:
+            metadata = json.loads(inspected.stdout)[0]
+            if metadata["Config"]["Labels"].get(LABEL) != cls.prefix:
+                raise AssertionError("Refusing cleanup without ownership label")
+            docker("rm", "-f", name)
+
+    @classmethod
+    def tearDownClass(cls):
+        failures = []
+        for name in reversed(cls.owned):
+            try:
+                cls.remove_owned(name)
+            except Exception as error:
+                failures.append(str(error))
+        if cls.created_network:
+            metadata = json.loads(docker("network", "inspect", cls.network).stdout)[0]
+            if metadata["Labels"].get(LABEL) != cls.prefix or metadata["Containers"]:
+                failures.append("Refusing cleanup of unowned or non-empty network")
+            else:
+                docker("network", "rm", cls.network)
+        if cls.tls_material:
+            cleanup_tls_material(cls.tls_material)
+            cls.tls_material = None
+        if failures:
+            raise AssertionError("Cleanup failed: " + "; ".join(failures))
+        print(f"Cleaned owned containers/network: {cls.prefix}", flush=True)
+
+    @classmethod
+    def request(cls, path, method="GET", data=None, **headers):
+        try:
+            response = urlopen(Request(cls.base + path, data=data, method=method, headers=headers),
+                               timeout=5, context=cls.tls_context)
+        except HTTPError as error:
+            response = error
+        with response:
+            return response.status, response.headers, response.read()
+
+    def test_01_liveness_is_current_and_exact(self):
+        status, headers, body = self.request("/health")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["status"], "UP")
+        self.assertNotIn("timestamp", json.loads(body))
+        self.assertEqual(headers.get_all("Content-Type"), ["application/json"])
+        self.assertNotEqual(self.request("/health-extra")[2], body)
+
+    def test_02_absent_ai_leaves_core_routes_available(self):
+        status, _, body = self.request("/api/v1/cattle?limit=1")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["uri"], "/api/v1/cattle?limit=1")
+        self.assertEqual(self.request("/api/v1/ai/ready")[0], 404)
+        self.assertEqual(self.request("/api/v1/vision/predict")[0], 404)
+        status, _, body = self.request("/api/v1/ai/diagnose", "POST", data=b"{}")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["uri"], "/api/v1/ai/diagnose")
+
+    def test_03_core_cors_is_not_overwritten(self):
+        command = [sys.executable, str(Path(__file__).with_name("cors_smoke.py")), self.base]
+        if self.main_tls:
+            command += ['--ca-file', str(self.ca_file)]
+        result = subprocess.run(command,
+                                capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_04_body_limits_preserve_route_precedence(self):
+        for path, size in (("/api/v1/auth/login", 16 * 1024 + 1),
+                           ("/api/v1/attachments", 16 * 1024 + 1),
+                           ("/api/v1/attachment-drafts", 16 * 1024 + 1),
+                           ("/api/v1/auth/passkey/register-verify", 1024 * 1024 + 1),
+                           ("/api/v1/attachments/id/content", 10 * 1024 * 1024 + 1),
+                           ("/api/v1/ai/diagnose", 12 * 1024 * 1024 + 1),
+                           ("/api/v1/diagnoses/preview", 12 * 1024 * 1024 + 1)):
+            with self.subTest(path=path):
+                # Only headers are sent: rejection must occur before any body/proxy I/O.
+                self.assertEqual(self.request(path, "POST", **{"Content-Length": str(size)})[0], 413)
+        self.assertEqual(self.request("/api/v1/auth/login", "POST", data=b"{}")[0], 200)
+        self.assertEqual(self.request("/api/v1/admin/attachments/id/content", "POST", data=b"x" * 20000)[0], 200)
+
+    def test_04_mcp_plaintext_ingress_never_trusts_forwarded_https(self):
+        for path in ("/api/v1/mcp", "/api/v1/mcp/login", "/api/v1/oauth2/authorize", "/api/v1/approvals/mcp/fixture",
+                     "/.well-known/oauth-authorization-server/api/v1", "/.well-known/oauth-protected-resource/api/v1/mcp"):
+            with self.subTest(path=path):
+                self.assertEqual(self.request(path, **{"X-Forwarded-Proto": "https"})[0], 426)
+
+    def test_04_native_human_approval_never_reaches_a_plaintext_upstream(self):
+        for path in ("/api/v1/approvals/login", "/api/v1/approvals/logout", "/api/v1/approvals/delegated",
+                     "/api/v1/approvals/delegated/00000000-0000-0000-0000-000000000001",
+                     "/api/v1/approvals/delegated/00000000-0000-0000-0000-000000000001/approve"):
+            with self.subTest(path=path):
+                self.assertEqual(self.request(path, **{"X-Forwarded-Proto": "https", "Forwarded": "proto=https"})[0], 426)
+
+    def test_04_oauth_query_and_referer_credentials_are_not_access_logged(self):
+        marker = "FAKE_QUERY_SECRET_" + uuid.uuid4().hex
+        self.request("/api/v1/oauth2/authorize?state=" + marker, Referer="https://fixture.invalid/?token=" + marker)
+        logged = docker("logs", self.gateway)
+        self.assertNotIn(marker, logged.stdout + logged.stderr)
+
+    def test_05_readiness_is_internal_and_core_backed(self):
+        self.assertEqual(self.request("/ready")[0], 403)
+        output = docker("exec", self.gateway, "wget", "-qO-", "-T", "4", "http://127.0.0.1/ready").stdout
+        self.assertEqual(json.loads(output), {"status": "UP"})
+        unready = docker("exec", self.gateway, "wget", "-S", "-O-", "-T", "4",
+                         "http://127.0.0.1/ready?unready=1", check=False)
+        self.assertIn("503 Service", unready.stderr)
+
+    def test_05_readiness_has_no_public_actuator_bypass(self):
+        for path in ("/api/v1/actuator/health/readiness", "/api/v1/actuator/health/readiness/"):
+            with self.subTest(path=path):
+                self.assertEqual(self.request(path)[0], 404)
+
+    def test_06_core_ip_churn_recovers_without_gateway_reload(self):
+        self.assertEqual(json.loads(self.request("/api/v1/cattle")[2])["upstream"], self.addresses[0])
+        self.remove_owned(self.core)
+        self.start_core(self.addresses[1])
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            try:
+                status, _, body = self.request("/api/v1/cattle")
+                if status == 200 and json.loads(body)["upstream"] == self.addresses[1]:
+                    break
+            except (URLError, OSError):
+                pass  # In-flight traffic may fail during the deliberately induced outage.
+            time.sleep(0.5)
+        else:
+            self.fail("Docker DNS IP churn did not recover within 20 seconds")
+        state = json.loads(docker("inspect", self.gateway).stdout)[0]
+        self.assertEqual(state["Id"], self.container_id)
+        self.assertEqual(state["RestartCount"], 0)
+
+    def test_07_core_failure_keeps_liveness_but_not_readiness(self):
+        docker("pause", self.core)
+        try:
+            self.assertEqual(self.request("/health")[0], 200)
+            started = time.monotonic()
+            result = docker("exec", self.gateway, "wget", "-S", "-O-", "-T", "4", "http://127.0.0.1/ready", check=False)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("504 Gateway", result.stderr)
+            self.assertLess(time.monotonic() - started, 5)
+        finally:
+            docker("unpause", self.core)
+
+
+class DevelopmentGateway(GatewaySmoke):
+    config = ROOT / "infrastructure/nginx/nginx.conf"
+
+
+class ProductionGateway(GatewaySmoke):
+    config = ROOT / "infrastructure/nginx/nginx.prod.conf"
+    main_tls = True
+    extra_ports = (443,)
+
+    def test_00_plaintext_rest_is_refused_without_trusting_forwarded_headers(self):
+        for path in ('/api/v1/auth/login', '/api/v1/auth/refresh', '/api/v1/cattle', '/health-extra'):
+            with self.subTest(path=path):
+                try:
+                    response = urlopen(Request(self.http_base + path, data=b'{}',
+                        headers={'X-Forwarded-Proto': 'https', 'Forwarded': 'proto=https'}), timeout=5)
+                except HTTPError as error:
+                    response = error
+                with response:
+                    self.assertEqual(response.status, 426)
+
+
+if __name__ == "__main__":
+    if "--offline-security" in sys.argv:
+        # No legacy bridge/network/container setup is executed in this audit mode.
+        sys.path.insert(0, str(ROOT / "tools/ci"))
+        from gateway_security_smoke import main
+        sys.exit(main())
+    if "--release-image" in sys.argv:
+        index = sys.argv.index("--release-image")
+        image = sys.argv[index + 1] if index + 1 < len(sys.argv) else "smartcattle-ci-gateway"
+        smoke_release_image(image)
+        print(f"Verified release gateway image nginx syntax and assets: {image}", flush=True)
+        sys.exit(0)
+    suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(cls)
+                               for cls in (DevelopmentGateway, ProductionGateway))
+    result = unittest.TextTestRunner(verbosity=2).run(suite)
+    sys.exit(not result.wasSuccessful())

@@ -7,6 +7,11 @@ coverage/
 web-build/
 pnpm-lock.yaml
 
+# Expo auto-generated types
+**/*expo-env.d.ts
+
 services/
 infrastructure/
 docs/thesis/
+# Generated from docs/api OpenAPI contracts (pnpm --filter web-admin gen:api)
+apps/web-admin/src/api/generated/

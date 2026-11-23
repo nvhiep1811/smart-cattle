@@ -1,0 +1,137 @@
+openapi: 3.1.0
+info:
+  title: SmartCattle Owner payment history
+  version: 1.0.0
+  description: >-
+    Read-only financial evidence timeline, not an invoice or a cash-receipt total.
+    Every persisted farm-bound provider event is distinct, including rejected and additional transfers.
+    Only manually recorded refunds are money-out entries. Credits are separate non-cash movements.
+servers:
+  - url: http://localhost:8080/api/v1
+security:
+  - bearerAuth: []
+paths:
+  /farms/{farmId}/subscription/payments:
+    get:
+      operationId: listSubscriptionPayments
+      tags: [Subscriptions]
+      summary: Owner payment and credit transaction history
+      description: >-
+        Requires the current active Owner membership through FarmBillingAccess.
+        Business READ_ONLY entitlement does not prevent this billing read.
+        Existing ACTIVE/PENDING_ACTIVATION farm rules remain unchanged; stopped farms are not newly admitted.
+        Unknown events without a persisted order binding cannot be scoped and are omitted.
+        Order/plan display comes from stored order or quote snapshots, never the current catalog.
+        No payment/provider reconciliation, refund execution, credit posting, audit or Sync writes occur.
+        Sort is recordedAt DESC, id DESC; offset pagination is stable for an unchanged dataset,
+        not an immutable multi-request snapshot while new records arrive.
+      parameters:
+        - name: farmId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - name: X-Farm-Id
+          in: header
+          required: false
+          description: If provided, must equal the path farmId; a mismatch returns 400 INVALID_INPUT.
+          schema: {type: string, format: uuid}
+        - name: page
+          in: query
+          schema: {type: integer, minimum: 0, maximum: 2147483647, default: 0}
+        - name: size
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 50, default: 20}
+        - name: from
+          in: query
+          description: Inclusive server recordedAt instant, with UTC offset. Must be earlier than to if both provided.
+          schema: {type: string, format: date-time}
+        - name: to
+          in: query
+          description: Exclusive server recordedAt instant, with UTC offset.
+          schema: {type: string, format: date-time}
+        - name: status
+          in: query
+          description: Exact case-sensitive timeline status, not the order or settlement status.
+          schema: {$ref: '#/components/schemas/Status'}
+        - name: kind
+          in: query
+          description: Exact case-sensitive entry kind. Filters combine with AND, before paging and counting.
+          schema: {$ref: '#/components/schemas/Kind'}
+      responses:
+        '200':
+          description: Entries and filtered pagination metadata, including empty/out-of-range pages.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PaymentHistoryEnvelope'}
+        '400': {description: 'INVALID_INPUT: malformed page, date, UUID, unknown filter, selector mismatch or from >= to.'}
+        '401': {description: Missing, expired or invalid application authentication.}
+        '403': {description: Not the current authorized Owner, revoked membership/session or inadmissible farm status.}
+        '429': {description: Existing Redis rate limit exceeded; 60 requests per minute per actor and IP.}
+        '503': {description: Rate-limit dependency unavailable; request fails closed.}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  schemas:
+    Kind:
+      type: string
+      enum: [PROVIDER_PAYMENT, MANUAL_REFUND, CREDIT_CONVERSION, CREDIT_CHARGE, CREDIT_REVERSAL, CREDIT_DELAY, CREDIT_PAID_RESOLUTION]
+    Status:
+      type: string
+      enum: [UNMATCHED, REJECTED, VERIFIED, APPLIED, REQUIRES_RECONCILIATION, RECORDED]
+    PaymentHistoryEntry:
+      type: object
+      additionalProperties: false
+      required: [id, kind, status, recordedAt, amount, currency, reference]
+      properties:
+        id:
+          type: string
+          description: Stable unique namespaced source identity; independent of state or paging.
+          examples: ['payment:aa32e35c-cc4a-40be-bb8d-f89908ac39da', 'refund:aa32e35c-cc4a-40be-bb8d-f89908ac39da:2', 'credit:aa32e35c-cc4a-40be-bb8d-f89908ac39da']
+        kind: {$ref: '#/components/schemas/Kind'}
+        status: {$ref: '#/components/schemas/Status'}
+        resolutionState:
+          type: [string, 'null']
+          enum: [REQUESTED, CREDITED, APPLIED, REFUND_APPROVED, REFUND_RECORDED, null]
+          description: 'Current resolution state on a provider event, if any. REFUND_APPROVED is intent/authorization only, never proof of a refund or a money-out row.'
+        recordedAt:
+          type: string
+          format: date-time
+          description: Server received_at (provider event), recorded_at (refund action) or created_at (credit journal); never provider-supplied raw time.
+        amount:
+          type: integer
+          format: int64
+          description: >-
+            Provider event reported amount is positive, even when rejected (not proof of a successful receipt).
+            Recorded refund is negative cash. Credit uses the signed journal delta, including zero entries.
+            Never sum these kinds into cash/revenue totals or infer receipts from credit-funded orders.
+        currency: {type: string, description: 'Stored event currency; VND for recorded refunds/credit.'}
+        orderId: {type: [string, 'null'], format: uuid, description: 'Nullable for credit without a related order.'}
+        planId: {type: [string, 'null'], format: uuid}
+        planVersion: {type: [integer, 'null'], format: int64}
+        planCode: {type: [string, 'null'], description: 'Stored snapshot code; null if unavailable, never reconstructed from the live catalog.'}
+        planName: {type: [string, 'null'], description: 'Stored snapshot name; null if unavailable.'}
+        operation: {type: [string, 'null'], enum: [PURCHASE, RENEW, CHANGE, UPGRADE, null]}
+        reference: {type: string, description: 'Safe local source reference, equal to id. No provider reference, operator evidence, hash, webhook body, link, secret or internal error text is exposed.'}
+    PaymentHistoryPage:
+      type: object
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/PaymentHistoryEntry'}
+        page:
+          type: object
+          required: [page, size, totalElements, totalPages]
+          properties:
+            page: {type: integer, minimum: 0}
+            size: {type: integer, minimum: 1, maximum: 50}
+            totalElements: {type: integer, format: int64, minimum: 0}
+            totalPages: {type: integer, format: int64, minimum: 0}
+    PaymentHistoryEnvelope:
+      type: object
+      required: [success, code, message, data]
+      properties:
+        success: {type: boolean, const: true}
+        code: {type: string, example: SUCCESS}
+        message: {type: string}
+        data: {$ref: '#/components/schemas/PaymentHistoryPage'}

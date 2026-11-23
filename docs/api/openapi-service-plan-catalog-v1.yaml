@@ -1,0 +1,70 @@
+openapi: 3.1.0
+info:
+  title: SmartCattle Public Service Plan Catalog
+  version: 1.0.0
+  description: Public read catalog for UC34. Currency is independent of UI language.
+servers:
+  - url: http://localhost:8080/api/v1
+security: []
+paths:
+  /service-plans:
+    get:
+      operationId: listPublicServicePlans
+      summary: List published service plans
+      security: []
+      description: |
+        Returns ACTIVE plans with complete VND billing metadata, default first then code.
+        A free default has no billing period; paid plans have a positive calendar-month period.
+        Disabled, incomplete and fractional-dong offers are omitted. Empty catalog returns [].
+        Accept-Language does not change currency, price or period. Name is stored fallback text.
+        Features and limits are descriptive metadata, not proof of enforced entitlements.
+        Typed policy is returned separately. Existing unconfigured offers may remain visible with purchasable=false;
+        only configured, complete ACTIVE paid offers are purchasable. Default is never a paid checkout offer.
+      responses:
+        '200':
+          description: Published service plans
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, code, message, data]
+                properties:
+                  success: {type: boolean, const: true}
+                  code: {type: string, const: SUCCESS}
+                  message: {type: string}
+                  data:
+                    type: array
+                    items: {$ref: '#/components/schemas/ServicePlan'}
+components:
+  schemas:
+    ServicePlan:
+      type: object
+      required: [id, code, name, price, currency, billingPeriodMonths, defaultPlan, features, limits, version, policyState, policyRevision, policy, purchasable]
+      properties:
+        id: {type: string, format: uuid}
+        version:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Send as expectedPlanVersion when preparing an order; reload catalog on stale-version conflict.
+        code: {type: string}
+        name: {type: string}
+        price: {type: number, minimum: 0, multipleOf: 1}
+        currency: {type: string, const: VND}
+        billingPeriodMonths:
+          type: [integer, 'null']
+          minimum: 1
+          description: Calendar months for a paid plan; null for the non-expiring free default.
+        defaultPlan: {type: boolean}
+        policyState: {type: string, enum: [EXPLICIT, UNCONFIGURED]}
+        policyRevision: {type: integer, format: int64, minimum: 0}
+        policy: {$ref: './openapi-subscription-entitlements-v1.yaml#/components/schemas/NullablePolicy'}
+        purchasable: {type: boolean, description: Computed new-offer eligibility; unrelated to validity of existing purchased history}
+        features:
+          type: array
+          items: {}
+          description: Configured descriptive metadata; an empty array means no feature metadata was supplied.
+        limits:
+          type: object
+          additionalProperties: true
+          description: Configured descriptive metadata; an empty object does not mean unlimited quotas.

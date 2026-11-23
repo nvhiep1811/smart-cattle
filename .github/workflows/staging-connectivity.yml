@@ -1,0 +1,66 @@
+name: Staging connectivity smoke
+
+on:
+  push:
+    branches: [ci/production-cd-pipeline]
+    paths: [.github/workflows/staging-connectivity.yml]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  connectivity:
+    if: github.ref == 'refs/heads/ci/production-cd-pipeline'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: staging
+    permissions:
+      id-token: write
+    steps:
+      - name: Join staging tailnet
+        uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ vars.TS_OAUTH_CLIENT_ID }}
+          audience: ${{ vars.TS_AUDIENCE }}
+          tags: tag:smartcattle-ci
+
+      - name: Check staging SSH port over Tailscale
+        env:
+          STAGING_TAILSCALE_IP: ${{ vars.STAGING_TAILSCALE_IP }}
+        run: |
+          python3 - <<'PY'
+          import ipaddress
+          import os
+          import socket
+
+          address = ipaddress.IPv4Address(os.environ['STAGING_TAILSCALE_IP'])
+          if address not in ipaddress.IPv4Network('100.64.0.0/10'):
+              raise SystemExit('STAGING_TAILSCALE_IP must be a Tailscale IPv4 address')
+          with socket.create_connection((str(address), 22), timeout=10) as connection:
+              banner = connection.makefile('rb').readline(256)
+              if not banner.startswith(b'SSH-2.0-'):
+                  raise SystemExit('Port 22 did not return an SSH banner')
+          print('Staging SSH is reachable over Tailscale.')
+          PY
+
+      - name: Verify staging deploy login and Compose CLI
+        shell: bash
+        env:
+          STAGING_TAILSCALE_IP: ${{ vars.STAGING_TAILSCALE_IP }}
+          STAGING_SSH_KNOWN_HOSTS: ${{ vars.STAGING_SSH_KNOWN_HOSTS }}
+          STAGING_SSH_PRIVATE_KEY: ${{ secrets.STAGING_SSH_PRIVATE_KEY }}
+        run: |
+          : "${STAGING_SSH_KNOWN_HOSTS:?Missing staging host key}"
+          : "${STAGING_SSH_PRIVATE_KEY:?Missing staging SSH private key}"
+          umask 077
+          ssh_dir=$(mktemp -d)
+          trap 'rm -f -- "$ssh_dir/key" "$ssh_dir/known_hosts"; rmdir -- "$ssh_dir"' EXIT
+          printf '%s\n' "$STAGING_SSH_PRIVATE_KEY" | tr -d '\r' > "$ssh_dir/key"
+          printf '%s\n' "$STAGING_SSH_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          unset STAGING_SSH_PRIVATE_KEY
+          ssh -T -i "$ssh_dir/key" \
+            -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=10 \
+            -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null \
+            -o "UserKnownHostsFile=$ssh_dir/known_hosts" \
+            "deploy@$STAGING_TAILSCALE_IP" \
+            'test "$(id -un)" = deploy && test -d /opt/smartcattle && test -w /opt/smartcattle && docker compose version'

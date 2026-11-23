@@ -1,0 +1,784 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "SmartCattle Expense and FCR API",
+    "version": "1.0.0",
+    "description": "Recorded expenses and operational FCR. FCR GET is farm owner/worker; totals, completeness confirmation and report export retain their owner-only authorization. FE acceptance remains separate."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8080/api/v1"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Expenses",
+      "description": "Tenant-scoped recorded costs and owner-only totals."
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "paths": {
+    "/production-batches/{batchId}/feed-completeness-confirmations": {
+      "$ref": "./openapi-fcr-v1.json#/paths/~1production-batches~1{batchId}~1feed-completeness-confirmations"
+    },
+    "/production-batches/{batchId}/fcr": {
+      "$ref": "./openapi-fcr-v1.json#/paths/~1production-batches~1{batchId}~1fcr"
+    },
+    "/expense-records": {
+      "parameters": [
+        {
+          "$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"
+        }
+      ],
+      "get": {
+        "tags": [
+          "Expenses"
+        ],
+        "operationId": "listExpenses",
+        "summary": "list Expenses",
+        "description": "Owner sees farm records; worker only own or currently assigned necessary records.",
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/Page"
+          },
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/Size"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpensePageEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Expenses"
+        ],
+        "operationId": "createExpense",
+        "summary": "create Expense",
+        "description": "Create a manual expense under farm authorization and task checks.",
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpenseCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpenseEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/expense-records/{id}": {
+      "parameters": [
+        {
+          "$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"
+        },
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Expenses"
+        ],
+        "operationId": "getExpense",
+        "summary": "get Expense",
+        "description": "Same selected farm and role-filtered visibility.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpenseEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Expenses"
+        ],
+        "operationId": "patchExpense",
+        "summary": "patch Expense",
+        "description": "Owner manual expense correction with reason; automatic source costs cannot be changed independently.",
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpensePatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpenseEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/expense-records/{id}/void": {
+      "parameters": [
+        {
+          "$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"
+        },
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "Expenses"
+        ],
+        "operationId": "voidExpense",
+        "summary": "void Expense",
+        "description": "Owner-only manual expense void with reason; preserves history.",
+        "parameters": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpenseVoid"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpenseEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/expense-records/total": {
+      "parameters": [
+        {
+          "$ref": "./openapi-core-v1.yaml#/components/parameters/FarmContext"
+        }
+      ],
+      "get": {
+        "tags": [
+          "Expenses"
+        ],
+        "operationId": "totalExpenses",
+        "summary": "total Expenses",
+        "description": "Owner only. Period is [from,to), from < to, maximum 366 days. Sum ACTIVE expense records only; do not additionally sum intake purchase prices.",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpenseTotalEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/InvalidInput"
+          },
+          "401": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "./openapi-core-v1.yaml#/components/responses/Conflict"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "ExpenseCreate": {
+        "type": "object",
+        "properties": {
+          "barnId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cattleId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "productionBatchId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "category": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0
+          },
+          "incurredDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "feedTypeId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "medicationId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "workTaskId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "category",
+          "amount",
+          "incurredDate",
+          "description"
+        ],
+        "additionalProperties": false,
+        "description": "At most one barn/cattle/batch; none means general farm. Worker requires a currently assigned same-farm task and matching scope. Client cannot supply automatic source identity."
+      },
+      "ExpensePatch": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0
+          },
+          "incurredDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "additionalProperties": false,
+        "description": "Owner only, manual ACTIVE expenses only. Scope/source identity is immutable; omitted values retain existing data."
+      },
+      "ExpenseVoid": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "Expense": {
+        "type": "object",
+        "properties": {
+          "barnId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cattleId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "productionBatchId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "category": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0
+          },
+          "incurredDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "feedTypeId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "medicationId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "workTaskId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "farmId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sourceType": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sourceId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "VOID"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "voidReason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "voidedBy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "voidedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "farmId",
+          "category",
+          "amount",
+          "incurredDate",
+          "description",
+          "status"
+        ]
+      },
+      "ExpenseTotal": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "amount"
+        ]
+      },
+      "ExpenseEnvelope": {
+        "allOf": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/schemas/ApiResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/Expense"
+              }
+            },
+            "required": [
+              "data"
+            ]
+          }
+        ]
+      },
+      "ExpensePageEnvelope": {
+        "allOf": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/schemas/ApiResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/Expense"
+                    }
+                  },
+                  "page": {
+                    "$ref": "./openapi-core-v1.yaml#/components/schemas/PageMetadata"
+                  }
+                },
+                "required": [
+                  "items",
+                  "page"
+                ]
+              }
+            },
+            "required": [
+              "data"
+            ]
+          }
+        ]
+      },
+      "ExpenseTotalEnvelope": {
+        "allOf": [
+          {
+            "$ref": "./openapi-core-v1.yaml#/components/schemas/ApiResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/ExpenseTotal"
+              }
+            },
+            "required": [
+              "data"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

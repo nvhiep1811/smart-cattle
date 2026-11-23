@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "algorithm_version": "uc10-assessment-v1",
+  "policy_version": "uc10-candidate-assessment-v1",
+  "model_version": "1.1.0",
+  "model_sha256": "1ec52ad60c9b63308e0c9bc17f7a638705e7f173c9749b584ef6d6ab04f3cda3",
+  "metadata_sha256": "d200fd5aea0d7d53a5d376955761c91c2b1aedd0d5fdde40e5bce0a6dc319973",
+  "manifest_sha256": "9daacbc2cc3d49aaa6b075eac6107ba68baae2cb9957b07cb7b6dc3b3aeceb54",
+  "confidence_warning_threshold": 88.83,
+  "sharpness_min": 131.00528911526246,
+  "luminance_min": 58.646929209183675,
+  "luminance_max": 192.36257653061227
+}

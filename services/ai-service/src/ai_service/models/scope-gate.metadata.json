@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "model_version": "scope-gate-recovery-development-efficientnet-b0",
+  "architecture": "efficientnet_b0",
+  "class_names": [
+    "OUT_OF_SCOPE",
+    "IN_SCOPE"
+  ],
+  "input_name": "images",
+  "output_name": "logits",
+  "input_size": [
+    224,
+    224
+  ],
+  "resize": "bilinear",
+  "mean": [
+    0.485,
+    0.456,
+    0.406
+  ],
+  "std": [
+    0.229,
+    0.224,
+    0.225
+  ],
+  "model_sha256": "6ab6177d2cece3c21806f04cc31f0e983a446f8a638807dd5467e1e86d52cdb3",
+  "manifest_sha256": "5b7a6cbabdd986172a203041637dc9aea00eb8485c34367cce53acb62d80110b",
+  "seed": 42,
+  "pretrained": true,
+  "best_epoch": 7
+}

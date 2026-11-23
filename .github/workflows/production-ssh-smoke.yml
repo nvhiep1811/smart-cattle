@@ -1,0 +1,126 @@
+name: Production SSH smoke (no deploy)
+
+on:
+  workflow_dispatch:
+    inputs:
+      staging_run_id:
+        description: Optional successful staging run ID to pull exactly its three image digests
+        type: string
+
+permissions: {}
+
+jobs:
+  smoke:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: production
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Verify production target
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: python3 tools/ci/check_production_ssh_host.py
+      - name: Resolve optional staged bundle
+        id: bundle
+        if: inputs.staging_run_id != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STAGING_RUN_ID: ${{ inputs.staging_run_id }}
+        run: |
+          artifact_id="$(python3 tools/ci/check_staging_promotion.py "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$STAGING_RUN_ID")"
+          echo "artifact_id=$artifact_id" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.staging_run_id != ''
+        with:
+          artifact-ids: ${{ steps.bundle.outputs.artifact_id }}
+          merge-multiple: true
+          run-id: ${{ inputs.staging_run_id }}
+          github-token: ${{ github.token }}
+          path: downloaded-release
+      - name: Join production tailnet
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4
+        with:
+          oauth-client-id: ${{ vars.TS_OAUTH_CLIENT_ID }}
+          audience: ${{ vars.TS_AUDIENCE }}
+          tags: tag:smartcattle-prod-ci
+      - name: Verify pinned SSH, Docker and GHCR access without running containers
+        shell: bash
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ vars.VPS_PORT || '22' }}
+          VPS_DEPLOY_DIR: ${{ vars.VPS_DEPLOY_DIR || '/opt/smartcattle' }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          VPS_SSH_KNOWN_HOSTS: ${{ vars.VPS_SSH_KNOWN_HOSTS }}
+          GHCR_READ_USER: ${{ vars.GHCR_READ_USER || github.actor }}
+          GHCR_READ_TOKEN: ${{ secrets.GHCR_READ_TOKEN }}
+          STAGING_RUN_ID: ${{ inputs.staging_run_id }}
+        run: |
+          : "${SSH_PRIVATE_KEY:?Missing production SSH key}"
+          : "${VPS_SSH_KNOWN_HOSTS:?Missing production SSH host key}"
+          : "${GHCR_READ_TOKEN:?Missing production GHCR read credential}"
+          [[ "$VPS_USER" == deploy && "$VPS_PORT" == 22 ]]
+          umask 077
+          ssh_dir="$(mktemp -d)"
+          trap 'rm -f -- "$ssh_dir/key" "$ssh_dir/known_hosts"; rmdir -- "$ssh_dir"' EXIT
+          printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > "$ssh_dir/key"
+          printf '%s\n' "$VPS_SSH_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          unset SSH_PRIVATE_KEY
+          images=()
+          if [[ -n "$STAGING_RUN_ID" ]]; then
+            refs="$(python3 - <<'PY'
+          import os
+          import re
+          import tarfile
+
+          owner = re.escape(os.environ["GITHUB_REPOSITORY_OWNER"].lower())
+          with tarfile.open("downloaded-release/release-bundle.tar.gz", "r:gz") as bundle:
+              entry = bundle.getmember("./release.env")
+              if not entry.isfile() or entry.size > 4096:
+                  raise SystemExit("Invalid release.env")
+              lines = bundle.extractfile(entry).read().decode("ascii").splitlines()
+          for component in ("core", "ai", "gateway"):
+              key = f"{component.upper()}_RELEASE_IMAGE="
+              refs = [line.removeprefix(key) for line in lines if line.startswith(key)]
+              if len(refs) != 1 or not re.fullmatch(
+                      rf"ghcr\.io/{owner}/smartcattle-{component}@sha256:[0-9a-f]{{64}}", refs[0]):
+                  raise SystemExit(f"Invalid release image: {component}")
+              print(refs[0])
+          PY
+            )"
+            mapfile -t images <<< "$refs"
+            [[ "${#images[@]}" == 3 ]]
+          fi
+          remote="$(cat <<'REMOTE'
+          set -euo pipefail
+          umask 077
+          [[ "$(id -un)" == deploy && -d "$1" && -w "$1" ]]
+          docker info --format '{{.ServerVersion}}'
+          docker compose version
+          export DOCKER_CONFIG="$(mktemp -d)"
+          trap 'rm -f -- "$DOCKER_CONFIG/config.json"; rmdir -- "$DOCKER_CONFIG"' EXIT
+          docker login ghcr.io --username "$2" --password-stdin
+          shift 2
+          if (( $# == 0 )); then
+            echo "GHCR login passed; pull access not tested without a staging run ID."
+          else
+            for image; do docker pull -- "$image"; done
+            echo "All three staged digests pulled successfully; no containers started."
+          fi
+          REMOTE
+          )"
+          printf -v command 'bash -c %q -- %q %q' "$remote" "$VPS_DEPLOY_DIR" "$GHCR_READ_USER"
+          for image in "${images[@]}"; do
+            printf -v command '%s %q' "$command" "$image"
+          done
+          printf '%s\n' "$GHCR_READ_TOKEN" | ssh -T -p "$VPS_PORT" -i "$ssh_dir/key" \
+            -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=10 \
+            -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null \
+            -o "UserKnownHostsFile=$ssh_dir/known_hosts" "$VPS_USER@$VPS_HOST" "$command"

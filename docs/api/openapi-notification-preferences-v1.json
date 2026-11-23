@@ -1,0 +1,191 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "SmartCattle notification preferences",
+    "version": "1.0.0",
+    "description": "Own active farm membership only. PUT replaces all fields; last committed replacement wins. Delivery integrations are not included."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8080/api/v1"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "paths": {
+    "/notifications/preferences": {
+      "parameters": [
+        {
+          "name": "X-Farm-Id",
+          "in": "header",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "getNotificationPreferences",
+        "responses": {
+          "200": {
+            "description": "Current preferences",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Preferences"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid settings or missing farm"
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "No active membership in active farm"
+          }
+        }
+      },
+      "put": {
+        "operationId": "replaceNotificationPreferences",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Preferences"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Current preferences",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Preferences"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid settings or missing farm"
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "No active membership in active farm"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "Preferences": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "enabledTypes",
+          "channels",
+          "quietHoursEnabled",
+          "timeZone"
+        ],
+        "properties": {
+          "enabledTypes": {
+            "type": "array",
+            "uniqueItems": true,
+            "maxItems": 4,
+            "items": {
+              "type": "string",
+              "enum": [
+                "SCHEDULE",
+                "HEALTH",
+                "WORK",
+                "SYSTEM"
+              ]
+            }
+          },
+          "channels": {
+            "type": "array",
+            "uniqueItems": true,
+            "maxItems": 3,
+            "items": {
+              "type": "string",
+              "enum": [
+                "IN_APP",
+                "PUSH",
+                "EMAIL"
+              ]
+            }
+          },
+          "quietHoursEnabled": {
+            "type": "boolean"
+          },
+          "quietHoursStart": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "22:00:00"
+          },
+          "quietHoursEnd": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "06:00:00"
+          },
+          "timeZone": {
+            "type": "string",
+            "maxLength": 80,
+            "example": "Asia/Ho_Chi_Minh"
+          }
+        }
+      }
+    }
+  }
+}

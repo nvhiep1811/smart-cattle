@@ -1,0 +1,7 @@
+# Opt-in development model selection; use after docker-compose.dev.yml.
+# Does not change .env, production defaults, databases, or the previous model files.
+services:
+  ai-service:
+    environment:
+      AI_MODEL_PATH: /app/src/ai_service/models/smartcattle_skin_1.1.0.onnx
+      AI_MODEL_METADATA_PATH: /app/src/ai_service/models/smartcattle_skin_1.1.0.json

@@ -1,0 +1,370 @@
+package com.smartcattle.core_service.domain.auth.service;
+
+import com.smartcattle.core_service.common.exception.AppException;
+import com.smartcattle.core_service.common.exception.ErrorCode;
+import com.smartcattle.core_service.domain.auth.dto.*;
+import com.smartcattle.core_service.domain.auth.entity.RefreshToken;
+import com.smartcattle.core_service.domain.auth.entity.User;
+import com.smartcattle.core_service.domain.auth.entity.WebAuthnCredential;
+import com.smartcattle.core_service.domain.auth.repository.RefreshTokenRepository;
+import com.smartcattle.core_service.domain.auth.repository.WebAuthnCredentialRepository;
+import com.smartcattle.core_service.domain.auth.repository.UserRepository;
+import com.smartcattle.core_service.domain.auth.repository.MailboxProofRepository;
+import com.smartcattle.core_service.domain.auth.api.AccountMemberships;
+import com.smartcattle.core_service.domain.auth.api.VerifiedAccountSessions;
+import com.smartcattle.core_service.domain.auth.api.AccountSessionRevocation;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Propagation;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.stream.Collectors;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class AuthService implements VerifiedAccountSessions, AccountSessionRevocation {
+
+    private static final long RESET_TOKEN_TTL_MINUTES = 15;
+
+    private final UserRepository userRepository;
+    private final WebAuthnCredentialRepository webAuthnCredentialRepository;
+    private final RefreshTokenRepository refreshTokenRepository;
+    private final PasswordResetRedisService passwordResetRedisService;
+    private final PasswordService passwordService;
+    private final JwtService jwtService;
+    private final AccountMemberships memberships;
+    private final PasswordResetDelivery resetDelivery;
+    private final PasswordLoginThrottle passwordLoginThrottle;
+    private final AuthEmailNotices emailNotices;
+    private final EntityManager entities;
+    private final MailboxProofRepository mailboxProofs;
+
+    @Transactional
+    public AuthResponse passwordLogin(PasswordLoginRequest request) {
+        return passwordLogin(request, null);
+    }
+
+    @Transactional
+    public AuthResponse passwordLogin(PasswordLoginRequest request, HttpServletRequest httpRequest) {
+        return createAuthResponse(verifyPassword(request));
+    }
+
+    /** Shared password/lockout policy for human OAuth login; does not issue application tokens. */
+    @Transactional
+    public AuthenticatedIdentity authenticatePassword(PasswordLoginRequest request) {
+        User user = verifyPassword(request);
+        User locked = lockUserForUpdate(user.getId());
+        if (!locked.isEnabled() || !locked.isEmailVerified()
+                || !passwordService.matches(request.getPassword(), locked.getPassword())) {
+            throw new AppException(ErrorCode.INVALID_CREDENTIALS);
+        }
+        locked.setAuthenticationGeneration(Math.incrementExact(locked.getAuthenticationGeneration()));
+        return new AuthenticatedIdentity(locked.getId(), locked.getTokenVersion(), locked.getAuthenticationGeneration());
+    }
+
+    private User verifyPassword(PasswordLoginRequest request) {
+        String identifier = request.getUsernameOrEmail().trim();
+        passwordLoginThrottle.checkAllowed(identifier);
+        User user = userRepository.findByUsernameOrEmail(identifier, identifier.toLowerCase(Locale.ROOT))
+                .orElse(null);
+        if (user != null) {
+            passwordLoginThrottle.checkAllowedForAccount(user.getId());
+        }
+
+        if (user == null || !user.isEnabled() || !user.isEmailVerified()
+                || !passwordService.matches(request.getPassword(), user.getPassword())) {
+            passwordLoginThrottle.recordFailure(identifier);
+            if (user != null) {
+                passwordLoginThrottle.recordFailureForAccount(user.getId());
+            }
+            throw new AppException(ErrorCode.INVALID_CREDENTIALS);
+        }
+
+        passwordLoginThrottle.clear(identifier);
+        passwordLoginThrottle.clearForAccount(user.getId());
+
+        return user;
+    }
+
+    @Transactional
+    public AuthResponse createAuthResponse(User user) {
+        long verifiedVersion = user.getTokenVersion();
+        User currentUser = lockUserForUpdate(user.getId());
+        if (!currentUser.isEnabled() || !currentUser.isEmailVerified() || currentUser.getTokenVersion() != verifiedVersion)
+            throw new AppException(ErrorCode.INVALID_CREDENTIALS);
+        long generation = Math.incrementExact(currentUser.getAuthenticationGeneration());
+        currentUser.setAuthenticationGeneration(generation);
+        String accessToken = jwtService.generateToken(currentUser, generation);
+        RefreshToken refreshToken = createRefreshToken(currentUser, UUID.randomUUID(), generation);
+
+        return AuthResponse.builder()
+                .token(accessToken)
+                .refreshToken(refreshToken.getToken())
+                .tokenType("Bearer")
+                .user(toUserDto(currentUser))
+                .build();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public AuthResponse issue(UUID verifiedUserId) {
+        User user = userRepository.findById(verifiedUserId)
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_CREDENTIALS));
+        AuthResponse response = createAuthResponse(user);
+        response.setUser(toUserDto(user));
+        return response;
+    }
+
+    @Transactional
+    public RefreshToken createRefreshToken(User user) {
+        return createRefreshToken(user, UUID.randomUUID(), 0);
+    }
+
+    private RefreshToken createRefreshToken(User user, UUID familyId, long generation) {
+        RefreshToken refreshToken = RefreshToken.builder()
+                .user(user)
+                .token(jwtService.generateRefreshTokenString())
+                .expiryDate(Instant.now().plusMillis(jwtService.getJwtRefreshExpirationMs()))
+                .tokenVersion(user.getTokenVersion())
+                .authenticationGeneration(generation)
+                .familyId(familyId)
+                .revoked(false)
+                .build();
+
+        return refreshTokenRepository.save(refreshToken);
+    }
+
+    @Transactional(noRollbackFor = AppException.class)
+    public AuthResponse refreshToken(RefreshTokenRequest request) {
+        UUID userId = refreshTokenRepository.findUserIdByToken(request.getRefreshToken())
+                .orElseThrow(() -> new AppException(ErrorCode.REFRESH_TOKEN_INVALID));
+        User user = lockUserForUpdate(userId);
+        RefreshToken refreshToken = refreshTokenRepository.findByToken(request.getRefreshToken())
+                .orElseThrow(() -> new AppException(ErrorCode.REFRESH_TOKEN_INVALID));
+
+        if (refreshToken.isRevoked()) {
+            refreshTokenRepository.revokeActiveFamily(refreshToken.getFamilyId());
+            throw new AppException(ErrorCode.REFRESH_TOKEN_INVALID);
+        }
+
+        if (!refreshToken.getUser().getId().equals(user.getId())
+                || refreshToken.getTokenVersion() != user.getTokenVersion()) {
+            throw new AppException(ErrorCode.REFRESH_TOKEN_INVALID);
+        }
+
+        if (refreshToken.getExpiryDate().isBefore(Instant.now())) {
+            refreshTokenRepository.delete(refreshToken);
+            throw new AppException(ErrorCode.REFRESH_TOKEN_EXPIRED);
+        }
+
+        if (!user.isEnabled() || !user.isEmailVerified()) {
+            throw new AppException(ErrorCode.UNAUTHORIZED, "Account has been disabled. Please contact administrator.");
+        }
+
+        String newToken = jwtService.generateToken(user, refreshToken.getAuthenticationGeneration());
+
+        // Refresh Token Rotation (OWASP Standard)
+        refreshToken.setRevoked(true);
+        refreshTokenRepository.save(refreshToken);
+        RefreshToken newRefreshToken = createRefreshToken(user, refreshToken.getFamilyId(), refreshToken.getAuthenticationGeneration());
+
+        return AuthResponse.builder()
+                .token(newToken)
+                .refreshToken(newRefreshToken.getToken())
+                .tokenType("Bearer")
+                .user(toUserDto(user))
+                .build();
+    }
+
+    @Transactional
+    public void logout(String refreshTokenStr) {
+        if (refreshTokenStr == null || refreshTokenStr.isBlank()) return;
+
+        String token = refreshTokenStr.trim();
+        UUID userId = refreshTokenRepository.findUserIdByToken(token).orElse(null);
+        if (userId == null) return;
+
+        lockUserForUpdate(userId);
+        RefreshToken refreshToken = refreshTokenRepository.findByToken(token).orElse(null);
+        if (refreshToken != null) {
+            refreshTokenRepository.revokeActiveFamily(refreshToken.getFamilyId());
+        }
+    }
+
+    @Override
+    @Transactional
+    public void revokeAll(User user) {
+        logoutAll(user);
+    }
+
+    @Transactional
+    public void logoutAll(User user) {
+        User currentUser = lockUserForUpdate(user.getId());
+        currentUser.setTokenVersion(currentUser.getTokenVersion() + 1);
+        userRepository.save(currentUser);
+        refreshTokenRepository.deleteByUser(currentUser);
+        log.info("Logged out user {} from all devices", currentUser.getUsername());
+    }
+
+    @Transactional
+    public void changePassword(User user, ChangePasswordRequest request) {
+        passwordLoginThrottle.checkAllowedForAccount(user.getId());
+        User currentUser = lockUserForUpdate(user.getId());
+        passwordLoginThrottle.checkAllowedForAccount(currentUser.getId());
+        if (!passwordService.matches(request.getOldPassword(), currentUser.getPassword())) {
+            passwordLoginThrottle.recordFailureForAccount(currentUser.getId());
+            throw new AppException(ErrorCode.INVALID_OLD_PASSWORD);
+        }
+        if (passwordService.matches(request.getNewPassword(), currentUser.getPassword())) {
+            throw new AppException(ErrorCode.INVALID_INPUT, "New password must differ from the current password");
+        }
+
+        currentUser.setPassword(passwordService.encode(request.getNewPassword()));
+        currentUser.setTokenVersion(currentUser.getTokenVersion() + 1);
+        userRepository.save(currentUser);
+
+        refreshTokenRepository.deleteByUser(currentUser);
+        emailNotices.securityEvent(currentUser, "PASSWORD_CHANGED");
+        passwordLoginThrottle.clearForAccount(currentUser.getId());
+    }
+
+    @Transactional
+    public ForgotPasswordResponse forgotPassword(ForgotPasswordRequest request) {
+        // Fail uniformly when delivery is not configured; never expose a reset secret in HTTP.
+        if (!resetDelivery.available()) throw new AppException(ErrorCode.SERVICE_UNAVAILABLE);
+        String identifier = request.getEmailOrUsername().trim();
+        User user = userRepository.findByUsernameOrEmail(identifier, identifier.toLowerCase(Locale.ROOT))
+                .orElse(null);
+        if (user != null) user = lockUserForUpdate(user.getId());
+        // Employers cannot use an unproved, provisioned mailbox to reset a Worker's shared identity.
+        // Unknown legacy identities keep their pre-existing recovery contract; activation/emailVerified is not proof.
+        if (user != null && user.isEnabled() && user.getEmail() != null
+                && (!mailboxProofs.workerProvisioned(user.getId()) || mailboxProofs.verified(user.getId()))) {
+            String token = UUID.randomUUID() + "-" + UUID.randomUUID();
+            Instant expiresAt = Instant.now().plusSeconds(RESET_TOKEN_TTL_MINUTES * 60);
+            passwordResetRedisService.saveResetToken(token, user.getId(), user.getPassword(), RESET_TOKEN_TTL_MINUTES);
+            try {
+                CompletableFuture<Void> delivery = resetDelivery.send(user.getEmail(), token, expiresAt);
+                if (delivery == null) {
+                    invalidateResetToken(token, new IllegalStateException("Password reset delivery returned no completion signal"));
+                } else {
+                    delivery.whenComplete((ignored, failure) -> {
+                        if (failure != null) invalidateResetToken(token, failure);
+                    });
+                }
+            } catch (RuntimeException ex) {
+                invalidateResetToken(token, ex);
+            }
+        }
+
+        return ForgotPasswordResponse.builder()
+                .message("If the account is eligible, password reset instructions will be sent to its email address.")
+                .build();
+    }
+
+    private void invalidateResetToken(String token, Throwable failure) {
+        try {
+            passwordResetRedisService.consumeResetToken(token);
+            log.warn("Password reset delivery failed; token invalidated");
+        } catch (RuntimeException cleanupFailure) {
+            log.error("Password reset delivery failed and token cleanup also failed");
+        }
+    }
+
+    @Transactional
+    public void resetPassword(ResetPasswordRequest request) {
+        passwordService.validateNewPassword(request.getNewPassword());
+        String token = request.getResetToken().trim();
+        // A worker code typed from the owner's screen may carry dashes, spaces or lower case; emailed tokens never
+        // reduce to 12 letters/digits, so they are left as they are.
+        String compact = token.replaceAll("[\\s-]", "");
+        if (compact.matches("[A-Za-z0-9]{12}")) token = compact.toUpperCase(Locale.ROOT);
+        UUID userId = passwordResetRedisService.getUserIdByResetToken(token)
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_RESET_TOKEN));
+
+        User user = lockUserForUpdate(userId);
+
+        if (!user.isEnabled()) throw new AppException(ErrorCode.INVALID_RESET_TOKEN);
+        var capability = passwordResetRedisService.consumeResetToken(token)
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_RESET_TOKEN));
+        if (!userId.equals(capability.userId()) || !capability.matchesCredential(user.getPassword()))
+            throw new AppException(ErrorCode.INVALID_RESET_TOKEN);
+        user.setPassword(passwordService.encode(request.getNewPassword()));
+        user.setTokenVersion(user.getTokenVersion() + 1);
+        userRepository.save(user);
+
+        // Revoke all active refresh sessions on all devices for safety
+        refreshTokenRepository.deleteByUser(user);
+        emailNotices.passwordReset(user);
+        log.info("Password successfully reset via Redis token for user {}", user.getUsername());
+    }
+
+    private User lockUserForUpdate(UUID userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+        // A prior lookup may cache an older @Version before another device logs in.
+        // Refresh and lock together; a locking query first would reject that stale version.
+        // All account mutations in this service occur after this boundary.
+        entities.refresh(user, LockModeType.PESSIMISTIC_WRITE);
+        return user;
+    }
+
+    @Transactional(readOnly = true)
+    public List<WebAuthnCredentialDto> getWebAuthnCredentials(User user) {
+        return webAuthnCredentialRepository.findByUser(user).stream()
+                .map(cred -> WebAuthnCredentialDto.builder()
+                        .id(cred.getId())
+                        .credentialName(cred.getCredentialName())
+                        .signatureCount(cred.getSignatureCount())
+                        .createdAt(cred.getCreatedAt())
+                        .build())
+                .collect(Collectors.toList());
+    }
+
+    @Transactional
+    public void deleteWebAuthnCredential(User user, UUID credentialId) {
+        WebAuthnCredential credential = webAuthnCredentialRepository.findById(credentialId)
+                .orElseThrow(() -> new AppException(ErrorCode.PASSKEY_NOT_FOUND));
+
+        if (!credential.getUser().getId().equals(user.getId())) {
+            throw new AppException(ErrorCode.FORBIDDEN);
+        }
+
+        webAuthnCredentialRepository.delete(credential);
+        emailNotices.securityEvent(credential.getUser(), "PASSKEY_REMOVED");
+    }
+
+    @Transactional(readOnly = true)
+    public UserDto toUserDto(User user) {
+        boolean hasPasskey = webAuthnCredentialRepository.existsByUser(user);
+        return UserDto.builder()
+                .id(user.getId())
+                .username(user.getUsername())
+                .email(user.getEmail())
+                .displayName(user.getDisplayName())
+                .hasPasskey(hasPasskey)
+                .platformRole(user.getPlatformRole())
+                .locale(userRepository.findLocale(user.getId()).orElse(null))
+                .memberships(memberships.listForUser(user.getId()))
+                .build();
+    }
+
+    @Transactional
+    @Scheduled(cron = "0 0 3 * * ?")
+    public void purgeExpiredRefreshTokens() {
+        log.info("Starting scheduled purge of expired refresh tokens");
+        refreshTokenRepository.deleteByExpiryDateBefore(Instant.now());
+        log.info("Completed scheduled purge of refresh tokens");
+    }
+}

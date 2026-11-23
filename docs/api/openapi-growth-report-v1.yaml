@@ -1,0 +1,103 @@
+openapi: 3.1.0
+info:
+  title: SmartCattle growth report
+  version: 2A.4d
+  description: Owner-only period measurements; per-cattle ADG reuses the cattle history calculation.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+paths:
+  /reports/growth:
+    get:
+      operationId: getGrowthReport
+      tags: [Reports]
+      parameters:
+        - in: header
+          name: X-Farm-Id
+          required: true
+          schema: {type: string, format: uuid}
+        - in: query
+          name: from
+          required: true
+          description: Inclusive date; positive period limited to 366 calendar days.
+          schema: {type: string, format: date}
+        - in: query
+          name: to
+          required: true
+          description: Exclusive date.
+          schema: {type: string, format: date}
+        - in: query
+          name: cattleId
+          schema: {type: string, format: uuid}
+        - in: query
+          name: page
+          schema: {type: integer, minimum: 0, maximum: 2147483647, default: 0}
+        - in: query
+          name: size
+          schema: {type: integer, minimum: 1, maximum: 50, default: 20}
+      responses:
+        '200':
+          description: Chronological measurements ordered by measuredAt and id; count and rows share a database snapshot.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, code, message, data]
+                properties:
+                  success: {type: boolean, const: true}
+                  code: {type: string}
+                  message: {type: string}
+                  data: {$ref: '#/components/schemas/GrowthReport'}
+        default:
+          description: '400 invalid input/header; 401 unauthenticated; 403 farm/role denied; 404 cattle unavailable in farm.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, code, message, data]
+                properties:
+                  success: {type: boolean, const: false}
+                  code: {type: string}
+                  message: {type: string}
+                  data: {type: 'null'}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  schemas:
+    GrowthReport:
+      type: object
+      required: [farmId, from, to, cattleId, measurements]
+      properties:
+        farmId: {type: string, format: uuid}
+        from: {type: string, format: date}
+        to: {type: string, format: date}
+        cattleId: {type: [string, 'null'], format: uuid}
+        measurements:
+          type: object
+          required: [items, page]
+          properties:
+            items:
+              type: array
+              items: {$ref: '#/components/schemas/Measurement'}
+            page:
+              type: object
+              required: [page, size, totalElements, totalPages]
+              properties:
+                page: {type: integer, minimum: 0}
+                size: {type: integer, minimum: 1, maximum: 50}
+                totalElements: {type: integer, format: int64, minimum: 0, description: Number of measurements, not cattle.}
+                totalPages: {type: integer, format: int64, minimum: 0}
+    Measurement:
+      type: object
+      required: [id, cattleId, measuredAt, weightKg, adgKgPerDay, note, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        cattleId: {type: string, format: uuid}
+        measuredAt: {type: string, description: Local business datetime without offset; ISO yyyy-MM-ddTHH:mm:ss.}
+        weightKg: {type: number, exclusiveMinimum: 0}
+        adgKgPerDay:
+          type: [number, 'null']
+          description: Weight delta divided by calendar days since the preceding measurement or intake. May be negative; null for same-day predecessor. Predecessor may precede report period.
+        note: {type: [string, 'null']}
+        createdAt: {type: string, format: date-time}

@@ -1,56 +1,54 @@
-# Welcome to your Expo app 👋
+# SmartCattle · App hiện trường
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+App cho nhân viên trại (Expo SDK 57, expo-router, NativeWind). Giao diện bám canvas
+"SmartCattle App hiện trường".
 
-## Get started
+## Chạy trên điện thoại (iPhone hoặc Android)
 
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
+1. Cài phụ thuộc ở gốc repo: `pnpm install`.
+2. Backend chạy trên máy tính, điện thoại cùng mạng Wi-Fi. Tạo `apps/mobile-field/.env.local`:
 
    ```bash
-   npx expo start
+   EXPO_PUBLIC_API_URL=http://<IP-LAN-của-máy>:8080/api/v1
    ```
 
-In the output, you'll find options to open the app in a
+   Điện thoại không hiểu `localhost`. Tìm IP bằng `ipconfig getifaddr en0` (macOS) hoặc `ipconfig` (Windows).
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+3. `cd apps/mobile-field && npx expo start`, rồi quét mã QR trong terminal:
+   - iPhone: quét bằng app Camera, mở bằng **Expo Go** (App Store).
+   - Android: quét bằng **Expo Go** (Play Store).
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+   Expo Go trên store chỉ chạy SDK mới nhất, nên dự án giữ đúng phiên bản Expo Go hiện hành (SDK 57).
 
-## Get a fresh project
+4. Khi cần thứ Expo Go không có (deep link `smartcattle://`, thư viện native riêng), build bản
+   development: `npx expo run:android` (cần Android Studio) hoặc `npx expo run:ios` (cần Xcode).
 
-When you're ready, run:
+## Luồng màn hình
 
-```bash
-npm run reset-project
+| Đường dẫn                     | Màn                                                            |
+| ----------------------------- | -------------------------------------------------------------- |
+| `/intro` → `/welcome`         | 3 splash giới thiệu và chào mừng, chỉ ở lần mở đầu tiên        |
+| `/activate` → `/set-password` | Quét QR hoặc gõ mã chủ trại cấp, đặt mật khẩu                  |
+| `/ready`                      | Đăng ký máy, tải snapshot dữ liệu trại, hiện số chuồng/bò/việc |
+| `/login`                      | Đăng nhập bằng số điện thoại + mật khẩu                        |
+| `/home`                       | Việc hôm nay (đang dựng)                                       |
+| `/dev`                        | Console thử API (chỉ bản dev)                                  |
+
+Mời qua email: nhân viên đặt mật khẩu trên trang web (link trong email), rồi mở app đăng nhập.
+
+## Cấu trúc
+
+```
+src/app/        route (chỉ gọi màn hình)
+src/features/   màn hình theo nghiệp vụ: auth, onboarding, tasks, dev
+src/sync/       đồng bộ offline (đăng ký máy, snapshot)
+src/api/        gọi API, tự làm mới token
+src/ui/ src/theme/  nút, chữ, màu theo canvas
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+## Kiểm tra
 
-### Other setup steps
-
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+```bash
+pnpm --filter mobile-field typecheck
+pnpm --filter mobile-field lint
+```

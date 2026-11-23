@@ -1,0 +1,152 @@
+name: Backend & Gateway staging rehearsal
+
+on:
+  workflow_dispatch:
+    inputs:
+      rollback_drill:
+        description: Force the candidate Gateway to fail and verify rollback (rehearsal branch only)
+        type: boolean
+        default: false
+
+permissions: {}
+
+env:
+  IMAGE_REGISTRY: ghcr.io
+
+jobs:
+  build-and-publish:
+    name: Build, smoke-test & publish immutable release images
+    if: github.ref == 'refs/heads/ci/production-cd-pipeline'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      artifact_id: ${{ steps.bundle.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Normalize GHCR namespace
+        id: registry
+        env:
+          REPO_OWNER: ${{ github.repository_owner }}
+        run: printf 'namespace=%s\n' "${REPO_OWNER,,}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.IMAGE_REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build Core image locally for smoke verification
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: services/core-service
+          file: services/core-service/Dockerfile
+          load: true
+          push: false
+          tags: ${{ env.IMAGE_REGISTRY }}/${{ steps.registry.outputs.namespace }}/smartcattle-core-staging:${{ github.sha }}
+          cache-from: type=gha,scope=core
+          cache-to: type=gha,mode=max,scope=core
+
+      - name: Build AI image locally for smoke verification
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: services/ai-service
+          file: services/ai-service/Dockerfile
+          load: true
+          push: false
+          tags: ${{ env.IMAGE_REGISTRY }}/${{ steps.registry.outputs.namespace }}/smartcattle-ai-staging:${{ github.sha }}
+          cache-from: type=gha,scope=ai
+          cache-to: type=gha,mode=max,scope=ai
+
+      - name: Build Gateway image locally for smoke verification
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: apps/web-admin/Dockerfile
+          target: gateway
+          load: true
+          push: false
+          build-args: |
+            VITE_API_URL=/api/v1
+          tags: ${{ env.IMAGE_REGISTRY }}/${{ steps.registry.outputs.namespace }}/smartcattle-gateway-staging:${{ github.sha }}
+          cache-from: type=gha,scope=gateway
+          cache-to: type=gha,mode=max,scope=gateway
+
+      - name: Smoke-test all three built images and Compose production contracts before publishing
+        env:
+          IMAGE_NAMESPACE: ${{ steps.registry.outputs.namespace }}
+          RELEASE_TAG: ${{ github.sha }}
+        run: |
+          CORE_IMAGE="${IMAGE_REGISTRY}/${IMAGE_NAMESPACE}/smartcattle-core-staging:${RELEASE_TAG}"
+          AI_IMAGE="${IMAGE_REGISTRY}/${IMAGE_NAMESPACE}/smartcattle-ai-staging:${RELEASE_TAG}"
+          GATEWAY_IMAGE="${IMAGE_REGISTRY}/${IMAGE_NAMESPACE}/smartcattle-gateway-staging:${RELEASE_TAG}"
+
+          docker run --rm --network none --entrypoint sh "$CORE_IMAGE" \
+            -c 'test "$(id -u)" != 0 && test -s /app/app.jar && test -s /app/attachment-validator.jar'
+          artifact_dir="$(mktemp -d "$RUNNER_TEMP/smartcattle-core-jars.XXXXXX")"
+          core_container="$(docker create "$CORE_IMAGE")"
+          trap 'docker rm "$core_container" >/dev/null' EXIT
+          docker cp "$core_container:/app/app.jar" "$artifact_dir/app.jar"
+          docker cp "$core_container:/app/attachment-validator.jar" "$artifact_dir/attachment-validator.jar"
+          python3 tools/ci/check_core_artifacts.py "$artifact_dir/app.jar" "$artifact_dir/attachment-validator.jar"
+          docker run --rm --network none --entrypoint python \
+            --mount "type=bind,source=$PWD/tools/ci,target=/ci-tools,readonly" \
+            "$AI_IMAGE" /ci-tools/ai_smoke.py
+          python3 infrastructure/nginx/tests/gateway_smoke.py --release-image "$GATEWAY_IMAGE"
+          python3 -m unittest discover -s infrastructure/nginx/tests -p compose_contract_test.py -v
+
+      - name: Publish verified images and capture digests
+        shell: bash
+        env:
+          IMAGE_NAMESPACE: ${{ steps.registry.outputs.namespace }}
+          RELEASE_TAG: ${{ github.sha }}
+        run: |
+          mkdir -p release-bundle/infrastructure/docker
+          cp infrastructure/docker/docker-compose.prod{,.images}.yml release-bundle/infrastructure/docker/
+          cp -R infrastructure/clamav infrastructure/postgres release-bundle/infrastructure/
+          printf 'GATEWAY_IMAGE_TAG=%s\n' "$RELEASE_TAG" > release-bundle/release.env
+          publish_tag="$RELEASE_TAG-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          for entry in CORE:smartcattle-core-staging AI:smartcattle-ai-staging GATEWAY:smartcattle-gateway-staging; do
+            repo="${IMAGE_REGISTRY}/${IMAGE_NAMESPACE}/${entry#*:}"
+            docker image tag "$repo:$RELEASE_TAG" "$repo:$publish_tag"
+            output="$(docker push "$repo:$publish_tag")"
+            digest="$(printf '%s\n' "$output" | awk '$2 == "digest:" {print $3}')"
+            if ! [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              echo "Cannot establish the published digest for $repo" >&2
+              exit 1
+            fi
+            printf '%s_RELEASE_IMAGE=%s@%s\n' "${entry%%:*}" "$repo" "$digest" >> release-bundle/release.env
+          done
+          tar -C release-bundle -czf release-bundle.tar.gz .
+      - name: Retain the release bundle from this workflow run
+        id: bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: staging-release-${{ github.sha }}
+          path: release-bundle.tar.gz
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  deploy-staging:
+    name: Run the staging rehearsal
+    needs: build-and-publish
+    if: github.ref == 'refs/heads/ci/production-cd-pipeline'
+    permissions:
+      contents: read
+      packages: read
+      id-token: write
+    uses: ./.github/workflows/deploy-staging-vps.yml
+    with:
+      artifact_id: ${{ needs.build-and-publish.outputs.artifact_id }}
+      candidate_release: false
+      rollback_drill: ${{ inputs.rollback_drill }}

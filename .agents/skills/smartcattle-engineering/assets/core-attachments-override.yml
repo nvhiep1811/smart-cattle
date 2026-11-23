@@ -1,0 +1,10 @@
+# Attachments on in dev: R2 storage from .env, ClamAV container (profile attachments), 2 GB total / 500 MB per farm.
+services:
+  core-service:
+    environment:
+      ATTACHMENTS_ENABLED: "true"
+      ATTACHMENTS_WORKER_ENABLED: "true"
+      # Scan new uploads every 2 s (default 30 s): a field photo is ready in seconds, not half a minute.
+      ATTACHMENTS_WORKER_POLL_DELAY: "PT2S"
+      ATTACHMENTS_STORAGE_MAX_BYTES: "2147483648"
+      ATTACHMENTS_FARM_STORAGE_MAX_BYTES: "524288000"

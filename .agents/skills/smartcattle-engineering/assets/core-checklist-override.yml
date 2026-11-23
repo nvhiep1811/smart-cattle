@@ -1,0 +1,19 @@
+# Checklist v2 runs on dev: owners may register and create farms (one account, several farms; one Free per account),
+# and emails stay queued in the outbox (no real mail to test addresses).
+services:
+  core-service:
+    environment:
+      FARM_CREATION_ENABLED: "true"
+      ACCOUNT_ONBOARDING_ENABLED: "true"
+      EMAIL_OUTBOX_DELIVERY_ENABLED: "false"
+      # Passkeys on the dev web (Vite on :5174; :5173 is another project on this Mac).
+      WEBAUTHN_RP_ORIGIN: "http://localhost:5174"
+      # The CoArena relay answers 402 (credit used up), so the Agent runs on the farm's Gemini key, within its
+      # 2026-11-23: direct Gemini 3.6/3.8 flash answer 503 (high demand) and the relay's paid models 402; the relay's
+      # free tier serves gpt-6-luna (also gemini-3-8-flash, deepseek-v4-1-flash-1017). Switch back once topped up.
+      AI_GATEWAY_INTENT_PROVIDER: "OPENAI"
+      AI_GATEWAY_INTENT_MODEL: "gpt-6-luna"
+      AI_GATEWAY_DRAFT_PROVIDER: "OPENAI"
+      AI_GATEWAY_DRAFT_MODEL: "gpt-6-luna"
+      AI_GATEWAY_ADVICE_PROVIDER: "OPENAI"
+      AI_GATEWAY_ADVICE_MODEL: "gpt-6-luna"

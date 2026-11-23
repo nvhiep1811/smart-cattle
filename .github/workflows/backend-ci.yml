@@ -1,0 +1,337 @@
+name: Backend gates
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  provider-free:
+    name: Architecture, backup automation and nginx Compose contracts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+      - name: Require PowerShell 7 and Compose CLI (never silently skip backup tests)
+        run: |
+          python -c "import shutil; missing = [name for name in ('pwsh', 'docker') if not shutil.which(name)]; assert not missing, f'Missing test prerequisites: {missing}'"
+          pwsh -NoProfile -NonInteractive -Command 'if ($PSVersionTable.PSVersion.Major -lt 7) { exit 1 }'
+          docker compose version
+      - name: Pure provider-free gates (no role fixtures, real DB, daemon writes or secrets)
+        run: python tools/ci/backend_gates.py provider-free
+      - name: Blackbox deadline and readiness regression (owned loopback server only)
+        run: python -m unittest discover -s tools/operations/tests -v
+      - name: Release gating, VPS preflight and rollback regression (synthetic Docker only)
+        run: python -m unittest discover -s tools/ci/tests -p test_cd_contracts.py -v
+
+  tooling:
+    name: Offline ML tooling and MCP approval UI regressions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '24.22.1'
+      - name: Install pinned uv (no training or provider credentials)
+        run: python -m pip install uv==0.13.6
+      - name: Runner regression contracts
+        run: python -m unittest discover -s tools/ci/tests -p test_backend_gates.py -v
+      - name: MCP approval UI regression (Node built-in test runner)
+        run: python tools/ci/backend_gates.py mcp-ui
+      - name: Offline ML tooling regression (no training, GPU or downloads of weights)
+        run: python tools/ci/backend_gates.py ml
+
+  backup-boundary:
+    name: Windows provider-free backup boundary regressions
+    runs-on: windows-2022
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+      - name: Require hosted PowerShell and native fixture prerequisites
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (!$IsWindows -or $PSVersionTable.PSVersion.Major -lt 7) {
+            throw 'Backup boundary fixtures require Windows and PowerShell 7'
+          }
+          Get-Command pwsh -ErrorAction Stop | Out-Null
+          $fixtureCompiler = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+          if (!(Test-Path -LiteralPath $fixtureCompiler -PathType Leaf)) {
+            throw 'Missing .NET Framework native fixture compiler'
+          }
+          & $fixtureCompiler /nologo /help | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'Unavailable .NET Framework native fixture compiler' }
+          Import-Module ./tools/database/SmartCattleBackup.psm1 -Force -ErrorAction Stop
+          if (!('SmartCattle.BackupPipe' -as [type])) { throw 'Backup .NET pipe helper unavailable' }
+      - name: Windows backup workflow regression
+        run: python -m unittest discover -s tools/ci/tests -p test_backup_boundary_workflow.py -v
+      - name: Backup boundary regressions (external CLI adapters stubbed)
+        run: python -m unittest discover -s tools/database/tests -p test_postgres_backup.py -v
+
+  core-fast:
+    name: Core fast suite and SQL role isolation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16.15-alpine3.24
+        env:
+          POSTGRES_DB: smartcattle_test
+          POSTGRES_USER: smartcattle_ci
+          # Disposable runner-local fixture, never a provider/production credential.
+          POSTGRES_PASSWORD: ci-disposable-only
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U smartcattle_ci -d smartcattle_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+      redis:
+        image: redis:7.4.9-alpine
+        ports:
+          - 16379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: services/core-service/pom.xml
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+      - name: Runner regression and Surefire sharding fixture tests
+        run: python -m unittest discover -s tools/ci/tests -v
+      - name: Real non-superuser SQL migrations, runtime DML and backup read-only grants
+        env:
+          SMARTCATTLE_ROLE_TEST: 'true'
+          SMARTCATTLE_ROLE_CONTAINER: ${{ job.services.postgres.id }}
+        run: python -m unittest discover -s infrastructure/postgres/tests -v
+      - name: Core fast lane (non-integration compiled classes)
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+        run: python tools/ci/backend_gates.py core-fast --isolated-services --shard-count 4 --git-sha "$GITHUB_SHA"
+      - name: Upload Core fast lane evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: core-lane-evidence-fast
+          path: |
+            services/core-service/target/ci-sharding/
+            services/core-service/target/surefire-reports/
+          if-no-files-found: warn
+          retention-days: 7
+
+  core-integration:
+    name: Core integration shard ${{ matrix.shard }}/4
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    services:
+      postgres:
+        image: postgres:16.15-alpine3.24
+        env:
+          POSTGRES_DB: smartcattle_test
+          POSTGRES_USER: smartcattle_ci
+          # Disposable runner-local fixture, never a provider/production credential.
+          POSTGRES_PASSWORD: ci-disposable-only
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U smartcattle_ci -d smartcattle_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+      redis:
+        image: redis:7.4.9-alpine
+        ports:
+          - 16379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: services/core-service/pom.xml
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+      - name: Core integration shard ${{ matrix.shard }}/4
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+          SHARD_INDEX: ${{ matrix.shard }}
+        run: python tools/ci/backend_gates.py core-shard --isolated-services --shard-index "$SHARD_INDEX" --shard-count 4 --git-sha "$GITHUB_SHA"
+      - name: Upload Core shard ${{ matrix.shard }} evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: core-lane-evidence-shard-${{ matrix.shard }}
+          path: |
+            services/core-service/target/ci-sharding/
+            services/core-service/target/surefire-reports/
+          if-no-files-found: warn
+          retention-days: 7
+
+  core:
+    name: Core tests, isolated migrations and package
+    needs: [core-fast, core-integration]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Require all Core test lanes to succeed
+        env:
+          TESTED_SHA: ${{ github.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          FAST_RESULT: ${{ needs.core-fast.result }}
+          INTEGRATION_RESULT: ${{ needs.core-integration.result }}
+        run: |
+          echo "Tested commit/merge SHA: $TESTED_SHA"
+          echo "Pull request head SHA: ${PR_HEAD_SHA:-n/a}"
+          echo "Lane results: core-fast=$FAST_RESULT core-integration=$INTEGRATION_RESULT"
+          if [ "$FAST_RESULT" != "success" ] || [ "$INTEGRATION_RESULT" != "success" ]; then
+            echo "Core test lanes did not all succeed" >&2
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: services/core-service/pom.xml
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+      - name: Download all Core lane evidence artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: core-lane-evidence-*
+          path: _core-evidence
+      - name: Verify 100% compiled class completeness across all Core lanes
+        env:
+          TESTED_SHA: ${{ github.sha }}
+        run: python tools/ci/backend_gates.py verify-core-evidence --evidence-dir _core-evidence --shard-count 4 --git-sha "$TESTED_SHA"
+      - name: Package Core executable and standalone attachment-validator artifacts
+        run: python tools/ci/backend_gates.py core-package
+
+  ai-contract:
+    name: AI tests, build and real Core-to-FastAPI contract
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: services/core-service/pom.xml
+      - name: Install pinned uv from PyPI (no remote shell installer)
+        run: python -m pip install uv==0.13.6
+      - name: Locked AI tests, distributions and real loopback smoke
+        run: python tools/ci/backend_gates.py ai
+      - name: Contract tests with model intentionally disabled, no DB or providers
+        run: python tools/ci/backend_gates.py contract
+
+  docker:
+    name: Core, AI and gateway image builds, artifacts and isolated runtime smoke
+    needs: [provider-free, tooling, core, ai-contract]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+      - name: Build and smoke all three images plus gateway fixtures (no providers or deployment)
+        run: python tools/ci/backend_gates.py docker
+
+  backend-gate:
+    name: Backend required gate
+    needs: [provider-free, tooling, backup-boundary, core-fast, core-integration, core, ai-contract, docker]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verify every required backend job succeeded
+        env:
+          TESTED_SHA: ${{ github.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          R_PROVIDER_FREE: ${{ needs.provider-free.result }}
+          R_TOOLING: ${{ needs.tooling.result }}
+          R_BACKUP_BOUNDARY: ${{ needs.backup-boundary.result }}
+          R_CORE_FAST: ${{ needs.core-fast.result }}
+          R_CORE_INTEGRATION: ${{ needs.core-integration.result }}
+          R_CORE: ${{ needs.core.result }}
+          R_AI_CONTRACT: ${{ needs.ai-contract.result }}
+          R_DOCKER: ${{ needs.docker.result }}
+        run: |
+          echo "Tested commit/merge SHA: $TESTED_SHA"
+          echo "Pull request head SHA: ${PR_HEAD_SHA:-n/a}"
+          for pair in \
+            "provider-free:$R_PROVIDER_FREE" \
+            "tooling:$R_TOOLING" \
+            "backup-boundary:$R_BACKUP_BOUNDARY" \
+            "core-fast:$R_CORE_FAST" \
+            "core-integration:$R_CORE_INTEGRATION" \
+            "core:$R_CORE" \
+            "ai-contract:$R_AI_CONTRACT" \
+            "docker:$R_DOCKER"; do
+            name="${pair%%:*}"
+            status="${pair#*:}"
+            echo "  $name=$status"
+            if [ "$status" != "success" ]; then
+              echo "Required gate failed because $name=$status" >&2
+              exit 1
+            fi
+          done

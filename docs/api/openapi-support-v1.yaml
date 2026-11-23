@@ -1,0 +1,1020 @@
+openapi: 3.1.0
+info:
+  title: SmartCattle Support API
+  version: 1.0.0
+  description: Farm-member support tickets/conversations and SUPER_ADMIN workflows. Shared private attachments are opt-in; see openapi-attachments-v1.yaml. No realtime channel is provided.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+tags:
+  - name: Support
+paths:
+  /support-tickets:
+    parameters:
+      - $ref: '#/components/parameters/FarmContext'
+    get:
+      tags: [Support]
+      operationId: listMySupportTickets
+      summary: List support tickets in the selected farm
+      parameters:
+        - name: status
+          in: query
+          schema: {$ref: '#/components/schemas/TicketStatus'}
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Tickets visible to the current member.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TicketSummaryPageEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+    post:
+      tags: [Support]
+      operationId: createSupportTicket
+      summary: Create a support ticket
+      description: A newly accepted ticket queues a receipt for its creator and a separate platform notice. Email never contains the ticket title or body; idempotent request replay does not queue another notice.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateTicketRequest'}
+      responses:
+        '201':
+          description: Ticket created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TicketDetailEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409':
+          description: Idempotency key reused with a different payload, or `code=SUPPORT_TICKET_QUOTA_EXCEEDED` when the member already has the maximum number of active tickets (OPEN, IN_PROGRESS, RESOLVED) in this farm or reached today's creation limit (local day, Asia/Ho_Chi_Minh). A replay of an accepted Idempotency-Key still returns its original 201.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /support-tickets/quota:
+    parameters:
+      - $ref: '#/components/parameters/FarmContext'
+    get:
+      tags: [Support]
+      operationId: getMySupportTicketQuota
+      summary: My ticket creation limits in the selected farm
+      responses:
+        '200':
+          description: Current usage and limits for the calling member.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TicketQuotaEnvelope'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '503': {$ref: './openapi-attachments-v1.yaml#/components/responses/Unavailable'}
+  /support-tickets/{id}:
+    parameters:
+      - $ref: '#/components/parameters/TicketId'
+      - $ref: '#/components/parameters/FarmContext'
+    get:
+      tags: [Support]
+      operationId: getMySupportTicket
+      summary: Get a support ticket in the selected farm
+      responses:
+        '200':
+          description: Ticket detail visible to the current member.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TicketDetailEnvelope'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/TicketNotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /support-tickets/{id}/messages:
+    parameters:
+      - $ref: '#/components/parameters/TicketId'
+      - $ref: '#/components/parameters/FarmContext'
+    get:
+      tags: [Support]
+      operationId: listMySupportTicketMessages
+      summary: List replies for a support ticket
+      description: Ordered by ascending sequence.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Page of ticket replies.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TicketMessagePageEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/TicketNotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+    post:
+      tags: [Support]
+      operationId: replyToSupportTicket
+      summary: Add a member reply
+      description: New replies are rejected while RESOLVED; the member must accept or reopen first. An already-recorded Idempotency-Key may still replay its original result.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReplyRequest'}
+      responses:
+        '201':
+          description: Reply recorded or an idempotent replay returned.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TicketMessageEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/TicketNotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '503': {$ref: './openapi-attachments-v1.yaml#/components/responses/Unavailable'}
+  /support-tickets/{id}/accept:
+    parameters:
+      - $ref: '#/components/parameters/TicketId'
+      - $ref: '#/components/parameters/FarmContext'
+    post:
+      tags: [Support]
+      operationId: acceptMySupportTicketResolution
+      summary: Confirm the resolution and close my ticket
+      description: Only the creator may accept a RESOLVED ticket; CLOSED is terminal. An optional 1-5 rating and comment are stored with the closure and cannot be changed later. Tickets not confirmed within the auto-close window (72h by default) are closed by the server with closeReason AUTO and no rating.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AcceptTicketRequest'}
+      responses:
+        '200':
+          description: Closed ticket detail.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TicketDetailEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/TicketNotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /support-tickets/{id}/reopen:
+    parameters:
+      - $ref: '#/components/parameters/TicketId'
+      - $ref: '#/components/parameters/FarmContext'
+    post:
+      tags: [Support]
+      operationId: reopenMySupportTicket
+      summary: Reopen my resolved ticket with a reason
+      description: Only the creator may reopen a RESOLVED ticket. The reason is added as a visible ticket message.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReopenTicketRequest'}
+      responses:
+        '200':
+          description: Reopened ticket detail.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TicketDetailEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/TicketNotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /admin/support-tickets:
+    get:
+      tags: [Support]
+      operationId: listSupportTicketsForAdmin
+      summary: List support tickets for platform administration
+      parameters:
+        - name: farmId
+          in: query
+          schema: {type: string, format: uuid}
+        - name: status
+          in: query
+          schema: {$ref: '#/components/schemas/TicketStatus'}
+        - name: closeReason
+          in: query
+          schema: {$ref: '#/components/schemas/TicketCloseReason'}
+        - $ref: '#/components/parameters/ClosedFrom'
+        - $ref: '#/components/parameters/ClosedTo'
+        - name: q
+          in: query
+          description: >-
+            Case-insensitive text matched against the ticket title, the farm name and the ticket code
+            (the id without dashes; a leading `#` is ignored). `%` and `_` match literally. Max 100 characters.
+          schema: {type: string, maxLength: 100}
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Platform-wide page of ticket summaries, ordered by latest ticket activity.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TicketSummaryPageEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /admin/support-tickets/stats:
+    get:
+      tags: [Support]
+      operationId: getSupportTicketStatsForAdmin
+      summary: Summarise closed tickets for platform administration
+      description: Counts tickets whose closedAt falls in [closedFrom, closedTo). Both bounds are optional.
+      parameters:
+        - name: farmId
+          in: query
+          schema: {type: string, format: uuid}
+        - $ref: '#/components/parameters/ClosedFrom'
+        - $ref: '#/components/parameters/ClosedTo'
+      responses:
+        '200':
+          description: Closed-ticket statistics.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TicketStatsEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /admin/support-tickets/{id}/events:
+    parameters:
+      - $ref: '#/components/parameters/TicketId'
+    get:
+      tags: [Support]
+      operationId: listSupportTicketEventsForAdmin
+      summary: List a support ticket's lifecycle steps
+      description: Status steps read from the audit log in order. Creation, replies and classification are not events.
+      responses:
+        '200':
+          description: Lifecycle events, oldest first.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TicketEventListEnvelope'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/TicketNotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /admin/support-tickets/{id}:
+    parameters:
+      - $ref: '#/components/parameters/TicketId'
+    get:
+      tags: [Support]
+      operationId: getSupportTicketForAdmin
+      summary: Get a support ticket for platform administration
+      responses:
+        '200':
+          description: Full support ticket detail.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TicketDetailEnvelope'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/TicketNotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /admin/support-tickets/{id}/messages:
+    parameters:
+      - $ref: '#/components/parameters/TicketId'
+    get:
+      tags: [Support]
+      operationId: listSupportTicketMessagesForAdmin
+      summary: List replies for a support ticket as platform administrator
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Page of ticket replies ordered by ascending sequence.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TicketMessagePageEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/TicketNotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+    post:
+      tags: [Support]
+      operationId: replyToSupportTicketAsAdmin
+      summary: Add a platform-administrator reply
+      description: A new admin reply queues one creator email containing only the ticket ID, update type and link. Member replies and idempotent replays do not queue this email.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReplyRequest'}
+      responses:
+        '201':
+          description: Reply recorded or an idempotent replay returned.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TicketMessageEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/TicketNotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '503': {$ref: './openapi-attachments-v1.yaml#/components/responses/Unavailable'}
+  /admin/support-tickets/{id}/status:
+    parameters:
+      - $ref: '#/components/parameters/TicketId'
+    patch:
+      tags: [Support]
+      operationId: changeSupportTicketStatus
+      summary: Change support-ticket status
+      description: Allowed transitions are OPEN→IN_PROGRESS, IN_PROGRESS→RESOLVED, and RESOLVED→IN_PROGRESS or CLOSED. CLOSED is terminal. The expected version prevents stale updates.
+      x-email-notice: A committed admin transition queues one creator update email; assignment and classification do not.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ChangeTicketStatusRequest'}
+      responses:
+        '200':
+          description: Updated ticket detail.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TicketDetailEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/TicketNotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /admin/support-tickets/{id}/assignment:
+    parameters:
+      - $ref: '#/components/parameters/TicketId'
+    patch:
+      tags: [Support]
+      operationId: assignSupportTicket
+      summary: Assign a support ticket to an active system administrator
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AssignTicketRequest'}
+      responses:
+        '200':
+          description: Updated ticket detail.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TicketDetailEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/TicketNotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /admin/support-tickets/{id}/classification:
+    parameters:
+      - $ref: '#/components/parameters/TicketId'
+    patch:
+      tags: [Support]
+      operationId: classifySupportTicket
+      summary: Change support-ticket category and priority
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ClassifyTicketRequest'}
+      responses:
+        '200':
+          description: Updated ticket detail.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TicketDetailEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/TicketNotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /support-conversations:
+    parameters:
+      - $ref: '#/components/parameters/FarmContext'
+    get:
+      tags: [Support]
+      operationId: listMySupportConversations
+      summary: List conversations opened by the current member
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Conversations for the current member in the selected farm.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConversationPageEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+    post:
+      tags: [Support]
+      operationId: openSupportConversation
+      summary: Open a conversation and its first message
+      description: Text is mandatory. Attached opening files require the actor's live SUPPORT_CONVERSATION_CREATE draft; draft consumption, message and file binding are atomic.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreateContentRequest'}
+      responses:
+        '201':
+          description: Conversation opened.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConversationEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '503': {$ref: './openapi-attachments-v1.yaml#/components/responses/Unavailable'}
+  /support-conversations/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ConversationId'
+      - $ref: '#/components/parameters/FarmContext'
+    get:
+      tags: [Support]
+      operationId: getMySupportConversation
+      summary: Get a conversation opened by the current member
+      responses:
+        '200':
+          description: Conversation metadata.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConversationEnvelope'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/ConversationNotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /support-conversations/{id}/messages:
+    parameters:
+      - $ref: '#/components/parameters/ConversationId'
+      - $ref: '#/components/parameters/FarmContext'
+    get:
+      tags: [Support]
+      operationId: listMySupportConversationMessages
+      summary: List messages in a conversation opened by the current member
+      description: Messages are ordered by ascending sequence.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Page of conversation messages.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConversationMessagePageEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/ConversationNotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+    post:
+      tags: [Support]
+      operationId: sendSupportConversationMessage
+      summary: Send a message in a conversation opened by the current member
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ContentRequest'}
+      responses:
+        '201':
+          description: Message recorded or an idempotent replay returned.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConversationMessageEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/ConversationNotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '503': {$ref: './openapi-attachments-v1.yaml#/components/responses/Unavailable'}
+  /admin/support-conversations:
+    get:
+      tags: [Support]
+      operationId: listSupportConversationsForAdmin
+      summary: List support conversations for platform administration
+      parameters:
+        - name: farmId
+          in: query
+          schema: {type: string, format: uuid}
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Platform-wide page of conversation metadata.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConversationPageEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /admin/support-conversations/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ConversationId'
+    get:
+      tags: [Support]
+      operationId: getSupportConversationForAdmin
+      summary: Get a support conversation for platform administration
+      responses:
+        '200':
+          description: Conversation metadata.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConversationEnvelope'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/ConversationNotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /admin/support-conversations/{id}/messages:
+    parameters:
+      - $ref: '#/components/parameters/ConversationId'
+    get:
+      tags: [Support]
+      operationId: listSupportConversationMessagesForAdmin
+      summary: List messages in a conversation as platform administrator
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Page of messages ordered by ascending sequence.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConversationMessagePageEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/ConversationNotFound'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+    post:
+      tags: [Support]
+      operationId: sendSupportConversationMessageAsAdmin
+      summary: Send a platform-administrator message
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ContentRequest'}
+      responses:
+        '201':
+          description: Message recorded or an idempotent replay returned.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConversationMessageEnvelope'}
+        '400': {$ref: '#/components/responses/InvalidInput'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/ConversationNotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '503': {$ref: './openapi-attachments-v1.yaml#/components/responses/Unavailable'}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    FarmContext:
+      name: X-Farm-Id
+      in: header
+      required: true
+      description: Selects the tenant scope; authorization still comes from server-side role and membership checks.
+      schema: {type: string, format: uuid}
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: 1–128 characters and not whitespace-only. Reuse the same key and payload when retrying an uncertain command response. Message commands also reject NUL characters in this header. Ticket replies reject keys starting with `reopen:`, which the server reserves for "Chưa ổn".
+      schema: {type: string, minLength: 1, maxLength: 128}
+    TicketId:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    ConversationId:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    ClosedFrom:
+      name: closedFrom
+      in: query
+      description: Inclusive lower bound on closedAt (ISO-8601 instant, e.g. 2026-09-01T00:00:00Z).
+      schema: {type: string, format: date-time}
+    ClosedTo:
+      name: closedTo
+      in: query
+      description: Exclusive upper bound on closedAt. Must be after closedFrom when both are given.
+      schema: {type: string, format: date-time}
+    Page:
+      name: page
+      in: query
+      schema: {type: integer, minimum: 0, default: 0}
+    Size:
+      name: size
+      in: query
+      schema: {type: integer, minimum: 1, maximum: 50, default: 20}
+  responses:
+    InvalidInput:
+      description: Invalid body, header, path or pagination value.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+    Unauthorized:
+      description: Authentication is missing, invalid or expired.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+    Forbidden:
+      description: Caller does not have the required system role or active farm membership.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+    TicketNotFound:
+      description: Ticket does not exist or is outside the member's authorized scope.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+    ConversationNotFound:
+      description: Conversation does not exist or is outside the member's authorized scope.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+    Conflict:
+      description: Stale version, invalid state transition, or idempotency key reused with a different payload.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+    RateLimited:
+      description: Rate limit exceeded.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ErrorEnvelope'}
+  schemas:
+    ApiResponse:
+      type: object
+      required: [success, code, message, data]
+      properties:
+        success: {type: boolean}
+        code: {type: string}
+        message: {type: string}
+        data: {}
+    ErrorEnvelope:
+      type: object
+      required: [success, code, message, data]
+      properties:
+        success: {type: boolean, const: false}
+        code: {type: string}
+        message: {type: string}
+        data: {type: 'null'}
+    TicketCategory:
+      type: string
+      enum: [TECHNICAL, ACCOUNT, BILLING, OTHER]
+    TicketPriority:
+      type: string
+      enum: [LOW, NORMAL, HIGH]
+    TicketCloseReason:
+      type: string
+      enum: [MEMBER_ACCEPTED, AUTO, ADMIN]
+    MemberRole:
+      type: string
+      enum: [FARM_OWNER, FIELD_WORKER]
+      description: The user's role in the farm (farm_memberships.farm_role).
+    TicketStatus:
+      type: string
+      enum: [OPEN, IN_PROGRESS, RESOLVED, CLOSED]
+    CreateTicketRequest:
+      type: object
+      required: [title, content, category, priority]
+      properties:
+        title: {type: string, minLength: 1, maxLength: 200, description: Must contain non-whitespace text; surrounding whitespace is trimmed.}
+        content: {type: string, minLength: 1, maxLength: 10000, description: Must contain non-whitespace text; surrounding whitespace is trimmed.}
+        category: {$ref: '#/components/schemas/TicketCategory'}
+        priority: {$ref: '#/components/schemas/TicketPriority'}
+        attachmentDraftId:
+          type: [string, 'null']
+          format: uuid
+          description: Actor-owned SUPPORT_TICKET_CREATE draft; mandatory with opening files.
+        attachmentIds:
+          type: array
+          maxItems: 5
+          uniqueItems: true
+          default: []
+          items: {type: string, format: uuid}
+          description: Ordered READY draft files. Opening text remains mandatory.
+    ReplyRequest:
+      type: object
+      properties:
+        content: {type: [string, 'null'], maxLength: 10000, description: Require nonblank text or nonempty attachmentIds; whitespace is trimmed and NUL is rejected.}
+        attachmentIds:
+          type: array
+          maxItems: 5
+          uniqueItems: true
+          default: []
+          items: {type: string, format: uuid}
+    AcceptTicketRequest:
+      type: object
+      required: [expectedVersion]
+      properties:
+        expectedVersion: {type: integer, format: int64, minimum: 0}
+        rating: {type: [integer, 'null'], minimum: 1, maximum: 5, description: Optional satisfaction score.}
+        comment: {type: [string, 'null'], maxLength: 1000, description: Optional; requires rating. Trimmed; blank becomes null.}
+    ReopenTicketRequest:
+      type: object
+      required: [reason, expectedVersion]
+      properties:
+        reason: {type: string, minLength: 1, maxLength: 10000, description: Plain text; whitespace is trimmed and NUL is rejected.}
+        expectedVersion: {type: integer, format: int64, minimum: 0}
+    ContentRequest:
+      type: object
+      properties:
+        content: {type: [string, 'null'], maxLength: 10000, description: Require nonblank text or nonempty attachmentIds; whitespace is trimmed and NUL is rejected.}
+        attachmentIds:
+          type: array
+          maxItems: 5
+          uniqueItems: true
+          default: []
+          items: {type: string, format: uuid}
+    CreateContentRequest:
+      type: object
+      required: [content]
+      properties:
+        content: {type: string, minLength: 1, maxLength: 10000, description: Opening text is mandatory even with files.}
+        attachmentDraftId:
+          type: [string, 'null']
+          format: uuid
+          description: Actor-owned SUPPORT_CONVERSATION_CREATE draft; mandatory with opening files.
+        attachmentIds:
+          type: array
+          maxItems: 5
+          uniqueItems: true
+          default: []
+          items: {type: string, format: uuid}
+    ChangeTicketStatusRequest:
+      type: object
+      required: [status, expectedVersion]
+      properties:
+        status: {$ref: '#/components/schemas/TicketStatus'}
+        expectedVersion: {type: integer, format: int64, minimum: 0}
+    AssignTicketRequest:
+      type: object
+      required: [assignedAdminId, expectedVersion]
+      properties:
+        assignedAdminId: {type: string, format: uuid}
+        expectedVersion: {type: integer, format: int64, minimum: 0}
+    ClassifyTicketRequest:
+      type: object
+      required: [category, priority, expectedVersion]
+      properties:
+        category: {$ref: '#/components/schemas/TicketCategory'}
+        priority: {$ref: '#/components/schemas/TicketPriority'}
+        expectedVersion: {type: integer, format: int64, minimum: 0}
+    TicketSummary:
+      type: object
+      required: [id, farmId, createdBy, title, category, priority, status, assignedAdminId, createdAt, updatedAt, version, lastMessageBy, lastMessageAt, resolvedAt, autoCloseAt, closedAt, closeReason, createdByName, createdByRole, rating, acceptedAt, reopenCount, lastReopenedAt]
+      properties:
+        id: {type: string, format: uuid}
+        farmId: {type: string, format: uuid}
+        createdBy: {type: string, format: uuid}
+        title: {type: string}
+        category: {$ref: '#/components/schemas/TicketCategory'}
+        priority: {$ref: '#/components/schemas/TicketPriority'}
+        status: {$ref: '#/components/schemas/TicketStatus'}
+        assignedAdminId: {type: [string, 'null'], format: uuid}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+        version: {type: integer, format: int64}
+        lastMessageBy: {type: [string, 'null'], enum: [MEMBER, ADMIN, null]}
+        lastMessageAt: {type: [string, 'null'], format: date-time}
+        resolvedAt: {type: [string, 'null'], format: date-time, description: When the ticket was last resolved. Kept after it closes; cleared if the member or support reopens it.}
+        autoCloseAt: {type: [string, 'null'], format: date-time, description: When the server will close a RESOLVED ticket the member has not confirmed; null in other states.}
+        closedAt: {type: [string, 'null'], format: date-time}
+        closeReason: {type: [string, 'null'], enum: [MEMBER_ACCEPTED, AUTO, ADMIN, null]}
+        createdByName: {type: string, description: The creator's display name, else their username.}
+        createdByRole:
+          description: The creator's role in this farm; null once they no longer belong to it.
+          oneOf:
+            - $ref: '#/components/schemas/MemberRole'
+            - type: 'null'
+        rating: {type: [integer, 'null'], minimum: 1, maximum: 5, description: Only with closeReason MEMBER_ACCEPTED.}
+        acceptedAt: {type: [string, 'null'], format: date-time, description: When support first moved the ticket from OPEN to IN_PROGRESS.}
+        reopenCount: {type: integer, minimum: 0, description: How many times the creator sent the ticket back with "Chưa ổn".}
+        lastReopenedAt: {type: [string, 'null'], format: date-time}
+    TicketDetail:
+      allOf:
+        - $ref: '#/components/schemas/TicketSummary'
+        - type: object
+          required: [content, ratingComment, attachments]
+          properties:
+            content: {type: string}
+            ratingComment: {type: [string, 'null']}
+            attachments:
+              type: array
+              items: {$ref: './openapi-attachments-v1.yaml#/components/schemas/FileSummary'}
+              description: Opening files only, in submitted order. Legacy/text-only tickets return [].
+    TicketStats:
+      type: object
+      required: [closedCount, avgRating, avgHandleMinutes, byCloseReason]
+      properties:
+        closedCount: {type: integer, format: int64}
+        avgRating: {type: [number, 'null'], description: Mean of rated tickets, one decimal; null when none are rated.}
+        avgHandleMinutes: {type: [integer, 'null'], format: int64, description: Mean minutes from createdAt to closedAt, rounded; null with no closed tickets.}
+        byCloseReason:
+          type: object
+          required: [MEMBER_ACCEPTED, AUTO, ADMIN]
+          properties:
+            MEMBER_ACCEPTED: {type: integer, format: int64}
+            AUTO: {type: integer, format: int64}
+            ADMIN: {type: integer, format: int64}
+    TicketEvent:
+      type: object
+      required: [type, at, actorId, actorRole, reason, closeReason]
+      properties:
+        type: {type: string, enum: [ACCEPTED, RESOLVED, REOPENED, CLOSED, AUTO_CLOSED]}
+        at: {type: string, format: date-time}
+        actorId: {type: [string, 'null'], format: uuid, description: Null for SYSTEM.}
+        actorRole: {type: string, enum: [MEMBER, ADMIN, SYSTEM]}
+        reason: {type: [string, 'null'], description: The text the member sent with "Chưa ổn"; REOPENED only.}
+        closeReason:
+          description: CLOSED and AUTO_CLOSED only.
+          oneOf:
+            - $ref: '#/components/schemas/TicketCloseReason'
+            - type: 'null'
+    TicketQuota:
+      type: object
+      required: [activeCount, activeLimit, createdToday, dailyLimit, dailyResetsAt]
+      properties:
+        activeCount: {type: integer, format: int64, description: My OPEN, IN_PROGRESS and RESOLVED tickets in this farm.}
+        activeLimit: {type: integer}
+        createdToday: {type: integer, format: int64, description: Tickets I created in this farm since local midnight (Asia/Ho_Chi_Minh).}
+        dailyLimit: {type: integer}
+        dailyResetsAt: {type: string, format: date-time, description: Next local midnight as a UTC instant.}
+    TicketMessage:
+      type: object
+      required: [id, ticketId, senderUserId, content, sequence, createdAt, kind, attachments]
+      properties:
+        id: {type: string, format: uuid}
+        ticketId: {type: string, format: uuid}
+        senderUserId: {type: string, format: uuid}
+        content: {type: string}
+        sequence: {type: integer, format: int64, minimum: 0, description: Attached opening message uses sequence 0 without advancing ticket version; replies keep existing version-based sequence.}
+        createdAt: {type: string, format: date-time}
+        kind: {type: string, enum: [REPLY, REOPEN_REASON], description: REOPEN_REASON is the text the member sent with "Chưa ổn".}
+        attachments:
+          type: array
+          items: {$ref: './openapi-attachments-v1.yaml#/components/schemas/FileSummary'}
+    Conversation:
+      type: object
+      required: [id, farmId, openedBy, createdAt, updatedAt, messageCount, openedByName, openedByRole]
+      properties:
+        id: {type: string, format: uuid}
+        farmId: {type: string, format: uuid}
+        openedBy: {type: string, format: uuid}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+        messageCount: {type: integer, format: int64}
+        openedByName: {type: string, description: The opener's display name, else their username.}
+        openedByRole:
+          description: The opener's role in this farm; null once they no longer belong to it.
+          oneOf:
+            - $ref: '#/components/schemas/MemberRole'
+            - type: 'null'
+    ConversationMessage:
+      type: object
+      required: [id, conversationId, senderUserId, content, sequence, createdAt, attachments]
+      properties:
+        id: {type: string, format: uuid}
+        conversationId: {type: string, format: uuid}
+        senderUserId: {type: string, format: uuid}
+        content: {type: string}
+        sequence: {type: integer, format: int64}
+        createdAt: {type: string, format: date-time}
+        attachments:
+          type: array
+          items: {$ref: './openapi-attachments-v1.yaml#/components/schemas/FileSummary'}
+    PageMetadata:
+      type: object
+      required: [page, size, totalElements, totalPages]
+      properties:
+        page: {type: integer, minimum: 0}
+        size: {type: integer, minimum: 1, maximum: 50}
+        totalElements: {type: integer, format: int64}
+        totalPages: {type: integer, format: int64}
+    TicketSummaryPageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [items, page]
+              properties:
+                items: {type: array, items: {$ref: '#/components/schemas/TicketSummary'}}
+                page: {$ref: '#/components/schemas/PageMetadata'}
+    TicketQuotaEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/TicketQuota'}
+    TicketDetailEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/TicketDetail'}
+    TicketStatsEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/TicketStats'}
+    TicketEventListEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data: {type: array, items: {$ref: '#/components/schemas/TicketEvent'}}
+    TicketMessageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/TicketMessage'}
+    TicketMessagePageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [items, page]
+              properties:
+                items: {type: array, items: {$ref: '#/components/schemas/TicketMessage'}}
+                page: {$ref: '#/components/schemas/PageMetadata'}
+    ConversationEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/Conversation'}
+    ConversationPageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [items, page]
+              properties:
+                items: {type: array, items: {$ref: '#/components/schemas/Conversation'}}
+                page: {$ref: '#/components/schemas/PageMetadata'}
+    ConversationMessageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/ConversationMessage'}
+    ConversationMessagePageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/ApiResponse'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [items, page]
+              properties:
+                items: {type: array, items: {$ref: '#/components/schemas/ConversationMessage'}}
+                page: {$ref: '#/components/schemas/PageMetadata'}

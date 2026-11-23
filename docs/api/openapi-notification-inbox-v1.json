@@ -1,0 +1,269 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "SmartCattle notification inbox",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8080/api/v1"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "paths": {
+    "/notifications": {
+      "get": {
+        "operationId": "listNotifications",
+        "parameters": [
+          { "$ref": "#/components/parameters/UiLanguage" },
+          {
+            "name": "X-Farm-Id",
+            "in": "header",
+            "required": false,
+            "description": "Select active farm membership; omitted means platform-only inbox.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "unreadOnly",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Notification"
+                          }
+                        },
+                        "page": {
+                          "type": "object",
+                          "properties": {
+                            "page": {
+                              "type": "integer"
+                            },
+                            "size": {
+                              "type": "integer"
+                            },
+                            "totalElements": {
+                              "type": "integer"
+                            },
+                            "totalPages": {
+                              "type": "integer"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters"
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Inactive or unauthorized farm membership"
+          }
+        }
+      }
+    },
+    "/notifications/{id}/read": {
+      "patch": {
+        "operationId": "markNotificationRead",
+        "parameters": [
+          { "$ref": "#/components/parameters/UiLanguage" },
+          {
+            "name": "X-Farm-Id",
+            "in": "header",
+            "required": false,
+            "description": "Select active farm membership; omitted means platform-only inbox.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/Notification"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters"
+          },
+          "401": {
+            "description": "Unauthenticated"
+          },
+          "403": {
+            "description": "Inactive or unauthorized farm membership"
+          },
+          "404": {
+            "description": "Notification not found for recipient and selected scope"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "UiLanguage": {
+        "name": "Accept-Language",
+        "in": "header",
+        "required": false,
+        "description": "VI/EN presentation for recognized server events. Regional and weighted preferences are supported; missing, malformed or unsupported preferences fall back to en. Historical/unknown events retain their original text; user-authored notes are never translated.",
+        "schema": { "type": "string" },
+        "example": "vi"
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "Notification": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "farmId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "string"
+          },
+          "sentAt": {
+            "type": "string"
+          },
+          "readAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "relatedResourceType": {
+            "description": "Resource used for navigation, not an authorization grant. Owner reminders use FEEDING_SCHEDULE, CARE_SCHEDULE or VACCINATION_SCHEDULE; saved health observations use HEALTH_RECORD. Vaccination verification notices use VACCINATION_SESSION with the execution session ID and live private tenant authorization. Existing WORK_TASK and support resource types remain supported. See uc29-owner-notifications.md and core-vaccination-verification-handoff.md.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "relatedResourceId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "eventCode": {
+            "type": ["string", "null"],
+            "readOnly": true,
+            "description": "Stable server-owned presentation event code; null for legacy rows. Not an authorization grant. Unknown codes must fall back to title/content, not guessed translations."
+          },
+          "eventParams": {
+            "type": "object",
+            "readOnly": true,
+            "additionalProperties": true,
+            "description": "Server-owned event parameters, empty for legacy rows. Business local scheduledAt values have no implicit UTC conversion. User-authored decisionNote remains original plain text; escape it on display."
+          }
+        }
+      }
+    }
+  }
+}

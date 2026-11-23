@@ -1,0 +1,18 @@
+# Release-only override. deploy_vps.sh validates and pre-pulls the exact digests.
+services:
+  core-service:
+    image: ${CORE_RELEASE_IMAGE:?Core release image digest is required}
+    build: !reset null
+    pull_policy: never
+
+  ai-service:
+    image: ${AI_RELEASE_IMAGE:?AI release image digest is required}
+    build: !reset null
+    pull_policy: never
+    # Release images embed verified ONNX assets inside the container; drop the repo source bind mount on VPS.
+    volumes: !reset []
+
+  gateway:
+    image: ${GATEWAY_RELEASE_IMAGE:?Gateway release image digest is required}
+    build: !reset null
+    pull_policy: never

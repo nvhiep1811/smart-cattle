@@ -1,0 +1,15 @@
+# Explicit operator-approved dev opt-in; never include in production commands.
+# Apply after dev, ai-candidate, and ai-scope-candidate overrides.
+services:
+  ai-service:
+    environment:
+      AI_INPUT_GATE_MODE: ENFORCE
+  core-service:
+    image: smartcattle-core:scope-fix-20261008
+    environment:
+      APP_AI_ENABLED: "true"
+      APP_AI_REQUIRE_INPUT_GATE: "true"
+      # Temporary isolation: storage budgets have not been approved/configured.
+      # Keep attachment data intact; do not run workers during vision integration.
+      ATTACHMENTS_ENABLED: "false"
+      ATTACHMENTS_WORKER_ENABLED: "false"

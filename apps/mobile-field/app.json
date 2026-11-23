@@ -1,12 +1,12 @@
 {
   "expo": {
-    "name": "mobile-field",
+    "name": "SmartCattle",
     "slug": "mobile-field",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "mobilefield",
-    "userInterfaceStyle": "automatic",
+    "scheme": "smartcattle",
+    "userInterfaceStyle": "light",
     "ios": {
       "icon": "./assets/expo.icon"
     },
@@ -28,15 +28,36 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
+          "backgroundColor": "#f7f7f4",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
-      ]
+      ],
+      "expo-font",
+      "expo-secure-store",
+      "expo-web-browser",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "SmartCattle dùng camera để quét mã QR kích hoạt và chụp ảnh bò.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      "expo-image",
+      "expo-status-bar",
+      "expo-notifications",
+      "expo-sqlite"
     ],
     "experiments": {
       "typedRoutes": true,
-      "reactCompiler": true
-    }
+      "reactCompiler": false
+    },
+    "extra": {
+      "eas": {
+        "projectId": "658e5a80-c039-4de6-880e-f1e9598c41b4"
+      }
+    },
+    "owner": "huyenglish10diem"
   }
 }

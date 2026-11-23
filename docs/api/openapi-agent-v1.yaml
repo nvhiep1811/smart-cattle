@@ -1,0 +1,1026 @@
+openapi: 3.1.0
+info:
+  title: SmartCattle Agent API
+  version: 1.0.0
+  description: |
+    Worker-to-Owner OWNER submissions use the separate delegated contract
+    openapi-delegated-proposals-v1.yaml. SELF confirmation/execution routes below
+    cannot approve or execute OWNER proposals; Owner receives no conversation access.
+    Phase 3A.1 read-only conversations, Phase 3A.2 structured proposals, and
+    Phase 3A.3 confirmed, typed actions and natural-language drafting.
+    Action routes remain
+    disabled by default with APP_AGENT_ACTIONS_ENABLED=false. Confirmation
+    alone never creates a business record.
+    In ENFORCE, new conversations, messages, drafts, proposals, first confirmations and
+    first executions require AI_AGENT. Missing capability returns 403
+    FEATURE_NOT_INCLUDED; unresolved policy returns 503
+    SUBSCRIPTION_POLICY_UNAVAILABLE before new work. Authorized history, rejection
+    and successful confirmation/execution replay remain available after downgrade. OFF and
+    OBSERVE do not commercially block calls; global enablement and authorization
+    still apply. Message and natural-language draft inference share the farm's monthly
+    Agent pool when an explicit schema-2 policy is configured; technical throttling is
+    separate: messages 20/minute and drafts 10/minute, each checked by IP and trusted
+    authenticated account independently of selected farm. Shared NAT can hit the IP
+    ceiling. Retries still pass throttling but never consume another monthly unit.
+    Redis unavailable returns 503 rather than allowing inference. Already admitted
+    provider work may finish. Inference retries require the
+    original Idempotency-Key and unchanged input and never dispatch a second call.
+    New server-authored read/clarification/unsupported/failure replies and action-draft
+    messages use the supported Accept-Language (vi/en, regional or weighted; fallback en).
+    Stored history and idempotent replay preserve the original generated language.
+    This does not translate user input, real titles, tool identifiers or saved advice.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+tags:
+  - name: Agent
+paths:
+  /agent/conversations:
+    get:
+      tags: [Agent]
+      operationId: listAgentConversations
+      summary: Discover own conversation summaries in the selected farm
+      description: |
+        Requires current active membership in the selected active farm. Only conversations
+        created by the authenticated actor in that farm are visible, including for owners;
+        another creator's conversations are never included. Ordered by updatedAt DESC,
+        id DESC. Summaries contain id, farmId, createdAt, updatedAt and a plain-text title,
+        never messages, tool results, sources or previews. A new title is derived locally
+        from the first persisted USER prompt, clipped to 120 Unicode code points; no LLM.
+        Untitled conversations display "Cuộc trò chuyện" (vi) or "Conversation" (en)
+        according to Accept-Language, without mining old messages or persisting the label.
+        Missing/invalid/unsupported languages default to en. FE selects its UI language by
+        explicitly sending Accept-Language; real stored titles are never translated,
+        including older titles that happen to equal either default label.
+        A manually renamed title is never overwritten by later messages. This read performs no
+        inference, quota admission, commercial capability check or mutation and remains
+        available after downgrade. GET by id retains current history/source authorization.
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/ConversationLanguage'
+        - $ref: './openapi-core-v1.yaml#/components/parameters/Page'
+        - $ref: './openapi-core-v1.yaml#/components/parameters/Size'
+      responses:
+        '200':
+          description: Paginated own conversation summaries.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConversationPageEnvelope'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    post:
+      tags: [Agent]
+      operationId: createAgentConversation
+      summary: Create a private conversation in the selected farm
+      description: The untitled conversation uses a localized display title; the stored title remains unset until a usable first prompt or manual rename.
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/ConversationLanguage'
+      responses:
+        '201':
+          description: Conversation created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConversationEnvelope'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /agent/conversations/{id}:
+    get:
+      tags: [Agent]
+      operationId: getAgentConversation
+      summary: Get own conversation and its latest 20 messages
+      description: Messages are returned oldest-first within the latest 20. Requires active farm membership and conversation ownership. Structured ADVICE snapshots share one current-source authorization transaction; if any protected source is no longer visible, the whole request returns 403 rather than returning or silently removing that snapshot. Legacy null-data advice keeps its existing behavior.
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/ConversationLanguage'
+        - $ref: '#/components/parameters/ConversationId'
+      responses:
+        '200':
+          description: Own conversation.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConversationEnvelope'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /agent/conversations/{id}/title:
+    patch:
+      tags: [Agent]
+      operationId: renameAgentConversation
+      summary: Rename own AI conversation in the selected farm
+      description: |
+        Requires active membership and creator ownership, including for owners.
+        Updates only title/updatedAt; returns metadata without loading protected messages.
+        No inference, quota admission or commercial capability check, including after downgrade.
+        Normalizes whitespace and removes control/format characters. Rejects blank titles,
+        over 120 Unicode code points or recognized credentials/payment details.
+        Last successful rename wins. Subsequent messages never replace the manual title.
+        Plain text only: clients must escape/render as text, never HTML.
+        Body limit 8192 bytes. Technical throttling 20/minute by IP and authenticated actor.
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/ConversationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title: {type: string, minLength: 1, maxLength: 120}
+            example: {title: 'Theo dõi đàn bò'}
+      responses:
+        '200':
+          description: Own conversation metadata with the saved title.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    properties:
+                      data: {$ref: '#/components/schemas/ConversationSummary'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '413': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /agent/conversations/{id}/messages:
+    get:
+      tags: [Agent]
+      operationId: listAgentConversationMessages
+      summary: Page through own historical messages in the selected farm
+      description: |
+        Page 0 contains the newest messages; each page is returned chronologically.
+        Selection is createdAt DESC, id DESC before reversing the bounded page, including timestamp ties.
+        Default size 20, maximum 100 (the conversation capacity). Existing GET conversation keeps its latest-20 window.
+        Requires current active farm membership and creator ownership; another creator or unknown conversation is 404.
+        Every returned protected READ/ADVICE snapshot is reauthorized against current sources, exactly as GET conversation;
+        one inaccessible source makes the whole requested page 403. Existing read-data minimization is retained.
+        No model invocation, quota admission, write-admission or commercial capability check; no mutation.
+        Pagination describes the current read snapshot, not an immutable cursor across concurrent new exchanges.
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/ConversationId'
+        - $ref: './openapi-core-v1.yaml#/components/parameters/Page'
+        - name: size
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        '200':
+          description: Bounded message page; an owned empty conversation returns an empty page.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MessagePageEnvelope'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+    post:
+      tags: [Agent]
+      operationId: sendAgentMessage
+      summary: Ask a read-only question and store successful or safe failure turns
+      description: |
+        Read allowlist covers cattle; feeding, care and vaccination schedules/records;
+        work and own notifications; health observations and preliminary image-analysis
+        history; and bounded farm reports, expenses, sale plans and sale transactions.
+        `barn.list` and `production_batch.list` return page 0, size 10 with real
+        pagination totals; their `.get` variants require an exact UUID. Barn data
+        includes id/name/capacity/status/occupancy; batch data includes id/name/
+        startDate/expectedEndDate/status. Free-text descriptions, notes, farmId and
+        audit fields are not exposed by these Agent catalog reads. Sources use BARN
+        or PRODUCTION_BATCH. These tools retain the domain's farm membership rules.
+        `herd.report` returns the current owner-only snapshot; `health.report` and
+        `feeding.report` are owner-only and require a date window of at most 366 days.
+        Agent report details and group lists are capped at 10 with truncation reported.
+        FCR READ and grounded ADVICE permit active farm owners/workers, require a
+        production-batch UUID and closed date-time period, and expose no financial values.
+        FCR export and feed completeness confirmation remain owner-only. Owner-only
+        reports and sales retain their domain authorization; worker expenses retain
+        assignment filtering. The server validates tool arguments, membership,
+        conversation ownership and resource scope. A provider/planner 503 stores
+        a generic FAILURE exchange when authorization and storage remain available;
+        it never stores the raw provider response. Tool errors do not append an
+        exchange. If storage fails, the 503 response does not claim persistence.
+        For follow-ups the model receives the
+        current question plus at most four clipped USER messages from the same owned
+        conversation, never raw tool results, credentials or data from another farm.
+        Prompts resembling credentials or payment details are rejected before the
+        provider call; matching older USER messages are omitted from follow-up context.
+        Lists return at most the first 10 projected rows; use the domain API for
+        further pages. READ, ADVICE, CLARIFICATION, UNSUPPORTED and FAILURE carry a kind;
+        Structured ADVICE has null toolName and AgentAdviceData with GENERATED or
+        FALLBACK content plus GENERAL, RECORDED or NO_DATA context. Legacy ADVICE
+        still has null data; CLARIFICATION, UNSUPPORTED and FAILURE are server-owned
+        with null toolName/data. Advice is reference only, not clinical diagnosis
+        or treatment; server warnings are mandatory. A scoped advice turn reads
+        one authorized adapter, at most 30 facts/10 sources, then makes at most two
+        internal calls (planner and generator) for one Agent quota unit. Generator
+        timeout, 429, non-STOP or unsafe output yields a saved safe FALLBACK without
+        automatic retry; planner faults still fail with 503. Authorization, not-found,
+        quota and DB faults never become successful fallback. Source visibility is
+        rechecked on save/replay/history; lost visibility returns 403. Replay returns
+        the exact saved snapshot with no provider call or extra quota. No streaming.
+        Idempotency-Key is required; reuse the same key and content on a lost response.
+        Pending work returns 409 AI_REQUEST_IN_PROGRESS with own operationId/deadline
+        and Retry-After. Never automatically replace a pending key with a new one.
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/ConversationId'
+        - $ref: './openapi-core-v1.yaml#/components/parameters/AiRequestKey'
+        - in: header
+          name: Accept-Language
+          required: false
+          description: 'Send vi or en (regional or weighted preferences supported, fallback en). Used for server-authored replies and for ADVICE unless overridden by requestBody.locale (which takes precedence for that ADVICE request and falls back deterministically to en for valid unsupported BCP-47 tags). Saved replay/history is not translated.'
+          schema: {type: string}
+          example: vi
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MessageRequest'}
+      responses:
+        '201':
+          description: Assistant reply.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MessageEnvelope'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: './openapi-core-v1.yaml#/components/responses/AiRequestConflict'}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/ProviderUnavailable'}
+  /agent/conversations/{conversationId}/action-drafts:
+    post:
+      tags: [Agent]
+      operationId: draftAgentAction
+      summary: Draft one authorized, source-backed action from natural language
+      description: |
+        Separate from the read-only messages route. The server validates original-text
+        evidence, farm scope and current business state for a fixed tool allowlist.
+        Scheduling and sale-plan tools require FARM_OWNER. Actual feeding, care and
+        vaccination records permit active farm members under the underlying service's
+        assignment rules. Exact dates, selected IDs, observed results, quantities
+        and doses cannot be invented by the model. A successful PROPOSAL is only
+        a preview: its creator must separately call /confirm and then /execute.
+        CLARIFICATION and UNSUPPORTED create no proposal. A provider 503 may store
+        a generic failure exchange if the database remains available.
+        APP_AGENT_ACTIONS_ENABLED=false by default. The external model never receives
+        farm records, credentials or conversation history from Core.
+        This inference route requires Idempotency-Key. Reuse the original key and
+        unchanged content on a lost response; do not automatically create a new key.
+        Pending returns 409 AI_REQUEST_IN_PROGRESS with own operationId/deadline
+        and Retry-After, not permission to create another draft. Persist proposalId for later
+        GET/confirm/execute; conversation messages do not embed the proposal.
+        Provider responses not ending in STOP fail closed with 503.
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/ActionConversationId'
+        - $ref: './openapi-core-v1.yaml#/components/parameters/AiRequestKey'
+        - $ref: '#/components/parameters/SystemReplyLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ActionDraftRequest'}
+            examples:
+              salePlanWithoutSelectedCattle:
+                summary: Sale-plan preview, without an invented revenue estimate
+                value:
+                  content: Lập kế hoạch xuất bán Đợt A ngày 2026-10-20 chưa chọn bò
+      responses:
+        '201':
+          description: Stored proposal or safe clarification/unsupported exchange.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ActionDraftEnvelope'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: './openapi-core-v1.yaml#/components/responses/AiRequestConflict'}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/ProviderUnavailable'}
+  /agent/conversations/{conversationId}/action-proposals:
+    post:
+      tags: [Agent]
+      operationId: createCareScheduleActionProposal
+      summary: Preview an owner-only care schedule action
+      description: |
+        Structured input only; no natural-language extraction or execution.
+        Rejects unknown properties. Disabled by default. The preview expires
+        10 minutes after creation according to PostgreSQL time.
+        No idempotency key is defined for proposal creation. A retry can create a
+        separate proposal; do not automatically retry this POST.
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/ActionConversationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CareScheduleProposalRequest'}
+      responses:
+        '201':
+          description: Proposal preview; executionStatus is NOT_EXECUTED.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProposalEnvelope'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /agent/action-proposals:
+    get:
+      tags: [Agent]
+      operationId: listActionProposals
+      summary: List own agent proposals in the selected farm, newest first
+      description: Disabled with APP_AGENT_ACTIONS_ENABLED=false (503). Lists proposals the caller created from their own conversations; MCP-origin proposals stay on the approval page. FIELD_WORKER callers see only care_record.create, feeding_log.create, vaccination_record.create and growth_record.create rows, matching the single-proposal role rules. status filters the projected lifecycle, so an overdue PENDING proposal matches EXPIRED, not PENDING.
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - {in: query, name: conversationId, schema: {type: string, format: uuid}}
+        - {in: query, name: status, schema: {type: string, enum: [PENDING, CONFIRMED_PENDING_EXECUTION, REJECTED, EXPIRED]}}
+        - {in: query, name: page, schema: {type: integer, minimum: 0, default: 0}}
+        - {in: query, name: size, schema: {type: integer, minimum: 1, maximum: 50, default: 20}}
+      responses:
+        '200':
+          description: One page of own proposals; each item reuses the single-proposal shape plus createdAt and decidedAt.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProposalPageEnvelope'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /agent/action-proposals/{proposalId}:
+    get:
+      tags: [Agent]
+      operationId: getActionProposal
+      summary: Read own proposal in the selected farm
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/ProposalId'
+      responses:
+        '200':
+          description: Current state; overdue PENDING confirmation or confirmed-but-unexecuted execution is projected as EXPIRED.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProposalEnvelope'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /agent/action-proposals/{proposalId}/confirm:
+    post:
+      tags: [Agent]
+      operationId: confirmActionProposal
+      summary: Confirm the preview without creating the business record
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/ProposalId'
+      responses:
+        '200':
+          description: CONFIRMED_PENDING_EXECUTION, still NOT_EXECUTED.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProposalEnvelope'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /agent/action-proposals/{proposalId}/reject:
+    post:
+      tags: [Agent]
+      operationId: rejectActionProposal
+      summary: Reject the preview
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/ProposalId'
+      responses:
+        '200':
+          description: REJECTED, still NOT_EXECUTED.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProposalEnvelope'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /agent/action-proposals/{proposalId}/execute:
+    post:
+      tags: [Agent]
+      operationId: executeCareScheduleActionProposal
+      summary: Execute a creator-confirmed action proposal once
+      description: |
+        The operationId retains its legacy name for generated-client compatibility;
+        execution now dispatches the stored allowlisted tool, not only care schedules.
+        This route defines no request body or client idempotency key; client-supplied
+        values are ignored. The server derives an idempotency
+        key from proposalId, rechecks ownership and the stored snapshot, then calls
+        matching business service transactionally. Repeating a successful call returns the same
+        resourceId and auditReference. An expired or unconfirmed proposal returns 409;
+        target/assignee changes can also reject execution. Action routes are disabled
+        by default.
+      parameters:
+        - $ref: '#/components/parameters/FarmContext'
+        - $ref: '#/components/parameters/ProposalId'
+      responses:
+        '200':
+          description: Execution succeeded or an earlier success was returned idempotently.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProposalEnvelope'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    SystemReplyLanguage:
+      name: Accept-Language
+      in: header
+      required: false
+      description: New server-authored system/draft copy and ADVICE default fallback support vi/en, regional and weighted preferences, with deterministic fallback en. An explicit validated requestBody.locale on POST /messages takes precedence for ADVICE on that request. Stored history and replay retain their original text.
+      schema: {type: string}
+      example: vi
+    ConversationLanguage:
+      name: Accept-Language
+      in: header
+      required: false
+      description: |
+        Localizes only the display fallback for an unset conversation title, never real titles
+        or message content. Supports vi and en, including regional tags such as vi-VN/en-US
+        and weighted language preferences. Missing/invalid/unsupported or wildcard-only
+        preferences default to en. FE should send its selected application language explicitly;
+        the browser/OS language may differ. Do not translate real titles or infer fallback status
+        by comparing a title with either display label.
+        Reading with a different language never changes stored title or updatedAt.
+      schema: {type: string}
+      example: en-US, en;q=0.9
+    FarmContext:
+      name: X-Farm-Id
+      in: header
+      required: true
+      schema: {type: string, format: uuid}
+    ConversationId:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    ActionConversationId:
+      name: conversationId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    ProposalId:
+      name: proposalId
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+  responses:
+    Error:
+      description: Unified API error; inspect code and message.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Envelope'}
+    ProviderUnavailable:
+      description: |
+        Sanitized upstream-provider unavailability (HTTP 503). Never exposes provider body, endpoint, key or exact quota.
+        Machine code is AI_PROVIDER_RATE_LIMITED (upstream 429 on final attempted route),
+        AI_PROVIDER_CIRCUIT_OPEN (local circuit open on final attempted route),
+        or SERVICE_UNAVAILABLE (timeout, 5xx, network, structured output or configuration failure).
+        Terminal replay keeps the stored failure outcome/code and never replays an old Retry-After deadline.
+      headers:
+        Retry-After:
+          required: false
+          description: Emitted only when a valid bounded upstream 429 hint or open circuit cooldown exists (1 to 300 seconds); omitted otherwise and never emitted on SERVICE_UNAVAILABLE or terminal replay.
+          schema: {type: integer, minimum: 1, maximum: 300}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Envelope'}
+  schemas:
+    Envelope:
+      type: object
+      required: [success, code, message, data]
+      properties:
+        success: {type: boolean}
+        code: {type: string}
+        message: {type: string}
+        data: {}
+    MessageRequest:
+      type: object
+      required: [content]
+      properties:
+        content: {type: string, minLength: 1, maxLength: 2000}
+        locale:
+          type: [string, 'null']
+          minLength: 1
+          maxLength: 64
+          description: Optional valid BCP-47 tag taking precedence over Accept-Language for ADVICE generation on this request; valid unsupported tags resolve deterministically to en. Malformed or oversized tags are rejected with 400.
+        includeActionSuggestion:
+          type: [boolean, 'null']
+          default: false
+          description: Optional opt-in to include a bounded read-to-action suggestion on an eligible READ reply, omitting any owner-only suggestion when the caller lacks permission. Replay preserves the captured request choice and filters by current permission.
+    ActionDraftRequest:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [content]
+          properties:
+            content: {type: string, minLength: 1, maxLength: 2000}
+        - type: object
+          additionalProperties: false
+          required: [sourceMessageId]
+          properties:
+            sourceMessageId:
+              type: string
+              format: uuid
+              description: UUID of the caller's persisted USER message in the target conversation to draft from.
+    SuggestedAction:
+      type: object
+      additionalProperties: false
+      required: [toolName, sourceMessageId]
+      properties:
+        toolName: {type: string}
+        sourceMessageId: {type: string, format: uuid}
+    ActionDraft:
+      type: object
+      required: [kind, message, proposal]
+      properties:
+        kind: {type: string, enum: [PROPOSAL, CLARIFICATION, UNSUPPORTED]}
+        message: {type: string}
+        proposal:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/Proposal'
+      description: proposal is non-null only for kind PROPOSAL.
+    ActionDraftEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/ActionDraft'}
+    CareScheduleProposalRequest:
+      type: object
+      additionalProperties: false
+      required: [taskContent, scheduledAt, priority, durationMinutes]
+      oneOf:
+        - required: [barnId]
+          properties:
+            barnId: {type: string, format: uuid}
+            cattleId: {type: 'null'}
+        - required: [cattleId]
+          properties:
+            cattleId: {type: string, format: uuid}
+            barnId: {type: 'null'}
+      properties:
+        barnId: {type: [string, 'null'], format: uuid}
+        cattleId: {type: [string, 'null'], format: uuid}
+        taskContent: {type: string, minLength: 1, maxLength: 2000}
+        scheduledAt: {type: string, example: '2026-09-27T09:00:00'}
+        priority: {type: string, enum: [LOW, NORMAL, HIGH, URGENT]}
+        assignedMembershipId: {type: [string, 'null'], format: uuid}
+        durationMinutes: {type: integer, minimum: 1, maximum: 1440}
+      description: scheduledAt must be in the future, as a business-local date/time without Z or offset (default zone Asia/Ho_Chi_Minh). Exactly one barnId/cattleId must be non-null. Explicit duration required; missing draft timing asks for clarification rather than guessing. Availability is checked again at confirm/execute. Old unexecuted proposals missing timing must be recreated; succeeded proposals replay the original result.
+    CareScheduleProposalChanges:
+      type: object
+      additionalProperties: false
+      required: [taskContent, scheduledAt, priority]
+      properties:
+        barnId: {type: [string, 'null'], format: uuid}
+        cattleId: {type: [string, 'null'], format: uuid}
+        taskContent: {type: string}
+        scheduledAt: {type: string, example: '2026-09-27T09:00:00'}
+        priority: {type: string, enum: [LOW, NORMAL, HIGH, URGENT]}
+        assignedMembershipId: {type: [string, 'null'], format: uuid}
+        durationMinutes: {type: [integer, 'null'], minimum: 1, maximum: 1440, description: Required for new proposals; optional only for readable legacy snapshots.}
+    WorkTaskProposalChanges:
+      type: object
+      additionalProperties: false
+      required: [title, scheduledAt, dueAt, priority, assignedMembershipId]
+      properties:
+        title: {type: string, minLength: 1, maxLength: 150}
+        description: {type: [string, 'null'], maxLength: 2000}
+        scheduledAt: {type: string, example: '2026-10-03T08:30:00'}
+        dueAt: {type: string, example: '2026-10-03T09:30:00'}
+        priority: {type: string, enum: [LOW, NORMAL, HIGH, URGENT]}
+        assignedMembershipId: {type: string, format: uuid}
+        busyUntil: {type: [string, 'null'], description: Exclusive planned end required for new proposals; independent of dueAt. Legacy snapshots may omit it.}
+    FeedingScheduleProposalChanges:
+      type: object
+      additionalProperties: false
+      required: [feedTypeId, plannedQuantity, scheduledTime, startDate, endDate, frequency]
+      properties:
+        barnId: {type: [string, 'null'], format: uuid, description: Mutually exclusive with productionBatchId.}
+        productionBatchId: {type: [string, 'null'], format: uuid, description: Mutually exclusive with barnId.}
+        feedTypeId: {type: string, format: uuid}
+        plannedQuantity: {type: number, exclusiveMinimum: 0}
+        scheduledTime: {type: string, example: '08:30'}
+        startDate: {type: string, format: date}
+        endDate: {type: string, format: date}
+        frequency: {type: string, enum: [ONCE, DAILY]}
+        assignedMembershipId: {type: [string, 'null'], format: uuid}
+        durationMinutes: {type: [integer, 'null'], minimum: 1, maximum: 1440, description: Required and user-grounded for new proposals; optional only for legacy snapshots.}
+    VaccinationScheduleProposalChanges:
+      type: object
+      additionalProperties: false
+      required: [targetScope, cattleIds, vaccineName, preventedDisease, plannedDosage, scheduledDate]
+      properties:
+        targetScope: {type: string, enum: [CATTLE]}
+        cattleIds:
+          type: array
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+          items: {type: string, format: uuid}
+        vaccineName: {type: string, minLength: 1, maxLength: 150}
+        preventedDisease: {type: string, minLength: 1, maxLength: 200}
+        plannedDosage: {type: string, minLength: 1, maxLength: 500}
+        scheduledDate: {type: string, format: date}
+        scheduledTime: {type: [string, 'null'], description: Explicit user-grounded clock required for new proposals; never infer midnight from the date.}
+        durationMinutes: {type: [integer, 'null'], minimum: 1, maximum: 1440}
+        barnId: {type: [string, 'null'], format: uuid}
+        assignedMembershipId: {type: [string, 'null'], format: uuid}
+        status: {type: [string, 'null'], enum: [PLANNED, null]}
+    SalePlanProposalChanges:
+      type: object
+      additionalProperties: false
+      required: [name, expectedSaleDate, items]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 150}
+        expectedSaleDate: {type: string, format: date}
+        selectionCriteria: {type: [string, 'null'], maxLength: 2000}
+        note: {type: [string, 'null'], maxLength: 2000}
+        items:
+          type: array
+          maxItems: 20
+          description: Only explicit cattle IDs; an empty list requires explicit user intent.
+          items:
+            type: object
+            additionalProperties: false
+            required: [cattleId, preparationStatus]
+            properties:
+              cattleId: {type: string, format: uuid}
+              expectedWeightKg: {type: [number, 'null'], exclusiveMinimum: 0}
+              expectedPricePerKg: {type: [number, 'null'], minimum: 0}
+              preparationStatus: {type: string, enum: [PLANNED, READY]}
+              note: {type: [string, 'null'], maxLength: 2000}
+    CareRecordProposalChanges:
+      type: object
+      additionalProperties: false
+      required: [performedAt, content, result]
+      properties:
+        barnId: {type: [string, 'null'], format: uuid}
+        cattleId: {type: [string, 'null'], format: uuid}
+        scheduleId: {type: [string, 'null'], format: uuid}
+        performedAt: {type: string, description: Absolute past local date-time.}
+        content: {type: string, minLength: 1, maxLength: 2000}
+        result: {type: string, minLength: 1, maxLength: 2000}
+        note: {type: [string, 'null'], maxLength: 2000}
+      description: Exactly one of barnId/cattleId; a scheduled result must still match the active assignment at confirm and execute.
+    FeedingLogProposalChanges:
+      type: object
+      additionalProperties: false
+      required: [feedTypeId, actualQuantity, fedAt]
+      properties:
+        barnId: {type: [string, 'null'], format: uuid}
+        productionBatchId: {type: [string, 'null'], format: uuid}
+        feedTypeId: {type: string, format: uuid}
+        scheduleId: {type: [string, 'null'], format: uuid}
+        occurrenceAt: {type: [string, 'null'], description: Required with scheduleId.}
+        actualQuantity: {type: number, exclusiveMinimum: 0}
+        fedAt: {type: string, description: Absolute past local date-time.}
+        note: {type: [string, 'null'], maxLength: 2000}
+      description: Exactly one of barnId/productionBatchId; scheduleId and occurrenceAt appear together.
+    VaccinationRecordProposalChanges:
+      type: object
+      additionalProperties: false
+      required: [cattleId, vaccineName, dosage, vaccinatedAt]
+      properties:
+        cattleId: {type: string, format: uuid}
+        scheduleId: {type: [string, 'null'], format: uuid}
+        targetId: {type: [string, 'null'], format: uuid}
+        vaccineName: {type: string, minLength: 1, maxLength: 150}
+        dosage: {type: string, minLength: 1, maxLength: 500}
+        vaccinatedAt: {type: string, description: Absolute past local date-time.}
+        vaccineLot: {type: [string, 'null'], maxLength: 200}
+        reaction: {type: [string, 'null'], maxLength: 2000}
+        note: {type: [string, 'null'], maxLength: 2000}
+      description: Schedule and target IDs appear together; the vaccine and dose must be supplied by the user.
+    GrowthRecordProposalChanges:
+      type: object
+      additionalProperties: false
+      required: [cattleId, cattleCode, measuredAt, weightKg, note]
+      properties:
+        cattleId: {type: string, format: uuid}
+        cattleCode: {type: string, minLength: 1, maxLength: 80}
+        measuredAt: {type: string, description: Past or present local business timestamp; not before intake.}
+        weightKg: {type: number, exclusiveMinimum: 0, maximum: 999999999.999, multipleOf: 0.001}
+        note: {type: [string, 'null'], maxLength: 1000}
+      description: SELF only, Owner or Worker. The cattle code is server-owned preview data, not writable input. ADG is not frozen in the preview.
+    CattleMovementProposalChanges:
+      type: object
+      additionalProperties: false
+      required: [cattleId, cattleCode, fromBarnId, toBarnId, movedAt, reason]
+      properties:
+        cattleId: {type: string, format: uuid}
+        cattleCode: {type: string, minLength: 1, maxLength: 80}
+        fromBarnId: {type: [string, 'null'], format: uuid}
+        toBarnId: {type: string, format: uuid}
+        movedAt: {type: string, description: Past or present local business timestamp; not before intake or last movement.}
+        reason: {type: string, minLength: 1, maxLength: 1000}
+      description: SELF only, Owner. fromBarnId is immutable server preview data, not writable input. Changed movement history (including A-to-B-to-A) requires a new proposal.
+    Proposal:
+      type: object
+      required: [proposalId, conversationId, farmId, toolName, targetResource,
+                 proposedChanges, confirmationStatus, executionStatus, expiresAt, auditReference]
+      properties:
+        proposalId: {type: string, format: uuid}
+        conversationId: {type: string, format: uuid}
+        farmId: {type: string, format: uuid}
+        toolName: {type: string, enum: [care_schedule.create, work_task.create, feeding_schedule.create, vaccination_schedule.create, sale_plan.create, care_record.create, feeding_log.create, vaccination_record.create, growth_record.create, cattle_movement.create]}
+        targetResource:
+          type: object
+          required: [kind, id]
+          properties:
+            kind: {type: string, enum: [BARN, CATTLE, FARM, PRODUCTION_BATCH]}
+            id: {type: string, format: uuid}
+        proposedChanges:
+          oneOf:
+            - $ref: '#/components/schemas/CareScheduleProposalChanges'
+            - $ref: '#/components/schemas/WorkTaskProposalChanges'
+            - $ref: '#/components/schemas/FeedingScheduleProposalChanges'
+            - $ref: '#/components/schemas/VaccinationScheduleProposalChanges'
+            - $ref: '#/components/schemas/SalePlanProposalChanges'
+            - $ref: '#/components/schemas/CareRecordProposalChanges'
+            - $ref: '#/components/schemas/FeedingLogProposalChanges'
+            - $ref: '#/components/schemas/VaccinationRecordProposalChanges'
+            - $ref: '#/components/schemas/GrowthRecordProposalChanges'
+            - $ref: '#/components/schemas/CattleMovementProposalChanges'
+          description: care_schedule.create retains legacy JSON; feeding targets BARN or PRODUCTION_BATCH; vaccination and sale plans target FARM. Sale plans do not create sales or payments; missing weight or price means revenue cannot be estimated.
+        confirmationStatus:
+          type: string
+          enum: [PENDING, CONFIRMED_PENDING_EXECUTION, REJECTED, EXPIRED]
+        executionStatus: {type: string, enum: [NOT_EXECUTED, SUCCEEDED, EXPIRED]}
+        expiresAt: {type: string, format: date-time}
+        auditReference: {type: string, format: uuid}
+        executionResult:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/ExecutionResult'
+    ExecutionResult:
+      type: object
+      required: [resourceType, resourceId, executedAt]
+      properties:
+        resourceType: {type: string, enum: [CARE_SCHEDULE, WORK_TASK, FEEDING_SCHEDULE, VACCINATION_SCHEDULE, SALE_PLAN, CARE_RECORD, FEEDING_LOG, VACCINATION_RECORD, GROWTH_RECORD, CATTLE_MOVEMENT]}
+        resourceId: {type: string, format: uuid}
+        executedAt: {type: string, format: date-time}
+    ProposalEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/Proposal'}
+    Message:
+      type: object
+      required: [id, role, content, createdAt]
+      allOf:
+        - if:
+            required: [kind]
+            properties:
+              kind: {const: ADVICE}
+          then:
+            properties:
+              toolName: {type: 'null'}
+              data:
+                oneOf:
+                  - type: 'null'
+                  - $ref: '#/components/schemas/AgentAdviceData'
+      properties:
+        id: {type: string, format: uuid}
+        role: {type: string, enum: [USER, ASSISTANT]}
+        content: {type: string}
+        toolName: {type: [string, 'null']}
+        data:
+          description: READ keeps its tool-specific result; legacy ADVICE has null data. Structured ADVICE uses AgentAdviceData. Snapshot is historical, not a refreshed read; source visibility is rechecked on replay/history.
+        kind:
+          type: [string, 'null']
+          enum: [READ, ADVICE, CLARIFICATION, UNSUPPORTED, FAILURE, null]
+          description: Null on legacy messages; FAILURE is server-owned and cannot be selected by the model.
+        sources:
+          type: [array, 'null']
+          maxItems: 10
+          description: Null on legacy and FAILURE messages; empty or bounded source references on other new turns.
+          items: {$ref: '#/components/schemas/AgentSourceRef'}
+        suggestedAction:
+          $ref: '#/components/schemas/SuggestedAction'
+          description: Present only on eligible READ assistant replies when includeActionSuggestion=true was requested and the caller currently holds permission for the suggested tool; omitted otherwise.
+        answered:
+          type: boolean
+          description: >-
+            True on a READ reply whose content answers the user's question in their words, written by the model from
+            the returned data's values only (each value placed by the server from the data, no digit of the model's own);
+            show it above the data. Omitted when content is the server's generic summary.
+        createdAt: {type: string, format: date-time}
+    AgentAdviceFact:
+      type: object
+      additionalProperties: false
+      required: [id, field, label, value, unit, source]
+      properties:
+        id: {type: string, pattern: '^F([1-9]|[12][0-9]|30)$'}
+        field: {type: string, maxLength: 80}
+        label: {type: string, minLength: 1, maxLength: 80}
+        value:
+          type: [string, number, boolean, 'null']
+          maxLength: 160
+          description: Scalar only; numeric values must be finite. No nested business DTO or free text.
+        unit: {type: [string, 'null'], maxLength: 20}
+        source:
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/AgentSourceRef'
+    AgentAdviceData:
+      type: object
+      additionalProperties: false
+      required: [generation, contextStatus, contextTool, locale, groundedAt, facts, truncated, limitations]
+      description: Server-owned snapshot; content includes mandatory warnings within 2000 characters. Stored data is bounded to 30000 UTF-8 bytes. Generated or fallback consumes one Agent unit, at most two provider calls; replay consumes neither.
+      examples:
+        - generation: GENERATED
+          contextStatus: RECORDED
+          contextTool: barn.get
+          locale: vi
+          groundedAt: '2026-10-05T12:00:00Z'
+          facts:
+            - id: F1
+              field: occupancy
+              label: Occupancy
+              value: 12
+              unit: null
+              source: {resourceType: BARN, resourceId: '00000000-0000-0000-0000-00000000000a'}
+          truncated: false
+          limitations: [REFERENCE_ONLY, USER_INPUT_UNVERIFIED]
+        - generation: GENERATED
+          contextStatus: GENERAL
+          contextTool: null
+          locale: en
+          groundedAt: null
+          facts: []
+          truncated: false
+          limitations: [REFERENCE_ONLY, USER_INPUT_UNVERIFIED]
+        - generation: FALLBACK
+          contextStatus: NO_DATA
+          contextTool: care.record.list
+          locale: vi
+          groundedAt: '2026-10-05T12:00:00Z'
+          facts: []
+          truncated: false
+          limitations: [REFERENCE_ONLY, USER_INPUT_UNVERIFIED, NO_RECORDED_DATA, GENERATION_UNAVAILABLE]
+      properties:
+        generation: {type: string, enum: [GENERATED, FALLBACK]}
+        contextStatus: {type: string, enum: [GENERAL, RECORDED, NO_DATA]}
+        contextTool: {type: [string, 'null']}
+        locale: {type: string, enum: [vi, en]}
+        groundedAt: {type: [string, 'null'], format: date-time}
+        facts:
+          type: array
+          maxItems: 30
+          items: {$ref: '#/components/schemas/AgentAdviceFact'}
+        truncated: {type: boolean}
+        limitations:
+          type: array
+          maxItems: 10
+          uniqueItems: true
+          items:
+            type: string
+            enum: [REFERENCE_ONLY, USER_INPUT_UNVERIFIED, DATA_TRUNCATED, NO_RECORDED_DATA, GENERATION_UNAVAILABLE, VISION_PRELIMINARY, CONFIDENCE_NOT_CLINICAL, VISION_NEEDS_REVIEW, VISION_NOT_ASSESSED]
+    AgentSourceRef:
+      type: object
+      required: [resourceType, resourceId]
+      properties:
+        resourceType: {type: string, pattern: '^[A-Z_]{1,40}$'}
+        resourceId: {type: string, format: uuid}
+    ConversationSummary:
+      type: object
+      additionalProperties: false
+      required: [id, farmId, createdAt, updatedAt, title]
+      properties:
+        id: {type: string, format: uuid}
+        farmId: {type: string, format: uuid}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+        title: {type: string, minLength: 1, maxLength: 120}
+    ConversationPage:
+      type: object
+      required: [items, page]
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items: {$ref: '#/components/schemas/ConversationSummary'}
+        page: {$ref: './openapi-core-v1.yaml#/components/schemas/PageMetadata'}
+    ConversationPageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/ConversationPage'}
+    Conversation:
+      type: object
+      required: [id, farmId, createdAt, updatedAt, messages, title]
+      properties:
+        id: {type: string, format: uuid}
+        farmId: {type: string, format: uuid}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+        title: {type: string, minLength: 1, maxLength: 120}
+        messages:
+          type: array
+          maxItems: 20
+          items: {$ref: '#/components/schemas/Message'}
+    ConversationEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/Conversation'}
+    PageMetadata:
+      type: object
+      required: [page, size, totalElements, totalPages]
+      properties:
+        page: {type: integer}
+        size: {type: integer}
+        totalElements: {type: integer, format: int64}
+        totalPages: {type: integer, format: int64}
+    ProposalSummary:
+      type: object
+      required: [proposal, createdAt, decidedAt]
+      properties:
+        proposal: {$ref: '#/components/schemas/Proposal'}
+        createdAt: {type: string, format: date-time}
+        decidedAt: {type: [string, 'null'], format: date-time, description: Set when the caller confirmed, rejected or the proposal was marked expired.}
+    ProposalPageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [items, page]
+              properties:
+                items: {type: array, items: {$ref: '#/components/schemas/ProposalSummary'}}
+                page: {$ref: '#/components/schemas/PageMetadata'}
+    MessagePageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data:
+              type: object
+              required: [items, page]
+              properties:
+                items:
+                  type: array
+                  maxItems: 100
+                  items: {$ref: '#/components/schemas/Message'}
+                page: {$ref: '#/components/schemas/PageMetadata'}
+    MessageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          properties:
+            data: {$ref: '#/components/schemas/Message'}

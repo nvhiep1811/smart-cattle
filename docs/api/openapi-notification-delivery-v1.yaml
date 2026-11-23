@@ -1,0 +1,246 @@
+openapi: 3.1.0
+info:
+  title: SmartCattle Notification Installations and Navigation
+  version: 0.1.0
+  description: |
+    Development contract. Registration is disabled by default and does not enable
+    delivery. Application JWT only; no farm selector or verified email is required.
+    Browser and OAuth/MCP sessions cannot register installations. Never log push
+    tokens or installation secrets. HTTPS is required outside local development.
+servers:
+  - url: http://localhost:8080/api/v1
+security:
+  - bearerAuth: []
+paths:
+  /notifications/events/{id}/destination:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+    get:
+      operationId: resolveNotificationEventDestination
+      summary: Resolve a canonical event to safe navigation hints
+      description: |
+        Use data.eventId from the generic push payload, not an optional inbox ID.
+        No X-Farm-Id is needed: the server derives the farm from the currently owned
+        event. Application JWT, current account/membership/farm, original login
+        cutoff, occurrence expiry and producer-owned resource authority are checked.
+        The farm then account are locked in the existing revocation order and checks
+        are repeated after waiting. A pre-revocation event does not revive after
+        signing in again. Missing, foreign, expired and no-longer-authorized events
+        all return 404 without routing metadata. New events after farm signout still
+        require a login generation strictly newer than that farm's cutoff.
+        Returns only an allowlisted destination kind, event, farm and resource IDs;
+        never a caller-controlled URL, private description or bearer link. The FE
+        selects the farm and loads the actual resource through its independently
+        authorized API. A resolved hint is not a read receipt or future access grant.
+        This read operation does not enable PUSH and is independent of registry's flag.
+      responses:
+        '200':
+          description: Current recipient's safe navigation hints
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, message, data]
+                properties:
+                  code: {type: string, const: SUCCESS}
+                  message: {type: string}
+                  data: {$ref: '#/components/schemas/Destination'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+  /notification-installations/{id}:
+    parameters:
+      - $ref: '#/components/parameters/InstallationId'
+    put:
+      operationId: registerNotificationInstallation
+      summary: Register, refresh or securely rebind an installation
+      description: |
+        Persist a random installation UUID locally before the first request. Initial
+        expectedGeneration is 0 and installationSecret is omitted. Every subsequent
+        mutation needs the exact generation and current installation secret. A new
+        account may rebind only with that existing secret; token possession alone
+        cannot claim another installation. Project/environment must match operator
+        configuration; platform cannot change. Each success increments generation
+        and returns a newly rotated secret exactly once, with no replay cache.
+        Token collision or stale generation/secret returns generic 409. A token's
+        opaque format and claimed project ID are not device/project attestation.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Register'}
+      responses:
+        '200': {$ref: '#/components/responses/Registered'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    get:
+      operationId: getNotificationInstallation
+      summary: Read safe metadata of an installation owned by the current account
+      description: No token, ciphertext, fingerprint, secret or secret hash is returned.
+      responses:
+        '200': {$ref: '#/components/responses/Installation'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    delete:
+      operationId: revokeNotificationInstallation
+      summary: Revoke the current account's exact installation generation
+      description: |
+        Send the JSON body even for DELETE. Revocation removes stored destination
+        material, increments generation and fences older requests. Unrelated account
+        bindings are not revoked. Re-registering this ID requires its current secret
+        and generation. Stale requests do not revoke a newer binding.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Revoke'}
+      responses:
+        '200': {$ref: '#/components/responses/Installation'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /notification-installations/{id}/secret-rotations:
+    parameters:
+      - $ref: '#/components/parameters/InstallationId'
+    post:
+      operationId: rotateNotificationInstallationSecret
+      summary: Recover from a lost registration response using the current account
+      description: |
+        Only the currently bound account, with a current application JWT, can rotate.
+        Read safe metadata for the current generation, then request a new secret.
+        This never reveals an old secret. A former owner cannot recover a binding
+        after it has transferred to another account. Concurrent/stale requests fail
+        with 409. Persist the new generation and secret in platform-secure storage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Rotate'}
+      responses:
+        '200': {$ref: '#/components/responses/Registered'}
+        '400': {$ref: '#/components/responses/Invalid'}
+        '401': {$ref: '#/components/responses/Unauthenticated'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  parameters:
+    EventId: {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+    InstallationId: {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+  schemas:
+    Destination:
+      type: object
+      required: [eventId, farmId, destination, resourceId]
+      properties:
+        eventId: {type: string, format: uuid}
+        farmId: {type: string, format: uuid}
+        destination:
+          type: string
+          enum: [WORK_TASK, HEALTH_RECORD, SUPPORT_TICKET, FIELD_REQUEST, DELEGATED_PROPOSAL, VACCINATION_SESSION, CARE_SCHEDULE, FEEDING_SCHEDULE, VACCINATION_SCHEDULE, STOCK_ITEM]
+        resourceId: {type: string, format: uuid}
+    Register:
+      type: object
+      required: [projectId, environment, platform, locale, pushToken, expectedGeneration]
+      properties:
+        projectId: {type: string, format: uuid}
+        environment: {type: string, pattern: '^[a-z][a-z0-9-]{0,31}$'}
+        platform: {type: string, enum: [ANDROID, IOS]}
+        locale: {type: string, enum: [vi, en]}
+        pushToken: {type: string, minLength: 1, maxLength: 220, writeOnly: true}
+        expectedGeneration: {type: integer, format: int64, minimum: 0}
+        installationSecret: {type: string, pattern: '^[A-Za-z0-9_-]{43}$', writeOnly: true}
+    Revoke:
+      type: object
+      required: [expectedGeneration, installationSecret]
+      properties:
+        expectedGeneration: {type: integer, format: int64, minimum: 1}
+        installationSecret: {type: string, pattern: '^[A-Za-z0-9_-]{43}$', writeOnly: true}
+    Rotate:
+      type: object
+      required: [expectedGeneration]
+      properties:
+        expectedGeneration: {type: integer, format: int64, minimum: 1}
+    Registered:
+      type: object
+      required: [id, generation, installationSecret]
+      properties:
+        id: {type: string, format: uuid}
+        generation: {type: integer, format: int64, minimum: 1}
+        installationSecret: {type: string, pattern: '^[A-Za-z0-9_-]{43}$', readOnly: true}
+    Installation:
+      type: object
+      required: [id, generation, projectId, environment, platform, locale, state, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        generation: {type: integer, format: int64, minimum: 1}
+        projectId: {type: string, format: uuid}
+        environment: {type: string}
+        platform: {type: string, enum: [ANDROID, IOS]}
+        locale: {type: string, enum: [vi, en]}
+        state: {type: string, enum: [ACTIVE, REVOKED, DISABLED]}
+        updatedAt: {type: string, format: date-time}
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code: {type: string}
+        message: {type: string}
+        data: {}
+  responses:
+    Registered:
+      description: Current generation and newly issued one-time installation secret
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [code, message, data]
+            properties:
+              code: {type: string, const: SUCCESS}
+              message: {type: string}
+              data: {$ref: '#/components/schemas/Registered'}
+    Installation:
+      description: Safe installation metadata, without destination credentials
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [code, message, data]
+            properties:
+              code: {type: string, const: SUCCESS}
+              message: {type: string}
+              data: {$ref: '#/components/schemas/Installation'}
+    Invalid:
+      description: INVALID_INPUT; unsupported/mismatched project, environment, platform, locale or token
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+    Unauthenticated:
+      description: UNAUTHORIZED; missing, revoked or non-application authentication
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+    NotFound:
+      description: RESOURCE_NOT_FOUND; missing resource or not currently authorized for this account
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+    Conflict:
+      description: CONFLICT; stale generation, wrong installation secret, token collision or immutable binding mismatch
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+    TooLarge:
+      description: REQUEST_TOO_LARGE; request body exceeds 16 KiB
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+    Throttled:
+      description: TOO_MANY_REQUESTS; IP and authenticated-account sliding windows
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}
+    Unavailable:
+      description: SERVICE_UNAVAILABLE; registry disabled or supporting service unavailable
+      content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}

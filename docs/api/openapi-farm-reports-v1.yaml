@@ -1,0 +1,468 @@
+openapi: 3.1.0
+info:
+  title: SmartCattle farm reports
+  version: 3A.4
+  description: Owner-only reports for farm business data.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+paths:
+  /reports/feeding:
+    get:
+      operationId: getFeedingReport
+      tags: [Reports]
+      description: >-
+        Available to the selected farm owner only. Includes only active actual feed logs and uses each
+        log's recorded unit, quantity, converted quantity, unit price, and cost snapshot. The current
+        feed type name is display-only and current catalog prices/conversions are not used to rewrite
+        history. Groups are keyed by feedTypeId and the unit stored on each log. Unknown kg conversions
+        remain explicit through knownQuantityKg and converted/unconverted log counts. The interval is
+        inclusive from and exclusive to.
+      parameters:
+        - in: header
+          name: X-Farm-Id
+          required: true
+          schema: {type: string, format: uuid}
+        - in: query
+          name: from
+          required: true
+          description: Inclusive local business date; period is limited to 366 days.
+          schema: {type: string, format: date}
+        - in: query
+          name: to
+          required: true
+          description: Exclusive local business date.
+          schema: {type: string, format: date}
+        - in: query
+          name: page
+          schema: {type: integer, minimum: 0, default: 0}
+        - in: query
+          name: size
+          schema: {type: integer, minimum: 1, maximum: 50, default: 20}
+      responses:
+        '200':
+          description: Aggregated active feed logs and one page of actual log details.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, code, message, data]
+                properties:
+                  success: {type: boolean, const: true}
+                  code: {type: string}
+                  message: {type: string}
+                  data: {$ref: '#/components/schemas/FeedingReport'}
+        default:
+          description: '400 invalid period/query/page or too many groups; 401 unauthenticated; 403 farm/role denied.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, code, message, data]
+                properties:
+                  success: {type: boolean, const: false}
+                  code: {type: string}
+                  message: {type: string}
+                  data: {type: 'null'}
+  /reports/health:
+    get:
+      operationId: getHealthReport
+      tags: [Reports]
+      description: >-
+        Available to the selected farm owner only. Returns only recorded health observations and
+        event counts; it does not infer a diagnosis, disease, severity, urgency, or treatment advice.
+        Observation rows are filtered by observedAt, treatment counts by startedAt, and vaccination
+        counts by vaccinatedAt. The interval is inclusive from and exclusive to.
+      parameters:
+        - in: header
+          name: X-Farm-Id
+          required: true
+          schema: {type: string, format: uuid}
+        - in: query
+          name: from
+          required: true
+          description: Inclusive local business date; period is limited to 366 days.
+          schema: {type: string, format: date}
+        - in: query
+          name: to
+          required: true
+          description: Exclusive local business date.
+          schema: {type: string, format: date}
+        - in: query
+          name: page
+          schema: {type: integer, minimum: 0, default: 0}
+        - in: query
+          name: size
+          schema: {type: integer, minimum: 1, maximum: 50, default: 20}
+      responses:
+        '200':
+          description: Recorded observations and independently counted treatment/vaccination events.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, code, message, data]
+                properties:
+                  success: {type: boolean, const: true}
+                  code: {type: string}
+                  message: {type: string}
+                  data: {$ref: '#/components/schemas/HealthReport'}
+        default:
+          description: '400 invalid period/query/page; 401 unauthenticated; 403 farm/role denied.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, code, message, data]
+                properties:
+                  success: {type: boolean, const: false}
+                  code: {type: string}
+                  message: {type: string}
+                  data: {type: 'null'}
+  /reports/herd:
+    get:
+      operationId: getHerdReport
+      tags: [Reports]
+      description: >-
+        Available to the selected farm owner only; workers and platform administrators are denied.
+        Returns a current snapshot, not historical reconstruction. Excludes soft-deleted cattle;
+        lifecycle totals cover ACTIVE, SOLD, and EXITED cattle. Barn and production-batch groups
+        include only ACTIVE cattle. Unassigned groups use id=null and unassigned=true; the backend
+        does not supply a localized label. A generatedAt timestamp identifies the database snapshot.
+        This operation does not accept query parameters.
+      parameters:
+        - in: header
+          name: X-Farm-Id
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Current herd snapshot with reconciled lifecycle totals and active-location groups.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, code, message, data]
+                properties:
+                  success: {type: boolean, const: true}
+                  code: {type: string}
+                  message: {type: string}
+                  data: {$ref: '#/components/schemas/HerdReport'}
+        default:
+          description: '400 invalid input or excessive groups; 401 unauthenticated; 403 farm/role denied.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, code, message, data]
+                properties:
+                  success: {type: boolean, const: false}
+                  code: {type: string}
+                  message: {type: string}
+                  data: {type: 'null'}
+  /production-batches/{batchId}/fattening:
+    get:
+      operationId: getBatchFatteningSummary
+      tags: [Reports]
+      summary: Owner-only composite production-batch fattening summary
+      description: >-
+        Available to the selected farm owner only. Aggregates herd scope, operational FCR,
+        feeding consumption/cost, active health observations & treatments (attributed strictly
+        by batch membership at the exact event timestamp), and scoped financial summary over a
+        closed historical datetime window [from, to) of at most 366 days. Because the financial
+        ledger is day-scoped, financial metrics use [financialFromDate, financialToDate) where
+        financialFromDate = from.toLocalDate() and financialToDate = to.toLocalDate() when to is
+        midnight (00:00:00), or to.toLocalDate().plusDays(1) when to has a non-midnight time.
+        Experimental healthIndex scores are always excluded (experimentalHealthIndexExcluded = true)
+        and identified financial figures are NOT complete profit. Actor-scoped @RateLimit applies.
+      parameters:
+        - in: header
+          name: X-Farm-Id
+          required: true
+          schema: {type: string, format: uuid}
+        - in: path
+          name: batchId
+          required: true
+          schema: {type: string, format: uuid}
+        - in: query
+          name: from
+          required: true
+          description: Inclusive local business datetime (yyyy-MM-ddTHH:mm:ss).
+          schema: {type: string, format: date-time}
+        - in: query
+          name: to
+          required: true
+          description: Exclusive local business datetime (yyyy-MM-ddTHH:mm:ss); must not exceed current business clock.
+          schema: {type: string, format: date-time}
+      responses:
+        '200':
+          description: Composite batch fattening summary.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, code, message, data]
+                properties:
+                  success: {type: boolean, const: true}
+                  code: {type: string}
+                  message: {type: string}
+                  data: {$ref: '#/components/schemas/FatteningSummary'}
+        default:
+          description: '400 invalid datetime window or header; 401 unauthenticated; 403 owner access denied; 404 batch missing or outside farm.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, code, message, data]
+                properties:
+                  success: {type: boolean, const: false}
+                  code: {type: string}
+                  message: {type: string}
+                  data: {type: 'null'}
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  schemas:
+    FeedingReport:
+      type: object
+      required: [farmId, from, to, activeLogCount, totalCost, byFeedType, logs]
+      properties:
+        farmId: {type: string, format: uuid}
+        from: {type: string, format: date}
+        to: {type: string, format: date}
+        activeLogCount: {type: integer, format: int64, minimum: 0}
+        totalCost: {type: number, minimum: 0, description: Sum of snapshotted costAmount from active logs.}
+        byFeedType:
+          type: array
+          maxItems: 1000
+          items: {$ref: '#/components/schemas/FeedTypeTotal'}
+        logs:
+          type: object
+          required: [items, page]
+          properties:
+            items:
+              type: array
+              items: {$ref: '#/components/schemas/FeedLogRow'}
+            page:
+              type: object
+              required: [page, size, totalElements, totalPages]
+              properties:
+                page: {type: integer, minimum: 0}
+                size: {type: integer, minimum: 1, maximum: 50}
+                totalElements: {type: integer, format: int64, minimum: 0}
+                totalPages: {type: integer, format: int64, minimum: 0}
+    FeedTypeTotal:
+      type: object
+      required: [feedTypeId, currentName, unit, totalQuantity, knownQuantityKg, convertedLogCount, unconvertedLogCount, totalCost]
+      properties:
+        feedTypeId: {type: string, format: uuid}
+        currentName: {type: string, description: Current label only; not a historical name snapshot.}
+        unit: {type: string, description: Unit recorded on each log; distinct units form separate groups.}
+        totalQuantity: {type: number, minimum: 0}
+        knownQuantityKg: {type: number, minimum: 0, description: Sum of quantityKg for converted logs only.}
+        convertedLogCount: {type: integer, format: int64, minimum: 0}
+        unconvertedLogCount: {type: integer, format: int64, minimum: 0}
+        totalCost: {type: number, minimum: 0, description: Sum of snapshotted costAmount; not recalculated from catalog prices.}
+    FeedLogRow:
+      type: object
+      required: [id, feedTypeId, unit, fedAt, quantity, quantityKg, unitPrice, costAmount, barnId, productionBatchId, note]
+      properties:
+        id: {type: string, format: uuid}
+        feedTypeId: {type: string, format: uuid}
+        unit: {type: string}
+        fedAt: {type: string, description: Local business datetime without offset; ISO yyyy-MM-ddTHH:mm:ss.}
+        quantity: {type: number, exclusiveMinimum: 0}
+        quantityKg: {type: [number, 'null'], description: Null when no kg conversion was known for the log.}
+        unitPrice: {type: number, minimum: 0, description: Unit price snapshot from the log.}
+        costAmount: {type: number, minimum: 0, description: Cost snapshot from the log.}
+        barnId: {type: [string, 'null'], format: uuid}
+        productionBatchId: {type: [string, 'null'], format: uuid}
+        note: {type: [string, 'null']}
+    HealthReport:
+      type: object
+      required: [farmId, from, to, observationCount, bySeverity, treatmentCount, vaccinationCount, observations]
+      properties:
+        farmId: {type: string, format: uuid}
+        from: {type: string, format: date}
+        to: {type: string, format: date}
+        observationCount: {type: integer, format: int64, minimum: 0}
+        bySeverity:
+          type: array
+          items: {$ref: '#/components/schemas/SeverityCount'}
+          minItems: 3
+          maxItems: 3
+        treatmentCount: {type: integer, format: int64, minimum: 0, description: Treatment events selected by startedAt; not merged with observation rows.}
+        vaccinationCount: {type: integer, format: int64, minimum: 0, description: Vaccination events selected by vaccinatedAt; not merged with observation rows.}
+        observations:
+          type: object
+          required: [items, page]
+          properties:
+            items:
+              type: array
+              items: {$ref: '#/components/schemas/HealthObservation'}
+            page:
+              type: object
+              required: [page, size, totalElements, totalPages]
+              properties:
+                page: {type: integer, minimum: 0}
+                size: {type: integer, minimum: 1, maximum: 50}
+                totalElements: {type: integer, format: int64, minimum: 0}
+                totalPages: {type: integer, format: int64, minimum: 0}
+    SeverityCount:
+      type: object
+      required: [severity, count]
+      properties:
+        severity: {type: string, enum: [MILD, MODERATE, SEVERE], description: Recorded source severity; not inferred.}
+        count: {type: integer, format: int64, minimum: 0}
+    HealthObservation:
+      type: object
+      required: [id, cattleId, observedAt, symptoms, temperature, severity, followUp, note]
+      properties:
+        id: {type: string, format: uuid}
+        cattleId: {type: string, format: uuid}
+        observedAt: {type: string, description: Local business datetime without offset; ISO yyyy-MM-ddTHH:mm:ss.}
+        symptoms: {type: string}
+        temperature: {type: [number, 'null']}
+        severity: {type: string, enum: [MILD, MODERATE, SEVERE]}
+        followUp: {type: [string, 'null']}
+        note: {type: [string, 'null']}
+    HerdReport:
+      type: object
+      required: [farmId, generatedAt, totalCattleCount, activeCattleCount, soldCattleCount, exitedCattleCount, byBarn, byProductionBatch]
+      properties:
+        farmId: {type: string, format: uuid}
+        generatedAt: {type: string, format: date-time, description: Database transaction timestamp for this consistent snapshot.}
+        totalCattleCount: {type: integer, format: int64, minimum: 0, description: All non-deleted cattle regardless of lifecycle status.}
+        activeCattleCount: {type: integer, format: int64, minimum: 0}
+        soldCattleCount: {type: integer, format: int64, minimum: 0}
+        exitedCattleCount: {type: integer, format: int64, minimum: 0}
+        byBarn:
+          type: array
+          items: {$ref: '#/components/schemas/ActiveLocationGroup'}
+          maxItems: 1000
+        byProductionBatch:
+          type: array
+          items: {$ref: '#/components/schemas/ActiveLocationGroup'}
+          maxItems: 1000
+    ActiveLocationGroup:
+      type: object
+      required: [id, name, unassigned, cattleCount]
+      properties:
+        id: {type: [string, 'null'], format: uuid}
+        name: {type: [string, 'null'], description: Null for the unassigned group.}
+        unassigned: {type: boolean, description: True only for the explicit null-ID group.}
+        cattleCount: {type: integer, format: int64, minimum: 0, description: Count of active, non-deleted cattle.}
+    FatteningSummary:
+      type: object
+      required: [farmId, batchId, batchName, batchStatus, from, to, herd, fcr, feeding, health, financial, fcrBasis]
+      properties:
+        farmId: {type: string, format: uuid}
+        batchId: {type: string, format: uuid}
+        batchName: {type: string}
+        batchStatus: {type: string}
+        from: {type: string, description: Local business datetime without offset; ISO yyyy-MM-ddTHH:mm:ss.}
+        to: {type: string, description: Local business datetime without offset; ISO yyyy-MM-ddTHH:mm:ss.}
+        herd: {$ref: '#/components/schemas/FatteningHerdScope'}
+        fcr: {$ref: '#/components/schemas/FatteningFcrSection'}
+        feeding: {$ref: '#/components/schemas/FatteningFeedingSection'}
+        health: {$ref: '#/components/schemas/FatteningHealthSection'}
+        financial: {$ref: '#/components/schemas/FatteningFinancialSection'}
+        fcrBasis: {$ref: '#/components/schemas/FatteningFcrBasis'}
+    FatteningFcrBasis:
+      type: object
+      description: >-
+        What the FCR was computed over. A weighing counts for its business day (the round's day, not 00:00). Animals
+        may join (intake weight or a weighing on the day they joined) or leave inside the period (sale weight; last
+        weighing before death or cull, else no gain; a weighing on the day moved out); their feed stays in the ratio.
+      required: [animals, joined, sold, exited, movedOut, exitedWithoutWeighing, missingWeights]
+      properties:
+        animals: {type: integer, format: int64, minimum: 0}
+        joined: {type: integer, format: int64, minimum: 0}
+        sold: {type: integer, format: int64, minimum: 0}
+        exited: {type: integer, format: int64, minimum: 0}
+        movedOut: {type: integer, format: int64, minimum: 0}
+        exitedWithoutWeighing: {type: integer, format: int64, minimum: 0}
+        missingWeights:
+          type: array
+          items:
+            type: object
+            required: [cattleId, side]
+            properties:
+              cattleId: {type: string, format: uuid}
+              side: {type: string, enum: [FROM, TO]}
+    FatteningHerdScope:
+      type: object
+      required: [currentActiveHeadcount, windowMemberCount, soldInWindowCount, denominatorRule]
+      properties:
+        currentActiveHeadcount: {type: integer, format: int64, minimum: 0}
+        windowMemberCount: {type: integer, format: int64, minimum: 0}
+        soldInWindowCount: {type: integer, format: int64, minimum: 0}
+        denominatorRule: {type: string, enum: [BATCH_MEMBERSHIPS_OVERLAPPING_WINDOW]}
+    FatteningFcrSection:
+      type: object
+      required: [fcr, totalFeedKg, totalGainKg, reasons]
+      properties:
+        fcr: {type: [number, 'null']}
+        totalFeedKg: {type: [number, 'null']}
+        totalGainKg: {type: [number, 'null']}
+        reasons:
+          type: array
+          items: {type: string}
+    FatteningFeedingSection:
+      type: object
+      required: [activeLogCount, convertedLogCount, unconvertedLogCount, knownQuantityKg, recordedFeedCost]
+      properties:
+        activeLogCount: {type: integer, format: int64, minimum: 0}
+        convertedLogCount: {type: integer, format: int64, minimum: 0}
+        unconvertedLogCount: {type: integer, format: int64, minimum: 0}
+        knownQuantityKg: {type: number, minimum: 0}
+        recordedFeedCost: {type: number, minimum: 0}
+    FatteningHealthSection:
+      type: object
+      required:
+        - observationCount
+        - severeObservationCount
+        - treatmentCount
+        - recordedTreatmentCost
+        - unknownPriceTreatmentCount
+        - experimentalHealthIndexExcluded
+        - experimentalHealthPolicyVersion
+        - experimentalHealthLimitation
+      properties:
+        observationCount: {type: integer, format: int64, minimum: 0}
+        severeObservationCount: {type: integer, format: int64, minimum: 0}
+        treatmentCount: {type: integer, format: int64, minimum: 0}
+        recordedTreatmentCost: {type: number, minimum: 0}
+        unknownPriceTreatmentCount: {type: integer, format: int64, minimum: 0}
+        experimentalHealthIndexExcluded: {type: boolean, const: true}
+        experimentalHealthPolicyVersion: {type: string}
+        experimentalHealthLimitation: {type: string, enum: [EXPERIMENTAL_HEALTH_INDEX_NOT_CLINICAL]}
+    FatteningFinancialSection:
+      type: object
+      required:
+        - currency
+        - financialFromDate
+        - financialToDate
+        - revenue
+        - directExpenses
+        - attributedCattleExpenses
+        - identifiedExpenses
+        - periodDifference
+        - unresolvedExpenseGroups
+        - unresolvedSaleGroups
+        - interpretation
+        - allocationPolicy
+      properties:
+        currency: {type: string, enum: [VND]}
+        financialFromDate: {type: string, format: date, description: Inclusive start date (from.toLocalDate()).}
+        financialToDate: {type: string, format: date, description: Exclusive end date widened to cover non-midnight to timestamps.}
+        revenue: {type: number, minimum: 0}
+        directExpenses: {type: number, minimum: 0}
+        attributedCattleExpenses: {type: number, minimum: 0}
+        identifiedExpenses: {type: number, minimum: 0}
+        periodDifference: {type: number}
+        unresolvedExpenseGroups: {type: integer, format: int64, minimum: 0}
+        unresolvedSaleGroups: {type: integer, format: int64, minimum: 0}
+        interpretation: {type: string, enum: [IDENTIFIED_PERIOD_DIFFERENCE_NOT_PROFIT]}
+        allocationPolicy: {type: string, enum: [NO_AUTOMATIC_ALLOCATION]}

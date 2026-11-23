@@ -1,0 +1,225 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+
+fail() { echo "$*" >&2; exit 1; }
+
+DEPLOY_DIR="${DEPLOY_DIR:?DEPLOY_DIR must identify the provisioned deployment directory}"
+RELEASE_TAG="${RELEASE_TAG:?RELEASE_TAG must identify a full Git SHA}"
+IMAGE_NAMESPACE="${IMAGE_NAMESPACE:?IMAGE_NAMESPACE must identify the GHCR owner}"
+PRODUCTION_API_URL="${PRODUCTION_API_URL:?PRODUCTION_API_URL must be the public API origin}"
+PRODUCTION_URL="${PRODUCTION_URL:?PRODUCTION_URL must be the public web origin}"
+DEPLOY_TIMEOUT_SECONDS="${DEPLOY_TIMEOUT_SECONDS:-300}"
+RELEASE_TARGET="${RELEASE_TARGET:-production}"
+IMAGE_SUFFIX=""
+case "$RELEASE_TARGET" in
+    production) ;;
+    staging|staging-candidate)
+        [[ "$PRODUCTION_URL" == https://staging.smartcattle.test &&
+           "$PRODUCTION_API_URL" == "$PRODUCTION_URL" ]] || fail "Invalid staging origin"
+        if [[ "$RELEASE_TARGET" == staging ]]; then IMAGE_SUFFIX="-staging"; fi
+        ;;
+    *) fail "Invalid release target" ;;
+esac
+
+[[ "$RELEASE_TAG" =~ ^[0-9a-f]{40}$ && "$IMAGE_NAMESPACE" =~ ^[a-z0-9][a-z0-9-]*$ ]] ||
+    fail "Invalid release SHA or registry owner"
+[[ "$DEPLOY_TIMEOUT_SECONDS" =~ ^[1-9][0-9]{0,2}$ ]] || fail "Invalid deployment timeout"
+for origin in "$PRODUCTION_API_URL" "$PRODUCTION_URL"; do
+    [[ "$origin" =~ ^https://[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]] || fail "Expected an HTTPS origin without a path"
+done
+DEPLOY_DIR="$(cd -- "$DEPLOY_DIR" && pwd -P)"
+[[ "$DEPLOY_DIR" != "/" ]] || fail "Deployment directory must not be the filesystem root"
+
+ENV_PROD="$DEPLOY_DIR/.env.prod"
+STATE_FILE="$DEPLOY_DIR/.release-state"
+IDENTITY_FILE="$DEPLOY_DIR/.release-identity"
+PENDING_FILE="$DEPLOY_DIR/.release-pending"
+RELEASES="$DEPLOY_DIR/releases"
+VERIFIED="$DEPLOY_DIR/verified-releases"
+CANDIDATE="$RELEASES/$RELEASE_TAG"
+LAST_BACKUP_FILE=""
+
+[[ -f "$ENV_PROD" ]] || fail "Missing protected .env.prod; provision it before deploying"
+exec 9>"$DEPLOY_DIR/.deploy.lock"
+flock -n 9 || fail "Another deployment holds the VPS lock"
+[[ ! -e "$PENDING_FILE" ]] || fail "Unresolved deployment attempt; recover the last good release before clearing .release-pending"
+mkdir -p "$RELEASES" "$VERIFIED"
+
+compose() {
+    local bundle="$1"
+    shift
+    # Shell variables have precedence over --env-file in Compose. The image set must come from the bundle.
+    timeout --kill-after=15 "$((DEPLOY_TIMEOUT_SECONDS + 60))" \
+        env -u CORE_RELEASE_IMAGE -u AI_RELEASE_IMAGE -u GATEWAY_RELEASE_IMAGE -u GATEWAY_IMAGE_TAG \
+        docker compose \
+        --project-directory "$bundle/infrastructure/docker" \
+        --env-file "$ENV_PROD" --env-file "$bundle/release.env" \
+        -f "$bundle/infrastructure/docker/docker-compose.prod.yml" \
+        -f "$bundle/infrastructure/docker/docker-compose.prod.images.yml" "$@"
+}
+
+validate_bundle() {
+    local bundle="$1" manifests="$1/infrastructure/docker" suffix="${2-$IMAGE_SUFFIX}"
+    [[ -f "$bundle/release.env" && -f "$manifests/docker-compose.prod.yml" &&
+       -f "$manifests/docker-compose.prod.images.yml" ]] || return 1
+    # Emit only the effective project name and persistent DB volume, never rendered secrets.
+    compose "$bundle" config --format json | python3 -c '
+import json, re, sys
+cfg = json.load(sys.stdin)
+for service, component in (("core-service", "core"), ("ai-service", "ai"), ("gateway", "gateway")):
+    spec = cfg["services"][service]
+    expected = r"ghcr[.]io/" + re.escape(sys.argv[1]) + "/smartcattle-" + component + re.escape(sys.argv[2]) + r"@sha256:[0-9a-f]{64}"
+    if spec.get("build") or spec.get("pull_policy") != "never" or not re.fullmatch(expected, spec.get("image", "")):
+        sys.exit("Unexpected build, pull policy or digest for " + service)
+db = [v for v in cfg["services"]["postgres"]["volumes"] if v["target"] == "/var/lib/postgresql/data"]
+if len(db) != 1 or db[0].get("type") != "volume":
+    sys.exit("PostgreSQL must use the expected named data volume")
+print(cfg["name"], cfg["volumes"][db[0]["source"]]["name"])
+' "$IMAGE_NAMESPACE" "$suffix"
+}
+
+probe_public() {
+    local attempt web api
+    for attempt in {1..5}; do
+        web="$(curl --silent --show-error --proto '=https' --connect-timeout 4 --max-time 8 \
+            --output /dev/null --write-out '%{http_code}' "$PRODUCTION_URL/" 2>/dev/null)" || web="unreachable"
+        api="$(curl --silent --show-error --proto '=https' --connect-timeout 4 --max-time 8 \
+            --output /dev/null --write-out '%{http_code}' "$PRODUCTION_API_URL/health" 2>/dev/null)" || api="unreachable"
+        if [[ "$web" == "200" && "$api" == "200" ]]; then return 0; fi
+        if (( attempt < 5 )); then sleep 5; fi
+    done
+    echo "Public HTTPS smoke did not pass (web=$web, api=$api)" >&2
+    return 1
+}
+
+backup_before_deploy() {
+    local bundle="$1" volume="$2" db_cid volumes health tmp final
+    db_cid="$(compose "$bundle" ps --all -q postgres)" || return 1
+    if [[ -z "$db_cid" ]]; then
+        volumes="$(docker volume ls --format '{{.Name}}')" || return 1
+        if [[ -n "$PREVIOUS_RELEASE_TAG" ]] || grep -Fxq -- "$volume" <<< "$volumes"; then
+            echo "Existing PostgreSQL state without a running database; refusing to skip backup" >&2
+            return 1
+        fi
+        echo "No previous release, PostgreSQL container or matching volume: first install"
+        return 0
+    fi
+    [[ -n "$PREVIOUS_RELEASE_TAG" ]] || {
+        echo "Unmanaged PostgreSQL installation; establish a verified baseline release first" >&2
+        return 1
+    }
+    health="$(docker inspect -f '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' "$db_cid")" || return 1
+    [[ "$health" == "running healthy" ]] || {
+        echo "PostgreSQL is not running and healthy; refusing to skip backup" >&2
+        return 1
+    }
+    mkdir -p "$DEPLOY_DIR/backups" || return 1
+    tmp="$(mktemp "$DEPLOY_DIR/backups/pre-deploy-${PREVIOUS_RELEASE_TAG}.XXXXXX.partial")" || return 1
+    final="${tmp%.partial}.dump"
+    if ! timeout 600 docker exec "$db_cid" sh -c \
+        'PGPASSWORD="$POSTGRES_BACKUP_PASSWORD" pg_dump -U "$POSTGRES_BACKUP_USER" -d "$POSTGRES_DB" -Fc' > "$tmp" ||
+       [[ ! -s "$tmp" ]] ||
+       ! timeout 600 docker exec -i "$db_cid" pg_restore --file=/dev/null < "$tmp"; then
+        rm -f -- "$tmp"
+        echo "Pre-deploy backup or archive validation failed" >&2
+        return 1
+    fi
+    mv -- "$tmp" "$final" || return 1
+    LAST_BACKUP_FILE="$final"
+    echo "Validated local pre-deploy archive: $LAST_BACKUP_FILE"
+}
+
+activate() {
+    compose "$1" up -d --no-build --pull never --wait --wait-timeout "$DEPLOY_TIMEOUT_SECONDS" &&
+        probe_public
+}
+
+prepare_images() {
+    local bundle="$1" images image
+    images="$(compose "$bundle" config --images)" || return 1
+    [[ -n "$images" ]] || return 1
+    while IFS= read -r image; do
+        [[ -n "$image" ]] || continue
+        if ! docker image inspect -- "$image" >/dev/null 2>&1; then
+            timeout 600 docker pull -- "$image" || return 1
+        fi
+    done <<< "$images"
+}
+
+PREVIOUS_RELEASE_TAG=""
+PREVIOUS=""
+if [[ -f "$STATE_FILE" ]]; then
+    PREVIOUS_RELEASE_TAG="$(<"$STATE_FILE")"
+    [[ "$PREVIOUS_RELEASE_TAG" =~ ^[0-9a-f]{40}$ && -f "$VERIFIED/$PREVIOUS_RELEASE_TAG" ]] ||
+        fail "Previous release is not a verified bundle; establish a baseline before switching"
+    PREVIOUS="$RELEASES/$PREVIOUS_RELEASE_TAG"
+fi
+
+if [[ -n "${RELEASE_BUNDLE:-}" ]]; then
+    validate_bundle "$RELEASE_BUNDLE" >/dev/null || fail "Incoming release bundle failed preflight"
+    if [[ -e "$CANDIDATE" ]]; then
+        diff -qr -- "$RELEASE_BUNDLE" "$CANDIDATE" >/dev/null ||
+            fail "This SHA already has a different saved bundle; refusing to overwrite release history"
+    else
+        mv -- "$RELEASE_BUNDLE" "$CANDIDATE"
+    fi
+else
+    [[ -f "$VERIFIED/$RELEASE_TAG" ]] || fail "Rollback target has not previously passed verification on this VPS"
+fi
+
+# Tar extracts under umask 077. Only allowlisted, non-secret bind mounts need
+# to be readable by the PostgreSQL/ClamAV UIDs inside their containers.
+for relative in infrastructure/postgres/{init.sql,initialize-roles.sh,roles.sql} \
+                infrastructure/clamav/{clamd.conf,freshclam.conf,healthcheck.sh}; do
+    asset="$CANDIDATE/$relative"
+    [[ -f "$asset" && ! -L "$asset" && "$(realpath -- "$asset")" == "$asset" ]] ||
+        fail "Missing or unsafe release asset: $relative"
+    chmod 0644 -- "$asset" || fail "Cannot set release asset permissions: $relative"
+done
+
+candidate_identity="$(validate_bundle "$CANDIDATE")" || fail "Saved release bundle failed preflight"
+read -r candidate_project candidate_volume <<< "$candidate_identity"
+[[ -n "$candidate_project" && -n "$candidate_volume" ]] || fail "Missing Compose project or PostgreSQL volume identity"
+if [[ -n "$PREVIOUS" ]]; then
+    if ! previous_identity="$(validate_bundle "$PREVIOUS")"; then
+        # A verified staging baseline can predate the switch to shared packages.
+        # Incoming candidates and production never receive this fallback.
+        [[ "$RELEASE_TARGET" != production ]] || fail "Cannot validate the previous release bundle"
+        previous_suffix="-staging"
+        if [[ "$IMAGE_SUFFIX" == "-staging" ]]; then previous_suffix=""; fi
+        previous_identity="$(validate_bundle "$PREVIOUS" "$previous_suffix")" ||
+            fail "Cannot validate the previous staging release bundle"
+    fi
+    [[ -f "$IDENTITY_FILE" && "$previous_identity" == "$(<"$IDENTITY_FILE")" &&
+       "$candidate_identity" == "$previous_identity" ]] || fail "Release changes the recorded Compose project or PostgreSQL volume identity"
+    # Retain the previous image locally so automatic rollback does not depend on the registry.
+    prepare_images "$PREVIOUS" || fail "Unable to cache previous release images"
+fi
+# Pull explicitly; activation never rebuilds or re-resolves any of the three application digests.
+prepare_images "$CANDIDATE" || fail "Unable to cache candidate release images"
+backup_before_deploy "${PREVIOUS:-$CANDIDATE}" "$candidate_volume" || fail "Pre-deploy backup gate failed"
+
+printf '%s\n' "$RELEASE_TAG" > "$PENDING_FILE"
+if ! activate "$CANDIDATE"; then
+    echo "Release $RELEASE_TAG failed container readiness or public HTTPS validation" >&2
+    compose "$CANDIDATE" ps >&2 || true
+    if [[ -n "$PREVIOUS" && "$PREVIOUS_RELEASE_TAG" != "$RELEASE_TAG" ]] && activate "$PREVIOUS"; then
+        echo "Restored images and manifests of $PREVIOUS_RELEASE_TAG; PostgreSQL was not restored" >&2
+        rm -f -- "$PENDING_FILE"
+    else
+        echo "CRITICAL: No verified recovery from this attempt; keep .release-pending and follow the runbook" >&2
+    fi
+    if [[ -n "$LAST_BACKUP_FILE" ]]; then
+        echo "Validated recovery archive (restore only after explicit approval): $LAST_BACKUP_FILE" >&2
+    fi
+    exit 1
+fi
+
+touch "$VERIFIED/$RELEASE_TAG"
+printf '%s\n' "$candidate_identity" > "${IDENTITY_FILE}.tmp"
+mv -- "${IDENTITY_FILE}.tmp" "$IDENTITY_FILE"
+printf '%s\n' "$RELEASE_TAG" > "${STATE_FILE}.tmp"
+mv -- "${STATE_FILE}.tmp" "$STATE_FILE"
+rm -f -- "$PENDING_FILE"
+echo "Release $RELEASE_TAG passed container readiness and public HTTPS smoke."

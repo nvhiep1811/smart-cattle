@@ -1,0 +1,100 @@
+openapi: 3.0.3
+info:
+  title: SmartCattle scoped financial reports
+  version: 2A.4b
+  description: Owner-only period reports; unresolved farm context is NOT money assigned to the selected scope.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+paths:
+  /reports/cattle/{id}/financial:
+    get:
+      operationId: getCattleFinancialReport
+      parameters: &parameters
+        - in: header
+          name: X-Farm-Id
+          required: true
+          schema: {type: string, format: uuid}
+        - in: path
+          name: id
+          required: true
+          schema: {type: string, format: uuid}
+        - in: query
+          name: from
+          required: true
+          description: Inclusive start; positive period up to 366 days.
+          schema: {type: string, format: date}
+        - in: query
+          name: to
+          required: true
+          description: Exclusive end.
+          schema: {type: string, format: date}
+      responses: &responses
+        '200':
+          description: Period amounts identified for the scope, not complete profit.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, message, data]
+                properties:
+                  code: {type: string}
+                  message: {type: string}
+                  data: {$ref: '#/components/schemas/Report'}
+        default:
+          description: '400 invalid scope/date/header; 401 authentication; 403 owner access denied; 404 target missing or outside farm.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: {type: string}
+                  message: {type: string}
+                  data: {nullable: true}
+  /reports/production-batches/{id}/financial:
+    get:
+      operationId: getBatchFinancialReport
+      parameters: *parameters
+      responses: *responses
+components:
+  securitySchemes:
+    bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
+  schemas:
+    Unresolved:
+      type: object
+      required: [reason, recordCount, amount]
+      properties:
+        reason: {type: string, enum: [NO_HISTORY, NO_BATCH, PARTIAL_OR_AMBIGUOUS_HISTORY, AMBIGUOUS_HISTORY]}
+        recordCount: {type: integer, format: int64, minimum: 1, description: Expense rows or sale-item rows, not transactions.}
+        amount: {type: number, minimum: 0}
+    Report:
+      type: object
+      required: [scope, scopeId, farmId, from, to, currency, revenue, directExpenses, attributedCattleExpenses, identifiedExpenses, periodDifference, farmContext, interpretation, allocationPolicy]
+      properties:
+        scope: {type: string, enum: [CATTLE, PRODUCTION_BATCH]}
+        scopeId: {type: string, format: uuid}
+        farmId: {type: string, format: uuid}
+        from: {type: string, format: date}
+        to: {type: string, format: date}
+        currency: {type: string, enum: [VND]}
+        revenue: {type: number, minimum: 0, description: Sale-item amounts identified for this scope; not collected cash.}
+        directExpenses: {type: number, minimum: 0}
+        attributedCattleExpenses: {type: number, minimum: 0, description: Batch-attributed cattle expenses from full-day history coverage; zero for cattle reports.}
+        identifiedExpenses: {type: number, minimum: 0, description: directExpenses plus attributedCattleExpenses.}
+        periodDifference: {type: number, description: revenue minus identifiedExpenses; may be negative.}
+        interpretation: {type: string, enum: [IDENTIFIED_PERIOD_DIFFERENCE_NOT_PROFIT]}
+        allocationPolicy: {type: string, enum: [NO_AUTOMATIC_ALLOCATION]}
+        farmContext:
+          type: object
+          description: Whole-farm period context. Do not add to selected scope totals or sum across reports. Cattle direct money can also appear here when its batch is unresolved.
+          required: [barnExpenses, farmGeneralExpenses, unresolvedCattleExpenses, unresolvedSales]
+          properties:
+            barnExpenses: {type: number, minimum: 0}
+            farmGeneralExpenses: {type: number, minimum: 0}
+            unresolvedCattleExpenses:
+              type: array
+              items: {$ref: '#/components/schemas/Unresolved'}
+            unresolvedSales:
+              type: array
+              items: {$ref: '#/components/schemas/Unresolved'}
