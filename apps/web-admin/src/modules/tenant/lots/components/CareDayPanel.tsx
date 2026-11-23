@@ -1,8 +1,14 @@
 import { useLingui, Trans } from '@lingui/react/macro';
 import React from 'react';
-import { ChevronRight, Plus, Repeat, X } from 'lucide-react';
-import { brandHeaderClass, glassIconButtonClass } from '@/components/ui/classes';
-import { ActionIcon, IosSection, actionRowClass } from '@/components/ui/IosPanel';
+import { ChevronRight, ChevronUp, Plus, Repeat, X } from 'lucide-react';
+import {
+  brandHeaderClass,
+  glassIconButtonClass,
+  menuItemClass,
+  menuPanelClass,
+} from '@/components/ui/classes';
+import { ActionIcon, IosSection } from '@/components/ui/IosPanel';
+import { useDetailsDismiss } from '@/components/ui/useDetailsDismiss';
 import {
   KIND,
   hhmm,
@@ -106,9 +112,13 @@ const Empty: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <p className="m-0 px-4 py-3.5 text-[14px] text-ink-placeholder">{children}</p>
 );
 
+const footButton =
+  'flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] border-0 bg-brand px-4 text-[15px] font-bold text-on-brand hover:bg-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus';
+
 /**
  * One picked day, built like the cow panel: green head band, then iOS grouped sections (milestones, daily
- * routine) and the day's actions. A row opens its task; "Sửa lặp lại" shows each task's days and lets one go.
+ * routine), and the day's actions in a green button pinned at the foot that opens upwards. A row opens its task;
+ * "Sửa lặp lại" shows each task's days and lets one go, and the foot button then ends it.
  */
 export const CareDayPanel: React.FC<{
   draft: Draft;
@@ -133,6 +143,7 @@ export const CareDayPanel: React.FC<{
   dateLabel,
 }) => {
   const { t } = useLingui();
+  const { ref: menuRef, close: closeMenu, onToggle: toggleMenu } = useDetailsDismiss();
   const marks = milestonesOn(draft.tasks, day);
   const routine = routineOn(draft.tasks, day);
   const phase = phaseOf(draft.phases, day);
@@ -175,35 +186,58 @@ export const CareDayPanel: React.FC<{
             </Empty>
           )}
         </IosSection>
-        {editable && (
-          <IosSection title={t`Thao tác`}>
-            <button type="button" onClick={onAdd} className={actionRowClass}>
-              <span className="inline-flex items-center gap-3">
-                <ActionIcon color="var(--color-brand)">
-                  <Plus className="h-4 w-4" strokeWidth={2.4} />
-                </ActionIcon>
-
-                <Trans>Thêm việc cho ngày này</Trans>
-              </span>
-              <ChevronRight className="h-4 w-4 text-ink-placeholder" aria-hidden />
-            </button>
-            <button
-              type="button"
-              aria-pressed={repeating}
-              onClick={onToggleRepeating}
-              className={actionRowClass}
-            >
-              <span className="inline-flex items-center gap-3">
-                <ActionIcon color="#0284c7">
-                  <Repeat className="h-4 w-4" />
-                </ActionIcon>
-                {repeating ? t`Xong sửa lặp lại` : t`Sửa lặp lại`}
-              </span>
-              <ChevronRight className="h-4 w-4 text-ink-placeholder" aria-hidden />
-            </button>
-          </IosSection>
-        )}
       </div>
+      {editable && (
+        <footer className="shrink-0 border-t border-line px-4 py-3">
+          {repeating ? (
+            <button type="button" aria-pressed onClick={onToggleRepeating} className={footButton}>
+              <Repeat className="h-4 w-4" aria-hidden />
+              <Trans>Xong sửa lặp lại</Trans>
+            </button>
+          ) : (
+            <details ref={menuRef} onToggle={toggleMenu} className="relative">
+              <summary className={`${footButton} list-none [&::-webkit-details-marker]:hidden`}>
+                <Trans>Thao tác</Trans>
+                <ChevronUp className="h-4 w-4" aria-hidden />
+              </summary>
+              <div
+                role="menu"
+                aria-label={t`Thao tác`}
+                className={`${menuPanelClass.replace('top-[calc(100%+6px)]', 'bottom-[calc(100%+8px)]')} left-0 right-0`}
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    closeMenu();
+                    onAdd();
+                  }}
+                  className={`${menuItemClass} h-11 bg-transparent text-ink`}
+                >
+                  <ActionIcon color="var(--color-brand)">
+                    <Plus className="h-4 w-4" strokeWidth={2.4} />
+                  </ActionIcon>
+                  <Trans>Thêm việc cho ngày này</Trans>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    closeMenu();
+                    onToggleRepeating();
+                  }}
+                  className={`${menuItemClass} h-11 bg-transparent text-ink`}
+                >
+                  <ActionIcon color="#0284c7">
+                    <Repeat className="h-4 w-4" />
+                  </ActionIcon>
+                  <Trans>Sửa lặp lại</Trans>
+                </button>
+              </div>
+            </details>
+          )}
+        </footer>
+      )}
     </>
   );
 };

@@ -1,7 +1,14 @@
 import { useLingui, Trans } from '@lingui/react/macro';
 import React, { useMemo, useState } from 'react';
-import { Layers, MousePointerClick, Pencil, Plus, TriangleAlert, Wrench } from 'lucide-react';
-import { useParams } from 'react-router-dom';
+import {
+  Layers,
+  MousePointerClick,
+  Pencil,
+  ShieldPlus,
+  TriangleAlert,
+  Wrench,
+} from 'lucide-react';
+import { useNavigate, useParams } from 'react-router-dom';
 import { ActionMenu } from '@/components/ui/ActionMenu';
 import { FilterMenu, type FilterOption } from '@/components/ui/FilterMenu';
 import { GlassToolbar, glassRoundClass } from '@/components/ui/GlassToolbar';
@@ -10,8 +17,6 @@ import { useBarnHerd, useBarnOverview, useBarnSlots } from '@/hooks/queries/tena
 import { useFarmSession } from '@/hooks/useFarmSession';
 import { lotOf, lotPalette, sheetCows, type LotInfo } from '../barnLabels';
 import { BarnCattleSheet } from '../components/BarnCattleSheet';
-import { AddCattleDialog } from '../components/AddCattleDialog';
-import { AssignTaskDialog } from '../components/AssignTaskDialog';
 import { BarnSetupDialog } from '../components/BarnSetupDialog';
 import { BarnTabs } from '../components/BarnTabs';
 import { ChangeSlotDialog } from '../components/ChangeSlotDialog';
@@ -27,14 +32,13 @@ type Dialog =
   | { kind: 'move'; targetId?: string }
   | { kind: 'slot' }
   | { kind: 'setup' }
-  | { kind: 'add' }
-  | { kind: 'assign' }
   | { kind: 'history' }
   | null;
 
 const BarnDetailPage: React.FC = () => {
   const { t } = useLingui();
   const { barnId = '' } = useParams();
+  const navigate = useNavigate();
   const { role } = useFarmSession();
   const owner = role === 'FARM_OWNER';
   const overview = useBarnOverview();
@@ -144,6 +148,13 @@ const BarnDetailPage: React.FC = () => {
               }
               actions={
                 <>
+                  {/* A barn not for isolation holding a cow kept apart says so, until it leaves or its case closes. */}
+                  {barn.layout.purpose !== 'ISOLATION' && barn.isolated > 0 && (
+                    <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-danger">
+                      <ShieldPlus className="h-3.5 w-3.5" aria-hidden />
+                      {t`Đang cách ly · ${barn.isolated} con`}
+                    </span>
+                  )}
                   <span className="hidden text-[13px] font-semibold text-ink-muted sm:inline">
                     <strong className="text-ink">{barn.occupancy}</strong>/{barn.capacity} {t`con`}{' '}
                     ·{' '}
@@ -157,13 +168,6 @@ const BarnDetailPage: React.FC = () => {
                       icon={Wrench}
                       triggerClassName={glassRoundClass}
                       items={[
-                        {
-                          key: 'add',
-                          label: t`Thêm bò`,
-                          icon: Plus,
-                          onSelect: () => setDialog({ kind: 'add' }),
-                          primary: true,
-                        },
                         {
                           key: 'edit',
                           label: t`Sửa chuồng`,
@@ -192,16 +196,21 @@ const BarnDetailPage: React.FC = () => {
                   nextId: barns[at + 1]?.id,
                 }}
                 onEdit={owner ? () => setDialog({ kind: 'setup' }) : undefined}
-                onAdd={owner ? () => setDialog({ kind: 'add' }) : undefined}
               />
               {selected ? (
                 <CowPanel
                   sheet={selected}
                   ageMonths={detail?.estimatedAgeMonths}
                   entryDate={detail?.entryDate}
-                  onAssign={owner ? () => setDialog({ kind: 'assign' }) : undefined}
-                  onHistory={() => setDialog({ kind: 'history' })}
-                  onMove={owner ? () => setDialog({ kind: 'move' }) : undefined}
+                  onAssign={owner ? () => navigate(`/app/tasks?cow=${selected.cow.id}`) : undefined}
+                  // Its history is its log on the herd records (Hồ sơ đàn bò), beside its lot's other cows.
+                  onHistory={() =>
+                    detail?.productionBatchId
+                      ? navigate(
+                          `/app/cattle?lot=${detail.productionBatchId}&cow=${selected.cow.id}`,
+                        )
+                      : setDialog({ kind: 'history' })
+                  }
                   onChangeSlot={owner && slotted ? () => setDialog({ kind: 'slot' }) : undefined}
                   onIsolate={
                     owner && flagged && isolation
@@ -234,21 +243,11 @@ const BarnDetailPage: React.FC = () => {
       {dialog?.kind === 'slot' && selected && barn && (
         <ChangeSlotDialog cow={selected.cow} barn={barn} onClose={() => setDialog(null)} />
       )}
-      {dialog?.kind === 'add' && barn && (
-        <AddCattleDialog barn={barn} lots={herd.data?.lots ?? []} onClose={() => setDialog(null)} />
-      )}
-      {dialog?.kind === 'assign' && selected && barn && (
-        <AssignTaskDialog
-          cowCode={selected.cow.code}
-          barnName={barn.name}
-          onClose={() => setDialog(null)}
-        />
-      )}
       {dialog?.kind === 'history' && selected && (
         <CowHistorySheet
           cattleId={selected.cow.id}
           code={selected.cow.code}
-          barns={barns}
+          place={barn?.name}
           onClose={() => setDialog(null)}
         />
       )}

@@ -7,9 +7,13 @@ import { closeDialog } from '@/components/ui/dialogActions';
 import { History, Layers } from 'lucide-react';
 import { ApiError } from '@/api/http';
 import type { BarnSummary, SlotCattle } from '@/api/tenant/barns';
-import { useBarnHerd, useMoveCattle } from '@/hooks/queries/tenant/useBarns';
+import { useAssignMove, useBarnHerd, useMoveCattle } from '@/hooks/queries/tenant/useBarns';
+import { useWorkers } from '@/hooks/queries/tenant/useWorkers';
+import { Select } from '@/components/ui/Select';
+import { Segmented } from './Segmented';
 import { purposeLabel } from '../barnLabels';
 import { SlotPicker } from './SlotPicker';
+import { moveFrom, moveTitle } from '@/modules/tenant/tasks/taskLabels';
 
 interface MoveCattleDialogProps {
   cow: SlotCattle;
@@ -38,7 +42,20 @@ const errorText = (error: unknown) => {
   return t`Không chuyển được. Thử lại sau.`;
 };
 
-/** Moves one animal to another barn, with the time, an optional slot and a required reason. */
+/** The next half hour from now, as a datetime-local value: a handed-out move never starts in the past. */
+const nextSlot = () => {
+  const d = new Date();
+  d.setMinutes(d.getMinutes() < 30 ? 30 : 60, 0, 0);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
+type Mode = 'assign' | 'record';
+
+/**
+ * Moves one animal to another barn, two ways: the owner hands the move to a worker (the cow moves when the owner
+ * accepts the handed-in work, at the time it was handed in; a refusal leaves it where it was), or records a move the
+ * owner already made, with the time and a required reason.
+ */
 export const MoveCattleDialog: React.FC<MoveCattleDialogProps> = ({
   cow,
   from,
@@ -48,7 +65,13 @@ export const MoveCattleDialog: React.FC<MoveCattleDialogProps> = ({
 }) => {
   const { t } = useLingui();
   const move = useMoveCattle();
+  const assign = useAssignMove();
+  const workers = useWorkers();
   const herd = useBarnHerd();
+  const [mode, setMode] = useState<Mode>('assign');
+  const [workerId, setWorkerId] = useState('');
+  const [startAt, setStartAt] = useState(nextSlot);
+  const active = (workers.data?.items ?? []).filter((w) => w.state === 'ACTIVE');
   const [targetId, setTargetId] = useState<string | null>(initialTargetId ?? null);
   const [movedAt, setMovedAt] = useState(localNow);
   const [pickSlot, setPickSlot] = useState(false);
@@ -76,11 +99,15 @@ export const MoveCattleDialog: React.FC<MoveCattleDialogProps> = ({
           : null;
   const slotted = target != null && target.layout.layoutType !== 'GROUP';
   const canSave =
-    target != null &&
-    reason.trim() !== '' &&
-    movedAt !== '' &&
-    (!pickSlot || !slotted || slot != null) &&
-    !move.isPending;
+    mode === 'assign'
+      ? target != null && workerId !== '' && startAt !== '' && !assign.isPending
+      : target != null &&
+        reason.trim() !== '' &&
+        movedAt !== '' &&
+        (!pickSlot || !slotted || slot != null) &&
+        !move.isPending;
+  const failed = mode === 'assign' ? assign.error : move.error;
+  const busy = mode === 'assign' ? assign.isPending : move.isPending;
 
   const choose = (id: string) => {
     setTargetId(id);
@@ -90,6 +117,29 @@ export const MoveCattleDialog: React.FC<MoveCattleDialogProps> = ({
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!canSave || !target) return;
+    if (mode === 'assign') {
+      const end = new Date(new Date(`${startAt}:00`).getTime() + 30 * 60_000);
+      const until = `${end.getFullYear()}-${pad(end.getMonth() + 1)}-${pad(end.getDate())}T${pad(end.getHours())}:${pad(end.getMinutes())}:00`;
+      try {
+        await assign.mutateAsync({
+          cattleId: cow.id,
+          toBarnId: target.id,
+          task: {
+            title: moveTitle([cow.code], target.name),
+            description: moveFrom([from.name], reason),
+            scheduledAt: `${startAt}:00`,
+            busyUntil: until,
+            dueAt: until,
+            priority: 'NORMAL',
+            assignedMembershipId: workerId,
+          },
+        });
+        onClose();
+      } catch {
+        // Shown in the footer.
+      }
+      return;
+    }
     try {
       await move.mutateAsync({
         cattleId: cow.id,
@@ -127,25 +177,38 @@ export const MoveCattleDialog: React.FC<MoveCattleDialogProps> = ({
       bodyFlush
       footer={
         <div className="flex w-full items-center justify-end gap-2">
-          {move.error != null && (
+          {failed != null && (
             <p role="alert" className="m-0 mr-auto text-xs font-semibold text-danger">
-              {errorText(move.error)}
+              {errorText(failed)}
             </p>
           )}
           <Button variant="secondary" size="compact" onClick={closeDialog}>
             <Trans>Huỷ</Trans>
           </Button>
           <Button type="submit" variant="brand" size="compact" disabled={!canSave}>
-            {move.isPending
-              ? t`Đang chuyển…`
-              : target
-                ? t`Chuyển sang ${target.name}`
-                : t`Chọn chuồng đích`}
+            {busy
+              ? mode === 'assign'
+                ? t`Đang giao…`
+                : t`Đang chuyển…`
+              : !target
+                ? t`Chọn chuồng đích`
+                : mode === 'assign'
+                  ? t`Giao chuyển sang ${target.name}`
+                  : t`Ghi đã chuyển sang ${target.name}`}
           </Button>
         </div>
       }
     >
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 py-5">
+        <Segmented
+          name="move-mode"
+          value={mode}
+          onChange={setMode}
+          options={[
+            { key: 'assign', label: t`Giao nhân viên chuyển` },
+            { key: 'record', label: t`Tôi đã chuyển, ghi lại` },
+          ]}
+        />
         <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
           <legend className="mb-2 p-0 text-xs font-bold leading-4">
             <Trans>Chuồng đích</Trans>
@@ -210,22 +273,59 @@ export const MoveCattleDialog: React.FC<MoveCattleDialogProps> = ({
           )}
         </fieldset>
 
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="moved-at" className="text-xs font-bold leading-4">
-            <Trans>Thời điểm chuyển</Trans>
-          </label>
-          <input
-            id="moved-at"
-            type="datetime-local"
-            required
-            max={localNow()}
-            value={movedAt}
-            onChange={(e) => setMovedAt(e.target.value)}
-            className="h-[38px] w-60 rounded-[10px] border border-line-strong bg-surface px-3 text-sm font-semibold text-ink focus:border-focus focus:outline-none focus:ring-2 focus:ring-focus/25"
-          />
-        </div>
+        {mode === 'assign' && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <label htmlFor="move-worker" className="text-xs font-bold leading-4">
+                <Trans>Người chuyển</Trans>
+              </label>
+              <Select
+                id="move-worker"
+                value={workerId}
+                onChange={setWorkerId}
+                placeholder={workers.isLoading ? t`Đang tải nhân viên…` : t`Chọn nhân viên`}
+                options={active.map((w) => ({
+                  value: w.id,
+                  label: w.farmDisplayName || w.displayName || w.username,
+                  description: w.employeeCode ?? undefined,
+                }))}
+              />
+            </div>
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <label htmlFor="move-start" className="text-xs font-bold leading-4">
+                <Trans>Bắt đầu</Trans>
+              </label>
+              <input
+                id="move-start"
+                type="datetime-local"
+                required
+                min={localNow()}
+                value={startAt}
+                onChange={(e) => setStartAt(e.target.value)}
+                className="h-10 rounded-[10px] border border-line-strong bg-surface px-3 text-sm font-semibold text-ink focus:border-focus focus:outline-none focus:ring-2 focus:ring-focus/25"
+              />
+            </div>
+          </div>
+        )}
 
-        {slotted && target && (
+        {mode === 'record' && (
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="moved-at" className="text-xs font-bold leading-4">
+              <Trans>Thời điểm chuyển</Trans>
+            </label>
+            <input
+              id="moved-at"
+              type="datetime-local"
+              required
+              max={localNow()}
+              value={movedAt}
+              onChange={(e) => setMovedAt(e.target.value)}
+              className="h-[38px] w-60 rounded-[10px] border border-line-strong bg-surface px-3 text-sm font-semibold text-ink focus:border-focus focus:outline-none focus:ring-2 focus:ring-focus/25"
+            />
+          </div>
+        )}
+
+        {mode === 'record' && slotted && target && (
           <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
             <legend className="mb-2 p-0 text-xs font-bold leading-4">
               <Trans>Ô trong chuồng mới</Trans>
@@ -275,13 +375,17 @@ export const MoveCattleDialog: React.FC<MoveCattleDialogProps> = ({
 
         <div className="flex flex-col gap-1.5">
           <label htmlFor="move-reason" className="text-xs font-bold leading-4">
-            <Trans>
-              Lý do <span className="text-danger">*</span>
-            </Trans>
+            {mode === 'record' ? (
+              <Trans>
+                Lý do <span className="text-danger">*</span>
+              </Trans>
+            ) : (
+              <Trans>Ghi chú cho người chuyển</Trans>
+            )}
           </label>
           <textarea
             id="move-reason"
-            required
+            required={mode === 'record'}
             maxLength={1000}
             rows={3}
             value={reason}
@@ -294,10 +398,17 @@ export const MoveCattleDialog: React.FC<MoveCattleDialogProps> = ({
         <p className="m-0 flex items-start gap-2 text-xs leading-4 text-ink-muted">
           <History className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
 
-          <Trans>
-            Lịch sử của con bò lưu chuồng cũ, chuồng mới, thời điểm và lý do. Mỗi lần chỉ chuyển
-            được một con.
-          </Trans>
+          {mode === 'assign' ? (
+            <Trans>
+              Nhân viên chuyển xong và gửi lại, bò sang chuồng mới khi bạn duyệt. Không duyệt thì bò
+              ở lại chuồng cũ.
+            </Trans>
+          ) : (
+            <Trans>
+              Lịch sử của con bò lưu chuồng cũ, chuồng mới, thời điểm và lý do. Mỗi lần chỉ chuyển
+              được một con.
+            </Trans>
+          )}
         </p>
       </div>
     </Dialog>

@@ -6,11 +6,13 @@ import { menuItemClass, menuPanelClass } from '@/components/ui/classes';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { useDetailsDismiss } from '@/components/ui/useDetailsDismiss';
 import { useInventory } from '@/hooks/queries/tenant/useInventory';
+import { useMedicationDays } from '@/hooks/queries/tenant/useMedications';
 import { useTaskTypes } from '@/hooks/queries/tenant/useTaskPlan';
 import {
   EVIDENCE_ICON,
   EVIDENCE_LABEL,
   REVIEW_LABEL,
+  reviewChoices,
   TYPE_ICON,
   typeLook,
 } from '@/modules/tenant/tasks/taskLabels';
@@ -21,13 +23,14 @@ import {
   newKey,
   planTypeOf,
   runs,
+  stepOf,
   type DraftTask,
 } from '../careCalendar';
 
-const KINDS: EvidenceKind[] = ['cam', 'vid', 'doc', 'kg', 'temp', 'num', 'tag', 'ok'];
+/** The steps a method may ask for; the app takes photos only, so no video. */
+const KINDS: EvidenceKind[] = ['cam', 'doc', 'kg', 'temp', 'num', 'tag', 'ok'];
 /** Types that use a medicine from the stock book, dosed per head. */
 const MEDICINE_TYPES = new Set(['vacc', 'deworm', 'treat']);
-const LEVELS: ReviewLevel[] = ['auto', 'light', 'verify', 'strict'];
 const LEVEL_TONE: Record<ReviewLevel, string> = {
   auto: 'var(--color-ink-muted)',
   light: '#0f766e',
@@ -132,10 +135,14 @@ export const CareTaskForm: React.FC<CareTaskFormProps> = ({
   const [feedId, setFeedId] = useState(editing?.feedTypeId ?? '');
   const [medicineId, setMedicineId] = useState(editing?.medicationId ?? '');
   const stock = useInventory().data ?? [];
-  const feeds = stock.filter((i) => i.kind === 'FEED');
+  const medDays = useMedicationDays();
+  // A ration is whole bags a head each meal, so only feed counted in bags is offered (the server holds the same rule).
+  const feeds = stock.filter((i) => i.kind === 'FEED' && i.unit.trim().toLowerCase() === 'bao');
   const medicines = stock.filter((i) => i.kind === 'MEDICATION');
   const [from, setFrom] = useState(editing?.fromDay ?? 1);
   const [to, setTo] = useState(editing?.toDay ?? lengthDays);
+  // Every N days; the server ends the task on the last time it falls on.
+  const [step, setStep] = useState(editing ? stepOf(editing) : 1);
   const [newLabel, setNewLabel] = useState('');
   const [newKind, setNewKind] = useState<EvidenceKind>('cam');
   const { ref: typeRef, close: closeType, onToggle: toggleType } = useDetailsDismiss();
@@ -149,14 +156,14 @@ export const CareTaskForm: React.FC<CareTaskFormProps> = ({
   const review = level ?? typeDef?.reviewLevel ?? 'auto';
   const required = items.filter((e) => !e.optional).length;
   const kind = PLAN_TYPE[type]?.kind ?? editing?.kind ?? 'CARE';
-  // What the task draws from the stock book: a feed in kg per head, or a medicine in its own unit per head.
+  // What the task draws from the stock book: a feed in whole bags a head, or a medicine in its own unit per head.
   const usesFeed = type === 'feed';
   const usesMedicine = MEDICINE_TYPES.has(type);
   const medicine = medicines.find((m) => m.itemId === medicineId);
-  const doseUnit = usesFeed ? 'kg/con' : `${medicine?.unit ?? 'ml'}/${byWeight ? per : 'con'}`;
+  const doseUnit = usesFeed ? 'bao/con' : `${medicine?.unit ?? 'ml'}/${byWeight ? per : 'con'}`;
   // By weight, labels read per 10 kg in tenths (Ivermectin 1 ml/50 kg = 0,2 ml/10kg).
   const doseStep = usesFeed
-    ? 0.5
+    ? 1
     : byWeight && per === '10kg'
       ? 0.1
       : medicine?.unit === 'ml'
@@ -208,19 +215,18 @@ export const CareTaskForm: React.FC<CareTaskFormProps> = ({
           time,
           fromDay: a,
           toDay: b,
+          everyDays: editing && step > 1 ? step : null,
         })),
       ),
     );
   };
 
-  // Groups in the order of the plan types (Chăm sóc first).
-  const groupOf = (k: string) => catalog?.types.find((t) => t.key === k)?.group;
-  const groups = (catalog?.groups ?? [])
-    .filter((g) => types.some((k) => groupOf(k) === g.key))
-    .sort(
-      (a, b) =>
-        types.findIndex((k) => groupOf(k) === a.key) - types.findIndex((k) => groupOf(k) === b.key),
-    );
+  // The sheet's two groups, from the server's subject of each type: work on the cows, then site checklists.
+  const subjectOf = (k: string) => catalog?.types.find((t) => t.key === k)?.subject;
+  const groups = [
+    { key: 'cow', name: t`Bò` },
+    { key: 'site', name: t`Cơ sở vật chất` },
+  ].filter((g) => types.some((k) => subjectOf(k) === g.key));
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -259,7 +265,7 @@ export const CareTaskForm: React.FC<CareTaskFormProps> = ({
                     {g.name}
                   </span>
                   {types
-                    .filter((k) => catalog?.types.find((t) => t.key === k)?.group === g.key)
+                    .filter((k) => subjectOf(k) === g.key)
                     .map((k) => {
                       const t = catalog!.types.find((x) => x.key === k)!;
                       const Icon = TYPE_ICON[k] ?? TYPE_ICON.other;
@@ -277,7 +283,7 @@ export const CareTaskForm: React.FC<CareTaskFormProps> = ({
                         >
                           <Icon
                             className="h-4 w-4 shrink-0"
-                            style={{ color: g.color }}
+                            style={{ color: typeLook(catalog, k).color }}
                             aria-hidden
                           />
                           <span className="flex-1 truncate">{t.name}</span>
@@ -318,7 +324,7 @@ export const CareTaskForm: React.FC<CareTaskFormProps> = ({
               aria-label={t`Mức duyệt`}
               className={`${menuPanelClass} right-0 w-[220px]`}
             >
-              {LEVELS.map((l) => (
+              {reviewChoices(type, typeDef?.reviewLevel).map((l) => (
                 <button
                   key={l}
                   type="button"
@@ -445,6 +451,7 @@ export const CareTaskForm: React.FC<CareTaskFormProps> = ({
                   )}
                   {choices.map((i) => {
                     const on = i.itemId === pickedId;
+                    const d = usesFeed ? undefined : medDays.get(i.itemId);
                     return (
                       <button
                         key={i.itemId}
@@ -463,6 +470,7 @@ export const CareTaskForm: React.FC<CareTaskFormProps> = ({
                             {i.onHand != null
                               ? t`còn ${i.onHand.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} ${i.unit}`
                               : t`chưa có số tồn`}
+                            {d != null && t` · phân rã ${d} ngày`}
                           </span>
                         </span>
                         {on && <Check className="h-4 w-4 shrink-0" aria-hidden />}
@@ -535,6 +543,14 @@ export const CareTaskForm: React.FC<CareTaskFormProps> = ({
                 />
               </span>
             </div>
+          )}
+          {editing && to > from && (
+            <Stepper
+              label={t`Lặp`}
+              value={t`mỗi ${step} ngày`}
+              onMinus={() => setStep(Math.max(1, step - 1))}
+              onPlus={() => setStep(Math.min(Math.max(1, to - from), step + 1))}
+            />
           )}
         </div>
 
@@ -614,7 +630,7 @@ export const CareTaskForm: React.FC<CareTaskFormProps> = ({
               <span
                 role="radiogroup"
                 aria-label={t`Loại minh chứng`}
-                className="grid grid-cols-8 gap-0.5 rounded-[10px] bg-surface-sunken p-0.5"
+                className="grid grid-cols-7 gap-0.5 rounded-[10px] bg-surface-sunken p-0.5"
               >
                 {KINDS.map((k) => {
                   const Icon = EVIDENCE_ICON[k];
@@ -628,7 +644,7 @@ export const CareTaskForm: React.FC<CareTaskFormProps> = ({
                       aria-label={EVIDENCE_LABEL[k]}
                       title={EVIDENCE_LABEL[k]}
                       onClick={() => setNewKind(k)}
-                      className={`inline-flex h-8 min-w-0 cursor-pointer items-center justify-center rounded-lg border-0 ${
+                      className={`inline-flex h-8 min-w-0 cursor-pointer items-center justify-center rounded-lg border-0 disabled:cursor-not-allowed disabled:opacity-35 ${
                         on
                           ? 'bg-surface text-ink shadow-[0_1px_2px_rgba(0,0,0,.08),0_0_0_1px_var(--color-line)]'
                           : 'bg-transparent text-ink-muted hover:text-ink'

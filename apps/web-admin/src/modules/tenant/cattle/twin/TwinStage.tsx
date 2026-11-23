@@ -60,22 +60,30 @@ export const TwinStage: React.FC<{
 );
 
 /** A reading pinned to a point of the render: dot plus a mono label chip. */
-export const StageTag: React.FC<{ x: number; y: number; label: string; value: string }> = ({
-  x,
-  y,
-  label,
-  value,
-}) => (
+/**
+ * A readout pinned on the cow. `glow`: the latest readings waiting for the owner hold it (waitGlow); its dot and value
+ * blink, slowly, until the owner decides: red when they say it is not well, green otherwise.
+ */
+export const StageTag: React.FC<{
+  x: number;
+  y: number;
+  label: string;
+  value: string;
+  glow?: { value: string; dot: string } | null;
+}> = ({ x, y, label, value, glow = null }) => (
   <span
     className="absolute flex -translate-y-1/2 items-center gap-1.5"
     style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
   >
     <span
       aria-hidden
-      className="-ml-1 h-2 w-2 rounded-full border-2 border-surface bg-ink shadow"
+      className={`-ml-1 h-2 w-2 rounded-full border-2 border-surface shadow ${glow ? glow.dot : 'bg-ink'}`}
     />
     <span className="whitespace-nowrap rounded border border-line bg-surface px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-ink-muted shadow-sm">
-      {label} <span className="text-[12px] normal-case tracking-normal text-ink">{value}</span>
+      {label}{' '}
+      <span className={`text-[12px] normal-case tracking-normal ${glow ? glow.value : 'text-ink'}`}>
+        {value}
+      </span>
     </span>
   </span>
 );

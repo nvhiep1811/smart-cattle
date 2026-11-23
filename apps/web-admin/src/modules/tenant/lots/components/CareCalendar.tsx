@@ -23,6 +23,9 @@ interface CareCalendarProps {
   startDate?: string;
   /** Not applied yet: the tasks show faded. */
   preview?: boolean;
+  /** A lot's plan the owner changes: a drag across days, let go, gives its days (never before firstOpenDay). */
+  onPickRange?: (from: number, to: number) => void;
+  firstOpenDay?: number;
 }
 
 const weekdays = () => [t`Thứ 2`, t`Thứ 3`, t`Thứ 4`, t`Thứ 5`, t`Thứ 6`, t`Thứ 7`, t`Chủ nhật`];
@@ -45,6 +48,8 @@ export const CareCalendar: React.FC<CareCalendarProps> = ({
   flush,
   startDate,
   preview,
+  onPickRange,
+  firstOpenDay,
 }) => {
   const { t } = useLingui();
   const days = Array.from({ length: lengthDays }, (_, i) => i + 1);
@@ -57,11 +62,25 @@ export const CareCalendar: React.FC<CareCalendarProps> = ({
     for (let d = p.fromDay; d <= p.toDay; d++) tint.set(d, phaseColor(p, i));
   });
 
-  // While the pointer is held, every cell it passes over extends the range from the pressed one.
+  // While the pointer is held, every cell it passes over extends the range from the pressed one; let go, the days
+  // dragged over go to onPickRange.
   const drag = useRef<number | null>(null);
+  const anchor = useRef<number | null>(null);
+  const picked = useRef({ onPickRange, firstOpenDay });
+  useEffect(() => {
+    picked.current = { onPickRange, firstOpenDay };
+  }, [onPickRange, firstOpenDay]);
   useEffect(() => {
     const end = () => {
+      const a = anchor.current;
+      const b = drag.current;
+      anchor.current = null;
       drag.current = null;
+      const { onPickRange: give, firstOpenDay: open } = picked.current;
+      if (!give || a == null || b == null || a === b) return;
+      const from = Math.max(Math.min(a, b), open ?? 1);
+      const to = Math.max(a, b);
+      if (from <= to) give(from, to);
     };
     window.addEventListener('pointerup', end);
     window.addEventListener('pointercancel', end);
@@ -128,6 +147,7 @@ export const CareCalendar: React.FC<CareCalendarProps> = ({
             onPointerDown={(e) => {
               if (e.button !== 0) return;
               drag.current = day;
+              anchor.current = day;
               onPick(day, mode(e));
             }}
             // Pointer presses pick on the way down; Enter and Space still pick here.

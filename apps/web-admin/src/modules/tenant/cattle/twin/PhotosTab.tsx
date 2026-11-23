@@ -7,7 +7,6 @@ import {
   ChevronLeft,
   ChevronRight,
   ImageOff,
-  Loader2,
   ScanLine,
 } from 'lucide-react';
 import type { CattleTwin, TwinScan } from '@/api/tenant/cattleTwin';
@@ -55,17 +54,19 @@ export const ScanPhoto: React.FC<{
   className?: string;
   big?: boolean;
 }> = ({ scanId, alt, className = '', big }) => {
-  const image = useScanImage(scanId);
-  if (image.url) return <img src={image.url} alt={alt} className={`object-cover ${className}`} />;
+  // Small: a 160 thumbnail. Big: the 480 thumbnail at once, the whole photo as soon as it is read.
+  const quick = useScanImage(scanId, big ? 480 : 160);
+  const whole = useScanImage(big ? scanId : null);
+  const image = whole.url ? whole : quick;
+  if (image.url)
+    return <img src={image.url} alt={alt} decoding="async" className={`object-cover ${className}`} />;
   return (
     <span
       role="img"
       aria-label={alt}
-      className={`flex flex-col items-center justify-center gap-2 bg-surface-sunken bg-[repeating-linear-gradient(135deg,transparent_0_10px,color-mix(in_srgb,var(--color-ink-muted)_10%,transparent)_10px_11px)] text-ink-muted ${className}`}
+      className={`flex flex-col items-center justify-center gap-2 bg-surface-sunken text-ink-muted ${image.loading ? 'motion-safe:animate-pulse' : ''} ${className}`}
     >
-      {image.loading ? (
-        <Loader2 className={big ? 'h-7 w-7 animate-spin' : 'h-4 w-4 animate-spin'} aria-hidden />
-      ) : image.failed ? (
+      {image.loading ? null : image.failed ? (
         <ImageOff className={big ? 'h-7 w-7' : 'h-4 w-4'} aria-hidden />
       ) : (
         <Camera className={big ? 'h-7 w-7' : 'h-4 w-4'} aria-hidden />

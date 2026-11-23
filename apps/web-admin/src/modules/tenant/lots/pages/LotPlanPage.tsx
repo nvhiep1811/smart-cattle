@@ -13,7 +13,14 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import type { CarePhase, CarePlan, CareTaskKind, CareTemplate } from '@/api/tenant/careTemplates';
+import type {
+  CarePhase,
+  CarePlan,
+  CarePlanEdit,
+  CareTaskKind,
+  CareTemplate,
+} from '@/api/tenant/careTemplates';
+import { ApiError } from '@/api/http';
 import {
   glassBackdropClass,
   glassCardClass,
@@ -38,7 +45,21 @@ import {
 } from '@/hooks/queries/tenant/useCareTemplates';
 import { useLotBoard } from '@/hooks/queries/tenant/useLots';
 import { useFarmSession } from '@/hooks/useFarmSession';
-import { KIND, KIND_ORDER, newKey, resize, toInput, totals, type Draft } from '../careCalendar';
+import {
+  KIND,
+  KIND_ORDER,
+  newKey,
+  resize,
+  slotOf,
+  stepOf,
+  toCareTask,
+  toInput,
+  totals,
+  type Draft,
+  type DraftTask,
+} from '../careCalendar';
+import { PlanTaskSheet } from '../components/PlanTaskSheet';
+import { ForkNameDialog } from '../components/ForkNameDialog';
 import { qty } from '@/modules/tenant/inventory/inventoryLabels';
 import { CareCalendar } from '../components/CareCalendar';
 import { PlanShortageMenu } from '@/modules/tenant/inventory/components/PlanShortageCard';
@@ -53,6 +74,10 @@ import { addDays, dayMonth, daysBetween, lotRows, type LotRow } from '../lotLabe
 // this lot only or for the method too. Tasks are handed out day by day from "Giao việc hôm nay".
 
 const pad = (n: number) => String(n).padStart(2, '0');
+/** Days from..to, both ends in. */
+const span = (from: number, to: number) =>
+  Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i);
+
 const localToday = () => {
   const d = new Date();
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -86,7 +111,10 @@ const LotPicker: React.FC<{
     return day < 1
       ? t`${p.templateName} · bắt đầu ${dayMonth(p.startDate)}`
       : day > p.lengthDays
-        ? t`${p.templateName} · đã xong`
+        ? // Past its last day with cows left: the daily care goes on (Quá hạn phương pháp); ended, it is done.
+          r.done || r.heads === 0
+          ? t`${p.templateName} · đã xong`
+          : t`${p.templateName} · quá hạn phương pháp`
         : t`${p.templateName} · ngày ${day}/${p.lengthDays}`;
   };
   return (
@@ -405,7 +433,7 @@ const LotPlanPage: React.FC = () => {
   const board = useLotBoard();
   const plans = useCarePlans();
   const methods = useCareTemplates();
-  const { apply, patch, remove } = useCarePlanMutations();
+  const { apply, patch, remove, edit } = useCarePlanMutations();
   const saveTemplate = useSaveCareTemplate();
   const today = localToday();
 
@@ -428,10 +456,26 @@ const LotPlanPage: React.FC = () => {
   const [kind, setKind] = useState<CareTaskKind | 'all'>('all');
   const [editingPhases, setEditingPhases] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The lot's plan changed from today on: the days a task is added to or changed over, and the change waiting for
+  // the name of the lot's own method (the server asks for it the first time the cows' work changes).
+  const [repeating, setRepeating] = useState(false);
+  const [form, setForm] = useState<{
+    lot: string;
+    from: number;
+    to: number;
+    editing?: DraftTask;
+  } | null>(null);
+  const [fork, setFork] = useState<CarePlanEdit[] | null>(null);
+  const [dragTo, setDragTo] = useState<number | null>(null);
 
   const mine = choice && choice.lot === lot?.lot.id ? choice : null;
   const choosing = !plan || !!mine?.open;
-  const methodId = mine?.method ?? plan?.templateId ?? methods.data?.[0]?.id;
+  // Offered first: a shared method, not one another lot was split off onto.
+  const methodId =
+    mine?.method ??
+    plan?.templateId ??
+    methods.data?.find((m) => !m.forkedFrom)?.id ??
+    methods.data?.[0]?.id;
   const method = methods.data?.find((m) => m.id === methodId);
   // From the lot's arrival, unless the method would already be over by then: an old lot starts today.
   const received = lot?.lot.startDate;
@@ -487,6 +531,88 @@ const LotPlanPage: React.FC = () => {
     }
   };
 
+  const mineForm = form && form.lot === lot?.lot.id ? form : null;
+  // Changes go one by one (a feeding of two meals is two rows); the first that splits the lot off waits for the name
+  // of its own method, then the rest follow with it.
+  const sendEdits = async (changes: CarePlanEdit[], newMethodName?: string) => {
+    if (!lot?.lot.id) return;
+    setError(null);
+    for (let i = 0; i < changes.length; i++) {
+      try {
+        await edit.mutateAsync({
+          lotId: lot.lot.id,
+          ...changes[i],
+          newMethodName: newMethodName ?? null,
+        });
+      } catch (e) {
+        if (e instanceof ApiError && e.code === 'CARE_PLAN_NEW_METHOD_NAME_REQUIRED') {
+          setFork(changes.slice(i));
+          return;
+        }
+        setFork(null);
+        setError(e instanceof ApiError ? e.message : t`Chưa lưu được. Thử lại sau.`);
+        return;
+      }
+    }
+    setForm(null);
+    setFork(null);
+  };
+  // A chore's steps (its checklist) are what the work is, not when: changed from one day, they change on every day of
+  // that work still ahead, each stretch keeping its own days and rhythm; the picked days then take the rest.
+  const stepsEverywhere = (
+    was: DraftTask | undefined,
+    now: DraftTask | undefined,
+  ): CarePlanEdit[] => {
+    if (!was || !now || !draft) return [];
+    if (JSON.stringify(was.evidence ?? null) === JSON.stringify(now.evidence ?? null)) return [];
+    return draft.tasks.flatMap((r) => {
+      if (slotOf(r) !== slotOf(was)) return [];
+      const step = stepOf(r);
+      const from = r.fromDay + Math.max(0, Math.ceil((todayDay - r.fromDay) / step)) * step;
+      // Days the picked edit covers get the steps from it.
+      if (from > r.toDay || (from >= now.fromDay && r.toDay <= now.toDay)) return [];
+      return [
+        {
+          slot: slotOf(r),
+          fromDay: from,
+          toDay: r.toDay,
+          task: toCareTask({ ...r, fromDay: from, evidence: now.evidence ?? null }),
+        },
+      ];
+    });
+  };
+  const openAdd = (from: number, to: number) =>
+    lot?.lot.id &&
+    setForm({ lot: lot.lot.id, from: Math.max(from, todayDay), to: Math.max(to, todayDay) });
+  // A row picked on a day changes from that day on (never before today), to its end.
+  const openEdit = (task: DraftTask) =>
+    lot?.lot.id &&
+    setForm({
+      lot: lot.lot.id,
+      from: Math.max(todayDay, day, task.fromDay),
+      to: task.toDay,
+      editing: task,
+    });
+  const dropTask = async (task: DraftTask) => {
+    const from = Math.max(todayDay, mineForm?.editing ? mineForm.from : day, task.fromDay);
+    if (from > task.toDay) return;
+    const ok = await ask({
+      title: t`Bỏ việc khỏi lịch lô?`,
+      body: (
+        <>
+          <strong className="text-ink">{task.title}</strong>{' '}
+          <Trans>
+            từ Ngày {from} đến Ngày {task.toDay}. Việc chưa làm trong những ngày đó sẽ được huỷ.
+          </Trans>
+        </>
+      ),
+      confirm: t`Bỏ việc`,
+      icon: Trash2,
+      danger: true,
+    });
+    if (ok) void sendEdits([{ slot: slotOf(task), fromDay: from, toDay: task.toDay }]);
+  };
+
   const dropPlan = async () => {
     if (!lot?.lot.id || !plan) return;
     const ok = await ask({
@@ -495,7 +621,7 @@ const LotPlanPage: React.FC = () => {
         <>
           <Trans>Lịch</Trans> <strong className="text-ink">{plan.templateName}</strong>{' '}
           <Trans>sẽ được gỡ khỏi</Trans> <strong className="text-ink">{lot.lot.name}</strong>
-          <Trans>. Việc đã giao vẫn giữ nguyên.</Trans>
+          <Trans>. Việc chưa làm của lịch này sẽ được huỷ.</Trans>
         </>
       ),
       confirm: t`Gỡ lịch`,
@@ -535,7 +661,9 @@ const LotPlanPage: React.FC = () => {
     : todayDay < 1
       ? t`Bắt đầu ${dateLabel(plan.startDate)}`
       : todayDay > plan.lengthDays
-        ? t`Đã hết lịch`
+        ? lot && !lot.done && lot.heads > 0
+          ? t`Quá hạn phương pháp`
+          : t`Đã hết lịch`
         : t`Ngày ${todayDay}/${plan.lengthDays}`;
 
   return (
@@ -668,10 +796,38 @@ const LotPlanPage: React.FC = () => {
                         lengthDays={shown.lengthDays}
                         tasks={tasks}
                         phases={shown.phases}
-                        selected={new Set([day])}
+                        selected={
+                          new Set(
+                            mineForm
+                              ? span(mineForm.from, mineForm.to)
+                              : dragTo != null
+                                ? span(Math.min(day, dragTo), Math.max(day, dragTo))
+                                : [day],
+                          )
+                        }
                         today={todayDay}
                         preview={choosing}
-                        onPick={(d) => lot.lot.id && setPicked({ lot: lot.lot.id, day: d })}
+                        onPick={(d, how) => {
+                          if (!lot.lot.id) return;
+                          if (how === 'range') {
+                            setDragTo(d);
+                            return;
+                          }
+                          setPicked({ lot: lot.lot.id, day: d });
+                          setDragTo(null);
+                          setForm(null);
+                        }}
+                        onPickRange={
+                          owner && plan && !choosing
+                            ? (a, b) => {
+                                if (!lot.lot.id) return;
+                                setPicked({ lot: lot.lot.id, day: a });
+                                setDragTo(null);
+                                openAdd(a, b);
+                              }
+                            : undefined
+                        }
+                        firstOpenDay={owner && plan && !choosing ? todayDay : undefined}
                       />
                     </>
                   ) : (
@@ -723,12 +879,12 @@ const LotPlanPage: React.FC = () => {
                       <CareDayPanel
                         draft={draft}
                         day={day}
-                        editable={false}
-                        repeating={false}
-                        onToggleRepeating={() => {}}
-                        onAdd={() => {}}
-                        onEdit={() => {}}
-                        onRemove={() => {}}
+                        editable={owner && !!plan && !choosing && day >= todayDay}
+                        repeating={repeating}
+                        onToggleRepeating={() => setRepeating((r) => !r)}
+                        onAdd={() => openAdd(day, day)}
+                        onEdit={(task) => openEdit(task)}
+                        onRemove={(task) => void dropTask(task)}
                         dateLabel={dateLabel(addDays(startDate, day - 1))}
                       />
                       {error && (
@@ -749,6 +905,47 @@ const LotPlanPage: React.FC = () => {
       </QueryState>
 
       {confirmDialog}
+      {mineForm && plan && lot && (
+        <PlanTaskSheet
+          key={`${mineForm.editing?.key ?? 'new'}-${mineForm.from}-${mineForm.to}`}
+          lotName={lot.lot.name ?? ''}
+          heads={lot.heads}
+          startDate={plan.startDate}
+          lengthDays={plan.lengthDays}
+          today={todayDay}
+          from={mineForm.from}
+          to={mineForm.to}
+          editing={mineForm.editing}
+          busy={edit.isPending}
+          error={error}
+          onSave={(tasks) =>
+            void sendEdits([
+              ...stepsEverywhere(mineForm.editing, tasks[0]),
+              ...tasks.map((task, i) => ({
+                // A changed row is replaced over its days by the first time; more times are new rows.
+                slot: i === 0 && mineForm.editing ? slotOf(mineForm.editing) : null,
+                fromDay: task.fromDay,
+                toDay: task.toDay,
+                task: toCareTask(task),
+              })),
+            ])
+          }
+          onRemove={mineForm.editing ? () => void dropTask(mineForm.editing!) : undefined}
+          onClose={() => {
+            setForm(null);
+            setError(null);
+          }}
+        />
+      )}
+      {fork && plan && (
+        <ForkNameDialog
+          method={plan.templateName}
+          suggested={plan.newMethodName}
+          busy={edit.isPending}
+          onSave={(name) => void sendEdits(fork, name)}
+          onClose={() => setFork(null)}
+        />
+      )}
       {editingPhases && plan && lot && (
         <PhaseDialog
           methodName={lot.lot.name ?? ''}

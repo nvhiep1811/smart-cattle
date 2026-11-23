@@ -1,6 +1,7 @@
 import { useLingui, Trans } from '@lingui/react/macro';
 import React, { useId } from 'react';
 import { ChevronDown, ChevronUp, Inbox, TrendingUp, TriangleAlert, Warehouse } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import type { BarnOverviewFarm } from '@/api/tenant/barns';
 import { glassCardClass } from '@/components/ui/classes';
 import { GlassStat, StatValue } from '@/components/ui/GlassStat';
@@ -154,10 +155,17 @@ export const BarnKpis: React.FC<{ farm: BarnOverviewFarm }> = ({ farm }) => {
       <GlassStat label={t`Tăng trọng 30 ngày`} tone="green" icon={<TrendingUp />}>
         <div className="flex items-end justify-between gap-3">
           <div className="flex flex-col gap-1">
-            <StatValue
-              value={farm.dailyGainKg != null ? kg(farm.dailyGainKg) : '—'}
-              unit={farm.dailyGainKg != null ? t`kg/ngày` : undefined}
-            />
+            {/* Opens Tăng trọng & FCR: the same gain lot by lot, cow by cow. */}
+            <Link
+              to="/app/reports"
+              title={t`Xem tăng trọng từng lô`}
+              className="self-start text-inherit no-underline hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+            >
+              <StatValue
+                value={farm.dailyGainKg != null ? kg(farm.dailyGainKg) : '—'}
+                unit={farm.dailyGainKg != null ? t`kg/ngày` : undefined}
+              />
+            </Link>
             {delta != null && (
               <span
                 className={`inline-flex items-center gap-0.5 self-start rounded-full bg-white/60 px-2 text-[11px] font-bold leading-[18px] tabular-nums ring-1 ring-inset ring-black/5 dark:bg-white/10 dark:ring-white/10 ${

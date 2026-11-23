@@ -53,6 +53,7 @@ import {
 import { CareCalendar, type PickMode } from '../components/CareCalendar';
 import { CareDayPanel, CarePanelHeader } from '../components/CareDayPanel';
 import { CareTaskForm } from '../components/CareTaskForm';
+import { PlanTaskSheet } from '../components/PlanTaskSheet';
 import { DuplicateMethodDialog } from '../components/DuplicateMethodDialog';
 import { LotTabs } from '../components/LotTabs';
 import { MethodPicker } from '../components/MethodPicker';
@@ -92,6 +93,7 @@ const fromTemplate = (t: CareTemplate): Draft => ({
   tasks: t.tasks.map((task) => ({ ...task, key: newKey() })),
   scope: t.scope,
   protocol: t.protocol ?? null,
+  breed: t.breed ?? null,
 });
 
 const SCOPES: { key: CareScope; label: string }[] = [
@@ -246,7 +248,9 @@ const CareMethodsPage: React.FC = () => {
   };
 
   const pick = (day: number, mode: PickMode) => {
-    setPanel(mode === 'single' ? 'day' : 'add');
+    // A lot method opens its sheet once a drag is let go (onPickRange) or from the day's panel; a protocol's form
+    // follows the picks as they come.
+    setPanel(mode === 'single' || !protocolMode ? 'day' : 'add');
     if (mode === 'range') {
       const [a, b] = anchor <= day ? [anchor, day] : [day, anchor];
       setPicked(Array.from({ length: b - a + 1 }, (_, i) => a + i));
@@ -443,6 +447,23 @@ const CareMethodsPage: React.FC = () => {
                     className="min-w-0 flex-1 border-0 bg-transparent text-[15px] font-bold text-ink outline-none"
                   />
                 </label>
+                {!protocolMode && (
+                  // The breed the method is for: intake suggests the method of the breed coming in.
+                  <label className="flex h-10 min-w-[170px] items-center gap-2 rounded-full bg-[color-mix(in_srgb,var(--color-ink)_6%,transparent)] px-4 sm:max-w-[220px]">
+                    <span className="shrink-0 text-[13px] text-ink-muted">
+                      <Trans>Giống</Trans>
+                    </span>
+                    <input
+                      value={draft.breed ?? ''}
+                      maxLength={100}
+                      readOnly={!owner}
+                      placeholder={t`mọi giống`}
+                      onChange={(e) => update((d) => ({ ...d, breed: e.target.value }))}
+                      aria-label={t`Giống bò của phương pháp`}
+                      className="min-w-0 flex-1 border-0 bg-transparent text-[15px] font-bold text-ink outline-none placeholder:font-medium placeholder:text-ink-placeholder"
+                    />
+                  </label>
+                )}
                 {owner && (
                   <span className="ml-auto flex shrink-0 items-center gap-1.5">
                     {icon(
@@ -547,6 +568,15 @@ const CareMethodsPage: React.FC = () => {
                     phases={draft.phases}
                     selected={selected}
                     onPick={pick}
+                    onPickRange={
+                      owner && !protocolMode
+                        ? (a, b) => {
+                            setPicked(Array.from({ length: b - a + 1 }, (_, i) => a + i));
+                            setAnchor(a);
+                            setPanel('add');
+                          }
+                        : undefined
+                    }
                   />
                   {picked.length > 1 && (
                     <div
@@ -587,7 +617,7 @@ const CareMethodsPage: React.FC = () => {
                 aria-label={t`Ngày đang chọn`}
                 className={`${panelClass} flex min-h-0 flex-col bg-[color-mix(in_srgb,var(--color-surface-sunken)_55%,var(--color-surface))]`}
               >
-                {panel === 'day' && picked.length === 1 ? (
+                {(panel === 'day' && picked.length === 1) || !protocolMode ? (
                   <CareDayPanel
                     draft={draft}
                     day={firstDay}
@@ -659,6 +689,32 @@ const CareMethodsPage: React.FC = () => {
             setEditingProtocol(false);
           }}
           onClose={() => setEditingProtocol(false)}
+        />
+      )}
+      {owner && !protocolMode && draft && panel !== 'day' && (
+        <PlanTaskSheet
+          key={editing?.key ?? sortedPick.join(',')}
+          lotName={draft.name.trim() || t`Phương pháp mới`}
+          lengthDays={draft.lengthDays}
+          from={editing ? editing.fromDay : firstDay}
+          to={editing ? editing.toDay : (sortedPick.at(-1) ?? firstDay)}
+          editing={editing}
+          onSave={(tasks) => {
+            putTasks(
+              tasks.map((task, i) => ({ ...task, key: i === 0 && editing ? editing.key : newKey() })),
+              editing?.key,
+            );
+            closeForm();
+          }}
+          onRemove={
+            editing
+              ? () => {
+                  dropTask(editing.key);
+                  setPanel('day');
+                }
+              : undefined
+          }
+          onClose={closeForm}
         />
       )}
       {editingPhases && draft && (

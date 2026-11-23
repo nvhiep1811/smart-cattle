@@ -10,6 +10,7 @@ import {
   Crosshair,
   Scale,
   TriangleAlert,
+  ShieldPlus,
 } from 'lucide-react';
 import type { CattleTwin } from '@/api/tenant/cattleTwin';
 import { QueryState } from '@/components/ui/QueryState';
@@ -30,6 +31,8 @@ import { PhotosTab } from '../twin/PhotosTab';
 import { HealthDialog, WeightDialog } from '../twin/RecordDialogs';
 import { IndexStrip, StageTag, TwinStage } from '../twin/TwinStage';
 import { TWIN_TONE_LABEL, fullDay, num, scanLabel, twinTone } from '../twin/twinLabels';
+import { glowValue, heldValue } from '@/components/ui/waitingGlow';
+import { waitGlow } from '@/components/ui/waitGlow';
 
 // Design: "SmartCattle Cổng trang trại" · Bản sao số (CowTwin, CowTwinRisk, CowTwinPhotos, CowTwinLesion) —
 // https://claude.ai/artifact/JChZ4szwARiAswdmpKQmQN. Skin scans, their photos and body locations come from the
@@ -114,24 +117,46 @@ const Overview: React.FC<{ twin: CattleTwin; tone: Tone; onPhotos: () => void }>
               x={0.42}
               y={0.36}
               label={tr`Nặng`}
-              value={lastWeight ? `${num(lastWeight.weightKg, 0)} kg` : '—'}
+              value={
+                // The latest readings waiting are the cow's state until the owner decides.
+                waitGlow(twin, 'WEIGHT') && twin.waiting?.weightKg != null
+                  ? `${num(twin.waiting.weightKg, 0)} kg`
+                  : lastWeight
+                    ? `${num(lastWeight.weightKg, 0)} kg`
+                    : '—'
+              }
+              glow={twin.waiting?.weightKg != null ? waitGlow(twin, 'WEIGHT') : null}
             />
             <StageTag
               x={0.68}
               y={0.27}
               label={tr`Nhiệt`}
-              value={temp ? `${num(temp.celsius)}°C` : '—'}
+              value={
+                waitGlow(twin, 'TEMPERATURE') && twin.waiting?.temperature != null
+                  ? `${num(twin.waiting.temperature)}°C`
+                  : temp
+                    ? `${num(temp.celsius)}°C`
+                    : '—'
+              }
+              glow={twin.waiting?.temperature != null ? waitGlow(twin, 'TEMPERATURE') : null}
             />
             <StageTag
               x={0.55}
               y={0.6}
               label="Da"
-              value={scan ? scanLabel(scan.label) : tr`Chưa quét`}
+              value={
+                waitGlow(twin, 'SKIN') && twin.waiting?.scanLabel
+                  ? `${scanLabel(twin.waiting.scanLabel)} ${Math.round(twin.waiting.scanConfidence ?? 0)}%`
+                  : scan
+                    ? scanLabel(scan.label)
+                    : tr`Chưa quét`
+              }
+              glow={twin.waiting?.scanLabel ? waitGlow(twin, 'SKIN') : null}
             />
           </TwinStage>
         </div>
         <span className="text-center font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-ink-muted">
-          <Trans>Dữ liệu từ hồ sơ trang trại · tự cập nhật mỗi phút</Trans>
+          <Trans>Dữ liệu từ hồ sơ trang trại · tự cập nhật mỗi 15 giây</Trans>
         </span>
       </div>
       <div className="flex min-w-0 flex-col gap-3">
@@ -155,6 +180,7 @@ export const CowTwinPage: React.FC = () => {
   const [dialog, setDialog] = useState<'weight' | 'health' | null>(null);
   const t = twin.data;
   const tone = t ? twinTone(t) : 'ok';
+  const signsSeen = t?.waiting?.signs ?? '';
 
   const go = (next: Tab, photoId?: string) =>
     setParams(
@@ -219,6 +245,20 @@ export const CowTwinPage: React.FC = () => {
                     />
                     {TWIN_TONE_LABEL[tone]}
                   </span>
+                  {/* Kept apart, whatever the barn is for; the readings waiting for the owner blink below. */}
+                  {t.isolation && (
+                    <span className="inline-flex items-center gap-1 text-xs font-bold text-danger">
+                      <ShieldPlus className="h-3.5 w-3.5" aria-hidden />
+                      {t.isolation === 'IN_PLACE' ? tr`Cách ly tại chỗ` : tr`Đang cách ly`}
+                    </span>
+                  )}
+                  {t.waiting && (
+                    <span
+                      className={`inline-flex items-center gap-1 text-xs font-bold ${t.pending.length ? glowValue : heldValue}`}
+                    >
+                      {t.waiting.signs ? tr`Chờ duyệt · ${signsSeen}` : tr`Phiếu chờ duyệt`}
+                    </span>
+                  )}
                 </div>
                 <span title={subtitle(t)} className="max-w-[760px] truncate text-xs text-ink-muted">
                   {subtitle(t)}

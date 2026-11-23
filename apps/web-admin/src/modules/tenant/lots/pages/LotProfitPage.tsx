@@ -28,6 +28,7 @@ import {
   type LotProfit,
   type Scenario,
 } from '../lotProfit';
+import { lotKpis } from '../lotKpis';
 
 // Design: "SmartCattle UI Chủ Trang Trại" · Lô nuôi / Mô phỏng lãi (lãi lô theo từng con) —
 // https://claude.ai/artifact/JChZ4szwARiAswdmpKQmQN. Built like Lịch chăm sóc: the lot picker in the glass toolbar, the
@@ -451,6 +452,7 @@ const SideSheet: React.FC<{
 }> = ({ e, p, s, dirty, set, cow, onLot }) => {
   const { t } = useLingui();
   const heads = p.counted.length;
+  const k = useMemo(() => lotKpis(e), [e]);
   const soldRows = p.counted.filter((r) => r.state === 'sold');
   const soldKg = soldRows.reduce((t, r) => t + (r.outKg ?? 0), 0);
   const last = soldRows
@@ -572,7 +574,35 @@ const SideSheet: React.FC<{
           <span className={tone(p.profit)}>{heads ? signedTr(p.profit / heads) : '—'}</span>
         </IosRow>
         <IosRow label={t`Con lỗ`}>
-          <span className={p.losing.length ? DOWN : ''}>{p.losing.length} {t`con`}</span>
+          <span className={p.losing.length ? DOWN : ''}>
+            {p.losing.length} {t`con`}
+          </span>
+        </IosRow>
+      </IosSection>
+      {/* The feedlot measures research reports (lotKpis): a measure without its data shows "—", never a guess. */}
+      <IosSection
+        title={t`Hiệu quả nuôi`}
+        aside={
+          <Link
+            to={`/app/reports?lot=${e.lotId}`}
+            className="text-[13px] font-bold text-brand-ink no-underline"
+          >
+            <Trans>Tăng trọng & FCR</Trans>
+          </Link>
+        }
+      >
+        <IosRow label={t`Ngày nuôi TB`}>
+          {k.daysOnFeed == null ? '—' : t`${Math.round(k.daysOnFeed)} ngày`}
+        </IosRow>
+        <IosRow label={t`Tăng trọng TB`}>
+          {k.adg == null ? '—' : t`${kgOf(k.adg, 2)} kg/con/ngày`}
+        </IosRow>
+        <IosRow label={t`Thức ăn / kg tăng`}>
+          {k.feedPerKgGain == null ? '—' : t`${kgOf(k.feedPerKgGain, 1)} kg`}
+        </IosRow>
+        <IosRow label={t`Hao hụt (chết, loại)`}>{`${kgOf(k.lossPct, 1)}%`}</IosRow>
+        <IosRow label={k.ageAtSale ? t`Tuổi lúc bán TB` : t`Tuổi hiện tại TB`}>
+          {k.ageMonths == null ? '—' : t`${kgOf(k.ageMonths, 1)} tháng`}
         </IosRow>
       </IosSection>
       <IosSection title={t`Giá bán qua các lô`}>

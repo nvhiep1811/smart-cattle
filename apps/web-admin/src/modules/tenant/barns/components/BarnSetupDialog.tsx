@@ -7,7 +7,9 @@ import { closeDialog } from '@/components/ui/dialogActions';
 import { Minus, Plus, TriangleAlert } from 'lucide-react';
 import { ApiError } from '@/api/http';
 import type { BarnLayoutType, BarnPurpose, BarnSummary } from '@/api/tenant/barns';
-import { useAreaNorms, useSaveBarn } from '@/hooks/queries/tenant/useBarns';
+import { useAreaNorms, useBarnOverview, useSaveBarn } from '@/hooks/queries/tenant/useBarns';
+import { useEntitlements } from '@/hooks/queries/tenant/useWorkers';
+import { Link } from 'react-router-dom';
 import { PURPOSES } from '../barnLabels';
 import { BarnPlan } from './BarnPlan';
 
@@ -183,6 +185,8 @@ export const BarnSetupDialog: React.FC<BarnSetupDialogProps> = ({ barn, onClose 
   const { t } = useLingui();
   const norms = useAreaNorms();
   const save = useSaveBarn();
+  const overview = useBarnOverview();
+  const entitlements = useEntitlements();
   const layout = barn?.layout;
   const [name, setName] = useState(barn?.name ?? '');
   // An existing barn without a purpose stays unset until the owner picks one.
@@ -207,6 +211,20 @@ export const BarnSetupDialog: React.FC<BarnSetupDialogProps> = ({ barn, onClose 
   const sizeHalf = (length == null) !== (width == null);
   const over = byArea != null && capacity > byArea;
   const under = capacity < occupancy;
+  // The farm's places with this barn's new capacity, against the cattle the plan in force allows (null = no limit).
+  const otherPlaces = (overview.data?.barns ?? [])
+    .filter((b) => b.id !== barn?.id && b.status === 'ACTIVE')
+    .reduce((sum, b) => sum + b.capacity, 0);
+  const farmPlaces = otherPlaces + capacity;
+  const planCattle = entitlements.data?.effective?.snapshot?.policy?.limits.activeCattle ?? null;
+  const beyondPlan = planCattle != null && farmPlaces > planCattle;
+  // More head than the floor holds at the purpose's m²/head: lengthen the barn to fit. Its width (the roof span)
+  // stays; fewer head keep the size, a sparser barn is fine.
+  const fitLength = (head: number) => {
+    if (norm == null || length == null || width == null || width <= 0) return;
+    const needed = Math.ceil((head * norm) / width - 1e-9);
+    if (needed > length) setLength(needed);
+  };
   const canSave = name.trim() !== '' && !sizeHalf && !under && !save.isPending;
 
   const submit = async (e: React.FormEvent) => {
@@ -361,7 +379,10 @@ export const BarnSetupDialog: React.FC<BarnSetupDialogProps> = ({ barn, onClose 
               label={t`Số dãy`}
               unit={t`dãy`}
               value={rows}
-              onChange={(v) => setRows(v ?? 1)}
+              onChange={(v) => {
+                setRows(v ?? 1);
+                fitLength((v ?? 1) * perRow);
+              }}
               min={1}
               max={20}
               disabled={!slotted}
@@ -370,7 +391,10 @@ export const BarnSetupDialog: React.FC<BarnSetupDialogProps> = ({ barn, onClose 
               label={t`Ô mỗi dãy`}
               unit={t`ô`}
               value={perRow}
-              onChange={(v) => setPerRow(v ?? 1)}
+              onChange={(v) => {
+                setPerRow(v ?? 1);
+                fitLength(rows * (v ?? 1));
+              }}
               min={1}
               max={200}
               disabled={!slotted}
@@ -381,7 +405,10 @@ export const BarnSetupDialog: React.FC<BarnSetupDialogProps> = ({ barn, onClose 
             label={slotted ? t`Sức chứa (= dãy × ô)` : t`Sức chứa`}
             unit={t`con`}
             value={slotted ? capacity : groupCapacity}
-            onChange={setGroupCapacity}
+            onChange={(v) => {
+              setGroupCapacity(v);
+              if (v != null) fitLength(v);
+            }}
             min={0}
             max={5000}
             disabled={slotted}
@@ -411,6 +438,21 @@ export const BarnSetupDialog: React.FC<BarnSetupDialogProps> = ({ barn, onClose 
               <TriangleAlert className="h-4 w-4 shrink-0" aria-hidden />
               {capacity} <Trans>chỗ vượt định mức diện tích (</Trans>
               {byArea} <Trans>con). Nên giảm sức chứa hoặc nới chuồng.</Trans>
+            </p>
+          )}
+          {beyondPlan && (
+            <p
+              role="status"
+              className="m-0 flex items-center gap-2 rounded-[10px] bg-[color-mix(in_srgb,#f59e0b_14%,var(--color-surface))] px-3 py-2.5 text-xs font-bold text-warning"
+            >
+              <TriangleAlert className="h-4 w-4 shrink-0" aria-hidden />
+              <span>
+                <Trans>Cả trại</Trans> {farmPlaces} <Trans>chỗ, gói hiện tại chỉ cho nuôi</Trans>{' '}
+                {planCattle} <Trans>con.</Trans>{' '}
+                <Link to="/app/billing" onClick={onClose} className="underline underline-offset-2">
+                  <Trans>Nâng gói</Trans>
+                </Link>
+              </span>
             </p>
           )}
           {under && (

@@ -1,6 +1,7 @@
 import { useLingui, Trans } from '@lingui/react/macro';
 import { t as tr } from '@lingui/core/macro';
 import React from 'react';
+import { Link } from 'react-router-dom';
 import {
   Activity,
   CalendarClock,
@@ -173,7 +174,18 @@ export const GainPanel: React.FC<{ twin: CattleTwin }> = ({ twin }) => {
   const g = twin.gain;
   const below = g.kgPerDay != null && g.kgPerDay < g.targetKgPerDay;
   return (
-    <TwinPanel icon={TrendingUp} title={tr`Tăng trọng 30 ngày`}>
+    <TwinPanel
+      icon={TrendingUp}
+      title={tr`Tăng trọng 30 ngày`}
+      aside={
+        <Link
+          to={`/app/reports?cow=${twin.id}`}
+          className="shrink-0 text-[11px] font-bold text-brand-ink no-underline hover:underline"
+        >
+          {tr`So với lô`}
+        </Link>
+      }
+    >
       <Reading value={g.kgPerDay != null ? num(g.kgPerDay, 2) : '—'} unit={tr`kg/ngày`} />
       <div className="relative mt-1 h-2 rounded-full bg-surface-sunken">
         {g.kgPerDay != null && (

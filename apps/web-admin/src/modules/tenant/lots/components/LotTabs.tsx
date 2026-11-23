@@ -19,6 +19,13 @@ const TABS = [
     end: false,
   },
   {
+    to: '/app/reports',
+    get label() {
+      return t`Tăng trọng & FCR`;
+    },
+    end: false,
+  },
+  {
     to: '/app/lots/sale',
     get label() {
       return t`Xuất bán`;

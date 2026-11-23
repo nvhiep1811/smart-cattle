@@ -2,28 +2,11 @@ import { useLingui, Trans } from '@lingui/react/macro';
 import { t } from '@lingui/core/macro';
 import React, { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import {
-  ArrowRightLeft,
-  BadgeDollarSign,
-  Ban,
-  CircleAlert,
-  Layers,
-  Loader2,
-  LogIn,
-  LogOut,
-  Pill,
-  Scale,
-  Search,
-  Stethoscope,
-  Syringe,
-  Thermometer,
-  Truck,
-  X,
-  type LucideIcon,
-} from 'lucide-react';
-import type { HistoryEvent } from '@/api/tenant/history';
+import { Layers, Loader2, Search, X } from 'lucide-react';
 import type { CowEconomics } from '@/api/tenant/lotEconomics';
 import { glassBackdropClass, panelClass } from '@/components/ui/classes';
+import { HistoryLog } from '@/components/domain/HistoryLog';
+import { WorkPhotoSet } from '@/components/domain/WorkPhotoSet';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { GlassToolbar } from '@/components/ui/GlassToolbar';
 import { GroupedListbox } from '@/components/ui/GroupedListbox';
@@ -31,6 +14,11 @@ import { PanelPager } from '@/components/ui/PanelPager';
 import { QueryState } from '@/components/ui/QueryState';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { useCowLog, useLotBoard, useLotEconomics, useLotLog } from '@/hooks/queries/tenant/useLots';
+import { usePeekCow } from '@/hooks/queries/tenant/usePeekCow';
+import { useCattleTwin } from '@/hooks/queries/tenant/useCattleTwin';
+import { useCattleIntake } from '@/hooks/queries/tenant/useIntake';
+import { ScanThumb } from '@/modules/tenant/intake/ScanThumb';
+import { worstScan } from '@/modules/tenant/intake/skin';
 import { useFarmSession } from '@/hooks/useFarmSession';
 import { CarePanelHeader } from '@/modules/tenant/lots/components/CareDayPanel';
 import { lotRows, type LotRow } from '@/modules/tenant/lots/lotLabels';
@@ -44,20 +32,6 @@ import { kgOf, moneyOf } from '@/modules/tenant/lots/lotProfit';
 type Tab = 'live' | 'sold';
 type View = 'log' | 'cows';
 
-const LOOK: Record<HistoryEvent['kind'], { icon: LucideIcon; color: string }> = {
-  INTAKE: { icon: Truck, color: '#4b5d8a' },
-  JOIN: { icon: LogIn, color: '#4b5d8a' },
-  LEAVE: { icon: LogOut, color: '#71717a' },
-  WEIGH: { icon: Scale, color: '#0f766e' },
-  TEMP: { icon: Thermometer, color: '#0369a1' },
-  REPORT: { icon: CircleAlert, color: '#dc2626' },
-  CASE: { icon: Stethoscope, color: '#ea580c' },
-  TREAT: { icon: Pill, color: '#ea580c' },
-  VACCINE: { icon: Syringe, color: '#7c3aed' },
-  MOVE: { icon: ArrowRightLeft, color: '#0369a1' },
-  SALE: { icon: BadgeDollarSign, color: '#15803d' },
-  EXIT: { icon: Ban, color: '#475569' },
-};
 const STATE: Record<string, string> = {
   get ACTIVE() {
     return t`Đang nuôi`;
@@ -70,7 +44,7 @@ const STATE: Record<string, string> = {
   },
 };
 const COWS =
-  'md:grid-cols-[minmax(120px,1fr)_minmax(0,1fr)_minmax(0,1fr)_84px_56px_minmax(0,1.1fr)]';
+  'md:grid-cols-[minmax(96px,0.8fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1.3fr)]';
 const pad = (n: number) => String(n).padStart(2, '0');
 const isoToday = () => {
   const d = new Date();
@@ -78,79 +52,6 @@ const isoToday = () => {
 };
 const dmy = (d: string | null | undefined) =>
   d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : '—';
-
-/** A history, flat on its sheet: the time, the kind's tinted icon, what happened, its detail and who recorded it. */
-const LogList: React.FC<{
-  events: HistoryEvent[] | undefined;
-  loading: boolean;
-  failed: boolean;
-  onCow?: (id: string) => void;
-}> = ({ events, loading, failed, onCow }) => {
-  if (loading)
-    return (
-      <div className="flex min-h-24 items-center justify-center">
-        <Loader2 className="h-5 w-5 animate-spin text-ink-muted" aria-hidden />
-      </div>
-    );
-  if (failed)
-    return (
-      <p className="m-0 px-5 py-4 text-[14px] text-danger">
-        <Trans>Chưa tải được lịch sử.</Trans>
-      </p>
-    );
-  if (!events?.length)
-    return (
-      <p className="m-0 px-5 py-4 text-[14px] text-ink-muted">
-        <Trans>Chưa có ghi nhận nào.</Trans>
-      </p>
-    );
-  return (
-    <ol className="m-0 list-none p-0">
-      {events.map((e, i) => {
-        const look = LOOK[e.kind] ?? LOOK.CASE;
-        const Icon = look.icon;
-        return (
-          <li
-            key={`${e.at}-${i}`}
-            className="flex gap-3.5 border-b border-line px-5 py-3 last:border-b-0"
-          >
-            <span className="flex w-[76px] shrink-0 flex-col pt-0.5 text-[13px] font-semibold tabular-nums text-ink">
-              {e.at.slice(11, 16)}
-              <span className="text-[11.5px] font-medium text-ink-muted">{dmy(e.at)}</span>
-            </span>
-            <span
-              aria-hidden
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px]"
-              style={{
-                color: look.color,
-                background: `color-mix(in srgb, ${look.color} 12%, var(--color-surface))`,
-              }}
-            >
-              <Icon className="h-4 w-4" />
-            </span>
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              {e.cattleId && onCow ? (
-                <button
-                  type="button"
-                  onClick={() => onCow(e.cattleId!)}
-                  className="cursor-pointer border-0 bg-transparent p-0 text-left text-[14.5px] font-semibold text-ink hover:underline"
-                >
-                  {e.title}
-                </button>
-              ) : (
-                <span className="text-[14.5px] font-semibold text-ink">{e.title}</span>
-              )}
-              {e.detail && (
-                <span className="text-[13px] leading-[18px] text-ink-muted">{e.detail}</span>
-              )}
-              {e.by && <span className="text-[12.5px] text-ink-muted">{e.by}</span>}
-            </span>
-          </li>
-        );
-      })}
-    </ol>
-  );
-};
 
 export const CattleListPage: React.FC = () => {
   const { t } = useLingui();
@@ -344,6 +245,7 @@ const LotRecord: React.FC<{
   onCloseCow: () => void;
 }> = ({ row, position, onPrev, onNext, cowId, onCow, onCloseCow }) => {
   const { t } = useLingui();
+  const peek = usePeekCow();
   const lotId = row.lot.id!;
   const economics = useLotEconomics(lotId, true);
   const log = useLotLog(lotId);
@@ -440,7 +342,7 @@ const LotRecord: React.FC<{
       </div>
       {view === 'log' ? (
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <LogList
+          <HistoryLog
             events={log.data}
             loading={log.isLoading}
             failed={log.isError}
@@ -451,7 +353,7 @@ const LotRecord: React.FC<{
           />
         </div>
       ) : (
-        <div className={`grid min-h-0 flex-1 ${cowId ? 'xl:grid-cols-[minmax(0,1fr)_380px]' : ''}`}>
+        <div className={`grid min-h-0 flex-1 ${cowId ? 'xl:grid-cols-[minmax(0,1fr)_420px]' : ''}`}>
           <div className="flex min-h-0 min-w-0 flex-col">
             {economics.isLoading ? (
               <div className="flex min-h-24 items-center justify-center">
@@ -464,7 +366,7 @@ const LotRecord: React.FC<{
                   role="row"
                   className={`hidden h-12 shrink-0 items-center gap-4 border-b border-line px-5 text-xs font-bold uppercase tracking-[0.08em] whitespace-nowrap text-ink-muted md:grid ${COWS}`}
                 >
-                  {[t`Bò`, t`Vào lô`, t`Cân mới nhất`, t`Tăng/ngày`, t`Ốm`, 'Ra'].map((c) => (
+                  {[t`Bò`, t`Vào lô`, t`Nay`, t`Chênh`, t`Tình trạng`].map((c) => (
                     <span key={c} role="columnheader" className="truncate">
                       {c}
                     </span>
@@ -497,69 +399,82 @@ const LotRecord: React.FC<{
                   getKey={(c) => c.cattleId}
                   selectedKey={cowId ?? undefined}
                   onPick={(c) => onCow(c.cattleId)}
+                  onPeek={(c) => peek(c.cattleId)}
                   empty={
                     <EmptyState
                       icon={<Layers className="h-6 w-6" />}
                       title={needle ? t`Không có con nào khớp` : t`Lô chưa có con nào`}
                     />
                   }
-                  renderRow={(c) => (
-                    <>
-                      <span className="flex min-w-0 flex-col">
+                  renderRow={(c) => {
+                    // Lúc nhập → nay: the weight the cow came with, its latest (or at sale), and the change.
+                    const now = c.saleWeightKg ?? c.lastWeightKg ?? c.intakeWeightKg;
+                    const gain =
+                      now != null && c.intakeWeightKg != null ? now - c.intakeWeightKg : null;
+                    const state = cowState(c);
+                    const perDay = c.adgKgPerDay?.toLocaleString('vi-VN');
+                    return (
+                      <>
                         <span className="truncate text-[15px] font-bold text-ink tabular-nums">
                           {c.code}
                         </span>
-                        <span
-                          className={`truncate text-[12.5px] ${c.healthCases ? 'font-semibold text-warning' : 'text-ink-muted'}`}
-                        >
-                          {c.leftOn && c.status === 'ACTIVE' ? t`Đã chuyển lô` : STATE[c.status]}
-                          {c.healthCases ? t` · ${c.healthCases} lần ốm` : ''}
+                        <span className="hidden min-w-0 flex-col md:flex">
+                          <span className="text-[14px] text-ink tabular-nums">
+                            {kgOf(c.intakeWeightKg)} kg
+                          </span>
+                          <span className="text-[12.5px] text-ink-muted tabular-nums">
+                            {dmy(c.joinedOn)}
+                          </span>
                         </span>
-                      </span>
-                      <span className="hidden min-w-0 flex-col md:flex">
-                        <span className="text-[14px] text-ink tabular-nums">
-                          {kgOf(c.intakeWeightKg)} kg
+                        <span className="hidden min-w-0 flex-col md:flex">
+                          <span className="text-[14px] font-semibold text-ink tabular-nums">
+                            {now == null ? '—' : `${kgOf(now)} kg`}
+                          </span>
+                          <span className="text-[12.5px] text-ink-muted tabular-nums">
+                            {c.saleWeightKg != null
+                              ? t`cân lúc bán`
+                              : c.weighIns
+                                ? t`${c.weighIns} lần cân · ${dmy(c.lastWeighedOn).slice(0, 5)}`
+                                : t`cân lúc nhập`}
+                          </span>
                         </span>
-                        <span className="text-[12.5px] text-ink-muted tabular-nums">
-                          {dmy(c.joinedOn)}
+                        <span className="hidden min-w-0 flex-col md:flex">
+                          <span
+                            className={`text-[14px] font-semibold tabular-nums ${gain == null || Math.round(gain) === 0 ? 'text-ink-muted' : gain > 0 ? 'text-brand-ink' : 'text-danger'}`}
+                          >
+                            {gain == null
+                              ? '—'
+                              : Math.round(gain) === 0
+                                ? '±0'
+                                : `${gain > 0 ? '+' : '−'}${kgOf(Math.abs(gain))} kg`}
+                          </span>
+                          {c.adgKgPerDay != null && (
+                            <span className="text-[12.5px] text-ink-muted tabular-nums">
+                              {t`${perDay} kg/ngày`}
+                            </span>
+                          )}
                         </span>
-                      </span>
-                      <span className="hidden min-w-0 flex-col md:flex">
-                        <span className="text-[14px] text-ink tabular-nums">
-                          {c.lastWeightKg == null ? '—' : `${kgOf(c.lastWeightKg)} kg`}
+                        <span className="flex min-w-0 flex-col items-end md:items-start">
+                          <span
+                            className="inline-flex items-center gap-1.5 text-[14px] font-semibold"
+                            style={{ color: state.color }}
+                          >
+                            <span
+                              aria-hidden
+                              className="h-2 w-2 shrink-0 rounded-full"
+                              style={{ background: state.color }}
+                            />
+                            {state.label}
+                          </span>
+                          {state.sub && (
+                            <span className="truncate text-[12.5px] text-ink-muted tabular-nums">
+                              {state.sub}
+                            </span>
+                          )}
                         </span>
-                        <span className="text-[12.5px] text-ink-muted tabular-nums">
-                          {c.weighIns
-                            ? t`${c.weighIns} lần cân · ${dmy(c.lastWeighedOn).slice(0, 5)}`
-                            : t`chưa cân`}
-                        </span>
-                      </span>
-                      <span
-                        className={`hidden text-[14px] tabular-nums md:block ${c.adgKgPerDay != null && c.adgKgPerDay < 0 ? 'font-bold text-warning' : 'text-ink'}`}
-                      >
-                        {c.adgKgPerDay == null ? '—' : c.adgKgPerDay.toLocaleString('vi-VN')}
-                      </span>
-                      <span
-                        className={`hidden text-[14px] tabular-nums md:block ${c.healthCases ? 'font-bold text-warning' : 'text-ink-muted'}`}
-                      >
-                        {c.healthCases || '—'}
-                      </span>
-                      <span className="flex min-w-0 flex-col items-end md:items-start">
-                        <span className="text-[14px] text-ink tabular-nums">
-                          {c.status === 'SOLD'
-                            ? t`${kgOf(c.saleWeightKg)} kg × ${moneyOf(c.salePricePerKg ?? 0)}đ`
-                            : c.status === 'EXITED'
-                              ? (c.exitType ?? t`Xuất loại`)
-                              : '—'}
-                        </span>
-                        <span className="text-[12.5px] text-ink-muted tabular-nums">
-                          {c.soldOn || c.exitedOn || c.leftOn
-                            ? dmy(c.soldOn ?? c.exitedOn ?? c.leftOn)
-                            : ''}
-                        </span>
-                      </span>
-                    </>
-                  )}
+                      </>
+                    );
+                  }}
                 />
               </>
             )}
@@ -569,6 +484,27 @@ const LotRecord: React.FC<{
       )}
     </>
   );
+};
+
+/**
+ * Where the cow stands, as one word with its colour and a line under it: sold or out (with when and how), moved to
+ * another lot, ill so many times, or well.
+ */
+const cowState = (c: CowEconomics): { label: string; color: string; sub: string | null } => {
+  if (c.status === 'SOLD') {
+    const on = dmy(c.soldOn);
+    const kg = kgOf(c.saleWeightKg);
+    const price = moneyOf(c.salePricePerKg ?? 0);
+    return { label: t`Đã bán`, color: '#15803d', sub: t`${on} · ${kg} kg × ${price}đ` };
+  }
+  if (c.status === 'EXITED')
+    return { label: c.exitType ?? t`Xuất loại`, color: '#64748b', sub: dmy(c.exitedOn) };
+  if (c.leftOn) return { label: t`Đã chuyển lô`, color: '#64748b', sub: dmy(c.leftOn) };
+  if (c.healthCases) {
+    const n = c.healthCases;
+    return { label: t`Ốm ${n} lần`, color: 'var(--color-warning)', sub: null };
+  }
+  return { label: t`Khoẻ`, color: 'var(--color-brand)', sub: null };
 };
 
 /** A cow's log beside the cows' table: its numbers in the lot, then every record with its time and who wrote it. */
@@ -610,28 +546,191 @@ const CowLog: React.FC<{ cattleId: string; cow: CowEconomics | null; onClose: ()
           </button>
         </span>
       </div>
-      {cow && (
-        <div className="grid shrink-0 grid-cols-3 border-b border-line text-[12.5px] tabular-nums">
-          {[
-            [t`Vào lô`, dmy(cow.joinedOn)],
-            [t`Cân vào`, `${kgOf(cow.intakeWeightKg)} kg`],
-            [
-              cow.status === 'SOLD' ? t`Cân bán` : t`Cân mới nhất`,
-              (cow.saleWeightKg ?? cow.lastWeightKg)
-                ? `${kgOf(cow.saleWeightKg ?? cow.lastWeightKg)} kg`
-                : t`chưa cân`,
-            ],
-          ].map(([k, v], i) => (
-            <span key={k} className={`flex flex-col px-5 py-2 ${i ? 'border-l border-line' : ''}`}>
-              <span className="text-ink-muted">{k}</span>
-              <strong className="text-[14px] text-ink">{v}</strong>
-            </span>
-          ))}
-        </div>
-      )}
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <LogList events={log.data} loading={log.isLoading} failed={log.isError} />
+        {cow && <CowCompare cattleId={cattleId} cow={cow} />}
+        <HistoryLog events={log.data} loading={log.isLoading} failed={log.isError} />
       </div>
     </aside>
+  );
+};
+
+const deg = (n: number | null | undefined) =>
+  n == null ? '—' : `${n.toLocaleString('vi-VN', { maximumFractionDigits: 1 })}°`;
+const dm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+
+/**
+ * The cow's skin at intake or now: the photo set of that intake or check (up to five photos, AI and plain), which
+ * opens to be turned over photo by photo, beside the AI's word (no nodules or LSD suspected) and how sure it was.
+ */
+const SkinCell: React.FC<{
+  thumb: React.ReactNode;
+  set: { taskId: string; source: 'INTAKE' | 'READINGS' } | null;
+  cattleId: string;
+  code: string;
+  label: string;
+  confidence: number;
+}> = ({ thumb, set, cattleId, code, label, confidence }) => {
+  const pct = Math.round(confidence <= 1 ? confidence * 100 : confidence);
+  return (
+    <>
+      {set ? (
+        <WorkPhotoSet
+          taskId={set.taskId}
+          source={set.source}
+          cattleId={cattleId}
+          code={code}
+          compact
+          counted={false}
+        />
+      ) : (
+        thumb
+      )}
+      <span className="flex min-w-0 flex-col leading-tight">
+        <span className={`font-semibold ${label === 'LSD' ? 'text-danger' : 'text-ink'}`}>
+          {label === 'HEALTHY' ? t`Không nốt` : t`Nghi LSD`}
+        </span>
+        <span className="text-[12px] text-ink-muted">{t`AI ${pct}%`}</span>
+      </span>
+    </>
+  );
+};
+
+/**
+ * Lúc nhập ↔ Bây giờ (direction B): the cow as it came in beside the cow today, row by row — weight (with the change),
+ * temperature, condition and its skin (photo and the AI's word) — so how it is going reads at a glance.
+ */
+const CowCompare: React.FC<{ cattleId: string; cow: CowEconomics }> = ({ cattleId, cow }) => {
+  const { t } = useLingui();
+  const intake = useCattleIntake(cattleId).data;
+  const index = useCattleTwin(cattleId).data?.healthIndex;
+  const first = intake ? worstScan(intake.scans) : null;
+  const sold = cow.status === 'SOLD';
+  const now = cow.saleWeightKg ?? cow.lastWeightKg ?? cow.intakeWeightKg;
+  const gain = now != null && cow.intakeWeightKg != null ? now - cow.intakeWeightKg : null;
+  const temp = index?.temperature?.celsius ?? null;
+  const skin = index?.skinScan ?? null;
+  const ill = !!index?.cases.worst;
+  const days = Math.max(
+    0,
+    Math.round(
+      (Date.parse(`${(cow.soldOn ?? isoToday()).slice(0, 10)}T00:00:00Z`) -
+        Date.parse(`${cow.joinedOn.slice(0, 10)}T00:00:00Z`)) /
+        86_400_000,
+    ),
+  );
+  const warm = (c: number | null | undefined) => c != null && (c < 38 || c >= 39.5);
+  const cell = 'flex min-w-0 items-center gap-2 py-2.5 text-[14px] tabular-nums';
+  const row = (label: string, before: React.ReactNode, after: React.ReactNode) => (
+    <div className="grid grid-cols-[84px_minmax(0,1fr)_minmax(0,1fr)] items-center gap-3 border-t border-line">
+      <span className="py-2.5 text-[13px] text-ink-muted">{label}</span>
+      <span className={cell}>{before}</span>
+      <span className={cell}>{after}</span>
+    </div>
+  );
+  const dash = <span className="text-ink-placeholder">—</span>;
+  return (
+    <section aria-label={t`Lúc nhập và bây giờ`} className="border-b border-line px-5 pt-3 pb-1">
+      <div className="grid grid-cols-[84px_minmax(0,1fr)_minmax(0,1fr)] items-end gap-3 pb-2">
+        <span />
+        <span className="flex flex-col">
+          <span className="text-[12px] font-semibold text-ink-muted">{t`Lúc nhập`}</span>
+          <span className="text-[13px] font-bold text-ink tabular-nums">{dm(cow.joinedOn)}</span>
+        </span>
+        <span className="flex flex-col">
+          <span className="text-[12px] font-semibold text-ink-muted">
+            {sold ? t`Lúc bán` : t`Bây giờ`}
+          </span>
+          <span className="text-[13px] font-bold text-ink tabular-nums">{t`${days} ngày nuôi`}</span>
+        </span>
+      </div>
+      {row(
+        t`Cân`,
+        <strong>{kgOf(cow.intakeWeightKg)} kg</strong>,
+        <>
+          <strong>{now == null ? '—' : `${kgOf(now)} kg`}</strong>
+          {gain != null && (
+            <span
+              className={`rounded-md px-1.5 text-[12px] font-bold ${Math.round(gain) === 0 ? 'bg-surface-sunken text-ink-muted' : gain > 0 ? 'bg-[color-mix(in_srgb,var(--color-brand)_12%,var(--color-surface))] text-brand-ink' : 'bg-[color-mix(in_srgb,var(--color-danger)_10%,var(--color-surface))] text-danger'}`}
+            >
+              {Math.round(gain) === 0 ? '±0' : `${gain > 0 ? '+' : '−'}${kgOf(Math.abs(gain))}`}
+            </span>
+          )}
+        </>,
+      )}
+      {row(
+        t`Nhiệt`,
+        intake?.temperature != null ? (
+          <strong className={warm(intake.temperature) ? 'text-warning' : ''}>
+            {deg(intake.temperature)}
+          </strong>
+        ) : (
+          dash
+        ),
+        temp != null ? (
+          <strong className={warm(temp) ? 'text-warning' : ''}>{deg(temp)}</strong>
+        ) : (
+          dash
+        ),
+      )}
+      {row(
+        t`Tình trạng`,
+        intake ? (
+          <strong className={intake.healthy === false ? 'text-danger' : 'text-brand-ink'}>
+            {intake.healthy === false ? t`Không khoẻ` : t`Khoẻ`}
+          </strong>
+        ) : (
+          dash
+        ),
+        index ? (
+          <strong className={ill ? 'text-warning' : 'text-brand-ink'}>
+            {ill ? t`Đang theo dõi` : t`Khoẻ`}
+          </strong>
+        ) : (
+          dash
+        ),
+      )}
+      {row(
+        t`Da`,
+        first?.label ? (
+          <SkinCell
+            thumb={<ScanThumb scan={first} size={32} radius={8} dot={false} />}
+            set={intake ? { taskId: intake.workTaskId, source: 'INTAKE' } : null}
+            cattleId={cattleId}
+            code={cow.code}
+            label={first.label}
+            confidence={first.confidence ?? 0}
+          />
+        ) : (
+          dash
+        ),
+        skin ? (
+          <SkinCell
+            thumb={
+              <ScanThumb
+                scan={{ id: skin.id, label: skin.label, reasons: [] }}
+                source={skin.source}
+                size={32}
+                radius={8}
+                dot={false}
+              />
+            }
+            set={
+              skin.workTaskId
+                ? {
+                    taskId: skin.workTaskId,
+                    source: skin.source === 'INTAKE' ? 'INTAKE' : 'READINGS',
+                  }
+                : null
+            }
+            cattleId={cattleId}
+            code={cow.code}
+            label={skin.label}
+            confidence={skin.confidence}
+          />
+        ) : (
+          dash
+        ),
+      )}
+    </section>
   );
 };

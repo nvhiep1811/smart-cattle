@@ -1,9 +1,10 @@
 import { useLingui, Trans } from '@lingui/react/macro';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { Warehouse, X } from 'lucide-react';
+import { Plus, Warehouse, X } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { ApiError } from '@/api/http';
 import type { BarnSummary } from '@/api/tenant/barns';
+import { Button } from '@/components/ui/Button';
 import { glassBackdropClass, glassCardClass } from '@/components/ui/classes';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { QueryState } from '@/components/ui/QueryState';
@@ -171,6 +172,13 @@ const BarnsPage: React.FC = () => {
         empty={{
           title: t`Chưa có chuồng nào`,
           description: t`Chủ trại thêm chuồng để bắt đầu xếp bò.`,
+          // A new farm has no barns yet, so no toolbar either: its owner adds the first one here.
+          action: owner ? (
+            <Button size="sm" onClick={() => setSetup('new')}>
+              <Plus className="h-4 w-4" aria-hidden />
+              {t`Thêm chuồng`}
+            </Button>
+          ) : undefined,
         }}
       >
         {overview.data && (
@@ -179,7 +187,7 @@ const BarnsPage: React.FC = () => {
             <div
               aria-label={t`Danh sách chuồng`}
               onScroll={bar.onScroll}
-              className="relative isolate min-h-0 flex-1 overflow-y-auto"
+              className="relative isolate min-h-0 flex-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
               {/* The colour field behind the glass numbers is content too, so it scrolls on the GPU with them. */}
               <div

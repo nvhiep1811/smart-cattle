@@ -1,238 +1,118 @@
-import { msg } from '@lingui/core/macro';
-import { i18n } from '@lingui/core';
-import { t } from '@lingui/core/macro';
 import { useLingui, Trans } from '@lingui/react/macro';
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Check, ClipboardList, PenLine, Scale, Truck } from 'lucide-react';
-import { ApiError } from '@/api/http';
-import type { LotEconomics } from '@/api/tenant/lotEconomics';
-import type { SalePlan, TaskTarget, WeighTask } from '@/api/tenant/sales';
+import { ClipboardList, Truck } from 'lucide-react';
+import type { Delivery, SalePlanHeader } from '@/api/tenant/sales';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { GroupedListbox, type ListGroup } from '@/components/ui/GroupedListbox';
 import { IosRow, IosSection } from '@/components/ui/IosPanel';
-import { useLotBoard, useLotEconomics } from '@/hooks/queries/tenant/useLots';
-import { useSaleActions, useSalePlans, useSaleTicket } from '@/hooks/queries/tenant/useSales';
-import { useWorkers } from '@/hooks/queries/tenant/useWorkers';
-import { useFarmSession } from '@/hooks/useFarmSession';
-import { CarePanelHeader } from '../components/CareDayPanel';
-import { LotBoardFrame, LotBoardPanels } from '../components/LotBoardFrame';
-import { LotMenu } from '../components/LotMenu';
+import {
+  useDelivery,
+  useSaleActions,
+  useSaleCandidates,
+  useSalePlans,
+} from '@/hooks/queries/tenant/useSales';
+import { useQueries } from '@tanstack/react-query';
+import { getSalePlan } from '@/api/tenant/sales';
+import { useBarnHerd } from '@/hooks/queries/tenant/useBarns';
 import { lotCode } from '../lotLabels';
-import { daysBetween, kgOf, moneyOf, trOf } from '../lotProfit';
+import { useFarmSession } from '@/hooks/useFarmSession';
+import { useWorkers } from '@/hooks/queries/tenant/useWorkers';
+import { useLotKeepers } from '@/hooks/queries/tenant/useTaskPlan';
+import { Select } from '@/components/ui/Select';
+import { firstPickupDay, handOutProblem, pickupPast } from '../saleHandOut';
+import { DeliveryView } from '@/modules/tenant/approvals/components/SaleReview';
+import { CarePanelHeader } from '../components/CareDayPanel';
+import { LotBoardFrame } from '../components/LotBoardFrame';
+import { LotMenu } from '../components/LotMenu';
+import { moneyOf } from '../lotProfit';
 
-// Design: "SmartCattle UI Chủ Trang Trại" · Lô nuôi / Phiếu xuất bán — https://claude.ai/artifact/JChZ4szwARiAswdmpKQmQN.
-// Built like Lịch chăm sóc: the ticket or lot picker in the glass toolbar, the cows on the main sheet under the green
-// band, the ticket's fields in the side sheet with its one action pinned at the foot. The owner picks a lot's cows and
-// a price, hands "kiểm & cân" to a worker who weighs each cow on the field app, then sells at those weights.
+// Lô nuôi › Xuất bán: the farm's sale tickets, read as they stand. A ticket is made from Việc hôm nay (Giao việc ›
+// Xuất bán) and confirmed in Duyệt kết quả; here the owner follows it (each cow with its full readings and tạm tính)
+// and moves, hands out again, cancels or closes it.
 
-const pad = (n: number) => String(n).padStart(2, '0');
-const localNow = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-};
+const OPEN = ['PLANNED', 'PARTIALLY_SOLD'];
 const dmy = (d: string | null | undefined) =>
   d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : '—';
 const hm = (d: string | null | undefined) => (d ? d.slice(11, 16) : '');
-const OPEN = ['PLANNED', 'PARTIALLY_SOLD'];
-const GRID = 'md:grid-cols-[minmax(150px,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]';
-/** An iOS row holding its own control on the right (as Lịch chăm sóc's "Ngày khác"). */
-const ROW =
-  'flex min-h-[50px] w-full cursor-pointer items-center gap-3 border-0 bg-transparent px-4 py-2 text-left hover:bg-surface-sunken focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus';
+/** Today, yyyy-MM-dd, on this computer's clock. */
+const localDay = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
 const INPUT =
-  'w-[150px] border-0 bg-transparent text-right text-[15px] font-semibold text-ink outline-none tabular-nums placeholder:font-medium placeholder:text-ink-placeholder';
-const steps = () => [t`Chọn bò & giá`, t`Kiểm & cân`, t`Chốt bán`];
-
-/** The ticket's three steps, compact, at the right of the toolbar. */
-const Steps: React.FC<{ step: 1 | 2 | 3 }> = ({ step }) => {
-  const { t } = useLingui();
-  return (
-    <ol aria-label={t`Các bước`} className="m-0 ml-auto flex list-none items-center gap-1.5 px-2">
-      {steps().map((label, i) => {
-        const n = i + 1;
-        return (
-          <li
-            key={label}
-            aria-current={n === step ? 'step' : undefined}
-            className="flex items-center gap-1.5"
-          >
-            <span
-              className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-[12px] font-extrabold ${n <= step ? 'bg-brand text-on-brand' : 'bg-surface-sunken text-ink-muted'}`}
-            >
-              {n < step ? <Check className="h-3.5 w-3.5" aria-hidden /> : n}
-            </span>
-            <span
-              className={`hidden text-[13px] lg:inline ${n === step ? 'font-bold text-ink' : 'font-semibold text-ink-muted'}`}
-            >
-              {label}
-            </span>
-            {i < 2 && <span aria-hidden className="mx-1 h-px w-5 bg-line" />}
-          </li>
-        );
-      })}
-    </ol>
-  );
-};
-
-/** The side sheet: its green band, the grouped fields, and the action pinned at the foot. */
-const Side: React.FC<{
-  icon: React.ReactNode;
-  title: string;
-  sub: string;
-  children: React.ReactNode;
-  total: [string, string];
-  cta: string | null;
-  onCta: () => void;
-  busy: boolean;
-  disabled: boolean;
-  error: string | null;
-}> = ({ icon, title, sub, children, total, cta, onCta, busy, disabled, error }) => {
-  const { t } = useLingui();
-  return (
-    <>
-      <CarePanelHeader tile={icon} title={title} sub={sub} />
-      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-5 pt-4">
-        {children}
-      </div>
-      <div className="flex shrink-0 flex-col gap-2 border-t border-line bg-surface px-4 py-3">
-        <span className="flex items-baseline justify-between">
-          <span className="text-[13px] text-ink-muted">{total[0]}</span>
-          <strong className="text-[20px] text-ink tabular-nums">{total[1]}</strong>
-        </span>
-        {error && <span className="text-[12.5px] font-semibold text-danger">{error}</span>}
-        {cta && (
-          <Button variant="brand" size="compact" block disabled={disabled || busy} onClick={onCta}>
-            {busy ? t`Đang gửi…` : cta}
-          </Button>
-        )}
-      </div>
-    </>
-  );
-};
-
-/** One row of the cows' sheet: code and a line, then three cells (the last one right-aligned). */
-interface SaleRow {
-  key: string;
-  code: string;
-  note: string;
-  noteTone?: string;
-  cells: [string, string, string];
-  subs?: [string, string, string];
-  off?: boolean;
-}
-
-const Sheet: React.FC<{
-  icon: React.ReactNode;
-  title: string;
-  sub: string;
-  columns: string[];
-  rows: SaleRow[];
-  foot: string[];
-  pickable?: boolean;
-  onPick?: (key: string) => void;
-}> = ({ icon, title, sub, columns, rows, foot, pickable, onPick }) => {
-  const { t } = useLingui();
-  const groups: ListGroup<SaleRow>[] = [
-    { key: 'all', name: t`${rows.length} con`, color: '#00875a', items: rows },
-  ];
-  return (
-    <>
-      <CarePanelHeader tile={icon} title={title} sub={sub} />
-      <GroupedListbox
-        groups={groups}
-        columns={columns}
-        grid={GRID}
-        getKey={(r) => r.key}
-        onPick={(r) => onPick?.(r.key)}
-        empty={
-          <EmptyState icon={<ClipboardList className="h-6 w-6" />} title={t`Không có con nào`} />
-        }
-        renderRow={(r) => (
-          <>
-            <span className={`flex min-w-0 items-center gap-3 ${r.off ? 'opacity-55' : ''}`}>
-              {pickable && (
-                <span
-                  aria-hidden
-                  className={`inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-md border-[1.5px] ${r.off ? 'border-line-strong bg-transparent' : 'border-brand bg-brand text-on-brand'}`}
-                >
-                  {!r.off && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
-                </span>
-              )}
-              <span className="flex min-w-0 flex-col">
-                <span className="truncate text-[15px] font-bold text-ink tabular-nums">
-                  {r.code}
-                </span>
-                <span className={`truncate text-[12.5px] ${r.noteTone ?? 'text-ink-muted'}`}>
-                  {r.note}
-                </span>
-              </span>
-            </span>
-            {r.cells.map((c, i) => (
-              <span
-                key={i}
-                className={`min-w-0 flex-col ${i === 2 ? 'flex items-end' : 'hidden md:flex'} ${r.off ? 'opacity-55' : ''}`}
-              >
-                <span className="text-[14px] text-ink tabular-nums">{c}</span>
-                {r.subs?.[i] && (
-                  <span className="truncate text-[12.5px] text-ink-muted tabular-nums">
-                    {r.subs[i]}
-                  </span>
-                )}
-              </span>
-            ))}
-          </>
-        )}
-      />
-      <div
-        className={`grid shrink-0 items-center gap-4 border-t border-line bg-[color-mix(in_srgb,var(--color-surface-sunken)_60%,var(--color-surface))] px-5 py-3 text-[14px] font-bold text-ink tabular-nums ${GRID}`}
-      >
-        {foot.map((f, i) => (
-          <span
-            key={i}
-            className={i === foot.length - 1 ? 'text-right' : i ? 'hidden md:block' : ''}
-          >
-            {f}
-          </span>
-        ))}
-      </div>
-      {pickable && (
-        <p className="m-0 shrink-0 border-t border-line px-4 py-3 text-xs text-ink-muted">
-          <Trans>Bấm một con để bỏ khỏi phiếu hoặc chọn lại · con không chọn ở lại lô.</Trans>
-        </p>
-      )}
-    </>
-  );
-};
+  'h-9 rounded-[9px] border-0 bg-surface-sunken px-2 text-[14px] text-ink tabular-nums outline-none focus:shadow-[0_0_0_1.5px_var(--color-brand)]';
 
 const LotSalePage: React.FC = () => {
   const { t } = useLingui();
   const { role } = useFarmSession();
   const owner = role === 'FARM_OWNER';
-  const board = useLotBoard();
   const plans = useSalePlans(owner);
+  const lots = useBarnHerd().data?.lots ?? [];
   const [params, setParams] = useSearchParams();
-  const live = (board.data?.lots ?? []).filter((l) => l.id && l.status !== 'COMPLETED');
-  const open = (plans.data?.items ?? []).filter((p) => OPEN.includes(p.status));
-  const planId = params.get('plan');
-  const lotId = planId ? null : (params.get('lot') ?? live[0]?.id ?? null);
-  const lot = live.find((l) => l.id === lotId) ?? null;
-  const plan = open.find((p) => p.id === planId) ?? null;
+  // Open tickets first, then the latest buyer's day first.
+  const all = [...(plans.data?.items ?? [])].sort(
+    (a, b) =>
+      Number(OPEN.includes(b.status)) - Number(OPEN.includes(a.status)) ||
+      (b.pickupAt ?? b.expectedSaleDate).localeCompare(a.pickupAt ?? a.expectedSaleDate),
+  );
+  const lotName = (id: string | null | undefined) =>
+    lots.find((l) => l.id === id)?.name ?? t`Không thuộc lô`;
+  // The lot looked at: asked for (?lot=), else the lot of the ticket asked for, else every lot.
+  const asked = params.get('plan');
+  const lotId = params.get('lot') ?? all.find((p) => p.id === asked)?.productionBatchId ?? null;
+  const shown = lotId ? all.filter((p) => p.productionBatchId === lotId) : all;
+  const planId = shown.find((p) => p.id === asked)?.id ?? shown[0]?.id ?? null;
+  const plan = shown.find((p) => p.id === planId) ?? null;
+  const delivery = useDelivery(owner ? planId : null);
+  const counts = useTicketCounts(shown.map((p) => p.id));
+  const total = all.length;
+  const withTickets = [...new Set(all.map((p) => p.productionBatchId).filter(Boolean))] as string[];
 
-  if (!owner) {
+  const menu = (
+    <LotMenu
+      label={t`Lô của phiếu`}
+      badge={lotId ? lotCode(lotName(lotId)) : 'XB'}
+      current={lotId ? lotName(lotId) : t`Tất cả lô`}
+      selectedId={lotId ?? 'all'}
+      onPick={(id) => setParams(id === 'all' ? {} : { lot: id }, { replace: true })}
+      groups={[
+        {
+          title: t`Phiếu xuất bán`,
+          items: [{ id: 'all', name: t`Tất cả lô`, sub: t`${total} phiếu` }],
+        },
+        {
+          title: t`Lô có phiếu`,
+          items: withTickets.map((id) => {
+            const n = all.filter((p) => p.productionBatchId === id).length;
+            return { id, name: lotName(id), sub: t`${n} phiếu` };
+          }),
+        },
+      ]}
+    />
+  );
+
+  if (!owner || all.length === 0) {
     return (
       <LotBoardFrame
         title={t`Xuất bán`}
         toolbar={null}
-        isLoading={false}
-        error={null}
-        onRetry={() => undefined}
-        mainLabel={t`Bò trong phiếu`}
+        isLoading={owner && plans.isLoading}
+        error={plans.error}
+        onRetry={() => void plans.refetch()}
+        mainLabel={t`Phiếu xuất bán`}
         main={
-          <div className="p-8">
+          <div className="flex flex-1 items-center justify-center p-8">
             <EmptyState
               icon={<ClipboardList className="h-6 w-6" />}
-              title={t`Chỉ chủ trại lập phiếu xuất bán`}
+              title={owner ? t`Chưa có phiếu xuất bán` : t`Chỉ chủ trại xem phiếu xuất bán`}
+              description={
+                owner ? (
+                  <Link to="/app/tasks" className="font-semibold text-brand-ink">
+                    <Trans>Lập phiếu ở Việc hôm nay › Giao việc › Xuất bán</Trans>
+                  </Link>
+                ) : undefined
+              }
             />
           </div>
         }
@@ -242,560 +122,408 @@ const LotSalePage: React.FC = () => {
     );
   }
 
-  const menu = (
-    <LotMenu
-      label={t`Phiếu xuất bán`}
-      badge={plan ? 'XB' : lotCode(lot?.name ?? t`Lô`)}
-      current={plan ? plan.name : lot ? t`Phiếu mới · ${lot.name}` : t`Chọn lô`}
-      selectedId={planId ? `plan:${planId}` : lotId ? `lot:${lotId}` : null}
-      onPick={(id) =>
-        setParams(id.startsWith('plan:') ? { plan: id.slice(5) } : { lot: id.slice(4) }, {
-          replace: true,
-        })
-      }
-      groups={[
-        {
-          title: t`Phiếu đang mở`,
-          items: open.map((p) => ({
-            id: `plan:${p.id}`,
-            name: p.name,
-            sub: t`bán dự kiến ${dmy(p.expectedSaleDate)}`,
-          })),
-        },
-        {
-          title: t`Lập phiếu mới cho lô`,
-          items: live.map((l) => ({
-            id: `lot:${l.id}`,
-            name: l.name ?? t`Lô`,
-            sub: t`nhập ${dmy(l.startDate)}`,
-          })),
-        },
-      ]}
-    />
-  );
-
-  if (planId) return <Ticket planId={planId} menu={menu} key={planId} />;
-  if (lotId)
-    return (
-      <NewTicket lotId={lotId} menu={menu} onMade={(id) => setParams({ plan: id })} key={lotId} />
-    );
+  const openCount = shown.filter((p) => OPEN.includes(p.status)).length;
+  const here = shown.length;
   return (
     <LotBoardFrame
       title={t`Xuất bán`}
       toolbar={menu}
-      isLoading={board.isLoading || plans.isLoading}
-      error={board.error ?? plans.error}
-      onRetry={() => void Promise.all([board.refetch(), plans.refetch()])}
-      mainLabel={t`Bò trong phiếu`}
+      isLoading={plans.isLoading}
+      error={plans.error ?? delivery.error}
+      onRetry={() => void Promise.all([plans.refetch(), delivery.refetch()])}
+      mainLabel={t`Phiếu xuất bán`}
       main={
-        <div className="flex flex-1 items-center justify-center p-8">
-          <EmptyState
-            icon={<ClipboardList className="h-6 w-6" />}
-            title={t`Chưa có lô đang nuôi`}
+        <>
+          <CarePanelHeader
+            tile={<Truck className="h-[22px] w-[22px]" aria-hidden />}
+            title={lotId ? lotName(lotId) : t`Tất cả lô`}
+            sub={t`${here} phiếu · ${openCount} đang mở`}
           />
-        </div>
+          <ul className="m-0 flex min-h-0 flex-1 list-none flex-col overflow-y-auto p-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {shown.map((p) => (
+              <TicketRow
+                key={p.id}
+                plan={p}
+                lot={lotId ? null : lotName(p.productionBatchId)}
+                count={counts.get(p.id) ?? null}
+                selected={p.id === planId}
+                onPick={() =>
+                  setParams(lotId ? { lot: lotId, plan: p.id } : { plan: p.id }, { replace: true })
+                }
+              />
+            ))}
+          </ul>
+        </>
       }
       asideLabel={t`Phiếu`}
-      aside={null}
+      aside={
+        plan && delivery.data ? <TicketSide plan={plan} d={delivery.data} key={plan.id} /> : null
+      }
     />
   );
 };
 
-/** Bước 1: the lot's cows still in it, each with its last weight and the weight expected on the sale day. */
-const NewTicket: React.FC<{
-  lotId: string;
-  menu: React.ReactNode;
-  onMade: (id: string) => void;
-}> = ({ lotId, menu, onMade }) => {
+const STATUS_TONE: Record<string, string> = {
+  PLANNED: 'text-brand-ink',
+  PARTIALLY_SOLD: 'text-[#b45309] dark:text-[#fbbf24]',
+  COMPLETED: 'text-ink-muted',
+  CANCELLED: 'text-ink-placeholder',
+};
+
+/** One ticket of the list: who buys and when, how many sold of how many, the price, its state. */
+const TicketRow: React.FC<{
+  plan: SalePlanHeader;
+  /** The ticket's lot, said when every lot is listed. */
+  lot: string | null;
+  count: { sold: number; total: number } | null;
+  selected: boolean;
+  onPick: () => void;
+}> = ({ plan, lot, count, selected, onPick }) => {
   const { t } = useLingui();
-  const economics = useLotEconomics(lotId, true);
+  const status: Record<string, string> = {
+    PLANNED: t`Đang mở`,
+    PARTIALLY_SOLD: t`Đã giao một phần`,
+    COMPLETED: t`Xong`,
+    CANCELLED: t`Đã huỷ`,
+  };
+  const when = pickupLine(plan);
   return (
-    <LotBoardFrame
-      title={t`Xuất bán`}
-      toolbar={
-        <>
-          {menu}
-          <Steps step={1} />
-        </>
-      }
-      isLoading={economics.isLoading}
-      error={economics.error}
-      onRetry={() => void economics.refetch()}
-      mainLabel={t`Bò trong phiếu`}
-      main={null}
-      asideLabel={t`Thông tin phiếu`}
-      aside={null}
-    >
-      {economics.data && <PickCows e={economics.data} onMade={onMade} />}
-    </LotBoardFrame>
+    <li className="border-b border-line">
+      <button
+        type="button"
+        onClick={onPick}
+        aria-current={selected ? 'true' : undefined}
+        className={`grid w-full cursor-pointer grid-cols-[22px_minmax(0,1fr)_88px_92px_minmax(110px,auto)] items-center gap-4 border-0 px-5 py-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus ${selected ? 'bg-[color-mix(in_srgb,var(--color-brand)_8%,transparent)]' : 'bg-transparent hover:bg-surface-sunken'}`}
+      >
+        <Truck
+          className={`h-[18px] w-[18px] ${STATUS_TONE[plan.status] ?? 'text-ink-muted'}`}
+          aria-hidden
+        />
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate text-[15px] font-semibold text-ink">
+            {plan.buyer || plan.name}
+          </span>
+          <span className="truncate text-[12.5px] text-ink-muted tabular-nums">
+            {lot ? `${lot} · ${when}` : when}
+          </span>
+        </span>
+        <span
+          title={t`Đã bán / số con`}
+          className="text-right text-[14px] font-semibold text-ink tabular-nums"
+        >
+          {count ? `${count.sold}/${count.total}` : '—'}
+          <span className="font-normal text-ink-muted"> {t`con`}</span>
+        </span>
+        <span title={t`Giá/kg`} className="text-right text-[14px] text-ink tabular-nums">
+          {plan.pricePerKg != null ? moneyOf(plan.pricePerKg) : '—'}
+        </span>
+        <span className={`text-right text-[13px] font-semibold ${STATUS_TONE[plan.status] ?? ''}`}>
+          {status[plan.status] ?? plan.status}
+        </span>
+      </button>
+    </li>
   );
 };
 
-const PickCows: React.FC<{ e: LotEconomics; onMade: (id: string) => void }> = ({ e, onMade }) => {
-  const { t } = useLingui();
-  const { create } = useSaleActions();
-  const cows = useMemo(() => e.cows.filter((c) => c.status === 'ACTIVE' && c.leftOn == null), [e]);
-  const [off, setOff] = useState<Set<string>>(new Set());
-  const [date, setDate] = useState(
-    e.expectedEndDate && e.expectedEndDate > e.today ? e.expectedEndDate : e.today,
+/** How many cows each ticket sold, of the cows still on it (the plan lists no removed cow). */
+const useTicketCounts = (ids: string[]) => {
+  const farmId = useFarmSession().currentFarmId ?? '';
+  const results = useQueries({
+    queries: ids.map((id) => ({
+      queryKey: ['tenant', 'sales', farmId, 'plan-count', id],
+      queryFn: () => getSalePlan(farmId, id),
+      enabled: !!farmId,
+      staleTime: 30_000,
+    })),
+  });
+  return new Map(
+    ids.map((id, i) => {
+      const items = results[i]?.data?.items ?? null;
+      if (!items) return [id, null] as const;
+      const kept = items;
+      return [
+        id,
+        { sold: kept.filter((x) => x.preparationStatus === 'SOLD').length, total: kept.length },
+      ] as const;
+    }),
   );
-  const [price, setPrice] = useState(String(e.priceHistory[0]?.avgPricePerKg ?? 80_000));
-  const [buyer, setBuyer] = useState('');
-  const expected = (c: (typeof cows)[number]) => {
-    const kg = c.lastWeightKg ?? c.intakeWeightKg ?? 0;
-    const from = c.lastWeighedOn ?? c.intakeDate ?? e.today;
-    return Math.round(kg + Math.max(0, c.adgKgPerDay ?? 0) * Math.max(0, daysBetween(from, date)));
+};
+
+/** "Tới lấy 25/11 06:00" or the expected day of an older ticket. */
+const pickupLine = (p: SalePlanHeader) =>
+  p.pickupAt ? `${dmy(p.pickupAt).slice(0, 5)} ${hm(p.pickupAt)}` : dmy(p.expectedSaleDate);
+
+/** The ticket: its state and run, and what the owner may still do with it. */
+const TicketSide: React.FC<{ plan: SalePlanHeader; d: Delivery }> = ({ plan, d }) => {
+  const { t } = useLingui();
+  const { move, end, give } = useSaleActions();
+  const farmId = useFarmSession().currentFarmId ?? '';
+  // Who weighs and loads: the lot's keeper on the buyer's day by default, anyone working on the farm instead.
+  const workers = (useWorkers().data?.items ?? []).filter((w) => w.status === 'ACTIVE');
+  const keepers = useLotKeepers(plan.productionBatchId ?? undefined).data ?? [];
+  // A saved time already behind starts at the next buyer's morning (06:00), so nothing is red on opening.
+  const stale = !plan.pickupAt || pickupPast(plan.pickupAt);
+  const [day, setDay] = useState(() =>
+    stale ? firstPickupDay(localDay()) : (plan.pickupAt ?? '').slice(0, 10),
+  );
+  const keeper = keepers.find(
+    (k) => k.role === 'PRIMARY' && k.fromDate <= day && (!k.toDate || k.toDate >= day),
+  )?.membershipId;
+  const [picked, setPicked] = useState('');
+  const who = picked || keeper || '';
+  const nameOf = (id: string) => {
+    const w = workers.find((x) => x.id === id);
+    return w?.farmDisplayName || w?.displayName || w?.username || t`Người này`;
   };
-  const picked = cows.filter((c) => !off.has(c.cattleId));
-  const kg = picked.reduce((t, c) => t + expected(c), 0);
-  const p = Number(price) || 0;
+  const [giveError, setGiveError] = useState<string | null>(null);
+  const handOut = () =>
+    give.mutate(
+      { planId: plan.id, membershipId: who },
+      { onError: (e) => void handOutProblem(farmId, e, nameOf(who)).then(setGiveError) },
+    );
+  const [time, setTime] = useState(stale ? '06:00' : hm(plan.pickupAt) || '06:00');
+  // The buyer's time as shown: a change is saved by Dời, or by handing the weighing out at it.
+  const edited = `${day}T${time}:00`;
+  const changed = edited !== plan.pickupAt;
+  const past = pickupPast(edited);
+  const moveTo = (then?: () => void) =>
+    move.mutate(
+      {
+        planId: plan.id,
+        expectedVersion: plan.version,
+        name: plan.name,
+        expectedSaleDate: day,
+        note: plan.note ?? null,
+        pickupAt: edited,
+      },
+      { onSuccess: () => then?.() },
+    );
+  const [reason, setReason] = useState('');
+  const [ending, setEnding] = useState(false);
+  const isOpen = OPEN.includes(plan.status);
+  const live = d.workStatus === 'PLANNED' || d.workStatus === 'IN_PROGRESS';
+  // Kết thúc phiếu: the cows not delivered leave the ticket and stay in the lot.
+  const rest = d.cows.filter((c) => c.outcome !== 'SOLD').length;
+  const partly = plan.status === 'PARTIALLY_SOLD';
+  // A run may be handed out: none live and none waiting for review. After a partial delivery it is the next run, opened
+  // on purpose (Giao đợt sau); before any delivery it is the ticket's first.
+  const canHandOut = isOpen && !live && d.reviewState !== 'SUBMITTED';
+  const [nextRun, setNextRun] = useState(false);
+  const handing = canHandOut && (!partly || nextRun);
+  // Before handing a run out: the cows still to deliver must be clear of withdrawal at the time chosen.
+  const clearance =
+    useSaleCandidates(handing ? (plan.productionBatchId ?? null) : null, edited).data ?? [];
+  const toDeliver = new Set(d.cows.filter((c) => c.outcome !== 'SOLD').map((c) => c.cattleId));
+  const inWithdrawal = clearance.filter((c) => toDeliver.has(c.cattleId) && !c.clearance.safe);
+  const withdrawalLine = inWithdrawal
+    .map((c) =>
+      c.clearance.clearAt ? `${c.code} (${dmy(c.clearance.clearAt).slice(0, 5)})` : c.code,
+    )
+    .join(', ');
+  // The buyer's time is edited while a run can still follow it: not started yet, or about to be handed out.
+  // Moving the buyer's time of a run handed out and not started; handing one out sets its time in the footer.
+  const moving = !handing && isOpen && d.workStatus === 'PLANNED' && d.reviewState !== 'SUBMITTED';
+  const onDay = (v: string) => {
+    if (!v) return;
+    setDay(v);
+    setGiveError(null);
+  };
+  const onTime = (v: string) => {
+    if (!v) return;
+    setTime(v);
+    setGiveError(null);
+  };
+  const when = (
+    <>
+      <input
+        type="date"
+        value={day}
+        aria-label={t`Ngày tới lấy`}
+        onChange={(e) => onDay(e.target.value)}
+        className={`${INPUT} min-w-0 flex-1`}
+      />
+      <input
+        type="time"
+        value={time}
+        aria-label={t`Giờ tới lấy`}
+        onChange={(e) => onTime(e.target.value)}
+        className={`${INPUT} w-[116px] shrink-0`}
+      />
+    </>
+  );
+  const pastLine = past ? (
+    <p className="m-0 px-4 pb-2.5 text-[13px] font-semibold text-danger">
+      {t`Giờ này đã qua: chọn giờ khách tới sắp tới.`}
+    </p>
+  ) : null;
+  const atLabel = `${day.slice(8, 10)}/${day.slice(5, 7)} ${time}`;
+  const how = plan.status === 'PARTIALLY_SOLD' ? 'close' : 'cancel';
+  const run = !d.workTaskId
+    ? t`Chưa giao cân`
+    : d.buyerLate
+      ? t`Khách chưa tới`
+      : d.reviewState === 'SUBMITTED'
+        ? t`Chờ duyệt giao`
+        : d.workStatus === 'IN_PROGRESS'
+          ? t`Đang cân & giao`
+          : d.workStatus === 'PLANNED'
+            ? t`Đã giao cân`
+            : d.workStatus === 'COMPLETED'
+              ? partly
+                ? t`Còn ${rest} con chưa giao`
+                : t`Đã giao`
+              : t`Việc cân đã huỷ`;
+  const status: Record<string, string> = {
+    PLANNED: t`Đang mở`,
+    PARTIALLY_SOLD: t`Đã giao một phần`,
+    COMPLETED: t`Xong`,
+    CANCELLED: t`Đã huỷ`,
+  };
+  const busy = move.isPending || end.isPending || give.isPending;
+  const failed = move.isError || end.isError || !!giveError;
   return (
-    <LotBoardPanels
-      mainLabel={t`Bò trong phiếu`}
-      asideLabel={t`Phiếu`}
-      main={
-        <Sheet
-          icon={<Truck className="h-[22px] w-[22px]" aria-hidden />}
-          title={`${picked.length}/${cows.length} ${t`con`} · ${e.lotName}`}
-          sub={
-            picked.length === cows.length
-              ? t`Bán cả lô · chốt xong lô tự kết thúc`
-              : t`Con không chọn ở lại lô`
-          }
-          columns={[t`Bò`, t`Cân gần nhất`, t`Dự kiến ${dmy(date).slice(0, 5)}`, t`Thành tiền`]}
-          pickable
-          onPick={(id) =>
-            setOff((now) => {
-              const n = new Set(now);
-              if (n.has(id)) n.delete(id);
-              else n.add(id);
-              return n;
-            })
-          }
-          rows={cows.map((c) => ({
-            key: c.cattleId,
-            code: c.code,
-            note: c.healthCases ? t`${c.healthCases} lần ốm` : t`Đang nuôi`,
-            noteTone: c.healthCases ? 'font-semibold text-warning' : undefined,
-            off: off.has(c.cattleId),
-            cells: [
-              `${kgOf(c.lastWeightKg ?? c.intakeWeightKg)} kg`,
-              `${kgOf(expected(c))} kg`,
-              off.has(c.cattleId) ? '—' : trOf(expected(c) * p),
-            ],
-            subs: [
-              dmy(c.lastWeighedOn ?? c.intakeDate),
-              c.adgKgPerDay != null ? t`${c.adgKgPerDay.toLocaleString('vi-VN')} kg/ngày` : '',
-              '',
-            ],
-          }))}
-          foot={[t`${picked.length} con`, '', `${kgOf(kg)} kg`, trOf(kg * p)]}
-        />
-      }
-      aside={
-        <Side
-          icon={<PenLine className="h-[22px] w-[22px]" aria-hidden />}
-          title={t`Phiếu mới`}
-          sub={t`${e.lotName} · bước 1/3`}
-          total={[t`Doanh thu dự kiến`, trOf(kg * p)]}
-          cta={t`Lập phiếu · ${picked.length} con`}
-          busy={create.isPending}
-          disabled={picked.length === 0 || p <= 0}
-          error={create.isError ? t`Chưa lập được phiếu. Thử lại.` : null}
-          onCta={() =>
-            create.mutate(
-              {
-                name: t`Xuất bán ${e.lotName}`,
-                expectedSaleDate: date,
-                note: buyer.trim() ? t`Người mua: ${buyer.trim()}` : null,
-                items: picked.map((c) => ({
-                  cattleId: c.cattleId,
-                  expectedWeightKg: Math.max(1, expected(c)),
-                  expectedPricePerKg: p,
-                  preparationStatus: 'PLANNED' as const,
-                })),
-              },
-              { onSuccess: (plan) => onMade(plan.id) },
-            )
-          }
-        >
-          <IosSection title={t`Bán`}>
-            <label className={ROW}>
-              <span className="flex-1 text-[15px] text-ink">
-                <Trans>Ngày bán dự kiến</Trans>
-              </span>
-              <input
-                type="date"
-                min={e.today}
-                value={date}
-                onChange={(x) => x.target.value && setDate(x.target.value)}
-                className={INPUT}
-              />
-            </label>
-            <label className={ROW}>
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="text-[15px] text-ink">
-                  <Trans>Giá dự kiến</Trans>
-                </span>
-                <span className="text-[12px] text-ink-muted">
-                  {e.priceHistory[0]
-                    ? t`đ/kg hơi · lô trước ${moneyOf(e.priceHistory[0].avgPricePerKg ?? 0)}`
-                    : t`đ/kg hơi · trại chưa bán lô nào`}
-                </span>
-              </span>
-              <input
-                inputMode="numeric"
-                value={price}
-                onChange={(x) => setPrice(x.target.value.replace(/\D/g, ''))}
-                className={INPUT}
-              />
-            </label>
-            <label className={ROW}>
-              <span className="flex-1 text-[15px] text-ink">
-                <Trans>Người mua</Trans>
-              </span>
-              <input
-                value={buyer}
-                maxLength={200}
-                placeholder={t`không bắt buộc`}
-                onChange={(x) => setBuyer(x.target.value)}
-                className={INPUT}
-              />
-            </label>
-          </IosSection>
-          <IosSection title={t`Phiếu`}>
-            <IosRow label={t`Số con`}>
-              {picked.length}/{cows.length} {t`con`}
+    <>
+      <CarePanelHeader
+        tile={<ClipboardList className="h-[22px] w-[22px]" aria-hidden />}
+        title={status[plan.status] ?? plan.status}
+        sub={run}
+      />
+      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-5 pt-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {d.workTaskId && d.reviewState === 'SUBMITTED' && (
+          <IosSection title={t`Duyệt`}>
+            <IosRow label={t`Cân & giao đã nộp`}>
+              <Link to={`/app/approvals?id=${d.workTaskId}`} className="text-brand-ink">
+                <Trans>Duyệt kết quả</Trans>
+              </Link>
             </IosRow>
-            <IosRow label={t`Cân dự kiến`}>{kgOf(kg)} kg</IosRow>
           </IosSection>
-        </Side>
-      }
-    />
-  );
-};
+        )}
 
-/** Bước 2 and 3: hand the weighing out, follow it, then sell at the weights. */
-const Ticket: React.FC<{ planId: string; menu: React.ReactNode }> = ({ planId, menu }) => {
-  const { t } = useLingui();
-  const { plan, weigh, targets } = useSaleTicket(planId);
-  const handed = weigh.data && weigh.data.status !== 'CANCELLED' ? weigh.data : null;
-  const weighed = (targets.data ?? []).some((t) =>
-    t.results.some((r) => r.index === 0 && typeof r.value === 'number'),
-  );
-  return (
-    <LotBoardFrame
-      title={t`Xuất bán`}
-      toolbar={
-        <>
-          {menu}
-          <Steps step={handed && weighed ? 3 : 2} />
-        </>
-      }
-      isLoading={plan.isLoading || weigh.isLoading}
-      error={plan.error ?? weigh.error}
-      onRetry={() => void Promise.all([plan.refetch(), weigh.refetch()])}
-      mainLabel={t`Bò trong phiếu`}
-      main={null}
-      asideLabel={t`Phiếu`}
-      aside={null}
-    >
-      {plan.data &&
-        (handed ? (
-          <Weighing plan={plan.data} task={handed} targets={targets.data ?? []} />
-        ) : (
-          <HandOut plan={plan.data} />
-        ))}
-    </LotBoardFrame>
-  );
-};
-
-const toSell = (plan: SalePlan) =>
-  plan.items.filter((i) => i.preparationStatus !== 'SOLD' && i.cattleStatus === 'ACTIVE');
-
-const HandOut: React.FC<{ plan: SalePlan }> = ({ plan }) => {
-  const { t } = useLingui();
-  const workers = useWorkers();
-  const { give } = useSaleActions();
-  const people = (workers.data?.items ?? []).filter(
-    (w) => w.status === 'ACTIVE' && !w.invitationPending,
-  );
-  const [who, setWho] = useState('');
-  const [at, setAt] = useState(`${plan.expectedSaleDate}T06:00`);
-  const items = toSell(plan);
-  const kg = items.reduce((t, i) => t + (i.expectedWeightKg ?? 0), 0);
-  const amount = items.reduce((t, i) => t + (i.expectedAmount ?? 0), 0);
-  const conflict = give.error instanceof ApiError && give.error.status === 409;
-  return (
-    <LotBoardPanels
-      mainLabel={t`Bò trong phiếu`}
-      asideLabel={t`Phiếu`}
-      main={
-        <Sheet
-          icon={<ClipboardList className="h-[22px] w-[22px]" aria-hidden />}
-          title={plan.name}
-          sub={t`${items.length} con · bán dự kiến ${dmy(plan.expectedSaleDate)} · chưa giao cân`}
-          columns={[t`Bò`, t`Dự kiến`, t`Giá dự kiến`, t`Thành tiền`]}
-          rows={items.map((i) => ({
-            key: i.id,
-            code: i.cattleCode,
-            note: t`Chờ cân`,
-            cells: [
-              `${kgOf(i.expectedWeightKg)} kg`,
-              t`${moneyOf(i.expectedPricePerKg ?? 0)}đ`,
-              trOf(i.expectedAmount ?? 0),
-            ],
-          }))}
-          foot={[t`${items.length} con`, `${kgOf(kg)} kg`, '', trOf(amount)]}
-        />
-      }
-      aside={
-        <Side
-          icon={<Scale className="h-[22px] w-[22px]" aria-hidden />}
-          title={t`Giao kiểm & cân`}
-          sub={t`${items.length} con · bước 2/3`}
-          total={[t`Doanh thu dự kiến`, trOf(amount)]}
-          cta={t`Giao kiểm & cân`}
-          busy={give.isPending}
-          disabled={!who || items.length === 0}
-          error={
-            give.isError
-              ? conflict
-                ? t`Người này đã có việc trùng giờ, hoặc phiếu vừa được giao.`
-                : t`Chưa giao được. Thử lại.`
-              : null
-          }
-          onCta={() =>
-            give.mutate({
-              planId: plan.id,
-              membershipId: who,
-              at: at.length === 16 ? `${at}:00` : at,
-            })
-          }
-        >
-          <IosSection title={t`Người kiểm & cân`}>
-            {people.length === 0 ? (
-              <p className="m-0 px-4 py-3.5 text-[14px] text-ink-muted">
-                <Trans>Trại chưa có nhân viên nào.</Trans>
-              </p>
-            ) : (
-              people.map((w) => (
-                <button
-                  key={w.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={w.id === who}
-                  onClick={() => setWho(w.id)}
-                  className={ROW}
-                >
-                  <span className="flex-1 truncate text-[15px] text-ink">
-                    {w.farmDisplayName || w.displayName || w.username}
-                  </span>
-                  <span className="w-[18px] shrink-0">
-                    {w.id === who && (
-                      <Check className="h-[18px] w-[18px] text-brand-ink" aria-hidden />
-                    )}
-                  </span>
-                </button>
-              ))
-            )}
+        {/* A run handed out and not started yet follows the buyer's new time (Dời). */}
+        {moving && (
+          <IosSection title={t`Giờ tới lấy`}>
+            <div className="flex items-center gap-2 px-3 py-2.5">
+              {when}
+              <Button
+                variant="secondary"
+                size="compact"
+                className="shrink-0"
+                disabled={busy || !changed || past}
+                onClick={() => moveTo()}
+              >
+                <Trans>Dời</Trans>
+              </Button>
+            </div>
+            {pastLine}
           </IosSection>
-          <IosSection title={t`Bắt đầu`}>
-            <label className={ROW}>
-              <span className="flex-1 text-[15px] text-ink">
-                <Trans>Lúc</Trans>
-              </span>
-              <input
-                type="datetime-local"
-                value={at}
-                onChange={(x) => x.target.value && setAt(x.target.value)}
-                className={`${INPUT} w-[190px]`}
-              />
-            </label>
-          </IosSection>
-          <p className="m-0 px-4 text-[13px] leading-5 text-ink-muted">
-            <Trans>
-              Nhân viên quét thẻ tai và cân từng con trên app hiện trường; kg, giờ cân và ảnh phiếu
-              cân về đây.
-            </Trans>
+        )}
+
+        <DeliveryView d={d} />
+
+        {isOpen && ending && (
+          <label className="flex flex-col gap-1.5">
+            <span className="text-[13px] font-semibold text-ink-muted">
+              {how === 'close' ? t`Vì sao kết thúc phiếu?` : t`Vì sao huỷ phiếu?`}
+            </span>
+            <textarea
+              rows={2}
+              autoFocus
+              value={reason}
+              maxLength={1000}
+              onChange={(e) => setReason(e.target.value)}
+              className="resize-none rounded-[10px] border-0 bg-surface-sunken px-3 py-2 text-[14.5px] text-ink outline-none focus:shadow-[0_0_0_1.5px_var(--color-brand)]"
+            />
+          </label>
+        )}
+        {failed && (
+          <p role="alert" className="m-0 text-[13px] font-semibold text-danger">
+            {move.isError
+              ? t`Chưa dời được: việc cân đang làm thì giữ giờ cũ.`
+              : giveError
+                ? giveError
+                : t`Chưa lưu được. Tải lại rồi thử lại.`}
           </p>
-        </Side>
-      }
-    />
-  );
-};
-
-const Weighing: React.FC<{ plan: SalePlan; task: WeighTask; targets: TaskTarget[] }> = ({
-  plan,
-  task,
-  targets,
-}) => {
-  const { t } = useLingui();
-  const { sell } = useSaleActions();
-  const workers = useWorkers();
-  const [price, setPrice] = useState(String(plan.items[0]?.expectedPricePerKg ?? 80_000));
-  const [buyer, setBuyer] = useState((plan.note ?? '').replace(/^Người mua: /, ''));
-  const [slip, setSlip] = useState('');
-  const itemOf = new Map(plan.items.map((i) => [i.cattleId, i]));
-  const weightOf = (t: TaskTarget) => {
-    const v = t.results.find((r) => r.index === 0)?.value;
-    return typeof v === 'number' ? v : null;
-  };
-  const sold = plan.items.filter((i) => i.preparationStatus === 'SOLD').length;
-  const weighed = targets.filter(
-    (t) => weightOf(t) != null && itemOf.get(t.cattleId)?.preparationStatus !== 'SOLD',
-  );
-  const kg = weighed.reduce((t, x) => t + (weightOf(x) ?? 0), 0);
-  const p = Number(price) || 0;
-  const who = (workers.data?.items ?? []).find((w) => w.id === task.assignedMembershipId);
-  const handedAt = `${hm(task.scheduledAt)} ${dmy(task.scheduledAt).slice(0, 5)}`;
-  const name = who ? who.farmDisplayName || who.displayName || who.username : t`Nhân viên`;
-  const done = sell.isSuccess || (sold > 0 && weighed.length === 0);
-  const status =
-    task.status === 'COMPLETED'
-      ? t`đã nộp`
-      : task.status === 'IN_PROGRESS'
-        ? t`đang cân`
-        : t`giao ${handedAt}`;
-  return (
-    <LotBoardPanels
-      mainLabel={t`Bò trong phiếu`}
-      asideLabel={t`Phiếu`}
-      main={
-        <Sheet
-          icon={<Scale className="h-[22px] w-[22px]" aria-hidden />}
-          title={t`${targets.filter((t) => t.doneAt).length}/${targets.length} con đã cân · ${plan.name}`}
-          sub={`${name} · ${status}`}
-          columns={[t`Bò`, t`Cân xuất`, t`Lúc cân`, t`Thành tiền`]}
-          rows={targets.map((t) => {
-            const w = weightOf(t);
-            const soldNow = itemOf.get(t.cattleId)?.preparationStatus === 'SOLD';
-            return {
-              key: t.cattleId,
-              code: t.code,
-              note: soldNow
-                ? i18n._(msg`Đã bán`)
-                : t.skipped
-                  ? t.skipped === 'NOT_FOUND'
-                    ? i18n._(msg`Không thấy · giữ lại lô`)
-                    : t.skipped === 'SICK'
-                      ? i18n._(msg`Đang ốm · giữ lại lô`)
-                      : i18n._(msg`Bỏ qua · giữ lại lô`)
-                  : w == null
-                    ? i18n._(msg`Chưa cân`)
-                    : i18n._(msg`Đã cân`),
-              noteTone: t.skipped
-                ? 'font-semibold text-warning'
-                : soldNow
-                  ? 'font-semibold text-brand-ink'
-                  : undefined,
-              cells: [
-                w == null ? '—' : `${kgOf(w, 1)} kg`,
-                t.doneAt ? `${hm(t.doneAt)} ${dmy(t.doneAt).slice(0, 5)}` : '—',
-                w == null ? '—' : trOf(w * p),
-              ],
-            };
-          })}
-          foot={[t`${weighed.length} con cân xong`, `${kgOf(kg, 1)} kg`, '', trOf(kg * p)]}
-        />
-      }
-      aside={
-        <Side
-          icon={<Truck className="h-[22px] w-[22px]" aria-hidden />}
-          title={done ? t`Đã chốt bán` : t`Chốt bán`}
-          sub={done ? plan.name : t`${weighed.length} con đã cân · bước 3/3`}
-          total={['Doanh thu', trOf(kg * p)]}
-          cta={done ? null : t`Chốt bán ${weighed.length} con`}
-          busy={sell.isPending}
-          disabled={weighed.length === 0 || p <= 0}
-          error={
-            sell.isError
-              ? sell.error instanceof ApiError
-                ? sell.error.message
-                : t`Chưa chốt được. Thử lại.`
-              : null
-          }
-          onCta={() =>
-            sell.mutate({
-              soldAt: localNow(),
-              buyerInfo: buyer.trim() || null,
-              documentCode: slip.trim() || null,
-              items: weighed.map((t) => ({
-                cattleId: t.cattleId,
-                actualWeightKg: weightOf(t)!,
-                pricePerKg: p,
-                salePlanItemId: itemOf.get(t.cattleId)?.id,
-              })),
-            })
-          }
-        >
-          {done ? (
-            <IosSection title={t`Kết quả`}>
-              <IosRow label={t`Đã bán`}>{t`${sold} con`}</IosRow>
-              <div className="px-4 py-3 text-[14px] leading-5 text-ink-muted">
-                <Trans>
-                  Từng con đã chuyển sang Đã bán với kg và giá của nó. Lô hết bò thì tự kết thúc.{' '}
-                  <Link to="/app/lots/profit" className="font-bold text-brand-ink">
-                    Xem lãi lô
-                  </Link>
-                </Trans>
-              </div>
-            </IosSection>
-          ) : (
+        )}
+      </div>
+      {isOpen && (
+        <div className="flex shrink-0 flex-col gap-2 border-t border-line bg-surface px-4 py-3">
+          {canHandOut && !handing && (
+            <Button
+              variant="brand"
+              size="compact"
+              block
+              disabled={busy}
+              onClick={() => setNextRun(true)}
+            >
+              <Truck className="h-4 w-4" aria-hidden />
+              {t`Giao đợt sau · ${rest} con`}
+            </Button>
+          )}
+          {handing && (
             <>
-              <IosSection title={t`Giá và người mua`}>
-                <label className={ROW}>
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="text-[15px] text-ink">
-                      <Trans>Giá chốt</Trans>
-                    </span>
-                    <span className="text-[12px] text-ink-muted">
-                      <Trans>đ/kg hơi · dự kiến</Trans>{' '}
-                      {moneyOf(plan.items[0]?.expectedPricePerKg ?? 0)}
-                    </span>
-                  </span>
-                  <input
-                    inputMode="numeric"
-                    value={price}
-                    onChange={(x) => setPrice(x.target.value.replace(/\D/g, ''))}
-                    className={INPUT}
-                  />
-                </label>
-                <label className={ROW}>
-                  <span className="flex-1 text-[15px] text-ink">
-                    <Trans>Người mua</Trans>
-                  </span>
-                  <input
-                    value={buyer}
-                    maxLength={200}
-                    onChange={(x) => setBuyer(x.target.value)}
-                    className={INPUT}
-                  />
-                </label>
-                <label className={ROW}>
-                  <span className="flex-1 text-[15px] text-ink">
-                    <Trans>Số phiếu cân</Trans>
-                  </span>
-                  <input
-                    value={slip}
-                    maxLength={150}
-                    placeholder={t`không bắt buộc`}
-                    onChange={(x) => setSlip(x.target.value)}
-                    className={INPUT}
-                  />
-                </label>
-              </IosSection>
-              <p className="m-0 px-4 text-[13px] leading-5 text-ink-muted">
-                <Trans>
-                  Chỉ con đã cân được bán; con chưa cân hoặc bị bỏ qua ở lại lô. Giá này vào lịch sử
-                  giá bán.
-                </Trans>
-              </p>
+              {/* When, who, and the one action, together. */}
+              <div className="flex items-center gap-2">{when}</div>
+              {past && (
+                <p className="m-0 text-[13px] font-semibold text-danger">
+                  {t`Giờ này đã qua: chọn giờ khách tới sắp tới.`}
+                </p>
+              )}
+              {inWithdrawal.length > 0 && (
+                <p className="m-0 text-[13px] font-semibold text-danger">
+                  {t`Còn phân rã thuốc lúc đó: ${withdrawalLine}. Chọn ngày sau đó hoặc kết thúc phiếu.`}
+                </p>
+              )}
+              <Select
+                value={who}
+                onChange={(v) => {
+                  setPicked(v);
+                  setGiveError(null);
+                }}
+                aria-label={t`Người cân`}
+                placeholder={t`Chọn người cân`}
+                options={workers.map((w) => ({
+                  value: w.id,
+                  label: w.id === keeper ? `${nameOf(w.id)} · ${t`trông lô`}` : nameOf(w.id),
+                }))}
+              />
+              <Button
+                variant="brand"
+                size="compact"
+                block
+                disabled={busy || !who || past || inWithdrawal.length > 0}
+                onClick={() => {
+                  setGiveError(null);
+                  // The time shown is the one given: a new one moves the ticket first.
+                  if (changed) moveTo(handOut);
+                  else handOut();
+                }}
+              >
+                <Truck className="h-4 w-4" aria-hidden />
+                {t`Giao cân & giao · ${atLabel}`}
+              </Button>
             </>
           )}
-        </Side>
-      }
-    />
+          <Button
+            variant={ending ? 'danger' : 'secondary'}
+            size="compact"
+            block
+            disabled={busy || (ending && !reason.trim())}
+            onClick={() =>
+              ending
+                ? end.mutate({
+                    planId: plan.id,
+                    how,
+                    expectedVersion: plan.version,
+                    reason: reason.trim(),
+                  })
+                : setEnding(true)
+            }
+          >
+            {how === 'close' ? t`Kết thúc phiếu · ${rest} con ở lại lô` : t`Huỷ phiếu`}
+          </Button>
+        </div>
+      )}
+    </>
   );
 };
 

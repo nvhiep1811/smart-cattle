@@ -10,9 +10,10 @@ import {
   glassIconButtonClass,
   panelClass,
 } from '@/components/ui/classes';
-import { ChevronLeft, ChevronRight, Pencil, Plus } from 'lucide-react';
+import { ArrowRight, ChevronLeft, ChevronRight, Pencil, ShieldPlus } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { BarnSlots } from '@/api/tenant/barns';
+import { usePendingMoves } from '@/hooks/queries/tenant/useBarns';
 import {
   GAIN_TARGET,
   STATUS_COLOR,
@@ -23,6 +24,8 @@ import {
   purposeLabel,
   type SheetCow,
 } from '../barnLabels';
+import { glowRipple, heldRipple } from '@/components/ui/waitingGlow';
+import { waitGlow } from '@/components/ui/waitGlow';
 
 // Columns from the design: code, lot, health bar, weight, daily gain, temperature, status.
 const COLS =
@@ -41,7 +44,6 @@ interface BarnCattleSheetProps {
   /** Owners edit the barn setup. */
   onEdit?: () => void;
   /** Owners register a new animal straight into this barn. */
-  onAdd?: () => void;
 }
 
 /**
@@ -58,9 +60,14 @@ export const BarnCattleSheet: React.FC<BarnCattleSheetProps> = ({
   onSelect,
   position,
   onEdit,
-  onAdd,
 }) => {
   const { t } = useLingui();
+  // Walked to another barn, waiting for the owner's acceptance: it stays here on the record, marked with where it went.
+  const pending = usePendingMoves();
+  const goingTo = useMemo(
+    () => new Map((pending.data ?? []).map((m) => [m.cattleId, m.toBarnName])),
+    [pending.data],
+  );
   const attention = cows.filter((c) => c.tone !== 'ok').length;
   const free = Math.max(0, barn.capacity - barn.occupancy);
   const purpose = purposeLabel(barn.layout.purpose);
@@ -82,7 +89,6 @@ export const BarnCattleSheet: React.FC<BarnCattleSheetProps> = ({
   const showPurpose =
     purpose != null && !barn.name.toLocaleLowerCase('vi').includes(purpose.toLocaleLowerCase('vi'));
   const actions = [
-    onAdd && { key: 'add', label: t`Thêm bò`, icon: Plus, onSelect: onAdd, primary: true },
     onEdit && { key: 'edit', label: t`Sửa chuồng`, icon: Pencil, onSelect: onEdit },
   ].filter((a) => !!a);
 
@@ -186,12 +192,17 @@ export const BarnCattleSheet: React.FC<BarnCattleSheetProps> = ({
       </div>
       <ul
         aria-label={t`Danh sách bò`}
-        className="m-0 min-h-0 flex-1 list-none overflow-y-auto bg-surface p-0"
+        className="m-0 min-h-0 flex-1 list-none overflow-y-auto bg-surface p-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {shown.map(({ cow, lot, tone }) => {
           const score = cow.healthIndex.score;
           const gain = cow.healthIndex.dailyGain;
           const temp = cow.healthIndex.temperature;
+          // The latest readings waiting are the cow's state until the owner decides.
+          const tempGlow = waitGlow(cow, 'TEMPERATURE');
+          const kgGlow = waitGlow(cow, 'WEIGHT');
+          const waitTemp = tempGlow ? (cow.waiting?.temperature ?? null) : null;
+          const waitKg = kgGlow ? (cow.waiting?.weightKg ?? null) : null;
           const on = cow.id === selectedId;
           return (
             <li key={cow.id}>
@@ -207,7 +218,24 @@ export const BarnCattleSheet: React.FC<BarnCattleSheetProps> = ({
                     : 'bg-surface hover:bg-surface-sunken'
                 }`}
               >
-                <strong className="font-mono text-[13px] font-extrabold">{cow.code}</strong>
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <strong className="font-mono text-[13px] font-extrabold">{cow.code}</strong>
+                  {cow.isolation && (
+                    <ShieldPlus
+                      aria-label={t`Đang cách ly`}
+                      className="h-3.5 w-3.5 shrink-0 text-danger"
+                    />
+                  )}
+                  {goingTo.has(cow.id) && (
+                    <span
+                      title={t`Đã chuyển, chờ bạn duyệt`}
+                      className="inline-flex min-w-0 items-center gap-0.5 truncate rounded-md bg-[#b45309]/12 px-1.5 text-[11px] font-bold leading-[18px] text-[#b45309] dark:text-[#fbbf24]"
+                    >
+                      <ArrowRight className="h-3 w-3 shrink-0" aria-hidden />
+                      <span className="truncate">{goingTo.get(cow.id)}</span>
+                    </span>
+                  )}
+                </span>
                 <span className="flex min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap">
                   <span
                     aria-hidden
@@ -228,10 +256,12 @@ export const BarnCattleSheet: React.FC<BarnCattleSheetProps> = ({
                     {score != null ? `${score}%` : '—'}
                   </span>
                 </span>
-                <span className="text-center tabular-nums">
-                  {cow.latestWeightKg != null
-                    ? `${cow.latestWeightKg.toLocaleString('vi-VN', { maximumFractionDigits: 0 })} kg`
-                    : '—'}
+                <span className={`text-center tabular-nums ${waitKg != null ? kgGlow!.value : ''}`}>
+                  {waitKg != null
+                    ? `${waitKg.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} kg`
+                    : cow.latestWeightKg != null
+                      ? `${cow.latestWeightKg.toLocaleString('vi-VN', { maximumFractionDigits: 0 })} kg`
+                      : '—'}
                 </span>
                 <span
                   className={`text-center tabular-nums ${gain && gain.kgPerDay < GAIN_TARGET ? 'text-[#b45309]' : ''}`}
@@ -239,16 +269,20 @@ export const BarnCattleSheet: React.FC<BarnCattleSheetProps> = ({
                   {gain ? decimal(gain.kgPerDay) : '—'}
                 </span>
                 <span
-                  className={`text-center tabular-nums ${temp && temp.celsius > TEMP_HIGH ? 'text-danger' : ''}`}
+                  className={`text-center tabular-nums ${waitTemp != null ? tempGlow!.value : temp && temp.celsius > TEMP_HIGH ? 'text-danger' : ''}`}
                 >
-                  {temp ? celsius(temp.celsius) : '—'}
+                  {waitTemp != null ? celsius(waitTemp) : temp ? celsius(temp.celsius) : '—'}
                 </span>
                 <span
                   title={STATUS_LABEL[tone]}
                   aria-label={STATUS_LABEL[tone]}
                   className={`flex items-center justify-center text-[12.5px] font-semibold ${tone === 'ok' ? 'text-ink-muted' : 'text-[var(--c)]'}`}
                 >
-                  <StatusGlyph tone={tone} size={14} />
+                  <span
+                    className={`inline-flex rounded-full ${cow.pending.length ? glowRipple : cow.held.length ? heldRipple : ''}`}
+                  >
+                    <StatusGlyph tone={tone} size={14} />
+                  </span>
                 </span>
               </button>
             </li>

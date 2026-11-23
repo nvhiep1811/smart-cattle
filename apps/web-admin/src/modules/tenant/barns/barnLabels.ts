@@ -255,6 +255,19 @@ export const GAIN_TARGET = 0.8;
 /** Normal body temperature tops out here; above it is shown in red. */
 export const TEMP_HIGH = 39.3;
 
+/** Whole days from a date (yyyy-mm-dd) to today; and today as dd/MM. */
+export const daysSince = (date: string, now = new Date()) =>
+  Math.max(
+    0,
+    Math.round(
+      (new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() -
+        new Date(`${date}T00:00:00`).getTime()) /
+        86_400_000,
+    ),
+  );
+export const todayDayMonth = (now = new Date()) =>
+  `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}`;
+
 export const celsius = (c: number) =>
   `${c.toLocaleString('vi-VN', { maximumFractionDigits: 1 })}°C`;
 

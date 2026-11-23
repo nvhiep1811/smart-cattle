@@ -10,6 +10,9 @@ import type { LotMoney } from '@/hooks/queries/tenant/useLots';
 import { GAIN_TARGET, decimal, type LotInfo } from '@/modules/tenant/barns/barnLabels';
 import { PlanShortageMenu } from '@/modules/tenant/inventory/components/PlanShortageCard';
 import { addDays, dayMonth, money, type LotRow } from '../lotLabels';
+import { LotKeepers } from './LotKeepers';
+import { LotPapers } from './LotPapers';
+import { SaleMark } from './SaleMark';
 
 interface LotCardProps {
   row: LotRow;
@@ -94,6 +97,10 @@ export const LotCard: React.FC<LotCardProps> = ({ row, info, barnName, report, o
           )}
           {/* What the lot's plan is short of in the stock, with filled-in receipts (owner only). */}
           {owner && lot.id && <PlanShortageMenu lotId={lot.id} />}
+          {/* The lot's papers (tủ hồ sơ): the purchase papers of the intakes accepted into it. */}
+          {owner && lot.id && <LotPapers lotId={lot.id} lotName={lot.name} />}
+          {/* An open sale ticket: the truck and the buyer's day. */}
+          {owner && lot.id && <SaleMark lotId={lot.id} />}
           {/* The lot's care calendar (the template it runs on, and which day it is at). */}
           <Link
             to={`/app/lots/plan/${lot.id}`}
@@ -130,6 +137,8 @@ export const LotCard: React.FC<LotCardProps> = ({ row, info, barnName, report, o
         </span>
       </div>
 
+      {!done && lot.id && <LotKeepers lotId={lot.id} lotName={lot.name} owner={owner} />}
+
       <dl className="m-0 grid grid-cols-4">
         <CardStat
           first
@@ -165,7 +174,13 @@ export const LotCard: React.FC<LotCardProps> = ({ row, info, barnName, report, o
                 : 'text-[#c93400] dark:text-[#ffb340]'
           }
         >
-          {row.adg != null ? t`${decimal(row.adg)} kg/ngày` : t`Chưa đủ cân`}
+          {/* The lot's growth & FCR report: the same number, cow by cow. */}
+          <Link
+            to={`/app/reports?lot=${lot.id}`}
+            className="text-inherit no-underline hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+          >
+            {row.adg != null ? t`${decimal(row.adg)} kg/ngày` : t`Chưa đủ cân`}
+          </Link>
         </CardStat>
         {owner ? (
           <CardStat
