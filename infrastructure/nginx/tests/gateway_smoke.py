@@ -261,6 +261,26 @@ class GatewaySmoke(unittest.TestCase):
                                 capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def burst_statuses(self, path, count, method="GET", data=None):
+        from concurrent.futures import ThreadPoolExecutor
+        def one(_):
+            try:
+                return self.request(path, method=method, data=data)[0]
+            except (URLError, OSError):
+                return 0
+        with ThreadPoolExecutor(max_workers=count) as pool:
+            return list(pool.map(one, range(count)))
+
+    def test_04_dashboard_load_burst_is_not_rate_limited_but_login_is(self):
+        if self.config.name != "nginx.prod.conf":
+            self.skipTest("the development gateway keeps its simple single-zone limits")
+        # A single page load fires dozens of parallel API calls from one client IP.
+        general = self.burst_statuses("/api/v1/cattle?limit=1", 90)
+        self.assertNotIn(429, general, general)
+        # Credential endpoints keep the strict limit.
+        login = self.burst_statuses("/api/v1/auth/login", 90, method="POST", data=b"{}")
+        self.assertIn(429, login, login)
+
     def test_04_body_limits_preserve_route_precedence(self):
         for path, size in (("/api/v1/auth/login", 16 * 1024 + 1),
                            ("/api/v1/attachments", 16 * 1024 + 1),
