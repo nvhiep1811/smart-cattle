@@ -104,9 +104,27 @@ FAKE_DOCKER
 cat > "$root/bin/curl" <<'FAKE_CURL'
 #!/usr/bin/env bash
 printf '%s\n' "${!#}" >> "$FIXTURE_ROOT/probes.log"
-if [[ "$FIXTURE_SCENARIO" == "public-failure" ]] &&
-   [[ "$(grep ' up up ' "$FIXTURE_ROOT/docker.log" | tail -1 | cut -d ' ' -f 1)" == "$FIXTURE_NEW" ]]; then
+printf '%s\n' "$*" >> "$FIXTURE_ROOT/probe-args.log"
+public=0
+case "$*" in *--dump-header*) public=1 ;; esac
+candidate_active=0
+if [[ "$(grep ' up up ' "$FIXTURE_ROOT/docker.log" | tail -1 | cut -d ' ' -f 1)" == "$FIXTURE_NEW" ]]; then
+    candidate_active=1
+fi
+if [[ "$FIXTURE_SCENARIO" == "public-failure" && "$candidate_active" == 1 ]]; then
     printf '503'
+    exit
+fi
+if [[ "$FIXTURE_SCENARIO" == "origin-failure" && "$candidate_active" == 1 && "$public" == 0 ]]; then
+    printf '502'
+    exit
+fi
+if [[ "$FIXTURE_SCENARIO" == "public-challenged" && "$public" == 1 ]]; then
+    printf 'HTTP/2 403\r\ncf-mitigated: challenge\r\n\r\n\n403'
+    exit
+fi
+if [[ "$FIXTURE_SCENARIO" == "public-origin-error" && "$candidate_active" == 1 && "$public" == 1 ]]; then
+    printf 'HTTP/2 521\r\n\r\n\n521'
     exit
 fi
 printf '200'
@@ -139,11 +157,13 @@ esac
 status=0
 bash "$script" || status=$?
 case "$scenario" in
-    healthy|first-install|staging-healthy|staging-candidate-update)
+    healthy|first-install|staging-healthy|staging-candidate-update|public-challenged)
         [[ "$status" == 0 && "$(cat "$DEPLOY_DIR/.release-state")" == "$FIXTURE_NEW" ]]
         [[ -f "$DEPLOY_DIR/verified-releases/$FIXTURE_NEW" && ! -e "$DEPLOY_DIR/.release-pending" ]]
         grep -Fxq "$FIXTURE_NEW up up -d --no-build --pull never --wait --wait-timeout 300" "$root/docker.log"
         grep -Fxq "$PRODUCTION_API_URL/health" "$root/probes.log"
+        # The required origin probe resolves both public names to the local gateway.
+        grep -Eq -- "--resolve [^ ]+:443:127[.]0[.]0[.]1" "$root/probe-args.log"
         for asset in postgres/{init.sql,initialize-roles.sh,roles.sql} \
                      clamav/{clamd.conf,freshclam.conf,healthcheck.sh}; do
             grep -Fxq "0644 -- $new/infrastructure/$asset" "$root/chmod.log"
@@ -151,7 +171,7 @@ case "$scenario" in
         [[ "$(grep -c '^0644 -- ' "$root/chmod.log")" == 6 ]]
         if [[ "$scenario" == "healthy" ]]; then [[ "$(find "$DEPLOY_DIR/backups" -name '*.dump' | wc -l)" == 1 ]]; fi
         ;;
-    rollback|public-failure|rollback-failed|staging-candidate-rollback)
+    rollback|public-failure|origin-failure|public-origin-error|rollback-failed|staging-candidate-rollback)
         [[ "$status" != 0 && "$(cat "$DEPLOY_DIR/.release-state")" == "$FIXTURE_OLD" ]]
         [[ ! -e "$DEPLOY_DIR/verified-releases/$FIXTURE_NEW" ]]
         if [[ "$scenario" == "rollback-failed" ]]; then

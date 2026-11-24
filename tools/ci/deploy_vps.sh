@@ -79,14 +79,61 @@ print(cfg["name"], cfg["volumes"][db[0]["source"]]["name"])
 ' "$IMAGE_NAMESPACE" "$suffix"
 }
 
-probe_public() {
-    local attempt web api
+origin_host() {
+    local url="${1#https://}"
+    printf '%s' "${url%%/*}"
+}
+
+# Required: the local gateway answers for both public hostnames. Resolving to loopback makes this
+# independent of DNS and of Cloudflare's bot protection; the origin certificate is not publicly
+# trusted by curl, so TLS trust is deliberately not asserted here.
+probe_origin() {
+    local attempt web api web_host api_host
+    web_host="$(origin_host "$PRODUCTION_URL")"
+    api_host="$(origin_host "$PRODUCTION_API_URL")"
     for attempt in {1..5}; do
-        web="$(curl --silent --show-error --proto '=https' --connect-timeout 4 --max-time 8 \
-            --output /dev/null --write-out '%{http_code}' "$PRODUCTION_URL/" 2>/dev/null)" || web="unreachable"
-        api="$(curl --silent --show-error --proto '=https' --connect-timeout 4 --max-time 8 \
-            --output /dev/null --write-out '%{http_code}' "$PRODUCTION_API_URL/health" 2>/dev/null)" || api="unreachable"
+        web="$(curl --silent --show-error --insecure --proto '=https' --connect-timeout 4 --max-time 8 \
+            --resolve "$web_host:443:127.0.0.1" --output /dev/null --write-out '%{http_code}' \
+            "$PRODUCTION_URL/" 2>/dev/null)" || web="unreachable"
+        api="$(curl --silent --show-error --insecure --proto '=https' --connect-timeout 4 --max-time 8 \
+            --resolve "$api_host:443:127.0.0.1" --output /dev/null --write-out '%{http_code}' \
+            "$PRODUCTION_API_URL/health" 2>/dev/null)" || api="unreachable"
         if [[ "$web" == "200" && "$api" == "200" ]]; then return 0; fi
+        if (( attempt < 5 )); then sleep 5; fi
+    done
+    echo "Origin gateway smoke did not pass (web=$web, api=$api)" >&2
+    return 1
+}
+
+# Prints "<status> <challenged>"; challenged=1 when Cloudflare answered with a bot/WAF challenge,
+# which proves DNS, Cloudflare and the public TLS name work but says nothing about the origin.
+public_status() {
+    local out status challenged=0
+    out="$(curl --silent --show-error --proto '=https' --connect-timeout 4 --max-time 8 \
+        --output /dev/null --dump-header - --write-out $'\n%{http_code}' "$1" 2>/dev/null)" || {
+        printf 'unreachable 0'
+        return 0
+    }
+    status="${out##*$'\n'}"
+    if grep -qi '^cf-mitigated:' <<< "$out"; then challenged=1; fi
+    printf '%s %s' "$status" "$challenged"
+}
+
+# Public path through DNS and Cloudflare. A Cloudflare challenge is reported but accepted (the origin
+# was already verified); any other non-200 (521/522/525, DNS failure, 5xx) still fails the release.
+probe_public() {
+    local attempt web api web_status web_challenged api_status api_challenged
+    for attempt in {1..5}; do
+        read -r web_status web_challenged <<< "$(public_status "$PRODUCTION_URL/")"
+        read -r api_status api_challenged <<< "$(public_status "$PRODUCTION_API_URL/health")"
+        web="$web_status"; api="$api_status"
+        if [[ "$web_status" == "200" || "$web_challenged" == "1" ]] &&
+           [[ "$api_status" == "200" || "$api_challenged" == "1" ]]; then
+            if [[ "$web_challenged" == "1" || "$api_challenged" == "1" ]]; then
+                echo "WARNING: Cloudflare challenged the deployment probe (web=$web_status, api=$api_status); the origin gateway is healthy. Allow the VPS IP in Cloudflare to restore the public check." >&2
+            fi
+            return 0
+        fi
         if (( attempt < 5 )); then sleep 5; fi
     done
     echo "Public HTTPS smoke did not pass (web=$web, api=$api)" >&2
@@ -132,7 +179,7 @@ backup_before_deploy() {
 
 activate() {
     compose "$1" up -d --no-build --pull never --wait --wait-timeout "$DEPLOY_TIMEOUT_SECONDS" &&
-        probe_public
+        probe_origin && probe_public
 }
 
 prepare_images() {

@@ -51,8 +51,11 @@ CMD ["nginx", "-g", "daemon off;"]
 # ==================================================
 FROM runner AS gateway
 COPY infrastructure/nginx/nginx.prod.conf /etc/nginx/nginx.conf
+COPY infrastructure/nginx/docker-entrypoint.d/14-render-gateway-roles.sh /docker-entrypoint.d/14-render-gateway-roles.sh
 COPY infrastructure/nginx/docker-entrypoint.d/15-render-gateway-domains.sh /docker-entrypoint.d/15-render-gateway-domains.sh
 COPY infrastructure/nginx/docker-entrypoint.d/16-cloudflare-realip.sh /docker-entrypoint.d/16-cloudflare-realip.sh
-RUN sed -i 's/\r$//' /docker-entrypoint.d/15-render-gateway-domains.sh /docker-entrypoint.d/16-cloudflare-realip.sh \
-    && chmod +x /docker-entrypoint.d/15-render-gateway-domains.sh /docker-entrypoint.d/16-cloudflare-realip.sh
+COPY infrastructure/nginx/docker-entrypoint.d/17-render-runtime-config.sh /docker-entrypoint.d/17-render-runtime-config.sh
+RUN sed -i 's/\r$//' /docker-entrypoint.d/14-render-gateway-roles.sh /docker-entrypoint.d/15-render-gateway-domains.sh /docker-entrypoint.d/16-cloudflare-realip.sh /docker-entrypoint.d/17-render-runtime-config.sh \
+    && chmod +x /docker-entrypoint.d/14-render-gateway-roles.sh /docker-entrypoint.d/15-render-gateway-domains.sh /docker-entrypoint.d/16-cloudflare-realip.sh /docker-entrypoint.d/17-render-runtime-config.sh \
+    && mkdir -p /etc/nginx/gateway-roles.d
 EXPOSE 443

@@ -7,7 +7,7 @@
  * - Automatic Session Expired redirect trigger
  */
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || '/api/v1';
+import { API_BASE_URL } from '../config/runtime';
 
 const TOKEN_KEY = 'sc_token';
 const REFRESH_TOKEN_KEY = 'sc_refresh_token';
