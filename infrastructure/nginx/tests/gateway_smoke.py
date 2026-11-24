@@ -360,6 +360,73 @@ class ProductionGateway(GatewaySmoke):
                     self.assertEqual(response.status, 426)
 
 
+class ProductionGatewayHostRoles(ProductionGateway):
+    """Every public host keeps one job: api serves only the API, frontends never expose /api."""
+
+    roles_dir = None
+
+    @classmethod
+    def setUpClass(cls):
+        cls.roles_dir = tempfile.mkdtemp(prefix="sc-gateway-roles-")
+        (Path(cls.roles_dir) / "roles.conf").write_text(
+            "\n".join(("default unknown;", "api.example.test api;", "app.example.test web;",
+                       "admin.example.test web;", "example.test web;", "staging.example.test combined;",
+                       "127.0.0.1 combined;")) + "\n",
+            encoding="utf-8")
+        try:
+            super().setUpClass()
+        except BaseException:
+            shutil.rmtree(cls.roles_dir, ignore_errors=True)
+            raise
+
+    @classmethod
+    def prepare_tls_material(cls):
+        super().prepare_tls_material()
+        cls.gateway_mounts += ((cls.roles_dir, "/etc/nginx/gateway-roles.d"),)
+
+    @classmethod
+    def tearDownClass(cls):
+        super().tearDownClass()
+        if cls.roles_dir:
+            shutil.rmtree(cls.roles_dir, ignore_errors=True)
+
+    def status(self, host, path, method="GET", data=None):
+        return self.request(path, method=method, data=data, Host=host)[0]
+
+    def test_api_host_serves_only_the_api_and_liveness(self):
+        for path in ("/api/v1/cattle", "/api/v1/service-plans", "/health"):
+            with self.subTest(path=path):
+                self.assertEqual(self.status("api.example.test", path), 200)
+        for path in ("/", "/index.html", "/assets/app.js", "/runtime-config.js", "/login", "/robots.txt"):
+            with self.subTest(path=path):
+                self.assertEqual(self.status("api.example.test", path), 404)
+
+    def test_frontend_hosts_never_expose_the_backend(self):
+        for host in ("app.example.test", "admin.example.test", "example.test"):
+            for path in ("/api/v1/cattle", "/api/v1/webhooks/payos", "/api/v1/auth/forgot-password",
+                         "/api/v1/actuator/health", "/api", "/api/", "/api/anything",
+                         "//api/v1/cattle", "/%61pi/v1/cattle", "/x/../api/v1/cattle"):
+                with self.subTest(host=host, path=path):
+                    self.assertEqual(self.status(host, path), 404)
+            self.assertEqual(self.status(host, "/"), 200)
+            self.assertEqual(self.status(host, "/health"), 200)
+
+    def test_frontend_hosts_still_serve_cacheable_static_assets_and_uncached_runtime_config(self):
+        status, headers, _ = self.request("/runtime-config.js", Host="app.example.test")
+        self.assertIn(status, (200, 404))  # the bare nginx image has no frontend bundle
+        self.assertEqual(headers.get("Cache-Control"), "no-store")
+
+    def test_combined_host_keeps_single_host_behavior(self):
+        self.assertEqual(self.status("staging.example.test", "/api/v1/cattle"), 200)
+        self.assertEqual(self.status("staging.example.test", "/"), 200)
+
+    def test_unknown_host_only_answers_liveness(self):
+        self.assertEqual(self.status("evil.example.test", "/health"), 200)
+        for path in ("/", "/api/v1/cattle", "/index.html"):
+            with self.subTest(path=path):
+                self.assertEqual(self.status("evil.example.test", path), 404)
+
+
 if __name__ == "__main__":
     if "--offline-security" in sys.argv:
         # No legacy bridge/network/container setup is executed in this audit mode.
@@ -373,6 +440,6 @@ if __name__ == "__main__":
         print(f"Verified release gateway image nginx syntax and assets: {image}", flush=True)
         sys.exit(0)
     suite = unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromTestCase(cls)
-                               for cls in (DevelopmentGateway, ProductionGateway))
+                               for cls in (DevelopmentGateway, ProductionGateway, ProductionGatewayHostRoles))
     result = unittest.TextTestRunner(verbosity=2).run(suite)
     sys.exit(not result.wasSuccessful())

@@ -93,6 +93,10 @@ Configure these **Environment Secrets** and **Environment Variables**:
 
 ---
 
+## 3b. Host roles
+
+The gateway renders a host-to-role map at start (`14-render-gateway-roles.sh`): `GATEWAY_API_DOMAIN` is `api` (only `/api/v1/*` and `/health`; every other path, including `/`, is 404), `GATEWAY_WEB_DOMAIN`, `GATEWAY_APP_DOMAIN` and `GATEWAY_ADMIN_DOMAIN` are `web` (static apps; `/api` is 404), and `GATEWAY_EXTRA_DOMAINS` are `combined` (both, used for single-host staging). Any other `Host` answers only `/health` and `/ready`. The web apps call the API at `GATEWAY_PUBLIC_API_URL` (rendered into `runtime-config.js`, never cached); leave it empty for single-host setups. Core's `CORS_ALLOWED_ORIGINS` must list the web origins; the apps send a bearer token, not cookies.
+
 ## 4. Changing Domains Later Without Rebuilding Images
 
 Because `apps/web-admin/Dockerfile` defaults `VITE_API_URL=/api/v1` and `/docker-entrypoint.d/15-render-gateway-domains.sh` dynamically injects `server_name` on startup:

@@ -168,6 +168,72 @@ class CdContractsTest(unittest.TestCase):
             self.assertNotEqual(bad.returncode, 0)
             self.assertEqual(conf_copy.read_text(encoding='utf-8'), prod_conf)
 
+    def test_gateway_role_and_runtime_config_renderers(self):
+        sh = find_posix_shell('sh')
+        if not sh:
+            self.skipTest('POSIX sh unavailable on host')
+
+        roles_script = ROOT / 'infrastructure/nginx/docker-entrypoint.d/14-render-gateway-roles.sh'
+        config_script = ROOT / 'infrastructure/nginx/docker-entrypoint.d/17-render-runtime-config.sh'
+        template = (ROOT / 'apps/web-admin/public/runtime-config.js').read_text(encoding='utf-8')
+
+        with tempfile.TemporaryDirectory(prefix='sc-gw-roles-', dir=Path(__file__).parent) as tmp:
+            roles = Path(tmp) / 'roles.d' / 'roles.conf'
+            env = {k: v for k, v in os.environ.items() if k in {'PATH', 'SYSTEMROOT', 'TEMP', 'TMP'}}
+            env['GATEWAY_ROLES_CONF'] = str(roles)
+
+            # No domains configured: legacy behaviour, every host serves everything.
+            res = subprocess.run([sh, str(roles_script)], env=env, capture_output=True, text=True, timeout=15)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertIn('default combined;', roles.read_text(encoding='utf-8'))
+
+            # Each public name gets exactly one role; the first assignment of a host wins.
+            env.update({
+                'GATEWAY_API_DOMAIN': 'API.smartcattle.com',
+                'GATEWAY_WEB_DOMAIN': 'smartcattle.com',
+                'GATEWAY_APP_DOMAIN': 'app.smartcattle.com',
+                'GATEWAY_ADMIN_DOMAIN': 'admin.smartcattle.com',
+                'GATEWAY_EXTRA_DOMAINS': 'staging.smartcattle.test api.smartcattle.com',
+            })
+            res = subprocess.run([sh, str(roles_script)], env=env, capture_output=True, text=True, timeout=15)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            lines = roles.read_text(encoding='utf-8').splitlines()
+            self.assertIn('default unknown;', lines)
+            for expected in ('api.smartcattle.com api;', 'smartcattle.com web;', 'app.smartcattle.com web;',
+                             'admin.smartcattle.com web;', 'staging.smartcattle.test combined;'):
+                self.assertIn(expected, lines)
+            self.assertEqual(sum(line.startswith('api.smartcattle.com ') for line in lines), 1)
+
+            env['GATEWAY_API_DOMAIN'] = 'api.smartcattle.com; return 200'
+            bad = subprocess.run([sh, str(roles_script)], env=env, capture_output=True, text=True, timeout=15)
+            self.assertNotEqual(bad.returncode, 0)
+
+            # Runtime config: opt-in, https only, idempotent, and the template stays valid.
+            web_root = Path(tmp) / 'html'
+            web_root.mkdir()
+            config = web_root / 'runtime-config.js'
+            cfg_env = {k: v for k, v in os.environ.items() if k in {'PATH', 'SYSTEMROOT', 'TEMP', 'TMP'}}
+            cfg_env['GATEWAY_WEB_ROOT'] = str(web_root)
+            config.write_text(template, encoding='utf-8')
+            res = subprocess.run([sh, str(config_script)], env=cfg_env, capture_output=True, text=True, timeout=15)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertEqual(config.read_text(encoding='utf-8'), template)
+
+            cfg_env['GATEWAY_PUBLIC_API_URL'] = 'https://api.smartcattle.com/'
+            for _ in range(2):
+                res = subprocess.run([sh, str(config_script)], env=cfg_env, capture_output=True, text=True, timeout=15)
+                self.assertEqual(res.returncode, 0, res.stderr)
+            rendered = config.read_text(encoding='utf-8')
+            self.assertEqual(rendered.count('apiBaseUrl:'), 1)
+            self.assertIn("apiBaseUrl: 'https://api.smartcattle.com/api/v1',", rendered)
+
+            for bad_url in ('http://api.smartcattle.com', "https://x.com/'; alert(1); '", 'https://x.com/a b'):
+                cfg_env['GATEWAY_PUBLIC_API_URL'] = bad_url
+                config.write_text(template, encoding='utf-8')
+                bad = subprocess.run([sh, str(config_script)], env=cfg_env, capture_output=True, text=True, timeout=15)
+                self.assertNotEqual(bad.returncode, 0, bad_url)
+                self.assertEqual(config.read_text(encoding='utf-8'), template)
+
     def test_cloudflare_realip_renderer_handles_toggle_and_rejects_bad_cidr(self):
         sh = find_posix_shell('sh')
         if not sh:
@@ -225,7 +291,8 @@ class CdContractsTest(unittest.TestCase):
         bash = find_posix_shell('bash')
         if not bash:
             self.skipTest('Bash unavailable on this host')
-        for scenario in ('healthy', 'first-install', 'rollback', 'public-failure', 'rollback-failed', 'bad-config', 'ps-error',
+        for scenario in ('healthy', 'first-install', 'rollback', 'public-failure', 'origin-failure',
+                         'public-challenged', 'public-origin-error', 'rollback-failed', 'bad-config', 'ps-error',
                          'stopped-db', 'orphan-volume', 'corrupt-dump',
                          'unverified', 'interrupted', 'locked', 'staging-healthy', 'staging-reject-prod',
                          'staging-candidate-update', 'staging-candidate-rollback',
