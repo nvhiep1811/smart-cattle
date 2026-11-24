@@ -76,6 +76,22 @@ class CdContractsTest(unittest.TestCase):
         self.assertIn('rollback_drill: ${{ inputs.rollback_drill }}', rehearsal)
         self.assertNotIn('head_commit.message', rehearsal + staging)
 
+    def test_staging_callers_forward_only_the_staging_ssh_key(self):
+        workflows = ROOT / '.github/workflows'
+        staging = (workflows / 'deploy-staging-vps.yml').read_text(encoding='utf-8')
+        call = staging.split('\npermissions:', 1)[0]
+        self.assertIn('\n    secrets:\n      STAGING_SSH_PRIVATE_KEY:\n        required: true\n', call)
+        self.assertIn('\n    environment: staging\n', staging)
+        mapping = 'STAGING_SSH_PRIVATE_KEY: ${{ secrets.STAGING_SSH_PRIVATE_KEY }}'
+        self.assertIn(mapping, staging)
+        for filename in ('cd.yml', 'staging-release.yml'):
+            with self.subTest(filename=filename):
+                caller = (workflows / filename).read_text(encoding='utf-8')
+                job = caller.split('uses: ./.github/workflows/deploy-staging-vps.yml\n', 1)[1]
+                job = re.split(r'(?m)^  \S[^\n]*:\s*$', job, maxsplit=1)[0]
+                self.assertRegex(job, rf'(?m)^    secrets:\n      {re.escape(mapping)}$')
+                self.assertNotIn('secrets: inherit', job)
+
     def test_cd_checks_and_pushes_the_same_three_local_images(self):
         workflow = (ROOT / '.github/workflows/cd.yml').read_text(encoding='utf-8')
         smoke = workflow.split('- name: Smoke-test all three built images', 1)[1]
