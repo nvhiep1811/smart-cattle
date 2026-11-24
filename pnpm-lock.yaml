@@ -170,6 +170,8 @@ overrides:
   uuid: '>=11.1.1'
   zod@<4.6.6: ^4.6.6
 
+packageExtensionsChecksum: sha256-4ofIxzMRyNzOIW/9gDAa1iWmWRiqLISYNPIoZgxkAMs=
+
 importers:
 
   .:
@@ -281,7 +283,7 @@ importers:
         version: 1.62.0(@types/react@19.3.0)(react-native-svg@15.16.0(react-native@0.88.1(@babel/core@7.29.7(supports-color@10.2.2))(@react-native/metro-config@0.88.0(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.7(supports-color@10.2.2))(@react-native/metro-config@0.88.0(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
       nativewind:
         specifier: 4.2.7
-        version: 4.2.7(3e6de3809a3f971f18ce537a3df42901)
+        version: 4.2.7(06d4dd83034c39bac958881dc438c20a)
       react:
         specifier: 19.3.0
         version: 19.3.0
@@ -293,7 +295,7 @@ importers:
         version: 0.88.1(@babel/core@7.29.7(supports-color@10.2.2))(@react-native/metro-config@0.88.0(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2)
       react-native-css-interop:
         specifier: 0.2.7
-        version: 0.2.7(3e6de3809a3f971f18ce537a3df42901)
+        version: 0.2.7(06d4dd83034c39bac958881dc438c20a)
       react-native-gesture-handler:
         specifier: ~3.3.0
         version: 3.3.0(react-native@0.88.1(@babel/core@7.29.7(supports-color@10.2.2))(@react-native/metro-config@0.88.0(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
@@ -11406,13 +11408,14 @@ snapshots:
 
   napi-postinstall@0.3.7: {}
 
-  nativewind@4.2.7(3e6de3809a3f971f18ce537a3df42901):
+  nativewind@4.2.7(06d4dd83034c39bac958881dc438c20a):
     dependencies:
       comment-json: 4.6.2
       debug: 4.4.3(supports-color@10.2.2)
-      react-native-css-interop: 0.2.7(3e6de3809a3f971f18ce537a3df42901)
+      react-native-css-interop: 0.2.7(06d4dd83034c39bac958881dc438c20a)
       tailwindcss: 3.4.17
     transitivePeerDependencies:
+      - '@babel/core'
       - react
       - react-native
       - react-native-reanimated
@@ -11792,9 +11795,10 @@ snapshots:
 
   react-is@19.3.1: {}
 
-  react-native-css-interop@0.2.7(3e6de3809a3f971f18ce537a3df42901):
+  react-native-css-interop@0.2.7(06d4dd83034c39bac958881dc438c20a):
     dependencies:
       '@babel/helper-module-imports': 7.29.7(supports-color@10.2.2)
+      '@babel/plugin-transform-react-jsx': 7.29.7(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2)
       '@babel/traverse': 7.29.10(supports-color@10.2.2)
       '@babel/types': 7.29.11
       debug: 4.4.3(supports-color@10.2.2)
@@ -11808,6 +11812,7 @@ snapshots:
       react-native-safe-area-context: 5.11.1(react-native@0.88.1(@babel/core@7.29.7(supports-color@10.2.2))(@react-native/metro-config@0.88.0(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
       react-native-svg: 15.16.0(react-native@0.88.1(@babel/core@7.29.7(supports-color@10.2.2))(@react-native/metro-config@0.88.0(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.0)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)
     transitivePeerDependencies:
+      - '@babel/core'
       - supports-color
 
   react-native-drawer-layout@4.2.12(d647e70346e81d2215077ad2b3497b6d):
