@@ -204,6 +204,9 @@ printf '%s\n' "$RELEASE_TAG" > "$PENDING_FILE"
 if ! activate "$CANDIDATE"; then
     echo "Release $RELEASE_TAG failed container readiness or public HTTPS validation" >&2
     compose "$CANDIDATE" ps >&2 || true
+    # Diagnostics must be captured before rollback recreates the failed containers.
+    echo "--- Candidate container logs (last 80 lines each, before rollback) ---" >&2
+    compose "$CANDIDATE" logs --no-color --tail 80 core-service gateway 2>&1 | cut -c1-300 >&2 || true
     if [[ -n "$PREVIOUS" && "$PREVIOUS_RELEASE_TAG" != "$RELEASE_TAG" ]] && activate "$PREVIOUS"; then
         echo "Restored images and manifests of $PREVIOUS_RELEASE_TAG; PostgreSQL was not restored" >&2
         rm -f -- "$PENDING_FILE"
