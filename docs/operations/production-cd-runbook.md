@@ -97,6 +97,23 @@ Configure these **Environment Secrets** and **Environment Variables**:
 
 The gateway renders a host-to-role map at start (`14-render-gateway-roles.sh`): `GATEWAY_API_DOMAIN` is `api` (only `/api/v1/*` and `/health`; every other path, including `/`, is 404), `GATEWAY_WEB_DOMAIN`, `GATEWAY_APP_DOMAIN` and `GATEWAY_ADMIN_DOMAIN` are `web` (static apps; `/api` is 404), and `GATEWAY_EXTRA_DOMAINS` are `combined` (both, used for single-host staging). Any other `Host` answers only `/health` and `/ready`. The web apps call the API at `GATEWAY_PUBLIC_API_URL` (rendered into `runtime-config.js`, never cached); leave it empty for single-host setups. Core's `CORS_ALLOWED_ORIGINS` must list the web origins; the apps send a bearer token, not cookies.
 
+## 3c. First Super Admin (one time, per database)
+
+Flyway never creates a platform administrator and the application has no public way to become one, so a new production database has nobody who can sign in to `admin.<domain>`. `demo.admin` exists only in `seed-dev.sql` with a public password: never run that seed in production.
+
+The release bundle does not ship `tools/`, so first copy the script from your checkout to the VPS (`scp tools/operations/bootstrap-super-admin.sh deploy@<vps>:/opt/smartcattle/`).
+Run it on the VPS by someone who already has shell access (the script reads the password without echo, hashes it in a throwaway `httpd:2.4-alpine` container and sends only the bcrypt hash to PostgreSQL; nothing secret is stored in Git, logs or shell history):
+
+```bash
+sudo -u deploy bash /opt/smartcattle/bootstrap-super-admin.sh          # dry run, writes nothing
+sudo -u deploy bash /opt/smartcattle/bootstrap-super-admin.sh --apply  # creates the first Super Admin
+```
+
+It refuses to run when a Super Admin already exists, never adds a second one, rejects placeholder emails and `demo.*`/`admin`/`root` usernames, and appends a line (time, operator, username, id) to `/opt/smartcattle/bootstrap-admin.log`.
+After creating it: sign in at the admin site, register a Passkey, and keep the credentials in a password manager.
+
+**Recovery** (lost password, locked-out admin; requires VPS shell access, which is the trust boundary): run the same script with `--apply --reset-password`. It only works when a Super Admin exists, replaces the password and bumps `token_version`/`authentication_generation` so existing sessions and refresh tokens stop working. Passkeys stay valid; remove them from the admin console if they are compromised.
+
 ## 4. Changing Domains Later Without Rebuilding Images
 
 Because `apps/web-admin/Dockerfile` defaults `VITE_API_URL=/api/v1` and `/docker-entrypoint.d/15-render-gateway-domains.sh` dynamically injects `server_name` on startup:
