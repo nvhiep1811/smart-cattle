@@ -2,6 +2,9 @@ name: Deploy bundle to staging VPS
 
 on:
   workflow_call:
+    secrets:
+      STAGING_SSH_PRIVATE_KEY:
+        required: true
     inputs:
       artifact_id:
         required: true
