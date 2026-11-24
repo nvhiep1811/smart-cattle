@@ -69,7 +69,7 @@ export const unwrapResponse = async <T>(response: Response): Promise<T> => {
   return body.data;
 };
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || '/api/v1';
+import { API_BASE_URL } from '../config/runtime';
 
 /** The single entry point every feature uses to call Core API (`/api/v1`, relative, so it works on any host). */
 export const apiRequest = async <T>(path: string, options: RequestOptions = {}): Promise<T> => {

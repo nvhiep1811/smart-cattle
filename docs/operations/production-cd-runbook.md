@@ -93,6 +93,10 @@ Configure these **Environment Secrets** and **Environment Variables**:
 
 ---
 
+## 3b. Host roles
+
+The gateway renders a host-to-role map at start (`14-render-gateway-roles.sh`): `GATEWAY_API_DOMAIN` is `api` (only `/api/v1/*` and `/health`; every other path, including `/`, is 404), `GATEWAY_WEB_DOMAIN`, `GATEWAY_APP_DOMAIN` and `GATEWAY_ADMIN_DOMAIN` are `web` (static apps; `/api` is 404), and `GATEWAY_EXTRA_DOMAINS` are `combined` (both, used for single-host staging). Any other `Host` answers only `/health` and `/ready`. The web apps call the API at `GATEWAY_PUBLIC_API_URL` (rendered into `runtime-config.js`, never cached); leave it empty for single-host setups. Core's `CORS_ALLOWED_ORIGINS` must list the web origins; the apps send a bearer token, not cookies.
+
 ## 3c. First Super Admin (one time, per database)
 
 Flyway never creates a platform administrator and the application has no public way to become one, so a new production database has nobody who can sign in to `admin.<domain>`. `demo.admin` exists only in `seed-dev.sql` with a public password: never run that seed in production.
