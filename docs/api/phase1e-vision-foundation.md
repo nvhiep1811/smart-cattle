@@ -24,7 +24,7 @@ Core là bên gọi route nội bộ này; browser/mobile không gọi trực ti
 | AI_MAX_FILE_BYTES | 10485760 | 10 MiB/file, inclusive |
 | AI_MAX_REQUEST_BYTES | 11534336 | 11 MiB/toàn multipart request, inclusive |
 | AI_MAX_IMAGE_PIXELS | 20000000 | Giới hạn width × height trước full decode |
-| AI_MAX_INFLIGHT_REQUESTS | 1 | Số POST đang xử lý tối đa trong mỗi process; hợp lệ từ 1 đến 16 |
+| AI_MAX_INFLIGHT_REQUESTS | 1 (Compose đặt 2) | Số POST đang xử lý tối đa trong mỗi process; hợp lệ từ 1 đến 16. Đặt bằng số vCPU và không thấp hơn `app.ai.max-concurrent-calls` của Core (mặc định 2) |
 | AI_BODY_RECEIVE_TIMEOUT_SECONDS | 10 | Deadline tổng nhận body POST; hữu hạn, lớn hơn 0 và không quá 120 giây; không tính suy luận/gửi response |
 | AI_MODEL_PATH | `src/ai_service/models/smartcattle_skin_1.0.0.onnx` | Đường dẫn artifact ONNX; có thể ghi đè theo môi trường |
 | AI_MODEL_METADATA_PATH | `src/ai_service/models/smartcattle_skin_1.0.0.json` | Metadata lớp, tiền xử lý và ngưỡng quyết định |
