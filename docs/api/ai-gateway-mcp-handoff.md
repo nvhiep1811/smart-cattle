@@ -7,9 +7,9 @@ Status: Phases 0–5 backend technical gates passed, including independent revie
 | Surface | Contract / authorization |
 | --- | --- |
 | Internal Agent | Existing REST interfaces, intent/draft/advice validators, approval, multi-tenant rules and AGENT quota remain. Optional Gateway routes to platform-managed OpenAI/Anthropic/Google GenAI/DeepSeek; OFF selects legacy Gemini. |
-| MCP Read | Native Streamable HTTP `/api/v1/mcp`, stateless by default; optional bound session mode is documented separately. OAuth scope `mcp.read`, original grant, consenting user/farm and current permissions remain mandatory. The additive catalog has 28 reads (23 subject to member/assignment ACL, five Owner-only); see the separate read handoff and verification boundary below. |
+| MCP Read | Native Streamable HTTP `/api/v1/mcp`, stateless by default; optional bound session mode is documented separately. OAuth scope `mcp.read`, original grant, consenting user/farm and current permissions remain mandatory. The Owner-only assignee lookup also requires explicit `mcp.assignees.read` consent. See the [read handoff](mcp-read-handoff.md) for the catalog and verification scope. |
 | MCP proposals | Ten explicitly registered `*.propose_create` tools, gated by `mcp.propose` and Write flag. Original eight keep their SELF/OWNER contract; added growth/movement are SELF-only. See the separate cattle-action handoff and verification boundary; historical Phase 0–5 artifact does not certify new code. |
-| Proposal status | `proposal.get_status` is authenticated and bound to original user/farm/client/grant. Polling never confirms or executes. |
+| Proposal status | `proposal_get_status` is authenticated and bound to original user/farm/client/grant. Polling never confirms or executes. |
 | Human approval | Core serves login, preview and CSRF-protected Approve/Reject. SELF requires the original authorized creator; optional OWNER delegation requires a currently authorized Owner of the same farm. MCP bearer/app JWT or elicitation responses cannot replace this separate browser session. |
 | Vision | Separate existing pipeline/model/contract and VISION quota, unchanged by Gateway/MCP. |
 
@@ -59,4 +59,4 @@ Not claimed: live commercial provider key/model/quota/billing/latency; ChatGPT/C
 
 BYOK/Hybrid is now an additive backend extension, default OFF; see [farm AI credentials](ai-byok-hybrid-handoff.md) and its separate verification evidence. It does not change Vision, and this historical Phase 0–5 evidence does not certify the new extension.
 
-Worker→Owner delegated proposals now have a separate [contract and FE/mobile handoff](delegated-proposals-handoff.md), default OFF. SELF remains separate; no MCP tool approves or executes. MCP exposes only safe mode/report-warning additions, not personnel IDs or private payloads. Use the extension's own verification evidence, not the historical counts above. Optional Apps/URL navigation is additive; native client approval replacing the Core session remains excluded.
+Worker→Owner delegated proposals now have a separate [contract and FE/mobile handoff](delegated-proposals-handoff.md), default OFF. SELF remains separate; no MCP tool approves or executes. The delegated proposal extension does not add personnel directory access or expose private payloads. Use the extension's own verification evidence, not the historical counts above. Optional Apps/URL navigation is additive; native client approval replacing the Core session remains excluded.
