@@ -58,6 +58,6 @@ public class McpApprovalController {
     }
     private ResponseEntity<String> html(int status, String body) {
         return ResponseEntity.status(status).contentType(MediaType.parseMediaType("text/html;charset=UTF-8"))
-                .header("Cache-Control", "no-store").header("Referrer-Policy", "no-referrer").body(body);
+                .header("Cache-Control", "no-store").body(body);
     }
 }

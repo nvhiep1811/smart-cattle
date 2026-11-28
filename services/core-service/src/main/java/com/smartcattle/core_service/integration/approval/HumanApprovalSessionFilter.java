@@ -21,7 +21,7 @@ public class HumanApprovalSessionFilter extends OncePerRequestFilter {
     @Override protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         String path = request.getRequestURI().substring(request.getContextPath().length());
-        response.setHeader("Cache-Control", "no-store"); response.setHeader("Referrer-Policy", "no-referrer");
+        response.setHeader("Cache-Control", "no-store");
         if (path.equals("/oauth2/authorize") && !request.getMethod().equals("GET")) { response.setStatus(403); return; }
         boolean human = path.startsWith("/mcp/") || path.startsWith("/approvals/") || path.equals("/oauth2/authorize");
         var authentication = SecurityContextHolder.getContext().getAuthentication();

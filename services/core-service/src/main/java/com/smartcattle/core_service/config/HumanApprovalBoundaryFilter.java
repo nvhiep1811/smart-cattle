@@ -41,7 +41,7 @@ public class HumanApprovalBoundaryFilter extends OncePerRequestFilter {
         if (!(path.equals("/approvals/login") || path.equals("/approvals/logout") || path.startsWith("/approvals/delegated"))) {
             chain.doFilter(request, response); return;
         }
-        response.setHeader("Cache-Control", "no-store"); response.setHeader("Referrer-Policy", "no-referrer");
+        response.setHeader("Cache-Control", "no-store"); response.setHeader("Referrer-Policy", "same-origin");
         response.setHeader("X-Frame-Options", "DENY");
         response.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
         if (!raw.equals(path) || !request.isSecure() || !request.getScheme().equals("https")

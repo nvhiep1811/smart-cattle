@@ -72,6 +72,7 @@ class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabas
     private static final String RESOURCE = ISSUER + "/mcp";
     private static final String CLIENT = "fixture-public-client";
     private static final String REDIRECT = "https://client.example.test/callback";
+    private static final String LOOPBACK_REDIRECT = "http://127.0.0.1:6276/oauth/callback";
     private static final String VERIFIER = "fixture-verifier-long-enough-0123456789abcdef0123456789";
     private static final UUID ALLOWED_FARM = UUID.randomUUID();
     private static final UUID SECOND_FARM = UUID.randomUUID();
@@ -100,6 +101,7 @@ class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabas
         properties.add("app.mcp.oauth.clients[0].id", () -> CLIENT);
         properties.add("app.mcp.oauth.clients[0].name", () -> "Fixture AI client");
         properties.add("app.mcp.oauth.clients[0].redirect-uris[0]", () -> REDIRECT);
+        properties.add("app.mcp.oauth.clients[0].redirect-uris[1]", () -> LOOPBACK_REDIRECT);
         properties.add("app.mcp.oauth.clients[0].scopes[0]", () -> "mcp.read");
     }
     @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) throws Exception { SCHEMA.drop(jdbc); if (keyFile != null) Files.deleteIfExists(keyFile); }
@@ -136,10 +138,16 @@ class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabas
         return new Browser(authenticated, (CsrfToken) current.getRequest().getAttribute(CsrfToken.class.getName()));
     }
     private String consentState(Browser browser, String resource, String method) throws Exception {
+        return consentState(browser, resource, method, REDIRECT);
+    }
+    private String consentState(Browser browser, String resource, String method, String redirect) throws Exception {
+        return consentState(browser, resource, method, redirect, "mcp.read");
+    }
+    private String consentState(Browser browser, String resource, String method, String redirect, String scopes) throws Exception {
         String challenge = Base64.getUrlEncoder().withoutPadding().encodeToString(MessageDigest.getInstance("SHA-256")
                 .digest(VERIFIER.getBytes(StandardCharsets.US_ASCII)));
         var response = perform(get("/oauth2/authorize").session(browser.session()).queryParam("response_type", "code")
-                .queryParam("client_id", CLIENT).queryParam("redirect_uri", REDIRECT).queryParam("scope", "mcp.read")
+                .queryParam("client_id", CLIENT).queryParam("redirect_uri", redirect).queryParam("scope", scopes)
                 .queryParam("state", "fixture-client-state").queryParam("resource", resource)
                 .queryParam("code_challenge", challenge).queryParam("code_challenge_method", method)).andReturn().getResponse();
         String location = response.getHeader("Location");
@@ -296,7 +304,20 @@ class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabas
     @Test void humanPagesHaveUtf8AndARestrictiveContentSecurityPolicy() throws Exception {
         perform(get("/mcp/login")).andExpect(status().isOk()).andExpect(content().contentType("text/html;charset=UTF-8"))
                 .andExpect(header().string("Content-Security-Policy", org.hamcrest.Matchers.containsString("frame-ancestors 'none'")))
-                .andExpect(header().string("Referrer-Policy", "no-referrer"));
+                .andExpect(header().stringValues("Referrer-Policy", "same-origin"));
+    }
+    @Test void consentPageAllowsOnlyTheSelectedRegisteredCallbackOriginInOnePolicy() throws Exception {
+        membershipInAllowedFarm();
+        var browser = login();
+        for (var redirect : Map.of(REDIRECT, "https://client.example.test", LOOPBACK_REDIRECT, "http://127.0.0.1:6276").entrySet()) {
+            String state = consentState(browser, RESOURCE, "S256", redirect.getKey());
+            var response = perform(get("/mcp/consent").session(browser.session())
+                    .queryParam("state", state).queryParam("client_id", CLIENT))
+                    .andExpect(status().isOk()).andReturn().getResponse();
+            assertThat(response.getHeaders("Content-Security-Policy")).singleElement()
+                    .satisfies(policy -> assertThat(policy.split(";\\s*"))
+                            .contains("form-action 'self' " + redirect.getValue(), "frame-ancestors 'none'"));
+        }
     }
     private String mcpToken() throws Exception {
         membershipInAllowedFarm(); return exchange(authorize(login(), ALLOWED_FARM), RESOURCE, 200);

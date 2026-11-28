@@ -32,6 +32,8 @@ import org.springframework.web.util.UriUtils;
 public class McpOAuthBoundaryFilter extends OncePerRequestFilter {
     private static final int MAXIMUM = 16384;
     private static final int MCP_MAXIMUM = 65536;
+    private static final String CONTENT_POLICY = "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
+    private static final String CONTENT_POLICY_END = "; object-src 'none'";
     private final McpOAuthProperties properties;
     public McpOAuthBoundaryFilter(McpOAuthProperties properties) { this.properties = properties; }
     @Override protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
@@ -43,13 +45,14 @@ public class McpOAuthBoundaryFilter extends OncePerRequestFilter {
                 || path.equals("/mcp/logout") || path.equals("/mcp/connections") || path.startsWith("/mcp/connections/")
                 || path.startsWith("/approvals/mcp/") || path.startsWith("/.well-known/");
         if (!protectedRoute) { chain.doFilter(request, response); return; }
-        response.setHeader("Cache-Control", "no-store"); response.setHeader("Referrer-Policy", "no-referrer");
-        response.setHeader("Content-Security-Policy", "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'");
+        boolean human = path.startsWith("/mcp/") || path.startsWith("/approvals/");
+        response.setHeader("Cache-Control", "no-store");
+        response.setHeader("Referrer-Policy", human ? "same-origin" : "no-referrer");
+        response.setHeader("Content-Security-Policy", CONTENT_POLICY + CONTENT_POLICY_END);
         int publicPort = properties.issuer().getPort() < 0 ? 443 : properties.issuer().getPort();
         if (!raw.equals(path) || !properties.issuer().getHost().equalsIgnoreCase(request.getServerName())
                 || !request.isSecure() || request.getServerPort() != publicPort) { response.setStatus(400); return; }
         if (request.getQueryString() != null && request.getQueryString().length() > 8192) { response.setStatus(414); return; }
-        boolean human = path.startsWith("/mcp/") || path.startsWith("/approvals/");
         String origin = request.getHeader("Origin");
         if (human && !"GET".equals(request.getMethod()) && ("cross-site".equals(request.getHeader("Sec-Fetch-Site"))
                 || origin != null && !origin.equals(origin(properties.issuer())))) { response.setStatus(403); return; }
@@ -73,6 +76,12 @@ public class McpOAuthBoundaryFilter extends OncePerRequestFilter {
             catch (IllegalArgumentException malformed) { response.setStatus(400); return; }
             chain.doFilter(bounded, response);
         } else chain.doFilter(request, response);
+    }
+    /** Browser form redirects may only go to the origin of an already validated, pending OAuth callback. */
+    public static String consentContentPolicy(URI registeredRedirect) {
+        int port = registeredRedirect.getPort();
+        return CONTENT_POLICY + " " + registeredRedirect.getScheme() + "://" + registeredRedirect.getHost()
+                + (port < 0 ? "" : ":" + port) + CONTENT_POLICY_END;
     }
     private String origin(URI uri) { return uri.getScheme() + "://" + uri.getRawAuthority(); }
     private static class BoundedRequest extends HttpServletRequestWrapper {

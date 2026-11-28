@@ -137,6 +137,16 @@ public class McpOAuthConfiguration {
             http.securityMatcher(new OrRequestMatcher(server.getEndpointsMatcher(), request ->
                     "OPTIONS".equals(request.getMethod()) && List.of("/oauth2/token", "/oauth2/jwks", "/.well-known/oauth-authorization-server")
                             .contains(path(request))));
+            server.authorizationServerMetadataEndpoint(endpoint -> endpoint.authorizationServerMetadataCustomizer(builder -> builder
+                    .tokenEndpointAuthenticationMethods(methods -> {
+                        methods.clear();
+                        methods.add(ClientAuthenticationMethod.NONE.getValue());
+                    })
+                    .grantTypes(types -> {
+                        types.clear();
+                        types.add(AuthorizationGrantType.AUTHORIZATION_CODE.getValue());
+                    })
+                    .tlsClientCertificateBoundAccessTokens(false)));
             server.authorizationEndpoint(endpoint -> endpoint.consentPage("/mcp/consent").authenticationProviders(providers -> {
                 for (var provider : providers) if (provider instanceof OAuth2AuthorizationCodeRequestAuthenticationProvider code) {
                     code.setAuthorizationConsentRequired(context -> true);

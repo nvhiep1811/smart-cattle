@@ -33,6 +33,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import java.net.URI;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -44,7 +45,8 @@ import java.util.UUID;
 @ConditionalOnProperty(name = "app.mcp.enabled", havingValue = "true")
 public class McpOAuthConsentService {
     public record FarmOption(UUID id, String name) { }
-    public record Page(String clientId, String clientName, String state, List<String> scopes, List<FarmOption> farms) { }
+    public record Page(String clientId, String clientName, String state, List<String> scopes, List<FarmOption> farms,
+                       URI registeredRedirect) { }
     private final OAuth2AuthorizationService authorizations;
     private final RegisteredClientRepository clients;
     private final McpGrantRepository grants;
@@ -81,7 +83,7 @@ public class McpOAuthConsentService {
         var farms = memberships.findByUserId(actor.getId()).stream().filter(this::eligible)
                 .limit(100).map(membership -> new FarmOption(membership.getFarm().getId(), membership.getFarm().getName())).toList();
         return new Page(clientId, clients.findByClientId(clientId).getClientName(), state,
-                request.getScopes().stream().sorted().toList(), farms);
+                request.getScopes().stream().sorted().toList(), farms, URI.create(request.getRedirectUri()));
     }
     @Transactional
     public String decide(Authentication authentication, String clientId, String state, UUID farmId, boolean approve) {

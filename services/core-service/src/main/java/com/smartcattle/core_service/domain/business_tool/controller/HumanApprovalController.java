@@ -28,6 +28,6 @@ public class HumanApprovalController {
                 && authentication.getAuthorities().stream().anyMatch(authority -> HumanApprovalAuthenticationProvider.AUTHORITY.equals(authority.getAuthority())
                     || "MCP_BROWSER".equals(authority.getAuthority())));
         return ResponseEntity.ok().contentType(MediaType.parseMediaType("text/html;charset=UTF-8"))
-                .header("Cache-Control", "no-store").header("Referrer-Policy", "no-referrer").body(pages.process("login", context));
+                .header("Cache-Control", "no-store").body(pages.process("login", context));
     }
 }
