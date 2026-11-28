@@ -341,26 +341,49 @@ class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabas
                 "clientInfo", Map.of("name", "fixture", "version", "1"))).at("/result/protocolVersion").asString()).isEqualTo("2025-11-25");
         var result = rpc(token, "tools/list", Map.of());
         assertThat(result.at("/result/tools").valueStream().map(tool -> tool.path("name").asString()).toList())
-                .containsExactlyInAnyOrder("cattle.get", "cattle.list", "cattle.growth", "cattle.history",
-                        "barn.list", "barn.get", "production_batch.list", "production_batch.get",
-                        "feeding.schedule.list", "feeding.schedule.get", "care.schedule.list", "care.schedule.get",
-                        "vaccination.schedule.list", "vaccination.schedule.get", "work.list", "work.get",
-                        "care.record.list", "care.record.get", "feeding.log.list", "feeding.log.get",
-                        "vaccination.record.list", "vaccination.record.get", "fcr.summary", "stock.list", "stock.get");
-        assertThat(result.toString()).doesNotContain("herd.report", "feeding.report", "health.report", "growth.report",
-                "work.availability", "fattening.summary", "stock.ledger", "propose", "execute", "approve");
+                .containsExactlyInAnyOrder("cattle_get", "cattle_list", "cattle_growth", "cattle_history",
+                        "barn_list", "barn_get", "production_batch_list", "production_batch_get",
+                        "feeding_schedule_list", "feeding_schedule_get", "care_schedule_list", "care_schedule_get",
+                        "vaccination_schedule_list", "vaccination_schedule_get", "work_list", "work_get",
+                        "care_record_list", "care_record_get", "feeding_log_list", "feeding_log_get",
+                        "vaccination_record_list", "vaccination_record_get", "fcr_summary", "stock_list", "stock_get");
+        assertThat(result.toString()).doesNotContain("herd_report", "feeding_report", "health_report", "growth_report",
+                "work_availability", "fattening_summary", "stock_ledger", "propose", "execute", "approve");
         assertThat(counter("used")).isZero(); verifyNoInteractions(planner, drafts, generator);
     }
     @Test void nativeMcpReadUsesOnlyTheGrantedFarmAndDoesNotAcceptScopeFromArguments() throws Exception {
         String token = mcpToken();
         jdbc.update("INSERT INTO barns(id,farm_id,name,capacity,status) VALUES (?,?,?,30,'ACTIVE')", UUID.randomUUID(), ALLOWED_FARM, "MCP granted barn");
         jdbc.update("INSERT INTO barns(id,farm_id,name,capacity,status) VALUES (?,?,?,30,'ACTIVE')", UUID.randomUUID(), actor.farm(), "PRIVATE other farm barn");
-        var response = perform(rpcRequest(token, "tools/call", Map.of("name", "barn.list", "arguments", Map.of()))
+        var response = perform(rpcRequest(token, "tools/call", Map.of("name", "barn_list", "arguments", Map.of()))
                 .header("X-Farm-Id", actor.farm())).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(response).contains("MCP granted barn").doesNotContain("PRIVATE other farm barn");
-        assertThat(rpc(token, "tools/call", Map.of("name", "barn.list", "arguments", Map.of("farmId", actor.farm().toString())))
+        assertThat(rpc(token, "tools/call", Map.of("name", "barn_list", "arguments", Map.of("farmId", actor.farm().toString())))
                 .at("/result/isError").asBoolean()).isTrue();
         assertThat(counter("used")).isZero(); verifyNoInteractions(planner, drafts, generator);
+    }
+    @Test void nativeMcpListsPortableNamesAndPublishesFlatCattleInputSchemas() throws Exception {
+        String token = mcpToken();
+        var tools = rpc(token, "tools/list", Map.of()).at("/result/tools").valueStream().toList();
+        var names = tools.stream().map(tool -> tool.path("name").asString()).toList();
+        assertThat(names).contains("cattle_get", "cattle_growth", "cattle_history").doesNotHaveDuplicates()
+                .allSatisfy(name -> assertThat(name).matches("[A-Za-z0-9_-]{1,64}"));
+        var cattle = tools.stream().filter(tool -> tool.path("name").asString().equals("cattle_get")).findFirst().orElseThrow();
+        assertThat(cattle.at("/inputSchema/oneOf").isMissingNode()).isTrue();
+        assertThat(cattle.at("/inputSchema/properties/cattleCode/type").asString()).isEqualTo("string");
+        assertThat(cattle.at("/inputSchema/properties/resourceId/type").asString()).isEqualTo("string");
+        assertThat(cattle.at("/outputSchema/type").asString()).isEqualTo("object");
+        assertThat(rpc(token, "tools/call", Map.of("name", "cattle_get", "arguments", Map.of()))
+                .at("/result/isError").asBoolean()).isTrue();
+    }
+    @Test void nativeMcpReadIncludesTheProjectedResultInTextForClientsWithoutStructuredContent() throws Exception {
+        String token = mcpToken();
+        jdbc.update("INSERT INTO barns(id,farm_id,name,capacity,status) VALUES (?,?,?,30,'ACTIVE')",
+                UUID.randomUUID(), ALLOWED_FARM, "Demo barn for text");
+        var result = rpc(token, "tools/call", Map.of("name", "barn_list", "arguments", Map.of())).path("result");
+        String text = result.at("/content/0/text").asString();
+        assertThat(text).contains("Demo barn for text");
+        assertThat(json.readTree(text.substring(text.indexOf('\n') + 1))).isEqualTo(result.path("structuredContent"));
     }
     @Test void nativeMcpChecksRevocationForTheNextRequestNotJustInitialization() throws Exception {
         String token = mcpToken(); rpc(token, "tools/list", Map.of());
@@ -408,6 +431,19 @@ class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabas
         var browser = login(); perform(rpcRequest(null, "tools/list", Map.of()).session(browser.session())).andExpect(status().isUnauthorized());
         var metadata = perform(get("/.well-known/oauth-protected-resource")).andExpect(status().isOk()).andReturn().getResponse();
         assertThat(json.readTree(metadata.getContentAsString()).path("resource").asString()).isEqualTo(RESOURCE);
+    }
+    @Test void discoveryAdmitsOnlyTheImplementedPublicCodeFlowAndOneResourceMetadataParameter() throws Exception {
+        perform(get("/.well-known/oauth-authorization-server")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.token_endpoint_auth_methods_supported.length()").value(1))
+                .andExpect(jsonPath("$.token_endpoint_auth_methods_supported[0]").value("none"))
+                .andExpect(jsonPath("$.grant_types_supported.length()").value(1))
+                .andExpect(jsonPath("$.grant_types_supported[0]").value("authorization_code"))
+                .andExpect(jsonPath("$.tls_client_certificate_bound_access_tokens").value(false));
+        perform(get("/.well-known/oauth-protected-resource")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.tls_client_certificate_bound_access_tokens").value(false));
+        perform(rpcRequest(null, "tools/list", Map.of())).andExpect(status().isUnauthorized())
+                .andExpect(header().stringValues("WWW-Authenticate",
+                        "Bearer resource_metadata=\"" + ISSUER + "/.well-known/oauth-protected-resource\""));
     }
     @Test void mcpAndTokenPreflightOnlyAllowExplicitRegisteredOriginsWithoutCookies() throws Exception {
         for (String route : List.of("/mcp", "/oauth2/token", "/.well-known/oauth-protected-resource")) {
@@ -470,7 +506,7 @@ class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabas
                 ready.await();
                 String token = farm.equals(ALLOWED_FARM) ? first : second;
                 for (int count = 0; count < 5; count++) {
-                    String response = rpc(token, "tools/call", Map.of("name", "barn.list", "arguments", Map.of())).toString();
+                    String response = rpc(token, "tools/call", Map.of("name", "barn_list", "arguments", Map.of())).toString();
                     assertThat(response).contains("barn-" + farm).doesNotContain("barn-" + (farm.equals(ALLOWED_FARM) ? SECOND_FARM : ALLOWED_FARM));
                 }
                 return true;
@@ -530,7 +566,7 @@ class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabas
         String token = mcpToken();
         rpc(token, "initialize", Map.of("protocolVersion", "2025-11-25", "capabilities", Map.of(),
                 "clientInfo", Map.of("name", "PRIVATE_MCP_CLIENT_METADATA", "version", "1")));
-        assertThat(rpc(token, "tools/call", Map.of("name", "barn.list", "arguments", Map.of("PRIVATE_MCP_INPUT_NAME", "PRIVATE_MCP_VALUE")))
+        assertThat(rpc(token, "tools/call", Map.of("name", "barn_list", "arguments", Map.of("PRIVATE_MCP_INPUT_NAME", "PRIVATE_MCP_VALUE")))
                 .at("/result/isError").asBoolean()).isTrue();
         assertThat(output.getAll()).doesNotContain("PRIVATE_MCP_CLIENT_METADATA", "PRIVATE_MCP_INPUT_NAME", "PRIVATE_MCP_VALUE");
         assertThat(counter("used")).isZero(); verifyNoInteractions(planner, drafts, generator);

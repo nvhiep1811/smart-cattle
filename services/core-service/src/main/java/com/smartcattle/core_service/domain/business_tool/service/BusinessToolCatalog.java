@@ -40,8 +40,8 @@ public final class BusinessToolCatalog {
         read("barn.get", "Read an existing barn", false, "RESOURCE", "BARN_PROFILE");
         read("production_batch.list", "Read production batches; first ten rows", false, "EMPTY", "BOUNDED_PAGE");
         read("production_batch.get", "Read an existing production batch", false, "RESOURCE", "BATCH_PROFILE");
-        read("feeding.schedule.list", "Read visible feeding schedules, or the lots' care calendar meals from today or for an optional date window [from,to) up to seven days; first ten rows", false, "OPTIONAL_PERIOD", "BOUNDED_PAGE");
-        read("care.schedule.list", "Read visible care schedules, or the lots' care calendar daily care (water, bath, hoof, herd check, cleaning) from today or for an optional date window [from,to) up to seven days; first ten rows", false, "OPTIONAL_PERIOD", "BOUNDED_PAGE");
+        read("feeding.schedule.list", "Read up to ten visible feeding schedules or lot-calendar meals. Supply from and to together (YYYY-MM-DD, [from,to), up to seven days) for the lot calendar. Use id for feeding schedule detail only when sourceKind is FEEDING_SCHEDULE. WORK_TASK ids are for work detail (work_get in MCP); LOT_CALENDAR_ITEM has no usable id.", false, "OPTIONAL_PERIOD", "BOUNDED_PAGE");
+        read("care.schedule.list", "Read up to ten visible care schedules or lot-calendar care tasks. Supply from and to together (YYYY-MM-DD, [from,to), up to seven days) for the lot calendar. Use id for care schedule detail only when sourceKind is CARE_SCHEDULE. WORK_TASK ids are for work detail (work_get in MCP); LOT_CALENDAR_ITEM has no usable id.", false, "OPTIONAL_PERIOD", "BOUNDED_PAGE");
         read("vaccination.schedule.list", "Read visible vaccination schedules; first ten rows", false, "EMPTY", "BOUNDED_PAGE");
         read("work.list", "Read visible assigned work; first ten rows", false, "EMPTY", "BOUNDED_PAGE");
         read("work.get", "Read one visible assigned work task", false, "RESOURCE", "WORK_PROFILE");
@@ -61,7 +61,7 @@ public final class BusinessToolCatalog {
         read("growth.report", "Read recorded growth for [from,to), optionally one same-farm cattle (resourceId or cattleCode); at most 366 days and ten measurements", true, "OPTIONAL_ANIMAL_PERIOD", "BOUNDED_REPORT");
         read("fcr.summary", "Read operational FCR for a historical batch window up to 366 days; missing evidence remains null with reasons", false, "RESOURCE_TIME_WINDOW", "FCR_SUMMARY");
         read("fattening.summary", "Read an owner-only composite batch fattening summary (headcount, FCR, feed conversion completeness, non-clinical health summary, and identified batch revenue/expenses) for a closed historical window up to 366 days", true, "RESOURCE_TIME_WINDOW", "FATTENING_SUMMARY");
-        read("stock.list", "Read tracked feed and medication inventory balances (up to ten rows), optionally filtered by item name or kind", false, "OPTIONAL_SEARCH", "BOUNDED_PAGE");
+        read("stock.list", "Read up to ten feed or medication inventory balances. Use optional search for item name. Reuse a TRACKED_STOCK row's id for detail or owner-only ledger. An owner-only INVENTORY_BALANCE row carries a catalog itemId, not evidence of a tracked record or ledger.", false, "OPTIONAL_SEARCH", "BOUNDED_PAGE");
         read("stock.get", "Read one tracked feed or medication inventory item by stock item UUID or catalog item UUID", false, "RESOURCE", "STOCK_ITEM_PROFILE");
         read("stock.ledger", "Read owner-only append-only physical stock movement ledger entries for one tracked item (newest first, up to ten rows)", true, "RESOURCE", "STOCK_LEDGER_PAGE");
         write("work_task", WorkTaskDtos.CreateRequest.class, true, Set.of("title", "scheduledAt", "busyUntil", "dueAt", "priority", "assignedMembershipId"));
@@ -167,9 +167,25 @@ public final class BusinessToolCatalog {
                                         : "SELF only; the authenticated initiator must approve in SmartCattle")),
                 "required", List.of("idempotencyKey", "arguments")));
         String name = resource + ".propose_create";
-        writes.put(name, new Definition(name, "Propose creation only; authenticated human approval is required",
+        writes.put(name, new Definition(name, proposalDescription(resource) + " Requires human approval in SmartCattle; does not execute.",
                 Mode.PROPOSE, "mcp.propose", owner, schema, "PENDING_PROPOSAL_PREVIEW"));
         writeCommands.put(name, resource + ".create");
         if (delegated) ownerApprovalWrites.add(name);
+    }
+
+    private static String proposalDescription(String resource) {
+        return switch (resource) {
+            case "work_task" -> "Propose a work task for a resolved farm membership, using local planned, busy-until and due times.";
+            case "feeding_schedule" -> "Propose a feeding plan, not a feeding log. Use a resolved feedTypeId and planned quantity, time, recurrence and duration.";
+            case "vaccination_schedule" -> "Propose a vaccination plan for 1 to 20 resolved cattle IDs, with scheduled local date, time and duration. It does not record a vaccination.";
+            case "care_schedule" -> "Propose a care schedule for exactly one resolved animal or barn. Supply the task, scheduled local time, priority and duration.";
+            case "sale_plan" -> "Propose a sale plan for resolved cattle and their preparation status. This does not sell or remove cattle.";
+            case "care_record" -> "Propose recording actual care already performed and its reported result, not scheduling future care.";
+            case "feeding_log" -> "Propose recording actual feeding already performed, using a resolved feedTypeId, measured quantity and local time.";
+            case "vaccination_record" -> "Propose recording a reported vaccination already performed; this does not verify field evidence.";
+            case "growth_record" -> "Propose recording an actual weight measurement for one resolved animal at its local measurement time.";
+            case "cattle_movement" -> "Propose recording movement of one resolved animal to a resolved destination barn; do not infer the destination.";
+            default -> throw new IllegalArgumentException("Unreviewed proposal resource");
+        };
     }
 }

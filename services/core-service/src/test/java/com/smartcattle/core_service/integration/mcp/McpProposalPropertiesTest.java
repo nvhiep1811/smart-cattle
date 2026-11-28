@@ -26,7 +26,7 @@ class McpProposalPropertiesTest {
             var adapter = new McpToolAdapter(catalog, mock(BusinessToolReadDispatcher.class), mock(McpGrantAccessService.class), json,
                     mock(McpProposalService.class), properties, mock(TenantAccessPolicy.class), mock(DelegatedProposalProperties.class), mock(TenantContext.class));
             assertThat(adapter.specifications(new JacksonMcpJsonMapper(json)).stream().map(spec -> spec.tool().name()))
-                    .noneMatch(name -> name.contains("propose") || name.startsWith("proposal."));
+                    .noneMatch(name -> name.contains("propose") || name.startsWith("proposal_"));
         }
     }
     @Test void enabledWorkflowRequiresTrustedHttpsLocatorWithoutCredentialsQueryFragmentOrForeignPath() {

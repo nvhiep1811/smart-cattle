@@ -54,7 +54,7 @@ class DelegatedProposalOpenApiContractTest {
     @Test void boundsErrorsAndNativeBrowserIsolationAreExplicit() throws Exception {
         load(); String contract = Files.readString(docs.resolve("openapi-delegated-proposals-v1.yaml"));
         assertThat(contract).contains("maxLength: 2000", "8192", "maximum: 50", "'413'", "'429'", "'409'", "'503'",
-                "SMARTCATTLE_MCP_SESSION", "CSRF", "FIELD_WORKER", "FARM_OWNER", "no-referrer", "no-store");
+                "SMARTCATTLE_MCP_SESSION", "CSRF", "FIELD_WORKER", "FARM_OWNER", "same-origin", "no-store");
         assertThat(Files.readString(docs.resolve("delegated-proposals-handoff.md")))
                 .contains("SELF", "OWNER", "FE/mobile", "reportedActualNotPhysicallyVerified", "CONFIRMED_PENDING_EXECUTION", "mcp.propose");
     }

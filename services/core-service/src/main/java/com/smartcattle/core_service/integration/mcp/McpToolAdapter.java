@@ -2,6 +2,8 @@ package com.smartcattle.core_service.integration.mcp;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
+import com.smartcattle.core_service.domain.business_tool.api.BusinessReadOperations.Result;
+import com.smartcattle.core_service.domain.business_tool.dto.BusinessToolDtos.Definition;
 import com.smartcattle.core_service.domain.business_tool.service.BusinessToolCatalog;
 import com.smartcattle.core_service.domain.business_tool.service.BusinessToolReadDispatcher;
 import com.smartcattle.core_service.domain.mcp.dto.McpGrantDtos.VerifiedToken;
@@ -25,6 +27,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.util.List;
 import java.util.ArrayList;
@@ -41,6 +44,19 @@ public class McpToolAdapter {
     public static final String BINDING = "smartcattle.mcp.binding";
     public static final String REQUEST = "smartcattle.mcp.request-context";
     public static final String AUTHORIZED = "smartcattle.mcp.authorized-context";
+    static final String STATUS = "proposal_get_status";
+    private static final int MAX_RESULT_BYTES = 131072;
+    private static final String READ_OUTPUT = """
+            {"type":"object","required":["toolName","reply","sources"],"properties":{
+              "toolName":{"type":"string"},"reply":{"type":"string"},"data":{},"sources":{"type":"array"}}}
+            """;
+    private static final String PROPOSAL_OUTPUT = """
+            {"type":"object","required":["proposalId","status","executionStatus","lifecycleStatus","executed"],"properties":{
+              "proposalId":{"type":"string","format":"uuid"},"status":{"type":"string"},"executed":{"type":"boolean"},
+              "executionStatus":{"type":"string","enum":["NOT_EXECUTED","SUCCEEDED","EXPIRED"]},
+              "lifecycleStatus":{"type":"string","enum":["PENDING","AWAITING_EXECUTION","EXECUTED","REJECTED","EXPIRED"]},
+              "approvalUrl":{"type":"string","format":"uri"},"expiresAt":{"type":"string","format":"date-time"}}}
+            """;
     private final BusinessToolCatalog catalog;
     private final BusinessToolReadDispatcher reads;
     private final McpGrantAccessService access;
@@ -54,39 +70,56 @@ public class McpToolAdapter {
 
     public List<SyncToolSpecification> specifications(McpJsonMapper mapper) {
         var tools = new ArrayList<>(catalog.readDefinitions().stream().map(definition -> {
-            Tool tool = Tool.builder(definition.name(), mapper, definition.inputSchema()).description(definition.description())
+            Tool tool = readTool(definition, mapper).outputSchema(mapper, READ_OUTPUT)
                     .annotations(ToolAnnotations.builder()
                             .readOnlyHint(true).destructiveHint(false).idempotentHint(true).openWorldHint(false).build()).build();
-            return new SyncToolSpecification(tool, (context, call) -> read(context, call.name(), call.arguments()));
+            return new SyncToolSpecification(tool, (context, call) -> read(context, definition.name(), call.arguments()));
         }).toList());
         if (properties.available()) {
             for (var definition : catalog.writeDefinitions()) {
-                Tool tool = Tool.builder(definition.name(), mapper, definition.inputSchema()).description(definition.description())
+                Tool tool = Tool.builder(wireName(definition.name()), mapper, definition.inputSchema()).description(definition.description())
+                        .outputSchema(mapper, PROPOSAL_OUTPUT)
                         .annotations(ToolAnnotations.builder()
                                 .readOnlyHint(false).destructiveHint(false).idempotentHint(true).openWorldHint(false).build()).build();
-                tools.add(new SyncToolSpecification(tool, (context, call) -> proposal(context, call.name(), call.arguments())));
+                tools.add(new SyncToolSpecification(tool, (context, call) -> proposal(context, definition.name(), call.arguments())));
             }
-            Tool status = Tool.builder("proposal.get_status", mapper, "{\"type\":\"object\",\"additionalProperties\":false,\"properties\":{\"proposalId\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"proposalId\"]}")
+            Tool status = Tool.builder(STATUS, mapper, "{\"type\":\"object\",\"additionalProperties\":false,\"properties\":{\"proposalId\":{\"type\":\"string\",\"format\":\"uuid\"}},\"required\":[\"proposalId\"]}")
                     .description("Read your client-scoped proposal status; never approves or executes")
+                    .outputSchema(mapper, PROPOSAL_OUTPUT)
                     .annotations(ToolAnnotations.builder().readOnlyHint(true).destructiveHint(false).idempotentHint(true).openWorldHint(false).build()).build();
-            tools.add(new SyncToolSpecification(status, (context, call) -> proposal(context, call.name(), call.arguments())));
+            tools.add(new SyncToolSpecification(status, (context, call) -> proposal(context, STATUS, call.arguments())));
         }
+        if (tools.stream().map(spec -> spec.tool().name()).distinct().count() != tools.size())
+            throw new IllegalStateException("Duplicate MCP wire tool names");
         return List.copyOf(tools);
+    }
+    static String wireName(String name) {
+        return name.replace('.', '_');
+    }
+    private Tool.Builder readTool(Definition definition, McpJsonMapper mapper) {
+        var schema = (ObjectNode) json.readTree(definition.inputSchema());
+        String description = definition.description();
+        if (Set.of("cattle.get", "cattle.growth", "cattle.history").contains(definition.name())) {
+            schema.remove("oneOf");
+            description += ". Provide exactly one of resourceId or cattleCode.";
+        }
+        return Tool.builder(wireName(definition.name()), mapper, json.writeValueAsString(schema)).description(description);
     }
     public Set<String> visible(McpTransportContext context) {
         return scoped(context, () -> {
             var binding = binding(context);
             var authorized = access.authorize(binding);
             var visible = new HashSet<String>();
-            if (binding.scopes().contains("mcp.read")) reads.list(authorized.context()).forEach(definition -> visible.add(definition.name()));
+            if (binding.scopes().contains("mcp.read"))
+                reads.list(authorized.context()).forEach(definition -> visible.add(wireName(definition.name())));
             if (properties.available() && binding.scopes().contains("mcp.propose")) {
                 var role = tenant.require(authorized.context().farmId(), false).getFarmRole();
                 boolean owner = role == FarmRole.FARM_OWNER;
                 boolean requester = role == FarmRole.FIELD_WORKER && delegated.creationEnabled();
                 catalog.writeDefinitions().stream().filter(definition -> !definition.ownerOnly() || owner
                         || requester && catalog.supportsOwnerApproval(definition.name()))
-                        .forEach(definition -> visible.add(definition.name()));
-                visible.add("proposal.get_status");
+                        .forEach(definition -> visible.add(wireName(definition.name())));
+                visible.add(STATUS);
             }
             return Set.copyOf(visible);
         });
@@ -123,10 +156,7 @@ public class McpToolAdapter {
             return scoped(context, () -> {
                 var authorized = access.authorize(binding(context));
                 var result = reads.read(authorized.context(), name, json.valueToTree(arguments == null ? Map.of() : arguments));
-                byte[] serialized = json.writeValueAsBytes(result);
-                if (serialized.length > 131072) throw new AppException(ErrorCode.SERVICE_UNAVAILABLE);
-                return CallToolResult.builder().isError(false).structuredContent(json.readValue(serialized, Map.class))
-                        .addTextContent(result.reply()).build();
+                return success(new Result(wireName(name), result.reply(), result.data(), result.sources()), result.reply());
             });
         } catch (AppException denied) { return failure(denied.getErrorCode()); }
         catch (RuntimeException failure) { return failure(ErrorCode.SERVICE_UNAVAILABLE); }
@@ -141,12 +171,21 @@ public class McpToolAdapter {
         try {
             return scoped(context, () -> {
                 var body = json.valueToTree(arguments == null ? Map.of() : arguments);
-                var result = "proposal.get_status".equals(name) ? proposals.status(binding(context), body) : proposals.propose(binding(context), name, body);
-                return CallToolResult.builder().isError(false).structuredContent(json.convertValue(result, Map.class))
-                        .addTextContent("Proposal status: " + result.status() + "; executed=" + result.executed()).build();
+                var result = STATUS.equals(name) ? proposals.status(binding(context), body) : proposals.propose(binding(context), name, body);
+                String summary = "Proposal status: " + result.lifecycleStatus() + ". "
+                        + (result.executed() ? "Executed." : "Not executed.");
+                if ("PENDING".equals(result.lifecycleStatus())) summary += " Open the approval URL for human review.";
+                return success(result, summary);
             });
         } catch (AppException denied) { return failure(denied.getErrorCode()); }
         catch (RuntimeException unavailable) { return failure(ErrorCode.SERVICE_UNAVAILABLE); }
         finally { inFlight.release(); }
+    }
+    private CallToolResult success(Object projected, String summary) {
+        String serialized = json.writeValueAsString(projected);
+        var result = CallToolResult.builder().isError(false).structuredContent(json.readValue(serialized, Map.class))
+                .addTextContent(summary + "\n" + serialized).build();
+        if (json.writeValueAsBytes(result).length > MAX_RESULT_BYTES) throw new AppException(ErrorCode.SERVICE_UNAVAILABLE);
+        return result;
     }
 }

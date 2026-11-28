@@ -4,8 +4,8 @@ info:
   version: 1.0.0
   description: |
     Human HTML workflow, not an MCP execution API. The application context is /api/v1.
-    MCP can create proposals, poll proposal.get_status and optionally open their canonical
-    approval links through proposal.open_approval. Apps/URL responses never approve, confirm, or execute.
+    MCP can create proposals, poll proposal_get_status and optionally open their canonical
+    approval links through proposal_open_approval. Apps/URL responses never approve, confirm, or execute.
     The opaque UUID link is a locator, never a credential. Default write/approval flags are OFF.
     These /approvals/mcp routes remain SELF-only. OWNER proposals use the native
     /approvals/delegated workflow in openapi-delegated-proposals-v1.yaml instead.
@@ -38,7 +38,7 @@ paths:
             Cache-Control:
               schema: { type: string, const: no-store }
             Referrer-Policy:
-              schema: { type: string, const: no-referrer }
+              schema: { type: string, const: same-origin }
             X-Frame-Options:
               schema: { type: string, const: DENY }
             Content-Security-Policy:
@@ -147,13 +147,14 @@ components:
     McpProposalResponse:
       type: object
       description: |
-        Structured output of ten *.propose_create wrappers and proposal.get_status.
+        Structured output of ten *_propose_create wrappers and proposal_get_status.
+        toolName identifies the stored command; it is not the callable MCP tool name.
         The original eight retain SELF/OWNER. growth_record and cattle_movement accept SELF only;
         growth allows current Owner/Worker, movement requires Owner. No client-supplied execution basis.
         Scope is client/user/farm/tool/idempotency key; UUID key plus arguments is the catalog wrapper.
         Fingerprint uses normalized typed input; changed payload with the same scoped key conflicts.
         Free text/personnel fields are deliberately omitted from external preview; the human page shows the stored command.
-      required: [proposalId, toolName, status, executionStatus, approvalUrl, expiresAt, executed, preview, approvalMode, reportedActualNotPhysicallyVerified]
+      required: [proposalId, toolName, status, executionStatus, lifecycleStatus, approvalUrl, expiresAt, executed, preview, approvalMode, reportedActualNotPhysicallyVerified]
       properties:
         approvalMode: { type: string, enum: [SELF, OWNER], description: Wrapper defaults to SELF; OWNER is opt-in Worker submission, never MCP execution }
         reportedActualNotPhysicallyVerified: { type: boolean, description: OWNER actual-record report is not proof of physical performance; no personnel IDs or private text exposed }
@@ -163,10 +164,15 @@ components:
           enum: [work_task.create, feeding_schedule.create, vaccination_schedule.create, care_schedule.create, sale_plan.create, care_record.create, feeding_log.create, vaccination_record.create, growth_record.create, cattle_movement.create]
         status:
           type: string
+          description: Legacy confirmation status; not the final outcome. Use lifecycleStatus for display.
           enum: [PENDING, CONFIRMED_PENDING_EXECUTION, REJECTED, EXPIRED]
         executionStatus:
           type: string
           enum: [NOT_EXECUTED, SUCCEEDED, EXPIRED]
+        lifecycleStatus:
+          type: string
+          enum: [PENDING, AWAITING_EXECUTION, EXECUTED, REJECTED, EXPIRED]
+          description: Effective outcome derived from confirmation and execution; prefer this for user-facing status.
         approvalUrl:
           type: string
           format: uri

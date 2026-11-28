@@ -196,8 +196,8 @@ class McpHttpsSdkIntegrationTest extends AiMeteredAgentHttpTestDatabase {
                 .requestBuilder(HttpRequest.newBuilder().header("Authorization", "Bearer " + token)).connectTimeout(Duration.ofSeconds(5)).build();
         try (var client = McpClient.sync(transport).requestTimeout(Duration.ofSeconds(10)).build()) {
             assertThat(client.initialize().protocolVersion()).isEqualTo("2025-11-25");
-            assertThat(client.listTools().tools()).extracting(Tool::name).contains("barn.list").doesNotContain("herd.report", "proposal.execute");
-            var result = client.callTool(toolRequest("barn.list", Map.of())); assertThat(result.isError()).isFalse();
+            assertThat(client.listTools().tools()).extracting(Tool::name).contains("barn_list").doesNotContain("herd_report", "proposal_execute");
+            var result = client.callTool(toolRequest("barn_list", Map.of())); assertThat(result.isError()).isFalse();
             assertThat(json.writeValueAsString(result.structuredContent())).contains("HTTPS permitted barn").doesNotContain("PRIVATE forbidden barn");
             jdbc.update("UPDATE mcp_grants SET revoked_at=now() WHERE id=?", tokens.decode(token).grantId());
             assertThatThrownBy(client::listTools).isInstanceOf(RuntimeException.class);

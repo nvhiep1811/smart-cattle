@@ -34,22 +34,24 @@ public final class BusinessToolOutputPolicy implements BusinessReadProjection {
     private static final Set<String> BARN = Set.of("id", "name", "capacity", "status", "occupancy");
     private static final Set<String> BATCH = Set.of("id", "name", "startDate", "expectedEndDate", "status");
 
-    private static final Set<String> FEEDING_SCHEDULE = Set.of("id", "barnId", "productionBatchId", "feedTypeId",
+    private static final Set<String> FEEDING_SCHEDULE = Set.of("id", "sourceKind", "barnId", "productionBatchId", "feedTypeId",
             "plannedQuantity", "scheduledTime", "startDate", "endDate", "frequency", "assignedMembershipId", "status",
             // A lot's care calendar (Lịch lô): the plan item's work and when (OperationsReadTools.planItems).
-            "title", "scheduledAt");
-    private static final Set<String> CARE_SCHEDULE = Set.of("id", "barnId", "cattleId", "taskContent",
-            "scheduledAt", "priority", "assignedMembershipId", "status", "productionBatchId", "plannedQuantity");
+            "title", "scheduledAt", "durationMinutes");
+    private static final Set<String> CARE_SCHEDULE = Set.of("id", "sourceKind", "barnId", "cattleId", "taskContent",
+            "scheduledAt", "priority", "assignedMembershipId", "status", "productionBatchId", "plannedQuantity",
+            "durationMinutes");
     private static final Set<String> HEALTH_CASE = Set.of("id", "cattleCode", "status", "severity", "diagnosis", "barnName",
             "isolated", "contagious", "planName", "lastTemperature", "openedAt");
     private static final Set<String> REVIEW_ITEM = Set.of("id", "title", "assigneeName", "taskType", "handedInAt", "suspect");
     private static final Set<String> FIELD_REQUEST = Set.of("id", "type", "urgency", "status", "reason", "requesterName",
             "cattleCodes", "toBarnName", "supplyName");
     private static final Set<String> VACCINATION_SCHEDULE = Set.of("id", "targetScope", "barnId", "vaccineName",
-            "preventedDisease", "plannedDosage", "scheduledDate", "assignedMembershipId", "status");
+            "preventedDisease", "plannedDosage", "scheduledDate", "scheduledTime", "durationMinutes",
+            "assignedMembershipId", "status");
     private static final Set<String> FEED_LOG = Set.of("id", "barnId", "productionBatchId", "feedTypeId",
             "scheduleId", "fedAt", "quantity", "unit", "status");
-    private static final Set<String> STOCK_ITEM = Set.of("id", "itemKind", "itemId", "itemName", "catalogStatus",
+    private static final Set<String> STOCK_ITEM = Set.of("id", "sourceKind", "itemKind", "itemId", "itemName", "catalogStatus",
             "unit", "onHandQuantity", "lowStockThreshold", "lowStock", "version", "updatedAt", "unitPrice", "toBuy");
     private static final Set<String> STOCK_LEDGER_ENTRY = Set.of("id", "stockItemId", "itemKind", "itemId",
             "movementType", "quantityDelta", "balanceAfter", "unit", "reason", "sourceType", "sourceId", "createdAt");
