@@ -4,6 +4,7 @@ import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.farm.entity.Farm;
 import com.smartcattle.core_service.domain.farm.entity.FarmMembership;
+import com.smartcattle.core_service.domain.farm.entity.FarmRole;
 import com.smartcattle.core_service.domain.farm.repository.FarmMembershipRepository;
 import com.smartcattle.core_service.domain.farm.api.MembershipSessionAccess;
 import com.smartcattle.core_service.domain.auth.api.AuthenticatedSessionOrigins;
@@ -38,7 +39,10 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+
+import static com.smartcattle.core_service.domain.business_tool.dto.BusinessToolDtos.MCP_ASSIGNEES_READ_SCOPE;
 
 /** Human consent adapter over the native AS provider, not an alternative OAuth implementation. */
 @Service
@@ -80,7 +84,7 @@ public class McpOAuthConsentService {
         OAuth2AuthorizationRequest request = pending.getAttribute(OAuth2AuthorizationRequest.class.getName());
         var actor = browser.require(authentication);
         // Consent grants proposal scope, not operation privileges. Worker actual records remain Worker-owned.
-        var farms = memberships.findByUserId(actor.getId()).stream().filter(this::eligible)
+        var farms = memberships.findByUserId(actor.getId()).stream().filter(membership -> eligible(membership, request.getScopes()))
                 .limit(100).map(membership -> new FarmOption(membership.getFarm().getId(), membership.getFarm().getName())).toList();
         return new Page(clientId, clients.findByClientId(clientId).getClientName(), state,
                 request.getScopes().stream().sorted().toList(), farms, URI.create(request.getRedirectUri()));
@@ -100,7 +104,7 @@ public class McpOAuthConsentService {
         var origin = origins.from(authentication);
         sessions.lock(farmId, origin);
         var membership = farmId == null ? null : memberships.findByFarmIdAndUserId(farmId, actor.getId()).orElse(null);
-        if (membership == null || !eligible(membership))
+        if (membership == null || !eligible(membership, request.getScopes()))
             throw new AppException(ErrorCode.FORBIDDEN);
         Instant now = clock.instant();
         var grant = new Grant(UUID.randomUUID(), actor.getId(), farmId, clientId, request.getScopes(),
@@ -137,9 +141,10 @@ public class McpOAuthConsentService {
         if (request == null || !properties.resource().toString().equals(request.getAdditionalParameters().get("resource"))) throw invalid();
         return pending;
     }
-    private boolean eligible(FarmMembership membership) {
+    private boolean eligible(FarmMembership membership, Set<String> scopes) {
         return access.allowedFarms().contains(membership.getFarm().getId()) && membership.getStatus() == FarmMembership.Status.ACTIVE
-                && membership.getFarm().getStatus() == Farm.Status.ACTIVE;
+                && membership.getFarm().getStatus() == Farm.Status.ACTIVE
+                && (!scopes.contains(MCP_ASSIGNEES_READ_SCOPE) || membership.getFarmRole() == FarmRole.FARM_OWNER);
     }
     private AppException invalid() { return new AppException(ErrorCode.INVALID_INPUT); }
 }

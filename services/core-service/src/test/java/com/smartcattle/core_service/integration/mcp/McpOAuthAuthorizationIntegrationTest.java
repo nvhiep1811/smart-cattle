@@ -51,6 +51,7 @@ import java.net.URLEncoder;
 import java.time.Instant;
 import java.util.Map;
 import java.util.List;
+import java.util.Locale;
 import java.util.ArrayList;
 import java.util.stream.IntStream;
 import java.util.concurrent.Executors;
@@ -59,6 +60,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.*;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -76,6 +79,7 @@ class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabas
     private static final String VERIFIER = "fixture-verifier-long-enough-0123456789abcdef0123456789";
     private static final UUID ALLOWED_FARM = UUID.randomUUID();
     private static final UUID SECOND_FARM = UUID.randomUUID();
+    private static final UUID ASSIGNEE_FARM = UUID.randomUUID();
     private static Path keyFile;
     @Autowired McpTokenCodec codec;
     @Autowired McpGrantAccessService grants;
@@ -90,7 +94,7 @@ class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabas
         Files.writeString(keyFile, "-----BEGIN PRIVATE KEY-----\n" + Base64.getEncoder()
                 .encodeToString(generator.generateKeyPair().getPrivate().getEncoded()) + "\n-----END PRIVATE KEY-----\n");
         properties.add("app.mcp.enabled", () -> "true");
-        properties.add("app.mcp.access.allowed-farms", () -> ALLOWED_FARM + "," + SECOND_FARM);
+        properties.add("app.mcp.access.allowed-farms", () -> ALLOWED_FARM + "," + SECOND_FARM + "," + ASSIGNEE_FARM);
         properties.add("app.mcp.traffic.user-per-minute", () -> 20);
         properties.add("app.mcp.traffic.farm-per-minute", () -> 500);
         properties.add("app.mcp.traffic.client-per-minute", () -> 1000);
@@ -335,6 +339,94 @@ class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabas
             body = body.lines().filter(line -> line.startsWith("data:")).map(line -> line.substring(5).strip()).collect(Collectors.joining("\n"));
         return json.readTree(body);
     }
+    @Test void activeFeedLookupFiltersByFarmStatusAndLiteralSearchBeforeTheLimit() throws Exception {
+        String token = mcpToken();
+        String keyword = "R12% Feed " + UUID.randomUUID();
+        for (int i = 0; i < 11; i++) feedType(ALLOWED_FARM, "A unrelated " + keyword.substring(10) + " " + i, "ACTIVE");
+        UUID expected = feedType(ALLOWED_FARM, keyword, "ACTIVE");
+        feedType(ALLOWED_FARM, keyword + " inactive", "INACTIVE");
+        feedType(ALLOWED_FARM, keyword.replace("%", "x"), "ACTIVE");
+        feedType(actor.farm(), keyword + " other farm", "ACTIVE");
+        var result = rpc(token, "tools/call", Map.of("name", "feed_type_list",
+                "arguments", Map.of("search", keyword.toLowerCase(Locale.ROOT)))).path("result");
+        assertThat(result.path("isError").asBoolean()).isFalse();
+        var item = result.at("/structuredContent/data/items/0");
+        assertThat(item.propertyNames()).containsExactlyInAnyOrder("id", "name", "unit");
+        assertThat(item.path("id").asString()).isEqualTo(expected.toString());
+        assertThat(item.path("name").asString()).isEqualTo(keyword);
+        assertThat(item.path("unit").asString()).isEqualTo("kg");
+        assertThat(result.at("/structuredContent/data/items").size()).isEqualTo(1);
+    }
+    private UUID feedType(UUID farm, String name, String status) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("INSERT INTO feed_types(id,farm_id,name,unit,reference_price,status) VALUES (?,?,?,'kg',987654,?)",
+                id, farm, name, status);
+        return id;
+    }
+    @Test void oldReadGrantCannotDiscoverOrCallAssigneeLookupAndFreshOwnerConsentCan() throws Exception {
+        membershipInAllowedFarm();
+        jdbc.update("INSERT INTO farms(id,name,status) VALUES (?,?,'ACTIVE')", ASSIGNEE_FARM, "Assignable test farm");
+        jdbc.update("INSERT INTO farm_memberships(id,farm_id,user_id,farm_role,status) VALUES (?,?,?,'FARM_OWNER','ACTIVE')",
+                UUID.randomUUID(), ASSIGNEE_FARM, actor.user());
+        var browser = login();
+        String oldRead = exchange(authorize(browser, ASSIGNEE_FARM), RESOURCE, 200);
+        assertThat(rpc(oldRead, "tools/list", Map.of()).toString()).doesNotContain("work_assignee_list");
+        assertThat(rpc(oldRead, "tools/call", Map.of("name", "work_assignee_list", "arguments", Map.of())).at("/result/isError").asBoolean()).isTrue();
+        var original = registeredClients.findByClientId(CLIENT);
+        String extraScope = "mcp.assignees.read";
+        try {
+            registeredClients.save(RegisteredClient.from(original).scope("mcp.propose").scope(extraScope).build());
+            perform(get("/.well-known/oauth-protected-resource")).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.scopes_supported.length()").value(1))
+                    .andExpect(jsonPath("$.scopes_supported[0]").value("mcp.read"));
+            String state = consentState(browser, RESOURCE, "S256", REDIRECT, "mcp.read mcp.propose " + extraScope);
+            perform(get("/mcp/consent").session(browser.session()).queryParam("state", state).queryParam("client_id", CLIENT)
+                    .header("Accept-Language", "en")).andExpect(status().isOk())
+                    .andExpect(content().string(containsString("display names of assignable farm members")))
+                    .andExpect(content().string(not(containsString("OAuth test farm"))));
+            perform(post("/mcp/consent").session(browser.session())
+                    .param(browser.csrf().getParameterName(), browser.csrf().getToken()).param("state", state).param("client_id", CLIENT)
+                    .param("farmId", ALLOWED_FARM.toString()).param("decision", "approve")).andExpect(status().isForbidden());
+            var approved = perform(post("/mcp/consent").session(browser.session())
+                    .param(browser.csrf().getParameterName(), browser.csrf().getToken()).param("state", state).param("client_id", CLIENT)
+                    .param("farmId", ASSIGNEE_FARM.toString()).param("decision", "approve"))
+                    .andExpect(status().is3xxRedirection()).andReturn().getResponse();
+            String scoped = exchange(query(approved.getHeader("Location"), "code"), RESOURCE, 200);
+            assertThat(codec.decode(scoped).scopes()).containsExactlyInAnyOrder("mcp.read", "mcp.propose", extraScope);
+            assertThat(rpc(scoped, "tools/list", Map.of()).toString()).contains("work_assignee_list");
+            assertThat(rpc(oldRead, "tools/list", Map.of()).toString()).doesNotContain("work_assignee_list");
+            String label = "R12 worker " + UUID.randomUUID();
+            Actor worker = owner();
+            UUID workerMembership = UUID.randomUUID();
+            jdbc.update("INSERT INTO farm_memberships(id,farm_id,user_id,farm_role,status,farm_display_name) VALUES (?,?,?,'FIELD_WORKER','ACTIVE',?)",
+                    workerMembership, ASSIGNEE_FARM, worker.user(), label);
+            jdbc.update("UPDATE farm_memberships SET farm_display_name=? WHERE farm_id=? AND user_id=?",
+                    label, worker.farm(), worker.user());
+            var result = rpc(scoped, "tools/call", Map.of("name", "work_assignee_list",
+                    "arguments", Map.of("search", label))).path("result");
+            assertThat(result.path("isError").asBoolean()).isFalse();
+            assertThat(result.at("/structuredContent/data/items").size()).isEqualTo(1);
+            var item = result.at("/structuredContent/data/items/0");
+            assertThat(item.propertyNames()).containsExactlyInAnyOrder("membershipId", "displayName");
+            assertThat(item.path("membershipId").asString()).isEqualTo(workerMembership.toString());
+            assertThat(item.path("displayName").asString()).isEqualTo(label);
+            jdbc.update("UPDATE users SET enabled=false WHERE id=?", worker.user());
+            var afterDisable = rpc(scoped, "tools/call", Map.of("name", "work_assignee_list",
+                    "arguments", Map.of("search", label)));
+            assertThat(afterDisable.at("/result/structuredContent/data/items").isArray()).isTrue();
+            assertThat(afterDisable.at("/result/structuredContent/data/items").size()).isZero();
+            String loginName = jdbc.queryForObject("SELECT username FROM users WHERE id=?", String.class, actor.user());
+            var byLoginName = rpc(scoped, "tools/call", Map.of("name", "work_assignee_list",
+                    "arguments", Map.of("search", loginName))).at("/result/structuredContent/data/items");
+            assertThat(byLoginName.isArray()).isTrue();
+            assertThat(byLoginName.size()).isZero();
+            jdbc.update("UPDATE farm_memberships SET farm_role='FIELD_WORKER' WHERE farm_id=? AND user_id=?",
+                    ASSIGNEE_FARM, actor.user());
+            assertThat(rpc(scoped, "tools/list", Map.of()).toString()).doesNotContain("work_assignee_list");
+            assertThat(rpc(scoped, "tools/call", Map.of("name", "work_assignee_list", "arguments", Map.of()))
+                    .at("/result/structuredContent/code").asString()).isEqualTo("FORBIDDEN");
+        } finally { registeredClients.save(original); }
+    }
     @Test void nativeMcpNegotiatesAndDiscoveryDoesNotExposeOwnerOrExecutionToolsToAWorker() throws Exception {
         String token = mcpToken();
         assertThat(rpc(token, "initialize", Map.of("protocolVersion", "2026-07-28", "capabilities", Map.of(),
@@ -346,7 +438,7 @@ class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabas
                         "feeding_schedule_list", "feeding_schedule_get", "care_schedule_list", "care_schedule_get",
                         "vaccination_schedule_list", "vaccination_schedule_get", "work_list", "work_get",
                         "care_record_list", "care_record_get", "feeding_log_list", "feeding_log_get",
-                        "vaccination_record_list", "vaccination_record_get", "fcr_summary", "stock_list", "stock_get");
+                        "vaccination_record_list", "vaccination_record_get", "fcr_summary", "stock_list", "stock_get", "feed_type_list");
         assertThat(result.toString()).doesNotContain("herd_report", "feeding_report", "health_report", "growth_report",
                 "work_availability", "fattening_summary", "stock_ledger", "propose", "execute", "approve");
         assertThat(counter("used")).isZero(); verifyNoInteractions(planner, drafts, generator);

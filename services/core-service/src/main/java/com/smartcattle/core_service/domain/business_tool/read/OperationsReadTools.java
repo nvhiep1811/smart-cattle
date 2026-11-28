@@ -62,6 +62,7 @@ public class OperationsReadTools {
             "vaccination.record.list", "vaccination.record.get",
             "work.list", "work.get", "work.availability", "notifications.list",
             "stock.list", "stock.get", "stock.ledger",
+            "feed.type.list", "work.assignee.list",
             // The farm's own work: Sổ bệnh's open cases, the review queue, requests from the field.
             "health.case.list", "review.queue", "field.request.list");
 
@@ -141,6 +142,14 @@ public class OperationsReadTools {
             case "stock.list" -> listStock(farmId, intent);
             case "stock.get" -> getStock(farmId, intent);
             case "stock.ledger" -> listStockLedger(farmId, intent);
+            case "feed.type.list" -> {
+                ToolQueryPolicy.validateRead(intent);
+                yield new Result(intent.toolName(), "Active feed types retrieved.", feed.activeTypes(farmId, intent.search()));
+            }
+            case "work.assignee.list" -> {
+                ToolQueryPolicy.validateRead(intent);
+                yield new Result(intent.toolName(), "Assignable farm members retrieved.", work.assignees(farmId, intent.search()));
+            }
             case "health.case.list" -> listCases(farmId, intent);
             case "review.queue" -> reviewQueue(farmId, intent);
             case "field.request.list" -> listRequests(farmId, intent);

@@ -48,4 +48,13 @@ class McpOAuthPropertiesTest {
         assertThat(client("inspector", "http://127.0.0.1:6274/callback").redirectUris()).hasSize(1);
         assertThatThrownBy(() -> client("client", "http://127.0.0.2:6274/callback")).isInstanceOf(IllegalArgumentException.class);
     }
+    @Test void assigneeScopeRequiresTheBaseReadScopeAtRegistration() {
+        var redirect = Set.of(URI.create("https://client.example.test/callback"));
+        assertThatThrownBy(() -> new McpOAuthProperties.Client("directory", "Fixture directory",
+                redirect, Set.of("mcp.assignees.read")))
+                .isInstanceOf(IllegalArgumentException.class);
+        var configured = new McpOAuthProperties.Client("directory", "Fixture directory",
+                redirect, Set.of("mcp.read", "mcp.assignees.read"));
+        assertThat(configured.scopes()).containsExactlyInAnyOrder("mcp.read", "mcp.assignees.read");
+    }
 }

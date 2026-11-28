@@ -8,6 +8,7 @@ import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
 import com.smartcattle.core_service.common.exception.AppException;
+import com.smartcattle.core_service.domain.mcp.dto.McpGrantDtos;
 import com.smartcattle.core_service.domain.mcp.dto.McpGrantDtos.VerifiedToken;
 import com.smartcattle.core_service.domain.mcp.repository.McpGrantRepository;
 import com.smartcattle.core_service.domain.business_tool.service.HumanApprovalSessionPolicy;
@@ -157,6 +158,8 @@ public class McpOAuthConfiguration {
                         if (request.getScopes().isEmpty() || !properties.resource().toString().equals(request.getAdditionalParameters().get("resource"))
                                 || !"S256".equals(request.getAdditionalParameters().get("code_challenge_method")))
                             throw new OAuth2AuthorizationCodeRequestAuthenticationException(new OAuth2Error("invalid_request"), request);
+                        if (!McpGrantDtos.validScopes(request.getScopes()))
+                            throw new OAuth2AuthorizationCodeRequestAuthenticationException(new OAuth2Error("invalid_scope"), request);
                     });
                 }
             }));

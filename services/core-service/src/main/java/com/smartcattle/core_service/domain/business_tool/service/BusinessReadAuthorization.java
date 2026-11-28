@@ -13,6 +13,8 @@ import org.springframework.stereotype.Service;
 
 import java.util.UUID;
 
+import static com.smartcattle.core_service.domain.business_tool.dto.BusinessToolDtos.MCP_READ_SCOPE;
+
 /** Central authorization gate checked before tool input validation, read execution, or clarification. */
 @Service
 @RequiredArgsConstructor
@@ -36,7 +38,7 @@ public class BusinessReadAuthorization {
     }
 
     public boolean authorizeMcpList(BusinessToolDtos.Context context) {
-        if (context == null || !context.scopes().contains("mcp.read")) {
+        if (context == null || !context.scopes().contains(MCP_READ_SCOPE)) {
             throw new AppException(ErrorCode.FORBIDDEN);
         }
         FarmMembership membership = access.require(context.farmId(), false);
@@ -46,12 +48,12 @@ public class BusinessReadAuthorization {
         return membership.getFarmRole() == FarmRole.FARM_OWNER;
     }
 
-    public FarmMembership authorizeMcpRead(BusinessToolDtos.Context context, String toolName) {
-        if (context == null || !context.scopes().contains("mcp.read")
-                || !ReadToolAccessPolicy.isMcpReadTool(toolName)) {
+    public FarmMembership authorizeMcpRead(BusinessToolDtos.Context context, BusinessToolDtos.Definition tool) {
+        if (context == null || !context.scopes().contains(MCP_READ_SCOPE)
+                || !context.scopes().contains(tool.requiredScope()) || !ReadToolAccessPolicy.isMcpReadTool(tool.name())) {
             throw new AppException(ErrorCode.FORBIDDEN);
         }
-        Descriptor descriptor = ReadToolAccessPolicy.requireKnown(toolName);
+        Descriptor descriptor = ReadToolAccessPolicy.requireKnown(tool.name());
         FarmMembership membership = access.require(context.farmId(), descriptor.ownerOnly());
         if (!context.actorId().equals(membership.getUser().getId())) {
             throw new AppException(ErrorCode.FORBIDDEN);

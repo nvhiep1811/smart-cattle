@@ -152,6 +152,8 @@ public final class BusinessToolOutputPolicy implements BusinessReadProjection {
             Map.entry("sale.transaction.list", SALE_TRANSACTION),
             Map.entry("stock.list", STOCK_ITEM),
             Map.entry("stock.ledger", STOCK_LEDGER_ENTRY),
+            Map.entry("feed.type.list", Set.of("id", "name", "unit")),
+            Map.entry("work.assignee.list", Set.of("membershipId", "displayName")),
             Map.entry("health.case.list", HEALTH_CASE),
             Map.entry("review.queue", REVIEW_ITEM),
             Map.entry("field.request.list", FIELD_REQUEST));

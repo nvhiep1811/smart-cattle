@@ -9,9 +9,18 @@ import java.time.Instant;
 import java.util.Set;
 import java.util.UUID;
 
+import static com.smartcattle.core_service.domain.business_tool.dto.BusinessToolDtos.MCP_ASSIGNEES_READ_SCOPE;
+import static com.smartcattle.core_service.domain.business_tool.dto.BusinessToolDtos.MCP_READ_SCOPE;
+
 public final class McpGrantDtos {
     private McpGrantDtos() { }
-    public static final Set<String> SCOPES = Set.of("mcp.read", "mcp.propose");
+    public static final int MAX_SCOPE_LENGTH = 64;
+    private static final Set<String> SCOPES = Set.of(MCP_READ_SCOPE, "mcp.propose", MCP_ASSIGNEES_READ_SCOPE);
+
+    public static boolean validScopes(Set<String> scopes) {
+        return scopes != null && !scopes.isEmpty() && SCOPES.containsAll(scopes)
+                && (!scopes.contains(MCP_ASSIGNEES_READ_SCOPE) || scopes.contains(MCP_READ_SCOPE));
+    }
 
     /** Bounded human-only projection; never contains OAuth codes or credentials. */
     public record Connection(UUID id, String clientId, String farmName, String scopes,
@@ -26,8 +35,8 @@ public final class McpGrantDtos {
         }
         public Grant {
             if (id == null || userId == null || farmId == null || clientId == null
-                    || !clientId.matches("[A-Za-z0-9._:-]{1,128}") || scopes == null || scopes.isEmpty()
-                    || !SCOPES.containsAll(scopes) || userTokenVersion < 0 || authenticationGeneration < 0 || createdAt == null
+                    || !clientId.matches("[A-Za-z0-9._:-]{1,128}") || !validScopes(scopes)
+                    || userTokenVersion < 0 || authenticationGeneration < 0 || createdAt == null
                     || expiresAt == null || !expiresAt.isAfter(createdAt))
                 throw new IllegalArgumentException("Invalid MCP grant binding");
             scopes = Set.copyOf(scopes);

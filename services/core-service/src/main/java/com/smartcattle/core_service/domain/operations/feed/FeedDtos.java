@@ -20,6 +20,7 @@ public final class FeedDtos {
             @Positive BigDecimal kgPerUnit,@PositiveOrZero BigDecimal referencePrice,FeedStatus status) {}
     @JsonIgnoreProperties(ignoreUnknown=true)
     public record FeedType(UUID id,UUID farmId,String name,String unit,BigDecimal kgPerUnit,BigDecimal referencePrice,FeedStatus status,Instant createdAt,Instant updatedAt) {}
+    public record FeedTypeOption(UUID id, String name, String unit) {}
     public record ScheduleRequest(UUID barnId,UUID productionBatchId,@NotNull UUID feedTypeId,@NotNull @Positive BigDecimal plannedQuantity,
             @NotNull LocalTime scheduledTime,@NotNull LocalDate startDate,LocalDate endDate,@NotNull Frequency frequency,UUID assignedMembershipId,
             @JsonDeserialize(using=WorkDurationDeserializer.class) @JsonInclude(JsonInclude.Include.NON_NULL) @NotNull @Min(1) @Max(1440) Integer durationMinutes) {

@@ -20,11 +20,13 @@ public class BusinessToolReadDispatcher {
     private final BusinessReadOperations reads;
     public List<Definition> list(Context context) {
         boolean owner = authorization.authorizeMcpList(context);
-        return catalog.readDefinitions().stream().filter(definition -> !definition.ownerOnly() || owner).toList();
+        return catalog.readDefinitions().stream()
+                .filter(definition -> (!definition.ownerOnly() || owner) && context.scopes().contains(definition.requiredScope()))
+                .toList();
     }
     public BusinessReadOperations.Result read(Context context, String name, JsonNode arguments) {
         Definition definition = catalog.read(name);
-        authorization.authorizeMcpRead(context, definition.name());
+        authorization.authorizeMcpRead(context, definition);
         var intent = inputs.read(definition, arguments);
         return outputs.project(reads.read(context.farmId(), intent));
     }

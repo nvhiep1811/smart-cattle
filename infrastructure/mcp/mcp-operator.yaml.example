@@ -38,6 +38,8 @@ app:
           scopes:
             - mcp.read
             # Add mcp.propose only for a client reviewed for proposal access.
+            # Add mcp.assignees.read only for a client reviewed for Owner-only assignee lookup.
+            # The client must explicitly request it with mcp.read and the Owner must consent again.
     tls:
       enabled: false
       port: 8443 # Must differ from the existing REST connector.

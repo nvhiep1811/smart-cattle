@@ -22,6 +22,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.HashSet;
 
+import static com.smartcattle.core_service.domain.business_tool.dto.BusinessToolDtos.MCP_ASSIGNEES_READ_SCOPE;
+import static com.smartcattle.core_service.domain.business_tool.dto.BusinessToolDtos.MCP_READ_SCOPE;
+
 /** Closed metadata registry. No reflection dispatch, controller export, LLM or execution callback. */
 @Component
 public final class BusinessToolCatalog {
@@ -64,6 +67,8 @@ public final class BusinessToolCatalog {
         read("stock.list", "Read up to ten feed or medication inventory balances. Use optional search for item name. Reuse a TRACKED_STOCK row's id for detail or owner-only ledger. An owner-only INVENTORY_BALANCE row carries a catalog itemId, not evidence of a tracked record or ledger.", false, "OPTIONAL_SEARCH", "BOUNDED_PAGE");
         read("stock.get", "Read one tracked feed or medication inventory item by stock item UUID or catalog item UUID", false, "RESOURCE", "STOCK_ITEM_PROFILE");
         read("stock.ledger", "Read owner-only append-only physical stock movement ledger entries for one tracked item (newest first, up to ten rows)", true, "RESOURCE", "STOCK_LEDGER_PAGE");
+        read("feed.type.list", "Look up up to ten active feed types in the connected farm by optional name search. Use id as feedTypeId and check the unit for feeding proposals. Ask the user to narrow ambiguous matches.", false, "OPTIONAL_SEARCH", "FEED_TYPE_LOOKUP");
+        read("work.assignee.list", "Look up up to ten assignable members in the connected farm by optional display-name search. Use membershipId as assignedMembershipId. Ask the user to clarify ambiguous matches; this does not check availability or assign work.", true, "OPTIONAL_SEARCH", "WORK_ASSIGNEE_LOOKUP", MCP_ASSIGNEES_READ_SCOPE);
         write("work_task", WorkTaskDtos.CreateRequest.class, true, Set.of("title", "scheduledAt", "busyUntil", "dueAt", "priority", "assignedMembershipId"));
         write("feeding_schedule", FeedDtos.ScheduleRequest.class, true, Set.of("feedTypeId", "plannedQuantity", "scheduledTime", "startDate", "endDate", "frequency", "durationMinutes"));
         write("vaccination_schedule", VaccinationDtos.ScheduleRequest.class, true, Set.of("targetScope", "cattleIds", "vaccineName", "preventedDisease", "plannedDosage", "scheduledDate", "scheduledTime", "durationMinutes"));
@@ -92,6 +97,9 @@ public final class BusinessToolCatalog {
         return result;
     }
     private void read(String name, String description, boolean owner, String shape, String output) {
+        read(name, description, owner, shape, output, MCP_READ_SCOPE);
+    }
+    private void read(String name, String description, boolean owner, String shape, String output, String scope) {
         Map<String, Object> cattleCodeSchema = Map.of("type", "string", "minLength", 1, "maxLength", 64);
         Map<String, Object> properties = switch (shape) {
             case "RESOURCE" -> Map.of("resourceId", Map.of("type", "string", "format", "uuid"));
@@ -128,7 +136,7 @@ public final class BusinessToolCatalog {
                     Map.of("required", List.of("cattleCode"))));
         }
         String schema = json.writeValueAsString(schemaMap);
-        reads.put(name, new Definition(name, description, Mode.READ, "mcp.read", owner, schema, output));
+        reads.put(name, new Definition(name, description, Mode.READ, scope, owner, schema, output));
     }
     private static Map<String, Object> timeProperties() {
         Map<String, Object> timestamp = Map.of("type", "string", "pattern", "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}$",

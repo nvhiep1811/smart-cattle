@@ -31,8 +31,7 @@ public record McpOAuthProperties(URI issuer, URI resource, Path signingKeyFile, 
             if (id == null || !id.matches("[A-Za-z0-9._:-]{1,128}") || name == null || name.isBlank()
                     || name.length() > 80 || name.chars().anyMatch(Character::isISOControl)
                     || redirectUris == null || redirectUris.isEmpty() || redirectUris.size() > 5
-                    || redirectUris.stream().anyMatch(uri -> !redirect(uri)) || scopes == null || scopes.isEmpty()
-                    || !McpGrantDtos.SCOPES.containsAll(scopes))
+                    || redirectUris.stream().anyMatch(uri -> !redirect(uri)) || !McpGrantDtos.validScopes(scopes))
                 throw new IllegalArgumentException("Invalid MCP public client registration");
             redirectUris = Set.copyOf(redirectUris); scopes = Set.copyOf(scopes);
         }

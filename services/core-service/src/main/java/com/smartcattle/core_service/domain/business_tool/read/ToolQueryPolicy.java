@@ -19,6 +19,7 @@ public final class ToolQueryPolicy {
     private static final Set<String> CATTLE_GET_TOOLS = Set.of("cattle.get", "cattle.growth");
     private static final Set<String> ANIMAL_CODE_REQUIRED_TOOLS = Set.of("cattle.get", "cattle.growth", "cattle.history");
     private static final Set<String> ANIMAL_CODE_OPTIONAL_TOOLS = Set.of("vaccination.record.list", "growth.report");
+    private static final Set<String> OPTIONAL_NAME_SEARCH_TOOLS = Set.of("stock.list", "feed.type.list", "work.assignee.list");
     private static final Set<String> LIST_TOOLS = Set.of(
             "feeding.schedule.list", "care.schedule.list", "vaccination.schedule.list",
             "feeding.log.list", "care.record.list", "vaccination.record.list", "work.list",
@@ -33,9 +34,10 @@ public final class ToolQueryPolicy {
 
     public static boolean supports(String name) {
         return name != null && (CATTLE_GET_TOOLS.contains(name) || GET_TOOLS.contains(name)
-                || LIST_TOOLS.contains(name) || Set.of("cattle.list", "notifications.list", "finance.summary",
+                || LIST_TOOLS.contains(name) || OPTIONAL_NAME_SEARCH_TOOLS.contains(name)
+                || Set.of("cattle.list", "notifications.list", "finance.summary",
                 "growth.report", "health.report", "feeding.report", "herd.report", "work.availability",
-                "fcr.summary", "fattening.summary", "stock.list").contains(name));
+                "fcr.summary", "fattening.summary").contains(name));
     }
 
     /** Preserve the historical legacy cattle grammar; all other reads use their existing strict shape. */
@@ -173,7 +175,7 @@ public final class ToolQueryPolicy {
             if (search != null || unreadOnly != null || resourceId == null || !canonicalUuid(resourceId)) throw invalid();
         } else if ("vaccination.record.list".equals(name)) {
             if (search != null || unreadOnly != null || (resourceId != null && !canonicalUuid(resourceId))) throw invalid();
-        } else if ("stock.list".equals(name)) {
+        } else if (OPTIONAL_NAME_SEARCH_TOOLS.contains(name)) {
             if (resourceId != null || cattleCode != null || unreadOnly != null
                     || (search != null && (search.isBlank() || search.length() > 80))) throw invalid();
         } else if (LIST_TOOLS.contains(name)) {

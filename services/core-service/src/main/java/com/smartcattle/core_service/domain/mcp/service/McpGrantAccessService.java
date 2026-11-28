@@ -40,8 +40,8 @@ public class McpGrantAccessService {
     }
     @Transactional(readOnly = true)
     public Authorized authorize(VerifiedToken token) {
-        if (token == null || token.subject() == null || token.clientId() == null || token.scopes().isEmpty()
-                || !McpGrantDtos.SCOPES.containsAll(token.scopes())) throw denied(ErrorCode.UNAUTHORIZED);
+        if (token == null || token.subject() == null || token.clientId() == null
+                || !McpGrantDtos.validScopes(token.scopes())) throw denied(ErrorCode.UNAUTHORIZED);
         var grant = grants.find(token.grantId()).orElseThrow(() -> denied(ErrorCode.UNAUTHORIZED));
         if (grant.revokedAt() != null || !grant.expiresAt().isAfter(clock.instant())
                 || grant.createdAt().isAfter(clock.instant()) || !grant.userId().equals(token.subject())

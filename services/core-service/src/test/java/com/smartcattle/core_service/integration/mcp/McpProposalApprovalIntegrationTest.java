@@ -498,7 +498,7 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
     }
     @Test void completedWriteWorkflowPublishesOnlyEightProposalsAndScopedStatusNeverExecution() {
         var names = adapter.specifications(new JacksonMcpJsonMapper(json)).stream().map(spec -> spec.tool().name()).toList();
-        assertThat(names).hasSize(43).contains("proposal_get_status", "care_schedule_propose_create",
+        assertThat(names).hasSize(45).contains("proposal_get_status", "care_schedule_propose_create",
                 "work_task_propose_create", "feeding_schedule_propose_create", "vaccination_schedule_propose_create",
                 "sale_plan_propose_create", "care_record_propose_create", "feeding_log_propose_create", "vaccination_record_propose_create")
                 .noneMatch(name -> name.contains("confirm") || name.contains("execute") || name.contains("approve"));

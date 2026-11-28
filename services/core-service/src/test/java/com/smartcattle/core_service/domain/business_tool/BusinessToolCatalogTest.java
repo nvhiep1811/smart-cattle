@@ -27,7 +27,7 @@ class BusinessToolCatalogTest {
                 "feeding.schedule.get", "vaccination.schedule.get", "care.record.get", "care.record.list",
                 "feeding.log.get", "feeding.log.list", "vaccination.record.get", "vaccination.record.list",
                 "cattle.history", "growth.report", "fcr.summary", "fattening.summary", "work.availability",
-                "stock.list", "stock.get", "stock.ledger");
+                "stock.list", "stock.get", "stock.ledger", "feed.type.list", "work.assignee.list");
         assertThatThrownBy(() -> catalog.read("finance.summary")).isInstanceOf(AppException.class);
         assertThatThrownBy(() -> catalog.read("diagnosis.history")).isInstanceOf(AppException.class);
         assertThatThrownBy(() -> catalog.read("execute")).isInstanceOf(AppException.class);

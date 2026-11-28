@@ -16,6 +16,7 @@ import com.smartcattle.core_service.domain.operations.shared.OperationsChangePub
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.Filter;
+import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.AssigneeOption;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.SourceType;
 import tools.jackson.databind.json.JsonMapper;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.Status;
@@ -33,6 +34,12 @@ public class WorkService {
     private final WorkTimeService timeService;
     private final WorkTimeRepository times;
     private final JsonMapper auditJson=JsonMapper.builder().build();
+    @Transactional(readOnly = true)
+    public PageResponse<AssigneeOption> assignees(UUID farm, String search) {
+        guard.authorize(farm, true);
+        return times.assigneeOptions(farm, search == null ? "" : search.strip(), 10);
+    }
+
     @Transactional(readOnly=true)
     public PageResponse<WorkTask> list(UUID farm,int page,int size) {
         return list(farm,page,size,new Filter(null,null,null,null,null));
