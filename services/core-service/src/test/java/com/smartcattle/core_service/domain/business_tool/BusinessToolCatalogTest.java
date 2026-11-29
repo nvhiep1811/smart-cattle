@@ -3,13 +3,18 @@ package com.smartcattle.core_service.domain.business_tool;
 import com.smartcattle.core_service.domain.business_tool.api.BusinessReadOperations;
 
 import com.smartcattle.core_service.common.exception.AppException;
+import com.smartcattle.core_service.common.exception.ErrorCode;
+import com.smartcattle.core_service.domain.business_tool.api.BusinessActionCommand.SalePlan;
+import com.smartcattle.core_service.domain.business_tool.proposal.ActionPayloadCodec;
 import com.smartcattle.core_service.domain.business_tool.service.BusinessToolCatalog;
 import com.smartcattle.core_service.domain.business_tool.service.BusinessToolInputPolicy;
 import com.smartcattle.core_service.domain.business_tool.service.BusinessToolOutputPolicy;
+import com.smartcattle.core_service.domain.business_tool.service.BusinessToolProposalInput;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.*;
@@ -64,6 +69,9 @@ class BusinessToolCatalogTest {
     @Test void proposalSchemasMatchNarrowAgentConstraintsIncludingNestedOptionalFields() {
         for (var definition : catalog.writeDefinitions()) {
             var arguments = json.readTree(definition.inputSchema()).at("/properties/arguments");
+            assertThat(arguments.has("$schema"))
+                    .as("%s must not declare a dialect inside the arguments subschema", definition.name())
+                    .isFalse();
             var properties = arguments.path("properties");
             if (List.of("feeding_schedule.propose_create", "care_schedule.propose_create", "vaccination_schedule.propose_create")
                     .contains(definition.name())) {
@@ -85,6 +93,48 @@ class BusinessToolCatalogTest {
             }
         }
     }
+    @Test void salePlanProposalAdvertisesOnlyItsAcceptedArguments() {
+        var sale = catalog.writeDefinitions().stream()
+                .filter(definition -> definition.name().equals("sale_plan.propose_create")).findFirst().orElseThrow();
+        var schema = json.readTree(sale.inputSchema()).at("/properties/arguments/properties");
+
+        assertThat(schema.propertyNames())
+                .containsExactlyInAnyOrder("name", "expectedSaleDate", "selectionCriteria", "note", "items");
+        assertThat(schema.at("/items/items/properties").propertyNames())
+                .containsExactlyInAnyOrder("cattleId", "expectedWeightKg", "expectedPricePerKg", "preparationStatus", "note");
+    }
+
+    @Test void salePlanProposalAcceptsEstimatesButRejectsRestOnlyFieldsInBothApprovalModes() {
+        var sale = catalog.writeDefinitions().stream()
+                .filter(definition -> definition.name().equals("sale_plan.propose_create")).findFirst().orElseThrow();
+        var input = new BusinessToolProposalInput(new ActionPayloadCodec(json), json);
+        var payload = Map.<String, Object>of("name", "Fixture sale plan", "expectedSaleDate", "2026-12-01",
+                "items", List.of(Map.of("cattleId", "00000000-0000-4000-8000-000000000002",
+                        "preparationStatus", "PLANNED", "expectedPricePerKg", 50000)));
+        var restFields = Map.<String, Object>of("buyer", "Fixture buyer", "pricePerKg", 45000,
+                "pickupAt", "2026-12-01T08:00:00");
+
+        for (String mode : List.of("SELF", "OWNER")) {
+            var envelope = json.createObjectNode().put("idempotencyKey", "00000000-0000-4000-8000-000000000001")
+                    .put("approvalMode", mode);
+            envelope.set("arguments", json.valueToTree(payload));
+            var accepted = input.parse(sale, "sale_plan.create", envelope);
+            assertThat(accepted.approvalMode().name()).isEqualTo(mode);
+            assertThat(accepted.command()).isInstanceOfSatisfying(SalePlan.class, command ->
+                    assertThat(command.payload().items().getFirst().expectedPricePerKg()).isEqualByComparingTo("50000"));
+
+            for (var field : restFields.entrySet()) {
+                var arguments = new LinkedHashMap<>(payload);
+                arguments.put(field.getKey(), field.getValue());
+                envelope.set("arguments", json.valueToTree(arguments));
+                assertThatThrownBy(() -> input.parse(sale, "sale_plan.create", envelope))
+                        .as("%s must reject the REST-only field %s", mode, field.getKey())
+                        .isInstanceOfSatisfying(AppException.class,
+                                error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.INVALID_INPUT));
+            }
+        }
+    }
+
     @Test void cattleProjectionDoesNotOpenFinancialOrFreeTextFieldsThroughAReadTool() {
         var output = new BusinessToolOutputPolicy(json);
         var result = output.project(new BusinessReadOperations.Result("cattle.get", "retrieved", Map.of(

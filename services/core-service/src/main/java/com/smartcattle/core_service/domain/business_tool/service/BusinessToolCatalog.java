@@ -148,6 +148,8 @@ public final class BusinessToolCatalog {
     }
     private void write(String resource, Class<?> requestType, boolean owner, Set<String> required, boolean delegated) {
         ObjectNode arguments = (ObjectNode) json.readTree(JsonSchemaGenerator.generateForType(requestType));
+        // The generated schema is embedded as a subschema, not a separate schema resource.
+        arguments.remove("$schema");
         arguments.put("additionalProperties", false);
         arguments.set("required", json.valueToTree(required.stream().sorted().toList()));
         ObjectNode properties = (ObjectNode) arguments.path("properties");
@@ -162,6 +164,8 @@ public final class BusinessToolCatalog {
             properties.set("status", json.valueToTree(Map.of("type", "null")));
         }
         if ("sale_plan".equals(resource)) {
+            // The proposal codec accepts the plan draft, not the commercial terms of the REST request.
+            properties.retain("name", "expectedSaleDate", "selectionCriteria", "note", "items");
             ObjectNode item = (ObjectNode) properties.at("/items/items");
             item.put("additionalProperties", false);
             item.set("required", json.valueToTree(List.of("cattleId", "preparationStatus")));
