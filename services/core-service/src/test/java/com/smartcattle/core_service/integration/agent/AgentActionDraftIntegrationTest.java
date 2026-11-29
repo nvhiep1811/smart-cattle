@@ -528,7 +528,7 @@ class AgentActionDraftIntegrationTest {
                 .minusHours(1).withSecond(0).withNano(0);
         String prompt = "Ghi nhận cho ăn tại chuồng " + barnId + " loại thức ăn " + feedTypeId
                 + " lúc " + at.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
-                + " số lượng 5";
+                + " số lượng 5 kg";
         when(planner.plan(anyString())).thenReturn(new AgentActionDraftChoice.ProposeTyped(
                 "feeding_log.create", json.readTree(json.writeValueAsString(Map.of(
                         "barnId", barnId.toString(), "feedTypeId", feedTypeId.toString(),
@@ -1032,7 +1032,7 @@ class AgentActionDraftIntegrationTest {
                         "plannedQuantity", 5.5, "scheduledTime", time, "startDate", date,
                         "endDate", date, "frequency", "ONCE", "durationMinutes", 30)))));
         String prompt = "Lập lịch cho ăn chuồng " + barn + " loại thức ăn " + feed
-                + " lượng 5.5 vào " + date + " " + time + " một lần trong 30 phút";
+                + " lượng 5.5 kg vào " + date + " " + time + " một lần trong 30 phút";
 
         JsonNode preview = json.readTree(draft(owner, conversation, prompt, 201)).path("data");
         assertThat(preview.path("kind").asText()).isEqualTo("PROPOSAL");
@@ -1072,7 +1072,7 @@ class AgentActionDraftIntegrationTest {
                         "plannedQuantity", 5.5, "scheduledTime", time, "startDate", date,
                         "endDate", date, "frequency", "ONCE", "durationMinutes", 30)))));
         String prompt = "Lập lịch cho ăn lô " + batch + " loại thức ăn " + feed
-                + " lượng 5.5 vào " + date + " " + time + " một lần trong 30 phút";
+                + " lượng 5.5 kg vào " + date + " " + time + " một lần trong 30 phút";
 
         JsonNode preview = json.readTree(draft(owner, conversation, prompt, 201)).path("data");
         assertThat(preview.at("/proposal/targetResource/kind").asText()).isEqualTo("PRODUCTION_BATCH");
@@ -1104,7 +1104,7 @@ class AgentActionDraftIntegrationTest {
                         "plannedQuantity", 5.5, "scheduledTime", time, "startDate", date,
                         "endDate", date, "frequency", "ONCE", "durationMinutes", 30)))));
         String prompt = "Lập lịch cho ăn chuồng " + barn + " loại thức ăn " + feed
-                + " lượng 5.5 vào " + date + " " + time + " một lần trong 30 phút";
+                + " lượng 5.5 kg vào " + date + " " + time + " một lần trong 30 phút";
         UUID proposalId = UUID.fromString(json.readTree(draft(owner, conversation, prompt, 201))
                 .at("/data/proposal/proposalId").asText());
         action(owner, proposalId, "confirm");

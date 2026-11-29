@@ -185,6 +185,9 @@ const AssistantPage: React.FC = () => {
       feeds: new Map(
         (stock.data ?? []).filter((i) => i.kind === 'FEED').map((i) => [i.itemId, i.name] as const),
       ),
+      feedUnits: new Map(
+        (stock.data ?? []).filter((i) => i.kind === 'FEED').map((i) => [i.itemId, i.unit] as const),
+      ),
     }),
     [herd.data, overview.data, workers.data, stock.data, tr],
   );
@@ -286,7 +289,9 @@ const AssistantPage: React.FC = () => {
       : undefined;
 
   const cow = herd.data?.cattle[0]?.code ?? 'SC-26001';
-  const barn = overview.data?.barns[0]?.name ?? tr`chuồng A`;
+  const availableBarn = overview.data?.barns[0]?.name;
+  const barn = availableBarn ?? tr`chuồng A`;
+  const feedName = stock.data?.find((item) => item.kind === 'FEED' && item.unit === 'kg')?.name;
   const person = people[0];
   const next = dayFrom(1);
   const today = dayFrom(0);
@@ -330,6 +335,14 @@ const AssistantPage: React.FC = () => {
       tone: '#7c3aed',
     },
   ];
+  if (availableBarn && feedName) {
+    plan.push({
+      mode: 'act',
+      text: tr`Lên lịch cho ${availableBarn} ăn 2,5 kg ${feedName} một lần lúc 08:00 ngày ${next.vi}, trong 30 phút`,
+      icon: CalendarClock,
+      tone: '#0369a1',
+    });
+  }
   const act = owner ? plan.filter((c, i, all) => all.indexOf(c) === i) : record;
   const suggestions = [...ask, ...act];
   const pick = (s: Suggestion) => {

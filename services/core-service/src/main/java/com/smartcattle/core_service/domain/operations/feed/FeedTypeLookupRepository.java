@@ -26,13 +26,13 @@ public class FeedTypeLookupRepository implements FeedTypeLookup {
             return List.of();
         }
         return jdbc.query("""
-                SELECT id, name FROM feed_types
+                SELECT id, name, unit FROM feed_types
                 WHERE farm_id=? AND status='ACTIVE'
-                  AND length(btrim(name)) >= 2
-                  AND position(lower(btrim(name)) in lower(?)) > 0
+                  AND (position(id::text in lower(?)) > 0
+                    OR (length(btrim(name)) >= 2 AND position(lower(btrim(name)) in lower(?)) > 0))
                 ORDER BY length(btrim(name)) DESC, id
                 LIMIT 51
-                """, (row, number) -> new Candidate(row.getObject("id", UUID.class), row.getString("name")),
-                farmId, evidence);
+                """, (row, number) -> new Candidate(row.getObject("id", UUID.class), row.getString("name"),
+                        row.getString("unit")), farmId, evidence, evidence);
     }
 }

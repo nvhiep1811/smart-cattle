@@ -1,13 +1,16 @@
 package com.smartcattle.core_service.domain.agent.dialogue;
 
 import com.smartcattle.core_service.domain.agent.planning.AgentActionDraftChoice;
+import com.smartcattle.core_service.domain.agent.planning.AgentActionDraftChoice.MissingField;
 
 import com.smartcattle.core_service.domain.business_tool.api.CattleActionPayloads;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
+import com.smartcattle.core_service.domain.catalog.api.CatalogLookup.NamedCandidate;
 import com.smartcattle.core_service.domain.operations.care.CareDtos.Priority;
+import com.smartcattle.core_service.domain.operations.api.FeedTypeLookup;
 import com.smartcattle.core_service.domain.operations.shared.OperationsClock;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -92,10 +95,12 @@ public class AgentDraftSourcePolicy {
     private static final Pattern TIME_TEXT = Pattern.compile("(?<![0-9])[0-9]{2}:[0-9]{2}(?![0-9])");
     private static final Pattern NUMBER_TEXT = Pattern.compile("(?<![A-Za-z0-9])\\d+(?:[.,]\\d+)?(?![A-Za-z0-9])");
     private static final Pattern WEIGHT_KG = Pattern.compile("(?iu)(?<![\\p{L}\\p{N}.,+\\-−])([+-]?[0-9]+(?:[.,][0-9]+)?)\\s*kg(?![\\p{L}\\p{N}])");
-    private static final Pattern DURATION_TEXT = Pattern.compile("(?iu)(?<![\\p{L}\\p{N}.,])([0-9]{1,4})\\s*(?:phút|minutes?|mins?)(?![\\p{L}\\p{N}])");
+    private static final Pattern DURATION_TEXT = Pattern.compile("(?iu)(?<![\\p{L}\\p{N}.,])([0-9]{1,4})\\s*[-‑]?\\s*(?:phút|minutes?|mins?)(?![\\p{L}\\p{N}])");
+    private static final Pattern FEED_AMOUNT = Pattern.compile("(?<![\\p{L}\\p{N}.,+\\-−])([+\\-−]?\\d+(?:[.,]\\d+)?)(?![\\d.,])");
     private static final Pattern FEEDING_INTENT = Pattern.compile("cho ăn|\\bfeed(?:ing)?\\b",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
-    private static final Pattern ONCE_INTENT = Pattern.compile("một lần|1 lần|\\bonce\\b",
+    private static final Pattern ONCE_INTENT = Pattern.compile(
+            "một lần|1 lần|\\bonce\\b|\\bone\\h+(?:\\d{1,4}\\h*[-‑]\\h*minute\\h+)?feeding\\b",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern DAILY_INTENT = Pattern.compile("hằng ngày|hàng ngày|mỗi ngày|\\bdaily\\b",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
@@ -253,7 +258,7 @@ public class AgentDraftSourcePolicy {
     }
 
     private ValidatedTypedDraft validateFeeding(String userText, AgentActionDraftChoice.ProposeTyped choice, AgentDraftContext context) {
-        if (UNSAFE_WORK_ACTION.matcher(userText).find() || !FEEDING_INTENT.matcher(userText).find()) throw unsupported();
+        if (UNSAFE_WORK_ACTION.matcher(userText).find()) throw unsupported();
         if (!context.owner()) throw new AppException(ErrorCode.FORBIDDEN, "Owner role required");
         JsonNode candidate = choice.candidate();
         resolveGroundedDuration(context, typedDuration(candidate));
@@ -273,8 +278,13 @@ public class AgentDraftSourcePolicy {
         try {
             Set<UUID> requested = new HashSet<>();
             String scope = barn == null ? batch : barn;
+            var namedTargets = barn == null ? context.batchCandidates() : context.barnCandidates();
+            if (!FEEDING_INTENT.matcher(userText).find()
+                    && namedTargets.stream().noneMatch(target -> target.id().toString().equals(scope)
+                    && hasNaturalFeedingIntent(userText, target.name()))) throw unsupported();
             if (!context.supportsEntityUuid(scope) || !context.supportsEntityUuid(feed)
                     || assignee != null && !context.supportsEntityUuid(assignee)) throw invalid();
+            FeedingEvidence feeding = feedingEvidence(context, barn, batch, feed);
             requested.add(UUID.fromString(scope));
             requested.add(UUID.fromString(feed));
             if (assignee != null) requested.add(UUID.fromString(assignee));
@@ -287,9 +297,9 @@ public class AgentDraftSourcePolicy {
             boolean daily = "DAILY".equals(frequency);
             if (!once && !daily || once && !start.equals(end)
                     || once && !ONCE_INTENT.matcher(userText).find()
-                    || daily && !DAILY_INTENT.matcher(userText).find()) throw invalid();
+                    || daily && !DAILY_INTENT.matcher(userText).find()) throw missing(MissingField.FEEDING_FREQUENCY);
             ResolvedTimeline timeline = context.resolveTemporalTimeline();
-            if (timeline.ambiguousOrContradictory()) throw invalid();
+            if (timeline.ambiguousOrContradictory()) throw missing(MissingField.SCHEDULED_AT);
             List<LocalDateTime> timestampEvidence = timeline.resolvedDateTimes();
             if (timestampEvidence.size() != 1 || !timestampEvidence.getFirst().equals(start.atTime(time))) throw invalid();
             Set<LocalDate> dateEvidence = timeline.distinctDates();
@@ -298,12 +308,74 @@ public class AgentDraftSourcePolicy {
                     || !dateEvidence.contains(end) || (daily && start.equals(end) && timeline.dates().size() != 2)) throw invalid();
             BigDecimal quantity = quantityNode.decimalValue();
             if (quantity.signum() <= 0 || quantity.precision() > 12) throw invalid();
-            if (resolveGroundedDecimal(context, NUMBER_TEXT, true, true, once, true).compareTo(quantity) != 0) throw invalid();
+            validateFeedingQuantity(context, feeding, quantity, true, once);
             return new ValidatedTypedDraft(choice.toolName(), candidate.deepCopy());
         } catch (DateTimeException | IllegalArgumentException exception) {
             throw invalid();
         }
     }
+
+    private static boolean hasNaturalFeedingIntent(String evidence, String name) {
+        return Pattern.compile("(?iu)\\bcho\\h+" + Pattern.quote(name)
+                + "\\h+ăn(?![\\p{L}\\p{N}])").matcher(evidence).find();
+    }
+
+    private FeedingEvidence feedingEvidence(AgentDraftContext context, String barn, String batch, String feedId) {
+        // The legacy pure validator has no farm catalog; the runtime draft path always captures a farm context.
+        if (context.farmId() == null) return null;
+        String evidence = context.combinedEvidenceText();
+        String targetId = barn == null ? batch : barn;
+        List<NamedCandidate> targets = barn == null ? context.batchCandidates() : context.barnCandidates();
+        List<NamedCandidate> named = targets.stream().filter(t -> namePattern(t.name()).matcher(evidence).find()).toList();
+        boolean explicitTarget = extractUuids(evidence).contains(UUID.fromString(targetId));
+        if (!explicitTarget && (named.size() != 1 || !named.getFirst().id().toString().equals(targetId))) {
+            throw missing(MissingField.FEEDING_TARGET);
+        }
+        List<FeedTypeLookup.Candidate> feedMatches = context.feedCandidates().stream()
+                .filter(t -> namePattern(t.name()).matcher(evidence).find()).toList();
+        boolean explicitFeed = extractUuids(evidence).contains(UUID.fromString(feedId));
+        var feed = context.feedCandidates().stream().filter(t -> t.id().toString().equals(feedId)).findFirst()
+                .orElseThrow(() -> missing(MissingField.FEED_TYPE));
+        if (!explicitFeed && (feedMatches.size() != 1 || !feedMatches.getFirst().id().equals(feed.id()))) {
+            throw missing(MissingField.FEED_TYPE);
+        }
+        if (feed.unit() == null || feed.unit().isBlank()) throw missing(MissingField.FEED_QUANTITY_UNIT);
+        return new FeedingEvidence(explicitTarget ? null : named.getFirst().name(), feed.name(), feed.unit().trim());
+    }
+
+    private void validateFeedingQuantity(AgentDraftContext context, FeedingEvidence feeding, BigDecimal quantity,
+                                         boolean stripDuration, boolean stripOnce) {
+        if (feeding == null) {
+            if (resolveGroundedDecimal(context, NUMBER_TEXT, true, stripDuration, stripOnce, true)
+                    .compareTo(quantity) != 0) throw invalid();
+            return;
+        }
+        Pattern unit = Pattern.compile("(?iu)\\h*" + Pattern.quote(feeding.unit()) + "(?![\\p{L}\\p{N}_/])");
+        BigDecimal resolved = null;
+        for (TurnEntry turn : context.timelineTurns()) {
+            String raw = turn.text();
+            if (raw == null || raw.isBlank()) continue;
+            String amounts = namePattern(feeding.feedName()).matcher(raw).replaceAll(" ");
+            if (feeding.targetName() != null) amounts = namePattern(feeding.targetName()).matcher(amounts).replaceAll(" ");
+            amounts = stripNumericNoise(amounts, turn.anchorAt(), stripDuration, stripOnce);
+            Matcher number = FEED_AMOUNT.matcher(amounts);
+            if (!number.find()) continue;
+            if (!unit.matcher(amounts).region(number.end(), amounts.length()).lookingAt()) {
+                throw missing(MissingField.FEED_QUANTITY_UNIT);
+            }
+            BigDecimal found = new BigDecimal(number.group(1).replace(',', '.').replace('−', '-'));
+            if (number.find() || found.signum() <= 0 || resolved != null && resolved.compareTo(found) != 0
+                    && !AgentDraftContext.hasCorrectionCue(raw)) throw missing(MissingField.FEED_QUANTITY_UNIT);
+            resolved = found;
+        }
+        if (resolved == null || resolved.compareTo(quantity) != 0) throw missing(MissingField.FEED_QUANTITY_UNIT);
+    }
+
+    private static Pattern namePattern(String label) {
+        return Pattern.compile("(?iu)(?<![\\p{L}\\p{N}_])" + Pattern.quote(label.trim()) + "(?![\\p{L}\\p{N}_])");
+    }
+
+    private record FeedingEvidence(String targetName, String feedName, String unit) { }
 
     private ValidatedTypedDraft validateVaccination(String userText, AgentActionDraftChoice.ProposeTyped choice, AgentDraftContext context) {
         if (UNSAFE_WORK_ACTION.matcher(userText).find() || !VACCINATION_INTENT.matcher(userText).find()) throw unsupported();
@@ -647,6 +719,7 @@ public class AgentDraftSourcePolicy {
             }
             if (schedule != null && (!context.supportsEntityUuid(schedule)
                     || !requested.add(UUID.fromString(schedule)))) throw invalid();
+            FeedingEvidence feeding = feedingEvidence(context, barn, batch, feed);
             verifyGroundedEntityIds(context, requested);
             LocalDateTime fedAt = LocalDateTime.parse(fedText);
             LocalDateTime occurrenceAt = occurrenceText == null ? null : LocalDateTime.parse(occurrenceText);
@@ -658,7 +731,7 @@ public class AgentDraftSourcePolicy {
                     || fedAt.isAfter(context.anchorNow()) || occurrenceAt != null && occurrenceAt.isAfter(fedAt)) throw invalid();
             BigDecimal quantity = quantityNode.decimalValue();
             if (quantity.signum() <= 0 || quantity.precision() > 12) throw invalid();
-            if (resolveGroundedDecimal(context, NUMBER_TEXT, true, false, false, true).compareTo(quantity) != 0) throw invalid();
+            validateFeedingQuantity(context, feeding, quantity, false, false);
             return new ValidatedTypedDraft(choice.toolName(), candidate.deepCopy());
         } catch (DateTimeException | IllegalArgumentException exception) {
             throw invalid();
@@ -875,6 +948,10 @@ public class AgentDraftSourcePolicy {
         return new Rejected(Kind.CLARIFICATION);
     }
 
+    private static Rejected missing(MissingField field) {
+        return new Rejected(Kind.CLARIFICATION, field);
+    }
+
     private static Rejected unsupported() {
         return new Rejected(Kind.UNSUPPORTED);
     }
@@ -883,13 +960,20 @@ public class AgentDraftSourcePolicy {
 
     public static final class Rejected extends AppException {
         private final Kind kind;
+        private final MissingField missingField;
 
         Rejected(Kind kind) {
+            this(kind, null);
+        }
+
+        private Rejected(Kind kind, MissingField missingField) {
             super(ErrorCode.INVALID_INPUT, "Cannot safely draft this action");
             this.kind = kind;
+            this.missingField = missingField;
         }
 
         public Kind kind() { return kind; }
+        MissingField missingField() { return missingField; }
     }
 
     public record ValidatedDraft(String cattleCode, String taskContent,

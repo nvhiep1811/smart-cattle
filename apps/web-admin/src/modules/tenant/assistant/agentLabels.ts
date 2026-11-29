@@ -1,3 +1,4 @@
+import { i18n } from '@lingui/core';
 import { t as tr } from '@lingui/core/macro';
 import type { AgentMessage, AiMode, Proposal } from '@/api/tenant/agent';
 
@@ -8,6 +9,7 @@ export interface Names {
   lots: Map<string, string>;
   people: Map<string, string>;
   feeds: Map<string, string>;
+  feedUnits: Map<string, string>;
 }
 
 /** What each read tool looked up, as the line above its answer. */
@@ -297,10 +299,21 @@ export const proposalRows = (p: Proposal, names: Names): Row[] => {
   add(tr`Vắc-xin`, str(c.vaccineName));
   add(tr`Phòng bệnh`, str(c.preventedDisease));
   add(tr`Liều`, str(c.plannedDosage) ?? str(c.dosage));
-  if (str(c.feedTypeId))
-    add(tr`Thức ăn`, names.feeds.get(c.feedTypeId as string) ?? tr`Thức ăn trong kho`);
-  if (typeof c.plannedQuantity === 'number') add(tr`Mỗi lần`, `${c.plannedQuantity} kg`);
-  if (typeof c.actualQuantity === 'number') add(tr`Đã cho`, `${c.actualQuantity} kg`);
+  const feedId = str(c.feedTypeId);
+  if (feedId) add(tr`Thức ăn`, names.feeds.get(feedId) ?? tr`Thức ăn trong kho`);
+  const amount = typeof c.plannedQuantity === 'number' ? c.plannedQuantity : c.actualQuantity;
+  if (typeof amount === 'number') {
+    add(
+      typeof c.plannedQuantity === 'number' ? tr`Mỗi lần` : tr`Đã cho`,
+      amount.toLocaleString(i18n.locale, { maximumFractionDigits: 20 }),
+    );
+    add(
+      tr`Đơn vị hiện tại`,
+      (feedId && names.feedUnits.get(feedId)) || tr`Chưa xác minh được đơn vị`,
+    );
+  }
+  if (c.frequency === 'ONCE') add(tr`Tần suất`, tr`Một lần`);
+  if (c.frequency === 'DAILY') add(tr`Tần suất`, tr`Hằng ngày`);
   if (typeof c.weightKg === 'number') add(tr`Cân nặng`, `${c.weightKg} kg`);
   add(tr`Kết quả`, str(c.result));
   add(tr`Lý do`, str(c.reason));
