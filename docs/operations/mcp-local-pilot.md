@@ -29,7 +29,9 @@ same class exercises code exchange, discovery and an authorized farm read.
    for the demo server. Allowlist one demo farm, use an active member of that farm,
    and bind the OAuth issuer to exactly `https://mcp-dev.smartcattle.id.vn/api/v1`.
    The MCP resource is the issuer plus `/mcp`, not the bare hostname.
-2. Use the dedicated Nginx MCP vhost as the starting point. Forward only
+2. Use the Nginx TLS example as a starting point, not as the public pilot
+   allowlist. It also includes BYOK and generic approvals that must stay
+   closed. Forward only
    `/api/v1/mcp`, the MCP login/consent/logout/connections endpoints,
    `/api/v1/oauth2/authorize`, `/api/v1/oauth2/token`, `/api/v1/oauth2/jwks`, and the
    two discovery documents (including their root RFC aliases). Omit BYOK,
@@ -62,6 +64,100 @@ registration for `mcp.read mcp.assignees.read` and consent as the demo farm Owne
 Verify the old read connection still cannot discover or call `work_assignee_list`,
 and the new connection returns only the demo member's ID and display name.
 If the client cannot opt in, leave the lookup unavailable in that client.
+
+## Antigravity CLI read-only pilot
+
+Use the installed Google Antigravity CLI for the Google client trial. This is
+not a test of Gemini Apps web. Google's [Gemini Apps custom-app requirements](https://support.google.com/gemini/answer/17209137)
+and [Gemini CLI transition notice](https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/)
+describe the distinction.
+
+On the disposable server register `antigravity-smartcattle-pilot` as a public
+PKCE client with only `mcp.read` and the exact callback
+`https://antigravity.google/oauth-callback`. Leave proposals, Apps, sessions,
+and refresh off. Verify the protected-resource metadata advertises only
+`mcp.read`. Use [Antigravity's workspace configuration](https://antigravity.google/docs/mcp#global-and-workspace-server-configs),
+not the global file:
+
+```json
+{
+  "mcpServers": {
+    "smartcattle-antigravity-demo": {
+      "serverUrl": "https://mcp-dev.smartcattle.id.vn/api/v1/mcp",
+      "oauth": { "clientId": "antigravity-smartcattle-pilot" },
+      "enabledTools": ["barn_list"]
+    }
+  }
+}
+```
+
+From the demo workspace, launch `agy`, open `/mcp` and authenticate this
+server. The user signs in directly, selects the demo farm, and consents to read
+access. Select a Gemini model using [the CLI model picker](https://antigravity.google/docs/models)
+and record its label. Ask “Trang trại demo có những chuồng nào?” Record whether Core sees a
+successful read for this exact client, whether the answer matches the fixture,
+and whether a fresh read is denied after revocation. Do not save tokens,
+authorization URLs, credentials, or data from other farms. Stop the pilot
+tunnel after the check.
+
+### One representative proposal in Antigravity
+
+Run this separately from the read-only rehearsal, with the demo Owner and
+disposable data only. Use the [operator runbook](ai-gateway-mcp-runbook.md) for
+the proposal gates.
+
+1. Preflight on the disposable server: enable both
+   `app.mcp.proposals.write-enabled` and `app.mcp.proposals.approval-enabled`.
+   Set `app.mcp.proposals.approval-base-url` to the pilot HTTPS origin plus
+   `/api/v1/approvals/mcp`. In the public ingress, add only GET of
+   `/api/v1/approvals/mcp/{id}` and POST to its `/approve` and `/reject` routes.
+   Keep the MCP browser login/session and CSRF checks. Verify TLS, the anonymous
+   MCP 401, and that ordinary REST, BYOK, actuator and generic approval paths
+   still return 404. Do not publish the example vhost unchanged.
+2. Register `antigravity-smartcattle-write-pilot` as a separate public PKCE
+   client with the exact Antigravity callback, only `mcp.read mcp.propose`, and
+   refresh off. Require fresh consent for both scopes. In a separate workspace,
+   restrict `enabledTools` to `barn_list`, `feed_type_list`,
+   `feeding_schedule_propose_create`, `proposal_get_status` and
+   `feeding_schedule_get`. This limit is client-side, not a server-side grant.
+   Confirm the proposal tool is discoverable for the new connection and absent
+   for the read-only connection. If the CLI cannot show the proposal tool with
+   both scopes granted, record the failure before sending any write prompt.
+3. Ask for one future feeding schedule using the fixture barn and feed. Stop
+   at the SmartCattle approval link. Record one pending proposal and zero
+   matching schedules. Verify the barn, feed, quantity, unit, date/time,
+   frequency and duration on the SmartCattle page. Only the human clicks
+   **Approve** there.
+4. Ask to check the existing proposal and read the saved schedule, without
+   creating another. Core must see both status and detail reads; exactly one
+   matching schedule must exist.
+5. Revoke the demo grant, turn off both proposal flags, remove the temporary
+   approval route, then stop the tunnel and disposable stack. A local rehearsal
+   does not prove the live CLI write flow.
+
+## Gemini Apps web: one read-only acceptance
+
+Treat Gemini Apps web as a separate client. Seeing **Custom apps** confirms
+only that the account can see the menu. Antigravity CLI discovery and calls
+do not count as Gemini Apps evidence.
+
+1. Use a disposable server and demo farm. Keep proposal creation, approval,
+   Apps, sessions and refresh off. Check the same ingress and discovery gates
+   as for any read-only client. Do not reuse another client's OAuth registration.
+2. If available on the test account, open [Gemini Apps Developer Mode](https://developers.google.com/connected-apps/mcp/dev-mode/usage).
+   Use the pilot MCP HTTPS endpoint. Check whether the client accepts a
+   pre-registered public PKCE client without a secret; confirm its exact
+   callback before registering it. Google documents Manual Client Registration
+   with an ID and secret; SmartCattle's existing client registration is public
+   PKCE, not Dynamic Client Registration (DCR). If the client requires a secret
+   or DCR, record the point of failure and stop. Do not invent credentials,
+   accept a wildcard redirect, or loosen OAuth to get through this pilot.
+3. If OAuth succeeds with only `mcp.read`, check that `barn_list` appears in
+   **Tool schemas** and no proposal tool appears. Use one prompt to list the
+   barns in the demo farm. Record a pass only if Gemini's **Event Log** and Core
+   both show the fresh `barn_list` call with the expected fixture result.
+4. Revoke the demo grant, disconnect the test app, and stop the tunnel and
+   disposable stack. Record observations without credentials or payloads.
 
 ## Verify R09 renewal with ChatGPT
 
