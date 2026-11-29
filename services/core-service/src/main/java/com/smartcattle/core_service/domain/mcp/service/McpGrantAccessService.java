@@ -8,6 +8,7 @@ import com.smartcattle.core_service.domain.farm.api.MembershipSessionAccess;
 import com.smartcattle.core_service.domain.business_tool.dto.BusinessToolDtos.Context;
 import com.smartcattle.core_service.domain.farm.entity.Farm;
 import com.smartcattle.core_service.domain.farm.entity.FarmMembership;
+import com.smartcattle.core_service.domain.farm.entity.FarmRole;
 import com.smartcattle.core_service.domain.farm.repository.FarmMembershipRepository;
 import com.smartcattle.core_service.domain.mcp.dto.McpGrantDtos;
 import com.smartcattle.core_service.domain.mcp.dto.McpGrantDtos.Authorized;
@@ -20,6 +21,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+
+import static com.smartcattle.core_service.domain.business_tool.dto.BusinessToolDtos.MCP_ASSIGNEES_READ_SCOPE;
 
 /** Current-rights gate, NOT a token decoder or a replacement for domain authorization at dispatch/commit. */
 @Service
@@ -61,5 +64,15 @@ public class McpGrantAccessService {
         sessions.require(grant.farmId(), origin);
         return new Authorized(user, new Context(user.getId(), grant.farmId(), grant.clientId(), token.scopes()), grant.expiresAt(), origin);
     }
+
+    @Transactional(readOnly = true)
+    public void requireRefreshable(VerifiedToken token) {
+        var authorized = authorize(token);
+        if (token.scopes().contains(MCP_ASSIGNEES_READ_SCOPE)
+                && memberships.findByFarmIdAndUserId(authorized.context().farmId(), token.subject())
+                        .filter(membership -> membership.getFarmRole() == FarmRole.FARM_OWNER).isEmpty())
+            throw denied(ErrorCode.FORBIDDEN);
+    }
+
     private AppException denied(ErrorCode code) { return new AppException(code); }
 }

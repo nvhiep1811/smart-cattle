@@ -9,6 +9,8 @@ Status: backend technical implementation and final related verification passed, 
 | Explicit multi-provider routing | `app.ai.gateway.enabled` / `AI_GATEWAY_ENABLED` | A default platform Gemini route uses the same Gateway/Spring AI engine; missing platform key returns unavailable before dispatch. BYOK/Hybrid still require explicit routing. |
 | Ordered provider fallback | `app.ai.gateway.failover-enabled` / `AI_GATEWAY_FAILOVER_ENABLED` | Only the primary route is attempted. |
 | OAuth + MCP transport | `app.mcp.enabled` | No native OAuth/MCP beans are registered. Ordinary application APIs remain separate. |
+| MCP refresh | `app.mcp.oauth.clients[].refresh-enabled` (default false) | The client cannot obtain or rotate refresh tokens; access-only OAuth remains available. |
+| MCP refresh discovery | `app.mcp.oauth.advertise-offline-access-in-resource-metadata` (default false) | The protected-resource metadata omits the optional `offline_access` hint. The authorization-server and token policies are unchanged. |
 | MCP proposal creation | `app.mcp.proposals.write-enabled` | Mutation tools must not be available; no domain write is performed through MCP. |
 | Human approval | `app.mcp.proposals.approval-enabled` | Human proposal decisions are unavailable. Enabling this does not grant a client an approval tool. |
 | Additional private Core TLS connector | `app.mcp.tls.enabled` | Existing REST connector is unchanged; MCP still requires trusted HTTPS. |
@@ -55,13 +57,30 @@ Templates: `infrastructure/mcp/mcp-operator.yaml.example`, `infrastructure/nginx
 
 Core's connections page allows a signed-in user to revoke their own grant with CSRF-protected POST. GET does not revoke or approve. Revocation must deny the next MCP request; reauthorization must not resurrect an old proposal's original revoked grant.
 
+Refresh requires fresh `offline_access` consent for an opted-in client. It
+keeps the original farm, client, resource, business scopes and grant deadline
+(24 hours by default). Access tokens are issued for at most five minutes;
+the refresh credential has a one-hour idle timeout. Reuse of a consumed
+credential revokes that grant, even if a connector retried after a lost
+response. Reconnect instead of replaying it. For an incident, turn off the
+client's opt-in and explicitly revoke affected grants before re-enabling it
+if those families must stay unusable.
+
+The optional protected-resource discovery hint is shared across the MCP
+endpoint. Enable it only on a client set whose members all opt in to refresh;
+Core rejects an incompatible configuration at startup. It does not change
+the resource challenge, granted business scopes, consent or tool authorization.
+
 For an operator incident, remove the affected client's registration/farm admission, revoke affected grants or disable MCP in the reviewed release process. Preserve audit/history. Do not paste bearer tokens, codes, cookies, signing keys or tool results into logs or tickets.
 
 ## Signing-key rotation
 
-The current configuration accepts one signing key/key ID. It does not provide an overlapping multi-key rotation window. Provision a replacement protected key, schedule the restart and expect outstanding tokens to fail validation/re-authorize. Record only key IDs and timing. Do not claim transparent rotation or use the application's JWT key for MCP.
+The current configuration accepts one signing key/key ID. It does not provide an overlapping multi-key rotation window. Provision a replacement protected key and schedule the restart; outstanding access tokens signed by the previous key will fail validation. A still-eligible refresh credential is independent of the signing key and can obtain a new access token. For a compromise, explicitly revoke affected grants if renewal must also stop. Record only key IDs and timing; never use the application's JWT key for MCP.
 
 Native authorization rows expired for more than 24 hours are removed in bounded batches; durable grants and business audit are retained. This retention is not a key-compromise remediation procedure.
+Refresh credentials are persisted only as digests. Consumed digests remain
+detectable through the original grant deadline, independent of native
+authorization-row retention, and are then removed in bounded batches.
 
 ## Multiple Core replicas
 

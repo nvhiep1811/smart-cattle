@@ -73,7 +73,14 @@ public class McpOAuthBoundaryFilter extends OncePerRequestFilter {
             }
             FormRequest bounded;
             try { bounded = new FormRequest(request, content); }
-            catch (IllegalArgumentException malformed) { response.setStatus(400); return; }
+            catch (IllegalArgumentException malformed) {
+                response.setStatus(400);
+                if (path.equals("/oauth2/token")) {
+                    response.setContentType("application/json");
+                    response.getWriter().write("{\"error\":\"invalid_request\"}");
+                }
+                return;
+            }
             chain.doFilter(bounded, response);
         } else chain.doFilter(request, response);
     }

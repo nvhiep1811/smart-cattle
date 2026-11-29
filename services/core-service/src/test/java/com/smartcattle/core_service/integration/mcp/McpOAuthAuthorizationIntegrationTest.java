@@ -34,9 +34,11 @@ import org.springframework.security.oauth2.server.authorization.client.Registere
 import tools.jackson.databind.JsonNode;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.convention.TestBean;
 import org.springframework.web.util.UriComponentsBuilder;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -49,6 +51,10 @@ import java.util.UUID;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.time.Instant;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.Map;
 import java.util.List;
 import java.util.Locale;
@@ -74,19 +80,31 @@ class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabas
     private static final String ISSUER = "https://core.example.test/api/v1";
     private static final String RESOURCE = ISSUER + "/mcp";
     private static final String CLIENT = "fixture-public-client";
+    private static final String REFRESH_CLIENT = "fixture-refresh-client";
+    private static final String OTHER_REFRESH_CLIENT = "fixture-other-refresh-client";
     private static final String REDIRECT = "https://client.example.test/callback";
     private static final String LOOPBACK_REDIRECT = "http://127.0.0.1:6276/oauth/callback";
     private static final String VERIFIER = "fixture-verifier-long-enough-0123456789abcdef0123456789";
     private static final UUID ALLOWED_FARM = UUID.randomUUID();
     private static final UUID SECOND_FARM = UUID.randomUUID();
     private static final UUID ASSIGNEE_FARM = UUID.randomUUID();
+    private static final UUID REFRESH_ROLE_FARM = UUID.randomUUID();
     private static Path keyFile;
+    private static final OffsetClock MCP_CLOCK = new OffsetClock();
+    @TestBean(name = "mcpUtcClock", methodName = "mcpTestClock") Clock mcpClock;
     @Autowired McpTokenCodec codec;
     @Autowired McpGrantAccessService grants;
     @Autowired OAuth2AuthorizationService authorizations;
     @Autowired ApplicationContext application;
     @Autowired StringRedisTemplate redis;
     @Autowired RegisteredClientRepository registeredClients;
+    static Clock mcpTestClock() { return MCP_CLOCK; }
+    private static final class OffsetClock extends Clock {
+        private volatile Duration offset = Duration.ZERO;
+        @Override public ZoneId getZone() { return ZoneOffset.UTC; }
+        @Override public Clock withZone(ZoneId zone) { return Clock.offset(Clock.system(zone), offset); }
+        @Override public Instant instant() { return Instant.now().plus(offset); }
+    }
     @DynamicPropertySource static void configuration(DynamicPropertyRegistry properties) throws Exception {
         SCHEMA.bind(properties);
         var generator = KeyPairGenerator.getInstance("RSA"); generator.initialize(2048);
@@ -94,7 +112,7 @@ class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabas
         Files.writeString(keyFile, "-----BEGIN PRIVATE KEY-----\n" + Base64.getEncoder()
                 .encodeToString(generator.generateKeyPair().getPrivate().getEncoded()) + "\n-----END PRIVATE KEY-----\n");
         properties.add("app.mcp.enabled", () -> "true");
-        properties.add("app.mcp.access.allowed-farms", () -> ALLOWED_FARM + "," + SECOND_FARM + "," + ASSIGNEE_FARM);
+        properties.add("app.mcp.access.allowed-farms", () -> ALLOWED_FARM + "," + SECOND_FARM + "," + ASSIGNEE_FARM + "," + REFRESH_ROLE_FARM);
         properties.add("app.mcp.traffic.user-per-minute", () -> 20);
         properties.add("app.mcp.traffic.farm-per-minute", () -> 500);
         properties.add("app.mcp.traffic.client-per-minute", () -> 1000);
@@ -102,11 +120,24 @@ class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabas
         properties.add("app.mcp.oauth.resource", () -> RESOURCE);
         properties.add("app.mcp.oauth.signing-key-file", () -> keyFile.toString());
         properties.add("app.mcp.oauth.key-id", () -> "fixture-key");
+        properties.add("app.mcp.oauth.advertise-offline-access-in-resource-metadata", () -> true);
         properties.add("app.mcp.oauth.clients[0].id", () -> CLIENT);
         properties.add("app.mcp.oauth.clients[0].name", () -> "Fixture AI client");
         properties.add("app.mcp.oauth.clients[0].redirect-uris[0]", () -> REDIRECT);
         properties.add("app.mcp.oauth.clients[0].redirect-uris[1]", () -> LOOPBACK_REDIRECT);
         properties.add("app.mcp.oauth.clients[0].scopes[0]", () -> "mcp.read");
+        properties.add("app.mcp.oauth.clients[0].refresh-enabled", () -> true);
+        properties.add("app.mcp.oauth.clients[1].id", () -> REFRESH_CLIENT);
+        properties.add("app.mcp.oauth.clients[1].name", () -> "Fixture refresh client");
+        properties.add("app.mcp.oauth.clients[1].redirect-uris[0]", () -> REDIRECT);
+        properties.add("app.mcp.oauth.clients[1].scopes[0]", () -> "mcp.read");
+        properties.add("app.mcp.oauth.clients[1].scopes[1]", () -> "mcp.propose");
+        properties.add("app.mcp.oauth.clients[1].refresh-enabled", () -> true);
+        properties.add("app.mcp.oauth.clients[2].id", () -> OTHER_REFRESH_CLIENT);
+        properties.add("app.mcp.oauth.clients[2].name", () -> "Another refresh client");
+        properties.add("app.mcp.oauth.clients[2].redirect-uris[0]", () -> REDIRECT);
+        properties.add("app.mcp.oauth.clients[2].scopes[0]", () -> "mcp.read");
+        properties.add("app.mcp.oauth.clients[2].refresh-enabled", () -> true);
     }
     @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) throws Exception { SCHEMA.drop(jdbc); if (keyFile != null) Files.deleteIfExists(keyFile); }
     record Browser(MockHttpSession session, CsrfToken csrf) { }
@@ -148,10 +179,13 @@ class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabas
         return consentState(browser, resource, method, redirect, "mcp.read");
     }
     private String consentState(Browser browser, String resource, String method, String redirect, String scopes) throws Exception {
+        return consentState(browser, resource, method, redirect, scopes, CLIENT);
+    }
+    private String consentState(Browser browser, String resource, String method, String redirect, String scopes, String client) throws Exception {
         String challenge = Base64.getUrlEncoder().withoutPadding().encodeToString(MessageDigest.getInstance("SHA-256")
                 .digest(VERIFIER.getBytes(StandardCharsets.US_ASCII)));
         var response = perform(get("/oauth2/authorize").session(browser.session()).queryParam("response_type", "code")
-                .queryParam("client_id", CLIENT).queryParam("redirect_uri", redirect).queryParam("scope", scopes)
+                .queryParam("client_id", client).queryParam("redirect_uri", redirect).queryParam("scope", scopes)
                 .queryParam("state", "fixture-client-state").queryParam("resource", resource)
                 .queryParam("code_challenge", challenge).queryParam("code_challenge_method", method)).andReturn().getResponse();
         String location = response.getHeader("Location");
@@ -174,6 +208,271 @@ class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabas
                 .param("code", code).param("code_verifier", VERIFIER).param("resource", resource))
                 .andExpect(status().is(expected)).andReturn().getResponse();
         return json.readTree(response.getContentAsString()).path("access_token").asString();
+    }
+    private JsonNode exchangeRefreshClient(Browser browser, String scopes) throws Exception {
+        var response = perform(redeemRefreshClientCode(approveRefreshClient(browser, scopes)))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store")).andReturn().getResponse();
+        return json.readTree(response.getContentAsString());
+    }
+
+    private String approveRefreshClient(Browser browser, String scopes) throws Exception {
+        return approveRefreshClient(browser, scopes, ALLOWED_FARM);
+    }
+
+    private String approveRefreshClient(Browser browser, String scopes, UUID farm) throws Exception {
+        String state = consentState(browser, RESOURCE, "S256", REDIRECT, scopes, REFRESH_CLIENT);
+        var page = perform(get("/mcp/consent").session(browser.session()).queryParam("state", state)
+                .queryParam("client_id", REFRESH_CLIENT).header("Accept-Language", "en"))
+                .andExpect(status().isOk());
+        if (scopes.contains("offline_access"))
+            page.andExpect(content().string(containsString("Keep this connection active without signing in again")));
+        var approval = perform(post("/mcp/consent").session(browser.session())
+                .param(browser.csrf().getParameterName(), browser.csrf().getToken()).param("state", state).param("client_id", REFRESH_CLIENT)
+                .param("farmId", farm.toString()).param("decision", "approve"))
+                .andExpect(status().is3xxRedirection()).andReturn().getResponse();
+        return query(approval.getHeader("Location"), "code");
+    }
+
+    private MockHttpServletRequestBuilder redeemRefreshClientCode(String code) {
+        return post("/oauth2/token").contentType("application/x-www-form-urlencoded")
+                .param("grant_type", "authorization_code").param("client_id", REFRESH_CLIENT).param("redirect_uri", REDIRECT)
+                .param("code", code).param("code_verifier", VERIFIER).param("resource", RESOURCE);
+    }
+
+    @Test void consentedRefreshPersistsOnlyADigestAndDoesNotExtendTheAccessScopes() throws Exception {
+        membershipInAllowedFarm();
+        var response = exchangeRefreshClient(login(), "mcp.read offline_access");
+        String refresh = response.path("refresh_token").asString();
+        assertThat(refresh).isNotBlank();
+        var binding = codec.decode(response.path("access_token").asString());
+        assertThat(binding.scopes()).containsExactly("mcp.read");
+        assertThat(response.path("scope").asString()).isEqualTo("mcp.read");
+        assertThat(jdbc.queryForObject("SELECT scopes FROM mcp_grants WHERE id=?", String.class, binding.grantId())).isEqualTo("mcp.read");
+        assertThat(jdbc.queryForObject("SELECT token_digest FROM mcp_oauth_refresh_tokens WHERE grant_id=?",
+                byte[].class, binding.grantId())).isEqualTo(MessageDigest.getInstance("SHA-256").digest(refresh.getBytes(StandardCharsets.US_ASCII)));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM oauth2_authorization WHERE refresh_token_value IS NOT NULL",
+                Long.class)).isZero();
+    }
+
+    @Test void refreshEnabledClientDoesNotReceiveARefreshTokenWithoutConsent() throws Exception {
+        membershipInAllowedFarm();
+        assertThat(exchangeRefreshClient(login(), "mcp.read").has("refresh_token")).isFalse();
+    }
+
+    private MockHttpServletRequestBuilder refreshRequest(String token, String client) {
+        return post("/oauth2/token").contentType("application/x-www-form-urlencoded")
+                .param("grant_type", "refresh_token").param("client_id", client).param("refresh_token", token);
+    }
+
+    private JsonNode refresh(String token, String scope) throws Exception {
+        var request = refreshRequest(token, REFRESH_CLIENT);
+        if (scope != null) request.param("scope", scope);
+        var response = perform(request).andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+                .andReturn().getResponse();
+        return json.readTree(response.getContentAsString());
+    }
+
+    @Test void refreshRotatesSecretAndCanNarrowAccessWithoutNarrowingConsentedFamily() throws Exception {
+        membershipInAllowedFarm();
+        var first = exchangeRefreshClient(login(), "mcp.read mcp.propose offline_access");
+        var consent = codec.decode(first.path("access_token").asString());
+        var next = refresh(first.path("refresh_token").asString(), "mcp.read");
+        String replacement = next.path("refresh_token").asString();
+        assertThat(replacement).isNotBlank().isNotEqualTo(first.path("refresh_token").asString());
+        var narrowed = codec.decode(next.path("access_token").asString());
+        assertThat(narrowed.grantId()).isEqualTo(consent.grantId());
+        assertThat(narrowed.scopes()).containsExactly("mcp.read");
+        assertThat(next.path("scope").asString()).isEqualTo("mcp.read");
+        assertThat(rpc(next.path("access_token").asString(), "tools/list", Map.of()).has("result")).isTrue();
+        assertThat(codec.decode(refresh(replacement, null).path("access_token").asString()).scopes())
+                .containsExactlyInAnyOrder("mcp.read", "mcp.propose");
+    }
+
+    @Test void concurrentRefreshRevokesTheGrantAfterOneRotationAndLeavesAnIndependentGrantLive() throws Exception {
+        membershipInAllowedFarm();
+        var browser = login();
+        var first = exchangeRefreshClient(browser, "mcp.read offline_access");
+        var independent = exchangeRefreshClient(browser, "mcp.read offline_access");
+        String secret = first.path("refresh_token").asString();
+        var ready = new CountDownLatch(2);
+        var start = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var futures = IntStream.range(0, 2).mapToObj(attempt -> pool.submit(() -> {
+                ready.countDown();
+                if (!start.await(5, TimeUnit.SECONDS)) throw new IllegalStateException("Refresh start latch timed out");
+                return perform(refreshRequest(secret, REFRESH_CLIENT)).andReturn().getResponse();
+            })).toList();
+            assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+            var left = futures.get(0).get(15, TimeUnit.SECONDS);
+            var right = futures.get(1).get(15, TimeUnit.SECONDS);
+            assertThat(List.of(left.getStatus(), right.getStatus())).containsExactlyInAnyOrder(200, 400);
+            var completed = json.readTree((left.getStatus() == 200 ? left : right).getContentAsString());
+            var rejected = json.readTree((left.getStatus() == 400 ? left : right).getContentAsString());
+            assertThat(rejected.path("error").asString()).isEqualTo("invalid_grant");
+            perform(rpcRequest(completed.path("access_token").asString(), "tools/list", Map.of()))
+                    .andExpect(status().isUnauthorized());
+            perform(refreshRequest(completed.path("refresh_token").asString(), REFRESH_CLIENT))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("invalid_grant"));
+        }
+        assertThat(refresh(independent.path("refresh_token").asString(), null).has("access_token")).isTrue();
+    }
+
+    @Test void refreshRejectsWrongClientResourceOrWiderScopeWithoutConsumingTheSecret() throws Exception {
+        membershipInAllowedFarm();
+        String secret = exchangeRefreshClient(login(), "mcp.read offline_access").path("refresh_token").asString();
+        perform(refreshRequest(secret, CLIENT)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("invalid_grant"));
+        perform(refreshRequest(secret, OTHER_REFRESH_CLIENT)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("invalid_grant"));
+        perform(refreshRequest(secret, REFRESH_CLIENT).param("resource", RESOURCE + "/other")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("invalid_target"));
+        perform(refreshRequest(secret, REFRESH_CLIENT).param("scope", "mcp.read mcp.propose")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("invalid_scope"));
+        perform(post("/oauth2/token").contentType("application/x-www-form-urlencoded")
+                .content("grant_type=refresh_token&client_id=" + REFRESH_CLIENT + "&refresh_token=" + secret + "&refresh_token=" + secret))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("invalid_request"));
+        assertThat(refresh(secret, "mcp.read").has("refresh_token")).isTrue();
+    }
+
+    @Test void replayWithAWiderRequestedScopeStillRevokesOnlyTheBoundGrant() throws Exception {
+        membershipInAllowedFarm();
+        String original = exchangeRefreshClient(login(), "mcp.read offline_access").path("refresh_token").asString();
+        String successor = refresh(original, null).path("refresh_token").asString();
+        perform(refreshRequest(original, OTHER_REFRESH_CLIENT)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("invalid_grant"));
+        String current = refresh(successor, null).path("refresh_token").asString();
+        perform(refreshRequest(original, REFRESH_CLIENT).param("scope", "mcp.read mcp.propose"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("invalid_grant"));
+        perform(refreshRequest(current, REFRESH_CLIENT)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("invalid_grant"));
+    }
+
+    @Test void userRevocationAndMembershipCutoffBlockRefresh() throws Exception {
+        membershipInAllowedFarm();
+        var browser = login();
+        var revoked = exchangeRefreshClient(browser, "mcp.read offline_access");
+        var cutoff = exchangeRefreshClient(browser, "mcp.read offline_access");
+        var binding = codec.decode(revoked.path("access_token").asString());
+        perform(post("/mcp/connections/" + binding.grantId() + "/revoke").session(browser.session())
+                .param(browser.csrf().getParameterName(), browser.csrf().getToken())).andExpect(status().is3xxRedirection());
+        perform(refreshRequest(revoked.path("refresh_token").asString(), REFRESH_CLIENT))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("invalid_grant"));
+        jdbc.update("""
+                UPDATE farm_memberships SET required_after_authentication_generation=(
+                    SELECT authentication_generation FROM mcp_grants WHERE id=?
+                ),version=version+1 WHERE farm_id=? AND user_id=?
+                """, codec.decode(cutoff.path("access_token").asString()).grantId(), ALLOWED_FARM, actor.user());
+        perform(refreshRequest(cutoff.path("refresh_token").asString(), REFRESH_CLIENT))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("invalid_grant"));
+    }
+
+    @Test void refreshRechecksTheCurrentRegisteredScopesAndOwnerRole() throws Exception {
+        jdbc.update("INSERT INTO farms(id,name,status) VALUES (?,?,'ACTIVE')", REFRESH_ROLE_FARM, "OAuth test farm");
+        jdbc.update("INSERT INTO farm_memberships(id,farm_id,user_id,farm_role,status) VALUES (?,?,?,'FARM_OWNER','ACTIVE')",
+                UUID.randomUUID(), REFRESH_ROLE_FARM, actor.user());
+        var original = registeredClients.findByClientId(REFRESH_CLIENT);
+        var withDirectory = RegisteredClient.from(original).scope("mcp.assignees.read").build();
+        try {
+            registeredClients.save(withDirectory);
+            String code = approveRefreshClient(login(), "mcp.read mcp.assignees.read offline_access", REFRESH_ROLE_FARM);
+            var response = perform(redeemRefreshClientCode(code)).andExpect(status().isOk()).andReturn().getResponse();
+            String secret = json.readTree(response.getContentAsString()).path("refresh_token").asString();
+            registeredClients.save(original);
+            perform(refreshRequest(secret, REFRESH_CLIENT).param("scope", "mcp.read")).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error").value("invalid_grant"));
+            registeredClients.save(withDirectory);
+            String replacement = refresh(secret, null).path("refresh_token").asString();
+            jdbc.update("UPDATE farm_memberships SET farm_role='FIELD_WORKER' WHERE farm_id=? AND user_id=?",
+                    REFRESH_ROLE_FARM, actor.user());
+            perform(refreshRequest(replacement, REFRESH_CLIENT)).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error").value("invalid_grant"));
+        } finally {
+            registeredClients.save(original);
+        }
+    }
+
+    @Test void replayEvidenceSurvivesProtocolCleanupAndTheConsumedTokensIdleDeadline() throws Exception {
+        membershipInAllowedFarm();
+        var first = exchangeRefreshClient(login(), "mcp.read offline_access");
+        String original = first.path("refresh_token").asString();
+        String token = first.path("access_token").asString();
+        String protocolId = authorizations.findByToken(token, OAuth2TokenType.ACCESS_TOKEN).getId();
+        try {
+            MCP_CLOCK.offset = Duration.ofMinutes(40);
+            var successor = refresh(original, null);
+            MCP_CLOCK.offset = Duration.ofMinutes(70);
+            jdbc.update("UPDATE oauth2_authorization SET access_token_expires_at=protocol_created_at-interval '2 days' WHERE id=?",
+                    protocolId);
+            application.getBean("mcpOAuthRetention", Runnable.class).run();
+            assertThat(authorizations.findById(protocolId)).isNull();
+            perform(refreshRequest(original, REFRESH_CLIENT)).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error").value("invalid_grant"));
+            perform(refreshRequest(successor.path("refresh_token").asString(), REFRESH_CLIENT)).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error").value("invalid_grant"));
+        } finally {
+            MCP_CLOCK.offset = Duration.ZERO;
+        }
+    }
+
+    @Test void unusedRefreshExpiresAtTheIdleDeadlineAndCleanupWaitsForTheGrantDeadline() throws Exception {
+        membershipInAllowedFarm();
+        var first = exchangeRefreshClient(login(), "mcp.read offline_access");
+        String token = first.path("refresh_token").asString();
+        UUID grant = codec.decode(first.path("access_token").asString()).grantId();
+        try {
+            MCP_CLOCK.offset = Duration.ofHours(1).plusMinutes(1);
+            perform(refreshRequest(token, REFRESH_CLIENT)).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error").value("invalid_grant"));
+            application.getBean("mcpOAuthRetention", Runnable.class).run();
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM mcp_oauth_refresh_tokens WHERE grant_id=?", Long.class, grant))
+                    .isEqualTo(1);
+            MCP_CLOCK.offset = Duration.ofHours(25);
+            application.getBean("mcpOAuthRetention", Runnable.class).run();
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM mcp_oauth_refresh_tokens WHERE grant_id=?", Long.class, grant))
+                    .isZero();
+        } finally {
+            MCP_CLOCK.offset = Duration.ZERO;
+        }
+    }
+
+    @Test void failedSuccessorInsertRollsBackConsumptionAndLeavesTheOriginalUsable() throws Exception {
+        membershipInAllowedFarm();
+        var first = exchangeRefreshClient(login(), "mcp.read offline_access");
+        String original = first.path("refresh_token").asString();
+        UUID grant = codec.decode(first.path("access_token").asString()).grantId();
+        assertRefreshInsertFailure(() -> perform(refreshRequest(original, REFRESH_CLIENT)));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM mcp_oauth_refresh_tokens WHERE grant_id=? AND consumed_at IS NULL",
+                Long.class, grant)).isEqualTo(1);
+        assertThat(refresh(original, null).has("refresh_token")).isTrue();
+    }
+
+    @Test void failedInitialRefreshInsertDoesNotConsumeTheAuthorizationCode() throws Exception {
+        membershipInAllowedFarm();
+        String code = approveRefreshClient(login(), "mcp.read offline_access");
+        assertRefreshInsertFailure(() -> perform(redeemRefreshClientCode(code)));
+        perform(redeemRefreshClientCode(code)).andExpect(status().isOk()).andExpect(jsonPath("$.refresh_token").isString());
+    }
+
+    private void assertRefreshInsertFailure(ThrowingCallable exchange) {
+        jdbc.execute("""
+                CREATE FUNCTION r09_test_reject_successor() RETURNS TRIGGER LANGUAGE plpgsql AS $$
+                BEGIN
+                    RAISE EXCEPTION 'fixture refused refresh credential';
+                END;
+                $$
+                """);
+        jdbc.execute("""
+                CREATE TRIGGER r09_test_reject_successor BEFORE INSERT ON mcp_oauth_refresh_tokens
+                    FOR EACH ROW EXECUTE FUNCTION r09_test_reject_successor()
+                """);
+        try {
+            assertThatThrownBy(exchange).rootCause().hasMessageContaining("fixture refused refresh credential");
+        } finally {
+            jdbc.execute("DROP TRIGGER r09_test_reject_successor ON mcp_oauth_refresh_tokens");
+            jdbc.execute("DROP FUNCTION r09_test_reject_successor()");
+        }
     }
     @Test void codeRequiresHumanFarmConsentThenIssuesOnlyAnMcpBoundTokenAndCannotReplay() throws Exception {
         membershipInAllowedFarm(); var browser = login();
@@ -377,8 +676,9 @@ class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabas
         try {
             registeredClients.save(RegisteredClient.from(original).scope("mcp.propose").scope(extraScope).build());
             perform(get("/.well-known/oauth-protected-resource")).andExpect(status().isOk())
-                    .andExpect(jsonPath("$.scopes_supported.length()").value(1))
-                    .andExpect(jsonPath("$.scopes_supported[0]").value("mcp.read"));
+                    .andExpect(jsonPath("$.scopes_supported.length()").value(2))
+                    .andExpect(jsonPath("$.scopes_supported[0]").value("mcp.read"))
+                    .andExpect(jsonPath("$.scopes_supported[1]").value("offline_access"));
             String state = consentState(browser, RESOURCE, "S256", REDIRECT, "mcp.read mcp.propose " + extraScope);
             perform(get("/mcp/consent").session(browser.session()).queryParam("state", state).queryParam("client_id", CLIENT)
                     .header("Accept-Language", "en")).andExpect(status().isOk())
@@ -524,14 +824,19 @@ class McpOAuthAuthorizationIntegrationTest extends AiMeteredAgentHttpTestDatabas
         var metadata = perform(get("/.well-known/oauth-protected-resource")).andExpect(status().isOk()).andReturn().getResponse();
         assertThat(json.readTree(metadata.getContentAsString()).path("resource").asString()).isEqualTo(RESOURCE);
     }
-    @Test void discoveryAdmitsOnlyTheImplementedPublicCodeFlowAndOneResourceMetadataParameter() throws Exception {
+    @Test void optedInResourceDiscoveryAnnouncesRenewalWithoutRequiringOfflineAccessInTheChallenge() throws Exception {
         perform(get("/.well-known/oauth-authorization-server")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.token_endpoint_auth_methods_supported.length()").value(1))
                 .andExpect(jsonPath("$.token_endpoint_auth_methods_supported[0]").value("none"))
-                .andExpect(jsonPath("$.grant_types_supported.length()").value(1))
+                .andExpect(jsonPath("$.grant_types_supported.length()").value(2))
                 .andExpect(jsonPath("$.grant_types_supported[0]").value("authorization_code"))
+                .andExpect(jsonPath("$.grant_types_supported[1]").value("refresh_token"))
+                .andExpect(jsonPath("$.scopes_supported", org.hamcrest.Matchers.hasItems("mcp.read", "offline_access")))
                 .andExpect(jsonPath("$.tls_client_certificate_bound_access_tokens").value(false));
         perform(get("/.well-known/oauth-protected-resource")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.scopes_supported.length()").value(2))
+                .andExpect(jsonPath("$.scopes_supported[0]").value("mcp.read"))
+                .andExpect(jsonPath("$.scopes_supported[1]").value("offline_access"))
                 .andExpect(jsonPath("$.tls_client_certificate_bound_access_tokens").value(false));
         perform(rpcRequest(null, "tools/list", Map.of())).andExpect(status().isUnauthorized())
                 .andExpect(header().stringValues("WWW-Authenticate",

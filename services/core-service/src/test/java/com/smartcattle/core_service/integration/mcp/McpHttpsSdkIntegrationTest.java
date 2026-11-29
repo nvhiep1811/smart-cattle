@@ -132,6 +132,20 @@ class McpHttpsSdkIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         String value = UriComponentsBuilder.fromUriString(location).build().getQueryParams().getFirst(name);
         return URLDecoder.decode(value, StandardCharsets.UTF_8);
     }
+    @Test void defaultOffDoesNotAdvertiseRefreshAndReturnsAProtocolErrorInsteadOfBrowserLogin() throws Exception {
+        var http = browserFixture.browser(trust, null);
+        var discovery = get(http, issuer() + "/.well-known/oauth-authorization-server");
+        assertThat(discovery.statusCode()).isEqualTo(200);
+        assertThat(discovery.body()).doesNotContain("offline_access", "refresh_token");
+        var resource = get(http, issuer() + "/.well-known/oauth-protected-resource");
+        assertThat(resource.statusCode()).isEqualTo(200);
+        assertThat(resource.body()).doesNotContain("offline_access");
+        var rejected = form(http, "/oauth2/token",
+                Map.of("grant_type", "refresh_token", "client_id", CLIENT, "refresh_token", "A".repeat(43)));
+        assertThat(rejected.statusCode()).isEqualTo(400);
+        assertThat(rejected.headers().firstValue("location")).isEmpty();
+        assertThat(json.readTree(rejected.body()).path("error").asString()).isEqualTo("unsupported_grant_type");
+    }
     @Test
     @EnabledIfEnvironmentVariable(named = "SMARTCATTLE_MCP_BROWSER_SMOKE", matches = "1")
     void chromeSubmitsSameOriginFormsAndReachesBothRegisteredCallbacks() throws Exception {

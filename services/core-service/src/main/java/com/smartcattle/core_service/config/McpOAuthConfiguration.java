@@ -19,6 +19,8 @@ import com.smartcattle.core_service.integration.mcp.McpCorsPolicy;
 import com.smartcattle.core_service.integration.mcp.McpOAuthCodeExchangeProvider;
 import com.smartcattle.core_service.integration.mcp.McpOAuthGuardedAuthorizationService;
 import com.smartcattle.core_service.integration.mcp.McpOAuthProperties;
+import com.smartcattle.core_service.integration.mcp.McpOAuthRefreshEndpoint;
+import com.smartcattle.core_service.integration.mcp.McpOAuthRefreshTokens;
 import com.smartcattle.core_service.integration.mcp.McpSigningKeys;
 import com.smartcattle.core_service.integration.mcp.McpTokenCodec;
 import jakarta.servlet.http.HttpServletRequest;
@@ -34,6 +36,7 @@ import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationConsent;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationConsentService;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationService;
@@ -49,8 +52,12 @@ import org.springframework.security.oauth2.server.authorization.client.Registere
 import org.springframework.security.oauth2.server.authorization.settings.AuthorizationServerSettings;
 import org.springframework.security.oauth2.server.authorization.settings.ClientSettings;
 import org.springframework.security.oauth2.server.authorization.settings.TokenSettings;
+import org.springframework.security.oauth2.server.authorization.token.DelegatingOAuth2TokenGenerator;
+import org.springframework.security.oauth2.server.authorization.token.JwtGenerator;
 import org.springframework.security.oauth2.server.authorization.token.JwtEncodingContext;
 import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenCustomizer;
+import org.springframework.security.oauth2.server.authorization.token.OAuth2AccessTokenGenerator;
+import org.springframework.security.oauth2.server.authorization.token.OAuth2RefreshTokenGenerator;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
@@ -78,7 +85,10 @@ public class McpOAuthConfiguration {
                 .clientId(client.id()).clientName(client.name()).clientAuthenticationMethod(ClientAuthenticationMethod.NONE)
                 .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
                 .redirectUris(uris -> client.redirectUris().forEach(uri -> uris.add(uri.toString())))
-                .scopes(scopes -> scopes.addAll(client.scopes()))
+                .scopes(scopes -> {
+                    scopes.addAll(client.scopes());
+                    if (client.refreshEnabled()) scopes.add(McpOAuthProperties.OFFLINE_ACCESS);
+                })
                 .clientSettings(ClientSettings.builder().requireProofKey(true).requireAuthorizationConsent(true).build())
                 .tokenSettings(TokenSettings.builder().authorizationCodeTimeToLive(Duration.ofMinutes(1))
                         .accessTokenTimeToLive(Duration.ofMinutes(5)).build()).build()).toList();
@@ -88,7 +98,8 @@ public class McpOAuthConfiguration {
         return new McpClientRegistry() {
             @Override public boolean isRegistered(String clientId) { return clients.findByClientId(clientId) != null; }
             @Override public Set<String> permittedScopes(String clientId) {
-                var client = clients.findByClientId(clientId); return client == null ? Set.of() : Set.copyOf(client.getScopes());
+                var client = clients.findByClientId(clientId);
+                return client == null ? Set.of() : Set.copyOf(McpOAuthProperties.businessScopes(client.getScopes()));
             }
         };
     }
@@ -119,12 +130,14 @@ public class McpOAuthConfiguration {
             String id = context.getAuthorization().getAttribute(McpOAuthGuardedAuthorizationService.GRANT);
             if (id == null) throw new OAuth2AuthenticationException(new OAuth2Error("invalid_grant"));
             var grant = grants.find(UUID.fromString(id)).orElseThrow(() -> new OAuth2AuthenticationException(new OAuth2Error("invalid_grant")));
-            try { access.authorize(new VerifiedToken(grant.id(), grant.userId(), grant.clientId(), grant.scopes(), grant.userTokenVersion())); }
+            var scopes = AuthorizationGrantType.REFRESH_TOKEN.equals(context.getAuthorizationGrantType())
+                    ? context.getAuthorizedScopes() : grant.scopes();
+            try { access.authorize(new VerifiedToken(grant.id(), grant.userId(), grant.clientId(), scopes, grant.userTokenVersion())); }
             catch (AppException denied) { throw new OAuth2AuthenticationException(new OAuth2Error("invalid_grant")); }
             context.getJwsHeader().type("at+jwt");
             // Native JDBC metadata must round-trip through the security mapper's closed type allowlist.
             context.getClaims().subject(grant.userId().toString()).audience(new ArrayList<>(List.of(properties.resource().toString())))
-                    .claim("client_id", grant.clientId()).claim("scope", String.join(" ", grant.scopes().stream().sorted().toList()))
+                    .claim("client_id", grant.clientId()).claim("scope", String.join(" ", scopes.stream().sorted().toList()))
                     .claim("mcp_grant_id", grant.id().toString()).claim("user_token_version", Long.toString(grant.userTokenVersion()));
             Instant deadline = context.getClaims().build().getExpiresAt();
             if (grant.expiresAt().isBefore(deadline)) context.getClaims().expiresAt(grant.expiresAt());
@@ -132,13 +145,22 @@ public class McpOAuthConfiguration {
     }
     @Bean @Order(0) SecurityFilterChain mcpAuthorizationChain(HttpSecurity http, McpOAuthProperties properties,
             OAuth2AuthorizationService authorizations, McpGrantRepository grants, McpGrantAccessService access,
-            JdbcTemplate jdbc, PlatformTransactionManager transactions, HumanApprovalSessionPolicy browser) throws Exception {
+            JdbcTemplate jdbc, PlatformTransactionManager transactions, HumanApprovalSessionPolicy browser,
+            McpOAuthRefreshTokens refreshTokens, RegisteredClientRepository clients, JWKSource<SecurityContext> signingSource,
+            OAuth2TokenCustomizer<JwtEncodingContext> claims, @Qualifier("mcpUtcClock") Clock clock) throws Exception {
+        var jwt = new JwtGenerator(new NimbusJwtEncoder(signingSource));
+        jwt.setJwtCustomizer(claims);
+        jwt.setClock(clock);
+        boolean refreshEnabled = properties.clients().stream().anyMatch(McpOAuthProperties.Client::refreshEnabled);
         http.oauth2AuthorizationServer(server -> {
+            if (refreshEnabled)
+                server.tokenGenerator(new DelegatingOAuth2TokenGenerator(jwt, new OAuth2AccessTokenGenerator(), new OAuth2RefreshTokenGenerator()));
             // Native protocol matchers are method-specific; registered-client preflight must use this chain too.
             http.securityMatcher(new OrRequestMatcher(server.getEndpointsMatcher(), request ->
                     "OPTIONS".equals(request.getMethod()) && List.of("/oauth2/token", "/oauth2/jwks", "/.well-known/oauth-authorization-server")
                             .contains(path(request))));
-            server.authorizationServerMetadataEndpoint(endpoint -> endpoint.authorizationServerMetadataCustomizer(builder -> builder
+            server.authorizationServerMetadataEndpoint(endpoint -> endpoint.authorizationServerMetadataCustomizer(builder -> {
+                builder
                     .tokenEndpointAuthenticationMethods(methods -> {
                         methods.clear();
                         methods.add(ClientAuthenticationMethod.NONE.getValue());
@@ -146,8 +168,12 @@ public class McpOAuthConfiguration {
                     .grantTypes(types -> {
                         types.clear();
                         types.add(AuthorizationGrantType.AUTHORIZATION_CODE.getValue());
+                        if (refreshEnabled) types.add(AuthorizationGrantType.REFRESH_TOKEN.getValue());
                     })
-                    .tlsClientCertificateBoundAccessTokens(false)));
+                    .tlsClientCertificateBoundAccessTokens(false);
+                // Optional business scopes stay explicit per client; discovery must not prompt every client for them.
+                if (refreshEnabled) builder.scope("mcp.read").scope(McpOAuthProperties.OFFLINE_ACCESS);
+            }));
             server.authorizationEndpoint(endpoint -> endpoint.consentPage("/mcp/consent").authenticationProviders(providers -> {
                 for (var provider : providers) if (provider instanceof OAuth2AuthorizationCodeRequestAuthenticationProvider code) {
                     code.setAuthorizationConsentRequired(context -> true);
@@ -158,17 +184,31 @@ public class McpOAuthConfiguration {
                         if (request.getScopes().isEmpty() || !properties.resource().toString().equals(request.getAdditionalParameters().get("resource"))
                                 || !"S256".equals(request.getAdditionalParameters().get("code_challenge_method")))
                             throw new OAuth2AuthorizationCodeRequestAuthenticationException(new OAuth2Error("invalid_request"), request);
-                        if (!McpGrantDtos.validScopes(request.getScopes()))
+                        if (!McpGrantDtos.validScopes(McpOAuthProperties.businessScopes(request.getScopes())))
                             throw new OAuth2AuthorizationCodeRequestAuthenticationException(new OAuth2Error("invalid_scope"), request);
                     });
                 }
             }));
-            server.tokenEndpoint(endpoint -> endpoint.authenticationProviders(providers -> {
-                for (int index = 0; index < providers.size(); index++) if (providers.get(index) instanceof OAuth2AuthorizationCodeAuthenticationProvider nativeCode)
-                    providers.set(index, new McpOAuthCodeExchangeProvider(nativeCode, authorizations, grants, access, properties, jdbc, transactions));
-            }));
+            server.tokenEndpoint(endpoint -> {
+                var refresh = new McpOAuthRefreshEndpoint(clients, refreshTokens, jwt, refreshEnabled);
+                endpoint.accessTokenRequestConverter(refresh).authenticationProvider(refresh);
+                endpoint.authenticationProviders(providers -> {
+                    for (int index = 0; index < providers.size(); index++)
+                        if (providers.get(index) instanceof OAuth2AuthorizationCodeAuthenticationProvider nativeCode)
+                            providers.set(index, new McpOAuthCodeExchangeProvider(nativeCode, authorizations, grants, access, properties,
+                                    jdbc, transactions, refreshTokens));
+                });
+            });
         });
-        http.authorizeHttpRequests(requests -> requests.requestMatchers("/.well-known/**", "/oauth2/jwks").permitAll().anyRequest().authenticated())
+        http.authorizeHttpRequests(requests -> {
+                    requests.requestMatchers("/.well-known/**", "/oauth2/jwks").permitAll();
+                    // The token filter runs after AuthorizationFilter. Only this public grant is
+                    // authenticated by its token endpoint provider instead of the native PKCE client filter.
+                    requests.requestMatchers(request -> "POST".equals(request.getMethod())
+                            && "/oauth2/token".equals(path(request))
+                            && AuthorizationGrantType.REFRESH_TOKEN.getValue().equals(request.getParameter("grant_type"))).permitAll();
+                    requests.anyRequest().authenticated();
+                })
                 .cors(cors -> cors.configurationSource(McpCorsPolicy.source(properties)))
                 .exceptionHandling(errors -> errors.authenticationEntryPoint(new LoginUrlAuthenticationEntryPoint("/mcp/login")))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))

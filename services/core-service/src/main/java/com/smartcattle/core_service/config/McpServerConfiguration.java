@@ -109,6 +109,7 @@ public class McpServerConfiguration {
                                     scopes.clear();
                                     scopes.add("mcp.read");
                                     if (proposalProperties.available()) scopes.add("mcp.propose");
+                                    if (properties.advertiseOfflineAccessInResourceMetadata()) scopes.add(McpOAuthProperties.OFFLINE_ACCESS);
                                 })
                                 .bearerMethods(methods -> { methods.clear(); methods.add("header"); })
                                 .tlsClientCertificateBoundAccessTokens(false)))

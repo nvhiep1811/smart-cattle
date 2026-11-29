@@ -107,7 +107,7 @@ public class McpOAuthConsentService {
         if (membership == null || !eligible(membership, request.getScopes()))
             throw new AppException(ErrorCode.FORBIDDEN);
         Instant now = clock.instant();
-        var grant = new Grant(UUID.randomUUID(), actor.getId(), farmId, clientId, request.getScopes(),
+        var grant = new Grant(UUID.randomUUID(), actor.getId(), farmId, clientId, McpOAuthProperties.businessScopes(request.getScopes()),
                 actor.getTokenVersion(), now, now.plus(access.grantTtl()), null, origin.generation());
         grants.insert(grant);
         authorizations.save(OAuth2Authorization.from(pending).attribute(McpOAuthGuardedAuthorizationService.GRANT, grant.id().toString()).build());

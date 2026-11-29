@@ -30,9 +30,12 @@ app:
       signing-key-file: /run/secrets/mcp-signing.pem
       key-id: replace-with-operator-key-id
       browser-session-ttl: PT15M
+      # Shared discovery hint only. When true, every registered client must opt in to refresh.
+      advertise-offline-access-in-resource-metadata: false
       clients:
         - id: replace-with-registered-public-client-id
           name: Replace with the actual client name
+          refresh-enabled: false # Opt in only for a reviewed connector; it must request offline_access.
           redirect-uris:
             - https://client.example/callback
           scopes:

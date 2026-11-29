@@ -63,6 +63,43 @@ Verify the old read connection still cannot discover or call `work_assignee_list
 and the new connection returns only the demo member's ID and display name.
 If the client cannot opt in, leave the lookup unavailable in that client.
 
+## Verify R09 renewal with ChatGPT
+
+Use a separate disposable connection and enable `refresh-enabled: true` only
+on that registered client in the protected operator file. Keep the business
+scope at `mcp.read`. On the dedicated ChatGPT pilot, set
+`app.mcp.oauth.advertise-offline-access-in-resource-metadata: true`. This setting
+defaults to false and requires every registered client on the endpoint to opt in
+to refresh, since the discovery response is shared. Check that the authorization
+server advertises `refresh_token`, and that both protected-resource metadata URLs
+include `offline_access` as a hint. Do not require it in the bearer challenge or
+add it as a tool permission. Connect again with fresh consent; an old read-only
+authorization without renewal consent cannot refresh.
+
+1. Sign in, consent to continuing access, and call a known farm read through
+   ChatGPT. Confirm the authorization request included `offline_access`, without
+   saving its full URL or OAuth credentials.
+2. After the original token expires (allow six minutes for the five-minute
+   token and clock tolerance), request a fresh farm read without signing in.
+   Confirm the server processed a new tool call and replaced the original
+   refresh credential. Record event times and outcomes, not token values or
+   digests. A conversational answer alone does not prove renewal.
+3. Revoke only that connection in SmartCattle and verify the next read is denied
+   and cannot be restored by refresh. Remove the pilot opt-in and close the
+   pilot tunnel after the session. This does not accept another client or prod.
+
+Before tearing down the disposable stack, save a sanitized summary of OAuth
+issuance, rotation and revocation times, and the MCP operation/status for the
+observed read and denial. Use no access tokens, digests, authorization codes,
+user/farm IDs, request bodies, or tool results in the report. If the browser
+shows a reconnect prompt without a new request at Core, record the prompt and
+the missing request separately.
+
+If a client presents a refresh token twice, including a retry after a lost
+response, SmartCattle revokes that connection. Reconnect with fresh consent
+instead of repeatedly retrying. Tokens cannot refresh after one hour without
+successful renewal or past the original consent deadline.
+
 ## What this does not prove
 
 The local Chrome/SDK fixture and the Nginx routing fixture test separate
