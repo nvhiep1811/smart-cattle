@@ -1,5 +1,6 @@
 package com.smartcattle.core_service.domain.agent.dialogue;
 
+import com.smartcattle.core_service.domain.agent.planning.AgentActionDraftChoice;
 import com.smartcattle.core_service.domain.agent.planning.AgentActionDraftChoice.Propose;
 import com.smartcattle.core_service.domain.agent.planning.AgentActionDraftChoice.ProposeTyped;
 import com.smartcattle.core_service.domain.agent.planning.AgentDraftPromptContext;
@@ -133,7 +134,7 @@ class AgentDraftContextPolicyTest {
                 List.of(),
                 List.of(new NamedCandidate(barnId, "Chuồng A")),
                 List.of(),
-                List.of(new FeedTypeLookup.Candidate(feedId, "Cỏ voi")),
+                List.of(new FeedTypeLookup.Candidate(feedId, "Cỏ voi", "kg")),
                 List.of(
                         new FarmAssigneeLookup.Candidate(memberId, "Nguyen Van A"),
                         new FarmAssigneeLookup.Candidate(UUID.randomUUID(), "leak@example.com")
@@ -169,13 +170,13 @@ class AgentDraftContextPolicyTest {
         UUID feedId = UUID.randomUUID();
         AgentDraftContext ctx = baseContext(true,
                 List.of(new AgentDraftContext.TurnEntry(
-                        "Tạo lịch cho ăn một lần chuồng Chuồng A thức ăn Cỏ voi 15 kg sáng mai trong 25 phút",
+                        "Cho Chuồng A ăn 15 kg Cỏ voi một lần sáng mai trong 25 phút",
                         ANCHOR_NOW.minusMinutes(2), ZONE.getId())),
                 "lúc 07:30",
                 List.of(),
                 List.of(new NamedCandidate(barnId, "Chuồng A")),
                 List.of(),
-                List.of(new FeedTypeLookup.Candidate(feedId, "Cỏ voi")),
+                List.of(new FeedTypeLookup.Candidate(feedId, "Cỏ voi", "kg")),
                 List.of());
 
         String body = mapper.writeValueAsString(new java.util.LinkedHashMap<String, Object>() {{
@@ -207,7 +208,7 @@ class AgentDraftContextPolicyTest {
                         ANCHOR_NOW.minusMinutes(2), ZONE.getId())),
                 "Không, đổi sang 20 kg",
                 List.of(), List.of(new NamedCandidate(barnId, "Chuồng A")), List.of(),
-                List.of(new FeedTypeLookup.Candidate(feedId, "Cỏ voi")), List.of());
+                List.of(new FeedTypeLookup.Candidate(feedId, "Cỏ voi", "kg")), List.of());
         var schedBody = new java.util.LinkedHashMap<String, Object>();
         schedBody.put("barnId", barnId.toString());
         schedBody.put("feedTypeId", feedId.toString());
@@ -228,7 +229,7 @@ class AgentDraftContextPolicyTest {
                         ANCHOR_NOW.minusMinutes(2), ZONE.getId())),
                 "20 kg",
                 List.of(), List.of(new NamedCandidate(barnId, "Chuồng A")), List.of(),
-                List.of(new FeedTypeLookup.Candidate(feedId, "Cỏ voi")), List.of());
+                List.of(new FeedTypeLookup.Candidate(feedId, "Cỏ voi", "kg")), List.of());
         assertThatThrownBy(() -> policy.validateTyped("20 kg",
                 new ProposeTyped("feeding_schedule.create", mapper.valueToTree(schedBody)), schedConflict))
                 .isInstanceOf(AgentDraftSourcePolicy.Rejected.class);
@@ -240,7 +241,7 @@ class AgentDraftContextPolicyTest {
                         ANCHOR_NOW.minusMinutes(2), ZONE.getId())),
                 "Sửa thành 12.5 kg",
                 List.of(), List.of(new NamedCandidate(barnId, "Chuồng A")), List.of(),
-                List.of(new FeedTypeLookup.Candidate(feedId, "Cỏ voi")), List.of());
+                List.of(new FeedTypeLookup.Candidate(feedId, "Cỏ voi", "kg")), List.of());
         var logBody = Map.of(
                 "barnId", barnId.toString(),
                 "feedTypeId", feedId.toString(),
@@ -285,6 +286,81 @@ class AgentDraftContextPolicyTest {
         assertThat(policy.validate("Không, đổi sang 20:00 tối",
                 new Propose("B001", "Vệ sinh", "2026-11-15T20:00", "NORMAL", 30), dayPartCorrected)
                 .scheduledAt()).isEqualTo(java.time.LocalDateTime.of(2026, 11, 15, 20, 0));
+    }
+
+    @Test
+    void numberedBarnNameDoesNotBecomeASecondFeedingQuantity() {
+        UUID barn = UUID.randomUUID();
+        UUID feed = UUID.randomUUID();
+        String text = "Lên lịch cho Chuồng số 1 ăn 2,5 kg Cỏ voi một lần lúc 08:00 ngày 15/11/2026, trong 30 phút";
+        var context = baseContext(true, List.of(), text, List.of(),
+                List.of(new NamedCandidate(barn, "Chuồng số 1")), List.of(),
+                List.of(new FeedTypeLookup.Candidate(feed, "Cỏ voi", "kg")), List.of());
+        assertThat(policy.validateTyped(text, feedingChoice(barn, feed), context).candidate()
+                .get("plannedQuantity").asDouble()).isEqualTo(2.5);
+    }
+
+    @Test
+    void theEnglishFeedingSuggestionIsAcceptedAsWritten() {
+        UUID barn = UUID.randomUUID();
+        UUID feed = UUID.randomUUID();
+        String text = "Schedule one 30-minute feeding of 2.5 kg of Hay for Pilot Barn at 08:00 on 15/11/2026";
+        var context = baseContext(true, List.of(), text, List.of(),
+                List.of(new NamedCandidate(barn, "Pilot Barn")), List.of(),
+                List.of(new FeedTypeLookup.Candidate(feed, "Hay", "kg")), List.of());
+        assertThat(policy.validateTyped(text, feedingChoice(barn, feed), context).toolName())
+                .isEqualTo("feeding_schedule.create");
+    }
+
+    @Test
+    void feedingDoesNotTrustTheModelToPickOneOfTwoMatchingFeedTypes() {
+        UUID barn = UUID.randomUUID();
+        UUID feed = UUID.randomUUID();
+        String text = "Lên lịch cho Chuồng A ăn 2,5 kg Cỏ voi một lần lúc 08:00 ngày 15/11/2026, trong 30 phút";
+        var context = baseContext(true, List.of(), text, List.of(),
+                List.of(new NamedCandidate(barn, "Chuồng A")), List.of(),
+                List.of(new FeedTypeLookup.Candidate(feed, "Cỏ voi", "kg"),
+                        new FeedTypeLookup.Candidate(UUID.randomUUID(), "CỎ VOI", "kg")), List.of());
+        assertThatThrownBy(() -> policy.validateTyped(text, feedingChoice(barn, feed), context))
+                .isInstanceOfSatisfying(AgentDraftSourcePolicy.Rejected.class, error ->
+                        assertThat(error.missingField()).isEqualTo(AgentActionDraftChoice.MissingField.FEED_TYPE));
+    }
+
+    @Test
+    void feedingDoesNotAssumeAnUnstatedQuantityUnit() {
+        UUID barn = UUID.randomUUID();
+        UUID feed = UUID.randomUUID();
+        String text = "Lên lịch cho Chuồng A ăn 2,5 Cỏ voi một lần lúc 08:00 ngày 15/11/2026, trong 30 phút";
+        var context = baseContext(true, List.of(), text, List.of(),
+                List.of(new NamedCandidate(barn, "Chuồng A")), List.of(),
+                List.of(new FeedTypeLookup.Candidate(feed, "Cỏ voi", "kg")), List.of());
+        assertThatThrownBy(() -> policy.validateTyped(text, feedingChoice(barn, feed), context))
+                .isInstanceOfSatisfying(AgentDraftSourcePolicy.Rejected.class, error ->
+                        assertThat(error.missingField()).isEqualTo(AgentActionDraftChoice.MissingField.FEED_QUANTITY_UNIT));
+    }
+
+    @Test
+    void acceptsConfiguredNonKgUnitButDoesNotReinterpretKg() {
+        UUID barn = UUID.randomUUID();
+        UUID feed = UUID.randomUUID();
+        String approved = "Lên lịch cho Chuồng A ăn 2,5 bao Cám một lần lúc 08:00 ngày 15/11/2026, trong 30 phút";
+        var candidates = List.of(new FeedTypeLookup.Candidate(feed, "Cám", "bao"));
+        var barns = List.of(new NamedCandidate(barn, "Chuồng A"));
+        var context = baseContext(true, List.of(), approved, List.of(), barns, List.of(), candidates, List.of());
+        assertThat(policy.validateTyped(approved, feedingChoice(barn, feed), context).candidate()
+                .path("plannedQuantity").asDouble()).isEqualTo(2.5);
+        String wrongUnit = approved.replace("2,5 bao", "2,5 kg");
+        var wrong = baseContext(true, List.of(), wrongUnit, List.of(), barns, List.of(), candidates, List.of());
+        assertThatThrownBy(() -> policy.validateTyped(wrongUnit, feedingChoice(barn, feed), wrong))
+                .isInstanceOfSatisfying(AgentDraftSourcePolicy.Rejected.class, error ->
+                        assertThat(error.missingField()).isEqualTo(AgentActionDraftChoice.MissingField.FEED_QUANTITY_UNIT));
+    }
+
+    private ProposeTyped feedingChoice(UUID barn, UUID feed) {
+        return new ProposeTyped("feeding_schedule.create", mapper.valueToTree(Map.of(
+                "barnId", barn.toString(), "feedTypeId", feed.toString(), "plannedQuantity", 2.5,
+                "scheduledTime", "08:00", "startDate", "2026-11-15", "endDate", "2026-11-15",
+                "frequency", "ONCE", "durationMinutes", 30)));
     }
 
     private static AgentDraftContext baseContext(

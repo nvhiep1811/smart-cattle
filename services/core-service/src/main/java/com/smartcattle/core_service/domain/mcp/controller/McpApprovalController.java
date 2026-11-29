@@ -3,7 +3,9 @@ package com.smartcattle.core_service.domain.mcp.controller;
 import com.smartcattle.core_service.domain.business_tool.proposal.ProposalExpiredException;
 import com.smartcattle.core_service.domain.mcp.service.McpApprovalService;
 import com.smartcattle.core_service.domain.mcp.service.McpProposalService;
+import com.smartcattle.core_service.integration.mcp.McpOAuthBoundaryFilter;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.net.URI;
 import com.smartcattle.core_service.common.i18n.UiLocale;
 import java.util.UUID;
@@ -33,12 +35,16 @@ public class McpApprovalController {
         this.proposals = proposals; this.approvals = approvals; this.pages = pages;
     }
     @GetMapping("/approvals/mcp/{id}")
-    public ResponseEntity<String> page(Authentication authentication, HttpServletRequest request, @PathVariable UUID id) {
-        var context = new Context(UiLocale.from(request));
+    public ResponseEntity<String> page(Authentication authentication, HttpServletRequest request,
+            HttpServletResponse response, @PathVariable UUID id) {
+        var locale = UiLocale.from(request);
+        var context = new Context(locale);
         CsrfToken csrf = (CsrfToken) request.getAttribute(CsrfToken.class.getName()); csrf.getToken();
         context.setVariable("csrf", csrf); context.setVariable("base", request.getContextPath());
-        context.setVariable("page", proposals.page(authentication, id));
-        return html(200, pages.process("approval", context));
+        context.setVariable("page", proposals.page(authentication, id, locale));
+        String body = pages.process("approval", context);
+        response.setHeader("Content-Security-Policy", McpOAuthBoundaryFilter.approvalContentPolicy());
+        return html(200, body);
     }
     @PostMapping("/approvals/mcp/{id}/approve")
     public ResponseEntity<Void> approve(Authentication authentication, HttpServletRequest request, @PathVariable UUID id) {
@@ -58,6 +64,6 @@ public class McpApprovalController {
     }
     private ResponseEntity<String> html(int status, String body) {
         return ResponseEntity.status(status).contentType(MediaType.parseMediaType("text/html;charset=UTF-8"))
-                .header("Cache-Control", "no-store").header("Referrer-Policy", "no-referrer").body(body);
+                .header("Cache-Control", "no-store").body(body);
     }
 }

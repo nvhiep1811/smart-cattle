@@ -9,6 +9,7 @@ import com.smartcattle.core_service.domain.operations.care.CareDtos.CareSchedule
 import com.smartcattle.core_service.domain.operations.feed.FeedDtos.FeedLog;
 import com.smartcattle.core_service.domain.operations.feed.FeedDtos.FeedSchedule;
 import com.smartcattle.core_service.domain.operations.feed.FeedDtos.FeedType;
+import com.smartcattle.core_service.domain.operations.feed.FeedDtos.FeedTypeOption;
 import com.smartcattle.core_service.domain.operations.feed.FeedDtos.ScheduleStatus;
 import com.smartcattle.core_service.domain.operations.health.HealthDtos.HealthRecord;
 import com.smartcattle.core_service.domain.operations.health.HealthDtos.Medication;
@@ -118,6 +119,14 @@ public class OperationsRepository {
     public WorkTask getWorkTask(UUID farm, UUID id) { return get(Table.WORK_TASK,farm,id,WorkTask.class); }
 
     public PageResponse<FeedType> listFeedTypes(UUID farm,int page,int size) { return list(Table.FEED_TYPE,farm,page,size,null,FeedType.class); }
+    public PageResponse<FeedTypeOption> activeFeedTypeOptions(UUID farm, String search, int limit) {
+        String from = " FROM feed_types WHERE farm_id=? AND status='ACTIVE' AND strpos(lower(name),lower(?))>0";
+        long total = jdbc.queryForObject("SELECT count(*)" + from, Long.class, farm, search);
+        var rows = jdbc.query("SELECT id,name,unit" + from + " ORDER BY lower(name),id LIMIT ?",
+                (row, n) -> new FeedTypeOption(row.getObject("id", UUID.class), row.getString("name"), row.getString("unit")),
+                farm, search, limit);
+        return PageResponse.of(rows, 0, limit, total);
+    }
     public PageResponse<FeedSchedule> listFeedSchedules(UUID farm,int page,int size,UUID assignee) { return list(Table.FEED_SCHEDULE,farm,page,size,assignee,FeedSchedule.class); }
     public PageResponse<FeedLog> listFeedLogs(UUID farm,int page,int size) { return list(Table.FEED_LOG,farm,page,size,null,FeedLog.class); }
     public PageResponse<CareSchedule> listCareSchedules(UUID farm,int page,int size,UUID assignee) { return list(Table.CARE_SCHEDULE,farm,page,size,assignee,CareSchedule.class); }

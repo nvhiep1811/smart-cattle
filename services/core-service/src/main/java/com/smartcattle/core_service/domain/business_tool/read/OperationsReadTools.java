@@ -62,6 +62,7 @@ public class OperationsReadTools {
             "vaccination.record.list", "vaccination.record.get",
             "work.list", "work.get", "work.availability", "notifications.list",
             "stock.list", "stock.get", "stock.ledger",
+            "feed.type.list", "work.assignee.list",
             // The farm's own work: Sổ bệnh's open cases, the review queue, requests from the field.
             "health.case.list", "review.queue", "field.request.list");
 
@@ -141,6 +142,14 @@ public class OperationsReadTools {
             case "stock.list" -> listStock(farmId, intent);
             case "stock.get" -> getStock(farmId, intent);
             case "stock.ledger" -> listStockLedger(farmId, intent);
+            case "feed.type.list" -> {
+                ToolQueryPolicy.validateRead(intent);
+                yield new Result(intent.toolName(), "Active feed types retrieved.", feed.activeTypes(farmId, intent.search()));
+            }
+            case "work.assignee.list" -> {
+                ToolQueryPolicy.validateRead(intent);
+                yield new Result(intent.toolName(), "Assignable farm members retrieved.", work.assignees(farmId, intent.search()));
+            }
             case "health.case.list" -> listCases(farmId, intent);
             case "review.queue" -> reviewQueue(farmId, intent);
             case "field.request.list" -> listRequests(farmId, intent);
@@ -229,6 +238,7 @@ public class OperationsReadTools {
                 if (items.size() == PLAN_ITEMS) break;
                 Map<String, Object> value = new LinkedHashMap<>();
                 value.put("id", i.workTaskId());
+                value.put("sourceKind", i.workTaskId() == null ? "LOT_CALENDAR_ITEM" : "WORK_TASK");
                 value.put(nameKey, i.title());
                 value.put("scheduledAt", date.atTime(i.time()).toString());
                 value.put("productionBatchId", i.productionBatchId());
@@ -475,6 +485,7 @@ public class OperationsReadTools {
     private Map<String, Object> feedSchedule(FeedSchedule schedule) {
         Map<String, Object> value = new LinkedHashMap<>();
         value.put("id", schedule.id());
+        value.put("sourceKind", "FEEDING_SCHEDULE");
         value.put("barnId", schedule.barnId());
         value.put("productionBatchId", schedule.productionBatchId());
         value.put("feedTypeId", schedule.feedTypeId());
@@ -483,6 +494,7 @@ public class OperationsReadTools {
         value.put("startDate", schedule.startDate());
         value.put("endDate", schedule.endDate());
         value.put("frequency", schedule.frequency());
+        if (schedule.durationMinutes() != null) value.put("durationMinutes", schedule.durationMinutes());
         value.put("assignedMembershipId", schedule.assignedMembershipId());
         value.put("status", schedule.status());
         return value;
@@ -491,11 +503,13 @@ public class OperationsReadTools {
     private Map<String, Object> careSchedule(CareSchedule schedule) {
         Map<String, Object> value = new LinkedHashMap<>();
         value.put("id", schedule.id());
+        value.put("sourceKind", "CARE_SCHEDULE");
         value.put("barnId", schedule.barnId());
         value.put("cattleId", schedule.cattleId());
         value.put("taskContent", schedule.taskContent());
         value.put("scheduledAt", schedule.scheduledAt());
         value.put("priority", schedule.priority());
+        if (schedule.durationMinutes() != null) value.put("durationMinutes", schedule.durationMinutes());
         value.put("assignedMembershipId", schedule.assignedMembershipId());
         value.put("status", schedule.status());
         return value;
@@ -510,6 +524,8 @@ public class OperationsReadTools {
         value.put("preventedDisease", schedule.preventedDisease());
         value.put("plannedDosage", schedule.plannedDosage());
         value.put("scheduledDate", schedule.scheduledDate());
+        if (schedule.scheduledTime() != null) value.put("scheduledTime", schedule.scheduledTime());
+        if (schedule.durationMinutes() != null) value.put("durationMinutes", schedule.durationMinutes());
         value.put("assignedMembershipId", schedule.assignedMembershipId());
         value.put("status", schedule.status());
         return value;
@@ -632,6 +648,7 @@ public class OperationsReadTools {
                 .filter(item -> wanted == null || fold(item.name()).contains(wanted)).limit(10).toList();
         List<Map<String, Object>> items = rows.stream().map(item -> {
             Map<String, Object> value = new LinkedHashMap<>();
+            value.put("sourceKind", "INVENTORY_BALANCE");
             value.put("itemKind", item.kind().name());
             value.put("itemId", item.itemId());
             value.put("itemName", item.name());
@@ -671,6 +688,7 @@ public class OperationsReadTools {
     private Map<String, Object> stockItem(StockItem item) {
         Map<String, Object> value = new LinkedHashMap<>();
         value.put("id", item.id());
+        value.put("sourceKind", "TRACKED_STOCK");
         value.put("itemKind", item.itemKind().name());
         value.put("itemId", item.itemId());
         value.put("itemName", clipped(item.itemName()));

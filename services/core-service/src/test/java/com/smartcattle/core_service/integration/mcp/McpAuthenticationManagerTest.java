@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.ProviderNotFoundException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
@@ -48,7 +49,7 @@ class McpAuthenticationManagerTest {
     }
     @Test void nonBearerCredentialsAndInvalidTokensCannotReachGrantLookup() {
         assertThatThrownBy(() -> manager.authenticate(UsernamePasswordAuthenticationToken.unauthenticated("fixture", "PRIVATE_PASSWORD")))
-                .isInstanceOf(OAuth2AuthenticationException.class);
+                .isInstanceOf(ProviderNotFoundException.class);
         when(tokens.decode("invalid-bearer")).thenThrow(new AppException(ErrorCode.UNAUTHORIZED, "PRIVATE_ERROR"));
         assertThatThrownBy(() -> manager.authenticate(new BearerTokenAuthenticationToken("invalid-bearer")))
                 .isInstanceOf(OAuth2AuthenticationException.class).hasMessageNotContaining("PRIVATE_ERROR").hasNoCause();

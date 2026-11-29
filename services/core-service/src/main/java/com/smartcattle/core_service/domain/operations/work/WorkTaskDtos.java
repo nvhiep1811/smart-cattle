@@ -9,6 +9,7 @@ public final class WorkTaskDtos {
     private WorkTaskDtos() { }
     public enum SourceType { STANDALONE, FEEDING, CARE, VACCINATION }
     public enum Status { PLANNED, IN_PROGRESS, COMPLETED, CANCELLED }
+    public record AssigneeOption(UUID membershipId, String displayName) {}
     public record CreateRequest(String title,String description,LocalDateTime scheduledAt,LocalDateTime dueAt,
                                 Priority priority,UUID assignedMembershipId,@JsonInclude(JsonInclude.Include.NON_NULL) LocalDateTime busyUntil) {
         public CreateRequest(String title,String description,LocalDateTime scheduledAt,LocalDateTime dueAt,Priority priority,UUID member) {

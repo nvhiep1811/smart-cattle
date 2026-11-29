@@ -20,6 +20,17 @@ class McpOAuthBoundaryFilterTest {
         request.setServerName("core.example.test"); request.setServerPort(443); request.setScheme("https"); request.setSecure(true);
         return request;
     }
+    @Test void humanFormPagesKeepSameOriginReferrersWithoutChangingMachineEndpointPolicy() throws Exception {
+        var filter = new McpOAuthBoundaryFilter(properties);
+        for (String path : List.of("/mcp/login", "/mcp/consent", "/mcp/connections", "/approvals/mcp/example")) {
+            var response = new MockHttpServletResponse();
+            filter.doFilter(request("GET", path), response, (req, res) -> {});
+            assertThat(response.getHeaders("Referrer-Policy")).containsExactly("same-origin");
+        }
+        var machine = new MockHttpServletResponse();
+        filter.doFilter(request("GET", "/.well-known/oauth-protected-resource"), machine, (req, res) -> {});
+        assertThat(machine.getHeaders("Referrer-Policy")).containsExactly("no-referrer");
+    }
     @Test void oauthFormsRequireCanonicalHostAndSameOriginButNativeTokenRequestsCanHaveNoOrigin() throws Exception {
         for (String badHost : List.of("evil.example.test", "localhost")) {
             var request = request("GET", "/mcp/login"); request.setServerName(badHost);

@@ -18,9 +18,9 @@ class McpProposalAuditTest {
             var audit = new McpAuditRecorder(new BusinessToolCatalog(JsonMapper.builder().build()), metrics);
             var response = JSONRPCResponse.result(1, CallToolResult.builder().isError(false).build());
             audit.response(McpTransportContext.EMPTY, new JSONRPCRequest("2.0", "tools/call", 1,
-                    Map.of("name", "proposal.get_status", "arguments", Map.of("PRIVATE_FIELD", "PRIVATE_VALUE"))), response);
-            assertThat(metrics.find("mcp.protocol.requests").tag("tool", "proposal.get_status").counter()).isNotNull();
-            assertThat(metrics.get("mcp.protocol.requests").tag("tool", "proposal.get_status").counter().count()).isEqualTo(1);
+                    Map.of("name", "proposal_get_status", "arguments", Map.of("PRIVATE_FIELD", "PRIVATE_VALUE"))), response);
+            assertThat(metrics.find("mcp.protocol.requests").tag("tool", "proposal_get_status").counter()).isNotNull();
+            assertThat(metrics.get("mcp.protocol.requests").tag("tool", "proposal_get_status").counter().count()).isEqualTo(1);
             audit.response(McpTransportContext.EMPTY, new JSONRPCRequest("2.0", "tools/call", 1,
                     Map.of("name", "PRIVATE_UNTRUSTED_TOOL_NAME")), response);
             assertThat(metrics.get("mcp.protocol.requests").tag("tool", "unknown").counter().count()).isEqualTo(1);

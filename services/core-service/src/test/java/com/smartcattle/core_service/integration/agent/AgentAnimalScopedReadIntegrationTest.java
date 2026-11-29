@@ -151,31 +151,31 @@ class AgentAnimalScopedReadIntegrationTest extends AiMeteredAgentHttpTestDatabas
         // MCP read path exercises the shared schema, input policy, dispatcher and resolver.
         McpTransportContext mcpContext = mcpReadContext();
         var specs = adapter.specifications(new JacksonMcpJsonMapper(json));
-        var cattleGetSpec = specs.stream().filter(s -> s.tool().name().equals("cattle.get")).findFirst().orElseThrow();
+        var cattleGetSpec = specs.stream().filter(s -> s.tool().name().equals("cattle_get")).findFirst().orElseThrow();
         JsonNode mcpSchema = json.valueToTree(cattleGetSpec.tool().inputSchema());
         assertThat(mcpSchema.at("/properties").has("cattleCode")).isTrue();
         assertThat(mcpSchema.at("/properties").has("resourceId")).isTrue();
         assertThat(mcpSchema.at("/required").size()).isZero();
 
         CallToolResult mcpOk = cattleGetSpec.callHandler().apply(mcpContext,
-                CallToolRequest.builder("cattle.get").arguments(Map.of("cattleCode", "SC-001")).build());
+                CallToolRequest.builder("cattle_get").arguments(Map.of("cattleCode", "SC-001")).build());
         assertThat(mcpOk.isError()).isFalse();
         assertThat(json.valueToTree(mcpOk.structuredContent()).at("/data/id").asString()).isEqualTo(activeId.toString());
 
         CallToolResult mcpConflictBoth = cattleGetSpec.callHandler().apply(mcpContext,
-                CallToolRequest.builder("cattle.get").arguments(Map.of("resourceId", activeId.toString(), "cattleCode", "SC-001")).build());
+                CallToolRequest.builder("cattle_get").arguments(Map.of("resourceId", activeId.toString(), "cattleCode", "SC-001")).build());
         assertThat(mcpConflictBoth.isError()).isTrue();
 
         CallToolResult mcpAmbiguous = cattleGetSpec.callHandler().apply(mcpContext,
-                CallToolRequest.builder("cattle.get").arguments(Map.of("cattleCode", "Amb-1")).build());
+                CallToolRequest.builder("cattle_get").arguments(Map.of("cattleCode", "Amb-1")).build());
         assertThat(mcpAmbiguous.isError()).isTrue();
 
         CallToolResult mcpDeleted = cattleGetSpec.callHandler().apply(mcpContext,
-                CallToolRequest.builder("cattle.get").arguments(Map.of("cattleCode", "DEL-007")).build());
+                CallToolRequest.builder("cattle_get").arguments(Map.of("cattleCode", "DEL-007")).build());
         assertThat(mcpDeleted.isError()).isTrue();
 
         CallToolResult mcpForeign = cattleGetSpec.callHandler().apply(mcpContext,
-                CallToolRequest.builder("cattle.get").arguments(Map.of("cattleCode", "FOREIGN-1")).build());
+                CallToolRequest.builder("cattle_get").arguments(Map.of("cattleCode", "FOREIGN-1")).build());
         assertThat(mcpForeign.isError()).isTrue();
     }
 

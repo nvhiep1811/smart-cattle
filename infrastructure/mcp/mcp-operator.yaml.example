@@ -30,14 +30,19 @@ app:
       signing-key-file: /run/secrets/mcp-signing.pem
       key-id: replace-with-operator-key-id
       browser-session-ttl: PT15M
+      # Shared discovery hint only. When true, every registered client must opt in to refresh.
+      advertise-offline-access-in-resource-metadata: false
       clients:
         - id: replace-with-registered-public-client-id
           name: Replace with the actual client name
+          refresh-enabled: false # Opt in only for a reviewed connector; it must request offline_access.
           redirect-uris:
             - https://client.example/callback
           scopes:
             - mcp.read
             # Add mcp.propose only for a client reviewed for proposal access.
+            # Add mcp.assignees.read only for a client reviewed for Owner-only assignee lookup.
+            # The client must explicitly request it with mcp.read and the Owner must consent again.
     tls:
       enabled: false
       port: 8443 # Must differ from the existing REST connector.

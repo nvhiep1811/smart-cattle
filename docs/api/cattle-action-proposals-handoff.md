@@ -4,8 +4,8 @@ Phạm vi nghiệp vụ nhóm B, 17/10/2026. Hai thao tác mới chỉ tạo đ�
 
 | Thao tác | Internal Agent | MCP | Quyền hiện tại |
 | --- | --- | --- | --- |
-| Ghi nhận cân thực tế | `growth_record.create` | `growth_record.propose_create` | Owner hoặc Worker cùng trại |
-| Điều chuyển bò | `cattle_movement.create` | `cattle_movement.propose_create` | Owner cùng trại |
+| Ghi nhận cân thực tế | `growth_record.create` | `growth_record_propose_create` | Owner hoặc Worker cùng trại |
+| Điều chuyển bò | `cattle_movement.create` | `cattle_movement_propose_create` | Owner cùng trại |
 
 ## Input và luồng
 

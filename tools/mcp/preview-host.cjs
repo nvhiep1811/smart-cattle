@@ -35,7 +35,7 @@ send({jsonrpc:'2.0',method:'ui/notifications/tool-result',params:result});
 }else if(message.method==='ui/open-link'){
 fixture.opened.push(message.params.url);document.getElementById('receipt').textContent='Đã yêu cầu mở link chuẩn; fixture không truy cập website bên ngoài.';
 send({jsonrpc:'2.0',id:message.id,result:{}});
-}else if(message.method==='tools/call'&&message.params.name==='proposal.get_status')send({jsonrpc:'2.0',id:message.id,result});
+}else if(message.method==='tools/call'&&message.params.name==='proposal_get_status')send({jsonrpc:'2.0',id:message.id,result});
 else if(message.method==='ui/notifications/size-changed')frame.style.height=Math.min(700,message.params.height)+'px';
 });
 frame.srcdoc=${source};

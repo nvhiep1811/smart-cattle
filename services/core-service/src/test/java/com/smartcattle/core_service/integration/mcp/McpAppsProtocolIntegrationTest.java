@@ -138,7 +138,7 @@ class McpAppsProtocolIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         var resources = rpc(client, "resources/list", Map.of()).at("/result/resources");
         assertThat(resources.size()).isEqualTo(1); assertThat(resources.get(0).path("uri").asString()).isEqualTo(UI);
         var listed = rpc(client, "tools/list", Map.of()).at("/result/tools");
-        var status = listed.valueStream().filter(tool -> tool.path("name").asString().equals("proposal.get_status")).findFirst().orElseThrow();
+        var status = listed.valueStream().filter(tool -> tool.path("name").asString().equals("proposal_get_status")).findFirst().orElseThrow();
         assertThat(status.at("/_meta/ui/resourceUri").asString()).isEqualTo(UI);
         verifyNoInteractions(planner, drafts, generator);
     }
@@ -159,7 +159,7 @@ class McpAppsProtocolIntegrationTest extends AiMeteredAgentHttpTestDatabase {
     @Test void readOnlyGrantDoesNotDiscoverNavigationOrProposalTools() throws Exception {
         var client = initialize("mcp.read");
         var names = rpc(client, "tools/list", Map.of()).at("/result/tools").valueStream().map(tool -> tool.path("name").asString()).toList();
-        assertThat(names).noneMatch(name -> name.startsWith("proposal.") || name.endsWith(".propose_create"));
+        assertThat(names).noneMatch(name -> name.startsWith("proposal_") || name.endsWith("_propose_create"));
     }
     @Test void malformedNativeProtocolDoesNotLogSuppliedBodyOrSessionId(CapturedOutput output) throws Exception {
         var client = initialize("mcp.read"); String marker = "fixturePrivatePayloadDoNotLog";
@@ -175,12 +175,12 @@ class McpAppsProtocolIntegrationTest extends AiMeteredAgentHttpTestDatabase {
                 Map.of("code", "APPS-" + UUID.randomUUID(), "breed", "Brahman", "sex", "FEMALE", "birthDate", "2024-01-01",
                         "source", "Fixture", "entryDate", "2026-01-01", "purchasePrice", 1000,
                         "initialWeightKg", 200, "initialHealthStatus", "Normal"), 201).at("/data/id").asString());
-        var created = rpc(client, "tools/call", Map.of("name", "care_schedule.propose_create", "arguments", Map.of(
+        var created = rpc(client, "tools/call", Map.of("name", "care_schedule_propose_create", "arguments", Map.of(
                 "idempotencyKey", UUID.randomUUID().toString(), "arguments", Map.of("cattleId", cattle.toString(), "taskContent", "Inspect",
                         "scheduledAt", LocalDateTime.now().plusDays(2).withNano(0).toString(), "priority", "NORMAL", "durationMinutes", 30))))
                 .at("/result/structuredContent");
         String id = created.path("proposalId").asString(); assertThat(id).isNotBlank();
-        var navigation = rpc(client, "tools/call", Map.of("name", "proposal.open_approval", "arguments", Map.of("proposalId", id)));
+        var navigation = rpc(client, "tools/call", Map.of("name", "proposal_open_approval", "arguments", Map.of("proposalId", id)));
         assertThat(navigation.at("/result/isError").asBoolean()).isFalse();
         assertThat(navigation.at("/result/structuredContent/approvalUrl").asString()).isEqualTo(created.path("approvalUrl").asString());
         assertThat(navigation.at("/result/structuredContent/status").asString()).isEqualTo("PENDING");

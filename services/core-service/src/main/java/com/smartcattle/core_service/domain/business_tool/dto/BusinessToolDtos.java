@@ -5,6 +5,8 @@ import java.util.UUID;
 
 public final class BusinessToolDtos {
     private BusinessToolDtos() { }
+    public static final String MCP_READ_SCOPE = "mcp.read";
+    public static final String MCP_ASSIGNEES_READ_SCOPE = "mcp.assignees.read";
     public enum Mode { READ, PROPOSE }
     public record Definition(String name, String description, Mode mode, String requiredScope,
                              boolean ownerOnly, String inputSchema, String outputContract) { }

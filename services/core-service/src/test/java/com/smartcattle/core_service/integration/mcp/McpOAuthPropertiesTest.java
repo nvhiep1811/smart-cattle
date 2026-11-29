@@ -1,6 +1,10 @@
 package com.smartcattle.core_service.integration.mcp;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.context.properties.bind.BindException;
+import org.springframework.boot.context.properties.bind.Bindable;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.mock.env.MockEnvironment;
 import java.net.URI;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -23,6 +27,26 @@ class McpOAuthPropertiesTest {
         assertThat(config.resource()).isEqualTo(RESOURCE);
         assertThat(config.toString()).doesNotContain("operator-key.pem");
         assertThatThrownBy(() -> config.clients().clear()).isInstanceOf(UnsupportedOperationException.class);
+    }
+    @Test void publicRefreshDiscoveryRejectsAClientThatHasNotOptedIntoRefresh() {
+        var environment = new MockEnvironment()
+                .withProperty("app.mcp.oauth.issuer", ISSUER.toString())
+                .withProperty("app.mcp.oauth.resource", RESOURCE.toString())
+                .withProperty("app.mcp.oauth.signing-key-file", "fixture-key.pem")
+                .withProperty("app.mcp.oauth.key-id", "fixture")
+                .withProperty("app.mcp.oauth.advertise-offline-access-in-resource-metadata", "true")
+                .withProperty("app.mcp.oauth.clients[0].id", "refresh-pilot")
+                .withProperty("app.mcp.oauth.clients[0].name", "Refresh pilot")
+                .withProperty("app.mcp.oauth.clients[0].redirect-uris[0]", "https://client.example.test/callback")
+                .withProperty("app.mcp.oauth.clients[0].scopes[0]", "mcp.read")
+                .withProperty("app.mcp.oauth.clients[0].refresh-enabled", "true")
+                .withProperty("app.mcp.oauth.clients[1].id", "ordinary-client")
+                .withProperty("app.mcp.oauth.clients[1].name", "Ordinary client")
+                .withProperty("app.mcp.oauth.clients[1].redirect-uris[0]", "https://another.example.test/callback")
+                .withProperty("app.mcp.oauth.clients[1].scopes[0]", "mcp.read");
+        assertThatThrownBy(() -> Binder.get(environment).bind("app.mcp.oauth", Bindable.of(McpOAuthProperties.class)).get())
+                .isInstanceOf(BindException.class)
+                .hasRootCauseMessage("MCP offline access discovery requires refresh to be enabled for every registered client");
     }
     @Test void issuerAndResourceCannotBeDerivedFromUntrustedForwardingHeadersOrWrongPaths() {
         for (String issuer : List.of("http://core.example.test/api/v1", "https://u@core.example.test/api/v1",
@@ -47,5 +71,14 @@ class McpOAuthPropertiesTest {
     @Test void fixedPortLoopbackPublicClientsAreExplicitlyRegisteredNotDynamicallyAccepted() {
         assertThat(client("inspector", "http://127.0.0.1:6274/callback").redirectUris()).hasSize(1);
         assertThatThrownBy(() -> client("client", "http://127.0.0.2:6274/callback")).isInstanceOf(IllegalArgumentException.class);
+    }
+    @Test void assigneeScopeRequiresTheBaseReadScopeAtRegistration() {
+        var redirect = Set.of(URI.create("https://client.example.test/callback"));
+        assertThatThrownBy(() -> new McpOAuthProperties.Client("directory", "Fixture directory",
+                redirect, Set.of("mcp.assignees.read")))
+                .isInstanceOf(IllegalArgumentException.class);
+        var configured = new McpOAuthProperties.Client("directory", "Fixture directory",
+                redirect, Set.of("mcp.read", "mcp.assignees.read"));
+        assertThat(configured.scopes()).containsExactlyInAnyOrder("mcp.read", "mcp.assignees.read");
     }
 }

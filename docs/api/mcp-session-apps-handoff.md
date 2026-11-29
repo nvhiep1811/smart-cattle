@@ -14,11 +14,11 @@ Ngày cập nhật: 18/10/2026. Đây là phần mở rộng tùy chọn của [
 
 Khi Apps bật, server công bố extension `io.modelcontextprotocol/ui`, MIME `text/html;profile=mcp-app`, resource `ui://smartcattle/proposal.html` và `_meta.ui.resourceUri` trên các proposal/status tools. HTML đóng gói không nhúng tenant, bearer, secret, tài nguyên CDN hoặc login page.
 
-View chỉ hiển thị projection đã lọc, kiểm tra trạng thái bằng `proposal.get_status` và yêu cầu host mở canonical `approvalUrl`. Các trạng thái hiển thị không thay thế kiểm quyền/expiry của backend. Host phải sandbox view; không tắt CSP/anti-framing của trang đăng nhập và duyệt Core.
+View chỉ hiển thị projection đã lọc, kiểm tra trạng thái bằng `proposal_get_status` và yêu cầu host mở canonical `approvalUrl`. Các trạng thái hiển thị không thay thế kiểm quyền/expiry của backend. Host phải sandbox view; không tắt CSP/anti-framing của trang đăng nhập và duyệt Core.
 
-Tool tùy chọn `proposal.open_approval` chỉ nhận `{ "proposalId": "<UUID>" }`, cần `mcp.propose` và quyền đọc proposal gốc. Nếu client có URL-mode elicitation và proposal còn pending, server yêu cầu mở link Core. Form-only/không hỗ trợ/bận/timeout vẫn trả link/status. Client Accept, Decline, Cancel hoặc notification **không** approve, reject hay execute.
+Tool tùy chọn `proposal_open_approval` chỉ nhận `{ "proposalId": "<UUID>" }`, cần `mcp.propose` và quyền đọc proposal gốc. Nếu client có URL-mode elicitation và proposal còn pending, server yêu cầu mở link Core. Form-only/không hỗ trợ/bận/timeout vẫn trả link/status. Client Accept, Decline, Cancel hoặc notification **không** approve, reject hay execute.
 
-SELF vẫn cần đúng người khởi tạo. OWNER vẫn cần Owner cùng trại, đăng nhập phiên SmartCattle riêng và CSRF. Không gửi cookie/JWT/key qua host hoặc query string. Sau quyết định thật, poll `proposal.get_status`; mất ACK không được tạo proposal mới để thực thi lại.
+SELF vẫn cần đúng người khởi tạo. OWNER vẫn cần Owner cùng trại, đăng nhập phiên SmartCattle riêng và CSRF. Không gửi cookie/JWT/key qua host hoặc query string. Sau quyết định thật, poll `proposal_get_status`; mất ACK không được tạo proposal mới để thực thi lại.
 
 ## Cấu hình và giới hạn
 

@@ -1,0 +1,11 @@
+# Copy outside Git. Reuse the existing named development tunnel, not production.
+tunnel: 00000000-0000-0000-0000-000000000000
+credentials-file: C:/replace-with-protected-directory/dev-tunnel-credentials.json
+
+ingress:
+  - hostname: mcp-dev.smartcattle.example
+    service: https://127.0.0.1:9443
+    originRequest:
+      originServerName: mcp-dev.smartcattle.example
+      caPool: C:/replace-with-protected-directory/mcp-demo-ca.pem
+  - service: http_status:404

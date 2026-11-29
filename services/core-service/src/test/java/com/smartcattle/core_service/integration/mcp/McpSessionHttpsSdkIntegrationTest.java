@@ -166,7 +166,7 @@ class McpSessionHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase {
     private JsonNode create(McpSyncClient client, String mode) {
         var arguments = Map.<String, Object>of("cattleId", target.toString(), "taskContent", "HTTPS session fixture",
                 "priority", "NORMAL", "scheduledAt", LocalDateTime.now().plusDays(5).withNano(0).toString(), "durationMinutes", 30);
-        var result = client.callTool(toolRequest("care_schedule.propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(),
+        var result = client.callTool(toolRequest("care_schedule_propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(),
                 "approvalMode", mode, "arguments", arguments)));
         assertThat(result.isError()).isFalse(); return json.<JsonNode>valueToTree(result.structuredContent());
     }
@@ -197,7 +197,7 @@ class McpSessionHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase {
             opened.incrementAndGet(); return new ElicitResult(Action.valueOf(response), null);
         }).requestTimeout(Duration.ofSeconds(20)).build()) {
             client.initialize(); var created = create(client, mode);
-            var result = client.callTool(toolRequest("proposal.open_approval", Map.of("proposalId", created.path("proposalId").asString())));
+            var result = client.callTool(toolRequest("proposal_open_approval", Map.of("proposalId", created.path("proposalId").asString())));
             assertThat(result.isError()).isFalse(); assertThat(opened).hasValue(1);
             var view = json.<JsonNode>valueToTree(result.structuredContent());
             assertThat(view.path("approvalUrl").asString()).isEqualTo(created.path("approvalUrl").asString());
@@ -215,7 +215,7 @@ class McpSessionHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase {
              var human = HttpClient.newBuilder().sslContext(trust).cookieHandler(new CookieManager(null, CookiePolicy.ACCEPT_ORIGINAL_SERVER))
                      .followRedirects(HttpClient.Redirect.NEVER).build()) {
             client.initialize(); var created = create(client, mode); String id = created.path("proposalId").asString();
-            var open = toolRequest("proposal.open_approval", Map.of("proposalId", id));
+            var open = toolRequest("proposal_open_approval", Map.of("proposalId", id));
             assertThat(client.callTool(open).isError()).isFalse(); assertThat(opened).hasValue(1); noDecision();
             var login = browser(human, "/approvals/login", null); assertThat(login.statusCode()).isEqualTo(200);
             String username = jdbc.queryForObject("SELECT username FROM users WHERE id=?", String.class, actor.user());
@@ -227,7 +227,7 @@ class McpSessionHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase {
             noDecision();
             assertThat(browser(human, path + "/approve", Map.of("_csrf", csrf(page.body()))).statusCode()).isEqualTo(303);
             assertThat(browser(human, path + "/approve", Map.of("_csrf", csrf(page.body()))).statusCode()).isEqualTo(303);
-            var status = client.callTool(toolRequest("proposal.get_status", Map.of("proposalId", id)));
+            var status = client.callTool(toolRequest("proposal_get_status", Map.of("proposalId", id)));
             assertThat(status.isError()).isFalse();
             assertThat(json.<JsonNode>valueToTree(status.structuredContent()).path("executed").asBoolean()).isTrue();
             assertThat(client.callTool(open).isError()).isFalse(); assertThat(opened).hasValue(1);
@@ -245,7 +245,7 @@ class McpSessionHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase {
             var contents = client.readResource(ReadResourceRequest.builder("ui://smartcattle/proposal.html").build()).contents();
             assertThat(contents).hasSize(1); assertThat(((TextResourceContents) contents.getFirst()).text()).contains("connect-src 'none'");
             var created = create(client, "SELF");
-            var result = client.callTool(toolRequest("proposal.open_approval", Map.of("proposalId", created.path("proposalId").asString())));
+            var result = client.callTool(toolRequest("proposal_open_approval", Map.of("proposalId", created.path("proposalId").asString())));
             assertThat(result.isError()).isFalse(); assertThat(forms).hasValue(0); noDecision();
         }
     }
@@ -292,10 +292,10 @@ class McpSessionHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase {
             client.initialize().block(Duration.ofSeconds(10));
             var arguments = Map.<String, Object>of("cattleId", target.toString(), "taskContent", "Timeout fixture", "priority", "NORMAL",
                     "scheduledAt", LocalDateTime.now().plusDays(5).withNano(0).toString(), "durationMinutes", 30);
-            var createdResult = client.callTool(toolRequest("care_schedule.propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(), "arguments", arguments)))
+            var createdResult = client.callTool(toolRequest("care_schedule_propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(), "arguments", arguments)))
                     .block(Duration.ofSeconds(10));
             assertThat(createdResult).isNotNull(); var created = json.<JsonNode>valueToTree(createdResult.structuredContent());
-            var result = client.callTool(toolRequest("proposal.open_approval", Map.of("proposalId", created.path("proposalId").asString())))
+            var result = client.callTool(toolRequest("proposal_open_approval", Map.of("proposalId", created.path("proposalId").asString())))
                     .block(Duration.ofSeconds(15));
             assertThat(result).isNotNull(); assertThat(result.isError()).isFalse();
             assertThat(json.<JsonNode>valueToTree(result.structuredContent()).path("approvalUrl").asString()).isEqualTo(created.path("approvalUrl").asString());
@@ -313,11 +313,11 @@ class McpSessionHttpsSdkIntegrationTest extends DelegatedProposalTestDatabase {
             client.initialize().block(Duration.ofSeconds(10));
             var arguments = Map.<String, Object>of("cattleId", target.toString(), "taskContent", "Concurrent navigation fixture", "priority", "NORMAL",
                     "scheduledAt", LocalDateTime.now().plusDays(5).withNano(0).toString(), "durationMinutes", 30);
-            var createdResult = client.callTool(toolRequest("care_schedule.propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(), "arguments", arguments)))
+            var createdResult = client.callTool(toolRequest("care_schedule_propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(), "arguments", arguments)))
                     .block(Duration.ofSeconds(10));
             assertThat(createdResult).isNotNull(); assertThat(createdResult.isError()).isFalse();
             var created = json.<JsonNode>valueToTree(createdResult.structuredContent());
-            var call = toolRequest("proposal.open_approval", Map.of("proposalId", created.path("proposalId").asString()));
+            var call = toolRequest("proposal_open_approval", Map.of("proposalId", created.path("proposalId").asString()));
             var pending = List.of(client.callTool(call).toFuture(), client.callTool(call).toFuture(), client.callTool(call).toFuture());
             assertThat(opened.await(5, TimeUnit.SECONDS)).as("three actual URL requests before any reply").isTrue();
             assertThat(decision.tryEmitValue(new ElicitResult(Action.ACCEPT, null))).isEqualTo(Sinks.EmitResult.OK);

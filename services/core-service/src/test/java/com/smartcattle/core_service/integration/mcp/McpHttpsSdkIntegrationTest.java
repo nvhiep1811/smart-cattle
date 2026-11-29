@@ -38,6 +38,7 @@ import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManagerFactory;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -56,13 +57,17 @@ class McpHttpsSdkIntegrationTest extends AiMeteredAgentHttpTestDatabase {
     @AutoClose private final NativeBrowserFixture browserFixture = new NativeBrowserFixture();
     private static final AgentQuotaTestSchema SCHEMA = new AgentQuotaTestSchema();
     private static final UUID FARM = UUID.randomUUID();
+    private static final UUID BROWSER_FARM = UUID.randomUUID();
     private static final String CLIENT = "https-sdk-fixture";
+    private static final String HTTPS_CALLBACK = "https://client.example.test/callback";
+    private static final String LOOPBACK_CALLBACK = "http://127.0.0.1:6276/oauth/callback";
     private static final String VERIFIER = "sdk-fixture-verifier-0123456789abcdef0123456789abcdef";
     private static final String PASSWORD = "fixture-keystore-only";
     private static Path directory;
     private static int port;
     private static int restPort;
     private static SSLContext trust;
+    private static String certificateSpki;
     @Autowired McpTokenCodec tokens;
 
     @DynamicPropertySource static void configure(DynamicPropertyRegistry properties) throws Exception {
@@ -80,6 +85,8 @@ class McpHttpsSdkIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         if (generation.exitValue() != 0) throw new IllegalStateException("Fixture key generation failed");
         var keystore = KeyStore.getInstance("PKCS12");
         try (var input = Files.newInputStream(store)) { keystore.load(input, PASSWORD.toCharArray()); }
+        certificateSpki = Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-256")
+                .digest(keystore.getCertificate("fixture").getPublicKey().getEncoded()));
         var trustFactory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()); trustFactory.init(keystore);
         trust = SSLContext.getInstance("TLS"); trust.init(null, trustFactory.getTrustManagers(), null);
         var generator = KeyPairGenerator.getInstance("RSA"); generator.initialize(2048);
@@ -89,12 +96,14 @@ class McpHttpsSdkIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         properties.add("server.ssl.enabled", () -> false);
         properties.add("app.mcp.tls.enabled", () -> true); properties.add("app.mcp.tls.port", () -> port);
         properties.add("app.mcp.tls.key-store-file", store::toString); properties.add("app.mcp.tls.key-store-password", () -> PASSWORD);
-        properties.add("app.mcp.enabled", () -> true); properties.add("app.mcp.access.allowed-farms", FARM::toString);
+        properties.add("app.mcp.enabled", () -> true);
+        properties.add("app.mcp.access.allowed-farms", () -> FARM + "," + BROWSER_FARM);
         properties.add("app.mcp.oauth.issuer", McpHttpsSdkIntegrationTest::issuer);
         properties.add("app.mcp.oauth.resource", () -> issuer() + "/mcp");
         properties.add("app.mcp.oauth.signing-key-file", key::toString); properties.add("app.mcp.oauth.key-id", () -> "https-fixture-key");
         properties.add("app.mcp.oauth.clients[0].id", () -> CLIENT); properties.add("app.mcp.oauth.clients[0].name", () -> "SDK fixture");
-        properties.add("app.mcp.oauth.clients[0].redirect-uris[0]", () -> "https://client.example.test/callback");
+        properties.add("app.mcp.oauth.clients[0].redirect-uris[0]", () -> HTTPS_CALLBACK);
+        properties.add("app.mcp.oauth.clients[0].redirect-uris[1]", () -> LOOPBACK_CALLBACK);
         properties.add("app.mcp.oauth.clients[0].scopes[0]", () -> "mcp.read");
     }
     @AfterAll static void cleanup(@Autowired JdbcTemplate jdbc) throws Exception {
@@ -122,6 +131,45 @@ class McpHttpsSdkIntegrationTest extends AiMeteredAgentHttpTestDatabase {
     private String query(String location, String name) {
         String value = UriComponentsBuilder.fromUriString(location).build().getQueryParams().getFirst(name);
         return URLDecoder.decode(value, StandardCharsets.UTF_8);
+    }
+    @Test void defaultOffDoesNotAdvertiseRefreshAndReturnsAProtocolErrorInsteadOfBrowserLogin() throws Exception {
+        var http = browserFixture.browser(trust, null);
+        var discovery = get(http, issuer() + "/.well-known/oauth-authorization-server");
+        assertThat(discovery.statusCode()).isEqualTo(200);
+        assertThat(discovery.body()).doesNotContain("offline_access", "refresh_token");
+        var resource = get(http, issuer() + "/.well-known/oauth-protected-resource");
+        assertThat(resource.statusCode()).isEqualTo(200);
+        assertThat(resource.body()).doesNotContain("offline_access");
+        var rejected = form(http, "/oauth2/token",
+                Map.of("grant_type", "refresh_token", "client_id", CLIENT, "refresh_token", "A".repeat(43)));
+        assertThat(rejected.statusCode()).isEqualTo(400);
+        assertThat(rejected.headers().firstValue("location")).isEmpty();
+        assertThat(json.readTree(rejected.body()).path("error").asString()).isEqualTo("unsupported_grant_type");
+    }
+    @Test
+    @EnabledIfEnvironmentVariable(named = "SMARTCATTLE_MCP_BROWSER_SMOKE", matches = "1")
+    void chromeSubmitsSameOriginFormsAndReachesBothRegisteredCallbacks() throws Exception {
+        jdbc.update("INSERT INTO farms(id,name,status) VALUES (?,?,'ACTIVE')", BROWSER_FARM, "Browser demo farm");
+        jdbc.update("INSERT INTO farm_memberships(id,farm_id,user_id,farm_role,status) VALUES (?,?,?,'FIELD_WORKER','ACTIVE')",
+                UUID.randomUUID(), BROWSER_FARM, actor.user());
+        String username = jdbc.queryForObject("SELECT username FROM users WHERE id=?", String.class, actor.user());
+        Path script = Path.of("..", "..", "tools", "mcp", "oauth_browser_smoke.py").toAbsolutePath().normalize();
+        var child = new ProcessBuilder("python", script.toString()).redirectErrorStream(true).start();
+        try {
+            try (var fixture = child.getOutputStream()) {
+                fixture.write(json.writeValueAsBytes(Map.of(
+                        "issuer", issuer(), "clientId", CLIENT, "username", username, "password", "StrongPass!123",
+                        "farmId", BROWSER_FARM.toString(), "httpsCallback", HTTPS_CALLBACK, "loopbackCallback", LOOPBACK_CALLBACK,
+                        "certificateSpki", certificateSpki, "proofFile", Path.of("target", "mcp-browser-consent.png").toString())));
+            }
+            assertThat(child.waitFor(75, TimeUnit.SECONDS)).as("Chrome OAuth smoke completed").isTrue();
+            String evidence = new String(child.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            assertThat(child.exitValue()).as("Chrome OAuth smoke: %s", evidence.strip()).isZero();
+            assertThat(evidence).contains("HTTPS: login and consent reached the registered callback",
+                    "Loopback: login and consent reached the registered callback");
+        } finally {
+            if (child.isAlive()) child.destroyForcibly();
+        }
     }
     @Test void realHttpsLoginConsentCookieAndSdkReadAreBoundToCurrentFarm() throws Exception {
         var ordinaryHttp = browserFixture.browser(null, null);
@@ -162,8 +210,8 @@ class McpHttpsSdkIntegrationTest extends AiMeteredAgentHttpTestDatabase {
                 .requestBuilder(HttpRequest.newBuilder().header("Authorization", "Bearer " + token)).connectTimeout(Duration.ofSeconds(5)).build();
         try (var client = McpClient.sync(transport).requestTimeout(Duration.ofSeconds(10)).build()) {
             assertThat(client.initialize().protocolVersion()).isEqualTo("2025-11-25");
-            assertThat(client.listTools().tools()).extracting(Tool::name).contains("barn.list").doesNotContain("herd.report", "proposal.execute");
-            var result = client.callTool(toolRequest("barn.list", Map.of())); assertThat(result.isError()).isFalse();
+            assertThat(client.listTools().tools()).extracting(Tool::name).contains("barn_list").doesNotContain("herd_report", "proposal_execute");
+            var result = client.callTool(toolRequest("barn_list", Map.of())); assertThat(result.isError()).isFalse();
             assertThat(json.writeValueAsString(result.structuredContent())).contains("HTTPS permitted barn").doesNotContain("PRIVATE forbidden barn");
             jdbc.update("UPDATE mcp_grants SET revoked_at=now() WHERE id=?", tokens.decode(token).grantId());
             assertThatThrownBy(client::listTools).isInstanceOf(RuntimeException.class);

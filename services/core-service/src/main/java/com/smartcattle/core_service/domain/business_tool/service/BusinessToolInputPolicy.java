@@ -33,6 +33,7 @@ public final class BusinessToolInputPolicy {
             String resource = value(arguments, "resourceId"), cattleCode = value(arguments, "cattleCode"),
                     search = value(arguments, "search");
             String from = value(arguments, "from"), to = value(arguments, "to");
+            if ((from == null) != (to == null)) throw invalid();
             if (resource != null && !UUID.fromString(resource).toString().equalsIgnoreCase(resource)) throw invalid();
             if (cattleCode != null && cattleCode.trim().length() > 64) throw invalid();
             if (search != null && (search.isBlank() || search.length() > 80)) throw invalid();

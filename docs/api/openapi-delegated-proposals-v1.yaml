@@ -336,10 +336,10 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Envelope' }
     Html:
-      description: Escaped HTML; Cache-Control no-store, Referrer-Policy no-referrer, framing denied; no credentials in links
+      description: Escaped HTML; Cache-Control no-store, Referrer-Policy same-origin, framing denied; no credentials in links
       content: { text/html: { schema: { type: string } } }
     HtmlError:
-      description: Native HTML/form denial, no business execution; no-store and no-referrer
+      description: Native HTML/form denial, no business execution; no-store and same-origin referrer policy
   schemas:
     Envelope:
       type: object

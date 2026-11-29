@@ -42,7 +42,7 @@ import tools.jackson.databind.json.JsonMapper;
 public final class McpUiSupport {
     public static final String URI = "ui://smartcattle/proposal.html";
     public static final String MIME = "text/html;profile=mcp-app";
-    public static final String OPEN = "proposal.open_approval";
+    public static final String OPEN = "proposal_open_approval";
     private static final Map<String, Object> RESOURCE_META = Map.of("ui", Map.of("prefersBorder", true,
             "csp", Map.of("connectDomains", List.of(), "resourceDomains", List.of()), "permissions", Map.of()));
     private final McpUiProperties properties;
@@ -62,8 +62,8 @@ public final class McpUiSupport {
             HumanApprovalSessionPolicy human) throws IOException {
         this.properties = properties; this.proposalProperties = proposalProperties; this.tools = tools;
         this.proposals = proposals; this.json = json; this.sessions = sessions;
-        var names = catalog.writeDefinitions().stream().map(definition -> definition.name()).collect(Collectors.toSet());
-        names.add("proposal.get_status"); this.previewTools = Set.copyOf(names);
+        var names = catalog.writeDefinitions().stream().map(definition -> McpToolAdapter.wireName(definition.name())).collect(Collectors.toSet());
+        names.add(McpToolAdapter.STATUS); this.previewTools = Set.copyOf(names);
         this.approvalPrefixes = proposalProperties.approvalBaseUrl() == null ? List.of() : List.of(
                 proposalProperties.approvalBaseUrl() + "/", human.origin() + "/api/v1/approvals/delegated/");
         if (properties.enabled()) {

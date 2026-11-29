@@ -301,7 +301,8 @@ public class AgentActionDraftService {
                 return rejected.kind() == AgentDraftSourcePolicy.Kind.UNSUPPORTED
                         ? new DraftDecision(Kind.UNSUPPORTED, text("agent.draft.unsupported"), null)
                         : new DraftDecision(Kind.CLARIFICATION,
-                                typedClarification(proposedTyped.toolName()), null);
+                                rejected.missingField() == null ? typedClarification(proposedTyped.toolName())
+                                        : missingMessage(rejected.missingField()), null);
             } catch (FeedingInCarePlan onCalendar) {
                 return new DraftDecision(Kind.UNSUPPORTED, text("agent.draft.feed-in-care-plan"), null);
             } catch (OperationsNotFoundException notFound) {

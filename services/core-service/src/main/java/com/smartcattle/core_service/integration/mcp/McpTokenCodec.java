@@ -54,11 +54,11 @@ public final class McpTokenCodec {
             UUID grant = uuid(jwt.getClaims().get("mcp_grant_id"));
             Object clientClaim = jwt.getClaims().get("client_id"), scopeClaim = jwt.getClaims().get("scope");
             if (!(clientClaim instanceof String client) || !client.matches("[A-Za-z0-9._:-]{1,128}")
-                    || !(scopeClaim instanceof String scope) || scope.isBlank() || scope.length() > 32)
+                    || !(scopeClaim instanceof String scope) || scope.isBlank() || scope.length() > McpGrantDtos.MAX_SCOPE_LENGTH)
                 throw unauthorized();
             var scopeNames = Arrays.asList(scope.split(" ", -1));
             Set<String> scopes = Set.copyOf(scopeNames);
-            if (scopes.size() != scopeNames.size() || !McpGrantDtos.SCOPES.containsAll(scopes)) throw unauthorized();
+            if (scopes.size() != scopeNames.size() || !McpGrantDtos.validScopes(scopes)) throw unauthorized();
             Object versionClaim = jwt.getClaims().get("user_token_version");
             boolean canonicalString = versionClaim instanceof String versionText && versionText.matches("0|[1-9][0-9]{0,18}");
             if (!(canonicalString || versionClaim instanceof Byte || versionClaim instanceof Short || versionClaim instanceof Integer

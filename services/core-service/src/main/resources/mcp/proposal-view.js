@@ -95,7 +95,7 @@
   el('refresh').addEventListener('click', async () => {
     if (!ready || !proposal || busy || disposed) return;
     busy = true; controls();
-    try { render(await request('tools/call', { name: 'proposal.get_status', arguments: { proposalId: proposal.id } })); }
+    try { render(await request('tools/call', { name: 'proposal_get_status', arguments: { proposalId: proposal.id } })); }
     catch { el('feedback').textContent = 'Chưa cập nhật được trạng thái. Hãy kiểm tra trên SmartCattle.'; }
     finally { busy = false; controls(); }
   });

@@ -13,6 +13,7 @@ import com.smartcattle.core_service.common.tenant.TenantContext;
 import com.smartcattle.core_service.domain.business_tool.api.ReadArguments;
 import com.smartcattle.core_service.domain.business_tool.api.SourceRef;
 import com.smartcattle.core_service.domain.business_tool.read.OperationsReadTools;
+import com.smartcattle.core_service.domain.business_tool.service.BusinessToolOutputPolicy;
 import com.smartcattle.core_service.domain.farm.entity.FarmRole;
 import com.smartcattle.core_service.domain.operations.inventory.InventoryDtos.ItemKind;
 import com.smartcattle.core_service.domain.operations.inventory.InventoryDtos.StockItem;
@@ -23,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
 
 /** A farm keeping its stock in Kho (inventory movements), not the tracked ledger, answers "kho còn bao nhiêu" from Kho. */
 class FarmStockReadToolTest {
@@ -53,6 +55,18 @@ class FarmStockReadToolTest {
         assertThat(items.getFirst()).containsEntry("itemName", "Cám hỗn hợp tăng trọng").containsEntry("unit", "bao")
                 .containsEntry("onHandQuantity", new BigDecimal("120")).containsEntry("lowStock", false);
         assertThat(result.sources()).containsExactly(new SourceRef("FEED_TYPE", feed));
+    }
+
+    @Test
+    void ownerInventoryFallbackIsNotAdvertisedAsATrackedStockRow() {
+        when(tenant.getRole()).thenReturn(FarmRole.FARM_OWNER);
+        var json = JsonMapper.builder().build();
+        var policy = new BusinessToolOutputPolicy(json);
+        var result = tools.execute(farm, new ReadArguments("stock.list", null, "cám", null, null, null, null, null));
+        var row = json.valueToTree(policy.project(result).data()).at("/items/0");
+        assertThat(row.path("sourceKind").asString()).isEqualTo("INVENTORY_BALANCE");
+        assertThat(row.path("itemId").asString()).isEqualTo(feed.toString());
+        assertThat(row.has("id")).isFalse();
     }
 
     @Test

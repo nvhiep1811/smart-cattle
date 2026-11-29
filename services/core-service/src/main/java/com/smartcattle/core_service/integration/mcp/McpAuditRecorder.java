@@ -24,7 +24,8 @@ public class McpAuditRecorder {
     private final MeterRegistry metrics;
     public McpAuditRecorder(BusinessToolCatalog catalog, MeterRegistry metrics) {
         this.knownTools = Stream.concat(Stream.concat(catalog.readDefinitions().stream(), catalog.writeDefinitions().stream())
-                .map(Definition::name), Stream.of("proposal.get_status", "proposal.open_approval")).collect(Collectors.toUnmodifiableSet());
+                .map(Definition::name).map(McpToolAdapter::wireName),
+                Stream.of(McpToolAdapter.STATUS, McpUiSupport.OPEN)).collect(Collectors.toUnmodifiableSet());
         this.metrics = metrics;
     }
     public void response(McpTransportContext transport, JSONRPCRequest request, JSONRPCResponse response) {

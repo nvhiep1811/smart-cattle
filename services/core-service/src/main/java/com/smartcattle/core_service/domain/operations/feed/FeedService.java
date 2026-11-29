@@ -224,6 +224,12 @@ public class FeedService {
         });
     }
 
+    @Transactional(readOnly = true)
+    public PageResponse<FeedTypeOption> activeTypes(UUID farm, String search) {
+        guard.authorize(farm, false);
+        return repo.activeFeedTypeOptions(farm, search == null ? "" : search.strip(), 10);
+    }
+
     @Transactional(readOnly=true) public PageResponse<FeedType> types(UUID farm,int page,int size) {
         guard.authorize(farm,false);return repo.listFeedTypes(farm,page,size);
     }

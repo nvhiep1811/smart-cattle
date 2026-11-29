@@ -3,7 +3,9 @@ package com.smartcattle.core_service.domain.mcp.controller;
 import com.smartcattle.core_service.domain.mcp.service.McpOAuthConsentService;
 import com.smartcattle.core_service.domain.mcp.service.McpConnectionService;
 import com.smartcattle.core_service.domain.business_tool.service.HumanApprovalAuthenticationProvider;
+import com.smartcattle.core_service.integration.mcp.McpOAuthBoundaryFilter;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpHeaders;
@@ -41,9 +43,14 @@ public class McpOAuthBrowserController {
         return html("login", context);
     }
     @GetMapping("/mcp/consent") public ResponseEntity<String> consent(Authentication authentication, HttpServletRequest request,
+            HttpServletResponse response,
             @RequestParam String client_id, @RequestParam String state) {
-        var context = context(request); context.setVariable("consent", consents.page(authentication, client_id, state));
-        return html("consent", context);
+        var consent = consents.page(authentication, client_id, state);
+        var context = context(request); context.setVariable("consent", consent);
+        var page = html("consent", context);
+        // Replace the boundary default; two CSP headers would intersect and still block the callback.
+        response.setHeader("Content-Security-Policy", McpOAuthBoundaryFilter.consentContentPolicy(consent.registeredRedirect()));
+        return page;
     }
     @PostMapping("/mcp/consent") public ResponseEntity<Void> decide(Authentication authentication,
             @RequestParam String client_id, @RequestParam String state,
@@ -68,7 +75,7 @@ public class McpOAuthBrowserController {
         context.setVariable("csrf", csrf); context.setVariable("base", request.getContextPath()); return context;
     }
     private ResponseEntity<String> html(String template, Context context) {
-        return ResponseEntity.ok().contentType(MediaType.parseMediaType("text/html;charset=UTF-8")).header(HttpHeaders.CACHE_CONTROL, "no-store")
-                .header("Referrer-Policy", "no-referrer").body(pages.process(template, context));
+        return ResponseEntity.ok().contentType(MediaType.parseMediaType("text/html;charset=UTF-8"))
+                .header(HttpHeaders.CACHE_CONTROL, "no-store").body(pages.process(template, context));
     }
 }

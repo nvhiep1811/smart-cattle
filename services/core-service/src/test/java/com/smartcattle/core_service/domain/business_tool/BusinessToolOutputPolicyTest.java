@@ -33,13 +33,13 @@ class BusinessToolOutputPolicyTest {
     private final BusinessToolCatalog catalog = new BusinessToolCatalog(json);
 
     @Test
-    void policyRegistryMatchesMcpCatalogAndAgentQueryPolicyAcrossAll46Tools() {
+    void policyRegistryMatchesMcpCatalogWithoutExposingProposalLookupsToAgent() {
         List<Definition> mcpDefinitions = catalog.readDefinitions();
         Set<String> mcpCatalogNames = mcpDefinitions.stream().map(Definition::name).collect(Collectors.toSet());
 
-        assertThat(ReadToolAccessPolicy.allToolNames()).hasSize(46);
+        assertThat(ReadToolAccessPolicy.allToolNames()).hasSize(48);
         assertThat(ReadToolAccessPolicy.mcpToolNames()).isEqualTo(mcpCatalogNames);
-        assertThat(ReadToolAccessPolicy.agentToolNames()).isEqualTo(ReadToolAccessPolicy.allToolNames());
+        assertThat(ReadToolAccessPolicy.agentToolNames()).hasSize(46).doesNotContain("feed.type.list", "work.assignee.list");
 
         for (Definition definition : mcpDefinitions) {
             assertThat(ReadToolAccessPolicy.isOwnerOnly(definition.name()))
@@ -64,7 +64,7 @@ class BusinessToolOutputPolicyTest {
             assertThat(serialized)
                     .as("secret stripping for %s", tool)
                     .doesNotContain("PRIVATE_NOTE", "PRIVATE_SUPPLIER", "PRIVATE_REACTION",
-                            "9999999", "secretField", "createdBy");
+                            "PRIVATE_CONTACT", "PRIVATE_USERNAME", "9999999", "secretField", "createdBy");
         }
     }
 
@@ -228,6 +228,10 @@ class BusinessToolOutputPolicyTest {
             case "stock.get" -> stockItemRow();
             case "stock.list" -> page(List.of(stockItemRow()));
             case "stock.ledger" -> page(List.of(stockLedgerRow()));
+            case "feed.type.list" -> page(List.of(withSecrets(Map.of("id", ID, "name", "Hay", "unit", "kg",
+                    "referencePrice", 9999999))));
+            case "work.assignee.list" -> page(List.of(withSecrets(Map.of("membershipId", ID, "displayName", "Mai",
+                    "username", "PRIVATE_USERNAME", "email", "PRIVATE_CONTACT", "phone", "PRIVATE_CONTACT"))));
             case "health.case.list" -> page(List.of(withSecrets(Map.of("id", ID, "cattleCode", "SC-1", "status", "TREATING",
                     "severity", "MILD", "isolated", true, "openedAt", "2026-01-01T08:00"))));
             case "review.queue" -> page(List.of(withSecrets(Map.of("id", ID, "title", "Cho ăn sáng", "assigneeName", "Mai",

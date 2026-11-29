@@ -61,7 +61,7 @@ Hiển thị cảnh báo này cạnh nội dung duyệt và kết quả, không 
 Wrapper nhận `approvalMode: SELF|OWNER` ở ngoài `arguments`; mặc định SELF.
 Worker chỉ gửi OWNER trong tám tool được cho phép. Cần bearer hiện tại có
 `mcp.propose`, original grant/client/farm allowlist và quyền hiện tại. Grant mới
-không phục hồi yêu cầu của grant đã thu hồi. `proposal.get_status` cũng cần scope
+không phục hồi yêu cầu của grant đã thu hồi. `proposal_get_status` cũng cần scope
 `mcp.propose`; MCP không có approve/execute tool.
 
 MCP trả thêm `approvalMode` và `reportedActualNotPhysicallyVerified`; vẫn không trả

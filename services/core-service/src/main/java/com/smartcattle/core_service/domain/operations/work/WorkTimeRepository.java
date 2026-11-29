@@ -13,6 +13,7 @@ import org.postgresql.util.PSQLException;
 import org.springframework.jdbc.core.ConnectionCallback;
 import com.smartcattle.core_service.domain.operations.shared.OperationsNotFoundException;
 import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.SourceType;
+import com.smartcattle.core_service.domain.operations.work.WorkTaskDtos.AssigneeOption;
 import com.smartcattle.core_service.domain.operations.work.WorkTimeConflictException.Reason;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -338,6 +339,24 @@ public class WorkTimeRepository {
         var rows=jdbc.query("select m.id,coalesce(m.farm_display_name,u.display_name,u.username) full_name"+members+" order by m.id limit ? offset ?",
                 (row,index)->new AvailabilityMember(row.getObject("id",UUID.class),row.getString("full_name")),args.toArray());
         return PageResponse.of(List.copyOf(rows),page,size,total);
+    }
+
+    PageResponse<AssigneeOption> assigneeOptions(UUID farm, String search, int limit) {
+        // Some legacy account display names are initialized from the login identifier.
+        String from = """
+                FROM (
+                    SELECT m.id, coalesce(m.farm_display_name, CASE
+                        WHEN lower(btrim(u.display_name)) NOT IN (lower(u.username),lower(u.email))
+                        THEN nullif(btrim(u.display_name),'') END) AS display_name
+                    FROM farm_memberships m JOIN users u ON u.id=m.user_id
+                    WHERE m.farm_id=? AND m.status='ACTIVE' AND u.enabled
+                ) members WHERE strpos(lower(coalesce(display_name,'')),lower(?))>0
+                """;
+        long total = jdbc.queryForObject("SELECT count(*) " + from, Long.class, farm, search);
+        var rows = jdbc.query("SELECT id,display_name " + from + " ORDER BY lower(display_name) NULLS LAST,id LIMIT ?",
+                (row, n) -> new AssigneeOption(row.getObject("id", UUID.class), row.getString("display_name")),
+                farm, search, limit);
+        return PageResponse.of(rows, 0, limit, total);
     }
 
     public List<Plan> activePlansForMember(UUID farm, UUID member) {

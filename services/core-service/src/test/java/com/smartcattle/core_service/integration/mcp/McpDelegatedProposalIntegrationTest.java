@@ -106,7 +106,7 @@ class McpDelegatedProposalIntegrationTest extends DelegatedProposalTestDatabase 
                     UPDATE onboarding_policy_cutovers SET phase='ACTIVE',cutoff_at=CURRENT_TIMESTAMP,manifest_sha256=?,
                         captured_farm_count=0,activated_at=CURRENT_TIMESTAMP WHERE singleton
                     """, "b".repeat(64));
-            var denied = tool(context(grant, worker.actor().user()), "care_schedule.propose_create",
+            var denied = tool(context(grant, worker.actor().user()), "care_schedule_propose_create",
                     Map.of("idempotencyKey", UUID.randomUUID().toString(), "approvalMode", "OWNER", "arguments", care()), true);
             assertThat(denied.path("code").asString()).isEqualTo("SUBSCRIPTION_REQUIRED");
             assertThat(jdbc.queryForObject("SELECT count(*) FROM business_proposal_delegations WHERE farm_id=?", Integer.class, actor.farm())).isZero();
@@ -115,9 +115,9 @@ class McpDelegatedProposalIntegrationTest extends DelegatedProposalTestDatabase 
     }
     @Test void workerSeesOnlyApprovedPlanningToolsWithoutPrivateReadsOrAnyApprovalTool() {
         var visible = adapter.visible(context(grant, worker.actor().user()));
-        assertThat(visible).contains("care_schedule.propose_create", "feeding_schedule.propose_create", "vaccination_schedule.propose_create",
-                "work_task.propose_create", "sale_plan.propose_create", "care_record.propose_create", "feeding_log.propose_create", "vaccination_record.propose_create", "proposal.get_status");
-        assertThat(visible).doesNotContain("herd.report", "feeding.report", "health.report", "proposal.confirm", "proposal.execute", "proposal.approve");
+        assertThat(visible).contains("care_schedule_propose_create", "feeding_schedule_propose_create", "vaccination_schedule_propose_create",
+                "work_task_propose_create", "sale_plan_propose_create", "care_record_propose_create", "feeding_log_propose_create", "vaccination_record_propose_create", "proposal_get_status");
+        assertThat(visible).doesNotContain("herd_report", "feeding_report", "health_report", "proposal_confirm", "proposal_execute", "proposal_approve");
         var definition = catalog.writeDefinitions().stream().filter(d -> d.name().equals("care_schedule.propose_create")).findFirst().orElseThrow();
         assertThat(definition.ownerOnly()).isTrue();
         assertThat(json.readTree(definition.inputSchema()).at("/properties/approvalMode/enum")).isEqualTo(json.readTree("[\"SELF\",\"OWNER\"]"));
@@ -125,24 +125,24 @@ class McpDelegatedProposalIntegrationTest extends DelegatedProposalTestDatabase 
     @Test void ownerModeCreatesOnlyOnePendingProposalAndKeepsItsOriginalGrantOnReplay() throws Exception {
         var context = context(grant, worker.actor().user()); String key = UUID.randomUUID().toString();
         var body = Map.<String, Object>of("idempotencyKey", key, "approvalMode", "OWNER", "arguments", care());
-        var first = tool(context, "care_schedule.propose_create", body, false);
-        var replay = tool(context, "care_schedule.propose_create", body, false);
+        var first = tool(context, "care_schedule_propose_create", body, false);
+        var replay = tool(context, "care_schedule_propose_create", body, false);
         assertThat(replay.path("proposalId")).isEqualTo(first.path("proposalId"));
         assertThat(first.path("approvalUrl").asString()).isEqualTo("https://core.example.test/api/v1/approvals/delegated/" + first.path("proposalId").asString());
-        var status = tool(context, "proposal.get_status", Map.of("proposalId", first.path("proposalId").asString()), false);
+        var status = tool(context, "proposal_get_status", Map.of("proposalId", first.path("proposalId").asString()), false);
         assertThat(status.toString()).doesNotContain("9000000", "purchasePrice", "proposedChanges", worker.conversation().toString());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM care_schedules WHERE farm_id=?", Integer.class, actor.farm())).isZero();
         assertThat(jdbc.queryForObject("SELECT mcp_grant_id FROM agent_action_proposals WHERE id=?::uuid", UUID.class, first.path("proposalId").asString())).isEqualTo(grant);
         jdbc.update("UPDATE mcp_grants SET revoked_at=now() WHERE id=?", grant);
-        tool(context(grant(worker.actor().user()), worker.actor().user()), "care_schedule.propose_create", body, true);
+        tool(context(grant(worker.actor().user()), worker.actor().user()), "care_schedule_propose_create", body, true);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM business_proposal_delegations WHERE farm_id=?", Integer.class, actor.farm())).isEqualTo(1);
         assertThat(call(as(get("/farms/{farm}/delegated-proposals", actor.farm()), actor), null, 200).at("/data/page/totalElements").asInt()).isZero();
         verifyNoInteractions(planner, drafts, generator); assertThat(counter("used")).isZero();
     }
     @Test void anotherLiveGrantCannotReplayOrRebindAnExistingOwnerRequest() {
         String key = UUID.randomUUID().toString(); var body = Map.<String, Object>of("idempotencyKey", key, "approvalMode", "OWNER", "arguments", care());
-        var first = tool(context(grant, worker.actor().user()), "care_schedule.propose_create", body, false);
-        var denied = tool(context(grant(worker.actor().user()), worker.actor().user()), "care_schedule.propose_create", body, true);
+        var first = tool(context(grant, worker.actor().user()), "care_schedule_propose_create", body, false);
+        var denied = tool(context(grant(worker.actor().user()), worker.actor().user()), "care_schedule_propose_create", body, true);
         assertThat(denied.path("code").asString()).isEqualTo("CONFLICT");
         assertThat(jdbc.queryForObject("SELECT mcp_grant_id FROM agent_action_proposals WHERE id=?::uuid", UUID.class, first.path("proposalId").asString())).isEqualTo(grant);
     }
@@ -153,28 +153,28 @@ class McpDelegatedProposalIntegrationTest extends DelegatedProposalTestDatabase 
         var request = RequestContextHolder.currentRequestAttributes();
         var context = McpTransportContext.create(Map.of(McpToolAdapter.BINDING,
                 new VerifiedToken(grant, worker.actor().user(), CLIENT, Set.of("mcp.read", "mcp.propose"), 0), McpToolAdapter.REQUEST, request));
-        tool(context, "care_schedule.propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(), "approvalMode", "OWNER", "arguments", care()), false);
+        tool(context, "care_schedule_propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(), "approvalMode", "OWNER", "arguments", care()), false);
         assertThat(selected.getFarmId()).isEqualTo(previousFarm); assertThat(selected.getMembershipId()).isEqualTo(previousMembership);
         assertThat(selected.getRole()).isEqualTo(FarmRole.FARM_OWNER); assertThat(SecurityContextHolder.getContext()).isSameAs(previousSecurity);
-        tool(context, "care_schedule.propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(), "approvalMode", "invalid", "arguments", care()), true);
+        tool(context, "care_schedule_propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(), "approvalMode", "invalid", "arguments", care()), true);
         assertThat(selected.getFarmId()).isEqualTo(previousFarm); assertThat(selected.getMembershipId()).isEqualTo(previousMembership);
         assertThat(RequestContextHolder.getRequestAttributes()).isSameAs(request); assertThat(SecurityContextHolder.getContext()).isSameAs(previousSecurity);
     }
     @Test void readOnlyBearerCannotReadDelegatedStatusThroughAProposeScopedTool() {
-        var first = tool(context(grant, worker.actor().user()), "care_schedule.propose_create",
+        var first = tool(context(grant, worker.actor().user()), "care_schedule_propose_create",
                 Map.of("idempotencyKey", UUID.randomUUID().toString(), "approvalMode", "OWNER", "arguments", care()), false);
         var readOnly = McpTransportContext.create(Map.of(McpToolAdapter.BINDING,
                 new VerifiedToken(grant, worker.actor().user(), CLIENT, Set.of("mcp.read"), 0),
                 McpToolAdapter.REQUEST, new ServletRequestAttributes(new MockHttpServletRequest())));
-        var denied = tool(readOnly, "proposal.get_status", Map.of("proposalId", first.path("proposalId").asString()), true);
+        var denied = tool(readOnly, "proposal_get_status", Map.of("proposalId", first.path("proposalId").asString()), true);
         assertThat(denied.path("code").asString()).isEqualTo("FORBIDDEN");
     }
     @Test void reportedActualMetadataIsVisibleToTheMcpRequesterWithoutExposingPersonnelOrPayload() {
         var context = context(grant, worker.actor().user());
-        var first = tool(context, "care_record.propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(), "approvalMode", "OWNER",
+        var first = tool(context, "care_record_propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(), "approvalMode", "OWNER",
                 "arguments", Map.of("cattleId", target.toString(), "performedAt", LocalDateTime.now().minusHours(1).withNano(0).toString(),
                         "content", "Reported fixture", "result", "Observation only")), false);
-        for (var response : new JsonNode[]{first, tool(context, "proposal.get_status", Map.of("proposalId", first.path("proposalId").asString()), false)}) {
+        for (var response : new JsonNode[]{first, tool(context, "proposal_get_status", Map.of("proposalId", first.path("proposalId").asString()), false)}) {
             assertThat(response.path("approvalMode").asString()).isEqualTo("OWNER");
             assertThat(response.path("reportedActualNotPhysicallyVerified").asBoolean()).isTrue();
             assertThat(response.toString()).doesNotContain("requesterId", "recorderId", "submittedChanges", "Observation only", "grantId");
@@ -184,12 +184,12 @@ class McpDelegatedProposalIntegrationTest extends DelegatedProposalTestDatabase 
     @Test void selfAndOwnerModesCannotReuseOneMcpKeyAndOwnerCannotDelegateToSelf() {
         var context = context(grant, worker.actor().user()); String key = UUID.randomUUID().toString();
         var actual = Map.of("cattleId", target.toString(), "performedAt", LocalDateTime.now().minusHours(1).withNano(0).toString(), "content", "Fixture", "result", "Fixture observation");
-        var first = tool(context, "care_record.propose_create", Map.of("idempotencyKey", key, "arguments", actual), false);
-        var explicit = tool(context, "care_record.propose_create", Map.of("idempotencyKey", key, "approvalMode", "SELF", "arguments", actual), false);
+        var first = tool(context, "care_record_propose_create", Map.of("idempotencyKey", key, "arguments", actual), false);
+        var explicit = tool(context, "care_record_propose_create", Map.of("idempotencyKey", key, "approvalMode", "SELF", "arguments", actual), false);
         assertThat(explicit.path("proposalId")).isEqualTo(first.path("proposalId"));
-        assertThat(tool(context, "care_record.propose_create", Map.of("idempotencyKey", key, "approvalMode", "OWNER", "arguments", actual), true).path("code").asString()).isEqualTo("CONFLICT");
-        tool(context(grant(actor.user()), actor.user()), "care_schedule.propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(), "approvalMode", "OWNER", "arguments", care()), true);
-        tool(context, "care_schedule.propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(), "approvalMode", "self", "arguments", care()), true);
+        assertThat(tool(context, "care_record_propose_create", Map.of("idempotencyKey", key, "approvalMode", "OWNER", "arguments", actual), true).path("code").asString()).isEqualTo("CONFLICT");
+        tool(context(grant(actor.user()), actor.user()), "care_schedule_propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(), "approvalMode", "OWNER", "arguments", care()), true);
+        tool(context, "care_schedule_propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(), "approvalMode", "self", "arguments", care()), true);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM care_records WHERE farm_id=?", Integer.class, actor.farm())).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM care_schedules WHERE farm_id=?", Integer.class, actor.farm())).isZero();
     }

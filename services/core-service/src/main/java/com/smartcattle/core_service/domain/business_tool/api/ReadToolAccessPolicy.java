@@ -61,6 +61,10 @@ public final class ReadToolAccessPolicy {
         register(map, "stock.get", false, true, true, PayloadShape.SINGLE_OBJECT, "STOCK_ITEM_PROFILE");
         register(map, "stock.ledger", true, true, true, PayloadShape.PAGED_ITEMS, "STOCK_LEDGER_PAGE");
 
+        // Narrow MCP lookups for resolving proposal arguments; not exposed to Agent planning.
+        register(map, "feed.type.list", false, false, true, PayloadShape.PAGED_ITEMS, "FEED_TYPE_LOOKUP");
+        register(map, "work.assignee.list", true, false, true, PayloadShape.PAGED_ITEMS, "WORK_ASSIGNEE_LOOKUP");
+
         // Shared Agent + MCP reporting / FCR reads (6)
         register(map, "herd.report", true, true, true, PayloadShape.COMPOSITE_REPORT, "BOUNDED_REPORT");
         register(map, "feeding.report", true, true, true, PayloadShape.COMPOSITE_REPORT, "BOUNDED_REPORT");

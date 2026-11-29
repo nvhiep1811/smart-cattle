@@ -6,6 +6,7 @@ import com.smartcattle.core_service.common.exception.ErrorCode;
 import com.smartcattle.core_service.domain.farm.spi.FarmSubscriptionAccess;
 import com.smartcattle.core_service.domain.business_tool.proposal.ProposalExpiredException;
 import com.smartcattle.core_service.domain.business_tool.api.ProposalDrafts;
+import com.smartcattle.core_service.domain.business_tool.api.BusinessActionCommand;
 import com.smartcattle.core_service.domain.business_tool.api.SourceProposalSnapshot;
 import com.smartcattle.core_service.domain.business_tool.api.ProposalSnapshot;
 import com.smartcattle.core_service.domain.business_tool.api.BusinessActionPayloads.ExecutionResult;
@@ -29,10 +30,13 @@ import com.smartcattle.core_service.domain.business_tool.api.DelegatedProposalLo
 import com.smartcattle.core_service.domain.business_tool.dto.DelegatedProposalDtos.ApprovalMode;
 import com.smartcattle.core_service.domain.business_tool.dto.DelegatedProposalDtos.CanonicalRequest;
 import com.smartcattle.core_service.common.tenant.TenantContext;
+import com.smartcattle.core_service.common.tenant.TenantAccessPolicy;
 import com.smartcattle.core_service.domain.mcp.dto.McpGrantDtos.VerifiedToken;
 import com.smartcattle.core_service.domain.mcp.dto.McpProposalDtos.Page;
 import com.smartcattle.core_service.domain.mcp.dto.McpProposalDtos.Response;
 import com.smartcattle.core_service.domain.mcp.repository.McpProposalAuthorizationRepository;
+import com.smartcattle.core_service.domain.mcp.repository.McpProposalFeedUnitRepository;
+import com.smartcattle.core_service.domain.operations.api.FeedTypeLookup;
 import com.smartcattle.core_service.integration.mcp.McpAccessProperties;
 import com.smartcattle.core_service.integration.mcp.McpProposalProperties;
 import jakarta.persistence.EntityManager;
@@ -85,6 +89,10 @@ public class McpProposalService {
     private final BusinessProposalPolicy delegatedPolicy;
     private final HumanApprovalSessionPolicy humanSessions;
     private final TenantContext tenant;
+    private final McpApprovalPresentation presentation;
+    private final TenantAccessPolicy tenantAccess;
+    private final FeedTypeLookup feedTypes;
+    private final McpProposalFeedUnitRepository feedUnits;
 
     @Transactional
     public Response propose(VerifiedToken binding, String tool, JsonNode body) {
@@ -119,7 +127,11 @@ public class McpProposalService {
         return domain(context, authorized.authenticationOrigin(), () -> {
             JsonNode payload = json.valueToTree(parsed.command().payload());
             var action = registry.validateStored(context.farmId(), context.actorId(), command, payload);
+            UUID feedId = feedTypeId(action.command());
+            String feedUnit = feedId == null ? null : currentFeedUnit(context.farmId(), feedId);
+            if (feedId != null && feedUnit == null) throw feedUnitConflict();
             var saved = proposals.createMcp(context, binding.grantId(), command, action, parsed.key(), parsed.fingerprint());
+            if (feedUnit != null) feedUnits.capture(context.farmId(), saved.proposal().id(), feedUnit);
             requireCurrent(context, saved.grantId(), binding.userTokenVersion(), definition.ownerOnly());
             fence(() -> requireCurrent(context, saved.grantId(), binding.userTokenVersion(), definition.ownerOnly()));
             return response(saved.proposal());
@@ -138,26 +150,37 @@ public class McpProposalService {
     }
     /** No state transition or write. Validators may lock existing eligibility rows, so the transaction is not DB READ ONLY. */
     @Transactional
-    public Page page(Authentication authentication, UUID id) {
+    public Page page(Authentication authentication, UUID id, Locale locale) {
         var bound = human(authentication, id, true);
         var row = bound.stored().proposal();
         return domain(bound.context(), bound.origin(), () -> {
             var result = response(row);
             boolean live = !row.expired() && ("PENDING".equals(row.confirmationStatus())
                     || "CONFIRMED_PENDING_EXECUTION".equals(row.confirmationStatus()) && "NOT_EXECUTED".equals(row.executionStatus()));
-            if (live) registry.validateStored(row, bound.context().actorId());
+            UUID feedId = feedTypeId(row.proposedChanges());
+            String capturedUnit = feedId == null ? null : feedUnits.find(row.farmId(), row.id()).orElse(null);
+            boolean reviewRequired = live && feedId != null
+                    && (capturedUnit == null || !capturedUnit.equals(currentFeedUnit(row.farmId(), feedId)));
+            if (live && !reviewRequired) registry.validateStored(row, bound.context().actorId());
             Map<String, Object> changes = CattleActionPayloads.supports(row.toolName())
                     ? CattleActionPayloads.preview(row.proposedChanges(), row.executionBasis())
                     : json.convertValue(row.proposedChanges().payload(), MAP);
             return new Page(result, row.createdBy(), row.farmId(), bound.stored().clientId(), changes,
-                    live, live && "PENDING".equals(row.confirmationStatus()));
+                    live && !reviewRequired, live && "PENDING".equals(row.confirmationStatus()),
+                    presentation.title(row.toolName(), locale), presentation.deadline(result.expiresAt(), locale),
+                    tenantAccess.require(row.farmId(), false).getFarm().getName(), reviewRequired,
+                    presentation.rows(row.farmId(), changes, ownerOnly(row), capturedUnit, locale));
         });
     }
     @Transactional(noRollbackFor = ProposalExpiredException.class)
     public void confirm(Authentication authentication, UUID id) {
         var bound = human(authentication, id, true);
         domain(bound.context(), bound.origin(), () -> {
-            lifecycle.confirm(bound.stored().proposal(), bound.context().actorId(), () -> requireCurrent(bound));
+            var proposal = bound.stored().proposal();
+            lifecycle.confirm(proposal, bound.context().actorId(), () -> {
+                requireCurrent(bound);
+                requireCapturedFeedUnit(proposal);
+            });
             return null;
         });
     }
@@ -170,7 +193,11 @@ public class McpProposalService {
     public void execute(Authentication authentication, UUID id) {
         var bound = human(authentication, id, true);
         domain(bound.context(), bound.origin(), () -> {
-            lifecycle.execute(bound.stored().proposal(), bound.context().actorId(), () -> requireCurrent(bound), () -> requireCurrent(bound));
+            var proposal = bound.stored().proposal();
+            lifecycle.execute(proposal, bound.context().actorId(), () -> {
+                requireCurrent(bound);
+                requireCapturedFeedUnit(proposal);
+            }, () -> requireCurrent(bound));
             return null;
         });
     }
@@ -179,6 +206,27 @@ public class McpProposalService {
         var bound = human(authentication, id, true);
         if (expiry) lifecycle.recordExpiry(bound.stored().proposal(), bound.context().actorId());
         else lifecycle.recordFailure(bound.stored().proposal(), bound.context().actorId(), code);
+    }
+    private static UUID feedTypeId(BusinessActionCommand command) {
+        return switch (command) {
+            case BusinessActionCommand.FeedingSchedule feeding -> feeding.payload().feedTypeId();
+            case BusinessActionCommand.FeedingLog feeding -> feeding.payload().feedTypeId();
+            default -> null;
+        };
+    }
+    private String currentFeedUnit(UUID farm, UUID feedId) {
+        return feedTypes.display(farm, feedId).map(FeedTypeLookup.Display::unit)
+                .filter(unit -> !unit.isBlank()).orElse(null);
+    }
+    private void requireCapturedFeedUnit(ProposalSnapshot proposal) {
+        UUID feedId = feedTypeId(proposal.proposedChanges());
+        if (feedId == null) return;
+        // human() holds the same farm lock as FeedService.patchType through commit.
+        var expected = feedUnits.find(proposal.farmId(), proposal.id()).orElseThrow(McpProposalService::feedUnitConflict);
+        if (!expected.equals(currentFeedUnit(proposal.farmId(), feedId))) throw feedUnitConflict();
+    }
+    private static AppException feedUnitConflict() {
+        return new AppException(ErrorCode.CONFLICT, "The feed unit changed or was not captured; create a new proposal");
     }
     private record Bound(Context context, SourceProposalSnapshot stored, long version,
                          AuthenticationOrigin origin) { }

@@ -50,7 +50,7 @@ test('standard handshake enables only canonical navigation and bounded status re
   f.emit({ jsonrpc: '2.0', id: open.message.id, result: {} }); await pending;
   const refresh = f.element('refresh').click(); await tick();
   const call = f.sent.find(item => item.message.method === 'tools/call');
-  assert.equal(call.message.params.name, 'proposal.get_status');
+  assert.equal(call.message.params.name, 'proposal_get_status');
   assert.equal(call.message.params.arguments.proposalId, id);
   f.emit({ jsonrpc: '2.0', id: call.message.id, result: f.result().params }); await refresh;
   assert.ok(f.sent.every(item => !/approve|execute|confirm|reject/.test(item.message.method)));

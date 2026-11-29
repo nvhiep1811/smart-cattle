@@ -77,8 +77,8 @@ class McpAgentActionsOffIntegrationTest extends AiMeteredAgentHttpTestDatabase {
         jdbc.update("INSERT INTO feed_types(id,farm_id,name,unit,kg_per_unit,reference_price,status) VALUES (?,?,?,'kg',1,1,'ACTIVE')", feed, actor.farm(), "Off fixture feed");
         var context = McpTransportContext.create(Map.of(McpToolAdapter.BINDING, new VerifiedToken(grant, actor.user(), "agent-off-fixture", Set.of("mcp.propose"), 0),
                 McpToolAdapter.REQUEST, new ServletRequestAttributes(new MockHttpServletRequest())));
-        var spec = adapter.specifications(new JacksonMcpJsonMapper(json)).stream().filter(tool -> tool.tool().name().equals("feeding_log.propose_create")).findFirst().orElseThrow();
-        var proposed = spec.callHandler().apply(context, toolRequest("feeding_log.propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(), "arguments",
+        var spec = adapter.specifications(new JacksonMcpJsonMapper(json)).stream().filter(tool -> tool.tool().name().equals("feeding_log_propose_create")).findFirst().orElseThrow();
+        var proposed = spec.callHandler().apply(context, toolRequest("feeding_log_propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(), "arguments",
                 Map.of("barnId", barn.toString(), "feedTypeId", feed.toString(), "actualQuantity", 2, "fedAt", LocalDateTime.now().minusMinutes(1).withNano(0).toString()))));
         assertThat(proposed.isError()).isFalse(); String id = json.valueToTree(proposed.structuredContent()).path("proposalId").asString();
         call(as(post("/agent/action-proposals/{id}/confirm", id), actor), null, 503);
