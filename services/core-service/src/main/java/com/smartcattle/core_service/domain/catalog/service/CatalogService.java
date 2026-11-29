@@ -37,6 +37,14 @@ public class CatalogService implements CatalogLookup, LotCompletion, com.smartca
     public BatchResponse batch(UUID farm,UUID id) { guard.authorize(farm,false); return repo.batch(farm,id); }
     @Override public BarnResponse requireBarn(UUID farm,UUID id) { return barn(farm,id); }
     @Override public BatchResponse requireBatch(UUID farm,UUID id) { return batch(farm,id); }
+    @Override public Optional<String> displayBarnName(UUID farm, UUID id) {
+        guard.authorize(farm, false);
+        return repo.displayBarnName(farm, id);
+    }
+    @Override public Optional<String> displayBatchName(UUID farm, UUID id) {
+        guard.authorize(farm, false);
+        return repo.displayBatchName(farm, id);
+    }
     @Override public Optional<BatchResponse> runningLot(UUID farm,UUID barn) { guard.authorize(farm,false); return repo.runningLot(farm,barn); }
     @Override public List<NamedCandidate> matchingActiveBarns(UUID farm, String evidence) {
         guard.authorize(farm, false);

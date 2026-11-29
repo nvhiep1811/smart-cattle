@@ -2,6 +2,7 @@ package com.smartcattle.core_service.domain.operations.feed;
 
 import com.smartcattle.core_service.domain.operations.api.FeedTypeLookup;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -11,6 +12,13 @@ import org.springframework.stereotype.Repository;
 @RequiredArgsConstructor
 public class FeedTypeLookupRepository implements FeedTypeLookup {
     private final JdbcTemplate jdbc;
+
+    @Override
+    public Optional<Display> display(UUID farmId, UUID id) {
+        return jdbc.query("SELECT name, unit FROM feed_types WHERE farm_id=? AND id=?",
+                (row, number) -> new Display(row.getString("name"), row.getString("unit")),
+                farmId, id).stream().findFirst();
+    }
 
     @Override
     public List<Candidate> matchingActiveFeedTypes(UUID farmId, String evidence) {

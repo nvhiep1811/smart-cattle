@@ -1,5 +1,7 @@
 package com.smartcattle.core_service.integration.mcp;
 
+import org.springframework.context.support.StaticMessageSource;
+
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.tenant.TenantAccessPolicy;
 import com.smartcattle.core_service.common.tenant.TenantContext;
@@ -24,7 +26,8 @@ class McpProposalPropertiesTest {
                 new McpProposalProperties(true, false, locator), new McpProposalProperties(false, true, locator)}) {
             assertThatThrownBy(properties::requireAvailable).isInstanceOf(AppException.class);
             var adapter = new McpToolAdapter(catalog, mock(BusinessToolReadDispatcher.class), mock(McpGrantAccessService.class), json,
-                    mock(McpProposalService.class), properties, mock(TenantAccessPolicy.class), mock(DelegatedProposalProperties.class), mock(TenantContext.class));
+                    mock(McpProposalService.class), properties, mock(TenantAccessPolicy.class), mock(DelegatedProposalProperties.class),
+                    mock(TenantContext.class), new StaticMessageSource());
             assertThat(adapter.specifications(new JacksonMcpJsonMapper(json)).stream().map(spec -> spec.tool().name()))
                     .noneMatch(name -> name.contains("propose") || name.startsWith("proposal_"));
         }

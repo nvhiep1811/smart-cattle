@@ -2,6 +2,7 @@ package com.smartcattle.core_service.integration.mcp;
 
 import com.smartcattle.core_service.common.exception.AppException;
 import com.smartcattle.core_service.common.exception.ErrorCode;
+import com.smartcattle.core_service.common.i18n.UiLocale;
 import com.smartcattle.core_service.domain.business_tool.api.BusinessReadOperations.Result;
 import com.smartcattle.core_service.domain.business_tool.dto.BusinessToolDtos.Definition;
 import com.smartcattle.core_service.domain.business_tool.service.BusinessToolCatalog;
@@ -21,6 +22,7 @@ import io.modelcontextprotocol.spec.McpSchema.Tool;
 import io.modelcontextprotocol.spec.McpSchema.ToolAnnotations;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.MessageSource;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
@@ -66,6 +68,7 @@ public class McpToolAdapter {
     private final TenantAccessPolicy tenant;
     private final DelegatedProposalProperties delegated;
     private final TenantContext selected;
+    private final MessageSource messages;
     private final Semaphore inFlight = new Semaphore(8);
 
     public List<SyncToolSpecification> specifications(McpJsonMapper mapper) {
@@ -172,9 +175,11 @@ public class McpToolAdapter {
             return scoped(context, () -> {
                 var body = json.valueToTree(arguments == null ? Map.of() : arguments);
                 var result = STATUS.equals(name) ? proposals.status(binding(context), body) : proposals.propose(binding(context), name, body);
-                String summary = "Proposal status: " + result.lifecycleStatus() + ". "
-                        + (result.executed() ? "Executed." : "Not executed.");
-                if ("PENDING".equals(result.lifecycleStatus())) summary += " Open the approval URL for human review.";
+                var locale = UiLocale.current();
+                String action = messages.getMessage("approval.action." + result.toolName(), null, "", locale);
+                String fallback = messages.getMessage("mcp.presentation.unknown", null, locale);
+                String state = messages.getMessage("mcp.presentation." + result.lifecycleStatus(), null, fallback, locale);
+                String summary = action.isBlank() ? state : action + " · " + state;
                 return success(result, summary);
             });
         } catch (AppException denied) { return failure(denied.getErrorCode()); }

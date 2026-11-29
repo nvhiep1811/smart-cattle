@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.util.Optional;
 import java.util.UUID;
 
 @Repository
@@ -44,6 +45,14 @@ public class CatalogRepository {
     public BatchResponse batch(UUID farm,UUID id) {
         return jdbc.query("SELECT * FROM production_batches WHERE farm_id=? AND id=?",batchMapper,farm,id).stream().findFirst()
                 .orElseThrow(()->new AppException(ErrorCode.RESOURCE_NOT_FOUND,"Resource not found in selected farm"));
+    }
+    public Optional<String> displayBarnName(UUID farm, UUID id) {
+        return jdbc.query("SELECT name FROM barns WHERE farm_id=? AND id=?",
+                (row, index) -> row.getString("name"), farm, id).stream().findFirst();
+    }
+    public Optional<String> displayBatchName(UUID farm, UUID id) {
+        return jdbc.query("SELECT name FROM production_batches WHERE farm_id=? AND id=?",
+                (row, index) -> row.getString("name"), farm, id).stream().findFirst();
     }
     public PageResponse<BarnResponse> barns(UUID farm,int page,int size) {
         return PageResponse.of(jdbc.query(BARNS+" WHERE b.farm_id=? ORDER BY b.created_at,b.id LIMIT ? OFFSET ?",barnMapper,farm,size,(long)page*size),

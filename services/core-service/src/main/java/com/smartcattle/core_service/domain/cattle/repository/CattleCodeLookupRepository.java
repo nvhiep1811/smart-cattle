@@ -2,6 +2,7 @@ package com.smartcattle.core_service.domain.cattle.repository;
 
 import com.smartcattle.core_service.domain.cattle.api.CattleCodeLookup;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -12,6 +13,12 @@ import org.springframework.stereotype.Repository;
 @RequiredArgsConstructor
 public class CattleCodeLookupRepository implements CattleCodeLookup {
     private final JdbcTemplate jdbc;
+
+    @Override
+    public Optional<String> displayCode(UUID farmId, UUID cattleId) {
+        return jdbc.query("SELECT code FROM cattle WHERE farm_id=? AND id=? AND deleted_at IS NULL",
+                (row, index) -> row.getString("code"), farmId, cattleId).stream().findFirst();
+    }
 
     @Override
     public List<Candidate> candidates(UUID farmId, String evidence) {

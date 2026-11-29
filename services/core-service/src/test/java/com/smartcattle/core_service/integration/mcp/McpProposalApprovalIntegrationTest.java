@@ -27,6 +27,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.List;
+import java.util.Locale;
 import java.util.LinkedHashMap;
 import java.util.ArrayList;
 import java.time.Duration;
@@ -36,6 +37,7 @@ import java.sql.Timestamp;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.regex.Pattern;
 import java.util.concurrent.Executors;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -58,6 +60,7 @@ import java.security.KeyPairGenerator;
 import java.util.Base64;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -275,9 +278,115 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
                 id, actor.farm(), "Fixture feed");
         return id;
     }
+    @Test void changingTheFeedUnitAfterPreviewRequiresANewProposal() throws Exception {
+        UUID barn = barn(), feed = feed();
+        String day = LocalDateTime.now().plusDays(2).toLocalDate().toString();
+        String id = tool("feeding_schedule_propose_create", Map.of("idempotencyKey", UUID.randomUUID().toString(),
+                "arguments", Map.of("barnId", barn.toString(), "feedTypeId", feed.toString(), "plannedQuantity", 2.5,
+                        "scheduledTime", "08:00", "startDate", day, "endDate", day, "frequency", "ONCE", "durationMinutes", 30)),
+                false).path("proposalId").asString();
+        var browser = login();
+        String preview = perform(get("/approvals/mcp/{id}", id).session(browser.session()).header("Accept-Language", "en"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(preview).contains("2.5 kg");
+        call(as(patch("/feed-types/{id}", feed), actor).header("Idempotency-Key", UUID.randomUUID().toString()),
+                Map.of("unit", "bag", "referencePrice", 1), 200);
+
+        perform(post("/approvals/mcp/{id}/approve", id).session(browser.session())
+                .param(browser.csrf().getParameterName(), browser.csrf().getToken())).andExpect(status().isConflict());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM feeding_schedules WHERE farm_id=?", Long.class, actor.farm())).isZero();
+        assertThat(jdbc.queryForObject("SELECT confirmation_status FROM agent_action_proposals WHERE id=?::uuid", String.class, id))
+                .isEqualTo("PENDING");
+        String stale = perform(get("/approvals/mcp/{id}", id).session(browser.session()).header("Accept-Language", "en"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(stale).contains("2.5 kg", "This proposal cannot be approved", "/reject\" method=")
+                .doesNotContain("2.5 bag", "/approve\" method=");
+    }
+
+    @Test void approvalSummaryIdentifiesTheFarmFromTheBoundProposal() throws Exception {
+        jdbc.update("UPDATE farms SET name=? WHERE id=?", "Fixture East <Farm>", actor.farm());
+        UUID foreignFarm = UUID.randomUUID();
+        jdbc.update("INSERT INTO farms(id,name,status) VALUES (?,?,'ACTIVE')", foreignFarm, "Fixture West Farm");
+        String id = propose(UUID.randomUUID(), care("Inspect")).path("proposalId").asString();
+        String page = perform(get("/approvals/mcp/{id}", id).session(login().session())).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(page.substring(0, page.indexOf("<details>"))).contains("Fixture East &lt;Farm&gt;")
+                .doesNotContain("Fixture West Farm", actor.farm().toString());
+    }
+
+    @Test void approvalAllowsTheRenderedStyleWithoutAllowingArbitraryInlineStyles() throws Exception {
+        String id = propose(UUID.randomUUID(), care("Inspect")).path("proposalId").asString();
+        var page = perform(get("/approvals/mcp/{id}", id).session(login().session())).andExpect(status().isOk())
+                .andReturn().getResponse();
+        String body = page.getContentAsString(StandardCharsets.UTF_8);
+        var style = Pattern.compile("<style>(.*?)</style>", Pattern.DOTALL).matcher(body);
+        assertThat(style.find()).isTrue();
+        String hash = Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-256")
+                .digest(style.group(1).getBytes(StandardCharsets.UTF_8)));
+
+        assertThat(page.getHeaders("Content-Security-Policy")).hasSize(1);
+        assertThat(page.getHeader("Content-Security-Policy")).contains("style-src 'sha256-" + hash + "'", "form-action 'self'")
+                .doesNotContain("'unsafe-inline'");
+        assertThat(body).doesNotContain(" style=");
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "SMARTCATTLE_MCP_BROWSER_SMOKE", matches = "1")
+    void chromeRendersTheBoundFarmAndKeyboardFocusFromTheApprovalResponse() throws Exception {
+        jdbc.update("UPDATE farms SET name=? WHERE id=?", "Fixture CSS Farm", actor.farm());
+        String id = propose(UUID.randomUUID(), care("Inspect")).path("proposalId").asString();
+        var page = perform(get("/approvals/mcp/{id}", id).session(login().session()).header("Accept-Language", "vi"))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        Path script = Path.of("..", "..", "tools", "mcp", "approval_browser_smoke.py").toAbsolutePath().normalize();
+        Path browserLog = Path.of("target", "mcp-approval-browser.log");
+        var chrome = new ProcessBuilder("python", "-u", script.toString()).redirectErrorStream(true)
+                .redirectOutput(browserLog.toFile()).start();
+        try {
+            try (var fixture = chrome.getOutputStream()) {
+                fixture.write(json.writeValueAsBytes(Map.of("html", page.getContentAsString(StandardCharsets.UTF_8),
+                        "csp", page.getHeader("Content-Security-Policy"),
+                        "screenshot", Path.of("target", "mcp-approval-browser.png").toString())));
+            }
+            boolean completed = chrome.waitFor(45, TimeUnit.SECONDS);
+            String output = Files.readString(browserLog, StandardCharsets.UTF_8);
+            assertThat(completed).as("Chrome approval render completed: %s", output.strip()).isTrue();
+            assertThat(chrome.exitValue()).as("Chrome approval render: %s", output.strip()).isZero();
+            assertThat(output).contains("applied CSS, mobile width and keyboard focus verified");
+        } finally {
+            if (chrome.isAlive()) chrome.destroyForcibly();
+        }
+    }
+
+    @Test void rejectedFeedingPreviewSurvivesRemovalOfItsBarn() throws Exception {
+        UUID barn = barn(), feed = feed();
+        String day = LocalDateTime.now().plusDays(2).toLocalDate().toString();
+        var browser = login();
+        String token = nativeToken(browser, "mcp.read mcp.propose");
+        var created = rpc(token, "tools/call", Map.of("name", "feeding_schedule_propose_create", "arguments",
+                Map.of("idempotencyKey", UUID.randomUUID().toString(), "arguments",
+                        Map.of("barnId", barn.toString(), "feedTypeId", feed.toString(), "plannedQuantity", 2.5,
+                                "scheduledTime", "08:00", "startDate", day, "endDate", day,
+                                "frequency", "ONCE", "durationMinutes", 30))));
+        String id = created.at("/result/structuredContent/proposalId").asString();
+        assertThat(id).isNotBlank();
+        perform(post("/approvals/mcp/{id}/reject", id).session(browser.session())
+                .param(browser.csrf().getParameterName(), browser.csrf().getToken())).andExpect(status().is3xxRedirection());
+        assertThat(jdbc.update("DELETE FROM barns WHERE farm_id=? AND id=?", actor.farm(), barn)).isEqualTo(1);
+
+        String page = perform(get("/approvals/mcp/{id}", id).session(browser.session()).header("Accept-Language", "en"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(page.substring(0, page.indexOf("<details>")))
+                .contains("Name not verified; see technical details", "Fixture feed", "2.5 kg")
+                .doesNotContain(barn.toString(), "Fixture barn");
+        assertThat(page).contains(barn.toString()).doesNotContain("/approve\" method=");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM feeding_schedules WHERE farm_id=?", Long.class, actor.farm())).isZero();
+    }
     @Test void allEightStructuredMappingsValidateWithoutEarlyWritesThenUseTheSharedExecutors() throws Exception {
         UUID barn = barn(), feed = feed();
         UUID member = jdbc.queryForObject("SELECT id FROM farm_memberships WHERE user_id=? AND farm_id=?", UUID.class, actor.user(), actor.farm());
+        jdbc.update("UPDATE farm_memberships SET farm_display_name=? WHERE farm_id=? AND id=?",
+                "Fixture <Owner>", actor.farm(), member);
         var future = LocalDateTime.now().plusDays(2).withNano(0); var past = LocalDateTime.now().minusMinutes(1).withNano(0);
         var payloads = new LinkedHashMap<String, Map<String, Object>>();
         payloads.put("work_task", Map.of("title", "Inspect", "scheduledAt", future.toString(), "busyUntil", future.plusHours(1).toString(),
@@ -304,12 +413,109 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
         assertThat(jdbc.queryForObject("SELECT count(*) FROM work_time_plans WHERE farm_id=?", Long.class, actor.farm())).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM cattle_command_receipts WHERE farm_id=? AND command_key LIKE 'agent-proposal:%'", Long.class, actor.farm())).isZero();
         var browser = login();
+        var readToken = nativeToken(browser, "mcp.read");
+        String workPreview = perform(get("/approvals/mcp/{id}", proposalIds.get("work_task")).session(browser.session()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(workPreview.substring(0, workPreview.indexOf("<details>")))
+                .contains("Fixture &lt;Owner&gt;").doesNotContain("Fixture <Owner>", member.toString());
+        Map<String, String> readPrefixes = Map.of("work_task", "work", "feeding_schedule", "feeding_schedule",
+                "vaccination_schedule", "vaccination_schedule", "care_schedule", "care_schedule",
+                "care_record", "care_record", "feeding_log", "feeding_log", "vaccination_record", "vaccination_record");
         for (var entry : proposalIds.entrySet()) {
             approve(browser, entry.getValue());
-            assertThat(tool("proposal_get_status", Map.of("proposalId", entry.getValue()), false).path("executed").asBoolean()).isTrue();
+            var completed = tool("proposal_get_status", Map.of("proposalId", entry.getValue()), false);
+            assertThat(completed.path("executed").asBoolean()).isTrue();
             assertThat(jdbc.queryForObject("SELECT count(*) FROM " + tables.get(entry.getKey()) + " WHERE farm_id=?", Long.class, actor.farm())).as(entry.getKey()).isEqualTo(1);
+            var prefix = readPrefixes.get(entry.getKey());
+            if (prefix == null) continue;
+            var item = listedItem(readToken, prefix + "_list", completed.at("/result/resourceId").asString());
+            if ("care_schedule".equals(prefix) || "feeding_schedule".equals(prefix)) {
+                assertThat(item.path("sourceKind").asString()).isEqualTo(prefix.toUpperCase(Locale.ROOT));
+            }
+            var detail = mcpRead(readToken, prefix + "_get", Map.of("resourceId", item.path("id").asString()));
+            assertThat(detail.path("id")).as(prefix).isEqualTo(item.path("id"));
+            switch (prefix) {
+                case "work" -> assertThat(detail.path("title").asString()).isEqualTo("Inspect");
+                case "feeding_schedule", "care_schedule", "vaccination_schedule" ->
+                        assertThat(detail.path("durationMinutes").asInt()).as(prefix).isEqualTo(30);
+                case "care_record" -> assertThat(detail.path("content").asString()).isEqualTo("Inspect");
+                case "feeding_log" -> assertThat(detail.path("quantity").decimalValue()).isEqualByComparingTo("2");
+                case "vaccination_record" -> assertThat(detail.path("vaccineName").asString()).isEqualTo("Fixture vaccine");
+                default -> throw new AssertionError(prefix);
+            }
         }
         assertThat(counter("used")).isZero(); verifyNoInteractions(planner, drafts, generator);
+    }
+
+    @Test void listedBatchAndTrackedStockIdsResolveToDetailsLedgerAndFatteningReports() throws Exception {
+        var batch = createReadFixture("/production-batches", Map.of(
+                "name", "MCP round-trip batch", "startDate", "2026-01-01", "status", "ACTIVE"));
+        var batchId = batch.path("id").asString();
+        var animal = createReadFixture("/cattle", Map.of(
+                "code", "MCP-ROUND-TRIP", "breed", "Brahman", "sex", "FEMALE", "birthDate", "2024-01-01",
+                "productionBatchId", batchId, "source", "Fixture", "entryDate", "2026-01-01",
+                "purchasePrice", 1000, "initialWeightKg", 200, "initialHealthStatus", "Normal"));
+        var growthPath = "/cattle/" + animal.path("id").asString() + "/growth-records";
+        String from = "2026-01-10T00:00:00", to = "2026-01-20T00:00:00";
+        createReadFixture(growthPath, Map.of("measuredAt", from, "weightKg", 200));
+        createReadFixture(growthPath, Map.of("measuredAt", to, "weightKg", 230));
+        UUID feedId = feed();
+        createReadFixture("/daily-feed-logs", Map.of("productionBatchId", batchId, "feedTypeId", feedId,
+                "fedAt", "2026-01-12T08:00:00", "actualQuantity", 90));
+        createReadFixture("/production-batches/" + batchId + "/feed-completeness-confirmations",
+                Map.of("from", from, "to", to, "confirmed", true));
+        var stock = createReadFixture("/stock-items/activate",
+                Map.of("itemKind", "FEED", "itemId", feedId, "openingBalance", 20, "lowStockThreshold", 8));
+
+        var token = nativeToken(login(), "mcp.read");
+        var listedBatch = listedItem(token, "production_batch_list", batchId);
+        var batchArguments = Map.<String, Object>of("resourceId", listedBatch.path("id").asString());
+        var detail = mcpRead(token, "production_batch_get", batchArguments);
+        assertThat(detail.path("id")).isEqualTo(listedBatch.path("id"));
+        assertThat(detail.path("name").asString()).isEqualTo("MCP round-trip batch");
+        var reportArguments = Map.<String, Object>of(
+                "resourceId", listedBatch.path("id").asString(), "from", from, "to", to);
+        var fcr = mcpRead(token, "fcr_summary", reportArguments);
+        assertThat(fcr.path("fcr").isNumber()).isTrue();
+        assertThat(fcr.path("fcr").decimalValue()).isEqualByComparingTo("3");
+        assertThat(fcr.path("totalFeedKg").decimalValue()).isEqualByComparingTo("90");
+        assertThat(fcr.path("totalGainKg").decimalValue()).isEqualByComparingTo("30");
+        var fattening = mcpRead(token, "fattening_summary", reportArguments);
+        assertThat(fattening.at("/herd/windowMemberCount").asInt()).isEqualTo(1);
+        assertThat(fattening.at("/fcr/fcr").decimalValue()).isEqualByComparingTo("3");
+
+        var listedStock = listedItem(token, "stock_list", stock.path("id").asString());
+        assertThat(listedStock.path("sourceKind").asString()).isEqualTo("TRACKED_STOCK");
+        var stockArguments = Map.<String, Object>of("resourceId", listedStock.path("id").asString());
+        var stockDetail = mcpRead(token, "stock_get", stockArguments);
+        assertThat(stockDetail.path("id")).isEqualTo(listedStock.path("id"));
+        assertThat(stockDetail.path("unit").asString()).isEqualTo("kg");
+        assertThat(stockDetail.path("onHandQuantity").decimalValue()).isEqualByComparingTo("20");
+        var ledger = mcpRead(token, "stock_ledger", stockArguments).path("items");
+        assertThat(ledger.size()).isEqualTo(1);
+        assertThat(ledger.path(0).path("stockItemId")).isEqualTo(listedStock.path("id"));
+        assertThat(ledger.path(0).path("quantityDelta").decimalValue()).isEqualByComparingTo("20");
+    }
+
+    private JsonNode createReadFixture(String path, Map<String, Object> body) throws Exception {
+        return call(as(post(path), actor).header("Idempotency-Key", UUID.randomUUID()), body, 201).path("data");
+    }
+
+    private JsonNode mcpRead(String token, String name, Map<String, Object> arguments) throws Exception {
+        var response = rpc(token, "tools/call", Map.of("name", name, "arguments", arguments));
+        assertThat(response.path("error").isMissingNode()).as(name).isTrue();
+        assertThat(response.at("/result/isError").asBoolean()).as(name).isFalse();
+        var data = response.at("/result/structuredContent/data");
+        assertThat(data.isMissingNode() || data.isNull()).as(name).isFalse();
+        return data;
+    }
+
+    private JsonNode listedItem(String token, String name, String expectedId) throws Exception {
+        assertThat(expectedId).as("Expected persisted ID for %s", name).isNotBlank();
+        for (var row : mcpRead(token, name, Map.of()).path("items")) {
+            if (expectedId.equals(row.path("id").asString())) return row;
+        }
+        throw new AssertionError(name + " did not return the persisted fixture ID");
     }
     @Test void simultaneousApprovalsSerializeToOneResourceOneConfirmAndOneSuccess() throws Exception {
         String id = propose(UUID.randomUUID(), care("Inspect")).path("proposalId").asString();
@@ -582,7 +788,7 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
         assertThat(result.at("/result/isError").asBoolean()).isFalse(); String id = result.at("/result/structuredContent/proposalId").asString();
         assertThat(id).isNotBlank();
         String text = result.at("/result/content/0/text").asString();
-        assertThat(text).contains(id, result.at("/result/structuredContent/approvalUrl").asString(), "Not executed");
+        assertThat(text).contains(id, result.at("/result/structuredContent/approvalUrl").asString(), "Waiting for approval", "No record has been saved");
         assertThat(rpc(token, "tools/call", Map.of("name", "proposal_execute", "arguments", Map.of("proposalId", id))).path("error").isMissingNode()).isFalse();
         perform(get("/approvals/mcp/{id}", id).header("Authorization", "Bearer " + token)).andExpect(status().is3xxRedirection());
         perform(post("/approvals/mcp/{id}/approve", id).header("Authorization", "Bearer " + token)).andExpect(status().isForbidden());
@@ -601,6 +807,12 @@ class McpProposalApprovalIntegrationTest extends AiMeteredAgentHttpTestDatabase 
         assertThat(proposal.path("lifecycleStatus").asString()).isEqualTo("PENDING");
         String id = proposal.path("proposalId").asString();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM care_schedules WHERE farm_id=?", Long.class, actor.farm())).isZero();
+        String cattleCode = jdbc.queryForObject("SELECT code FROM cattle WHERE farm_id=? AND id=?",
+                String.class, actor.farm(), cattle);
+        var preview = perform(get("/approvals/mcp/{id}", id).session(browser.session()).header("Accept-Language", "vi"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(preview).contains("Tạo lịch chăm sóc", cattleCode, "30 phút", "Chi tiết kỹ thuật", "<details>");
+        assertThat(preview.substring(0, preview.indexOf("<details>"))).doesNotContain(cattle.toString(), "care_schedule.create");
 
         approve(browser, id);
         var completed = rpc(token, "tools/call", Map.of("name", "proposal_get_status",

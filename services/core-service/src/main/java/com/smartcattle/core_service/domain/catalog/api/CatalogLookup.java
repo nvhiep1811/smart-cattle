@@ -10,6 +10,8 @@ import java.util.UUID;
 public interface CatalogLookup {
     BarnResponse requireBarn(UUID farm, UUID id);
     BatchResponse requireBatch(UUID farm, UUID id);
+    Optional<String> displayBarnName(UUID farm, UUID id);
+    Optional<String> displayBatchName(UUID farm, UUID id);
     /** The running lot placed in the barn; an isolation barn never has one. */
     Optional<BatchResponse> runningLot(UUID farm, UUID barn);
 

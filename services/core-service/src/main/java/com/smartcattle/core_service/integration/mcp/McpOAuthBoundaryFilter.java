@@ -85,6 +85,11 @@ public class McpOAuthBoundaryFilter extends OncePerRequestFilter {
         } else chain.doFilter(request, response);
     }
     /** Browser form redirects may only go to the origin of an already validated, pending OAuth callback. */
+    public static String approvalContentPolicy() {
+        // Hash of the static <style> block; authorize neither scripts nor inline style attributes.
+        return CONTENT_POLICY + CONTENT_POLICY_END + "; style-src 'sha256-dOS+YDJfIjsv7ysChyNlkJQlhdUketUlb1baEPHl0iE='";
+    }
+
     public static String consentContentPolicy(URI registeredRedirect) {
         int port = registeredRedirect.getPort();
         return CONTENT_POLICY + " " + registeredRedirect.getScheme() + "://" + registeredRedirect.getHost()

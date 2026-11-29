@@ -5,6 +5,7 @@ import com.smartcattle.core_service.domain.business_tool.api.BusinessActionPaylo
 import com.smartcattle.core_service.domain.business_tool.api.BusinessActionPayloads.TargetResource;
 import java.time.Instant;
 import java.util.Map;
+import java.util.List;
 import java.util.UUID;
 
 public final class McpProposalDtos {
@@ -26,5 +27,9 @@ public final class McpProposalDtos {
         }
     }
     public record Page(Response proposal, UUID creatorId, UUID farmId, String clientId,
-                       Map<String, Object> changes, boolean canApprove, boolean canReject) { }
+                       Map<String, Object> changes, boolean canApprove, boolean canReject,
+                       String title, String deadline, String farmName, boolean feedUnitReviewRequired,
+                       List<PreviewRow> previewRows) { }
+
+    public record PreviewRow(String label, String value) { }
 }
