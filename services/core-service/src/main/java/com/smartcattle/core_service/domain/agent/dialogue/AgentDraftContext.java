@@ -261,14 +261,15 @@ record AgentDraftContext(
             contradiction = true;
         }
         return new ResolvedTimeline(List.copyOf(dates), List.copyOf(times), List.copyOf(dateTimes),
-                ambiguous || contradiction);
+                ambiguous || contradiction, isMultiTurn());
     }
 
     record ResolvedTimeline(
             List<DateMention> dates,
             List<TimeMention> times,
             List<DateTimeMention> dateTimes,
-            boolean ambiguousOrContradictory) {
+            boolean ambiguousOrContradictory,
+            boolean multiTurn) {
 
         Set<LocalDate> distinctDates() {
             Set<LocalDate> set = new LinkedHashSet<>();
@@ -293,7 +294,7 @@ record AgentDraftContext(
                 return dateTimes.stream().map(DateTimeMention::dateTime).toList();
             }
             Set<LocalDate> uniqDates = distinctDates();
-            if (uniqDates.size() == 1 && !times.isEmpty() && dates.size() <= times.size()) {
+            if (uniqDates.size() == 1 && !times.isEmpty() && (multiTurn || dates.size() <= times.size())) {
                 LocalDate singleDate = uniqDates.iterator().next();
                 return times.stream().map(tm -> LocalDateTime.of(singleDate, tm.time())).toList();
             }

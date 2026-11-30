@@ -36,12 +36,16 @@ public final class GatewayIntentPlanner implements AgentIntentPlanner {
         return plan(null, message, history);
     }
     @Override public AgentIntent plan(AiInvocationContext context, String message, List<String> history) {
+        return plan(context, message, history, List.of());
+    }
+    @Override public AgentIntent plan(AiInvocationContext context, String message, List<String> history,
+                                      List<String> screenContextHints) {
         Function<GenerationOutput, AgentIntent> decode = output -> {
             if (!output.functions().isEmpty()) throw invalid();
             try { return decoder.decodeContent(output.text()); }
             catch (AppException error) { throw invalid(); }
         };
-        var request = AgentModelPrompts.intent(message, history, clock.now().toLocalDate());
+        var request = AgentModelPrompts.intent(message, history, clock.now().toLocalDate(), screenContextHints);
         return context == null ? gateway.generate(request, decode) : gateway.generate(context, request, decode);
     }
     private static GatewayAttemptFailure invalid() {

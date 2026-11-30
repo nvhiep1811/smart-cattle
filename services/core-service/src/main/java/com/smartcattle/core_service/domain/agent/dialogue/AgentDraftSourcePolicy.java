@@ -142,9 +142,10 @@ public class AgentDraftSourcePolicy {
             ResolvedTimeline timeline = context.resolveTemporalTimeline();
             if (timeline.ambiguousOrContradictory()) throw invalid();
             List<LocalDateTime> resolved = timeline.resolvedDateTimes();
-            if (resolved.size() != 1) throw invalid();
+            Set<LocalDateTime> uniqueResolved = new java.util.LinkedHashSet<>(resolved);
+            if ((!context.isMultiTurn() && resolved.size() != 1) || uniqueResolved.size() != 1) throw invalid();
             LocalDateTime fromModel = LocalDateTime.parse(choice.scheduledAt(), DateTimeFormatter.ISO_LOCAL_DATE_TIME);
-            if (!resolved.getFirst().equals(fromModel) || !fromModel.isAfter(context.anchorNow())) throw invalid();
+            if (!uniqueResolved.iterator().next().equals(fromModel) || !fromModel.isAfter(context.anchorNow())) throw invalid();
             if (choice.priority() != null) Priority.valueOf(choice.priority().toUpperCase(Locale.ROOT));
             Priority priority = resolveSourcePriority(context);
             String safeTask = taskContent.substring(0, 1).toUpperCase(Locale.ROOT) + taskContent.substring(1);
@@ -204,7 +205,7 @@ public class AgentDraftSourcePolicy {
             List<LocalDateTime> dates = timeline.resolvedDateTimes();
             Set<LocalDateTime> uniqueDates = new java.util.LinkedHashSet<>(dates);
             int expectedCount = busy.equals(due) ? 2 : 3;
-            if (dates.size() > 3 || uniqueDates.size() != expectedCount || !uniqueDates.contains(start)
+            if ((!context.isMultiTurn() && dates.size() > 3) || uniqueDates.size() != expectedCount || !uniqueDates.contains(start)
                     || !uniqueDates.contains(due) || !uniqueDates.contains(busy) || !timeline.isGroundedFinish(busy)) {
                 throw invalid();
             }

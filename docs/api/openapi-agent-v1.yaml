@@ -556,6 +556,14 @@ components:
           type: [boolean, 'null']
           default: false
           description: Optional opt-in to include a bounded read-to-action suggestion on an eligible READ reply, omitting any owner-only suggestion when the caller lacks permission. Replay preserves the captured request choice and filters by current permission.
+        screenContext:
+          type: [object, 'null']
+          additionalProperties: false
+          description: Optional active-screen resource UUIDs (cattleId, barnId, taskId). Server-verified for multi-tenant BOLA and worker assignment before any AI call is admitted.
+          properties:
+            cattleId: {type: [string, 'null'], format: uuid}
+            barnId: {type: [string, 'null'], format: uuid}
+            taskId: {type: [string, 'null'], format: uuid}
     ActionDraftRequest:
       oneOf:
         - type: object

@@ -163,7 +163,7 @@ class AgentFarmReportReadIntegrationTest {
     }
 
     @Test
-    void workerSeesAssignedExpenseButNotUnassignedExpense() throws Exception {
+    void workerCannotReadExpensesEvenWhenAssignedToWorkTask() throws Exception {
         Actor owner = owner();
         Actor worker = worker(owner);
         UUID membership = jdbc.queryForObject("""
@@ -183,24 +183,21 @@ class AgentFarmReportReadIntegrationTest {
                 INSERT INTO work_tasks(id,farm_id,care_schedule_id,scheduled_at,assigned_membership_id,status,created_by)
                 VALUES (?,?,?,'2026-01-01 08:00',?,'PLANNED',?)
                 """, task, owner.farm(), schedule, membership, owner.user());
-        UUID allowed = UUID.randomUUID();
-        UUID hidden = UUID.randomUUID();
+        UUID assigned = UUID.randomUUID();
         jdbc.update("""
                 INSERT INTO expense_records(id,farm_id,barn_id,category,amount,incurred_date,description,
                                             work_task_id,created_by,status)
                 VALUES (?,?,?,'CARE',25,'2026-01-01','Assigned',?,?,'ACTIVE')
-                """, allowed, owner.farm(), barn, task, owner.user());
-        jdbc.update("""
-                INSERT INTO expense_records(id,farm_id,category,amount,incurred_date,description,created_by,status)
-                VALUES (?,?,'OTHER',999,'2026-01-01','Private',?,'ACTIVE')
-                """, hidden, owner.farm(), owner.user());
+                """, assigned, owner.farm(), barn, task, owner.user());
 
-        UUID conversation = conversation(worker);
-        JsonNode result = ask(worker, conversation, "expenses", 201).at("/data");
-        assertThat(result.at("/data/items").size()).isEqualTo(1);
-        assertThat(result.at("/data/items/0/id").asText()).isEqualTo(allowed.toString());
-        assertThat(result.at("/sources/0/resourceId").asText()).isEqualTo(allowed.toString());
-        assertThat(result.at("/data/items/0").has("createdBy")).isFalse();
+        UUID workerConv = conversation(worker);
+        ask(worker, workerConv, "expenses", 403);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_messages WHERE conversation_id=?",
+                Integer.class, workerConv)).isZero();
+
+        JsonNode ownerResult = ask(owner, conversation(owner), "expenses", 201).at("/data");
+        assertThat(ownerResult.at("/data/items").size()).isEqualTo(1);
+        assertThat(ownerResult.at("/data/items/0/id").asText()).isEqualTo(assigned.toString());
     }
 
     @Test

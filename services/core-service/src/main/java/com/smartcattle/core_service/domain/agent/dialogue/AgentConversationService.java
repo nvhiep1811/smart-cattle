@@ -43,9 +43,12 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.annotation.Isolation;
+import tools.jackson.databind.JsonNode;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -70,10 +73,17 @@ public class AgentConversationService {
     private final AgentConversationPresentation presentation;
     /** Writes READ answers in the user's words, locked to the tool's values; absent where no gateway is set up. */
     private AgentReadAnswerComposer readAnswers;
+    /** Optional BOLA-checked active-screen context resolver; absent only in lightweight unit tests without JDBC. */
+    private AgentScreenContextResolver screenContexts;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setReadAnswers(AgentReadAnswerComposer readAnswers) {
         this.readAnswers = readAnswers;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setScreenContexts(AgentScreenContextResolver screenContexts) {
+        this.screenContexts = screenContexts;
     }
 
     @Transactional
@@ -159,6 +169,9 @@ public class AgentConversationService {
         UUID userId = membership.getUser().getId();
         boolean owner = membership.getFarmRole() == FarmRole.FARM_OWNER;
         conversations.get(farmId, userId, conversationId);
+        List<String> screenContextHints = screenContexts == null
+                ? List.of()
+                : screenContexts.resolve(farmId, membership.getId(), owner, request.screenContext());
         var admission = usage.admit(new AiRequest(farmId, userId, AiOperationKind.AGENT_MESSAGE,
                 conversationId, requestKey, AiRequestFingerprint.agent(AiOperationKind.AGENT_MESSAGE, conversationId, prompt)));
         if (admission instanceof Replay replay) return persistence.replay(farmId, userId, conversationId, replay.result());
@@ -173,7 +186,9 @@ public class AgentConversationService {
                     .filter(message -> !AgentPromptPrivacyPolicy.containsSensitiveData(message)).toList();
             invocations.requireCurrent(invocation, null);
             evidence = AiFailureEvidence.UNKNOWN;
-            AgentIntent intent = planner.plan(invocation, prompt, history);
+            AgentIntent intent = screenContextHints.isEmpty()
+                    ? planner.plan(invocation, prompt, history)
+                    : planner.plan(invocation, prompt, history, screenContextHints);
             evidence = AiFailureEvidence.COMPLETE_NO_RESULT;
             if (intent == null || intent.kind() == null) {
                 throw new AppException(ErrorCode.SERVICE_UNAVAILABLE, "Agent planner returned no safe intent");
@@ -218,7 +233,8 @@ public class AgentConversationService {
         return switch (intent.kind()) {
             case READ -> {
                 readAuthorization.authorizeAgentRead(farmId, userId, intent.toolName());
-                BusinessReadOperations.Result result = tools.execute(farmId, intent);
+                BusinessReadOperations.Result executed = executeRead(farmId, userId, intent);
+                BusinessReadOperations.Result result = presentation.minimize(executed, owner);
                 String formatted = readPresentation.format(result, locale);
                 String suggestedTool = includeActionSuggestion ? readPresentation.suggestTool(result.toolName(), owner) : null;
                 yield new AgentTurn(ReplyKind.READ, result.toolName(), formatted, result.data(), result.sources(),
@@ -232,6 +248,35 @@ public class AgentConversationService {
                     "Agent planner returned an invalid reply kind");
         };
 
+    }
+
+    private BusinessReadOperations.Result executeRead(UUID farmId, UUID userId, AgentIntent intent) {
+        BusinessReadOperations.Result primary = tools.execute(farmId, intent);
+        if (primary != null && "cattle.growth".equals(primary.toolName()) && isEmptyPagedData(primary.data())) {
+            // Animals with no post-intake weigh-in still carry their intake weight on cattle.get.
+            readAuthorization.authorizeAgentRead(farmId, userId, "cattle.get");
+            AgentIntent fallback = new AgentIntent(ReplyKind.READ, "cattle.get",
+                    intent.resourceId(), null, null, null, null, null, intent.cattleCode());
+            BusinessReadOperations.Result profile = tools.execute(farmId, fallback);
+            if (profile != null && profile.data() != null) {
+                return profile;
+            }
+        }
+        return primary;
+    }
+
+    private static boolean isEmptyPagedData(Object data) {
+        if (data instanceof PageResponse<?> page) {
+            return page.items().isEmpty();
+        }
+        if (data instanceof JsonNode node) {
+            JsonNode items = node.path("items");
+            return items.isArray() && items.isEmpty();
+        }
+        if (data instanceof Map<?, ?> map && map.get("items") instanceof Collection<?> items) {
+            return items.isEmpty();
+        }
+        return false;
     }
 
     private AgentTurn clarificationTurn(UUID farmId, UUID userId, AgentIntent intent, Locale locale) {

@@ -85,9 +85,10 @@ class AgentActionBridgeIntegrationTest extends DelegatedProposalTestDatabase {
                 Map.of("content", "WORK owner", "includeActionSuggestion", true), "en", 201).path("data");
         assertThat(ownerWork.at("/suggestedAction/toolName").asString()).isEqualTo("work_task.create");
 
+        // Direct AI writes are owner-only: field workers receive no self-write action suggestion.
         JsonNode workerCattle = postMessage(worker.actor(), worker.conversation(), key(),
                 Map.of("content", cattlePrompt + " MEMBER", "includeActionSuggestion", true), "en", 201).path("data");
-        assertThat(workerCattle.at("/suggestedAction/toolName").asString()).isEqualTo("care_record.create");
+        assertThat(workerCattle.has("suggestedAction")).isFalse();
 
         JsonNode workerWork = postMessage(worker.actor(), worker.conversation(), key(),
                 Map.of("content", "WORK worker", "includeActionSuggestion", true), "en", 201).path("data");
@@ -168,7 +169,11 @@ class AgentActionBridgeIntegrationTest extends DelegatedProposalTestDatabase {
 
         JsonNode workerRead = postMessage(worker.actor(), worker.conversation(), key(),
                 Map.of("content", prompt, "includeActionSuggestion", true), "en", 201).path("data");
-        UUID workerSourceId = UUID.fromString(workerRead.at("/suggestedAction/sourceMessageId").asString());
+        assertThat(workerRead.has("suggestedAction")).isFalse();
+        UUID workerSourceId = jdbc.queryForObject(
+                "SELECT id FROM agent_messages WHERE conversation_id=? AND role='USER' ORDER BY created_at DESC LIMIT 1",
+                UUID.class, worker.conversation());
+        assertThat(workerSourceId).isNotNull();
 
         call(as(post("/agent/conversations/{id}/action-drafts", conversation), actor)
                 .header("Idempotency-Key", key()), Map.of(), 400);

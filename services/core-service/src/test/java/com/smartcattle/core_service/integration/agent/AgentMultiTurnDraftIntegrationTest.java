@@ -366,6 +366,36 @@ class AgentMultiTurnDraftIntegrationTest extends DelegatedProposalTestDatabase {
         assertThat(capturedPrompt.get().priorUserTurns()).anyMatch(t -> t.contains(cow2Code));
     }
 
+    @Test
+    void multiTurnWorkTaskResolvesAfterPlannedFinishQuickAnswerWithoutLooping() throws Exception {
+        Worker assignee = worker();
+        UUID membershipId = assignee.membership();
+        String tomorrow = LocalDate.now(VN_ZONE).plusDays(1).toString();
+
+        when(drafts.plan(anyString()))
+                .thenReturn(new NoAction(Reason.MISSING_DETAILS, MissingField.BUSY_UNTIL));
+        JsonNode turn1 = draft(key(),
+                "sửa ống nước , thành viên " + membershipId + " , 12:00 bắt đầu hạn " + tomorrow + " 12:30", 201);
+        assertThat(turn1.at("/data/kind").asString()).isEqualTo("CLARIFICATION");
+
+        var proposalBody = providerJson.valueToTree(Map.of(
+                "title", "sửa ống nước",
+                "assignedMembershipId", membershipId.toString(),
+                "scheduledAt", tomorrow + "T12:00:00",
+                "dueAt", tomorrow + "T12:30:00",
+                "busyUntil", tomorrow + "T12:30:00",
+                "priority", "NORMAL"));
+        when(drafts.plan(any(AiInvocationContext.class), anyString(), any(AgentDraftPromptContext.class)))
+                .thenReturn(new ProposeTyped("work_task.create", proposalBody));
+        JsonNode turn2 = draft(key(), "bận đến " + tomorrow + " 12:30", 201);
+        assertThat(turn2.at("/data/kind").asString()).isEqualTo("PROPOSAL");
+        assertThat(turn2.at("/data/proposal/toolName").asString()).isEqualTo("work_task.create");
+        assertThat(turn2.at("/data/proposal/proposedChanges/busyUntil").asString()).isEqualTo(tomorrow + "T12:30:00");
+        assertThat(jdbc.queryForObject(
+                "SELECT status FROM agent_draft_contexts WHERE conversation_id = ?",
+                String.class, conversation)).isEqualTo("COMPLETED");
+    }
+
     private UUID createCattleWithCode(String code) throws Exception {
         return UUID.fromString(call(as(post("/cattle"), actor).header("Idempotency-Key", UUID.randomUUID()),
                 Map.of("code", code, "breed", "Brahman", "sex", "FEMALE",

@@ -51,6 +51,9 @@ public final class BusinessToolOutputPolicy implements BusinessReadProjection {
             "scheduleId", "fedAt", "quantity", "unit", "status");
     private static final Set<String> STOCK_ITEM = Set.of("id", "itemKind", "itemId", "itemName", "catalogStatus",
             "unit", "onHandQuantity", "lowStockThreshold", "lowStock", "version", "updatedAt", "unitPrice", "toBuy");
+    /** Field workers see inventory quantities and thresholds, never unit purchase prices. */
+    private static final Set<String> STOCK_ITEM_WORKER = Set.of("id", "itemKind", "itemId", "itemName", "catalogStatus",
+            "unit", "onHandQuantity", "lowStockThreshold", "lowStock", "version", "updatedAt", "toBuy");
     private static final Set<String> STOCK_LEDGER_ENTRY = Set.of("id", "stockItemId", "itemKind", "itemId",
             "movementType", "quantityDelta", "balanceAfter", "unit", "reason", "sourceType", "sourceId", "createdAt");
 
@@ -162,12 +165,17 @@ public final class BusinessToolOutputPolicy implements BusinessReadProjection {
 
     @Override
     public BusinessReadOperations.Result project(BusinessReadOperations.Result result) {
+        return project(result, true);
+    }
+
+    @Override
+    public BusinessReadOperations.Result project(BusinessReadOperations.Result result, boolean owner) {
         if (result == null || result.toolName() == null
                 || !ReadToolAccessPolicy.isKnownReadTool(result.toolName())) {
             throw unavailable();
         }
         JsonNode data = json.valueToTree(result.data());
-        JsonNode projected = projectToolData(result.toolName(), data);
+        JsonNode projected = projectToolData(result.toolName(), data, owner);
         if (json.writeValueAsBytes(projected).length > MAX_PAYLOAD_BYTES) {
             throw unavailable();
         }
@@ -176,7 +184,13 @@ public final class BusinessToolOutputPolicy implements BusinessReadProjection {
                 json.convertValue(projected, Object.class), result.sources());
     }
 
-    private JsonNode projectToolData(String toolName, JsonNode data) {
+    private JsonNode projectToolData(String toolName, JsonNode data, boolean owner) {
+        if (!owner && "stock.get".equals(toolName)) {
+            return scalarFields(data, STOCK_ITEM_WORKER);
+        }
+        if (!owner && "stock.list".equals(toolName)) {
+            return projectPage(data, row -> scalarFields(row, STOCK_ITEM_WORKER));
+        }
         Set<String> singleAllowed = SINGLE_FIELDS.get(toolName);
         if (singleAllowed != null) {
             return scalarFields(data, singleAllowed);
