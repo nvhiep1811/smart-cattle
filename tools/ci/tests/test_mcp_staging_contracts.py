@@ -27,6 +27,19 @@ class McpStagingContracts(unittest.TestCase):
         self.assertIn("McpProposalApprovalIntegrationTest#chromeRendersTheBoundFarmAndKeyboardFocusFromTheApprovalResponse", selection)
 
     def test_only_opt_in_overlay_mounts_material_and_does_not_publish_core_tls(self):
+        def emitted_create_host_path(mount):
+            return (mount.get("bind") or {}).get("create_host_path")
+
+        # Compose versions omit different boolean defaults from `config --format json`.
+        control = render("../nginx/tests/fixtures/compose-bind-create-host-path.yml")
+        self.assertEqual(control.returncode, 0, control.stderr)
+        reference = {
+            mount["target"]: emitted_create_host_path(mount)
+            for mount in json.loads(control.stdout)["services"]["bind-control"]["volumes"]
+        }
+        self.assertIsNot(reference["/disabled"], reference["/enabled"],
+                         "Compose JSON must distinguish enabled and disabled host path creation")
+
         for enabled in (False, True):
             with self.subTest(enabled=enabled):
                 overlays = ("docker-compose.prod.mcp.yml",) if enabled else ()
@@ -45,8 +58,9 @@ class McpStagingContracts(unittest.TestCase):
                     self.assertEqual(flags["proposals"], {"write-enabled": False, "approval-enabled": False})
                     for service in (core, gateway):
                         for mount in service["volumes"]:
+                            self.assertEqual(mount["type"], "bind")
                             self.assertTrue(mount["read_only"])
-                            self.assertFalse(mount["bind"]["create_host_path"])
+                            self.assertIs(emitted_create_host_path(mount), reference["/disabled"], mount["target"])
                     self.assertEqual({Path(mount["source"]).name for mount in gateway["volumes"]
                                       if "mcp" in mount["target"]},
                                      {"gateway-chain.pem", "gateway-key.pem", "upstream-ca.pem", "mcp-staging.conf.template"})
