@@ -54,10 +54,10 @@ class SyncOperationProjectionSerializationIntegrationTest {
 
     @Test void feedTypeProjectionExcludesReferencePrice() {
         var node = wire(mapper.feedType(new FeedType(id, farm, "Hay", "kg", BigDecimal.ONE,
-                new BigDecimal("999999"), FeedStatus.ACTIVE, audit, audit)));
+                new BigDecimal("9876543210.123456789"), FeedStatus.ACTIVE, audit, audit)));
         assertThat(names(node)).isEqualTo(Set.of("id", "farmId", "name", "unit", "kgPerUnit",
                 "status", "createdAt", "updatedAt"));
-        assertThat(node.toString()).doesNotContain("999999", "referencePrice");
+        assertThat(node.toString()).doesNotContain("9876543210.123456789", "referencePrice");
     }
 
     @Test void feedingScheduleProjectionPreservesAssignmentAndNullableScope() {
@@ -75,11 +75,12 @@ class SyncOperationProjectionSerializationIntegrationTest {
         var node = wire(mapper.feedLog(new FeedLog(id, farm, null, other, other, other,
                 LocalDateTime.of(2026, 9, 21, 8, 30), LocalDateTime.of(2026, 9, 21, 8, 35),
                 new BigDecimal("3.5"), "kg", new BigDecimal("3.500"), new BigDecimal("42"),
-                new BigDecimal("999"), "note", "VOIDED", "duplicate", other, audit, other, audit)));
+                new BigDecimal("9876543210.123456789"), "note", "VOIDED", "duplicate", other, audit, other, audit)));
         assertThat(names(node)).isEqualTo(Set.of("id", "farmId", "barnId", "productionBatchId", "feedTypeId",
                 "scheduleId", "occurrenceAt", "fedAt", "quantity", "unit", "quantityKg", "note", "status",
                 "voidReason", "voidedBy", "voidedAt", "createdBy", "createdAt"));
-        assertThat(node.toString()).doesNotContain("unitPrice", "costAmount", "referencePrice", "999");
+        assertThat(node.toString()).doesNotContain(
+                "unitPrice", "costAmount", "referencePrice", "9876543210.123456789");
     }
 
     @Test void careProjectionsPreserveOperationalTextAndNullableScope() {
