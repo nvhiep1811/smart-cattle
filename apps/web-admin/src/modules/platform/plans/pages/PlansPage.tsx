@@ -147,7 +147,6 @@ export const PlansPage: React.FC = () => {
               onPrev={at > 0 ? () => pick(shown[at - 1]) : undefined}
               onNext={at < shown.length - 1 ? () => pick(shown[at + 1]) : undefined}
               onEditing={setEditing}
-              onReprice={() => setOpen({ kind: 'create', from: picked })}
               onChanged={refresh}
               onMoved={(next) => {
                 setQuery('');

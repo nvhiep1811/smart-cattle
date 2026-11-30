@@ -5,6 +5,7 @@ import com.smartcattle.core_service.domain.subscription.dto.AdminServicePlanDto;
 import com.smartcattle.core_service.domain.subscription.dto.ChangeServicePlanStatusRequest;
 import com.smartcattle.core_service.domain.subscription.dto.RenameServicePlanRequest;
 import com.smartcattle.core_service.domain.subscription.dto.CreateServicePlanRequest;
+import com.smartcattle.core_service.domain.subscription.dto.UpdateServicePlanPriceRequest;
 import com.smartcattle.core_service.domain.subscription.dto.UpdateServicePlanRequest;
 import com.smartcattle.core_service.domain.subscription.repository.ServicePlanAdminRepository;
 import java.util.List;
@@ -47,5 +48,11 @@ public class ServicePlanAdminService {
     public AdminServicePlanDto rename(UUID id, RenameServicePlanRequest request) {
         plans.lockForMutation(id);
         return plans.rename(id, request.expectedVersion(), request.name().strip(), administrators.lockCurrentAdministrator());
+    }
+
+    @Transactional
+    public AdminServicePlanDto updatePrice(UUID id, UpdateServicePlanPriceRequest request) {
+        plans.lockForMutation(id);
+        return plans.updatePrice(id, request.expectedVersion(), request.price(), administrators.lockCurrentAdministrator());
     }
 }

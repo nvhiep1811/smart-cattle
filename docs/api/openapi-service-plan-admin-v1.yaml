@@ -166,6 +166,42 @@ paths:
         '403': {description: SUPER_ADMIN required}
         '404': {description: Service plan not found}
         '409': {description: Stale version}
+  /admin/service-plans/{id}/price:
+    patch:
+      operationId: updateServicePlanPrice
+      summary: Update the VND price of a paid service plan
+      description: |
+        Requires SUPER_ADMIN and an expectedVersion. Updates price on any non-default VND plan (active, disabled, or
+        already subscribed). Existing subscriptions, prepared orders and settlements keep their own immutable snapshots;
+        incrementing version prevents stale checkout/upgrade requests from using the old price. Same price is an
+        idempotent no-op without bumping version or adding an audit row.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/UpdatePlanPrice'}
+      responses:
+        '200':
+          description: Price updated or already at requested amount
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Envelope'
+                  - type: object
+                    required: [data]
+                    properties:
+                      data: {$ref: '#/components/schemas/AdminPlan'}
+        '400': {description: Missing version or invalid VND price}
+        '401': {description: Missing or invalid authentication}
+        '403': {description: SUPER_ADMIN required}
+        '404': {description: Service plan not found}
+        '409': {description: Stale version or protected default plan}
 components:
   securitySchemes:
     bearerAuth: {type: http, scheme: bearer, bearerFormat: JWT}
@@ -213,9 +249,15 @@ components:
       properties:
         expectedVersion: {type: integer, format: int64, minimum: 0}
         name: {type: string, minLength: 1, maxLength: 150}
+    UpdatePlanPrice:
+      type: object
+      required: [expectedVersion, price]
+      properties:
+        expectedVersion: {type: integer, format: int64, minimum: 0}
+        price: {type: number, minimum: 1, maximum: 99999999999999999, multipleOf: 1}
     AdminPlan:
       type: object
-      required: [plan, status, version, policyState, policyRevision, policy, purchasable]
+      required: [plan, status, version, policyState, policyRevision, policy, purchasable, hasSubscriptionHistory]
       properties:
         status: {type: string, enum: [ACTIVE, DISABLED]}
         version: {type: integer, format: int64, minimum: 0}
@@ -223,6 +265,7 @@ components:
         policyRevision: {type: integer, format: int64, minimum: 0}
         policy: {$ref: './openapi-subscription-entitlements-v1.yaml#/components/schemas/NullablePolicy'}
         purchasable: {type: boolean, description: Computed eligibility for a new paid offer, not a historical subscription check}
+        hasSubscriptionHistory: {type: boolean, description: True when any farm subscription or order references this plan; draft PUT edits are blocked while rename, price and policy updates remain available}
         plan:
           type: object
           required: [id, code, name, price, currency, billingPeriodMonths, defaultPlan, features, limits, version]

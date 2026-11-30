@@ -106,7 +106,7 @@ export const PublishPlanDialog: React.FC<{
             </span>
             <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-surface-sunken dark:bg-white/12 px-3 text-[13px] font-semibold">
               <Lock className="h-4 w-4" aria-hidden />
-              {t`Khoá giá khi có trại mua`}
+              {t`Đơn đã mua giữ giá cũ`}
             </span>
           </div>
         </div>

@@ -6,9 +6,10 @@ import {
   ChevronRight,
   CreditCard,
   FilePen,
-  Lock,
+  PauseCircle,
   Pencil,
   ShieldCheck,
+  Store,
 } from 'lucide-react';
 import { ApiError } from '@/api/http';
 import {
@@ -42,11 +43,12 @@ import {
 import { LimitFields } from './LimitFields';
 import { PublishPlanDialog } from './PublishPlanDialog';
 import { RenamePlanDialog } from './RenamePlanDialog';
+import { RepricePlanDialog } from './RepricePlanDialog';
 import { RevisionDialog } from './RevisionDialog';
 
-// Design: "SmartCattle Super Admin" · A1/A2 aside — the picked plan. On sale: price locked, limits editable as a new
-// revision. Default plan: limits only, applied to every farm at once. Not on sale (draft or stopped): the whole plan
-// is editable until a farm has bought it, then published from here.
+// Design: "SmartCattle Super Admin" · A1/A2 aside — the picked plan. Active or stopped sold plans: name, price and
+// limits are editable directly (with optimistic locking and audit logs). Default plan: name and limits only.
+// Fresh unpublished drafts without subscription history: all fields are editable until published.
 
 const fieldClass =
   'h-9 w-full min-w-0 rounded-[9px] border-0 bg-surface-sunken px-3 text-right text-[14.5px] font-bold tabular-nums text-ink shadow-[inset_0_0_0_1px_var(--color-line)] outline-none focus:bg-surface focus:shadow-[inset_0_0_0_1.5px_var(--color-brand),0_0_0_3px_color-mix(in_srgb,var(--color-brand)_14%,transparent)]';
@@ -66,30 +68,30 @@ export const PlanPanel: React.FC<{
   onNext?: () => void;
   /** Limits being edited, so the card in the coverflow follows. */
   onEditing: (limits: Limits | null | undefined) => void;
-  /** Copy this plan into a new one at another price. */
-  onReprice: () => void;
   onChanged: () => Promise<unknown>;
   /** The plan went on or off sale: the list follows it to that shelf. */
   onMoved: (shelf: 'ON_SALE' | 'OFF_SALE') => void;
-}> = ({ plan, onSale, position, onPrev, onNext, onEditing, onReprice, onChanged, onMoved }) => {
+}> = ({ plan, onSale, position, onPrev, onNext, onEditing, onChanged, onMoved }) => {
   const { t } = useLingui();
   const p = plan.plan;
   const saved = limitsOf(plan);
   const offSale = plan.status !== 'ACTIVE';
-  const [editing, setEditing] = useState(offSale);
+  const draftEditable = offSale && !plan.hasSubscriptionHistory && !p.defaultPlan;
+  const stoppedSold = offSale && plan.hasSubscriptionHistory && !p.defaultPlan;
+  const [editing, setEditing] = useState(draftEditable);
   const [limits, setLimitDraft] = useState<LimitDraft>(() => draftOf(saved));
   const [form, setForm] = useState<DraftForm>(() => ({
     name: p.name,
     price: p.price > 0 ? String(p.price) : '',
     months: p.billingPeriodMonths ?? 1,
   }));
-  const [dialog, setDialog] = useState<'revision' | 'publish' | 'rename' | null>(null);
+  const [dialog, setDialog] = useState<'revision' | 'publish' | 'rename' | 'reprice' | null>(null);
   const [confirmElement, ask] = useConfirm();
 
   const next = limitsFromDraft(limits);
   const limitsChanged = !!next && !sameLimits(next, saved);
   const formChanged =
-    offSale &&
+    draftEditable &&
     (form.name.trim() !== p.name ||
       Number(form.price || 0) !== p.price ||
       form.months !== (p.billingPeriodMonths ?? 1));
@@ -128,7 +130,7 @@ export const PlanPanel: React.FC<{
     onSuccess: (_, { publish }) => {
       setDialog(null);
       onEditing(undefined);
-      if (!offSale || publish) setEditing(false);
+      if (!draftEditable || publish) setEditing(false);
       if (publish) onMoved('ON_SALE');
     },
   });
@@ -161,9 +163,17 @@ export const PlanPanel: React.FC<{
   const nextRev = rev + 1;
   const vnd = formatVnd(p.price);
   const price = p.price > 0 ? vnd : t`Miễn phí`;
-  const ready = offSale && form.name.trim() !== '' && Number(form.price) >= 1 && !!next;
+  const ready =
+    (draftEditable && form.name.trim() !== '' && Number(form.price) >= 1 && !!next) ||
+    (stoppedSold && p.price >= 1 && !!saved);
   const error = save.error ?? stop.error;
-  const status = p.defaultPlan ? t`Mặc định` : offSale ? t`Chưa bán` : t`Đang bán`;
+  const status = p.defaultPlan
+    ? t`Mặc định`
+    : stoppedSold
+      ? t`Đã ngừng bán`
+      : offSale
+        ? t`Nháp`
+        : t`Đang bán`;
 
   const state = p.defaultPlan
     ? {
@@ -172,25 +182,32 @@ export const PlanPanel: React.FC<{
         title: t`Gói mặc định`,
         sub: t`Trại mới bắt đầu ở đây · không ngừng bán được`,
       }
-    : offSale
+    : draftEditable
       ? {
           icon: FilePen,
           tone: 'bg-[#b45309]/12 text-[#b45309] dark:text-[#fbbf24]',
           title: t`Chưa trại nào thấy`,
           sub: saved ? t`Sửa xong thì phát hành` : t`Đặt hạn mức để phát hành`,
         }
-      : {
-          icon: Lock,
-          tone: 'bg-surface-sunken text-ink-muted',
-          title: t`Đang bán`,
-          sub: t`Giá đã khoá · hạn mức sửa được`,
-        };
+      : stoppedSold
+        ? {
+            icon: PauseCircle,
+            tone: 'bg-surface-sunken text-ink-muted',
+            title: t`Đã ngừng bán`,
+            sub: t`Đổi tên, giá, hạn mức hoặc mở bán lại`,
+          }
+        : {
+            icon: Store,
+            tone: 'bg-brand-soft text-brand',
+            title: t`Đang bán`,
+            sub: t`Đổi tên, giá và hạn mức được`,
+          };
 
   return (
     <>
       <CarePanelHeader
         tile={<CreditCard className="h-[22px] w-[22px]" aria-hidden />}
-        title={offSale ? form.name || p.name : p.name}
+        title={draftEditable ? form.name || p.name : p.name}
         sub={`${p.code} · ${status}`}
         actions={
           <span className={glassGroupClass}>
@@ -230,7 +247,7 @@ export const PlanPanel: React.FC<{
           </span>
         </div>
 
-        {offSale ? (
+        {draftEditable ? (
           <IosSection title={t`Gói`}>
             <label className="grid min-h-12 grid-cols-[96px_minmax(0,1fr)] items-center gap-3 px-4 py-1.5 text-[14.5px]">
               <span className="text-ink-muted">{t`Tên gói`}</span>
@@ -287,7 +304,25 @@ export const PlanPanel: React.FC<{
                 </button>
               </span>
             </div>
-            <IosRow label={t`Giá`}>{price}</IosRow>
+            {p.defaultPlan ? (
+              <IosRow label={t`Giá`}>{price}</IosRow>
+            ) : (
+              <div className="flex min-h-12 items-center justify-between gap-3 py-1.5 pl-4 pr-2 text-[14.5px]">
+                <span className="shrink-0 text-ink-muted">{t`Giá`}</span>
+                <span className="flex min-w-0 items-center gap-1">
+                  <b className="truncate font-semibold tabular-nums text-ink">{price}</b>
+                  <button
+                    type="button"
+                    aria-label={t`Đổi giá gói`}
+                    title={t`Đổi giá gói`}
+                    onClick={() => setDialog('reprice')}
+                    className={iconButtonClass}
+                  >
+                    <Pencil className="h-4 w-4" aria-hidden />
+                  </button>
+                </span>
+              </div>
+            )}
             <IosRow label={t`Chu kỳ`}>{periodText(p.billingPeriodMonths)}</IosRow>
             <IosRow label={t`Mã`}>
               <span className="tracking-[.04em]">{p.code}</span>
@@ -313,7 +348,7 @@ export const PlanPanel: React.FC<{
             ))
           )}
         </IosSection>
-        {editing && !offSale && (
+        {editing && !draftEditable && (
           <p className="-mt-3 m-0 px-4 text-[12.5px] text-ink-muted">
             {p.defaultPlan
               ? t`Gói mặc định: lưu là áp dụng ngay cho mọi trại.`
@@ -329,7 +364,7 @@ export const PlanPanel: React.FC<{
       )}
 
       <footer className="flex shrink-0 gap-3 border-t border-line p-4">
-        {offSale ? (
+        {draftEditable ? (
           <>
             <Button
               variant="secondary"
@@ -366,6 +401,34 @@ export const PlanPanel: React.FC<{
               {t`Lưu thành Bản ${nextRev}`}
             </Button>
           </>
+        ) : stoppedSold ? (
+          <>
+            <Button
+              variant="secondary"
+              size="compact"
+              className="flex-1"
+              onClick={() => setDialog('reprice')}
+            >
+              {t`Đổi giá`}
+            </Button>
+            <Button
+              variant="secondary"
+              size="compact"
+              className="flex-1"
+              onClick={() => setEditing(true)}
+            >
+              {t`Sửa hạn mức`}
+            </Button>
+            <Button
+              variant="brand"
+              size="compact"
+              className="flex-[1.2]"
+              disabled={!ready || save.isPending}
+              onClick={() => setDialog('publish')}
+            >
+              {t`Mở bán lại`}
+            </Button>
+          </>
         ) : (
           <>
             {!p.defaultPlan && (
@@ -379,7 +442,12 @@ export const PlanPanel: React.FC<{
                 >
                   {t`Ngừng bán`}
                 </Button>
-                <Button variant="secondary" size="compact" className="flex-1" onClick={onReprice}>
+                <Button
+                  variant="secondary"
+                  size="compact"
+                  className="flex-1"
+                  onClick={() => setDialog('reprice')}
+                >
                   {t`Đổi giá`}
                 </Button>
               </>
@@ -404,14 +472,14 @@ export const PlanPanel: React.FC<{
           onSave={() => save.mutate({ publish: false })}
         />
       )}
-      {dialog === 'publish' && next && (
+      {dialog === 'publish' && (draftEditable ? next : saved) && (
         <PublishPlanDialog
           plan={plan}
-          name={form.name.trim()}
-          price={Number(form.price)}
-          months={form.months}
-          limits={next}
-          revision={limitsChanged ? rev + 1 : rev}
+          name={draftEditable ? form.name.trim() : p.name}
+          price={draftEditable ? Number(form.price) : p.price}
+          months={draftEditable ? form.months : (p.billingPeriodMonths ?? 1)}
+          limits={(draftEditable ? next : saved)!}
+          revision={draftEditable && limitsChanged ? rev + 1 : rev}
           onSale={onSale}
           pending={save.isPending}
           error={save.error ? failure(save.error) : undefined}
@@ -424,6 +492,16 @@ export const PlanPanel: React.FC<{
           plan={plan}
           onClose={() => setDialog(null)}
           onRenamed={() => {
+            setDialog(null);
+            void onChanged();
+          }}
+        />
+      )}
+      {dialog === 'reprice' && (
+        <RepricePlanDialog
+          plan={plan}
+          onClose={() => setDialog(null)}
+          onRepriced={() => {
             setDialog(null);
             void onChanged();
           }}

@@ -37,13 +37,18 @@ export const CreatePlanDialog: React.FC<{
   onCreated: (plan: AdminPlan) => void;
 }> = ({ plans, from, onClose, onCreated }) => {
   const { t } = useLingui();
+  const taken = useMemo(() => new Set(plans.map((p) => p.plan.code)), [plans]);
   const [name, setName] = useState(from?.plan.name ?? '');
-  const [typed, setTyped] = useState<string | null>(null);
+  const [typed, setTyped] = useState<string | null>(() => {
+    if (!from) return null;
+    const baseCode = codeFromName(from.plan.name);
+    const conflict = codeProblem(baseCode, new Set(plans.map((p) => p.plan.code)));
+    return conflict?.suggestion ?? null;
+  });
   const [price, setPrice] = useState('');
   const [months, setMonths] = useState(from?.plan.billingPeriodMonths ?? 1);
   const [base, setBase] = useState(from?.plan.id ?? NONE);
 
-  const taken = useMemo(() => new Set(plans.map((p) => p.plan.code)), [plans]);
   const code = typed ?? codeFromName(name);
   const problem = codeProblem(code, taken);
   const suggestion = problem?.suggestion;
@@ -161,13 +166,13 @@ export const CreatePlanDialog: React.FC<{
             </div>
           )}
           {problem && code && (
-            <span role="alert" className="flex items-center gap-2 text-[13px] font-semibold">
+            <span role="alert" className="flex items-center gap-2 text-[13px] font-semibold text-danger">
               {problem.error}
               {suggestion && (
                 <button
                   type="button"
                   onClick={() => setTyped(suggestion)}
-                  className="cursor-pointer rounded-md border-0 bg-surface-sunken dark:bg-white/14 px-2 py-0.5 text-[12.5px] font-bold hover:bg-line dark:hover:bg-white/22"
+                  className="cursor-pointer rounded-md border-0 bg-surface-sunken dark:bg-white/14 px-2 py-0.5 text-[12.5px] font-bold text-ink hover:bg-line dark:text-white dark:hover:bg-white/22"
                 >
                   {t`Dùng ${suggestion}`}
                 </button>
