@@ -50,14 +50,21 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
     private final EntityManager entities;
     private final MailboxProofRepository mailboxProofs;
 
+    public record RefreshedSession(AuthResponse response, boolean persistent) {}
+
     @Transactional
     public AuthResponse passwordLogin(PasswordLoginRequest request) {
-        return passwordLogin(request, null);
+        return passwordLogin(request, null, true);
     }
 
     @Transactional
     public AuthResponse passwordLogin(PasswordLoginRequest request, HttpServletRequest httpRequest) {
-        return createAuthResponse(verifyPassword(request));
+        return passwordLogin(request, httpRequest, true);
+    }
+
+    @Transactional
+    public AuthResponse passwordLogin(PasswordLoginRequest request, HttpServletRequest httpRequest, boolean persistent) {
+        return createAuthResponse(verifyPassword(request), persistent);
     }
 
     /** Shared password/lockout policy for human OAuth login; does not issue application tokens. */
@@ -99,6 +106,11 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
 
     @Transactional
     public AuthResponse createAuthResponse(User user) {
+        return createAuthResponse(user, true);
+    }
+
+    @Transactional
+    public AuthResponse createAuthResponse(User user, boolean persistent) {
         long verifiedVersion = user.getTokenVersion();
         User currentUser = lockUserForUpdate(user.getId());
         if (!currentUser.isEnabled() || !currentUser.isEmailVerified() || currentUser.getTokenVersion() != verifiedVersion)
@@ -106,7 +118,7 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
         long generation = Math.incrementExact(currentUser.getAuthenticationGeneration());
         currentUser.setAuthenticationGeneration(generation);
         String accessToken = jwtService.generateToken(currentUser, generation);
-        RefreshToken refreshToken = createRefreshToken(currentUser, UUID.randomUUID(), generation);
+        RefreshToken refreshToken = createRefreshToken(currentUser, UUID.randomUUID(), generation, persistent);
 
         return AuthResponse.builder()
                 .token(accessToken)
@@ -119,19 +131,25 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public AuthResponse issue(UUID verifiedUserId) {
+        return issue(verifiedUserId, true);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public AuthResponse issue(UUID verifiedUserId, boolean persistent) {
         User user = userRepository.findById(verifiedUserId)
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_CREDENTIALS));
-        AuthResponse response = createAuthResponse(user);
+        AuthResponse response = createAuthResponse(user, persistent);
         response.setUser(toUserDto(user));
         return response;
     }
 
     @Transactional
     public RefreshToken createRefreshToken(User user) {
-        return createRefreshToken(user, UUID.randomUUID(), 0);
+        return createRefreshToken(user, UUID.randomUUID(), 0, true);
     }
 
-    private RefreshToken createRefreshToken(User user, UUID familyId, long generation) {
+    private RefreshToken createRefreshToken(User user, UUID familyId, long generation, boolean persistent) {
         RefreshToken refreshToken = RefreshToken.builder()
                 .user(user)
                 .token(jwtService.generateRefreshTokenString())
@@ -140,6 +158,7 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
                 .authenticationGeneration(generation)
                 .familyId(familyId)
                 .revoked(false)
+                .persistent(persistent)
                 .build();
 
         return refreshTokenRepository.save(refreshToken);
@@ -147,10 +166,18 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
 
     @Transactional(noRollbackFor = AppException.class)
     public AuthResponse refreshToken(RefreshTokenRequest request) {
-        UUID userId = refreshTokenRepository.findUserIdByToken(request.getRefreshToken())
+        return refreshSession(request.getRefreshToken()).response();
+    }
+
+    @Transactional(noRollbackFor = AppException.class)
+    public RefreshedSession refreshSession(String rawRefreshToken) {
+        if (rawRefreshToken == null || rawRefreshToken.isBlank()) {
+            throw new AppException(ErrorCode.REFRESH_TOKEN_INVALID);
+        }
+        UUID userId = refreshTokenRepository.findUserIdByToken(rawRefreshToken)
                 .orElseThrow(() -> new AppException(ErrorCode.REFRESH_TOKEN_INVALID));
         User user = lockUserForUpdate(userId);
-        RefreshToken refreshToken = refreshTokenRepository.findByToken(request.getRefreshToken())
+        RefreshToken refreshToken = refreshTokenRepository.findByToken(rawRefreshToken)
                 .orElseThrow(() -> new AppException(ErrorCode.REFRESH_TOKEN_INVALID));
 
         if (refreshToken.isRevoked()) {
@@ -173,18 +200,21 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
         }
 
         String newToken = jwtService.generateToken(user, refreshToken.getAuthenticationGeneration());
+        boolean persistent = refreshToken.isPersistent();
 
-        // Refresh Token Rotation (OWASP Standard)
+        // Refresh Token Rotation (OWASP Standard); inherit persistent flag across the session family.
         refreshToken.setRevoked(true);
         refreshTokenRepository.save(refreshToken);
-        RefreshToken newRefreshToken = createRefreshToken(user, refreshToken.getFamilyId(), refreshToken.getAuthenticationGeneration());
+        RefreshToken newRefreshToken = createRefreshToken(
+                user, refreshToken.getFamilyId(), refreshToken.getAuthenticationGeneration(), persistent);
 
-        return AuthResponse.builder()
+        AuthResponse response = AuthResponse.builder()
                 .token(newToken)
                 .refreshToken(newRefreshToken.getToken())
                 .tokenType("Bearer")
                 .user(toUserDto(user))
                 .build();
+        return new RefreshedSession(response, persistent);
     }
 
     @Transactional

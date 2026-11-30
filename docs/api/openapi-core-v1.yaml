@@ -695,7 +695,20 @@ paths:
       operationId: login
       security: []
       summary: Login with username/email and password
-      description: Invited FIELD_WORKER accounts cannot log in until the invitation is accepted and a password is chosen.
+      description: "Invited FIELD_WORKER accounts cannot log in until the invitation is accepted and a password is chosen. Send X-Auth-Transport: cookie (with optional X-Auth-Remember: false) to receive host-only HttpOnly cookies instead of body tokens."
+      parameters:
+        - name: X-Auth-Transport
+          in: header
+          required: false
+          schema:
+            type: string
+            enum: [cookie]
+        - name: X-Auth-Remember
+          in: header
+          required: false
+          schema:
+            type: string
+            enum: ['true', 'false']
       requestBody:
         required: true
         content:
@@ -717,8 +730,16 @@ paths:
       operationId: refreshToken
       security: []
       summary: Refresh an access token
+      description: "Bearer clients send refreshToken in the JSON body; cookie clients send X-Auth-Transport: cookie with the HttpOnly refresh cookie and may omit the body."
+      parameters:
+        - name: X-Auth-Transport
+          in: header
+          required: false
+          schema:
+            type: string
+            enum: [cookie]
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             schema:
@@ -1471,6 +1492,49 @@ paths:
           $ref: '#/components/responses/InvalidInput'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /production-batches/{productionBatchId}/barns/{barnId}:
+    parameters:
+      - $ref: '#/components/parameters/FarmContext'
+      - {name: productionBatchId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: barnId, in: path, required: true, schema: {type: string, format: uuid}}
+    put:
+      tags: [ProductionBatches]
+      operationId: addProductionBatchBarn
+      summary: One more barn for a running lot (owner only)
+      description: >-
+        The barn is in use, not for isolation and holds no running lot (409 otherwise); animals standing there join the
+        lot. Adding a barn the lot already has changes nothing.
+      responses:
+        '200':
+          description: The lot with its barns
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductionBatchEnvelope'
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags: [ProductionBatches]
+      operationId: removeProductionBatchBarn
+      summary: A barn the running lot no longer uses (owner only)
+      description: 409 while any of the lot's animals stand there, or when it is the lot's only barn.
+      responses:
+        '200':
+          description: The lot with its barns
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductionBatchEnvelope'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
   /cattle/{id}/log:
@@ -2515,8 +2579,10 @@ components:
       properties:
         token:
           type: string
+          nullable: true
         refreshToken:
           type: string
+          nullable: true
         tokenType:
           type: string
           default: Bearer
@@ -2725,6 +2791,12 @@ components:
             farmId: {type: string, format: uuid}
             createdAt: {type: string, format: date-time}
             updatedAt: {type: string, format: date-time}
+            barnIds:
+              type: array
+              items: {type: string, format: uuid}
+              description: >-
+                Every barn the running lot stands in, its first barn (barnId) first. A lot may need several barns; a barn
+                holds one running lot. Empty for a finished lot or one without a barn.
     Cattle:
       type: object
       required: [id, farmId, code, status]
@@ -3042,8 +3114,8 @@ components:
       type: object
       description: >-
         0–100 from five groups (TEMPERATURE 25, DAILY_GAIN 25, HEALTH_CASES 20, VACCINATION 15, SKIN_SCAN 15), scaled
-        over the groups with data. Temperature: latest in 14 days, 38.0–39.3 °C 25, up to 39.8 or below 38.0 15,
-        above 39.8 5. Daily gain: first to last weigh-in on different days in 30 days, from 0.80 kg/day 25, 0.60 18,
+        over the groups with data. Temperature: latest in 14 days, 38.0–39.4 °C 25 (normal), 39.5–39.9 °C (fever) or
+        below 38.0 °C 15, from 40.0 °C (high fever) 5. Daily gain: first to last weigh-in on different days in 30 days, from 0.80 kg/day 25, 0.60 18,
         0.40 10, any gain 5, loss 0. Cases: worst record in 14 days, none 20, MILD 15, MODERATE 8, SEVERE 0.
         Vaccination: a pending dose past its date 0, else 15 (only for cattle in a vaccination plan or with a dose).
         Skin scan: latest AI scan in 30 days, HEALTHY 15, LSD 3. Thresholds are placeholders pending a veterinarian.

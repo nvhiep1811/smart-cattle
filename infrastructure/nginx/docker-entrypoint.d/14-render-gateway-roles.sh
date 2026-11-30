@@ -4,7 +4,8 @@ set -eu
 # Renders the host -> role entries included inside the $gateway_role map of nginx.prod.conf.
 # Without this file the map is empty, which nginx.prod.conf treats as the legacy combined role.
 #   api       GATEWAY_API_DOMAIN: Core API only (/api/v1, /health); never serves the web app
-#   web       GATEWAY_WEB_DOMAIN, GATEWAY_APP_DOMAIN, GATEWAY_ADMIN_DOMAIN: static frontends; no /api
+#   portal    GATEWAY_APP_DOMAIN, GATEWAY_ADMIN_DOMAIN: web portals serving UI + same-origin /api/v1 (for HttpOnly cookies)
+#   web       GATEWAY_WEB_DOMAIN: public static marketing site; never exposes /api
 #   combined  GATEWAY_EXTRA_DOMAINS: one host serving both (single-host staging, legacy aliases)
 #   unknown   any other Host: only /health and /ready
 # With no domain configured at all (local runs) every host is "combined" to keep the old behaviour.
@@ -31,8 +32,8 @@ add_host() {
 
 add_host api "${GATEWAY_API_DOMAIN:-}"
 add_host web "${GATEWAY_WEB_DOMAIN:-}"
-add_host web "${GATEWAY_APP_DOMAIN:-}"
-add_host web "${GATEWAY_ADMIN_DOMAIN:-}"
+add_host portal "${GATEWAY_APP_DOMAIN:-}"
+add_host portal "${GATEWAY_ADMIN_DOMAIN:-}"
 for extra in ${GATEWAY_EXTRA_DOMAINS:-}; do
     add_host combined "$extra"
 done

@@ -20,6 +20,7 @@ public class JwtService {
     @Value("${jwt.secret}")
     private String jwtSecret;
 
+    @Getter
     @Value("${jwt.expiration-ms:900000}")
     private long jwtExpirationMs;
 
