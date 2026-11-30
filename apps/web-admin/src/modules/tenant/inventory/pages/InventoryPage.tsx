@@ -139,24 +139,6 @@ const InventoryPage: React.FC = () => {
               type="button"
               variant="secondary"
               size="compact"
-              onClick={() => setFeed({})}
-              icon={<Package className="h-4 w-4" strokeWidth={2.2} aria-hidden />}
-            >
-              <Trans>Thêm thức ăn</Trans>
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="compact"
-              onClick={() => setDrug({})}
-              icon={<Syringe className="h-4 w-4" strokeWidth={2.2} aria-hidden />}
-            >
-              <Trans>Thêm thuốc</Trans>
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="compact"
               disabled={items.length === 0}
               onClick={() => setDialog({ mode: 'out', itemId: current?.itemId })}
               icon={<Minus className="h-4 w-4" strokeWidth={2.4} aria-hidden />}
@@ -167,7 +149,6 @@ const InventoryPage: React.FC = () => {
               type="button"
               variant="brand"
               size="compact"
-              disabled={items.length === 0}
               onClick={() => setDialog({ mode: 'in', itemId: current?.itemId })}
               icon={<Plus className="h-4 w-4" strokeWidth={2.4} aria-hidden />}
             >
@@ -185,7 +166,7 @@ const InventoryPage: React.FC = () => {
         empty={{
           icon: <Package />,
           title: t`Chưa có mặt hàng nào`,
-          description: t`Thêm loại thức ăn hoặc thuốc, vắc-xin vào danh mục trước, rồi nhập số tồn.`,
+          description: t`Bấm Nhập kho để thêm mặt hàng đầu tiên và ghi số tồn.`,
         }}
       >
         <div className="grid min-h-0 flex-1 gap-4 px-4 pb-4 max-lg:auto-rows-max max-lg:overflow-y-auto lg:grid-cols-[minmax(0,1fr)_clamp(300px,29vw,380px)]">
@@ -289,12 +270,13 @@ const InventoryPage: React.FC = () => {
         />
       )}
 
-      {dialog && items.length > 0 && (
+      {dialog && (dialog.mode === 'in' || items.length > 0) && (
         <MovementDialog
           mode={dialog.mode}
           items={items}
           itemId={dialog.itemId}
           quantity={dialog.quantity}
+          onBooked={(id) => setSelected(id)}
           onClose={() => setDialog(null)}
         />
       )}

@@ -445,7 +445,7 @@ msgid "{0} cần đối soát"
 msgstr ""
 
 #. placeholder {0}: short.length
-#: src/modules/tenant/inventory/pages/InventoryPage.tsx:200
+#: src/modules/tenant/inventory/pages/InventoryPage.tsx:181
 msgid "{0} cần nhập"
 msgstr ""
 
@@ -1341,7 +1341,7 @@ msgstr ""
 msgid "{pickTotal} điểm"
 msgstr ""
 
-#: src/modules/tenant/inventory/pages/InventoryPage.tsx:201
+#: src/modules/tenant/inventory/pages/InventoryPage.tsx:182
 msgid "{planned} theo lịch lô"
 msgstr ""
 
@@ -1582,6 +1582,10 @@ msgstr ""
 #. placeholder {0}: Math.round(perKg).toLocaleString('vi-VN')
 #: src/modules/tenant/inventory/components/FeedTypeDialog.tsx:156
 msgid "≈ {0} đ/kg"
+msgstr ""
+
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:524
+msgid "≈ {roundedPerKg} đ/kg"
 msgstr ""
 
 #: src/modules/platform/users/components/LogBoard.tsx:111
@@ -1950,6 +1954,10 @@ msgstr ""
 msgid "Bấm một ngày để xem việc của ngày đó · ô viền xanh là hôm nay."
 msgstr ""
 
+#: src/modules/tenant/inventory/pages/InventoryPage.tsx:169
+msgid "Bấm Nhập kho để thêm mặt hàng đầu tiên và ghi số tồn."
+msgstr ""
+
 #: src/modules/tenant/barns/components/BarnToolbar.tsx:93
 msgid "Bấm vào chuồng để chọn tạm ngưng"
 msgstr ""
@@ -2169,7 +2177,7 @@ msgstr ""
 msgid "bằng chứng"
 msgstr ""
 
-#: src/layouts/tenantNav.ts:38
+#: src/layouts/tenantNav.ts:37
 #: src/modules/marketing/IPadStory.tsx:187
 msgid "Bảng điều khiển"
 msgstr ""
@@ -2203,6 +2211,8 @@ msgstr ""
 msgid "Bảng giá sẽ hiện khi có gói được mở bán."
 msgstr ""
 
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:31
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:98
 #: src/modules/tenant/lots/components/PlanTaskSheet.tsx:938
 msgid "bao"
 msgstr ""
@@ -2219,7 +2229,7 @@ msgstr ""
 msgid "Báo cáo"
 msgstr ""
 
-#: src/layouts/tenantNav.ts:46
+#: src/layouts/tenantNav.ts:45
 msgid "Báo cáo & tăng trọng"
 msgstr ""
 
@@ -2257,6 +2267,10 @@ msgstr ""
 #. placeholder {0}: falling.code
 #: src/modules/tenant/inventory/pages/EarTagsPage.tsx:400
 msgid "Báo rơi thẻ {0}"
+msgstr ""
+
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:374
+msgid "bao, kg…"
 msgstr ""
 
 #: src/modules/tenant/lots/components/PlanTaskSheet.tsx:938
@@ -2364,6 +2378,10 @@ msgstr ""
 #: src/modules/tenant/cattle/twin/OverviewPanels.tsx:424
 #: src/modules/tenant/cattle/twin/twinLabels.ts:69
 msgid "Bình thường"
+msgstr ""
+
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:31
+msgid "bó"
 msgstr ""
 
 #: src/modules/platform/plans/components/CreatePlanDialog.tsx:230
@@ -2768,6 +2786,7 @@ msgid "Cách đóng"
 msgstr ""
 
 #: src/modules/tenant/inventory/components/MedicationDialog.tsx:148
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:465
 msgid "Cách dùng"
 msgstr ""
 
@@ -3058,6 +3077,10 @@ msgstr ""
 msgid "Câu này chưa hợp lệ. Bỏ mật khẩu, số thẻ hoặc rút gọn lại trước khi gửi."
 msgstr ""
 
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:32
+msgid "chai"
+msgstr ""
+
 #: src/modules/tenant/lots/careCalendar.ts:49
 #: src/modules/tenant/staff/pages/StaffProfilePage.tsx:182
 msgid "Chăm sóc"
@@ -3194,7 +3217,7 @@ msgstr ""
 msgid "Chỉ chủ trại được đổi ô."
 msgstr ""
 
-#: src/modules/tenant/inventory/components/MovementDialog.tsx:30
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:43
 msgid "Chỉ chủ trại được ghi sổ kho."
 msgstr ""
 
@@ -3213,6 +3236,10 @@ msgstr ""
 
 #: src/modules/tenant/inventory/components/MedicationDialog.tsx:15
 msgid "Chỉ chủ trại được sửa danh mục thuốc."
+msgstr ""
+
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:51
+msgid "Chỉ chủ trại được thêm mặt hàng mới."
 msgstr ""
 
 #: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:174
@@ -3572,6 +3599,10 @@ msgstr ""
 
 #: src/modules/tenant/billing/components/FarmBillingPanel.tsx:106
 msgid "Chọn gói và thanh toán để bắt đầu dùng."
+msgstr ""
+
+#: src/modules/tenant/inventory/components/ItemCombobox.tsx:286
+msgid "Chọn hoặc nhập tên mặt hàng mới…"
 msgstr ""
 
 #: src/modules/tenant/tasks/components/BandMenus.tsx:75
@@ -4097,7 +4128,7 @@ msgstr ""
 msgid "Chưa có lô nào theo lịch"
 msgstr ""
 
-#: src/modules/tenant/inventory/pages/InventoryPage.tsx:187
+#: src/modules/tenant/inventory/pages/InventoryPage.tsx:168
 msgid "Chưa có mặt hàng nào"
 msgstr ""
 
@@ -4744,7 +4775,7 @@ msgstr ""
 msgid "Chuồng thêm"
 msgstr ""
 
-#: src/layouts/tenantNav.ts:44
+#: src/layouts/tenantNav.ts:43
 #: src/modules/tenant/barns/pages/BarnsPage.tsx:162
 #: src/modules/tenant/barns/pages/BarnsPage.tsx:164
 msgid "Chuồng trại"
@@ -5775,7 +5806,7 @@ msgstr ""
 msgid "Đã nhận thanh toán · Đang kích hoạt gói…"
 msgstr ""
 
-#: src/modules/tenant/inventory/components/MovementDialog.tsx:119
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:290
 msgid "Đã nhập kho, nhưng chưa đổi được giá tính chi phí. Bấm lại để thử."
 msgstr ""
 
@@ -5837,6 +5868,10 @@ msgstr ""
 
 #: src/modules/tenant/assistant/components/AssistantPanel.tsx:194
 msgid "Đã tạo"
+msgstr ""
+
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:284
+msgid "Đã tạo mặt hàng mới, nhưng chưa ghi được phiếu nhập. Bấm thử lại để ghi sổ."
 msgstr ""
 
 #: src/modules/auth/pages/WorkerInvitationPage.tsx:178
@@ -6068,7 +6103,7 @@ msgstr ""
 msgid "Đang dùng · {0}"
 msgstr ""
 
-#: src/modules/tenant/inventory/components/MovementDialog.tsx:127
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:250
 msgid "Đang ghi…"
 msgstr ""
 
@@ -6406,6 +6441,10 @@ msgstr ""
 
 #: src/modules/tenant/lots/components/LotKeepers.tsx:161
 msgid "Đang thực hiện · {keeper} tiếp tục"
+msgstr ""
+
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:440
+msgid "Dạng thuốc"
 msgstr ""
 
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:938
@@ -6894,7 +6933,7 @@ msgstr ""
 
 #: src/modules/platform/plans/components/PlanPanel.tsx:412
 #: src/modules/platform/plans/components/PlanPanel.tsx:451
-#: src/modules/tenant/inventory/components/MovementDialog.tsx:129
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:252
 msgid "Đổi giá"
 msgstr ""
 
@@ -7025,7 +7064,11 @@ msgstr ""
 
 #. placeholder {0}: item ? `/${item.unit}` : ''
 #: src/modules/tenant/inventory/components/MovementDialog.tsx:181
-msgid "Đơn giá (đ{0})"
+#~ msgid "Đơn giá (đ{0})"
+#~ msgstr ""
+
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:512
+msgid "Đơn giá (đ{priceSuffix})"
 msgstr ""
 
 #: src/modules/tenant/billing/pages/PayOsCallbackPage.tsx:453
@@ -7070,11 +7113,14 @@ msgstr ""
 
 #: src/modules/tenant/inventory/components/FeedTypeDialog.tsx:131
 #: src/modules/tenant/inventory/components/FeedTypeDialog.tsx:141
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:246
 msgid "đơn vị"
 msgstr ""
 
 #: src/modules/tenant/inventory/components/FeedTypeDialog.tsx:122
 #: src/modules/tenant/inventory/components/MedicationDialog.tsx:111
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:368
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:411
 msgid "Đơn vị"
 msgstr ""
 
@@ -7213,7 +7259,7 @@ msgid "Đủ đến hết lịch"
 msgstr ""
 
 #: src/modules/tenant/inventory/components/InventoryTable.tsx:151
-#: src/modules/tenant/inventory/pages/InventoryPage.tsx:200
+#: src/modules/tenant/inventory/pages/InventoryPage.tsx:181
 msgid "Đủ dùng"
 msgstr ""
 
@@ -7274,6 +7320,10 @@ msgstr ""
 
 #: src/modules/platform/plans/components/CreatePlanDialog.tsx:177
 msgid "Dùng {suggestion}"
+msgstr ""
+
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:446
+msgid "Dung dịch tiêm, bột…"
 msgstr ""
 
 #: src/modules/tenant/staff/components/ActivationPanel.tsx:44
@@ -7365,7 +7415,7 @@ msgstr ""
 msgid "Duyệt"
 msgstr ""
 
-#: src/layouts/tenantNav.ts:40
+#: src/layouts/tenantNav.ts:39
 #: src/modules/tenant/approvals/pages/ApprovalCenterPage.tsx:206
 #: src/modules/tenant/dashboard/utils/overview.ts:533
 #: src/modules/tenant/lots/pages/LotSalePage.tsx:396
@@ -7494,7 +7544,7 @@ msgstr ""
 #: src/modules/tenant/approvals/components/ReadingsReview.tsx:138
 #: src/modules/tenant/assistant/agentLabels.ts:366
 #: src/modules/tenant/assistant/agentLabels.ts:499
-#: src/modules/tenant/inventory/components/MovementDialog.tsx:210
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:549
 #: src/modules/tenant/lots/components/CreateLotDialog.tsx:266
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:1087
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:1095
@@ -7561,7 +7611,7 @@ msgid "Ghi nhớ trên thiết bị này"
 msgstr ""
 
 #: src/modules/tenant/assistant/agentLabels.ts:210
-#: src/modules/tenant/inventory/components/MovementDialog.tsx:132
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:257
 msgid "Ghi sổ"
 msgstr ""
 
@@ -7590,8 +7640,8 @@ msgstr ""
 msgid "Ghi trước khi có sổ bệnh"
 msgstr ""
 
-#: src/modules/tenant/inventory/components/MovementDialog.tsx:98
-#: src/modules/tenant/inventory/pages/InventoryPage.tsx:164
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:261
+#: src/modules/tenant/inventory/pages/InventoryPage.tsx:146
 msgid "Ghi xuất, hao hụt"
 msgstr ""
 
@@ -8044,6 +8094,7 @@ msgid "Gỡ lịch khỏi lô?"
 msgstr ""
 
 #: src/modules/platform/users/eventModel.ts:60
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:32
 msgid "gói"
 msgstr ""
 
@@ -8093,7 +8144,7 @@ msgstr ""
 msgid "Gói cước"
 msgstr ""
 
-#: src/layouts/tenantNav.ts:50
+#: src/layouts/tenantNav.ts:48
 #: src/modules/tenant/billing/pages/SubscriptionPage.tsx:252
 msgid "Gói cước & hạn mức"
 msgstr ""
@@ -8344,7 +8395,7 @@ msgid "Hằng ngày"
 msgstr ""
 
 #: src/modules/tenant/inventory/components/InventoryDetail.tsx:34
-#: src/modules/tenant/inventory/components/MovementDialog.tsx:164
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:494
 msgid "Hao hụt"
 msgstr ""
 
@@ -8519,7 +8570,7 @@ msgstr ""
 msgid "Hồ sơ của {lotName}, {count} tài liệu"
 msgstr ""
 
-#: src/layouts/tenantNav.ts:41
+#: src/layouts/tenantNav.ts:40
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:96
 #: src/modules/tenant/cattle/pages/CattleListPage.tsx:100
 #: src/modules/tenant/cattle/pages/CowTwinPage.tsx:231
@@ -8572,7 +8623,7 @@ msgstr ""
 
 #: src/components/domain/TicketTimeline.tsx:99
 #: src/components/domain/TicketTimeline.tsx:224
-#: src/layouts/tenantNav.ts:55
+#: src/layouts/tenantNav.ts:53
 #: src/modules/platform/auth/pages/AdminLoginPage.tsx:33
 msgid "Hỗ trợ"
 msgstr ""
@@ -8801,7 +8852,7 @@ msgstr ""
 #: src/modules/tenant/cattle/twin/RecordDialogs.tsx:188
 #: src/modules/tenant/inventory/components/FeedTypeDialog.tsx:101
 #: src/modules/tenant/inventory/components/MedicationDialog.tsx:81
-#: src/modules/tenant/inventory/components/MovementDialog.tsx:123
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:294
 #: src/modules/tenant/lots/components/CareTaskForm.tsx:687
 #: src/modules/tenant/lots/components/CreateLotDialog.tsx:171
 #: src/modules/tenant/lots/components/DuplicateMethodDialog.tsx:48
@@ -9103,7 +9154,7 @@ msgstr ""
 msgid "Khi nhân viên nộp kết quả, việc hiện ở đây và trên chuông."
 msgstr ""
 
-#: src/layouts/tenantNav.ts:45
+#: src/layouts/tenantNav.ts:44
 #: src/modules/tenant/lots/components/PlanTaskSheet.tsx:552
 #: src/modules/tenant/reports/reportModel.ts:59
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:566
@@ -9376,7 +9427,7 @@ msgstr ""
 msgid "Không có lô nào khớp."
 msgstr ""
 
-#: src/modules/tenant/inventory/pages/InventoryPage.tsx:232
+#: src/modules/tenant/inventory/pages/InventoryPage.tsx:213
 msgid "Không có mặt hàng nào khớp"
 msgstr ""
 
@@ -9536,11 +9587,11 @@ msgstr ""
 msgid "Không ghi"
 msgstr ""
 
-#: src/modules/tenant/inventory/components/MovementDialog.tsx:29
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:42
 msgid "Không ghi được. Kiểm tra kết nối rồi thử lại."
 msgstr ""
 
-#: src/modules/tenant/inventory/components/MovementDialog.tsx:33
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:46
 msgid "Không ghi được. Thử lại sau."
 msgstr ""
 
@@ -9680,6 +9731,14 @@ msgstr ""
 
 #: src/modules/tenant/staff/components/StaffDialogs.tsx:260
 msgid "Không tạo được mã. Thử lại sau."
+msgstr ""
+
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:50
+msgid "Không tạo được mặt hàng. Kiểm tra kết nối rồi thử lại."
+msgstr ""
+
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:55
+msgid "Không tạo được mặt hàng. Thử lại sau."
 msgstr ""
 
 #: src/modules/auth/components/RegisterFarmForm.tsx:138
@@ -9875,12 +9934,16 @@ msgstr ""
 msgid "Kiểm tra lại sau {wait} giây"
 msgstr ""
 
-#: src/modules/tenant/inventory/components/MovementDialog.tsx:32
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:45
 msgid "Kiểm tra lại số lượng và thời điểm (không ở tương lai)."
 msgstr ""
 
 #: src/modules/tenant/lots/components/CreateLotDialog.tsx:55
 msgid "Kiểm tra lại tên lô và ngày: ngày xuất phải sau ngày bắt đầu."
+msgstr ""
+
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:54
+msgid "Kiểm tra lại thông tin mặt hàng còn thiếu hoặc chưa hợp lệ."
 msgstr ""
 
 #: src/modules/tenant/staff/components/PerformanceTab.tsx:39
@@ -10268,6 +10331,7 @@ msgstr ""
 msgid "Liên kết xác nhận chỉ dùng được một lần và hết hạn sau 24 giờ. Nhập email đã đăng ký để nhận liên kết mới."
 msgstr ""
 
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:32
 #: src/modules/tenant/lots/components/PlanTaskSheet.tsx:814
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:1947
 msgid "liều"
@@ -10320,6 +10384,11 @@ msgstr ""
 
 #: src/modules/tenant/barns/components/BarnCattleSheet.tsx:175
 msgid "LÔ"
+msgstr ""
+
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:32
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:100
+msgid "lọ"
 msgstr ""
 
 #: src/modules/tenant/dashboard/components/LotsIsland.tsx:87
@@ -10415,7 +10484,7 @@ msgstr ""
 msgid "Lỡ ngày {missedOn}"
 msgstr ""
 
-#: src/layouts/tenantNav.ts:43
+#: src/layouts/tenantNav.ts:42
 #: src/modules/tenant/lots/pages/LotPlanPage.tsx:131
 #: src/modules/tenant/lots/pages/LotsPage.tsx:87
 #: src/modules/tenant/lots/pages/LotsPage.tsx:89
@@ -10448,8 +10517,12 @@ msgstr ""
 msgid "Lô tự chuyển sang đây khi con cuối cùng được bán hoặc loại."
 msgstr ""
 
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:417
+msgid "lọ, liều, ml…"
+msgstr ""
+
 #: src/modules/platform/tickets/components/TicketDetail.tsx:204
-#: src/modules/tenant/inventory/components/MovementDialog.tsx:156
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:486
 #: src/modules/tenant/lots/pages/CareMethodsPage.tsx:419
 msgid "Loại"
 msgstr ""
@@ -10945,7 +11018,7 @@ msgstr ""
 #: src/modules/tenant/approvals/components/StockReceiptReview.tsx:62
 #: src/modules/tenant/assistant/agentLabels.ts:439
 #: src/modules/tenant/inventory/components/InventoryTable.tsx:42
-#: src/modules/tenant/inventory/components/MovementDialog.tsx:140
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:306
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:1823
 msgid "Mặt hàng"
 msgstr ""
@@ -10959,8 +11032,12 @@ msgstr ""
 msgid "mặt hàng đủ"
 msgstr ""
 
-#: src/modules/tenant/inventory/components/MovementDialog.tsx:31
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:44
 msgid "Mặt hàng không còn trong trại."
+msgstr ""
+
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:310
+msgid "Mặt hàng mới"
 msgstr ""
 
 #: src/modules/tenant/assistant/pages/AssistantPage.tsx:157
@@ -11132,6 +11209,10 @@ msgstr ""
 
 #: src/modules/tenant/assistant/components/ProposalCard.tsx:60
 msgid "Mở Chuồng trại"
+msgstr ""
+
+#: src/modules/tenant/inventory/components/ItemCombobox.tsx:308
+msgid "Mở danh sách mặt hàng"
 msgstr ""
 
 #: src/layouts/tenant/NotificationBell.tsx:330
@@ -11591,6 +11672,10 @@ msgstr ""
 msgid "Nặng 1 {0}"
 msgstr ""
 
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:397
+msgid "Nặng 1 {feedUnitLabel}"
+msgstr ""
+
 #: src/modules/tenant/billing/components/FarmBillingPanel.tsx:165
 msgid "Nâng cấp"
 msgstr ""
@@ -11644,6 +11729,7 @@ msgstr ""
 
 #: src/modules/tenant/health/components/CasePlanSection.tsx:190
 #: src/modules/tenant/inventory/components/MedicationDialog.tsx:128
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:459
 #: src/modules/tenant/lots/components/CareTaskForm.tsx:677
 #: src/modules/tenant/lots/components/PhaseBar.tsx:222
 #: src/modules/tenant/lots/components/PlanTaskSheet.tsx:924
@@ -12125,7 +12211,7 @@ msgid "nhân viên"
 msgstr ""
 
 #: src/layouts/tenant/UserMenu.tsx:11
-#: src/layouts/tenantNav.ts:49
+#: src/layouts/tenantNav.ts:47
 #: src/modules/platform/plans/planModel.ts:22
 #: src/modules/platform/users/components/network/FarmsBoard.tsx:126
 #: src/modules/platform/users/components/network/NetworkPanel.tsx:317
@@ -12340,7 +12426,7 @@ msgstr ""
 #: src/modules/tenant/approvals/components/ReviewPanel.tsx:345
 #: src/modules/tenant/barns/components/MoveCattleDialog.tsx:395
 #: src/modules/tenant/health/healthLabels.ts:330
-#: src/modules/tenant/inventory/components/MovementDialog.tsx:218
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:557
 #: src/modules/tenant/lots/components/CreateLotDialog.tsx:274
 #: src/modules/tenant/lots/components/PhaseBar.tsx:288
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:1094
@@ -12363,6 +12449,10 @@ msgstr ""
 msgid "Nhập họ và tên"
 msgstr ""
 
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:475
+msgid "Nhập hướng dẫn cách dùng"
+msgstr ""
+
 #: src/modules/tenant/lots/components/ProtocolDialog.tsx:210
 msgid "Nhập hướng xử lý"
 msgstr ""
@@ -12371,10 +12461,10 @@ msgstr ""
 msgid "Nhập kết quả kiểm tra"
 msgstr ""
 
-#: src/modules/tenant/inventory/components/MovementDialog.tsx:98
-#: src/modules/tenant/inventory/components/MovementDialog.tsx:131
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:256
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:261
 #: src/modules/tenant/inventory/pages/EarTagsPage.tsx:246
-#: src/modules/tenant/inventory/pages/InventoryPage.tsx:174
+#: src/modules/tenant/inventory/pages/InventoryPage.tsx:155
 msgid "Nhập kho"
 msgstr ""
 
@@ -12526,6 +12616,14 @@ msgstr ""
 
 #: src/modules/tenant/lots/components/CreateLotDialog.tsx:229
 msgid "Nhập tên lô"
+msgstr ""
+
+#: src/modules/tenant/inventory/components/ItemCombobox.tsx:287
+msgid "Nhập tên mặt hàng mới (vd: Cám bò, Vitamin ADE)…"
+msgstr ""
+
+#: src/modules/tenant/inventory/components/ItemCombobox.tsx:393
+msgid "Nhập tên mặt hàng mới để thêm vào kho."
 msgstr ""
 
 #: src/modules/tenant/lots/components/CareTaskForm.tsx:618
@@ -12723,6 +12821,10 @@ msgstr ""
 msgid "Nhớ ra mật khẩu? Đăng nhập"
 msgstr ""
 
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:345
+msgid "Nhóm mặt hàng"
+msgstr ""
+
 #: src/modules/tenant/barns/components/BarnSetupDialog.tsx:20
 msgid "Nhốt chung"
 msgstr ""
@@ -12905,6 +13007,7 @@ msgstr ""
 
 #: src/modules/tenant/inventory/components/InventoryDetail.tsx:217
 #: src/modules/tenant/inventory/components/MedicationDialog.tsx:120
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:450
 msgid "Phân rã thuốc"
 msgstr ""
 
@@ -13119,7 +13222,7 @@ msgstr ""
 msgid "Quản trị"
 msgstr ""
 
-#: src/layouts/tenantNav.ts:36
+#: src/layouts/tenantNav.ts:35
 msgid "Quản trị trang trại"
 msgstr ""
 
@@ -13293,8 +13396,8 @@ msgid "sang chuồng khác"
 msgstr ""
 
 #: src/layouts/tenantNav.ts:48
-msgid "Sàng lọc bệnh da"
-msgstr ""
+#~ msgid "Sàng lọc bệnh da"
+#~ msgstr ""
 
 #: src/modules/tenant/health-ai/pages/HealthAiScanPage.tsx:20
 msgid "Sàng lọc bệnh da đàn bò"
@@ -13396,7 +13499,7 @@ msgstr ""
 msgid "SmartCattle Super Admin, về Dashboard"
 msgstr ""
 
-#: src/layouts/tenantNav.ts:42
+#: src/layouts/tenantNav.ts:41
 #: src/modules/marketing/IPadStory.tsx:219
 #: src/modules/tenant/health/pages/HealthBookPage.tsx:197
 msgid "Sổ bệnh"
@@ -13488,7 +13591,11 @@ msgstr ""
 
 #. placeholder {0}: item ? ` (${item.unit})` : ''
 #: src/modules/tenant/inventory/components/MovementDialog.tsx:171
-msgid "Số lượng{0}"
+#~ msgid "Số lượng{0}"
+#~ msgstr ""
+
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:502
+msgid "Số lượng{unitSuffix}"
 msgstr ""
 
 #: src/modules/tenant/staff/components/WorkerFormDialog.tsx:111
@@ -13896,6 +14003,10 @@ msgstr ""
 msgid "Tạm tính"
 msgstr ""
 
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:31
+msgid "tấn"
+msgstr ""
+
 #: src/modules/tenant/assistant/agentLabels.ts:336
 #: src/modules/tenant/assistant/agentLabels.ts:337
 msgid "Tần suất"
@@ -14073,6 +14184,10 @@ msgstr ""
 msgid "Tạo Trang Trại Mới"
 msgstr ""
 
+#: src/modules/tenant/inventory/components/ItemCombobox.tsx:385
+msgid "Tạo trong danh mục và nhập kho ngay"
+msgstr ""
+
 #: src/modules/tenant/support/components/NewTicketPane.tsx:109
 #: src/modules/tenant/support/components/TicketListPane.tsx:130
 #: src/modules/tenant/support/components/TicketListPane.tsx:139
@@ -14173,6 +14288,10 @@ msgstr ""
 
 #: src/modules/tenant/lots/components/CreateLotDialog.tsx:224
 msgid "Tên lô"
+msgstr ""
+
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:53
+msgid "Tên mặt hàng đã tồn tại trong danh mục (có thể đang tạm ngừng sử dụng)."
 msgstr ""
 
 #: src/modules/tenant/lots/components/CareTaskForm.tsx:619
@@ -14452,11 +14571,15 @@ msgid "Thêm giai đoạn"
 msgstr ""
 
 #: src/modules/tenant/inventory/pages/InventoryPage.tsx:188
-msgid "Thêm loại thức ăn hoặc thuốc, vắc-xin vào danh mục trước, rồi nhập số tồn."
-msgstr ""
+#~ msgid "Thêm loại thức ăn hoặc thuốc, vắc-xin vào danh mục trước, rồi nhập số tồn."
+#~ msgstr ""
 
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:1909
 msgid "Thêm mặt hàng"
+msgstr ""
+
+#: src/modules/tenant/inventory/components/ItemCombobox.tsx:382
+msgid "Thêm mặt hàng mới: \"{cleanDraft}\""
 msgstr ""
 
 #: src/modules/tenant/tasks/components/NewTaskSheet.tsx:1418
@@ -14492,12 +14615,10 @@ msgstr ""
 
 #: src/modules/tenant/inventory/components/FeedTypeDialog.tsx:88
 #: src/modules/tenant/inventory/components/FeedTypeDialog.tsx:104
-#: src/modules/tenant/inventory/pages/InventoryPage.tsx:145
 msgid "Thêm thức ăn"
 msgstr ""
 
 #: src/modules/tenant/inventory/components/MedicationDialog.tsx:84
-#: src/modules/tenant/inventory/pages/InventoryPage.tsx:154
 msgid "Thêm thuốc"
 msgstr ""
 
@@ -14637,7 +14758,7 @@ msgstr ""
 msgid "Thiếu<0/>ngay ngày đầu"
 msgstr ""
 
-#: src/modules/tenant/inventory/components/MovementDialog.tsx:200
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:539
 msgid "Thời điểm"
 msgstr ""
 
@@ -14837,6 +14958,10 @@ msgstr ""
 msgid "Thu chi, bán bò"
 msgstr ""
 
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:254
+msgid "Thử ghi phiếu nhập"
+msgstr ""
+
 #: src/layouts/platform/PlatformSidebar.tsx:237
 #: src/layouts/platform/PlatformSidebar.tsx:238
 #: src/layouts/tenant/TenantSidebar.tsx:91
@@ -14875,7 +15000,7 @@ msgstr ""
 msgid "Thử tên hoặc mã khác."
 msgstr ""
 
-#: src/modules/tenant/inventory/pages/InventoryPage.tsx:233
+#: src/modules/tenant/inventory/pages/InventoryPage.tsx:214
 #: src/modules/tenant/lots/pages/LotsPage.tsx:186
 msgid "Thử tên khác, hoặc bỏ bộ lọc."
 msgstr ""
@@ -14899,7 +15024,9 @@ msgstr ""
 #: src/modules/tenant/assistant/agentLabels.ts:324
 #: src/modules/tenant/assistant/agentLabels.ts:604
 #: src/modules/tenant/inventory/components/InventoryDetail.tsx:176
-#: src/modules/tenant/inventory/components/MovementDialog.tsx:149
+#: src/modules/tenant/inventory/components/ItemCombobox.tsx:246
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:335
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:357
 #: src/modules/tenant/inventory/inventoryLabels.ts:74
 #: src/modules/tenant/inventory/pages/InventoryPage.tsx:123
 #: src/modules/tenant/lots/components/CareTaskForm.tsx:429
@@ -14955,7 +15082,9 @@ msgstr ""
 
 #: src/modules/tenant/assistant/agentLabels.ts:607
 #: src/modules/tenant/inventory/components/InventoryDetail.tsx:176
-#: src/modules/tenant/inventory/components/MovementDialog.tsx:149
+#: src/modules/tenant/inventory/components/ItemCombobox.tsx:247
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:335
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:358
 #: src/modules/tenant/inventory/inventoryLabels.ts:74
 #: src/modules/tenant/inventory/pages/InventoryPage.tsx:129
 #: src/modules/tenant/lots/components/CareTaskForm.tsx:446
@@ -15235,7 +15364,11 @@ msgstr ""
 #. placeholder {0}: (item.referencePrice ?? 0).toLocaleString('vi-VN')
 #. placeholder {1}: item.unit
 #: src/modules/tenant/inventory/components/MovementDialog.tsx:195
-msgid "Tính chi phí từ nay theo giá này (đang tính {0} đ/{1})"
+#~ msgid "Tính chi phí từ nay theo giá này (đang tính {0} đ/{1})"
+#~ msgstr ""
+
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:533
+msgid "Tính chi phí từ nay theo giá này (đang tính {existingRefPrice} đ/{existingUnit})"
 msgstr ""
 
 #: src/modules/tenant/billing/components/FarmBillingPanel.tsx:231
@@ -15344,17 +15477,21 @@ msgstr ""
 #. placeholder {0}: qty(item.onHand)
 #. placeholder {1}: item.unit
 #: src/modules/tenant/inventory/components/MovementDialog.tsx:102
-msgid "Tồn hiện tại: {0} {1}"
+#~ msgid "Tồn hiện tại: {0} {1}"
+#~ msgstr ""
+
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:265
+msgid "Tồn hiện tại: {existingOnHand} {existingUnit}"
 msgstr ""
 
-#: src/modules/tenant/inventory/components/MovementDialog.tsx:103
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:266
 msgid "Tồn hiện tại: chưa có số tồn"
 msgstr ""
 
 #: src/modules/tenant/inventory/components/InventoryTable.tsx:36
 #: src/modules/tenant/inventory/components/InventoryTable.tsx:45
-#: src/modules/tenant/inventory/pages/InventoryPage.tsx:193
-#: src/modules/tenant/inventory/pages/InventoryPage.tsx:198
+#: src/modules/tenant/inventory/pages/InventoryPage.tsx:174
+#: src/modules/tenant/inventory/pages/InventoryPage.tsx:179
 msgid "Tồn kho"
 msgstr ""
 
@@ -15737,7 +15874,7 @@ msgstr ""
 msgid "Trình duyệt này không dùng được Passkey."
 msgstr ""
 
-#: src/layouts/tenantNav.ts:54
+#: src/layouts/tenantNav.ts:52
 msgid "Trợ giúp"
 msgstr ""
 
@@ -15750,7 +15887,7 @@ msgstr ""
 msgid "trợ lý AI"
 msgstr ""
 
-#: src/layouts/tenantNav.ts:47
+#: src/layouts/tenantNav.ts:46
 #: src/modules/marketing/IPadStory.tsx:211
 #: src/modules/tenant/billing/components/FarmBillingPanel.tsx:229
 #: src/modules/tenant/billing/pages/SubscriptionPage.tsx:307
@@ -16011,6 +16148,10 @@ msgstr ""
 
 #: src/modules/tenant/lots/components/PlanTaskSheet.tsx:252
 msgid "tuỳ chọn"
+msgstr ""
+
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:402
+msgid "Tùy chọn"
 msgstr ""
 
 #: src/modules/tenant/support/components/RateTicketDialog.tsx:11
@@ -16326,7 +16467,7 @@ msgstr ""
 msgid "Việc hằng ngày của lô (Lịch chăm sóc) và của bò đang điều trị (phác đồ trong Sổ bệnh) hiện ở đây."
 msgstr ""
 
-#: src/layouts/tenantNav.ts:39
+#: src/layouts/tenantNav.ts:38
 #: src/modules/marketing/IPadStory.tsx:203
 #: src/modules/tenant/barns/components/BarnCard.tsx:233
 #: src/modules/tenant/reports/reportModel.ts:55
@@ -16805,6 +16946,11 @@ msgstr ""
 msgid "Xoá chuồng…"
 msgstr ""
 
+#: src/modules/tenant/inventory/components/ItemCombobox.tsx:296
+#: src/modules/tenant/inventory/components/ItemCombobox.tsx:297
+msgid "Xoá để nhập mặt hàng khác"
+msgstr ""
+
 #: src/layouts/tenant/PasskeyDialog.tsx:199
 msgid "Xoá Passkey"
 msgstr ""
@@ -16892,7 +17038,7 @@ msgid "Xuất dự kiến {0}"
 msgstr ""
 
 #: src/modules/tenant/inventory/components/InventoryDetail.tsx:31
-#: src/modules/tenant/inventory/components/MovementDialog.tsx:163
+#: src/modules/tenant/inventory/components/MovementDialog.tsx:493
 msgid "Xuất dùng"
 msgstr ""
 
