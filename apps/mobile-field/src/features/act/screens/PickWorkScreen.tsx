@@ -44,7 +44,6 @@ const LOOK: Record<ActionKey, { icon: LucideIcon; tone: TileTone }> = {
   clean: { icon: Brush, tone: 'plain' },
   water: { icon: Droplets, tone: 'plain' },
   sanit: { icon: SprayCan, tone: 'plain' },
-  repair: { icon: Wrench, tone: 'plain' },
   other: { icon: ClipboardCheck, tone: 'plain' },
   supply: { icon: PackagePlus, tone: 'plain' },
   broken: { icon: Wrench, tone: 'plain' },

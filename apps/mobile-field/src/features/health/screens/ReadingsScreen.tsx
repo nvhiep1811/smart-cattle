@@ -411,7 +411,7 @@ function Form({
           onChangeText={setNote}
           maxLength={500}
           multiline
-          placeholder="Ví dụ: ăn hết khẩu phần"
+          placeholder="Nhập ghi chú"
         />
 
         {separating && (

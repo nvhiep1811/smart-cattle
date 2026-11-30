@@ -305,3 +305,18 @@ export interface PendingMove {
 
 export const listPendingMoves = (farmId: string) =>
   api<PendingMove[]>('/work-tasks/pending-moves', { farmId });
+
+/** One hand-in or decision on a task, newest first; `attempt` numbers the hand-ins (Nộp lần 1, 2…). */
+export interface HistoryEntry {
+  event: 'HAND_IN' | 'AUTO_ACCEPT' | 'ACCEPT' | 'ACCEPT_ANYWAY' | 'RETURN';
+  attempt: number;
+  actorName?: string | null;
+  note?: string | null;
+  /** What was handed in that time (HAND_IN). */
+  submitted?: { index: number; value: EvidenceValue }[] | null;
+  at: string;
+}
+
+/** The task's history: the owner any task, a worker work given to or shared with them. */
+export const getTaskHistory = (farmId: string, id: string) =>
+  api<HistoryEntry[]>(`/work-tasks/${id}/history`, { farmId });

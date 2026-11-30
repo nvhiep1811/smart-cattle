@@ -182,6 +182,14 @@ export function intakeHealthy(c: CowTyped): boolean | null {
 }
 
 const plain = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
+const compactZeros = (s: string) => s.replace(/0+(?=\d)/g, '');
+const isSubsequence = (needle: string, haystack: string): boolean => {
+  let i = 0;
+  for (let j = 0; j < haystack.length && i < needle.length; j++) {
+    if (haystack[j] === needle[i]) i++;
+  }
+  return i === needle.length;
+};
 
 /**
  * The task's tags a typed number may name, for a tag too dirty to scan: the code itself first, then codes ending with
@@ -198,6 +206,38 @@ export function findTags(typed: string, codes: string[], limit = 6): string[] {
       ? [...exact, ...tail]
       : sorted.filter((c) => plain(c).includes(q));
   return hits.slice(0, limit);
+}
+
+/**
+ * Near-match ear-tag search across a whole farm: ranks exact → suffix ("01" → BL-001) → prefix → substring ("01" →
+ * BL-010) → leading-zero shorthand ("BL1" → BL-001) → ordered subsequence ("SC3" → SC-28003), deduplicated up to limit.
+ */
+export function searchFarmTags(typed: string, codes: string[], limit = 6): string[] {
+  const q = plain(typed);
+  if (!q) return [];
+  const qCompact = compactZeros(q);
+  const sorted = [...new Set(codes)].sort((a, b) => a.localeCompare(b));
+  const picked: string[] = [];
+  const seen = new Set<string>();
+  const add = (predicate: (norm: string) => boolean) => {
+    for (const c of sorted) {
+      if (picked.length >= limit) return;
+      if (seen.has(c)) continue;
+      if (predicate(plain(c))) {
+        seen.add(c);
+        picked.push(c);
+      }
+    }
+  };
+  add((n) => n === q);
+  add((n) => n.endsWith(q));
+  add((n) => n.startsWith(q));
+  add((n) => n.includes(q));
+  add((n) => compactZeros(n) === qCompact || compactZeros(n).endsWith(qCompact));
+  if (q.length >= 2) {
+    add((n) => isSubsequence(q, n));
+  }
+  return picked;
 }
 
 /**

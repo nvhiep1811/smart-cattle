@@ -25,7 +25,7 @@ import {
 } from 'react-native';
 import { ApiError } from '@/api/errors';
 import { intakeScanImageUrl, type IntakeLine } from '@/api/intake.api';
-import { FooterBar, Group, GroupRow, GroupTitle, ScreenHeader } from '@/components/ui';
+import { FooterBar, Group, GroupRow, GroupTitle, RunHeader } from '@/components/ui';
 import {
   ConditionGroup,
   emptySet,
@@ -330,23 +330,7 @@ export function IntakeRunScreen({ id }: { id: string }) {
         paddingVertical: u(6),
       }}
     >
-      <View
-        style={{
-          flex: 1,
-          height: u(8),
-          borderRadius: u(4),
-          backgroundColor: colors.line,
-          overflow: 'hidden',
-        }}
-      >
-        <View
-          style={{
-            width: `${p.total ? (p.done / p.total) * 100 : 0}%`,
-            height: '100%',
-            backgroundColor: colors.brand,
-          }}
-        />
-      </View>
+      <View style={{ flex: 1 }} />
       <Text
         maxFontSizeMultiplier={MAX_SCALE}
         style={{ fontSize: u(15), fontWeight: '600', color: p.full ? colors.brandInk : colors.ink }}
@@ -488,7 +472,13 @@ export function IntakeRunScreen({ id }: { id: string }) {
     <View style={{ flex: 1, backgroundColor: colors.ground }}>
       <StatusBar style="dark" />
       <View ref={body} style={{ flex: 1 }}>
-        <ScreenHeader title={task?.title ?? t`Nhập bò`} subtitle={sub || undefined} back />
+        <RunHeader
+          caption={[t`Nhập bò`, task?.scheduledAt.slice(11, 16), sub].filter(Boolean).join(' · ')}
+          title={task?.title ?? t`Nhập bò`}
+          at={1}
+          total={1}
+          onBack={() => (router.canGoBack() ? router.back() : router.replace('/home'))}
+        />
         {progressRow}
 
         {line && d ? (

@@ -50,6 +50,19 @@ export async function listCattle(farmId: string, search?: string): Promise<Cow[]
   return res.items;
 }
 
+/** Every active cow in the farm across pages (50 per page), for ear-tag lookup in the field assistant. */
+export async function listActiveCattle(farmId: string): Promise<Cow[]> {
+  const all: Cow[] = [];
+  for (let page = 0; ; page++) {
+    const res = await api<{ items: Cow[]; page: { totalPages: number } }>('/cattle', {
+      farmId,
+      query: { status: 'ACTIVE', page, size: CATTLE_PAGE_SIZE },
+    });
+    all.push(...(res.items ?? []));
+    if (page + 1 >= (res.page?.totalPages ?? 0)) return all;
+  }
+}
+
 /** GET /cattle/{id}/twin, the fields the field app shows. Times without offset are farm-local. */
 export type CowIsolation = 'MOVED' | 'IN_PLACE' | 'BARN' | null;
 export type CowPending = 'TEMPERATURE' | 'WEIGHT' | 'SKIN' | 'SIGNS';

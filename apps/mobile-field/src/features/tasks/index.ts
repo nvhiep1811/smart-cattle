@@ -13,6 +13,10 @@ export { MonthScreen } from './screens/MonthScreen';
 export { HistoryScreen } from './screens/HistoryScreen';
 export { useWorkTasks } from './hooks';
 export { AppTopBar } from './components/AppTopBar';
+export { SmartMascotBubble } from './components/SmartMascotBubble';
+export { TagScanner } from './components/TagScanner';
+export { useMascotReminder } from './utils/mascotBridge';
+export { mascotBubbleAllowedForPath, mascotVisibleForPath } from './utils/mascotDock';
 export { EvidenceCamera } from './components/EvidenceCamera';
 export { uploadStepPhoto } from './utils/stepPhotoUpload';
 export type {

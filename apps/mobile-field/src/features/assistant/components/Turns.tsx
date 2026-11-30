@@ -1,11 +1,18 @@
 import { useLingui } from '@lingui/react/macro';
 import { Image } from 'expo-image';
+import { ChevronRight, ShieldAlert } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import type { AgentMessage } from '@/api/agent.api';
 import { colors } from '@/theme/colors';
 import { iosText, MAX_SCALE, useDesign } from '@/theme/responsive';
 import { adviceFacts, readView, whenText, type Fact } from '../utils/agentView';
+import {
+  formatAnswerTimestamps,
+  readItemLink,
+  readListDestination,
+  type ReadDestination,
+} from '../utils/fieldHandoff';
 import { ENUM_LABEL, FACT_LABEL, KIND_LABEL } from './labels';
 
 const DATE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z?)?$/;
@@ -62,7 +69,7 @@ export function UserBubble({ text, faded }: { text: string; faded?: boolean }) {
 export function AssistantTurn({ label, children }: { label?: string; children: ReactNode }) {
   const { u } = useDesign();
   return (
-    <View style={{ flexDirection: 'row', gap: u(8), paddingRight: u(24) }}>
+    <View style={{ flexDirection: 'row', gap: u(8), paddingRight: u(20) }}>
       <Mascot size={u(28)} />
       <View style={{ flex: 1, minWidth: 0, gap: u(6) }}>
         {label ? (
@@ -99,7 +106,7 @@ export function AssistantText({ text }: { text: string }) {
         maxFontSizeMultiplier={MAX_SCALE}
         style={[iosText(u, 'callout'), { color: colors.ink }]}
       >
-        {text}
+        {formatAnswerTimestamps(text)}
       </Text>
     </View>
   );
@@ -130,12 +137,22 @@ function useFact() {
   return { label, value };
 }
 
-/** Records the assistant looked up: a short list, or one record's facts. */
-function ReadAnswer({ message }: { message: AgentMessage }) {
+/** Records the assistant looked up: a short clickable list, or one record's facts with a direct screen link. */
+function ReadAnswer({
+  message,
+  onNavigate,
+}: {
+  message: AgentMessage;
+  onNavigate?: (dest: ReadDestination) => void;
+}) {
   const { t, i18n } = useLingui();
   const { u } = useDesign();
   const fact = useFact();
   const view = readView(message);
+  const raw = (message.data ?? null) as Record<string, unknown> | null;
+  const rawItems = Array.isArray(raw?.items) ? (raw.items as Record<string, unknown>[]) : [];
+  const singleDest = !rawItems.length ? readItemLink(message.toolName, raw) : null;
+
   const label =
     view.total != null
       ? `${i18n._(KIND_LABEL.READ)} · ${t`${view.total} kết quả`}`
@@ -152,9 +169,17 @@ function ReadAnswer({ message }: { message: AgentMessage }) {
           key: item.key,
           title: item.title ?? (item.facts[0] ? fact.value(item.facts[0]) : t`Mục ${i + 1}`),
           sub: (item.title ? item.facts : item.facts.slice(1)).map(fact.value).join(' · '),
+          dest: readItemLink(message.toolName, rawItems[i]),
         }))
-      : view.facts.map((f) => ({ key: f.key, title: fact.label(f.key), sub: fact.value(f) }));
+      : view.facts.map((f) => ({
+          key: f.key,
+          title: fact.label(f.key),
+          sub: fact.value(f),
+          dest: null as ReadDestination | null,
+        }));
   const list = view.items.length > 0;
+  const hiddenCount = list && view.total != null ? Math.max(0, view.total - view.items.length) : 0;
+  const listDest = hiddenCount > 0 ? readListDestination(message.toolName) : null;
   return (
     <AssistantTurn label={label}>
       {/* The answer in the worker's words; its values come from the data below. */}
@@ -168,52 +193,152 @@ function ReadAnswer({ message }: { message: AgentMessage }) {
           overflow: 'hidden',
         }}
       >
-        {rows.map((r, i) => (
-          <View
-            key={r.key}
+        {rows.map((r, i) => {
+          const clickable = list && !!r.dest && !!onNavigate;
+          const inner = (
+            <>
+              <View style={{ flex: 1, minWidth: 0, gap: list ? u(2) : u(12), flexDirection: list ? 'column' : 'row' }}>
+                <Text
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={MAX_SCALE}
+                  style={[
+                    list ? iosText(u, 'subheadline', '600') : iosText(u, 'subheadline'),
+                    { color: list ? colors.ink : colors.inkMuted, width: list ? undefined : u(110) },
+                  ]}
+                >
+                  {r.title}
+                </Text>
+                {!!r.sub && (
+                  <Text
+                    numberOfLines={list ? 2 : 3}
+                    maxFontSizeMultiplier={MAX_SCALE}
+                    style={[
+                      list ? iosText(u, 'footnote') : iosText(u, 'subheadline', '600'),
+                      { color: list ? colors.inkMuted : colors.ink, flex: list ? undefined : 1 },
+                    ]}
+                  >
+                    {r.sub}
+                  </Text>
+                )}
+              </View>
+              {clickable && <ChevronRight size={u(16)} color={colors.inkMuted} />}
+            </>
+          );
+          const rowStyle = {
+            flexDirection: 'row' as const,
+            alignItems: 'center' as const,
+            gap: u(8),
+            minHeight: clickable ? Math.max(44, u(44)) : undefined,
+            paddingHorizontal: u(14),
+            paddingVertical: u(9),
+            borderTopWidth: i === 0 ? 0 : 1,
+            borderTopColor: colors.line,
+          };
+          if (clickable && r.dest) {
+            return (
+              <Pressable
+                key={r.key}
+                accessibilityRole="button"
+                accessibilityLabel={`Mở ${r.title}`}
+                onPress={() => onNavigate(r.dest!)}
+                style={rowStyle}
+              >
+                {inner}
+              </Pressable>
+            );
+          }
+          return (
+            <View key={r.key} style={rowStyle}>
+              {inner}
+            </View>
+          );
+        })}
+
+        {hiddenCount > 0 &&
+          (listDest && onNavigate ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Còn ${hiddenCount} kết quả khác, mở danh sách`}
+              onPress={() => onNavigate(listDest)}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                minHeight: Math.max(44, u(44)),
+                paddingHorizontal: u(14),
+                borderTopWidth: 1,
+                borderTopColor: colors.line,
+                backgroundColor: colors.ground,
+              }}
+            >
+              <Text
+                maxFontSizeMultiplier={MAX_SCALE}
+                style={[iosText(u, 'footnote', '600'), { color: colors.brandInk }]}
+              >
+                {`Còn ${hiddenCount} kết quả khác · Mở danh sách`}
+              </Text>
+              <ChevronRight size={u(16)} color={colors.brandInk} />
+            </Pressable>
+          ) : (
+            <View
+              style={{
+                paddingHorizontal: u(14),
+                paddingVertical: u(9),
+                borderTopWidth: 1,
+                borderTopColor: colors.line,
+                backgroundColor: colors.ground,
+              }}
+            >
+              <Text
+                maxFontSizeMultiplier={MAX_SCALE}
+                style={[iosText(u, 'footnote'), { color: colors.inkMuted }]}
+              >
+                {`Còn ${hiddenCount} kết quả khác`}
+              </Text>
+            </View>
+          ))}
+
+        {singleDest && onNavigate && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Mở chi tiết"
+            onPress={() => onNavigate(singleDest)}
             style={{
-              flexDirection: list ? 'column' : 'row',
-              gap: list ? u(2) : u(12),
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              minHeight: Math.max(44, u(44)),
               paddingHorizontal: u(14),
-              paddingVertical: u(9),
-              borderTopWidth: i === 0 ? 0 : 1,
+              borderTopWidth: 1,
               borderTopColor: colors.line,
+              backgroundColor: colors.ground,
             }}
           >
             <Text
-              numberOfLines={1}
               maxFontSizeMultiplier={MAX_SCALE}
-              style={[
-                list ? iosText(u, 'subheadline', '600') : iosText(u, 'subheadline'),
-                { color: list ? colors.ink : colors.inkMuted, width: list ? undefined : u(110) },
-              ]}
+              style={[iosText(u, 'footnote', '600'), { color: colors.brandInk }]}
             >
-              {r.title}
+              Mở màn chi tiết
             </Text>
-            {!!r.sub && (
-              <Text
-                numberOfLines={list ? 1 : 3}
-                maxFontSizeMultiplier={MAX_SCALE}
-                style={[
-                  list ? iosText(u, 'footnote') : iosText(u, 'subheadline', '600'),
-                  { color: list ? colors.inkMuted : colors.ink, flex: list ? undefined : 1 },
-                ]}
-              >
-                {r.sub}
-              </Text>
-            )}
-          </View>
-        ))}
+            <ChevronRight size={u(16)} color={colors.brandInk} />
+          </Pressable>
+        )}
       </View>
     </AssistantTurn>
   );
 }
 
 /** One stored assistant turn that is not a proposal. */
-export function AssistantMessage({ message }: { message: AgentMessage }) {
+export function AssistantMessage({
+  message,
+  onNavigate,
+}: {
+  message: AgentMessage;
+  onNavigate?: (dest: ReadDestination) => void;
+}) {
   const { i18n } = useLingui();
   const { u } = useDesign();
-  if (message.kind === 'READ') return <ReadAnswer message={message} />;
+  if (message.kind === 'READ') return <ReadAnswer message={message} onNavigate={onNavigate} />;
   const facts = message.kind === 'ADVICE' ? adviceFacts(message) : [];
   return (
     <AssistantTurn label={i18n._(KIND_LABEL[message.kind ?? 'CLARIFICATION'])}>
@@ -229,6 +354,28 @@ export function AssistantMessage({ message }: { message: AgentMessage }) {
               {f.label}: <Text style={{ color: colors.ink, fontWeight: '600' }}>{f.value}</Text>
             </Text>
           ))}
+        </View>
+      )}
+      {message.kind === 'ADVICE' && (
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: u(6),
+            paddingHorizontal: u(10),
+            paddingVertical: u(6),
+            borderRadius: u(8),
+            backgroundColor: '#fef3c7',
+            alignSelf: 'flex-start',
+          }}
+        >
+          <ShieldAlert size={u(14)} color="#92400e" />
+          <Text
+            maxFontSizeMultiplier={MAX_SCALE}
+            style={[iosText(u, 'caption2', '600'), { color: '#92400e' }]}
+          >
+            Tham khảo kỹ thuật · Không thay thế chẩn đoán thú y
+          </Text>
         </View>
       )}
     </AssistantTurn>

@@ -4,10 +4,12 @@ import { StatusBar } from 'expo-status-bar';
 import { ChevronRight, X } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   Text,
   TextInput,
   View,
@@ -15,7 +17,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PrimaryButton } from '@/components/ui';
 import { MAX_SCALE, useDesign } from '@/theme/responsive';
-import { findTags, matchTag, readTagCode } from '../utils/intakeRun';
+import { findTags, matchTag, readTagCode, searchFarmTags } from '../utils/intakeRun';
 
 /**
  * Quét thẻ tai: the camera reads the QR code or barcode printed on an ear tag. With the task's codes it opens that cow
@@ -26,12 +28,24 @@ import { findTags, matchTag, readTagCode } from '../utils/intakeRun';
 export function TagScanner({
   open,
   codes,
+  fuzzy = false,
+  loadingCodes = false,
+  metaByCode,
+  missLabel,
   onFound,
   onClose,
 }: {
   open: boolean;
-  /** The intake's codes to open one of; none: read any tag number. */
+  /** The intake's or farm's codes to open one of; none: read any tag number. */
   codes?: string[];
+  /** Enable broader near-match ranking (exact -> suffix -> prefix -> contains -> shorthand) for whole-farm lookup. */
+  fuzzy?: boolean;
+  /** True while farm codes are still being fetched, preventing premature fallback or "not found". */
+  loadingCodes?: boolean;
+  /** Optional subtitle per ear tag (e.g. barn name / breed) shown alongside matches. */
+  metaByCode?: Record<string, string>;
+  /** Custom message when a scanned barcode is not in `codes`. */
+  missLabel?: (code: string) => string;
   onFound: (code: string) => void;
   onClose: () => void;
 }) {
@@ -43,9 +57,9 @@ export function TagScanner({
   const [typed, setTyped] = useState('');
   // One read is acted on: the camera keeps reporting the same tag while it is in view.
   const seen = useRef<string | null>(null);
-  // Typed: the task's tags it names, or (no task codes) the tag number itself.
-  const hits = codes ? findTags(typed, codes) : [];
-  const own = codes ? null : readTagCode(typed);
+  // Typed: the task's/farm's tags it names, or (no codes) the tag number itself.
+  const hits = codes ? (fuzzy ? searchFarmTags(typed, codes) : findTags(typed, codes)) : [];
+  const own = codes || loadingCodes ? null : readTagCode(typed);
   const choose = (code: string) => {
     setTyped('');
     onFound(code);
@@ -179,7 +193,11 @@ export function TagScanner({
               maxFontSizeMultiplier={MAX_SCALE}
               style={[text(15, '700'), { textAlign: 'center' }]}
             >
-              {miss ? t`Thẻ ${miss} không có trong phiếu này` : t`Đưa mã trên thẻ tai vào khung`}
+              {miss
+                ? missLabel
+                  ? missLabel(miss)
+                  : t`Thẻ ${miss} không có trong phiếu này`
+                : t`Đưa mã trên thẻ tai vào khung`}
             </Text>
             <Text
               maxFontSizeMultiplier={MAX_SCALE}
@@ -193,7 +211,7 @@ export function TagScanner({
           <TextInput
             value={typed}
             onChangeText={setTyped}
-            placeholder={codes ? t`Thẻ mờ? Gõ số thẻ, ví dụ 123` : t`Thẻ mờ? Gõ mã thẻ`}
+            placeholder={codes ? t`Nhập số thẻ` : t`Nhập mã thẻ`}
             placeholderTextColor="rgba(255,255,255,0.6)"
             autoCapitalize="characters"
             autoCorrect={false}
@@ -214,34 +232,82 @@ export function TagScanner({
             }}
           />
           {typed.trim() !== '' ? (
-            hits.length > 0 || own ? (
-              <View style={{ borderRadius: u(12), overflow: 'hidden', backgroundColor: '#fff' }}>
-                {(own ? [own] : hits).map((code, i) => (
-                  <Pressable
-                    key={code}
-                    accessibilityRole="button"
-                    accessibilityLabel={own ? t`Dùng mã ${code}` : t`Mở bò ${code}`}
-                    onPress={() => choose(code)}
-                    style={({ pressed }) => ({
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      minHeight: u(46),
-                      paddingHorizontal: u(14),
-                      borderTopWidth: i === 0 ? 0 : 1,
-                      borderTopColor: '#e5e7eb',
-                      backgroundColor: pressed ? '#f3f4f6' : '#fff',
-                    })}
-                  >
-                    <Text
-                      maxFontSizeMultiplier={MAX_SCALE}
-                      style={{ flex: 1, fontSize: u(17), fontWeight: '600', color: '#111' }}
-                    >
-                      {own ? t`Dùng mã ${code}` : code}
-                    </Text>
-                    <ChevronRight size={u(18)} color="#9ca3af" />
-                  </Pressable>
-                ))}
+            loadingCodes && (!codes || codes.length === 0) ? (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: u(8),
+                  minHeight: u(46),
+                  borderRadius: u(12),
+                  paddingHorizontal: u(14),
+                  backgroundColor: '#fff',
+                }}
+              >
+                <ActivityIndicator size="small" color="#111827" />
+                <Text
+                  maxFontSizeMultiplier={MAX_SCALE}
+                  style={{ fontSize: u(15), fontWeight: '600', color: '#4b5563' }}
+                >
+                  Đang tải danh sách mã thẻ…
+                </Text>
               </View>
+            ) : hits.length > 0 || own ? (
+              <ScrollView
+                keyboardShouldPersistTaps="handled"
+                bounces={false}
+                style={{
+                  maxHeight: u(220),
+                  flexGrow: 0,
+                  borderRadius: u(12),
+                  backgroundColor: '#fff',
+                }}
+              >
+                {(own ? [own] : hits).map((code, i) => {
+                  const meta = !own ? metaByCode?.[code] : undefined;
+                  return (
+                    <Pressable
+                      key={code}
+                      accessibilityRole="button"
+                      accessibilityLabel={own ? t`Dùng mã ${code}` : t`Mở bò ${code}`}
+                      onPress={() => choose(code)}
+                      style={({ pressed }) => ({
+                        width: '100%',
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: u(10),
+                        minHeight: u(48),
+                        paddingHorizontal: u(14),
+                        paddingVertical: u(10),
+                        borderTopWidth: i === 0 ? 0 : 1,
+                        borderTopColor: '#e5e7eb',
+                        backgroundColor: pressed ? '#f3f4f6' : '#fff',
+                      })}
+                    >
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text
+                          numberOfLines={1}
+                          maxFontSizeMultiplier={MAX_SCALE}
+                          style={{ fontSize: u(17), fontWeight: '700', color: '#111827' }}
+                        >
+                          {own ? t`Dùng mã ${code}` : code}
+                        </Text>
+                        {meta ? (
+                          <Text
+                            numberOfLines={1}
+                            maxFontSizeMultiplier={MAX_SCALE}
+                            style={{ fontSize: u(13), fontWeight: '500', color: '#6b7280', marginTop: 2 }}
+                          >
+                            {meta}
+                          </Text>
+                        ) : null}
+                      </View>
+                      <ChevronRight size={u(18)} color="#9ca3af" />
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
             ) : (
               <Text
                 maxFontSizeMultiplier={MAX_SCALE}

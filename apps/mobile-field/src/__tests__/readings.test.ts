@@ -163,22 +163,22 @@ describe('Cập nhật thông số: what the server saw, in words', () => {
         label,
         [],
       ),
-      'Sốt 40,1 °C · Ủ rũ · AI nghi viêm da 92% · Sụt 12,5 kg',
+      'Sốt cao 40,1 °C · Ủ rũ · AI nghi viêm da 92% · Sụt 12,5 kg',
     );
   });
 
-  it('words a warm temperature, an unsure AI and typed signs', () => {
+  it('words a fever below 40 °C, an unsure AI and typed signs', () => {
     assert.equal(
       signalWords(
         [
-          { key: 'WARM', strength: 'WEAK', value: '39.3' },
+          { key: 'FEVER', strength: 'STRONG', value: '39.6' },
           { key: 'AI', strength: 'WEAK', value: '62' },
           { key: 'OTHER_SIGN', strength: 'WEAK', value: '1' },
         ],
         label,
         ['Chảy nước mắt'],
       ),
-      'Hơi sốt 39,3 °C · Chảy nước mắt · AI hơi nghi 62%',
+      'Sốt 39,6 °C · Chảy nước mắt · AI hơi nghi 62%',
     );
   });
 });
