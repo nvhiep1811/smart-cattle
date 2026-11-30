@@ -7,7 +7,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,7 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 class AgentScreenContextResolver {
     private static final int MAX_LABEL_LENGTH = 64;
-    private final JdbcTemplate jdbc;
+    private final AgentScreenContextRepository repository;
 
     @Transactional(readOnly = true)
     List<String> resolve(UUID farmId, UUID membershipId, boolean owner, ScreenContext context) {
@@ -31,45 +30,21 @@ class AgentScreenContextResolver {
         }
         List<String> hints = new ArrayList<>(3);
         if (context.cattleId() != null) {
-            List<String> rows = jdbc.query("""
-                    SELECT c.code, b.name
-                    FROM cattle c
-                    LEFT JOIN barns b ON b.id = c.barn_id AND b.farm_id = c.farm_id
-                    WHERE c.farm_id = ? AND c.id = ? AND c.deleted_at IS NULL
-                    """, (rs, n) -> {
-                String code = sanitize(rs.getString(1));
-                String barn = sanitize(rs.getString(2));
-                StringBuilder entry = new StringBuilder("cattle[code=").append(code)
-                        .append(", id=").append(context.cattleId());
-                if (barn != null) entry.append(", barn=").append(barn);
-                return entry.append(']').toString();
-            }, farmId, context.cattleId());
-            if (rows.isEmpty()) {
-                throw forbidden();
-            }
-            hints.add(rows.getFirst());
+            var row = repository.findCattle(farmId, context.cattleId()).orElseThrow(AgentScreenContextResolver::forbidden);
+            String code = sanitize(row.code());
+            String barn = sanitize(row.barnName());
+            StringBuilder entry = new StringBuilder("cattle[code=").append(code)
+                    .append(", id=").append(context.cattleId());
+            if (barn != null) entry.append(", barn=").append(barn);
+            hints.add(entry.append(']').toString());
         }
         if (context.barnId() != null) {
-            List<String> rows = jdbc.query("""
-                    SELECT name FROM barns WHERE farm_id = ? AND id = ?
-                    """, (rs, n) -> "barn[name=" + sanitize(rs.getString(1))
-                    + ", id=" + context.barnId() + "]", farmId, context.barnId());
-            if (rows.isEmpty()) {
-                throw forbidden();
-            }
-            hints.add(rows.getFirst());
+            String name = repository.findBarnName(farmId, context.barnId())
+                    .orElseThrow(AgentScreenContextResolver::forbidden);
+            hints.add("barn[name=" + sanitize(name) + ", id=" + context.barnId() + "]");
         }
         if (context.taskId() != null) {
-            List<TaskRow> rows = jdbc.query("""
-                    SELECT title, assigned_membership_id
-                    FROM work_tasks
-                    WHERE farm_id = ? AND id = ?
-                    """, (rs, n) -> new TaskRow(rs.getString(1), rs.getObject(2, UUID.class)),
-                    farmId, context.taskId());
-            if (rows.isEmpty()) {
-                throw forbidden();
-            }
-            TaskRow row = rows.getFirst();
+            var row = repository.findTask(farmId, context.taskId()).orElseThrow(AgentScreenContextResolver::forbidden);
             if (!owner && !membershipId.equals(row.assignedMembershipId())) {
                 throw forbidden();
             }
@@ -80,8 +55,6 @@ class AgentScreenContextResolver {
         }
         return List.copyOf(hints);
     }
-
-    private record TaskRow(String title, UUID assignedMembershipId) { }
 
     private static String sanitize(String raw) {
         if (raw == null || raw.isBlank()) return null;
