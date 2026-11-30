@@ -1,6 +1,6 @@
 # Phiên đăng nhập web bằng cookie httpOnly (bước 3)
 
-Ngày: 2026-11-26 · Trạng thái: **đã bổ sung cả phần Gateway (chủ dự án xác nhận làm luôn thay Hiệp), chờ duyệt để triển khai** · Phạm vi triển khai: `services/core-service` (auth + security + migration V232), `docs/api/openapi-core-v1.yaml`, `apps/web-admin`, `infrastructure/nginx/**`, `infrastructure/docker/docker-compose.{dev,prod}.yml`, `infrastructure/docker/.env.prod.example`.
+Ngày: 2026-11-26 · Trạng thái: **đã bổ sung cả phần Gateway (chủ dự án xác nhận làm luôn thay Hiệp); **đã triển khai: mã đã merge vào `main`, kiểm thử tích hợp đạt, đã nghiệm thu trên production ngày 2026-11-30** · Phạm vi triển khai: `services/core-service` (auth + security + migration V232), `docs/api/openapi-core-v1.yaml`, `apps/web-admin`, `infrastructure/nginx/**`, `infrastructure/docker/docker-compose.{dev,prod}.yml`, `infrastructure/docker/.env.prod.example`.
 
 ## 1. Vấn đề
 
