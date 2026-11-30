@@ -173,7 +173,7 @@ const BarnDetailPage: React.FC = () => {
                 </>
               }
             />
-            <div className="grid min-h-0 flex-1 gap-4 px-4 pb-4 lg:grid-cols-[minmax(0,1fr)_400px]">
+            <div className="grid min-h-0 flex-1 gap-4 px-4 pb-4 max-lg:auto-rows-max max-lg:overflow-y-auto lg:grid-cols-[minmax(0,1fr)_clamp(320px,32vw,400px)]">
               <BarnCattleSheet
                 barn={barn}
                 cows={cows}

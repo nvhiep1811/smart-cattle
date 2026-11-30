@@ -83,17 +83,17 @@ export const GlassToolbar: React.FC<GlassToolbarProps> = ({
     <div
       ref={root}
       inert={hidden}
-      className={`sticky top-0 z-40 px-4 pb-3 pt-3 transition-[translate,opacity] duration-300 ease-out will-change-transform motion-reduce:transition-none ${
+      className={`sticky top-0 z-40 px-4 pb-3 pt-3 transition-[translate,opacity] duration-300 ease-out will-change-transform motion-reduce:transition-none md:pl-[calc(1rem+var(--platform-pill-inset,0px))] ${
         stuck ? 'bg-ground' : ''
       } ${hidden ? 'pointer-events-none -translate-y-full opacity-0' : ''}`}
     >
       <div
         role="toolbar"
         aria-label={label}
-        className={`${glassCardClass} flex items-center gap-2 bg-white/92! p-2 dark:bg-[#111714]/92!`}
+        className={`${glassCardClass} flex flex-wrap items-center gap-2 bg-white/92! p-2 dark:bg-[#111714]/92!`}
       >
         {/* iOS search field: a filled capsule inside the bar. */}
-        <label className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full bg-[color-mix(in_srgb,var(--color-ink)_6%,transparent)] px-4 text-ink-muted ring-1 ring-transparent transition-shadow focus-within:ring-[color-mix(in_srgb,var(--color-brand)_45%,transparent)] sm:max-w-[420px]">
+        <label className="flex h-10 min-w-[200px] flex-1 items-center gap-2 rounded-full bg-[color-mix(in_srgb,var(--color-ink)_6%,transparent)] px-4 text-ink-muted ring-1 ring-transparent transition-shadow focus-within:ring-[color-mix(in_srgb,var(--color-brand)_45%,transparent)] sm:max-w-[420px]">
           <Search className="h-4 w-4 shrink-0" aria-hidden />
           <input
             ref={search}
@@ -117,13 +117,17 @@ export const GlassToolbar: React.FC<GlassToolbarProps> = ({
               <CircleX className="h-[17px] w-[17px]" aria-hidden />
             </button>
           ) : (
-            <kbd className="hidden shrink-0 rounded-md bg-white/70 px-1.5 font-sans text-[11px] font-semibold leading-5 text-ink-muted ring-1 ring-black/5 sm:inline dark:bg-white/10 dark:ring-white/10">
+            <kbd className="hidden shrink-0 rounded-md bg-white/70 px-1.5 font-sans text-[11px] font-semibold leading-5 text-ink-muted ring-1 ring-black/5 xl:inline dark:bg-white/10 dark:ring-white/10">
               {MAC ? '⌘F' : 'Ctrl F'}
             </kbd>
           )}
         </label>
         {filter}
-        {actions && <span className="ml-auto flex shrink-0 items-center gap-2">{actions}</span>}
+        {actions && (
+          <span className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
+            {actions}
+          </span>
+        )}
       </div>
       {children}
     </div>

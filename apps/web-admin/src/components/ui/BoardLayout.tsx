@@ -26,16 +26,16 @@ export const BoardLayout: React.FC<{
     />
     {toolbar}
     <QueryState isLoading={isLoading} error={error} onRetry={onRetry}>
-      <div className="grid min-h-0 flex-1 gap-4 px-4 pb-4 lg:grid-cols-[minmax(0,1fr)_420px]">
+      <div className="grid min-h-0 flex-1 gap-4 px-4 pb-4 max-lg:auto-rows-max max-lg:overflow-y-auto md:pl-[calc(1rem+var(--platform-pill-inset,0px))] lg:grid-cols-[minmax(0,1fr)_clamp(340px,32vw,420px)]">
         <section
           aria-label={listLabel}
-          className={`${panelClass} flex min-h-0 min-w-0 flex-col bg-surface`}
+          className={`${panelClass} flex min-h-0 min-w-0 flex-col bg-surface max-lg:min-h-[360px]`}
         >
           {list}
         </section>
         <aside
           aria-label={asideLabel}
-          className={`${panelClass} flex min-h-0 flex-col bg-[color-mix(in_srgb,var(--color-surface-sunken)_55%,var(--color-surface))]`}
+          className={`${panelClass} flex min-h-0 min-w-0 flex-col bg-[color-mix(in_srgb,var(--color-surface-sunken)_55%,var(--color-surface))]`}
         >
           {aside}
         </aside>

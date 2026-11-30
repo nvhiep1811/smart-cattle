@@ -35,7 +35,8 @@ import {
 // toolbar (search, employment, add), the team on a green band with the state filter, and on the right the
 // selected person: avatar in the middle, the facts that matter for their state and the chain of next actions.
 
-const GRID = 'md:grid-cols-[minmax(200px,1.6fr)_96px_minmax(140px,1fr)_160px_112px]';
+const GRID =
+  'md:grid-cols-[minmax(0,1.6fr)_76px_minmax(0,1fr)_128px] 2xl:grid-cols-[minmax(0,1.6fr)_84px_minmax(0,1fr)_140px_104px]';
 
 const normalize = (text: string) =>
   text.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase();
@@ -198,10 +199,10 @@ export const StaffManagementPage: React.FC = () => {
           description: t`Thêm nhân viên, đưa mã QR để họ tự đặt mật khẩu trên app.`,
         }}
       >
-        <div className="grid min-h-0 flex-1 gap-4 px-4 pb-4 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="grid min-h-0 flex-1 gap-4 px-4 pb-4 max-lg:auto-rows-max max-lg:overflow-y-auto lg:grid-cols-[minmax(0,1fr)_clamp(320px,30vw,380px)]">
           <section
             aria-label={t`Đội ngũ`}
-            className={`${panelClass} flex min-h-0 min-w-0 flex-col bg-surface`}
+            className={`${panelClass} flex min-h-0 min-w-0 flex-col bg-surface max-lg:min-h-[360px]`}
           >
             <CarePanelHeader
               tile={<span className="text-[17px] tabular-nums">{shown.length}</span>}
@@ -228,21 +229,21 @@ export const StaffManagementPage: React.FC = () => {
             />
             <div
               role="row"
-              className={`hidden shrink-0 gap-4 border-b border-line px-5 py-3 text-xs font-bold uppercase tracking-[0.08em] text-ink-muted md:grid ${GRID}`}
+              className={`hidden shrink-0 gap-3 border-b border-line px-4 py-3 text-xs font-bold uppercase tracking-[0.08em] text-ink-muted md:grid xl:gap-4 xl:px-5 ${GRID}`}
             >
-              <span role="columnheader">
+              <span role="columnheader" className="truncate">
                 <Trans>Nhân viên</Trans>
               </span>
-              <span role="columnheader">
+              <span role="columnheader" className="truncate">
                 <Trans>Chuồng</Trans>
               </span>
-              <span role="columnheader">
+              <span role="columnheader" className="truncate">
                 <Trans>Hình thức</Trans>
               </span>
-              <span role="columnheader">
+              <span role="columnheader" className="truncate">
                 <Trans>Trạng thái</Trans>
               </span>
-              <span role="columnheader">
+              <span role="columnheader" className="hidden truncate 2xl:block">
                 <Trans>Đồng bộ</Trans>
               </span>
             </div>
@@ -271,7 +272,7 @@ export const StaffManagementPage: React.FC = () => {
                             select(w);
                           }
                         }}
-                        className={`grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 border-b border-line px-5 py-3 outline-none transition-colors last:border-b-0 focus-visible:bg-surface-sunken ${GRID} ${
+                        className={`grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-b border-line px-4 py-3 outline-none transition-colors last:border-b-0 focus-visible:bg-surface-sunken xl:gap-x-4 xl:px-5 ${GRID} ${
                           on
                             ? 'bg-[color-mix(in_srgb,var(--color-brand)_9%,var(--color-surface))]'
                             : 'hover:bg-surface-sunken'
@@ -308,7 +309,7 @@ export const StaffManagementPage: React.FC = () => {
                         <span>
                           <StatePill state={w.state} />
                         </span>
-                        <span className="hidden md:block">
+                        <span className="hidden 2xl:block">
                           <SyncCell worker={w} />
                         </span>
                       </li>

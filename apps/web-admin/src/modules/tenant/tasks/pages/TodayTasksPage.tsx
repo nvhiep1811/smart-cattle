@@ -825,7 +825,7 @@ const TodayTasksPage: React.FC = () => {
                 onClick={() => setDate(today)}
                 aria-label={t`Ngày đang xem`}
                 title={t`Về hôm nay`}
-                className={`inline-flex h-10 cursor-pointer items-center gap-2 rounded-[10px] border-0 px-3.5 text-[13.5px] font-bold ${date === today ? 'bg-brand text-on-brand' : 'bg-surface-sunken text-ink hover:bg-line'}`}
+                className={`inline-flex h-10 cursor-pointer items-center gap-2 whitespace-nowrap rounded-[10px] border-0 px-3.5 text-[13.5px] font-bold ${date === today ? 'bg-brand text-on-brand' : 'bg-surface-sunken text-ink hover:bg-line'}`}
               >
                 <CalendarDays className="h-4 w-4" aria-hidden />
                 {dateText}
@@ -922,7 +922,7 @@ const TodayTasksPage: React.FC = () => {
             </section>
           </div>
         ) : (
-          <div className="grid min-h-0 flex-1 gap-4 px-4 pb-4 lg:grid-cols-[minmax(0,1fr)_380px]">
+          <div className="grid min-h-0 flex-1 gap-4 px-4 pb-4 max-lg:auto-rows-max max-lg:overflow-y-auto lg:grid-cols-[minmax(0,1fr)_clamp(320px,30vw,380px)]">
             <section
               aria-label={t`Lịch lô trong ngày`}
               className={`${panelClass} flex min-h-0 min-w-0 flex-col overflow-visible! bg-surface`}

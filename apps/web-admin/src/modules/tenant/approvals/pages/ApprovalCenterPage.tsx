@@ -66,7 +66,7 @@ const TABS: { state: Tab; label: string; title: string }[] = [
     },
   },
 ];
-const GRID = 'md:grid-cols-[minmax(220px,1.6fr)_minmax(150px,1fr)_96px_88px_118px]';
+const GRID = 'md:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_76px_74px_92px]';
 const LEVEL_TONE: Record<string, string> = {
   auto: 'text-ink-muted',
   light: 'text-ink-muted',

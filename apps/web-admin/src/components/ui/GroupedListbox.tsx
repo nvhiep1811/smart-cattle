@@ -49,10 +49,10 @@ export function GroupedListbox<T>({
       {columns && (
         <div
           role="row"
-          className={`hidden shrink-0 gap-4 border-b border-line px-5 py-3 text-xs font-bold uppercase tracking-[0.08em] text-ink-muted md:grid ${grid}`}
+          className={`hidden shrink-0 gap-3 border-b border-line px-4 py-3 text-xs font-bold uppercase tracking-[0.08em] text-ink-muted md:grid xl:gap-4 xl:px-5 ${grid}`}
         >
           {columns.map((c) => (
-            <span key={c} role="columnheader">
+            <span key={c} role="columnheader" className="truncate">
               {c}
             </span>
           ))}
@@ -95,7 +95,7 @@ export function GroupedListbox<T>({
                           onPick(item);
                         }
                       }}
-                      className={`grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-b border-line px-5 py-3 outline-none transition-colors focus-visible:bg-surface-sunken ${grid} ${
+                      className={`grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-b border-line px-4 py-3 outline-none transition-colors focus-visible:bg-surface-sunken xl:gap-x-4 xl:px-5 ${grid} ${
                         on
                           ? 'bg-[color-mix(in_srgb,var(--color-brand)_9%,var(--color-surface))]'
                           : 'hover:bg-surface-sunken'

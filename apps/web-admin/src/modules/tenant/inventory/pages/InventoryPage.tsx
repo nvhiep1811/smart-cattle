@@ -188,10 +188,10 @@ const InventoryPage: React.FC = () => {
           description: t`Thêm loại thức ăn hoặc thuốc, vắc-xin vào danh mục trước, rồi nhập số tồn.`,
         }}
       >
-        <div className="grid min-h-0 flex-1 gap-4 px-4 pb-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="grid min-h-0 flex-1 gap-4 px-4 pb-4 max-lg:auto-rows-max max-lg:overflow-y-auto lg:grid-cols-[minmax(0,1fr)_clamp(300px,29vw,380px)]">
           <section
             aria-label={t`Tồn kho`}
-            className={`${panelClass} flex min-h-0 min-w-0 flex-col bg-surface`}
+            className={`${panelClass} flex min-h-0 min-w-0 flex-col bg-surface max-lg:min-h-[360px]`}
           >
             <CarePanelHeader
               tile={<span className="text-[17px] tabular-nums">{shown.length}</span>}
@@ -240,7 +240,7 @@ const InventoryPage: React.FC = () => {
           {current && (
             <aside
               aria-label={current.name}
-              className={`${panelClass} hidden min-h-0 flex-col bg-[color-mix(in_srgb,var(--color-surface-sunken)_55%,var(--color-surface))] xl:flex`}
+              className={`${panelClass} flex min-h-0 min-w-0 flex-col bg-[color-mix(in_srgb,var(--color-surface-sunken)_55%,var(--color-surface))]`}
             >
               <InventoryDetail
                 key={current.itemId}

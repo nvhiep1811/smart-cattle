@@ -95,17 +95,17 @@ export const DashboardPage: React.FC = () => {
           className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_90%_at_60%_50%,transparent_55%,rgba(2,6,10,.55))]"
         />
 
-        <div className="pointer-events-none absolute inset-0 grid grid-cols-1 grid-rows-[auto_minmax(0,1fr)] gap-4 p-4 lg:grid-cols-[280px_minmax(0,1fr)_300px]">
+        <div className="pointer-events-none absolute inset-0 grid grid-cols-1 grid-rows-[auto_minmax(0,1fr)] gap-4 p-4 md:pl-[calc(1rem+var(--platform-pill-inset,0px))] lg:grid-cols-[232px_minmax(0,1fr)_248px] xl:grid-cols-[280px_minmax(0,1fr)_300px]">
           {/* top: the month's revenue in the middle */}
           <div className="hidden lg:block" />
           <div className="flex justify-center">
-            <div className={`${GLASS} flex items-center gap-5 px-6 py-3`}>
+            <div className={`${GLASS} flex max-w-full items-center gap-5 px-5 py-3 xl:px-6`}>
               <span className="flex flex-col">
                 <span className="flex items-center gap-2 text-[12px] text-ink-muted">
                   {t`Doanh thu tháng ${monthName}`}
                 </span>
                 <span className="flex items-baseline gap-2.5">
-                  <b className="whitespace-nowrap text-[32px] font-extrabold leading-[38px] tracking-[-0.03em] text-white">
+                  <b className="whitespace-nowrap text-[26px] font-extrabold leading-[34px] tracking-[-0.03em] text-white xl:text-[32px] xl:leading-[38px]">
                     {thisMonth ? formatVnd(thisMonth.amountVnd) : '—'}
                   </b>
                   {changeText && (
@@ -117,7 +117,7 @@ export const DashboardPage: React.FC = () => {
                   )}
                 </span>
               </span>
-              <span aria-hidden className="h-10 w-px bg-white/10" />
+              <span aria-hidden className="hidden h-10 w-px bg-white/10 sm:block" />
               <span className="hidden flex-col gap-0.5 sm:flex">
                 <span className="text-[12px] text-ink-muted">{t`Năm ${year ?? ''}`}</span>
                 <b className="whitespace-nowrap text-[16px] text-white">{formatVnd(yearTotal)}</b>

@@ -13,7 +13,7 @@ import { FieldRequestPanel } from './FieldRequestPanel';
 // The "Yêu cầu" queue of Duyệt kết quả: what workers asked for, the ones waiting for the owner first (a move the
 // worker already made on top, then the rest), then what was decided; the picked one on the right.
 
-const GRID = 'md:grid-cols-[minmax(220px,1.6fr)_minmax(150px,1fr)_96px_minmax(120px,1fr)]';
+const GRID = 'md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_80px_minmax(0,0.95fr)]';
 
 const URGENCY_TONE: Record<FieldRequest['urgency'], string> = {
   NORMAL: 'text-ink-muted',

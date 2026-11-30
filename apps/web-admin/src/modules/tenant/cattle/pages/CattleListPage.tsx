@@ -132,10 +132,10 @@ export const CattleListPage: React.FC = () => {
         error={board.error}
         onRetry={() => void board.refetch()}
       >
-        <div className="grid min-h-0 flex-1 gap-4 px-4 pb-4 lg:grid-cols-[340px_minmax(0,1fr)]">
+        <div className="grid min-h-0 flex-1 gap-4 px-4 pb-4 max-lg:auto-rows-max max-lg:overflow-y-auto lg:grid-cols-[clamp(240px,24vw,320px)_minmax(0,1fr)]">
           <aside
             aria-label={t`Các lô`}
-            className={`${panelClass} flex min-h-0 flex-col bg-surface`}
+            className={`${panelClass} flex min-h-0 min-w-0 flex-col bg-surface max-lg:max-h-[360px]`}
           >
             <CarePanelHeader
               tile={<span className="text-[17px] tabular-nums">{shown.length}</span>}
@@ -314,7 +314,7 @@ const LotRecord: React.FC<{
           </div>
         ))}
       </div>
-      <div className="flex h-[52px] shrink-0 items-center justify-between gap-3 border-b border-line px-5">
+      <div className="flex min-h-[52px] shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-line px-5 py-1.5">
         <SegmentedTabs
           label="Xem"
           value={view}
@@ -325,7 +325,7 @@ const LotRecord: React.FC<{
           ]}
         />
         {view === 'cows' && (
-          <label className="flex h-10 w-[220px] items-center gap-2 rounded-[11px] bg-surface-sunken px-3 text-ink-muted">
+          <label className="flex h-10 min-w-[150px] max-w-[220px] flex-1 items-center gap-2 rounded-[11px] bg-surface-sunken px-3 text-ink-muted">
             <Search className="h-4 w-4 shrink-0" aria-hidden />
             <span className="sr-only">
               <Trans>Tìm mã bò</Trans>
@@ -353,7 +353,7 @@ const LotRecord: React.FC<{
           />
         </div>
       ) : (
-        <div className={`grid min-h-0 flex-1 ${cowId ? 'xl:grid-cols-[minmax(0,1fr)_420px]' : ''}`}>
+        <div className={`grid min-h-0 flex-1 ${cowId ? '2xl:grid-cols-[minmax(0,1fr)_380px]' : ''}`}>
           <div className="flex min-h-0 min-w-0 flex-col">
             {economics.isLoading ? (
               <div className="flex min-h-24 items-center justify-center">
@@ -518,7 +518,7 @@ const CowLog: React.FC<{ cattleId: string; cow: CowEconomics | null; onClose: ()
   return (
     <aside
       aria-label={t`Nhật ký con bò`}
-      className="flex min-h-0 flex-col border-t border-line bg-[color-mix(in_srgb,var(--color-surface-sunken)_45%,var(--color-surface))] xl:border-l xl:border-t-0"
+      className="flex min-h-0 flex-col border-t border-line bg-[color-mix(in_srgb,var(--color-surface-sunken)_45%,var(--color-surface))] 2xl:border-l 2xl:border-t-0"
     >
       <div className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-line pl-5 pr-3">
         <span className="flex min-w-0 items-baseline gap-2 whitespace-nowrap">

@@ -38,7 +38,7 @@ import { lotKpis } from '../lotKpis';
 type Sort = 'low' | 'high' | 'code';
 
 const GRID =
-  'md:grid-cols-[minmax(130px,1.1fr)_minmax(0,1fr)_minmax(0,1.1fr)_80px_minmax(0,1fr)_120px]';
+  'md:grid-cols-[minmax(0,1.15fr)_minmax(0,0.95fr)_minmax(0,1.05fr)_68px_minmax(0,0.95fr)_98px]';
 const UP = 'text-[#15803d] dark:text-[#4ade80]';
 const DOWN = 'text-danger';
 const STATE: Record<CowRow['state'], string> = {

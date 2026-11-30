@@ -11,16 +11,16 @@ export const LotBoardPanels: React.FC<{
   asideLabel: string;
   aside: React.ReactNode;
 }> = ({ mainLabel, main, asideLabel, aside }) => (
-  <div className="grid min-h-0 flex-1 gap-4 px-4 pb-4 pt-4 lg:grid-cols-[minmax(0,1fr)_360px]">
+  <div className="grid min-h-0 flex-1 gap-4 px-4 pb-4 pt-4 max-lg:auto-rows-max max-lg:overflow-y-auto lg:grid-cols-[minmax(0,1fr)_clamp(300px,30vw,360px)]">
     <section
       aria-label={mainLabel}
-      className={`${panelClass} flex min-h-0 min-w-0 flex-col bg-surface`}
+      className={`${panelClass} flex min-h-0 min-w-0 flex-col bg-surface max-lg:min-h-[360px]`}
     >
       {main}
     </section>
     <aside
       aria-label={asideLabel}
-      className={`${panelClass} flex min-h-0 flex-col bg-[color-mix(in_srgb,var(--color-surface-sunken)_55%,var(--color-surface))]`}
+      className={`${panelClass} flex min-h-0 min-w-0 flex-col bg-[color-mix(in_srgb,var(--color-surface-sunken)_55%,var(--color-surface))]`}
     >
       {aside}
     </aside>

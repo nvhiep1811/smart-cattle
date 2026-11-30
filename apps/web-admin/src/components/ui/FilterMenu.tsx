@@ -48,12 +48,13 @@ export const FilterMenu = <T extends string>({
   onChange,
   label,
   size = 'md',
-  align = 'right',
+  align,
   variant = 'plain',
 }: FilterMenuProps<T>) => {
   const { t } = useLingui();
   const { ref, close, onToggle } = useDetailsDismiss();
   const active = value !== allKey;
+  const resolvedAlign = align ?? (variant === 'glass' ? 'left' : 'right');
 
   return (
     <details ref={ref} onToggle={onToggle} className="relative shrink-0">
@@ -73,7 +74,7 @@ export const FilterMenu = <T extends string>({
       <div
         role="radiogroup"
         aria-label={label}
-        className={`${menuPanelClass} ${align === 'right' ? 'right-0' : 'left-0'}`}
+        className={`${menuPanelClass} ${resolvedAlign === 'right' ? 'right-0' : 'left-0'}`}
       >
         {options.map(({ key, label: text, icon: Icon, count, countClassName, swatch }) => {
           const on = value === key;

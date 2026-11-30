@@ -250,6 +250,7 @@ public class AuthService implements VerifiedAccountSessions, AccountSessionRevoc
     @Transactional
     public void changePassword(User user, ChangePasswordRequest request) {
         passwordLoginThrottle.checkAllowedForAccount(user.getId());
+        passwordService.validateNewPassword(request.getNewPassword());
         User currentUser = lockUserForUpdate(user.getId());
         passwordLoginThrottle.checkAllowedForAccount(currentUser.getId());
         if (!passwordService.matches(request.getOldPassword(), currentUser.getPassword())) {

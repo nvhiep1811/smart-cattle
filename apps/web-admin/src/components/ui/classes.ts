@@ -87,7 +87,7 @@ export const glassChipClass = `inline-flex h-8 shrink-0 items-center gap-1.5 whi
 
 /** Drop-down panel of FilterMenu and ActionMenu: frosted, rounded, soft shadow. */
 export const menuPanelClass =
-  'absolute top-[calc(100%+6px)] z-30 flex min-w-[220px] flex-col rounded-2xl border border-line bg-surface/97 p-1.5 shadow-[0_18px_48px_-14px_rgba(16,24,40,.35)] backdrop-blur-2xl';
+  'absolute top-[calc(100%+6px)] z-30 flex min-w-[220px] max-w-[calc(100vw-2rem)] flex-col rounded-2xl border border-line bg-surface/97 p-1.5 shadow-[0_18px_48px_-14px_rgba(16,24,40,.35)] backdrop-blur-2xl';
 
 /** One row of a menu panel; callers set its colour and fill. */
 export const menuItemClass =

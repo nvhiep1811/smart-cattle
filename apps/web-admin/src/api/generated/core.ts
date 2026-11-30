@@ -8976,6 +8976,15 @@ export interface components {
        * @default false
        */
       includeActionSuggestion: boolean | null;
+      /** @description Optional active-screen resource UUIDs (cattleId, barnId, taskId). Server-verified for multi-tenant BOLA and worker assignment before any AI call is admitted. */
+      screenContext?: {
+        /** Format: uuid */
+        cattleId?: string | null;
+        /** Format: uuid */
+        barnId?: string | null;
+        /** Format: uuid */
+        taskId?: string | null;
+      } | null;
     };
     MessageEnvelope: components['schemas']['schemas-Envelope'] & {
       data?: components['schemas']['Message'];
@@ -9497,6 +9506,17 @@ export interface components {
        * @description Set once PayOS confirmed the link ended unpaid (cancelled, expired or failed); the order no longer blocks a new one.
        */
       checkoutResolvedAt?: string | null;
+      /**
+       * Format: date-time
+       * @description Set once verified payment settlement has been applied to the farm subscription and entitlements.
+       */
+      settlementAppliedAt?: string | null;
+      /**
+       * @description Current verified payment settlement state recorded in the local ledger (populated from webhook or reconciliation).
+       * @enum {string|null}
+       */
+      settlementStatus?:
+        'VERIFIED_PENDING_APPLY' | 'RETRYABLE' | 'APPLIED' | 'REQUIRES_RECONCILIATION' | null;
       /** @enum {string} */
       operation: 'PURCHASE' | 'RENEW' | 'CHANGE' | 'UPGRADE';
       offer: {
@@ -9704,6 +9724,11 @@ export interface components {
       /** @enum {string|null} */
       providerStatus?:
         'PENDING' | 'PROCESSING' | 'UNDERPAID' | 'PAID' | 'CANCELLED' | 'EXPIRED' | 'FAILED' | null;
+      /** @enum {string|null} */
+      settlementStatus?:
+        'VERIFIED_PENDING_APPLY' | 'RETRYABLE' | 'APPLIED' | 'REQUIRES_RECONCILIATION' | null;
+      /** Format: date-time */
+      settlementAppliedAt?: string | null;
     };
     'openapi-paid-upgrade-resolution-v1_components-schemas-Envelope': {
       /** @constant */
@@ -9905,6 +9930,8 @@ export interface components {
       policy: components['schemas']['NullablePolicy'];
       /** @description Computed eligibility for a new paid offer */
       purchasable: boolean;
+      /** @description True when any farm subscription or order references this plan; draft PUT edits are blocked while rename */
+      hasSubscriptionHistory: boolean;
       plan: {
         /** Format: uuid */
         id: string;
@@ -26127,7 +26154,7 @@ export interface operations {
       401: components['responses']['Unauthorized'];
       403: components['responses']['Forbidden'];
       404: components['responses']['NotFound'];
-      /** @description WORK_TASK_TIME_CONFLICT (OVERLAP), WORK_TASK_TIME_UNVERIFIED (UNVERIFIED/REPLAN_REQUIRED), or CONFLICT for stale versions/history. Refresh source/task/round; never automatically overwrite. Time conflict data has membershipId, requested (nullable), sources (max50), reason. */
+      /** @description WORK_TASK_TIME_CONFLICT (OVERLAP), WORK_TASK_TIME_UNVERIFIED (UNVERIFIED/REPLAN_REQUIRED), PLAN_TASK_DAY_FIXED (work of a lot or treatment plan moved off its plan day: only its time within that day moves), or CONFLICT for stale versions/history. Refresh source/task/round; never automatically overwrite. Time conflict data has membershipId, requested (nullable), sources (max50), reason. */
       409: {
         headers: {
           [name: string]: unknown;

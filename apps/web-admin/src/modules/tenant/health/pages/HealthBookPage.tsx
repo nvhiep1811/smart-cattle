@@ -96,7 +96,7 @@ const groupOf = (c: CaseSummary) =>
       : c.status === 'MONITORING'
         ? 'TREATING'
         : c.status;
-const GRID = 'md:grid-cols-[minmax(180px,1fr)_minmax(200px,1.5fr)_76px_104px_108px]';
+const GRID = 'md:grid-cols-[minmax(0,1.1fr)_minmax(0,1.35fr)_64px_82px_90px]';
 const ALL_BARNS = 'ALL';
 
 export const HealthBookPage: React.FC = () => {
